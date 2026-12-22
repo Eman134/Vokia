@@ -4751,7 +4751,7 @@
     "unarchiveChannel": "Desarquivar canal",
     "archivedBadge": "Arquivado",
     "deleteChannel": "Excluir canal",
-    "deleteMessage": "Apaga o canal. As mensagens dele voltam para #geral.",
+    "deleteMessage": "Apaga o canal e as mensagens dele. Não dá para desfazer.",
     "unreadMessages": "Mensagens não lidas"
   },
   "panel": {

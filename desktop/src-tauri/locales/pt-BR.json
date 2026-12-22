@@ -279,7 +279,7 @@
         "whenToUse": "Para renomear um canal ou mudar seus membros; precisa do projectId e do id do canal."
       },
       "delete_channel": {
-        "description": "Exclui um canal de um projeto.",
+        "description": "Exclui um canal de um projeto e as mensagens dele; as de threads de card ficam.",
         "whenToUse": "Para excluir um canal de um projeto; ação destrutiva, exige confirmação do usuário."
       },
       "list_backlog": {
@@ -1625,7 +1625,7 @@
       },
       "delete_channel": {
         "title": "Excluir canal do projeto?",
-        "detail": "Um agente pediu para excluir este canal do projeto.{target}"
+        "detail": "Um agente pediu para excluir este canal e as mensagens dele.{target}"
       },
       "delete_sprint": {
         "title": "Excluir sprint do projeto?",

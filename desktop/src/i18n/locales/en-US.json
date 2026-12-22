@@ -4751,7 +4751,7 @@
     "unarchiveChannel": "Unarchive channel",
     "archivedBadge": "Archived",
     "deleteChannel": "Delete channel",
-    "deleteMessage": "Deletes the channel. Its messages return to #general.",
+    "deleteMessage": "Deletes the channel and its messages. This cannot be undone.",
     "unreadMessages": "Unread messages"
   },
   "panel": {

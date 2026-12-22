@@ -1,8 +1,10 @@
 use rusqlite::{params, ErrorCode, Row};
 use serde::Serialize;
 
+use super::answered_history::clear_answered_history;
 use super::connection::Db;
 use super::error::DbError;
+use super::messages::ClearConversationScope;
 
 #[derive(Clone, Debug, Serialize)]
 #[serde(rename_all = "camelCase")]
@@ -289,14 +291,28 @@ impl Db {
     }
 
     pub fn delete_channel(&self, project_id: i64, id: i64) -> Result<(), DbError> {
-        let conn = self.conn()?;
-        let deleted = conn.execute(
+        let mut conn = self.conn()?;
+        let tx = conn.transaction()?;
+        let deleted = tx.execute(
             "DELETE FROM channels WHERE project_id = ?1 AND id = ?2",
             params![project_id, id],
         )?;
         if deleted == 0 {
             return Err(DbError::ChannelNotFound);
         }
+        // Mensagem de card aberto pelo canal fica: ela pertence à thread do card.
+        tx.execute(
+            "DELETE FROM messages WHERE project_id = ?1 AND channel_id = ?2 AND NULLIF(item_id, '') IS NULL",
+            params![project_id, id],
+        )?;
+        let scope = ClearConversationScope {
+            kind: Some("channel".to_string()),
+            channel_id: Some(id),
+            item_id: None,
+            item_ids: Vec::new(),
+        };
+        clear_answered_history(&tx, project_id, Some(&scope))?;
+        tx.commit()?;
         Ok(())
     }
 }

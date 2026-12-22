@@ -279,7 +279,7 @@
         "whenToUse": "To rename a channel or update its members; requires projectId and channel id."
       },
       "delete_channel": {
-        "description": "Deletes a channel from a project.",
+        "description": "Deletes a channel and its messages from a project; card thread messages are kept.",
         "whenToUse": "To delete a channel from a project; destructive action, requires user confirmation."
       },
       "list_backlog": {
@@ -1625,7 +1625,7 @@
       },
       "delete_channel": {
         "title": "Delete project channel?",
-        "detail": "An agent requested to delete this project channel.{target}"
+        "detail": "An agent requested to delete this project channel and its messages.{target}"
       },
       "delete_sprint": {
         "title": "Delete project sprint?",
