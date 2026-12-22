@@ -149,7 +149,7 @@ watch(isOpen, async (open) => {
     return
   }
   previousFocus ??= document.activeElement instanceof HTMLElement ? document.activeElement : null
-  openThreadAfter.value = navigation.page === 'conversas'
+  openThreadAfter.value = navigation.conversationOpen
   resetSource()
   workspaceOptions.value = null
   workspace.value = emptyWorkspaceForm(null)
@@ -173,7 +173,7 @@ async function submit(): Promise<void> {
     workspace: input && input.mode !== 'auto' ? input : undefined,
   })
   if (created && shouldOpenThread) {
-    navigation.goTo('conversas')
+    navigation.openConversation()
   }
 }
 </script>

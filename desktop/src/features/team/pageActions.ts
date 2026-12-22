@@ -23,10 +23,6 @@ const PAGE_ACTION_DEFS: Record<RailPage, Array<{ id: string; size?: ComposeSize 
     { id: 'novo-pedido', size: 'feature' },
     { id: 'triar-pendentes' },
   ],
-  conversas: [
-    { id: 'nova-conversa' },
-    { id: 'pausar-todos' },
-  ],
   canvas: [
     { id: 'novo-artefato' },
     { id: 'gerar-cards' },

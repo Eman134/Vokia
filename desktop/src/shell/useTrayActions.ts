@@ -47,7 +47,7 @@ export function useTrayActions(): void {
     }
     if (!(await selectProject(action.projectId))) return
     feed.showScreen({ kind: 'thread', itemId: action.itemId })
-    navigation.goTo('conversas')
+    navigation.openConversation()
   }
 
   onMounted(async () => {

@@ -15,6 +15,8 @@ import ProjectBreadcrumb from './topBar/ProjectBreadcrumb.vue'
 import ProjectToolButtons from './topBar/ProjectToolButtons.vue'
 import TerminalWorkspaceActions from './topBar/TerminalWorkspaceActions.vue'
 import { useConversationLabel } from './topBar/useConversationLabel'
+import { useProjectPages } from './pagesIsland/useProjectPages'
+import { useSidebarVisibility } from './sidebar/useSidebarVisibility'
 import ViewSettingsMenu from './topBar/ViewSettingsMenu.vue'
 import WindowControls from './topBar/WindowControls.vue'
 import { useNavigation } from './useNavigation'
@@ -27,6 +29,8 @@ const { t } = useI18n()
 const projects = useProjects()
 const navigation = useNavigation()
 const shellLayout = useShellLayout()
+const sidebar = useSidebarVisibility()
+const projectPages = useProjectPages()
 const terminals = usePtyTerminals()
 const workspaceTree = useWorkspaceTree()
 const terminalsActive = computed(() => terminals.workspaceOpen && !terminals.docked)
@@ -36,7 +40,7 @@ const activeProject = computed(() => projects.selected)
 const showProjectSegment = computed(
   () =>
     activeProject.value !== null &&
-    (isWorkspaceUnifiedPage(navigation.page) || navigation.page === 'conversas' || overlayPageActive.value),
+    (overlayPageActive.value || (isWorkspaceUnifiedPage(navigation.page) && projectPages.project !== null)),
 )
 const pageLabel = computed(() => {
   if (terminalsActive.value) return t('nav.terminals')
@@ -55,13 +59,13 @@ const conversation = useConversationLabel(overlayPageActive)
   >
     <div data-tauri-drag-region class="flex min-w-0 flex-1 items-center gap-1.5">
       <button
-        v-if="!shellLayout.showRail"
+        v-if="!sidebar.visible"
         type="button"
         data-testid="topbar-show-rail"
         :class="`grid size-7 shrink-0 cursor-pointer place-items-center rounded-sm text-muted transition-colors hover:bg-hover hover:text-ink ${INK_FOCUS_CLASSES}`"
         :title="t('app.topBar.showRail')"
         :aria-label="t('app.topBar.showRail')"
-        @click="shellLayout.set('showRail', true)"
+        @click="sidebar.show()"
       >
         <UiIcon :icon="PanelLeft" :size="15" />
       </button>
@@ -71,7 +75,7 @@ const conversation = useConversationLabel(overlayPageActive)
         data-testid="project-context-bar"
         :aria-label="activeProject ? t('app.projectContextAria', { project: activeProject.name, page: pageLabel }) : pageLabel"
       >
-        <template v-if="!shellLayout.showRail">
+        <template v-if="!sidebar.visible">
           <button
             type="button"
             :class="`inline-flex shrink-0 cursor-pointer items-center gap-1 rounded-sm px-1.5 py-0.5 text-muted transition-colors hover:bg-hover hover:text-ink ${INK_FOCUS_CLASSES}`"
@@ -83,7 +87,7 @@ const conversation = useConversationLabel(overlayPageActive)
         </template>
         <ProjectBreadcrumb v-if="showProjectSegment && activeProject" :project="activeProject" :terminals-active="overlayPageActive" />
         <template v-if="overlayPageActive || (shellLayout.showPageTitle && pageLabel)">
-          <span class="text-graphite-soft" aria-hidden="true">/</span>
+          <span v-if="showProjectSegment || !sidebar.visible" class="text-graphite-soft" aria-hidden="true">/</span>
           <PageBreadcrumb v-if="!overlayPageActive" :label="pageLabel" />
           <span v-else-if="terminalsActive" class="inline-flex items-center gap-1.5 px-1.5 py-0.5 font-semibold tracking-tight text-ink">
             <UiIcon :icon="Terminal" :size="13" class="shrink-0 text-accent" />

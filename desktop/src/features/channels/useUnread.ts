@@ -1,146 +1,103 @@
-import { computed, ref, watch } from 'vue'
+import { computed, onScopeDispose, ref, watch } from 'vue'
 import { defineStore } from 'pinia'
-import { useBacklog } from '../backlog/useBacklog'
-import { useDecisions } from '../decisions/useDecisions'
-import { useProjects } from '../projects/useProjects'
-import { CONVERSATIONS_PAGE } from '../team/screenRecipient'
-import type { ConversationScreen } from '../team/timeline'
-import { useFeed } from '../team/useFeed'
-import { useThreads } from '../team/useThreads'
 import { useNavigation } from '../../shell/useNavigation'
-import { channelOf, GENERAL_CHANNEL_ID, GENERAL_CHANNEL_NAME, TRIAGE_CHANNEL_NAME } from './channelRouting'
-import { pendingDecisionKeys, threadUnreadKey, unreadKeyOf, type UnreadKey, type UnreadState } from './unread'
+import { useProjects } from '../projects/useProjects'
+import { onEvent } from '../team/eventRegistry'
+import { useFeed } from '../team/useFeed'
+import { useEphemeral } from '../workHub/ephemeral/useEphemeral'
+import { GENERAL_CHANNEL_ID, GENERAL_CHANNEL_NAME } from './channelRouting'
 import { useChannels } from './useChannels'
+import { listUnread, markConversationRead, type ConversationRef, type UnreadConversation } from './unreadApi'
 
-const STORAGE_KEY_PREFIX = 'vokia.unread.'
+const LEGACY_STORAGE_PREFIX = 'vokia.unread.'
+const RELOAD_DELAY_MS = 300
 
-interface ReadRecord {
-  // Tudo que chegou antes do primeiro registro do projeto conta como lido.
-  baseline: number
-  lastRead: Record<UnreadKey, number>
+// O id de uma conversa sem card já é único: o projeto dela pode mudar sem perder a leitura.
+function keyOf({ projectId, kind, reference }: ConversationRef): string {
+  return kind === 'room' ? `${kind}:${reference}` : `${projectId}:${kind}:${reference}`
 }
 
-function storageKey(projectId: number): string {
-  return `${STORAGE_KEY_PREFIX}${projectId}`
-}
-
-function isReadRecord(value: unknown): value is ReadRecord {
-  if (typeof value !== 'object' || value === null) return false
-  const record = value as Partial<ReadRecord>
-  return typeof record.baseline === 'number' && typeof record.lastRead === 'object' && record.lastRead !== null
-}
-
-function readStored(projectId: number): ReadRecord | null {
+function dropLegacyRecords(): void {
   try {
-    const raw = localStorage.getItem(storageKey(projectId))
-    if (raw === null) return null
-    const parsed: unknown = JSON.parse(raw)
-    return isReadRecord(parsed) ? parsed : null
+    Object.keys(localStorage)
+      .filter((key) => key.startsWith(LEGACY_STORAGE_PREFIX))
+      .forEach((key) => localStorage.removeItem(key))
   } catch {
-    // Registro ilegível ou armazenamento indisponível: recomeça com tudo lido.
-    return null
+    // Armazenamento indisponível: não há registro antigo a limpar.
   }
 }
 
-function writeStored(projectId: number, record: ReadRecord): void {
-  try {
-    localStorage.setItem(storageKey(projectId), JSON.stringify(record))
-  } catch {
-    // Sem armazenamento, a leitura vale só nesta sessão.
-  }
-}
-
+// Não lidas de todos os projetos, contadas e gravadas pelo banco.
 export const useUnread = defineStore('unread', () => {
-  const feed = useFeed()
-  const channels = useChannels()
-  const threads = useThreads()
-  const backlog = useBacklog()
-  const decisions = useDecisions()
-  const projects = useProjects()
   const navigation = useNavigation()
-  const records = ref<Record<number, ReadRecord>>({})
+  const projects = useProjects()
+  const feed = useFeed()
+  const ephemeral = useEphemeral()
+  const channels = useChannels()
+  const unread = ref(new Map<string, UnreadConversation>())
+  let timer: ReturnType<typeof setTimeout> | undefined
 
-  const projectId = computed(() => projects.selected?.id ?? null)
-
-  watch(
-    projectId,
-    (id) => {
-      if (id === null || records.value[id] !== undefined) return
-      const record = readStored(id) ?? { baseline: Date.now(), lastRead: {} }
-      records.value[id] = record
-      writeStored(id, record)
-    },
-    { immediate: true },
-  )
-
-  const record = computed<ReadRecord | undefined>(() =>
-    projectId.value === null ? undefined : records.value[projectId.value],
-  )
-
-  const latestByKey = computed<Map<UnreadKey, number>>(() => {
-    const latest = new Map<UnreadKey, number>()
-    const recordLatest = (key: UnreadKey, time: number) => {
-      const prev = latest.get(key)
-      if (prev === undefined || time > prev) latest.set(key, time)
+  async function load(): Promise<void> {
+    try {
+      const rows = await listUnread()
+      unread.value = new Map(rows.map((row) => [keyOf(row), row]))
+    } catch (error) {
+      console.warn('[unread] falha ao carregar não lidas:', error)
     }
-    const channelList = channels.channels
-    const triagingIds = backlog.triagingIds
-    for (const entry of feed.feed) {
-      const incoming = (entry.type === 'message' && entry.from !== 'user') || entry.type === 'task-result'
-      if (!incoming) continue
-      if (entry.itemId != null) {
-        recordLatest(threadUnreadKey(entry.itemId), entry.time)
-        if (triagingIds.has(entry.itemId)) {
-          recordLatest(TRIAGE_CHANNEL_NAME, entry.time)
-        }
-        continue
-      }
-      const channel = entry.type === 'message' ? channelOf(entry, channelList) : (entry.channelId ?? null)
-      if (channel === GENERAL_CHANNEL_ID) {
-        recordLatest(GENERAL_CHANNEL_NAME, entry.time)
-      } else if (channel !== null) {
-        recordLatest(String(channel), entry.time)
-      }
-    }
-    return latest
+  }
+
+  function scheduleLoad(): void {
+    clearTimeout(timer)
+    timer = setTimeout(() => void load(), RELOAD_DELAY_MS)
+  }
+
+  const openConversation = computed<ConversationRef | null>(() => {
+    if (navigation.page !== 'work-hub') return null
+    if (navigation.workView.kind === 'room') return { projectId: null, kind: 'room', reference: navigation.workView.roomId }
+    const projectId = projects.selected?.id ?? null
+    if (!navigation.conversationOpen || projectId === null) return null
+    const screen = feed.screen
+    if (screen.kind === 'thread') return { projectId, kind: 'thread', reference: screen.itemId }
+    if (screen.kind !== 'channel') return null
+    const channelId = screen.channel === GENERAL_CHANNEL_NAME ? GENERAL_CHANNEL_ID : screen.channel
+    return { projectId, kind: 'channel', reference: String(channelId) }
   })
+  const openKey = computed(() => (openConversation.value ? keyOf(openConversation.value) : null))
 
-  const decisionKeys = computed(() =>
-    pendingDecisionKeys(decisions.pending, feed.permissions, {
-      threadIds: new Set(threads.threads.map((thread) => thread.itemId)),
-      triagingIds: backlog.triagingIds,
-      agentItems: feed.stateItem,
-    }),
-  )
-
-  function stateOf(screen: ConversationScreen): UnreadState {
-    const key = unreadKeyOf(screen)
-    if (key === null) return 'read'
-    if (decisionKeys.value.has(key)) return 'decision'
-    const latest = latestByKey.value.get(key)
-    const current = record.value
-    if (latest === undefined || current === undefined) return 'read'
-    return latest > (current.lastRead[key] ?? current.baseline) ? 'unread' : 'read'
+  function isUnread(conversation: ConversationRef): boolean {
+    const key = keyOf(conversation)
+    return key !== openKey.value && unread.value.has(key)
   }
 
-  function markRead(key: UnreadKey): void {
-    const latest = latestByKey.value.get(key)
-    const current = record.value
-    if (latest === undefined || current === undefined || projectId.value === null) return
-    if ((current.lastRead[key] ?? current.baseline) >= latest) return
-    current.lastRead[key] = latest
-    writeStored(projectId.value, current)
+  function hasUnreadChannel(projectId: number): boolean {
+    return [...unread.value].some(([key, row]) => row.kind === 'channel' && row.projectId === projectId && key !== openKey.value)
   }
 
-  // A tela aberta em Conversas nunca fica não lida: marca ao abrir e a cada novidade enquanto ela está à vista.
-  const openKey = computed(() => (navigation.page === CONVERSATIONS_PAGE ? unreadKeyOf(feed.screen) : null))
+  // A conversa aberta nunca fica não lida: marca ao abrir e a cada novidade enquanto ela está à vista.
   watch(
-    [openKey, () => (openKey.value === null ? undefined : latestByKey.value.get(openKey.value))],
-    ([key]) => {
-      if (key !== null) markRead(key)
+    () => (openKey.value === null ? undefined : unread.value.get(openKey.value)),
+    async (arrived) => {
+      if (!arrived) return
+      try {
+        await markConversationRead(arrived)
+        unread.value.delete(keyOf(arrived))
+      } catch (error) {
+        console.warn('[unread] falha ao marcar como lida:', error)
+      }
     },
-    { immediate: true },
   )
+  watch(() => Math.max(0, ...ephemeral.rooms.map((room) => room.lastActivityAt)), scheduleLoad)
 
-  return { stateOf, markRead }
+  // Excluir ou arquivar canal, ou excluir projeto, muda o que conta sem chegar mensagem nova.
+  watch(() => [...channels.channels.map((channel) => channel.id), '|', ...projects.projects.map((project) => project.id)].join(), scheduleLoad)
+
+  const unregister = [onEvent('message', scheduleLoad), onEvent('task-result', scheduleLoad)]
+  onScopeDispose(() => {
+    clearTimeout(timer)
+    unregister.forEach((off) => off())
+  })
+  dropLegacyRecords()
+  void load()
+
+  return { isUnread, hasUnreadChannel }
 })

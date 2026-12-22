@@ -1,5 +1,6 @@
 import { computed, type Ref } from 'vue'
 import type { RailPage } from '../../../shell/railNav'
+import { useNavigation } from '../../../shell/useNavigation'
 import { useChannels } from '../../channels/useChannels'
 import { useProjects } from '../../projects/useProjects'
 import { agentName } from '../agents'
@@ -18,6 +19,7 @@ import { usePrototypeEditor } from '../../prototype/usePrototypeEditor'
 
 // Destino e texto de apoio da barra: dependem da página, da tela do feed e do fluxo em andamento.
 export function useBarPlaceholder(railPage: () => RailPage | null, spans: Ref<readonly MentionSpan[]>) {
+  const navigation = useNavigation()
   const feed = useFeed()
   const roster = useRoster()
   const channels = useChannels()
@@ -33,7 +35,7 @@ export function useBarPlaceholder(railPage: () => RailPage | null, spans: Ref<re
   const recipient = computed<Agent | null>(
     () =>
       (spans.value[0]?.agent ?? prototypeAgent.value) ??
-      screenDestination(railPage(), feed.screen, channels.channels, rosterOrder.value, spans.value[0]?.agent ?? null, threads.screenAssignee).to,
+      screenDestination(navigation.conversationOpen, feed.screen, channels.channels, rosterOrder.value, spans.value[0]?.agent ?? null, threads.screenAssignee).to,
   )
 
   const placeholder = computed(() =>
@@ -46,7 +48,7 @@ export function useBarPlaceholder(railPage: () => RailPage | null, spans: Ref<re
           projects.selected?.name ?? '',
           status.status,
           status.placeholder,
-          screenPlaceholder(railPage(), feed.screen, agentName, channels.channels, rosterOrder.value, undefined, null, threads.screenAssignee),
+          screenPlaceholder(navigation.conversationOpen, feed.screen, agentName, channels.channels, rosterOrder.value, undefined, null, threads.screenAssignee),
         ),
   )
 

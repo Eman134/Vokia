@@ -26,7 +26,7 @@ const menu = useTopBarPopover()
 async function selectProject(projectId: number): Promise<void> {
   menu.open.value = false
   if (projects.selected?.id !== projectId) await projects.select(projectId)
-  if (!isWorkspaceUnifiedPage(navigation.page) && navigation.page !== 'conversas' || props.terminalsActive) {
+  if (!isWorkspaceUnifiedPage(navigation.page) || props.terminalsActive) {
     navigation.goTo(navigation.rememberedPage(projectId))
   }
 }

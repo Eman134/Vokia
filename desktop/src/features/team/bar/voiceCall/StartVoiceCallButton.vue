@@ -33,7 +33,7 @@ function start(): void {
   const projectId = projects.selected?.id
   if (!bar?.assignee || projectId === undefined) return
   const destination = screenDestination(
-    navigation.page,
+    navigation.conversationOpen,
     feed.screen,
     channels.channels,
     roster.agents.map((profile) => profile.id),

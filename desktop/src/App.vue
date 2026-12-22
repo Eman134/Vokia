@@ -1,13 +1,14 @@
 <script setup lang="ts">
 import { computed, onMounted, onUnmounted, ref, watch, watchEffect } from 'vue'
 import { useConnection } from './features/team/useConnection'
-import AppRail from './shell/AppRail.vue'
+import ProjectPagesIsland from './shell/pagesIsland/ProjectPagesIsland.vue'
+import AppSidebar from './shell/sidebar/AppSidebar.vue'
+import { useSidebarVisibility } from './shell/sidebar/useSidebarVisibility'
 import AppTopBar from './shell/AppTopBar.vue'
-import { PAGE_LABELS, RAIL_COLLAPSED_WIDTH, RAIL_EXPANDED_WIDTH } from './shell/railNav'
+import { PAGE_LABELS } from './shell/railNav'
 import { useNavigation } from './shell/useNavigation'
 import { useShellLayout } from './shell/useShellLayout'
 import { useAppPreferences } from './features/settings/useAppPreferences'
-import { useRail } from './shell/useRail'
 import { PAGE_VIEWS } from './shell/pages'
 import ActionBar from './features/team/ActionBar.vue'
 import { useProviderProblems } from './features/providers/useProviderProblems'
@@ -27,8 +28,8 @@ import SplashScreen from './features/system/SplashScreen.vue'
 import AppOverlays from './shell/AppOverlays.vue'
 import { useTrayActions } from './shell/useTrayActions'
 import WorkspaceEditorPane from './features/workspaceTree/WorkspaceEditorPane.vue'
-import WorkspaceTreeEdgeTab from './features/workspaceTree/WorkspaceTreeEdgeTab.vue'
 import WorkspaceTreePanel from './features/workspaceTree/WorkspaceTreePanel.vue'
+import { useWorkHub } from './features/workHub/useWorkHub'
 import { useWorkspaceTree } from './features/workspaceTree/useWorkspaceTree'
 import UiEmpty from './ui/UiEmpty.vue'
 import { useI18n } from 'vue-i18n'
@@ -41,7 +42,7 @@ const providerProblems = useProviderProblems()
 const navigation = useNavigation()
 const shellLayout = useShellLayout()
 const appPreferences = useAppPreferences()
-const rail = useRail()
+const sidebar = useSidebarVisibility()
 const backlog = useBacklog()
 const globalSearch = useGlobalSearch()
 const quickRun = useQuickRun()
@@ -54,9 +55,11 @@ const moments = useMoments()
 const guidedTour = useGuidedTour()
 const interruptedRuns = useInterruptedRuns()
 const workspaceTree = useWorkspaceTree()
+const workHub = useWorkHub()
 const pageViews = computed(() => PAGE_VIEWS[navigation.page] ?? null)
+// Conversas têm a barra embutida no campo de mensagem; a tela inicial usa a barra do app.
+const conversationHasOwnBar = computed(() => navigation.conversationOpen || (navigation.page === 'work-hub' && workHub.selectedRoom !== null))
 const showTopBar = computed(() => navigation.page !== 'onboarding')
-const showRail = computed(() => navigation.page !== 'onboarding' && shellLayout.showRail)
 const workspaceReady = computed(
   () => connection.ready && !connection.startupError && navigation.page !== 'onboarding',
 )
@@ -67,12 +70,8 @@ watch(
   },
   { immediate: true },
 )
-const railWidth = computed(() => {
-  if (!showRail.value) return 0
-  return rail.expanded ? RAIL_EXPANDED_WIDTH : RAIL_COLLAPSED_WIDTH
-})
 // Publicada na raiz: o workspace de terminais e a paleta renderizam fora do container do shell.
-watchEffect(() => document.documentElement.style.setProperty('--rail-w', `${railWidth.value}px`))
+watchEffect(() => document.documentElement.style.setProperty('--rail-w', `${sidebar.reservedWidth}px`))
 
 const editorAreaRef = ref<HTMLElement | null>(null)
 const terminalsTabActive = computed(() => ptyTerminals.workspaceOpen && !ptyTerminals.docked)
@@ -238,7 +237,7 @@ onUnmounted(() => window.removeEventListener('keydown', onGlobalKeydown))
     {{ connection.startupError }}
   </main>
   <div v-else-if="connection.ready" class="flex h-dvh bg-bg text-ink">
-    <AppRail v-if="showRail" />
+    <AppSidebar v-if="sidebar.visible" />
     <div
       class="flex min-h-0 min-w-0 flex-1"
       :style="ptyTerminals.docked ? { paddingBottom: ptyTerminals.dockHeight } : undefined"
@@ -302,13 +301,13 @@ onUnmounted(() => window.removeEventListener('keydown', onGlobalKeydown))
               aria-hidden="true"
             />
           </div>
-          <WorkspaceTreePanel v-if="shellLayout.showFilesEdgeTab && workspaceTree.pinned" />
+          <ProjectPagesIsland />
+          <WorkspaceTreePanel v-if="workspaceTree.pinned" />
         </div>
       </div>
     </div>
-    <WorkspaceTreePanel v-if="shellLayout.showFilesEdgeTab && !workspaceTree.pinned" />
-    <WorkspaceTreeEdgeTab v-if="shellLayout.showFilesEdgeTab" />
-    <ActionBar v-if="shellLayout.showActionBar && !terminalsVisible && navigation.page !== 'work-hub' && navigation.page !== 'conversas'" @compose="backlog.startRequest()" />
+    <WorkspaceTreePanel v-if="!workspaceTree.pinned" />
+    <ActionBar v-if="shellLayout.showActionBar && !terminalsVisible && !conversationHasOwnBar" @compose="backlog.startRequest()" />
   </div>
   <SplashScreen v-else />
   <AppOverlays />

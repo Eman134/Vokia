@@ -93,7 +93,7 @@ export function useComposerSubmit(scope: ComposerScope = 'bar') {
       const mention = parsedBtw.agentId ?? mentionSpans(draft.value, confirmed.value)[0]?.agent ?? null
       const threadAssignee = useThreads().screenAssignee
       const dest = screenDestination(
-        navigation.page,
+        navigation.conversationOpen,
         feed.screen,
         channels.channels,
         roster.agents.map((profile) => profile.id),
@@ -237,7 +237,7 @@ export function useComposerSubmit(scope: ComposerScope = 'bar') {
         }
       : null
     const destination = screenDestination(
-      navigation.page,
+      navigation.conversationOpen,
       feed.screen,
       channels.channels,
       roster.agents.map((profile) => profile.id),

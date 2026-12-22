@@ -1,0 +1,92 @@
+<script setup lang="ts">
+import { computed, ref } from 'vue'
+import { useI18n } from 'vue-i18n'
+import { ChevronDown, ChevronRight } from 'lucide-vue-next'
+import ThreadActionsModal from '../../features/team/ThreadActionsModal.vue'
+import RoomActionsMenu from '../../features/workHub/ephemeral/RoomActionsMenu.vue'
+import type { GlobalActiveThread } from '../../features/workHub/ephemeral/ephemeralApi'
+import { RECENT_ICON_PATH } from '../../features/workHub/sidebar/threadStatuses'
+import { useSidebarScope } from '../../features/workHub/sidebar/useSidebarScope'
+import { useSidebarThreads } from '../../features/workHub/sidebar/useSidebarThreads'
+import { useWorkHub } from '../../features/workHub/useWorkHub'
+import UiIcon from '../../ui/UiIcon.vue'
+import { useMinuteClock } from '../../ui/useMinuteClock'
+import { ROW_CLASSES, SEE_MORE_CLASSES } from './sidebarClasses'
+import SidebarSection from './SidebarSection.vue'
+import SidebarThreadRow, { type EntryMenuRequest } from './SidebarThreadRow.vue'
+
+const { t } = useI18n()
+const threads = useSidebarThreads()
+const scope = useSidebarScope()
+const workHub = useWorkHub()
+const now = useMinuteClock()
+const roomMenu = ref<InstanceType<typeof RoomActionsMenu>>()
+const openRoomId = ref<string | null>(null)
+const threadMenu = ref<(Omit<EntryMenuRequest, 'entry'> & { key: string; thread: GlobalActiveThread }) | null>(null)
+
+const recent = computed(() => threads.recent)
+const recentExpanded = computed(() => Boolean(scope.expandedSections[recent.value.id]))
+const openMenuKey = computed(() => threadMenu.value?.key ?? (openRoomId.value ? `room:${openRoomId.value}` : null))
+
+function onMenu(request: EntryMenuRequest): void {
+  const { entry, x, y, opener } = request
+  if (entry.kind === 'room') void roomMenu.value?.open(entry.room, x, y, opener)
+  else threadMenu.value = { key: entry.key, thread: entry.thread, x, y, opener }
+}
+
+function closeThreadMenu(): void {
+  const opener = threadMenu.value?.opener
+  threadMenu.value = null
+  opener?.focus()
+}
+</script>
+
+<template>
+  <section v-if="recent.total > 0" data-testid="sidebar-recent">
+    <button
+      type="button"
+      :class="[ROW_CLASSES, 'pl-1.5 font-semibold text-ink hover:bg-hover']"
+      :aria-expanded="recent.open"
+      @click="scope.setOpen(recent.id, !recent.open)"
+    >
+      <UiIcon :icon="recent.open ? ChevronDown : ChevronRight" :size="12" class="shrink-0 text-muted" />
+      <UiIcon :path="RECENT_ICON_PATH" :size="13" class="shrink-0 text-feature-purple" />
+      <span class="min-w-0 truncate">{{ t('sidebar.recent') }}</span>
+      <span class="font-normal text-muted" :title="t('sidebar.recentAllHint')">{{ t('sidebar.recentAll') }}</span>
+    </button>
+    <template v-if="recent.open">
+      <SidebarThreadRow
+        v-for="entry in recent.visible"
+        :key="entry.key"
+        :entry="entry"
+        :now="now"
+        show-project
+        :menu-open="openMenuKey === entry.key"
+        @open="threads.open(entry)"
+        @menu="onMenu"
+      />
+      <button v-if="recent.hiddenCount > 0 || recentExpanded" type="button" :class="SEE_MORE_CLASSES" @click="scope.toggleExpanded(recent.id)">
+        {{ recentExpanded ? t('sidebar.showLess') : t('sidebar.seeMore', { count: recent.hiddenCount }) }}
+      </button>
+    </template>
+  </section>
+  <SidebarSection v-for="section in threads.sections" :key="section.id" :section="section" :now="now" :open-menu-key="openMenuKey" @menu="onMenu" />
+  <p v-if="threads.sections.length === 0" class="px-2 py-3 text-caption text-muted">{{ t('sidebar.empty') }}</p>
+
+  <RoomActionsMenu ref="roomMenu" @toggle="openRoomId = $event" />
+  <ThreadActionsModal
+    :open="threadMenu !== null"
+    :anchor="threadMenu"
+    :project-id="threadMenu?.thread.projectId ?? null"
+    :item-id="threadMenu?.thread.itemId ?? ''"
+    :title="threadMenu?.thread.title ?? ''"
+    :public-id="threadMenu?.thread.publicId ?? undefined"
+    has-card
+    :is-active="threadMenu?.thread.statusGroup === 'in-progress'"
+    @close="closeThreadMenu"
+    @view-card="threadMenu && workHub.viewThreadCard(threadMenu.thread)"
+    @renamed="threadMenu && workHub.onThreadRenamed(threadMenu.thread, $event)"
+    @stopped="workHub.reloadThreads()"
+    @deleted="threadMenu && workHub.onThreadDeleted(threadMenu.thread)"
+  />
+</template>

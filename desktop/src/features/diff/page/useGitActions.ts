@@ -1,4 +1,5 @@
 import { ref, type Ref } from 'vue'
+import { useProjectPages } from '../../../shell/pagesIsland/useProjectPages'
 import { useProjects } from '../../projects/useProjects'
 import {
   checkoutGitBranch,
@@ -24,6 +25,7 @@ interface GitActionsArgs {
 // Ações que mudam o repositório (commit, desfazer, sincronizar, trocar de branch) e o resumo do remoto.
 export function useGitActions({ scope, error, refreshAll }: GitActionsArgs) {
   const projects = useProjects()
+  const projectPages = useProjectPages()
   const summary = ref<GitRepoSummary | null>(null)
   const commitSummary = ref('')
   const commitDescription = ref('')
@@ -52,6 +54,8 @@ export function useGitActions({ scope, error, refreshAll }: GitActionsArgs) {
     try {
       await action(project.id, scope.activeRootPath.value)
       await refreshAll()
+      // Branch e linhas alteradas da ilha não têm evento próprio.
+      void projectPages.git.refresh()
       return true
     } catch (cause) {
       error.value = causeMessage(cause)

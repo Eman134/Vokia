@@ -90,7 +90,7 @@ export const TOUR_STEPS: readonly TourStep[] = [
   },
   {
     id: 'conversas',
-    page: 'conversas',
+    page: 'work-hub',
     get title() {
       return t('onboarding.tour.steps.conversas.title')
     },

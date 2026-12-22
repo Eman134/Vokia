@@ -114,7 +114,7 @@ function sendToAgent(prompt: string): void {
   drafts.setText(composerDraftKey('conversation', projects.selected?.id ?? null, feed.screen), text)
   feed.notify(t('prototype.sentToAssignee', { agent: agentName, layer }))
   selection.clear()
-  navigation.goTo('conversas')
+  navigation.openConversation()
 }
 
 async function addComment(text: string): Promise<void> {

@@ -1,16 +1,16 @@
 import { computed } from 'vue'
 import { GENERAL_CHANNEL_ID, GENERAL_CHANNEL_NAME } from '../../channels/channelRouting'
+import { belongsToThread } from '../../decisions/decisionThread'
 import { useDecisions } from '../../decisions/useDecisions'
 import { useLearningSuggestions } from '../../memory/useLearningSuggestions'
 import { useProjects } from '../../projects/useProjects'
-import { isOriginInScreen } from '../pendingAgents'
 import type { ConversationScreen } from '../timeline'
 import { useFeed } from '../useFeed'
 import type { ActiveThread } from './useActiveThread'
 import type { ThreadRunCards } from './useThreadRunCards'
 
 const CONSENT_KIND = 'consentimento'
-const PLAN_ITEM_PREFIX = 'plano-'
+const PERMISSION_KIND = 'permissao'
 
 export interface ScopedCard {
   kind: string
@@ -29,12 +29,21 @@ export function decisionMatchesScreen(
   if (screen.kind === 'logs') return false
   if (card.itemId !== null) {
     if (screen.kind !== 'thread' || !activeRootId || hasLiveRunCard) return false
-    return card.itemId === activeRootId || card.itemId.startsWith(`${PLAN_ITEM_PREFIX}${activeRootId}.`)
+    return belongsToThread(card.itemId, activeRootId)
   }
   if (screen.kind === 'all') return true
   if (screen.kind !== 'channel') return false
   const screenChannelId = screen.channel === GENERAL_CHANNEL_NAME ? GENERAL_CHANNEL_ID : screen.channel
   return screenChannelId === (card.channelId ?? GENERAL_CHANNEL_ID)
+}
+
+export function permissionMatchesScreen(
+  permission: { agent: string; itemId?: string; channelId?: number },
+  screen: ConversationScreen,
+  hasLiveRunCard: boolean,
+): boolean {
+  const card = { kind: PERMISSION_KIND, itemId: permission.itemId ?? null, channelId: permission.channelId ?? null, agent: permission.agent }
+  return decisionMatchesScreen(card, screen, screen.kind === 'thread' ? screen.itemId : null, hasLiveRunCard)
 }
 
 // Pedidos que esperam o usuário na conversa aberta: permissão, decisão, consentimento e sugestão de memória.
@@ -51,7 +60,9 @@ export function useScreenInbox(active: ActiveThread, runCards: ThreadRunCards) {
   // Consentimento é desenhado pela linha do tempo, com o mesmo escopo de qualquer mensagem.
   const decisionCards = computed(() => decisions.cards.filter((card) => card.kind !== CONSENT_KIND && matchesScreen(card)))
   const resolvedDecisions = computed(() => decisions.resolved.filter((entry) => entry.card && matchesScreen(entry.card)))
-  const permissions = computed(() => feed.permissions.filter((permission) => isOriginInScreen(permission.channelId, feed.screen)))
+  const permissions = computed(() =>
+    feed.projectPermissions.filter((permission) => permissionMatchesScreen(permission, feed.screen, Boolean(runCards.live.value))),
+  )
 
   const memorySuggestions = computed(() => {
     const screen = feed.screen

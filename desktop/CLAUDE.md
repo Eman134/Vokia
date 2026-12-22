@@ -60,7 +60,7 @@ Comandos `UiOnly` respondem com erro explícito via MCP/CLI. Não os registre co
 
 - Use os tokens de `src/styles/tokens.css` (`text-ink`, `text-muted`, `bg-surface`, `border-line`, `accent`, `ok`...). Eles usam `light-dark()` e já servem os temas claro e escuro. Não escreva cores fixas.
 - Botão habilitado: `cursor-pointer`. Desabilitado: `disabled:cursor-not-allowed`.
-- Modal e popover: `Escape` fecha, clique fora fecha e o foco é tratado (`focus-within`, devolver o foco a quem abriu). Referências: o popup de limpar conversa em `features/team/conversation/ClearConversationButton.vue` (via `ui/usePopoverMenu.ts`) e o diálogo de canal em `AgentList.vue`.
+- Modal e popover: `Escape` fecha, clique fora fecha e o foco é tratado (`focus-within`, devolver o foco a quem abriu). Referências: o popup de limpar conversa em `features/team/conversation/ClearConversationButton.vue` (via `ui/usePopoverMenu.ts`) e o diálogo de canal em `features/channels/ChannelDialog.vue`.
 - Constantes nomeadas para classes repetidas e textos, como nos componentes existentes.
 - Sem teste de componente para detalhes visuais; valide no navegador.
 

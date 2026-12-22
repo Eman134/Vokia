@@ -104,7 +104,7 @@ function openEntity(): void {
       navigation.goTo('memoria')
       break
     case 'channel':
-      navigation.goTo('conversas')
+      navigation.openConversation()
       break
     case 'artifact_group':
       navigation.openArtifactGroup(target)

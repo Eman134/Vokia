@@ -34,7 +34,7 @@ export const useGraphScan = defineStore('graphScan', () => {
         await projectsStore.select(project.id)
       }
       feed.showScreen({ kind: 'all' })
-      navigation.goTo('conversas')
+      navigation.openConversation()
       feed.notify(t('memory.graphScan.started', { name: project.name }))
 
       const outcome = await scanProjectGraph(project.id)

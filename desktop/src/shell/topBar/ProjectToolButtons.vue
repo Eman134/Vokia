@@ -3,6 +3,7 @@ import { Brain, FolderTree } from 'lucide-vue-next'
 import { useI18n } from 'vue-i18n'
 import { useLearningSuggestions } from '../../features/memory/useLearningSuggestions'
 import { useProjects } from '../../features/projects/useProjects'
+import { useWorkspaceTree } from '../../features/workspaceTree/useWorkspaceTree'
 import UiIcon from '../../ui/UiIcon.vue'
 import UiTooltip from '../../ui/UiTooltip.vue'
 import { useNavigation } from '../useNavigation'
@@ -15,6 +16,7 @@ const { t } = useI18n()
 const projects = useProjects()
 const navigation = useNavigation()
 const learning = useLearningSuggestions()
+const workspaceTree = useWorkspaceTree()
 const filesPanel = useFilesPanelToggle()
 
 // O botão de memória alterna: na página de memória ele volta à última página do projeto.
@@ -47,6 +49,7 @@ function toggleMemory(projectId: number): void {
       @click="filesPanel.toggle"
     >
       <UiIcon :icon="FolderTree" :size="14" />
+      <span v-if="workspaceTree.changedCount > 0" data-testid="topbar-files-count" :class="[BADGE_CLASSES, 'bg-warn/20 text-warn-text']">{{ workspaceTree.changedCount }}</span>
     </button>
   </UiTooltip>
 </template>

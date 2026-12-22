@@ -67,7 +67,7 @@ export interface GlobalActiveThread {
   publicId: string | null
   title: string
   column: string
-  statusGroup: 'in-progress' | 'in-review' | 'ready' | 'recent' | 'done'
+  statusGroup: 'in-progress' | 'in-review' | 'ready' | 'backlog' | 'done'
   activeAgent: string
   lastMessagePreview: string
   lastActivityAt: number

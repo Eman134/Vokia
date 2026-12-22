@@ -87,7 +87,7 @@ function openThread(): void {
   if (!item.value) return
   feed.showScreen({ kind: 'thread', itemId: item.value.id })
   backlog.close()
-  navigation.goTo('conversas')
+  navigation.openConversation()
 }
 
 function openBtwThread(): void {
@@ -104,7 +104,7 @@ function duplicateItem(): void {
 
 function openConversations(): void {
   closeModal()
-  navigation.goTo('conversas')
+  navigation.openConversation()
 }
 
 function openPlanArtifact(): void {

@@ -1,5 +1,4 @@
 import { useNavigation } from '../../../shell/useNavigation'
-import { useRail } from '../../../shell/useRail'
 import { useBacklog } from '../../backlog/useBacklog'
 import { useProjects } from '../../projects/useProjects'
 import { useProviders } from '../../providers/useProviders'
@@ -15,7 +14,6 @@ type ActionTarget = Extract<PaletteItemTarget, { kind: 'action' }>
 // Abre o destino de um item da paleta: ações, páginas e itens que precisam do projeto certo antes.
 export function usePaletteTargets() {
   const navigation = useNavigation()
-  const rail = useRail()
   const projects = useProjects()
   const backlog = useBacklog()
   const providers = useProviders()
@@ -33,7 +31,6 @@ export function usePaletteTargets() {
   const ACTIONS: Record<string, () => void> = {
     'new-request': () => backlog.startRequest(),
     'quick-run': () => useQuickRun().open(),
-    'toggle-rail': () => rail.toggle(),
     'toggle-pin-project': () => {
       if (projects.selected) void projects.pin(projects.selected.pinned ? null : projects.selected.id)
     },

@@ -16,7 +16,6 @@ export interface AgentCopies {
   copies: AgentCopy[]
 }
 
-export const SAME_FOLDER_TEXT = 'mesma pasta do projeto'
 const PATH_SEPARATOR = /[\\/]/
 const REPLICA_ID_PATTERN = /^(.+)-(\d+)$/
 

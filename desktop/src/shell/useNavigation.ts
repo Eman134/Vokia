@@ -7,7 +7,7 @@ import { useTriage } from '../features/backlog/useTriage'
 import { useFeed } from '../features/team/useFeed'
 import { usePtyTerminals } from '../features/terminal/usePtyTerminals'
 import { useWorkspaceTree } from '../features/workspaceTree/useWorkspaceTree'
-import { DEFAULT_PAGE, PROJECT_LIST_PAGE, isProjectPage, type AppPage } from './railNav'
+import { PROJECT_LIST_PAGE, WORK_PAGE, isProjectPage, type AppPage } from './railNav'
 import { PROJECTS_SECTION_TITLE } from '../features/settings/configuracoesSample'
 
 export interface PendingMessageTarget {
@@ -18,12 +18,16 @@ export interface PendingMessageTarget {
   itemId?: string | null
 }
 
+// O que a página Work mostra: a tela inicial, a conversa do projeto aberto (feed.screen) ou uma conversa sem card.
+export type WorkView = { kind: 'home' } | { kind: 'conversation' } | { kind: 'room'; roomId: string }
+
 const ARTIFACTS_PAGE: AppPage = 'canvas'
+const HOME_VIEW: WorkView = { kind: 'home' }
 
 export const useNavigation = defineStore('navigation', () => {
   const profile = useUserProfile()
   // Perfil incompleto abre o onboarding antes do resto do app; main.ts carrega o perfil antes de montar.
-  const page = ref<AppPage>(profile.pendingStep === null ? DEFAULT_PAGE : 'onboarding')
+  const page = ref<AppPage>(profile.pendingStep === null ? WORK_PAGE : 'onboarding')
   // Salva a página atual ao entrar no modo expandido do editor para restaurá-la ao recolher.
   const savedPageBeforeEditor = ref<AppPage | null>(null)
   const pendingArtifactPlanId = ref<string | null>(null)
@@ -36,17 +40,21 @@ export const useNavigation = defineStore('navigation', () => {
   const pendingMessageTarget = ref<PendingMessageTarget | null>(null)
   const pendingDiffTarget = ref<{ rootPath?: string | null; baseRef?: string | null; targetRef?: string | null } | null>(null)
   const projects = useProjects()
+  const workView = ref<WorkView>(HOME_VIEW)
+  const conversationOpen = computed(() => page.value === WORK_PAGE && workView.value.kind === 'conversation')
   // Só na sessão: a lembrança não é persistida no banco.
   const lastPageByProject = new Map<number, AppPage>()
   const hasNoProject = computed(() => projects.loaded && projects.selected === null)
 
   // Cobre o início sem projeto e a exclusão do último, quando a página atual já é de projeto.
   watch(hasNoProject, (noProject) => {
-    if (noProject && isProjectPage(page.value)) page.value = PROJECT_LIST_PAGE
+    if (!noProject) return
+    if (workView.value.kind === 'conversation') workView.value = HOME_VIEW
+    if (isProjectPage(page.value)) page.value = PROJECT_LIST_PAGE
   })
 
   function rememberedPage(projectId: number): AppPage {
-    return lastPageByProject.get(projectId) ?? DEFAULT_PAGE
+    return lastPageByProject.get(projectId) ?? WORK_PAGE
   }
 
   function enterEditorPage(): void {
@@ -80,17 +88,36 @@ export const useNavigation = defineStore('navigation', () => {
     }
     if (target !== ARTIFACTS_PAGE) artifactReturnPage.value = null
     const selected = projects.selected
-    if (selected && isProjectPage(target)) {
+    if (selected && (isProjectPage(target) || target === WORK_PAGE)) {
       lastPageByProject.set(selected.id, target)
     }
     page.value = selected === null && isProjectPage(target) ? PROJECT_LIST_PAGE : target
+  }
+
+  function openWork(view: WorkView): void {
+    workView.value = view
+    goTo(WORK_PAGE)
+  }
+
+  function openHome(): void {
+    openWork(HOME_VIEW)
+  }
+
+  function openConversation(): void {
+    openWork(projects.selected === null ? HOME_VIEW : { kind: 'conversation' })
+  }
+
+  function openRoom(roomId: string): void {
+    openWork({ kind: 'room', roomId })
   }
 
   async function enterProject(project: Project): Promise<void> {
     await projects.select(project.id)
     // Outra seleção começou depois desta: quem manda na aba é a última.
     if (projects.selected?.id !== project.id) return
-    goTo(rememberedPage(project.id))
+    const remembered = rememberedPage(project.id)
+    if (remembered === WORK_PAGE) openConversation()
+    else goTo(remembered)
   }
 
   function goToArtifacts(): void {
@@ -161,7 +188,7 @@ export const useNavigation = defineStore('navigation', () => {
 
   function openMessage(target: PendingMessageTarget): void {
     pendingMessageTarget.value = target
-    goTo('conversas')
+    openConversation()
   }
 
   function takePendingMessageTarget(): PendingMessageTarget | null {
@@ -177,7 +204,7 @@ export const useNavigation = defineStore('navigation', () => {
     } else {
       useFeed().showScreen({ kind: 'channel', channel: 'geral' })
     }
-    goTo('conversas')
+    openConversation()
   }
 
   function openDiff(target?: { rootPath?: string | null; baseRef?: string | null; targetRef?: string | null }): void {
@@ -203,7 +230,12 @@ export const useNavigation = defineStore('navigation', () => {
     pendingCardId,
     pendingMessageTarget,
     pendingDiffTarget,
+    workView,
+    conversationOpen,
     goTo,
+    openHome,
+    openConversation,
+    openRoom,
     openDiff,
     takePendingDiffTarget,
     openPlanArtifact,

@@ -48,7 +48,7 @@ export function useConversationLabel(terminalsActive: Ref<boolean>) {
   }
 
   const label = computed(() => {
-    if (terminalsActive.value || navigation.page !== 'conversas') return null
+    if (terminalsActive.value || !navigation.conversationOpen) return null
     const screen = feed.screen
     switch (screen.kind) {
       case 'channel': {

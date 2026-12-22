@@ -13,6 +13,8 @@ import { useRoster } from '../team/useRoster'
 import { useFeed } from '../team/useFeed'
 import { statusOfTurnPlan, useTurnPlans } from '../team/useTurnPlans'
 import BatchProgressList from '../orchestration/BatchProgressList.vue'
+import { useAgentCopies } from '../team/useAgentCopies'
+import AgentCopiesList from './AgentCopiesList.vue'
 import AgentNow from './AgentNow.vue'
 import InterruptedRuns from './InterruptedRuns.vue'
 import {
@@ -31,6 +33,7 @@ const feed = useFeed()
 const roster = useRoster()
 const control = useAgentControl()
 const turnPlans = useTurnPlans()
+const agentCopies = useAgentCopies()
 const tab = ref<NowTab>('todos')
 type AgentActivity = UnwrapNestedRefs<ReturnType<typeof useAgentActivity>>
 
@@ -49,7 +52,10 @@ function activityOf(agent: Agent): AgentActivity {
 const rows = computed(() => roster.agents.map((agent) => ({ agent, activity: activityOf(agent.id) })))
 const workingRows = computed(() =>
   rows.value.filter(
-    (row) => feed.activeAgents.some((active) => active.id === row.agent.id) || control.isPaused(row.agent.id),
+    (row) =>
+      feed.activeAgents.some((active) => active.id === row.agent.id) ||
+      control.isPaused(row.agent.id) ||
+      agentCopies.copiesOf(row.agent.id).length > 0,
   ),
 )
 
@@ -114,6 +120,7 @@ watch(workingRows, (active) => {
           :status="statusOfTurnPlan(turnPlans.planOf(row.agent.id)!.plan, { active: turnPlans.planOf(row.agent.id)!.active })"
           compact
         />
+        <AgentCopiesList :agent="row.agent.id" />
       </li>
     </ul>
     <AgentNow v-else :key="tab" :agent="tab" />
