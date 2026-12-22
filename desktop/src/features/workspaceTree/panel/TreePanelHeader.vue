@@ -3,7 +3,7 @@ import { useI18n } from 'vue-i18n'
 import UiCloseButton from '../../../ui/UiCloseButton.vue'
 import { useWorkspaceTree } from '../useWorkspaceTree'
 import OnlyChangedToggle from './OnlyChangedToggle.vue'
-import { ICON_BTN_ACTIVE_CLASSES, ICON_BTN_CLASSES, ICON_STROKE } from './treePanelShared'
+import { ICON_BTN_CLASSES, ICON_STROKE } from './treePanelShared'
 import WorkspaceScopeSelector from './WorkspaceScopeSelector.vue'
 
 const { t } = useI18n()
@@ -31,21 +31,7 @@ const tree = useWorkspaceTree()
         </svg>
       </button>
 
-      <button
-        type="button"
-        :class="[ICON_BTN_CLASSES, tree.pinned ? ICON_BTN_ACTIVE_CLASSES : '']"
-        :title="tree.pinned ? t('workspaceTree.unpin') : t('workspaceTree.pin')"
-        :aria-label="tree.pinned ? t('workspaceTree.unpin') : t('workspaceTree.pin')"
-        :aria-pressed="tree.pinned"
-        data-testid="workspace-tree-pin"
-        @click="tree.setPinned(!tree.pinned)"
-      >
-        <svg viewBox="0 0 16 16" class="size-3.5" v-bind="ICON_STROKE" aria-hidden="true">
-          <path d="M9.5 2.5 13.5 6.5l-1.5 1-2.5-.5L7 9.5l.5 2.5-1 1L4 10.5 2 14l3.5-2L3 9.5l1-1 2.5.5L9 6.5l-.5-2.5z" />
-        </svg>
-      </button>
-
-      <UiCloseButton v-if="!tree.pinned" class="size-6.5!" data-testid="workspace-tree-close" @press="tree.closePopup" />
+      <UiCloseButton class="size-6.5!" data-testid="workspace-tree-close" @press="tree.setOpen(false)" />
     </div>
   </header>
 </template>

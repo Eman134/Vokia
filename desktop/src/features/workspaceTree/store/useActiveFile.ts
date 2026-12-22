@@ -1,6 +1,6 @@
 import { ref } from 'vue'
 import { openWorkspaceFileExternal, readWorkspaceFile, revealWorkspaceFile, writeWorkspaceFile, type WorkspaceFileContent } from '../workspaceTreeApi'
-import { isArtifactTabKey } from './panelTabs'
+import { panelTabKind } from './panelTabs'
 import { workspaceTarget, type WorkspaceContext, type WorkspaceTarget } from './workspaceContext'
 
 // Tempo curto: o bastante para voltar a uma aba sem ver o carregando, sem guardar conteúdo velho por muito tempo.
@@ -13,7 +13,7 @@ interface CachedFile {
 }
 
 // Conteúdo do arquivo em foco no editor: leitura, gravação e ações no sistema de arquivos.
-export function useActiveFile(context: WorkspaceContext) {
+export function useActiveFile(context: WorkspaceContext, rootOf: (relativePath: string) => string) {
   const activeFilePath = ref<string | null>(null)
   const fileData = ref<WorkspaceFileContent | null>(null)
   const fileLoading = ref(false)
@@ -45,8 +45,8 @@ export function useActiveFile(context: WorkspaceContext) {
   function activeTarget() {
     const target = workspaceTarget(context)
     const relativePath = activeFilePath.value
-    if (!target || !relativePath || isArtifactTabKey(relativePath)) return null
-    return { ...target, relativePath }
+    if (!target || !relativePath || panelTabKind(relativePath) !== 'file') return null
+    return { ...target, rootPath: rootOf(relativePath), relativePath }
   }
 
   // Silencioso é o recarregamento de fundo: não pisca o carregando nem apaga o arquivo por uma falha pontual.
@@ -54,7 +54,14 @@ export function useActiveFile(context: WorkspaceContext) {
   // Um arquivo lido há pouco aparece de imediato e é relido em seguida: o carregando só surge na primeira leitura.
   async function reload(silent: boolean): Promise<void> {
     const target = activeTarget()
-    if (!target) return
+    if (!target) {
+      // Aba que não é arquivo: nada do arquivo anterior pode sobrar na tela.
+      if (!silent) {
+        fileData.value = null
+        fileError.value = null
+      }
+      return
+    }
     const seq = silent ? loadSeq : ++loadSeq
     const isCurrent = () => activeFilePath.value === target.relativePath && seq === loadSeq
     const key = cacheKey(target)

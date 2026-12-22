@@ -68,9 +68,7 @@ async function openProjectFilesFromMenu(project: Project): Promise<void> {
   if (projectsStore.selected?.id !== project.id) {
     await projectsStore.select(project.id)
   }
-  if (!workspaceTree.visible) {
-    workspaceTree.toggleOpen()
-  }
+  workspaceTree.setOpen(true)
 }
 
 async function removeProjectFromMenu(project: Project): Promise<void> {
@@ -277,12 +275,12 @@ async function togglePinProject(project: Project): Promise<void> {
 
 function toggleTerminals(): void {
   if (workspaceTree.isEditorPageActive) {
-    workspaceTree.setEditorLayout('collapsed')
+    workspaceTree.setEditorLayout('split')
   }
   ptyTerminals.toggleWorkspace()
 }
 
-const terminalsTabActive = computed(() => ptyTerminals.workspaceOpen && !ptyTerminals.docked)
+const terminalsTabActive = computed(() => ptyTerminals.workspaceOpen)
 
 function isActive(page: AppPage) {
   if (terminalsTabActive.value || workspaceTree.isEditorPageActive) return false

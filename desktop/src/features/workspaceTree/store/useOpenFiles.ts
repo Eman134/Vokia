@@ -1,23 +1,48 @@
-import { ref } from 'vue'
+import { computed, ref } from 'vue'
 import type { ActiveFile } from './useActiveFile'
 import type { EditorLayout } from './useEditorLayout'
+import { draftKey, isDraftDirty, type FileDraft, type FileDrafts } from './fileDrafts'
 import { moveTab, orderWithPins, tabsKeptAfter, type CloseScope } from './openFileTabs'
+import { panelTabKind } from './panelTabs'
 
-function without(set: ReadonlySet<string>, path: string): Set<string> {
-  const next = new Set(set)
-  next.delete(path)
-  return next
+export interface OpenTabsSnapshot {
+  tabs: string[]
+  pinned: string[]
+  active: string | null
+  roots: Record<string, string>
 }
 
-// Abas do editor. A aba de prévia (itálica) é trocada pelo próximo arquivo aberto até ser fixada, editada ou salva.
-export function useOpenFiles(active: ActiveFile, layout: EditorLayout) {
+function without<T>(record: Readonly<Record<string, T>>, key: string): Record<string, T> {
+  const { [key]: _removed, ...rest } = record
+  return rest
+}
+
+// Abas do panel. A aba de prévia (itálica) é trocada pela próxima aberta até ser fixada ou editada.
+export function useOpenFiles(active: ActiveFile, layout: EditorLayout, currentRoot: () => string) {
   const openFiles = ref<string[]>([])
   const pinnedFiles = ref<Set<string>>(new Set())
-  const dirtyFiles = ref<Set<string>>(new Set())
   const previewFilePath = ref<string | null>(null)
+  // Raiz (projeto ou worktree) de onde cada aba de arquivo veio; trocar de thread não muda o que ela mostra.
+  const tabRoots = ref<Record<string, string>>({})
+  const drafts = ref<FileDrafts>({})
+  const pendingClose = ref<string | null>(null)
+
+  const rootOf = (path: string): string => tabRoots.value[path] ?? currentRoot()
+  const draftOf = (path: string): FileDraft | undefined => drafts.value[draftKey(rootOf(path), path)]
+  const dirtyFiles = computed(() => new Set(openFiles.value.filter((path) => isDraftDirty(draftOf(path)))))
 
   function keepFileOpen(path: string): void {
     if (previewFilePath.value === path) previewFilePath.value = null
+  }
+
+  function setDraft(path: string, draft: FileDraft | null): void {
+    const key = draftKey(rootOf(path), path)
+    if (!draft) {
+      drafts.value = without(drafts.value, key)
+      return
+    }
+    drafts.value = { ...drafts.value, [key]: draft }
+    if (isDraftDirty(draft)) keepFileOpen(path)
   }
 
   function replaceablePreview(next: string): string | null {
@@ -25,13 +50,28 @@ export function useOpenFiles(active: ActiveFile, layout: EditorLayout) {
     return preview && preview !== next && !pinnedFiles.value.has(preview) && !dirtyFiles.value.has(preview) ? preview : null
   }
 
-  async function focus(path: string): Promise<void> {
+  function bindRoot(path: string): void {
+    if (panelTabKind(path) !== 'file' || dirtyFiles.value.has(path)) return
+    tabRoots.value = { ...tabRoots.value, [path]: currentRoot() }
+  }
+
+  async function show(path: string): Promise<void> {
     active.activeFilePath.value = path
-    layout.reveal()
     await active.reload(false)
   }
 
+  async function focus(path: string): Promise<void> {
+    layout.reveal()
+    await show(path)
+  }
+
+  // Entra como aba fixa na barra, sem tirar o foco nem abrir o panel.
+  function addTab(path: string): void {
+    if (!openFiles.value.includes(path)) openFiles.value = [...openFiles.value, path]
+  }
+
   async function openFile(path: string): Promise<void> {
+    bindRoot(path)
     if (!openFiles.value.includes(path)) {
       const preview = replaceablePreview(path)
       openFiles.value = preview ? openFiles.value.map((tab) => (tab === preview ? path : tab)) : [...openFiles.value, path]
@@ -55,30 +95,40 @@ export function useOpenFiles(active: ActiveFile, layout: EditorLayout) {
     layout.editorLayout.value = 'hidden'
   }
 
-  async function closeOpenFile(path: string): Promise<void> {
+  async function discardFile(path: string): Promise<void> {
     const index = openFiles.value.indexOf(path)
     if (index === -1) return
+    pendingClose.value = null
     keepFileOpen(path)
+    setDraft(path, null)
     const remaining = openFiles.value.filter((tab) => tab !== path)
     openFiles.value = remaining
-    dirtyFiles.value = without(dirtyFiles.value, path)
+    tabRoots.value = without(tabRoots.value, path)
     if (active.activeFilePath.value !== path) return
     const fallback = remaining[index] ?? remaining[index - 1] ?? null
     if (!fallback) return hideEditor()
-    active.activeFilePath.value = fallback
-    await active.reload(false)
+    await show(fallback)
+  }
+
+  // Com alteração não salva, a aba fica até o descarte ser confirmado.
+  async function closeOpenFile(path: string): Promise<void> {
+    if (!dirtyFiles.value.has(path)) return discardFile(path)
+    await focus(path)
+    pendingClose.value = path
+  }
+
+  function cancelClose(): void {
+    pendingClose.value = null
   }
 
   async function keepOnly(kept: string[]): Promise<void> {
-    const keep = new Set(kept)
-    openFiles.value = kept
-    dirtyFiles.value = new Set([...dirtyFiles.value].filter((path) => keep.has(path)))
+    const keep = new Set([...kept, ...dirtyFiles.value])
+    const next = openFiles.value.filter((path) => keep.has(path))
+    openFiles.value = next
     pinnedFiles.value = new Set([...pinnedFiles.value].filter((path) => keep.has(path)))
-    if (kept.length === 0) return hideEditor()
+    if (next.length === 0) return hideEditor()
     const current = active.activeFilePath.value
-    if (current && keep.has(current)) return
-    active.activeFilePath.value = kept[0] ?? null
-    if (active.activeFilePath.value) await active.reload(false)
+    if (!current || !keep.has(current)) await show(next[0]!)
   }
 
   function closeFiles(scope: CloseScope, target = ''): Promise<void> {
@@ -101,29 +151,23 @@ export function useOpenFiles(active: ActiveFile, layout: EditorLayout) {
     if (moved) openFiles.value = orderWithPins(moved, pinnedFiles.value)
   }
 
-  function setFileDirty(path: string, dirty: boolean): void {
-    if (dirtyFiles.value.has(path) === dirty) return
-    if (dirty) keepFileOpen(path)
-    const next = new Set(dirtyFiles.value)
-    if (dirty) next.add(path)
-    else next.delete(path)
-    dirtyFiles.value = next
-  }
-
   function setEditorLayout(next: typeof layout.editorLayout.value): void {
-    if ((next === 'split' || next === 'full') && openFiles.value.length === 0) return
-    if ((next === 'split' || next === 'full') && !active.activeFilePath.value) {
-      active.activeFilePath.value = openFiles.value[0] ?? null
-      if (active.activeFilePath.value) void active.reload(false)
-    }
+    const showsTabs = next === 'split' || next === 'full'
+    if (showsTabs && openFiles.value.length === 0) return
+    if (showsTabs && !active.activeFilePath.value) void show(openFiles.value[0]!)
     layout.editorLayout.value = next
   }
 
-  function closeAll(): void {
-    openFiles.value = []
-    pinnedFiles.value = new Set()
-    dirtyFiles.value = new Set()
-    hideEditor()
+  // Troca o conjunto inteiro de abas (outro projeto); os rascunhos ficam, presos à própria raiz.
+  function restore(snapshot: OpenTabsSnapshot, visible: boolean): void {
+    pendingClose.value = null
+    previewFilePath.value = null
+    tabRoots.value = { ...snapshot.roots }
+    openFiles.value = [...snapshot.tabs]
+    pinnedFiles.value = new Set(snapshot.pinned)
+    if (snapshot.tabs.length === 0) return hideEditor()
+    layout.editorLayout.value = visible ? 'split' : 'collapsed'
+    void show(snapshot.active ?? snapshot.tabs[0]!)
   }
 
   return {
@@ -131,15 +175,22 @@ export function useOpenFiles(active: ActiveFile, layout: EditorLayout) {
     pinnedFiles,
     dirtyFiles,
     previewFilePath,
+    tabRoots,
+    pendingClose,
+    rootOf,
+    draftOf,
+    setDraft,
     keepFileOpen,
+    addTab,
     openFile,
     selectOpenFile,
     closeOpenFile,
+    discardFile,
+    cancelClose,
     closeFiles,
     togglePinTab,
     reorderOpenFiles,
-    setFileDirty,
     setEditorLayout,
-    closeAll,
+    restore,
   }
 }

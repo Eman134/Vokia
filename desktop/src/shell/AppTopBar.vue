@@ -2,7 +2,9 @@
 import { FileCode, PanelLeft, Terminal } from 'lucide-vue-next'
 import { computed } from 'vue'
 import { useI18n } from 'vue-i18n'
+import { useArtifacts } from '../features/artifacts/useArtifacts'
 import { useProjects } from '../features/projects/useProjects'
+import { describeTab } from '../features/sidePanel/tabDescriptor'
 import { usePtyTerminals } from '../features/terminal/usePtyTerminals'
 import { useWorkspaceTree } from '../features/workspaceTree/useWorkspaceTree'
 import { INK_FOCUS_CLASSES } from '../ui/handDrawn'
@@ -29,7 +31,8 @@ const navigation = useNavigation()
 const shellLayout = useShellLayout()
 const terminals = usePtyTerminals()
 const workspaceTree = useWorkspaceTree()
-const terminalsActive = computed(() => terminals.workspaceOpen && !terminals.docked)
+const artifacts = useArtifacts()
+const terminalsActive = computed(() => terminals.workspaceOpen)
 const editorFullActive = computed(() => !terminalsActive.value && workspaceTree.isEditorPageActive)
 const overlayPageActive = computed(() => terminalsActive.value || editorFullActive.value)
 const activeProject = computed(() => projects.selected)
@@ -40,7 +43,10 @@ const showProjectSegment = computed(
 )
 const pageLabel = computed(() => {
   if (terminalsActive.value) return t('nav.terminals')
-  if (editorFullActive.value) return workspaceTree.activeFileName || t('workspaceTree.editorPageTitle')
+  if (editorFullActive.value) {
+    const key = workspaceTree.activeFilePath
+    return key ? `${describeTab(key, artifacts.documents).stem}${describeTab(key, artifacts.documents).ext}` : t('workspaceTree.editorPageTitle')
+  }
   return PAGE_LABELS[navigation.page] ?? ''
 })
 const conversation = useConversationLabel(overlayPageActive)

@@ -2,29 +2,24 @@
 import { computed, nextTick, ref } from 'vue'
 import { useI18n } from 'vue-i18n'
 import UiButton from '../../ui/UiButton.vue'
-import ArtifactPaneView from './editorPane/ArtifactPaneView.vue'
 import EditorDiffView from './editorPane/EditorDiffView.vue'
 import EditorFileHeader from './editorPane/EditorFileHeader.vue'
 import EditorPreview from './editorPane/EditorPreview.vue'
 import EditorSelectionPopover from './editorPane/EditorSelectionPopover.vue'
-import EditorTabBar from './editorPane/EditorTabBar.vue'
 import EditorTextView from './editorPane/EditorTextView.vue'
 import { formatBytes } from './editorPane/editorPaneStyle'
 import { useCodeSelection } from './editorPane/useCodeSelection'
-import { useEditorSession } from './editorPane/useEditorSession'
-import { parseArtifactTabId } from './store/panelTabs'
+import type { EditorSession } from './editorPane/useEditorSession'
 import { useWorkspaceTree } from './useWorkspaceTree'
+
+const { session } = defineProps<{ session: EditorSession }>()
 
 const { t } = useI18n()
 const tree = useWorkspaceTree()
-const session = useEditorSession()
 const body = ref<HTMLElement>()
 const textView = ref<InstanceType<typeof EditorTextView>>()
 const editor = computed(() => textView.value?.editor)
 const selection = useCodeSelection(session, body, editor)
-
-const isVisible = computed(() => tree.openFiles.length > 0 && (tree.editorLayout === 'split' || tree.editorLayout === 'full'))
-const activeArtifactId = computed(() => parseArtifactTabId(tree.activeFilePath))
 
 async function startEdit(): Promise<void> {
   if (!session.startEdit()) return
@@ -41,10 +36,7 @@ function onKeydown(event: KeyboardEvent): void {
 </script>
 
 <template>
-  <section v-if="isVisible" data-testid="workspace-editor-pane" class="flex h-full min-h-0 min-w-0 flex-1 flex-col bg-surface" @keydown="onKeydown">
-    <ArtifactPaneView v-if="activeArtifactId" :artifact-id="activeArtifactId" />
-    <template v-else>
-      <EditorTabBar :session="session" />
+  <div class="flex min-h-0 min-w-0 flex-1 flex-col" @keydown="onKeydown">
       <EditorFileHeader :session="session" @start-edit="startEdit" />
 
       <div ref="body" class="min-h-0 flex-1 overflow-hidden bg-paper" @mouseup="selection.capture" @keyup="selection.capture">
@@ -82,6 +74,5 @@ function onKeydown(event: KeyboardEvent): void {
         @send-to-work="selection.sendToWork"
         @create-card="selection.createCard"
       />
-    </template>
-  </section>
+  </div>
 </template>

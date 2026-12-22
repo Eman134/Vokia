@@ -6,15 +6,18 @@ import UiButton from '../../ui/UiButton.vue'
 import UiEmpty from '../../ui/UiEmpty.vue'
 import VokiaMascot from '../brand/VokiaMascot.vue'
 import { useProjects } from '../projects/useProjects'
+import type { DiffTarget } from '../sidePanel/useSidePanel'
 import DiffLinesPane from './page/DiffLinesPane.vue'
 import DiffScopeControls from './page/DiffScopeControls.vue'
 import DiffSidebar from './page/DiffSidebar.vue'
 import { useDiffPage } from './page/useDiffPage'
 
+const props = defineProps<{ embedded?: boolean; target?: DiffTarget | null }>()
+
 const { t } = useI18n()
 const navigation = useNavigation()
 const projects = useProjects()
-const page = useDiffPage()
+const page = useDiffPage(props.embedded ? () => props.target ?? null : undefined)
 const { error, changes } = page
 </script>
 
@@ -28,24 +31,24 @@ const { error, changes } = page
     </div>
 
     <div v-if="!projects.selected" class="flex flex-1 items-center justify-center">
-      <UiEmpty :title="t('diffPage.noProject')" text="Selecione ou crie um projeto para revisar alterações de código.">
+      <UiEmpty :title="t('diffPage.noProject')" :text="t('diffPage.noProjectText')">
         <template #mascot>
           <VokiaMascot look="tudo-em-dia" />
         </template>
         <template #action>
-          <UiButton variant="primary" size="sm" @press="navigation.goTo('novo-projeto')">Novo projeto</UiButton>
+          <UiButton variant="primary" size="sm" @press="navigation.goTo('novo-projeto')">{{ t('diffPage.newProject') }}</UiButton>
         </template>
       </UiEmpty>
     </div>
     <div v-else-if="!changes.isGitRepo.value" class="flex flex-1 items-center justify-center">
-      <UiEmpty :title="t('diffPage.notGitRepo')" text="Este projeto ainda não é um repositório Git. Você ainda pode usar Tasks, Agents e Work normalmente.">
+      <UiEmpty :title="t('diffPage.notGitRepo')" :text="t('diffPage.notGitRepoText')">
         <template #mascot>
           <VokiaMascot look="tudo-em-dia" />
         </template>
         <template #action>
           <div class="flex items-center gap-2">
-            <UiButton variant="quiet" size="sm" @press="navigation.goTo('backlog')">Ir para Tasks</UiButton>
-            <UiButton variant="quiet" size="sm" @press="navigation.goTo('work-hub')">Ir para Work</UiButton>
+            <UiButton variant="quiet" size="sm" @press="navigation.goTo('backlog')">{{ t('diffPage.goToTasks') }}</UiButton>
+            <UiButton variant="quiet" size="sm" @press="navigation.goTo('work-hub')">{{ t('diffPage.goToWork') }}</UiButton>
           </div>
         </template>
       </UiEmpty>

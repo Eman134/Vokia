@@ -69,14 +69,14 @@ export const useNavigation = defineStore('navigation', () => {
       return
     }
     const pty = usePtyTerminals()
-    if (pty.workspaceOpen && !pty.docked) {
+    if (pty.workspaceOpen) {
       pty.closeWorkspace()
     }
     const workspaceTree = useWorkspaceTree()
     if (workspaceTree.isEditorPageActive) {
-      // Clicar em outra página recolhe e minimiza o editor, mantendo apenas Files fixado.
+      // Clicar em outra página devolve o panel para o lado dela.
       savedPageBeforeEditor.value = null
-      workspaceTree.setEditorLayout('collapsed')
+      workspaceTree.setEditorLayout('split')
     }
     if (target !== ARTIFACTS_PAGE) artifactReturnPage.value = null
     const selected = projects.selected

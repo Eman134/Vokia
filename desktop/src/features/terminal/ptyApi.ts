@@ -57,7 +57,6 @@ export interface SavedPtySession {
 export interface PtyWorkspaceState {
   workspaceOpen: boolean
   dockMode: boolean
-  dockFraction: number
   layoutMode: string
   focusedId: string | null
   zoomedId: string | null
@@ -66,7 +65,6 @@ export interface PtyWorkspaceState {
 export interface PtyWorkspaceStateUpdate {
   workspaceOpen?: boolean
   dockMode?: boolean
-  dockFraction?: number
   layoutMode?: string
   focusedId?: string | null
   zoomedId?: string | null

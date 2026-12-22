@@ -4,20 +4,24 @@ import { useI18n } from 'vue-i18n'
 import { moveFocusInContainer } from '../../../ui/keyboardNav'
 import UiIcon from '../../../ui/UiIcon.vue'
 import { useArtifacts } from '../../artifacts/useArtifacts'
-import { fileIconSpec, splitFileName } from '../filePresentation'
-import { isArtifactTabKey, parseArtifactTabId } from '../store/panelTabs'
+import { describeTab } from '../../sidePanel/tabDescriptor'
+import { useSidePanel } from '../../sidePanel/useSidePanel'
+import { panelTabKind, parseArtifactTabId } from '../store/panelTabs'
 import { useWorkspaceTree } from '../useWorkspaceTree'
 import { focusedNavPath, isListNavKey, OPEN_ARTIFACT_CONTEXT_MENU, OPEN_TREE_CONTEXT_MENU, STATUS_BADGE } from './treePanelShared'
 
 const { t } = useI18n()
 const tree = useWorkspaceTree()
+const panel = useSidePanel()
 const artifacts = useArtifacts()
 const openContextMenu = inject(OPEN_TREE_CONTEXT_MENU)
 const openArtifactContextMenu = inject(OPEN_ARTIFACT_CONTEXT_MENU)
 const list = ref<HTMLElement>()
 
 const artifactById = computed(() => new Map(artifacts.documents.map((item) => [item.id, item])))
-const isShown = (path: string) => path === tree.activeFilePath && tree.editorLayout !== 'collapsed'
+const isShown = (path: string) => path === tree.activeFilePath && panel.tabsShown
+const rows = computed(() => tree.openFiles.map((key) => ({ key, ...describeTab(key, artifacts.documents) })))
+const isFile = (key: string) => panelTabKind(key) === 'file'
 
 function artifactOf(key: string) {
   const id = parseArtifactTabId(key)
@@ -27,7 +31,7 @@ function artifactOf(key: string) {
 function openMenu(event: MouseEvent, path: string): void {
   const artifact = artifactOf(path)
   if (artifact) openArtifactContextMenu?.(event, artifact)
-  else openContextMenu?.(event, { path, isDir: false })
+  else if (isFile(path)) openContextMenu?.(event, { path, isDir: false })
 }
 
 function startItemDrag(key: string, event: PointerEvent): void {
@@ -36,7 +40,7 @@ function startItemDrag(key: string, event: PointerEvent): void {
     tree.startArtifactDrag(id, artifactById.value.get(id)?.title ?? id, event)
     return
   }
-  tree.startFileDrag(key, event)
+  if (isFile(key)) tree.startFileDrag(key, event)
 }
 
 function onKeydown(event: KeyboardEvent, path: string): void {
@@ -69,7 +73,7 @@ function onKeydown(event: KeyboardEvent, path: string): void {
     </div>
     <ul ref="list" role="listbox" :aria-label="t('workspaceTree.openEditors')" class="flex max-h-32 flex-col gap-0.5 overflow-y-auto">
       <li
-        v-for="path in tree.openFiles"
+        v-for="{ key: path, ...tab } in rows"
         :key="path"
         role="option"
         :aria-selected="isShown(path)"
@@ -82,21 +86,15 @@ function onKeydown(event: KeyboardEvent, path: string): void {
           data-open-editor-item
           :data-nav-path="path"
           class="flex min-w-0 flex-1 cursor-pointer items-center gap-1.5 rounded-sm text-left focus-visible:outline-2 focus-visible:outline-ink-pen"
-          :title="artifactOf(path)?.title ?? path"
+          :title="tab.title"
           @click="tree.consumeSuppressedClick() || tree.openFromTree(path)"
           @pointerdown="startItemDrag(path, $event)"
           @keydown="onKeydown($event, path)"
         >
-          <span v-if="isArtifactTabKey(path)" :class="artifactOf(path)?.kind === 'prototipo' ? 'shrink-0 text-accent' : 'shrink-0 text-muted'" aria-hidden="true">
-            {{ artifactOf(path)?.kind === 'prototipo' ? '◈' : '▤' }}
-          </span>
-          <UiIcon v-else :path="fileIconSpec(path).path" :size="13" :class="['shrink-0', fileIconSpec(path).colorClass]" />
-          <span v-if="isArtifactTabKey(path)" class="min-w-0 flex-1 truncate text-[11.5px]">
-            {{ artifactOf(path)?.title ?? parseArtifactTabId(path) }}
-          </span>
-          <span v-else class="flex min-w-0 flex-1 items-baseline font-mono text-[11px]">
-            <span class="min-w-0 truncate">{{ splitFileName(path).stem }}</span>
-            <span v-if="splitFileName(path).ext" class="shrink-0">{{ splitFileName(path).ext }}</span>
+          <UiIcon :path="tab.iconPath" :size="13" :class="['shrink-0', tab.iconClass]" />
+          <span class="flex min-w-0 flex-1 items-baseline" :class="tab.kind === 'file' ? 'font-mono text-[11px]' : 'text-[11.5px]'">
+            <span class="min-w-0 truncate">{{ tab.stem }}</span>
+            <span v-if="tab.ext" class="shrink-0">{{ tab.ext }}</span>
           </span>
           <span v-if="tree.gitStatusByPath.get(path)" class="shrink-0 font-mono text-[10px] font-bold" :class="STATUS_BADGE[tree.gitStatusByPath.get(path)!].className">
             {{ STATUS_BADGE[tree.gitStatusByPath.get(path)!].letter }}

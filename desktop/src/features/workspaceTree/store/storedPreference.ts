@@ -32,3 +32,11 @@ export function writeStored(key: string, value: string): void {
     // Ignora erro de armazenamento.
   }
 }
+
+export function readStored(key: string): string | null {
+  try {
+    return localStorage.getItem(key)
+  } catch {
+    return null
+  }
+}

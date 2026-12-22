@@ -175,10 +175,9 @@ watch(
     pty.totalCount,
   ],
   () => {
-    if (pty.workspaceOpen || props.external) {
-      scheduleFit()
-      if (props.focused) term?.focus()
-    }
+    // Fora da vista o hospedeiro mede zero e o ajuste é ignorado.
+    scheduleFit()
+    if (props.focused && (pty.workspaceOpen || props.external)) term?.focus()
   },
 )
 

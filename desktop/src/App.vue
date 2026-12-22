@@ -26,8 +26,11 @@ import { useInterruptedRuns } from './features/panel/useInterruptedRuns'
 import SplashScreen from './features/system/SplashScreen.vue'
 import AppOverlays from './shell/AppOverlays.vue'
 import { useTrayActions } from './shell/useTrayActions'
-import WorkspaceEditorPane from './features/workspaceTree/WorkspaceEditorPane.vue'
-import WorkspaceTreeEdgeTab from './features/workspaceTree/WorkspaceTreeEdgeTab.vue'
+import { panelSpace } from './features/sidePanel/panelWidths'
+import SidePanel from './features/sidePanel/SidePanel.vue'
+import { useSidePanel } from './features/sidePanel/useSidePanel'
+import { useSplitResize } from './features/sidePanel/useSplitResize'
+import { useElementWidth } from './ui/useElementWidth'
 import WorkspaceTreePanel from './features/workspaceTree/WorkspaceTreePanel.vue'
 import { useWorkspaceTree } from './features/workspaceTree/useWorkspaceTree'
 import UiEmpty from './ui/UiEmpty.vue'
@@ -54,6 +57,7 @@ const moments = useMoments()
 const guidedTour = useGuidedTour()
 const interruptedRuns = useInterruptedRuns()
 const workspaceTree = useWorkspaceTree()
+const sidePanel = useSidePanel()
 const pageViews = computed(() => PAGE_VIEWS[navigation.page] ?? null)
 const showTopBar = computed(() => navigation.page !== 'onboarding')
 const showRail = computed(() => navigation.page !== 'onboarding' && shellLayout.showRail)
@@ -74,120 +78,20 @@ const railWidth = computed(() => {
 // Publicada na raiz: o workspace de terminais e a paleta renderizam fora do container do shell.
 watchEffect(() => document.documentElement.style.setProperty('--rail-w', `${railWidth.value}px`))
 
+const rowRef = ref<HTMLElement | null>(null)
 const editorAreaRef = ref<HTMLElement | null>(null)
-const terminalsTabActive = computed(() => ptyTerminals.workspaceOpen && !ptyTerminals.docked)
-const showEditorPane = computed(
-  () =>
-    workspaceTree.openFiles.length > 0 &&
-    (workspaceTree.editorLayout === 'split' || workspaceTree.editorLayout === 'full'),
-)
-const isEditorFull = computed(() => showEditorPane.value && workspaceTree.editorLayout === 'full')
+const treeColumn = ref<HTMLElement | null>(null)
+const rowWidth = useElementWidth(rowRef)
+const treeWidth = useElementWidth(treeColumn)
+const isEditorFull = computed(() => sidePanel.tabsShown && workspaceTree.editorLayout === 'full')
+const space = computed(() => panelSpace(rowWidth.value, sidePanel.filesShown ? treeWidth.value : 0, sidePanel.columnShown))
+const pageHidden = computed(() => isEditorFull.value || space.value.hidePage)
 // O editor em tela cheia cobre o workspace de terminais: a barra de ação volta a ficar disponível sobre ele.
-const terminalsVisible = computed(() => terminalsTabActive.value && !isEditorFull.value)
-
-const AUTO_FULL_LEFT_MIN_PX = 240
-const AUTO_FULL_EDITOR_PCT = 78
-const UNEXPAND_DRAG_MIN_PX = 80
-
-const isResizingEditor = ref(false)
-const editorResizePreview = ref<{ mode: 'expand' } | { mode: 'collapse'; rightPx: number } | null>(null)
-
-function startEditorSplitResize(event: PointerEvent): void {
-  if (event.button !== 0) return
-  const container = editorAreaRef.value
-  const handle = event.currentTarget as HTMLElement | null
-  const layout = workspaceTree.editorLayout
-  if (!container || !handle || (layout !== 'split' && layout !== 'full')) return
-  event.preventDefault()
-
-  const rect = container.getBoundingClientRect()
-  if (rect.width <= 0) return
-
-  handle.setPointerCapture(event.pointerId)
-  isResizingEditor.value = true
-  editorResizePreview.value = null
-
-  const startX = event.clientX
-  const initialPct = workspaceTree.editorWidthPct
-  let lastX = startX
-  let finished = false
-
-  function cleanup(): void {
-    handle?.removeEventListener('pointermove', onMove)
-    handle?.removeEventListener('pointerup', onUp)
-    handle?.removeEventListener('pointercancel', onCancel)
-    window.removeEventListener('blur', onCancel)
-    if (handle?.hasPointerCapture(event.pointerId)) {
-      try {
-        handle.releasePointerCapture(event.pointerId)
-      } catch {
-        // Ignora se já foi liberado.
-      }
-    }
-    isResizingEditor.value = false
-    editorResizePreview.value = null
-  }
-
-  function finish(applyThreshold: boolean): void {
-    if (finished) return
-    finished = true
-    cleanup()
-    if (!applyThreshold) return
-
-    const remainingPx = Math.max(0, lastX - rect.left)
-    const pct = ((rect.right - lastX) / rect.width) * 100
-    if (layout === 'split') {
-      if (remainingPx < AUTO_FULL_LEFT_MIN_PX || pct >= AUTO_FULL_EDITOR_PCT) {
-        workspaceTree.setEditorWidthPct(initialPct)
-        workspaceTree.setEditorLayout('full')
-      }
-    } else if (layout === 'full') {
-      if (lastX - startX >= UNEXPAND_DRAG_MIN_PX && remainingPx >= UNEXPAND_DRAG_MIN_PX) {
-        workspaceTree.setEditorLayout('split')
-        workspaceTree.setEditorWidthPct(pct)
-      }
-    }
-  }
-
-  function onMove(moveEvent: PointerEvent): void {
-    if ((moveEvent.buttons & 1) === 0) {
-      finish(true)
-      return
-    }
-    lastX = moveEvent.clientX
-    const remainingPx = Math.max(0, lastX - rect.left)
-    const pct = ((rect.right - lastX) / rect.width) * 100
-
-    if (layout === 'split') {
-      workspaceTree.setEditorWidthPct(pct)
-      if (remainingPx < AUTO_FULL_LEFT_MIN_PX || pct >= AUTO_FULL_EDITOR_PCT) {
-        editorResizePreview.value = { mode: 'expand' }
-      } else {
-        editorResizePreview.value = null
-      }
-    } else if (layout === 'full') {
-      if (lastX - startX >= UNEXPAND_DRAG_MIN_PX && remainingPx >= UNEXPAND_DRAG_MIN_PX) {
-        const rightPx = Math.max(120, rect.right - lastX)
-        editorResizePreview.value = { mode: 'collapse', rightPx }
-      } else {
-        editorResizePreview.value = null
-      }
-    }
-  }
-
-  function onUp(): void {
-    finish(true)
-  }
-
-  function onCancel(): void {
-    finish(false)
-  }
-
-  handle.addEventListener('pointermove', onMove)
-  handle.addEventListener('pointerup', onUp)
-  handle.addEventListener('pointercancel', onCancel)
-  window.addEventListener('blur', onCancel)
-}
+const terminalsVisible = computed(() => ptyTerminals.workspaceOpen && !isEditorFull.value)
+// Em tela cheia os terminais saem da aba do panel, que fica escondida por baixo.
+const terminalTarget = computed(() => (ptyTerminals.workspaceOpen ? null : sidePanel.terminalHost))
+const panelStyle = computed(() => (pageHidden.value ? { flex: '1 1 0%' } : { width: `${workspaceTree.editorWidthPct}%` }))
+const { resizing, preview: resizePreview, start: startSplitResize } = useSplitResize(editorAreaRef)
 
 function onGlobalKeydown(event: KeyboardEvent): void {
   if (event.altKey || !(event.ctrlKey || event.metaKey)) return
@@ -201,6 +105,11 @@ function onGlobalKeydown(event: KeyboardEvent): void {
     } else {
       globalSearch.toggle()
     }
+    return
+  }
+  if (event.shiftKey && event.key.toLowerCase() === 'b') {
+    event.preventDefault()
+    sidePanel.toggle()
     return
   }
   if (event.key === '`') {
@@ -239,75 +148,71 @@ onUnmounted(() => window.removeEventListener('keydown', onGlobalKeydown))
   </main>
   <div v-else-if="connection.ready" class="flex h-dvh bg-bg text-ink">
     <AppRail v-if="showRail" />
-    <div
-      class="flex min-h-0 min-w-0 flex-1"
-      :style="ptyTerminals.docked ? { paddingBottom: ptyTerminals.dockHeight } : undefined"
-    >
-      <div class="flex min-h-0 min-w-0 flex-1 flex-col">
-        <AppTopBar v-if="showTopBar" />
-        <div class="flex min-h-0 min-w-0 flex-1">
-          <div ref="editorAreaRef" class="relative flex min-h-0 min-w-0 flex-1">
-            <div v-show="!isEditorFull && !terminalsTabActive" class="@container/page flex min-h-0 min-w-0 flex-1">
-              <Transition
-                mode="out-in"
-                enter-active-class="transition-opacity duration-150 ease-out motion-reduce:transition-none"
-                enter-from-class="opacity-0"
-                enter-to-class="opacity-100"
-                leave-active-class="transition-opacity duration-100 ease-in motion-reduce:transition-none"
-                leave-from-class="opacity-100"
-                leave-to-class="opacity-0"
-              >
-                <div v-if="pageViews" :key="navigation.page" class="flex min-h-0 min-w-0 flex-1">
-                  <component :is="view" v-for="(view, index) in pageViews" :key="index" />
-                </div>
-                <UiEmpty
-                  v-else
-                  :key="`empty-${navigation.page}`"
-                  class="flex-1 justify-center"
-                  :title="PAGE_LABELS[navigation.page]"
-                  :text="t('app.unbuiltPage')"
-                />
-              </Transition>
-            </div>
-            <RealTerminalWorkspace :hidden-by-editor="isEditorFull" />
-            <template v-if="showEditorPane">
-              <div
-                v-if="workspaceTree.editorLayout === 'split' || workspaceTree.editorLayout === 'full'"
-                class="z-10 w-1.5 shrink-0 cursor-col-resize touch-none bg-line/60 transition-colors hover:bg-accent"
-                :class="isResizingEditor ? 'bg-accent' : ''"
-                aria-hidden="true"
-                @pointerdown="startEditorSplitResize"
-              />
-              <div
-                class="flex min-h-0 min-w-0 flex-col"
-                :class="isResizingEditor ? 'pointer-events-none select-none' : ''"
-                :style="
-                  workspaceTree.editorLayout === 'split'
-                    ? { width: `${workspaceTree.editorWidthPct}%` }
-                    : { flex: '1 1 0%' }
-                "
-              >
-                <WorkspaceEditorPane />
+    <div class="flex min-h-0 min-w-0 flex-1 flex-col">
+      <AppTopBar v-if="showTopBar" />
+      <!-- A faixa reservada à direita é do menu flutuante da navegação, que nunca cobre o conteúdo. -->
+      <div ref="rowRef" class="relative flex min-h-0 min-w-0 flex-1 pr-[var(--edge-dock-w,0px)]">
+        <div ref="editorAreaRef" class="relative flex min-h-0 min-w-0 flex-1">
+          <div v-show="!pageHidden && !terminalsVisible" class="@container/page flex min-h-0 min-w-0 flex-1">
+            <Transition
+              mode="out-in"
+              enter-active-class="transition-opacity duration-150 ease-out motion-reduce:transition-none"
+              enter-from-class="opacity-0"
+              enter-to-class="opacity-100"
+              leave-active-class="transition-opacity duration-100 ease-in motion-reduce:transition-none"
+              leave-from-class="opacity-100"
+              leave-to-class="opacity-0"
+            >
+              <div v-if="pageViews" :key="navigation.page" class="flex min-h-0 min-w-0 flex-1">
+                <component :is="view" v-for="(view, index) in pageViews" :key="index" />
               </div>
-            </template>
-            <div
-              v-if="editorResizePreview?.mode === 'expand'"
-              class="pointer-events-none absolute inset-0 z-30 border-2 border-dashed border-accent/70 bg-accent/15 transition-opacity"
-              aria-hidden="true"
-            />
-            <div
-              v-else-if="editorResizePreview?.mode === 'collapse'"
-              class="pointer-events-none absolute inset-y-0 right-0 z-30 border-l-2 border-dashed border-accent/70 bg-accent/15 transition-opacity"
-              :style="{ width: `${editorResizePreview.rightPx}px` }"
-              aria-hidden="true"
-            />
+              <UiEmpty
+                v-else
+                :key="`empty-${navigation.page}`"
+                class="flex-1 justify-center"
+                :title="PAGE_LABELS[navigation.page]"
+                :text="t('app.unbuiltPage')"
+              />
+            </Transition>
           </div>
-          <WorkspaceTreePanel v-if="shellLayout.showFilesEdgeTab && workspaceTree.pinned" />
+          <!-- Uma única instância, levada até a aba do panel: os terminais não são recriados nem perdem histórico. -->
+          <Teleport :to="terminalTarget ?? 'body'" :disabled="!terminalTarget">
+            <RealTerminalWorkspace v-show="terminalTarget || terminalsVisible" :in-panel="!!terminalTarget" />
+          </Teleport>
+          <div
+            v-show="sidePanel.columnShown && !pageHidden && !terminalsVisible"
+            class="z-10 w-1.5 shrink-0 cursor-col-resize touch-none bg-line/60 transition-colors hover:bg-accent"
+            :class="resizing ? 'bg-accent' : ''"
+            aria-hidden="true"
+            data-testid="panel-resize"
+            @pointerdown="startSplitResize"
+          />
+          <!-- Escondido em vez de desmontado: rolagem, escopo do diff e edição continuam ao reabrir. -->
+          <div
+            v-show="sidePanel.columnShown && !terminalsVisible"
+            class="flex min-h-0 min-w-0 flex-col"
+            :class="[resizing ? 'pointer-events-none select-none' : '', pageHidden ? '' : 'min-w-[360px]!']"
+            :style="panelStyle"
+          >
+            <SidePanel />
+          </div>
+          <div
+            v-if="resizePreview?.mode === 'expand'"
+            class="pointer-events-none absolute inset-0 z-30 border-2 border-dashed border-accent/70 bg-accent/15"
+            aria-hidden="true"
+          />
+          <div
+            v-else-if="resizePreview?.mode === 'collapse'"
+            class="pointer-events-none absolute inset-y-0 right-0 z-30 border-l-2 border-dashed border-accent/70 bg-accent/15"
+            :style="{ width: `${resizePreview.rightPx}px` }"
+            aria-hidden="true"
+          />
+        </div>
+        <div ref="treeColumn" class="flex min-h-0 shrink-0" :class="space.floatFiles ? 'absolute inset-y-0 right-[var(--edge-dock-w,0px)] z-30 shadow-paper' : ''">
+          <WorkspaceTreePanel v-show="!terminalsVisible" />
         </div>
       </div>
     </div>
-    <WorkspaceTreePanel v-if="shellLayout.showFilesEdgeTab && !workspaceTree.pinned" />
-    <WorkspaceTreeEdgeTab v-if="shellLayout.showFilesEdgeTab" />
     <ActionBar v-if="shellLayout.showActionBar && !terminalsVisible && navigation.page !== 'work-hub' && navigation.page !== 'conversas'" @compose="backlog.startRequest()" />
   </div>
   <SplashScreen v-else />

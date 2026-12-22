@@ -47,5 +47,3 @@ export const ICON_BTN_CLASSES = `inline-flex size-6.5 cursor-pointer items-cente
 export const ICON_BTN_ACTIVE_CLASSES = 'bg-accent-soft text-accent'
 export const ICON_STROKE = { fill: 'none', stroke: 'currentColor', 'stroke-width': '1.5', 'stroke-linecap': 'round', 'stroke-linejoin': 'round' } as const
 
-// O menu de contexto é teleportado para o body: clicar nele não é "clique fora" do painel.
-export const TREE_MENU_SELECTOR = '[data-testid="workspace-tree-context-menu"]'

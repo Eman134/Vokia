@@ -7,7 +7,7 @@ import { useBacklog } from '../backlog/useBacklog'
 import { usePrototypeEditor } from '../prototype/usePrototypeEditor'
 import { useProjects } from '../projects/useProjects'
 import { useFeed } from '../team/useFeed'
-import { artifactTabKey } from './store/panelTabs'
+import { artifactTabKey, panelTabKind } from './store/panelTabs'
 import { useActiveFile } from './store/useActiveFile'
 import { useEditorLayout } from './store/useEditorLayout'
 import { useFileDrag } from './store/useFileDrag'
@@ -55,8 +55,8 @@ export const useWorkspaceTree = defineStore('workspaceTree', () => {
     missingWorktrees.value = new Set()
   })
 
-  const panel = usePanelLayout(available)
-  const visible = computed(() => available.value && (panel.open.value || panel.pinned.value))
+  const panel = usePanelLayout()
+  const visible = computed(() => available.value && panel.open.value)
   const directories = useTreeDirectories(context, showHidden, (missingRoot) => {
     if (!usingWorktree.value || missingRoot !== activeRoot.value) return false
     const next = new Set(missingWorktrees.value)
@@ -79,12 +79,20 @@ export const useWorkspaceTree = defineStore('workspaceTree', () => {
   watch(hasGit, (ready) => {
     if (!ready) onlyChanged.value = false
   })
-  const activeFile = useActiveFile(context)
+  const rootOf = (path: string): string => tabs.rootOf(path)
+  const activeFile = useActiveFile(context, rootOf)
   const editor = useEditorLayout()
-  const tabs = useOpenFiles(activeFile, editor)
+  const tabs = useOpenFiles(activeFile, editor, () => activeRoot.value)
   const isEditorPageActive = computed(
     () => tabs.openFiles.value.length > 0 && editor.editorLayout.value === 'full',
   )
+  // Git status, polling e disco só importam com a coluna aberta ou um arquivo à vista no panel.
+  const watching = computed(() => {
+    const key = activeFile.activeFilePath.value
+    const layout = editor.editorLayout.value
+    const showsFile = !!key && panelTabKind(key) === 'file' && (layout === 'split' || layout === 'full')
+    return visible.value || (available.value && showsFile)
+  })
   const activeFileName = computed(() => {
     const current = activeFile.activeFilePath.value
     if (!current) return ''
@@ -99,7 +107,7 @@ export const useWorkspaceTree = defineStore('workspaceTree', () => {
       navigation.restoreSavedPageFromEditor()
     }
   })
-  const absolutePathOf = (relativePath: string, rootPath?: string | null) => absolutePathIn(rootPath || activeRoot.value, relativePath)
+  const absolutePathOf = (relativePath: string, rootPath?: string | null) => absolutePathIn(rootPath || rootOf(relativePath), relativePath)
   const drag = useFileDrag(absolutePathOf)
 
   function selectProjectScope(): void {
@@ -145,18 +153,12 @@ export const useWorkspaceTree = defineStore('workspaceTree', () => {
   const unlisteners: UnlistenFn[] = []
 
   function scheduleRefresh(): void {
-    if (!visible.value) return
+    if (!watching.value) return
     if (refreshTimer !== null) clearTimeout(refreshTimer)
     refreshTimer = setTimeout(() => {
       refreshTimer = null
       void refreshAll()
     }, REFRESH_DEBOUNCE_MS)
-  }
-
-  // Solto, o painel flutua por cima do editor que acabou de abrir: escolher arquivo nele o fixa ao lado.
-  async function openFromTree(relativePath: string): Promise<void> {
-    if (!panel.pinned.value && !panel.compact.value) panel.setPinned(true)
-    await tabs.selectOpenFile(relativePath)
   }
 
   // Com um protótipo na aba principal, outro protótipo troca o da aba principal em vez de abrir no painel.
@@ -165,7 +167,7 @@ export const useWorkspaceTree = defineStore('workspaceTree', () => {
     return useArtifacts().documents.some((document) => document.id === artifactId && document.kind === PROTOTYPE_KIND)
   }
 
-  async function openArtifact(artifactId: string, _options?: { compact?: boolean }): Promise<void> {
+  async function openArtifact(artifactId: string): Promise<void> {
     if (redirectsToMainPrototype(artifactId)) return useNavigation().openArtifactDocument(artifactId)
     const key = artifactTabKey(artifactId)
     await tabs.selectOpenFile(key)
@@ -201,7 +203,7 @@ export const useWorkspaceTree = defineStore('workspaceTree', () => {
       feed.notify(String(cause))
       return
     }
-    if (!rootPath || rootPath === activeRoot.value) await tabs.closeOpenFile(relativePath)
+    if (tabs.rootOf(relativePath) === target.rootPath) await tabs.discardFile(relativePath)
     await refreshAll()
   }
 
@@ -211,7 +213,6 @@ export const useWorkspaceTree = defineStore('workspaceTree', () => {
     activeRoot,
     () => {
       directories.reset()
-      tabs.closeAll()
       if (!available.value) return git.clear()
       void git.refreshGitStatus()
       if (visible.value) void directories.loadDir('')
@@ -225,11 +226,11 @@ export const useWorkspaceTree = defineStore('workspaceTree', () => {
   })
 
   watch(
-    visible,
-    (isVisible) => {
+    watching,
+    (isWatching) => {
       if (pollTimer !== null) clearInterval(pollTimer)
       pollTimer = null
-      if (!isVisible) return
+      if (!isWatching) return
       void refreshAll()
       pollTimer = setInterval(() => void refreshAll(), POLL_INTERVAL_MS)
     },
@@ -256,8 +257,6 @@ export const useWorkspaceTree = defineStore('workspaceTree', () => {
 
   return {
     open: panel.open,
-    pinned: panel.pinned,
-    compact: panel.compact,
     width: panel.width,
     onlyChanged,
     showHidden,
@@ -299,6 +298,15 @@ export const useWorkspaceTree = defineStore('workspaceTree', () => {
     pinnedFiles: tabs.pinnedFiles,
     previewFilePath: tabs.previewFilePath,
     keepFileOpen: tabs.keepFileOpen,
+    addTab: tabs.addTab,
+    tabRoots: tabs.tabRoots,
+    pendingClose: tabs.pendingClose,
+    rootOf,
+    draftOf: tabs.draftOf,
+    setDraft: tabs.setDraft,
+    cancelClose: tabs.cancelClose,
+    discardFile: tabs.discardFile,
+    restoreTabs: tabs.restore,
     editorLayout: editor.editorLayout,
     editorWidthPct: editor.editorWidthPct,
     isEditorPageActive,
@@ -308,13 +316,10 @@ export const useWorkspaceTree = defineStore('workspaceTree', () => {
     fileLoading: activeFile.fileLoading,
     fileSaving: activeFile.fileSaving,
     fileError: activeFile.fileError,
-    setPinned: panel.setPinned,
-    setCompact: panel.setCompact,
+    setOpen: panel.setOpen,
     setWidth: panel.setWidth,
     resetWidth: panel.resetWidth,
     toggleOpen: panel.toggleOpen,
-    collapseToEdge: panel.collapseToEdge,
-    closePopup: panel.closePopup,
     selectProjectScope,
     selectWorktreeScope,
     toggleWorktreeScope,
@@ -323,7 +328,7 @@ export const useWorkspaceTree = defineStore('workspaceTree', () => {
     refreshAll,
     openFile: tabs.openFile,
     selectOpenFile: tabs.selectOpenFile,
-    openFromTree,
+    openFromTree: tabs.selectOpenFile,
     openArtifact,
     closeOpenFile: tabs.closeOpenFile,
     togglePinTab: tabs.togglePinTab,
@@ -339,9 +344,7 @@ export const useWorkspaceTree = defineStore('workspaceTree', () => {
     deleteFile,
     setEditorLayout: tabs.setEditorLayout,
     setEditorWidthPct: editor.setEditorWidthPct,
-    setFileDirty: tabs.setFileDirty,
     saveActiveFile,
-    closeFile: tabs.closeAll,
     openExternalActiveFile: activeFile.openExternal,
     revealActiveFile: activeFile.reveal,
   }

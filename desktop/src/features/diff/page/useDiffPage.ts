@@ -1,5 +1,6 @@
 import { onMounted, ref, watch } from 'vue'
 import { useProjects } from '../../projects/useProjects'
+import type { DiffTarget } from '../../sidePanel/useSidePanel'
 import { useCommitHistory } from './useCommitHistory'
 import { useDiffScope } from './useDiffScope'
 import { useDiffViewer } from './useDiffViewer'
@@ -10,7 +11,8 @@ import { useWorkingChanges } from './useWorkingChanges'
 export type DiffSidebarTab = 'changes' | 'history'
 
 // Monta as partes da página de diff e decide o que recarregar quando o projeto, o escopo ou a aba mudam.
-export function useDiffPage() {
+// Embutida no panel, o alvo vem de quem a abriu e o alvo pendente da página fica para a página.
+export function useDiffPage(embeddedTarget?: () => DiffTarget | null) {
   const projects = useProjects()
   const error = ref<string | null>(null)
   const tab = ref<DiffSidebarTab>('changes')
@@ -26,16 +28,20 @@ export function useDiffPage() {
     await Promise.all([changes.load(), git.loadSummary(), history.load(tab.value === 'history')])
   }
 
+  const applyOpeningTarget = () => (embeddedTarget ? scope.applyTarget(embeddedTarget()) : scope.applyPendingTarget())
+
   onMounted(() => {
-    scope.applyPendingTarget()
+    applyOpeningTarget()
     void refreshAll()
   })
+
+  if (embeddedTarget) watch(embeddedTarget, (target) => scope.applyTarget(target))
 
   watch(
     () => projects.selected?.id,
     () => {
       scope.reset()
-      scope.applyPendingTarget()
+      applyOpeningTarget()
       void refreshAll()
     },
   )

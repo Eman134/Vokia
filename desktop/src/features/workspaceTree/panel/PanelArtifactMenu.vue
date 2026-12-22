@@ -9,13 +9,12 @@ import { useArtifactContextActions } from '../../artifacts/page/useArtifactConte
 import { artifactTabKey } from '../store/panelTabs'
 import { useWorkspaceTree } from '../useWorkspaceTree'
 
-const PROTOTYPE_KIND = 'prototipo'
 
 const tree = useWorkspaceTree()
 const editing = ref<ArtifactDocument | null>(null)
 
 const actions = useArtifactContextActions({
-  openEntry: (entry) => void tree.openArtifact(entry.id, { compact: entry.document?.kind === PROTOTYPE_KIND }),
+  openEntry: (entry) => void tree.openArtifact(entry.id),
   closeIfOpen: (...ids) => ids.forEach((id) => void tree.closeOpenFile(artifactTabKey(id))),
   edit: (document) => (editing.value = document),
 })

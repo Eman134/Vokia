@@ -1,7 +1,6 @@
 <script setup lang="ts">
 import { computed, ref, watch } from 'vue'
 import { useI18n } from 'vue-i18n'
-import { INK_FOCUS_CLASSES } from '../../../ui/handDrawn'
 import { fetchArtifact, type ArtifactDocument } from '../../artifacts/artifactApi'
 import ArtifactDocumentView from '../../artifacts/ArtifactDocumentView.vue'
 import { useArtifacts } from '../../artifacts/useArtifacts'
@@ -58,37 +57,6 @@ watch(() => artifacts.documents, () => {
 
 <template>
   <div data-testid="artifact-pane-view" class="flex h-full min-h-0 flex-1 flex-col bg-surface">
-    <header class="flex h-10 shrink-0 items-center justify-between gap-2 border-b border-line bg-surface px-3">
-      <div class="flex min-w-0 items-center gap-2">
-        <span :class="document?.kind === 'prototipo' ? 'text-accent' : 'text-muted'" aria-hidden="true">
-          {{ document?.kind === 'prototipo' ? '◈' : '▤' }}
-        </span>
-        <span class="truncate text-caption font-semibold text-ink">
-          {{ document?.title ?? artifactId }}
-        </span>
-      </div>
-
-      <div class="flex shrink-0 items-center gap-1">
-        <button
-          type="button"
-          class="h-6.5 cursor-pointer rounded-sm px-2 text-caption font-medium text-muted hover:bg-hover hover:text-ink"
-          :class="INK_FOCUS_CLASSES"
-          @click="tree.setEditorLayout(tree.editorLayout === 'full' ? 'split' : 'full')"
-        >
-          {{ tree.editorLayout === 'full' ? t('workspaceTree.splitLayout') : t('workspaceTree.fullLayout') }}
-        </button>
-        <button
-          type="button"
-          class="grid size-6.5 cursor-pointer place-items-center rounded-sm text-muted hover:bg-hover hover:text-ink"
-          :class="INK_FOCUS_CLASSES"
-          :aria-label="t('workspaceTree.closeTab')"
-          @click="closeCurrent"
-        >
-          ×
-        </button>
-      </div>
-    </header>
-
     <div v-if="loading && !document" class="flex flex-1 items-center justify-center text-caption text-muted">
       {{ t('common.loading') }}
     </div>

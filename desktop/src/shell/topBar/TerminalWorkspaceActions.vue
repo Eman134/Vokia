@@ -1,6 +1,7 @@
 <script setup lang="ts">
-import { Minus, PanelBottom, Plus } from 'lucide-vue-next'
+import { Minus, PanelRight, Plus } from 'lucide-vue-next'
 import { useI18n } from 'vue-i18n'
+import { useSidePanel } from '../../features/sidePanel/useSidePanel'
 import { usePtyTerminals } from '../../features/terminal/usePtyTerminals'
 import { INK_FOCUS_CLASSES } from '../../ui/handDrawn'
 import UiIcon from '../../ui/UiIcon.vue'
@@ -14,6 +15,7 @@ const LAYOUT_BUTTON_CLASSES = `h-7 cursor-pointer rounded-sm px-2 text-tiny font
 
 const { t } = useI18n()
 const terminals = usePtyTerminals()
+const panel = useSidePanel()
 </script>
 
 <template>
@@ -39,9 +41,10 @@ const terminals = usePtyTerminals()
     type="button"
     :class="`inline-flex h-7 cursor-pointer items-center gap-1 rounded-sm px-2 text-tiny font-medium text-muted hover:bg-hover hover:text-ink ${INK_FOCUS_CLASSES}`"
     :title="t('terminal.workspace.dock')"
-    @click="terminals.toggleDock()"
+    data-testid="terminal-move-to-panel"
+    @click="panel.openTerminal()"
   >
-    <UiIcon :icon="PanelBottom" :size="13" />
+    <UiIcon :icon="PanelRight" :size="13" />
     <span class="max-sm:hidden">{{ t('terminal.workspace.dock') }}</span>
   </button>
   <button

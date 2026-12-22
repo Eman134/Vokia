@@ -7,7 +7,6 @@ export function usePanelResize() {
   let stop: (() => void) | null = null
 
   function startResize(event: PointerEvent): void {
-    if (!tree.pinned) return
     event.preventDefault()
     const startX = event.clientX
     // No modo automático não há largura guardada: parte da que está na tela.

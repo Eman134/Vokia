@@ -22,7 +22,7 @@ import { isTextArtifact } from './artifactEditing'
 import { fileNameOf, fileUrlOf, isTemporaryArtifactPath, mediaKindOf } from './preview/artifactMedia'
 import { useArtifactChangeRequest } from './useArtifactChangeRequest'
 import { useArtifacts } from './useArtifacts'
-import { useWorkspaceTree } from '../workspaceTree/useWorkspaceTree'
+import { useSidePanel } from '../sidePanel/useSidePanel'
 
 const MARGIN_HEIGHT = 400
 const MARGIN_SEED = 4
@@ -38,7 +38,7 @@ const emit = defineEmits<{ edit: []; removed: []; back: []; openDocument: [id: s
 
 const { t, locale } = useI18n()
 const artifacts = useArtifacts()
-const workspaceTree = useWorkspaceTree()
+const sidePanel = useSidePanel()
 const projects = useProjects()
 const feed = useFeed()
 const docRef = toRef(props, 'document')
@@ -173,7 +173,7 @@ async function remove(): Promise<void> {
               {{ group.name }}
             </option>
           </select>
-          <UiButton variant="quiet" size="sm" :disabled="artifacts.saving" data-testid="artifact-pin-panel" @press="void workspaceTree.openArtifact(document.id, { compact: true })">
+          <UiButton variant="quiet" size="sm" :disabled="artifacts.saving" data-testid="artifact-pin-panel" @press="void sidePanel.openArtifact(document.id)">
             {{ t('workspaceTree.pinInPanel') }}
           </UiButton>
           <UiButton variant="quiet" size="sm" :disabled="artifacts.saving" data-testid="artifact-share" @press="state.copyArtifactLink">

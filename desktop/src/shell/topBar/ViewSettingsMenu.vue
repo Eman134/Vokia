@@ -2,26 +2,25 @@
 import { SlidersHorizontal } from 'lucide-vue-next'
 import { useI18n } from 'vue-i18n'
 import { INK_FOCUS_CLASSES } from '../../ui/handDrawn'
+import { useSidePanel } from '../../features/sidePanel/useSidePanel'
 import UiIcon from '../../ui/UiIcon.vue'
 import UiTooltip from '../../ui/UiTooltip.vue'
 import { useShellLayout, type ShellLayoutState } from '../useShellLayout'
 import { TOOL_ACTIVE_CLASSES, TOOL_IDLE_CLASSES } from './topBarClasses'
-import { useFilesPanelToggle } from './useFilesPanelToggle'
 import { useTopBarPopover } from './useTopBarPopover'
 
 const VIEW_TOGGLES: readonly { key: keyof ShellLayoutState; labelKey: string }[] = [
   { key: 'showBreadcrumb', labelKey: 'app.topBar.toggleBreadcrumb' },
   { key: 'showPageTitle', labelKey: 'app.topBar.togglePageTitle' },
   { key: 'showConversationSidebar', labelKey: 'app.topBar.toggleConversationSidebar' },
-  { key: 'showFilesEdgeTab', labelKey: 'app.topBar.toggleFilesEdgeTab' },
   { key: 'showActionBar', labelKey: 'app.topBar.toggleActionBar' },
 ]
-const CHECKBOX_CLASSES = 'size-3.5 cursor-pointer accent-accent disabled:cursor-not-allowed'
+const CHECKBOX_CLASSES = 'size-3.5 cursor-pointer accent-accent'
 
 const { t } = useI18n()
 const shellLayout = useShellLayout()
 const menu = useTopBarPopover()
-const filesPanel = useFilesPanelToggle()
+const panel = useSidePanel()
 </script>
 
 <template>
@@ -57,15 +56,14 @@ const filesPanel = useFilesPanelToggle()
           @change="shellLayout.toggleFocusMode()"
         />
       </label>
-      <label class="flex cursor-pointer items-center justify-between gap-2 rounded-sm px-1.5 py-1 text-small text-ink hover:bg-hover has-disabled:cursor-not-allowed has-disabled:opacity-50">
+      <label class="flex cursor-pointer items-center justify-between gap-2 rounded-sm px-1.5 py-1 text-small text-ink hover:bg-hover">
         <span>{{ t('app.topBar.toggleSidePanel') }}</span>
         <input
           type="checkbox"
           data-testid="topbar-side-panel-toggle"
           :class="CHECKBOX_CLASSES"
-          :checked="filesPanel.shown.value"
-          :disabled="!filesPanel.available.value"
-          @change="filesPanel.toggle()"
+          :checked="panel.columnShown"
+          @change="panel.toggle()"
         />
       </label>
       <label

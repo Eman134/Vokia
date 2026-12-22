@@ -9,7 +9,6 @@ export interface ShellLayoutState {
   showBreadcrumb: boolean
   showPageTitle: boolean
   showConversationSidebar: boolean
-  showFilesEdgeTab: boolean
   showActionBar: boolean
 }
 
@@ -18,7 +17,6 @@ const DEFAULTS: ShellLayoutState = {
   showBreadcrumb: true,
   showPageTitle: true,
   showConversationSidebar: true,
-  showFilesEdgeTab: true,
   showActionBar: true,
 }
 
@@ -35,8 +33,6 @@ function readStored(): ShellLayoutState {
         typeof parsed.showConversationSidebar === 'boolean'
           ? parsed.showConversationSidebar
           : DEFAULTS.showConversationSidebar,
-      showFilesEdgeTab:
-        typeof parsed.showFilesEdgeTab === 'boolean' ? parsed.showFilesEdgeTab : DEFAULTS.showFilesEdgeTab,
       showActionBar: typeof parsed.showActionBar === 'boolean' ? parsed.showActionBar : DEFAULTS.showActionBar,
     }
   } catch {
@@ -50,7 +46,6 @@ export const useShellLayout = defineStore('shellLayout', () => {
   const showBreadcrumb = ref(initial.showBreadcrumb)
   const showPageTitle = ref(initial.showPageTitle)
   const showConversationSidebar = ref(initial.showConversationSidebar)
-  const showFilesEdgeTab = ref(initial.showFilesEdgeTab)
   const showActionBar = ref(initial.showActionBar)
   let layoutTouched = false
 
@@ -60,7 +55,6 @@ export const useShellLayout = defineStore('shellLayout', () => {
       showBreadcrumb: showBreadcrumb.value,
       showPageTitle: showPageTitle.value,
       showConversationSidebar: showConversationSidebar.value,
-      showFilesEdgeTab: showFilesEdgeTab.value,
       showActionBar: showActionBar.value,
     }
   }
@@ -96,7 +90,6 @@ export const useShellLayout = defineStore('shellLayout', () => {
       if (typeof parsed.showBreadcrumb === 'boolean') showBreadcrumb.value = parsed.showBreadcrumb
       if (typeof parsed.showPageTitle === 'boolean') showPageTitle.value = parsed.showPageTitle
       if (typeof parsed.showConversationSidebar === 'boolean') showConversationSidebar.value = parsed.showConversationSidebar
-      if (typeof parsed.showFilesEdgeTab === 'boolean') showFilesEdgeTab.value = parsed.showFilesEdgeTab
       if (typeof parsed.showActionBar === 'boolean') showActionBar.value = parsed.showActionBar
       persistLocal(currentPayload())
     } catch {
@@ -112,7 +105,6 @@ export const useShellLayout = defineStore('shellLayout', () => {
       showBreadcrumb,
       showPageTitle,
       showConversationSidebar,
-      showFilesEdgeTab,
       showActionBar,
     }
     map[key].value = !map[key].value
@@ -125,7 +117,6 @@ export const useShellLayout = defineStore('shellLayout', () => {
       showBreadcrumb,
       showPageTitle,
       showConversationSidebar,
-      showFilesEdgeTab,
       showActionBar,
     }
     map[key].value = value
@@ -150,7 +141,6 @@ export const useShellLayout = defineStore('shellLayout', () => {
     showBreadcrumb.value = DEFAULTS.showBreadcrumb
     showPageTitle.value = DEFAULTS.showPageTitle
     showConversationSidebar.value = DEFAULTS.showConversationSidebar
-    showFilesEdgeTab.value = DEFAULTS.showFilesEdgeTab
     showActionBar.value = DEFAULTS.showActionBar
     persist()
   }
@@ -160,7 +150,6 @@ export const useShellLayout = defineStore('shellLayout', () => {
     showBreadcrumb,
     showPageTitle,
     showConversationSidebar,
-    showFilesEdgeTab,
     showActionBar,
     isFocusMode,
     toggle,

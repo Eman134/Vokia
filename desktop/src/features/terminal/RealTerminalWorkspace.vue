@@ -8,41 +8,13 @@ import PtyTerminalPane from './PtyTerminalPane.vue'
 import { usePtyTerminals } from './usePtyTerminals'
 
 const PLUS_ICON = 'M8 3v10M3 8h10'
-const DOCK_ICON = 'M2 2.5h12v11H2zM2 9h12'
-const MINIMIZE_ICON = 'M3.5 8h9'
-const DOCK_KEYBOARD_STEP = 0.05
+const FULL_SCREEN_ICON = 'M9.5 2.5h4v4M6.5 13.5h-4v-4M13.5 2.5L9 7M2.5 13.5L7 9'
 
-const props = defineProps<{
-  hiddenByEditor?: boolean
-}>()
+// No panel o cabeçalho é daqui; em tela cheia as ações ficam na barra superior.
+const props = defineProps<{ inPanel: boolean }>()
 
 const { t } = useI18n()
 const pty = usePtyTerminals()
-const isVisible = computed(() => pty.workspaceOpen && (pty.dockMode || !props.hiddenByEditor))
-
-function onResizePointerDown(event: PointerEvent): void {
-  const handle = event.currentTarget as HTMLElement
-  handle.setPointerCapture(event.pointerId)
-  const onMove = (move: PointerEvent) => {
-    pty.setDockFraction((window.innerHeight - move.clientY) / window.innerHeight)
-  }
-  const onEnd = () => {
-    handle.removeEventListener('pointermove', onMove)
-    handle.removeEventListener('pointerup', onEnd)
-    handle.removeEventListener('pointercancel', onEnd)
-  }
-  handle.addEventListener('pointermove', onMove)
-  handle.addEventListener('pointerup', onEnd)
-  handle.addEventListener('pointercancel', onEnd)
-}
-
-function onResizeKeydown(event: KeyboardEvent): void {
-  if (event.key === 'ArrowUp') pty.setDockFraction(pty.dockFraction + DOCK_KEYBOARD_STEP)
-  else if (event.key === 'ArrowDown') pty.setDockFraction(pty.dockFraction - DOCK_KEYBOARD_STEP)
-  else return
-  event.preventDefault()
-}
-
 const gridClasses = computed(() => {
   if (pty.zoomedId !== null) {
     return 'grid-cols-1 grid-rows-1'
@@ -72,31 +44,11 @@ function paneSpanClass(sessionId: string): string | undefined {
 
 <template>
   <section
-    v-show="isVisible"
     :aria-label="t('terminal.workspace.aria')"
-    class="@container flex flex-col bg-paper"
-    :class="
-      pty.dockMode
-        ? 'fixed right-0 bottom-0 z-45 border-t border-l border-line border-t-graphite-soft shadow-bar'
-        : 'min-h-0 min-w-0 flex-1'
-    "
-    :style="pty.dockMode ? { left: 'var(--rail-w, 88px)', height: pty.dockHeight } : undefined"
+    class="@container flex min-h-0 min-w-0 flex-1 flex-col bg-paper"
     data-testid="real-terminal-workspace"
   >
-    <div
-      v-if="pty.dockMode"
-      role="separator"
-      tabindex="0"
-      aria-orientation="horizontal"
-      :aria-label="t('terminal.workspace.resizeDock')"
-      :aria-valuenow="Math.round(pty.dockFraction * 100)"
-      :title="t('terminal.workspace.resizeDock')"
-      :class="`absolute inset-x-0 -top-1 z-10 h-2 cursor-row-resize touch-none hover:bg-line focus-visible:bg-line ${INK_FOCUS_CLASSES}`"
-      data-testid="terminal-dock-resize"
-      @pointerdown.prevent="onResizePointerDown"
-      @keydown="onResizeKeydown"
-    />
-    <header v-if="pty.dockMode" class="flex min-h-10 shrink-0 select-none flex-wrap items-center justify-between gap-x-3 gap-y-1.5 border-b border-line bg-paper px-3.5 py-1.5">
+    <header v-if="props.inPanel" class="flex min-h-10 shrink-0 select-none flex-wrap items-center justify-between gap-x-3 gap-y-1.5 border-b border-line bg-paper px-3.5 py-1.5">
       <div class="flex min-w-0 flex-wrap items-center gap-2.5">
         <span class="text-label font-semibold text-ink">{{ t('terminal.workspace.title') }}</span>
         <span class="font-mono text-tiny text-faint">
@@ -106,7 +58,7 @@ function paneSpanClass(sessionId: string): string | undefined {
           type="button"
           data-terminal-launcher
           :class="`inline-flex h-7 cursor-pointer items-center gap-1.5 rounded-sm border border-ink bg-ink px-2.5 text-small font-medium text-bg transition-opacity hover:opacity-90 ${INK_FOCUS_CLASSES}`"
-          @click="pty.openPalette($event.currentTarget as HTMLElement)"
+          @click="pty.openPalette($event.currentTarget as HTMLElement, { inPanel: true })"
         >
           <UiIcon :path="PLUS_ICON" :size="13" />
           <span>{{ t('terminal.workspace.newTerminal') }}</span>
@@ -140,19 +92,11 @@ function paneSpanClass(sessionId: string): string | undefined {
         <button
           type="button"
           :class="`inline-flex h-7 cursor-pointer items-center gap-1.5 rounded-sm px-2.5 text-small font-medium text-muted hover:bg-hover hover:text-ink ${INK_FOCUS_CLASSES}`"
-          @click="pty.toggleDock()"
+          data-testid="terminal-panel-full"
+          @click="pty.openFullScreen()"
         >
-          <UiIcon :path="DOCK_ICON" :size="13" />
-          <span>{{ pty.dockMode ? t('terminal.workspace.fullScreen') : t('terminal.workspace.dock') }}</span>
-        </button>
-        <button
-          type="button"
-          :class="`grid size-7 cursor-pointer place-items-center rounded-sm text-muted hover:bg-hover hover:text-ink ${INK_FOCUS_CLASSES}`"
-          :aria-label="t('terminal.workspace.minimize')"
-          :title="t('terminal.workspace.minimize')"
-          @click="pty.closeWorkspace()"
-        >
-          <UiIcon :path="MINIMIZE_ICON" :size="14" />
+          <UiIcon :path="FULL_SCREEN_ICON" :size="13" />
+          <span>{{ t('terminal.workspace.fullScreen') }}</span>
         </button>
       </div>
     </header>

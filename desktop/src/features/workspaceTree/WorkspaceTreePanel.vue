@@ -11,23 +11,19 @@ import TreeContextMenu from './panel/TreeContextMenu.vue'
 import TreePanelHeader from './panel/TreePanelHeader.vue'
 import { OPEN_ARTIFACT_CONTEXT_MENU, OPEN_TREE_CONTEXT_MENU, TREE_LIST_CONTAINER } from './panel/treePanelShared'
 import { usePanelResize } from './panel/usePanelResize'
-import { usePopupDismiss } from './panel/usePopupDismiss'
 import WorkspaceSearchResults from './panel/WorkspaceSearchResults.vue'
 import { AUTO_WIDTH_STYLE } from './store/usePanelLayout'
 import { useWorkspaceTree } from './useWorkspaceTree'
 import WorkspaceTreeNode from './WorkspaceTreeNode.vue'
 
-const PINNED_CLASSES = 'relative flex h-full min-h-0 max-w-[45vw] shrink-0 flex-col border-l border-line bg-surface max-sm:max-w-[55vw]'
-const POPUP_CLASSES = 'fixed right-3 top-14 bottom-16 z-40 flex max-w-[calc(100vw-1.5rem)] flex-col rounded-md border border-line bg-surface shadow-paper'
+const COLUMN_CLASSES = 'relative flex h-full min-h-0 max-w-[45vw] shrink-0 flex-col border-l border-line bg-surface max-sm:max-w-[55vw]'
 
 const { t } = useI18n()
 const tree = useWorkspaceTree()
-const panel = ref<HTMLElement>()
 const treeContainer = ref<HTMLElement>()
 const contextMenu = ref<InstanceType<typeof TreeContextMenu>>()
 const artifactMenu = ref<InstanceType<typeof PanelArtifactMenu>>()
 const { startResize } = usePanelResize()
-usePopupDismiss(panel)
 
 provide(TREE_LIST_CONTAINER, treeContainer)
 provide(OPEN_TREE_CONTEXT_MENU, (event, target) => void contextMenu.value?.openAt(event, target))
@@ -49,8 +45,8 @@ function onFilterKeydown(event: KeyboardEvent): void {
 </script>
 
 <template>
-  <aside v-if="tree.visible" ref="panel" data-testid="workspace-tree-panel" :style="widthStyle" :class="tree.pinned ? PINNED_CLASSES : POPUP_CLASSES">
-    <div v-if="tree.pinned" class="absolute top-0 bottom-0 left-0 z-10 w-1 cursor-col-resize hover:bg-accent/40" aria-hidden="true" @pointerdown="startResize" @dblclick="tree.resetWidth" />
+  <aside v-if="tree.visible" data-testid="workspace-tree-panel" :style="widthStyle" :class="COLUMN_CLASSES">
+    <div class="absolute top-0 bottom-0 left-0 z-10 w-1 cursor-col-resize hover:bg-accent/40" aria-hidden="true" @pointerdown="startResize" @dblclick="tree.resetWidth" />
 
     <!-- `w-0 min-w-full`: cabeçalho e trechos de busca não ditam a largura automática. -->
     <TreePanelHeader class="w-0 min-w-full" />

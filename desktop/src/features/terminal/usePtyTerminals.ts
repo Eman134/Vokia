@@ -25,11 +25,6 @@ import type { PaletteAnchorRect } from './palettePosition'
 
 export type TerminalSplitMode = 'auto' | 'columns'
 
-const DOCK_DEFAULT_FRACTION = 0.52
-const DOCK_MIN_FRACTION = 0.2
-const DOCK_MAX_FRACTION = 0.85
-const STATE_SAVE_DEBOUNCE_MS = 200
-
 type OutputListener = (chunk: Uint8Array) => void
 
 export const usePtyTerminals = defineStore('ptyTerminals', () => {
@@ -37,7 +32,6 @@ export const usePtyTerminals = defineStore('ptyTerminals', () => {
   const pendingSessions = ref<SavedPtySession[]>([])
   const workspaceOpen = ref(false)
   const dockMode = ref(false)
-  const dockFraction = ref(DOCK_DEFAULT_FRACTION)
   const layoutMode = ref<TerminalSplitMode>('auto')
   const zoomedId = ref<string | null>(null)
   const detachedIds = ref<string[]>([])
@@ -59,13 +53,12 @@ export const usePtyTerminals = defineStore('ptyTerminals', () => {
   let appReady = false
   let desiredOpenOnReady = false
   let restorePromise: Promise<void> | null = null
-  let dockFractionTimer: ReturnType<typeof setTimeout> | undefined
+  // Um terminal pedido de dentro do panel nasce nele; de qualquer outro lugar, em tela cheia.
+  let spawnInPanel = false
 
   const activeCount = computed(() => sessions.value.filter((s) => s.alive).length)
   const totalCount = computed(() => sessions.value.length + pendingSessions.value.length)
   const attachedSessions = computed(() => sessions.value.filter((s) => !detachedIds.value.includes(s.id)))
-  const docked = computed(() => workspaceOpen.value && dockMode.value)
-  const dockHeight = computed(() => `${(dockFraction.value * 100).toFixed(2)}vh`)
 
   function persistState(patch: PtyWorkspaceStateUpdate): void {
     if (!hydrated) return
@@ -136,7 +129,6 @@ export const usePtyTerminals = defineStore('ptyTerminals', () => {
   }
 
   function stop(): void {
-    clearTimeout(dockFractionTimer)
     stopOutput?.()
     stopExit?.()
     stopSessionUpdated?.()
@@ -164,10 +156,6 @@ export const usePtyTerminals = defineStore('ptyTerminals', () => {
       mergeLiveTitles(snapshot.pendingSessions)
 
       dockMode.value = snapshot.state.dockMode
-      dockFraction.value = Math.min(
-        DOCK_MAX_FRACTION,
-        Math.max(DOCK_MIN_FRACTION, snapshot.state.dockFraction || DOCK_DEFAULT_FRACTION),
-      )
       layoutMode.value = snapshot.state.layoutMode === 'columns' ? 'columns' : 'auto'
 
       const allIds = new Set([
@@ -186,7 +174,8 @@ export const usePtyTerminals = defineStore('ptyTerminals', () => {
           ? snapshot.state.zoomedId
           : null
 
-      desiredOpenOnReady = snapshot.state.workspaceOpen
+      // Com os terminais no panel não há tela cheia a reabrir.
+      desiredOpenOnReady = snapshot.state.workspaceOpen && !snapshot.state.dockMode
       hydrated = true
     } catch {
       // Backend ainda pode estar inicializando.
@@ -263,9 +252,12 @@ export const usePtyTerminals = defineStore('ptyTerminals', () => {
       sessions.value = [...sessions.value, info]
       focusedId.value = info.id
       zoomedId.value = null
-      workspaceOpen.value = true
       paletteOpen.value = false
-      persistState({ workspaceOpen: true, focusedId: info.id, zoomedId: null })
+      if (!spawnInPanel) {
+        workspaceOpen.value = true
+        persistState({ workspaceOpen: true })
+      }
+      persistState({ focusedId: info.id, zoomedId: null })
       return info
     } catch (cause) {
       error.value = cause instanceof Error ? cause.message : String(cause)
@@ -357,10 +349,28 @@ export const usePtyTerminals = defineStore('ptyTerminals', () => {
     persistState({ workspaceOpen: false })
   }
 
+  // Leva os terminais para a aba do panel, sem encerrar nem recriar nenhum.
+  async function moveToPanel(): Promise<void> {
+    workspaceOpen.value = false
+    dockMode.value = true
+    persistState({ workspaceOpen: false, dockMode: true })
+    if (pendingSessions.value.length > 0) await restorePendingSessions()
+  }
+
+  function leavePanel(): void {
+    dockMode.value = false
+    persistState({ dockMode: false })
+  }
+
+  async function openFullScreen(): Promise<void> {
+    if (totalCount.value === 0) return openPalette()
+    await openWorkspace()
+  }
+
   function toggleWorkspace(): void {
     if (totalCount.value === 0) {
-      paletteAnchor.value = null
-      paletteOpen.value = !paletteOpen.value
+      if (paletteOpen.value) closePalette()
+      else openPalette()
       return
     }
     if (workspaceOpen.value) {
@@ -379,7 +389,8 @@ export const usePtyTerminals = defineStore('ptyTerminals', () => {
     return anchor as PaletteAnchorRect
   }
 
-  function openPalette(anchor?: HTMLElement | PaletteAnchorRect | null): void {
+  function openPalette(anchor?: HTMLElement | PaletteAnchorRect | null, options?: { inPanel: boolean }): void {
+    spawnInPanel = options?.inPanel ?? false
     paletteAnchor.value = toAnchorRect(anchor)
     paletteOpen.value = true
   }
@@ -437,19 +448,6 @@ export const usePtyTerminals = defineStore('ptyTerminals', () => {
     persistState({ zoomedId: zoomedId.value })
   }
 
-  function toggleDock(): void {
-    dockMode.value = !dockMode.value
-    persistState({ dockMode: dockMode.value })
-  }
-
-  function setDockFraction(next: number): void {
-    dockFraction.value = Math.min(DOCK_MAX_FRACTION, Math.max(DOCK_MIN_FRACTION, next))
-    clearTimeout(dockFractionTimer)
-    dockFractionTimer = setTimeout(() => {
-      persistState({ dockFraction: dockFraction.value })
-    }, STATE_SAVE_DEBOUNCE_MS)
-  }
-
   function setLayoutMode(next: TerminalSplitMode): void {
     layoutMode.value = next
     persistState({ layoutMode: next })
@@ -470,9 +468,6 @@ export const usePtyTerminals = defineStore('ptyTerminals', () => {
     pendingSessions,
     workspaceOpen,
     dockMode,
-    dockFraction,
-    docked,
-    dockHeight,
     layoutMode,
     zoomedId,
     focusedId,
@@ -498,14 +493,15 @@ export const usePtyTerminals = defineStore('ptyTerminals', () => {
     kill,
     openWorkspace,
     closeWorkspace,
+    moveToPanel,
+    leavePanel,
+    openFullScreen,
     toggleWorkspace,
     openPalette,
     closePalette,
     toggleZoom,
     isDetached,
     detach,
-    toggleDock,
-    setDockFraction,
     setLayoutMode,
     focusPane,
     dismissError,
