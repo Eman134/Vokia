@@ -35,6 +35,7 @@ const artifacts = useArtifacts()
 const terminalsActive = computed(() => terminals.workspaceOpen)
 const editorFullActive = computed(() => !terminalsActive.value && workspaceTree.isEditorPageActive)
 const overlayPageActive = computed(() => terminalsActive.value || editorFullActive.value)
+const onboarding = computed(() => navigation.page === 'onboarding')
 const activeProject = computed(() => projects.selected)
 const showProjectSegment = computed(
   () =>
@@ -71,8 +72,10 @@ const conversation = useConversationLabel(overlayPageActive)
       >
         <UiIcon :icon="PanelLeft" :size="15" />
       </button>
+      <!-- Sem breadcrumb no onboarding: o seletor de página deixaria sair dele pela metade. -->
+      <span v-if="onboarding" data-tauri-drag-region class="text-small font-medium tracking-tight text-muted">{{ PRODUCT_NAME }}</span>
       <nav
-        v-if="shellLayout.showBreadcrumb"
+        v-else-if="shellLayout.showBreadcrumb"
         class="flex min-w-0 items-center gap-1 text-small"
         data-testid="project-context-bar"
         :aria-label="activeProject ? t('app.projectContextAria', { project: activeProject.name, page: pageLabel }) : pageLabel"

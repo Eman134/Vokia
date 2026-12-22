@@ -3,6 +3,7 @@ import { computed, onMounted, onUnmounted, ref, watch, watchEffect } from 'vue'
 import { useConnection } from './features/team/useConnection'
 import AppRail from './shell/AppRail.vue'
 import AppTopBar from './shell/AppTopBar.vue'
+import WindowTitleBar from './shell/WindowTitleBar.vue'
 import { PAGE_LABELS, RAIL_COLLAPSED_WIDTH, RAIL_EXPANDED_WIDTH } from './shell/railNav'
 import { useNavigation } from './shell/useNavigation'
 import { useShellLayout } from './shell/useShellLayout'
@@ -59,7 +60,6 @@ const interruptedRuns = useInterruptedRuns()
 const workspaceTree = useWorkspaceTree()
 const sidePanel = useSidePanel()
 const pageViews = computed(() => PAGE_VIEWS[navigation.page] ?? null)
-const showTopBar = computed(() => navigation.page !== 'onboarding')
 const showRail = computed(() => navigation.page !== 'onboarding' && shellLayout.showRail)
 const workspaceReady = computed(
   () => connection.ready && !connection.startupError && navigation.page !== 'onboarding',
@@ -140,16 +140,16 @@ onUnmounted(() => window.removeEventListener('keydown', onGlobalKeydown))
 </script>
 
 <template>
-  <main
-    v-if="connection.startupError"
-    class="flex h-dvh items-center justify-center bg-bg p-8 text-center text-body text-danger"
-  >
-    {{ connection.startupError }}
-  </main>
+  <div v-if="connection.startupError" class="flex h-dvh flex-col bg-bg">
+    <WindowTitleBar />
+    <main class="flex min-h-0 flex-1 items-center justify-center p-8 text-center text-body text-danger">
+      {{ connection.startupError }}
+    </main>
+  </div>
   <div v-else-if="connection.ready" class="flex h-dvh bg-bg text-ink">
     <AppRail v-if="showRail" />
     <div class="flex min-h-0 min-w-0 flex-1 flex-col">
-      <AppTopBar v-if="showTopBar" />
+      <AppTopBar />
       <!-- A faixa reservada à direita é do menu flutuante da navegação, que nunca cobre o conteúdo. -->
       <div ref="rowRef" class="relative flex min-h-0 min-w-0 flex-1 pr-[var(--edge-dock-w,0px)]">
         <div ref="editorAreaRef" class="relative flex min-h-0 min-w-0 flex-1">
@@ -215,6 +215,9 @@ onUnmounted(() => window.removeEventListener('keydown', onGlobalKeydown))
     </div>
     <ActionBar v-if="shellLayout.showActionBar && !terminalsVisible && navigation.page !== 'work-hub' && navigation.page !== 'conversas'" @compose="backlog.startRequest()" />
   </div>
-  <SplashScreen v-else />
+  <div v-else class="flex h-dvh flex-col bg-bg">
+    <WindowTitleBar />
+    <SplashScreen />
+  </div>
   <AppOverlays />
 </template>
