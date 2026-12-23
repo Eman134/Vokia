@@ -8,7 +8,7 @@ import { STORE } from './store-acessor.mjs'
 
 const [MODE, PHASE] = process.argv.slice(2)
 const OUT_DIR = process.env.PERSIST_OUT_DIR ?? 'e2e/evidencias-onboarding'
-const IDENTIFIER = 'com.vokia.desktop.e2eonboarding'
+const IDENTIFIER = process.env.IDENTIFIER ?? 'com.vokia.desktop.e2eonboarding'
 
 const SETTLE_MS = 400
 const TYPE_MS = 120

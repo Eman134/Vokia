@@ -12,7 +12,7 @@ import { createApoio, STEP_TIMEOUT_MS } from './orq-aceite-comum.mjs'
 import { STORE } from './store-acessor.mjs'
 
 const [COMMAND, PHASE] = process.argv.slice(2)
-const IDENTIFIER = 'com.vokia.desktop.e2ebarresp'
+const IDENTIFIER = process.env.IDENTIFIER ?? 'com.vokia.desktop.e2ebarresp'
 const OUT_DIR = process.env.PERSIST_OUT_DIR ?? 'e2e/evidencias-barra-responsiva'
 const FOLDER_NAME = 'vokia-e2e-barresp'
 const ACTIVE_MODEL = 'claude-haiku-5-5'

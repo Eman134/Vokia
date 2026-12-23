@@ -11,7 +11,7 @@ import { STORE } from './store-acessor.mjs'
 
 const [MODE, PHASE] = process.argv.slice(2)
 const OUT_DIR = process.env.PERSIST_OUT_DIR ?? 'e2e/evidencias-mcp-backlog'
-const IDENTIFIER = 'com.vokia.desktop.e2emcp'
+const IDENTIFIER = process.env.IDENTIFIER ?? 'com.vokia.desktop.e2emcp'
 const FAKE_DIR = join(OUT_DIR, 'fake')
 const TOKENS_PATH = join(FAKE_DIR, 'tokens.txt')
 const TOOLS_LIST_PATH = join(FAKE_DIR, 'tools-list.json')

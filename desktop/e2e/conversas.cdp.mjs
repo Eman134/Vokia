@@ -9,7 +9,7 @@ import { STORE } from './store-acessor.mjs'
 
 const [MODE, PHASE] = process.argv.slice(2)
 const OUT_DIR = process.env.PERSIST_OUT_DIR ?? 'e2e/evidencias-conversas'
-const IDENTIFIER = 'com.vokia.desktop.e2econv'
+const IDENTIFIER = process.env.IDENTIFIER ?? 'com.vokia.desktop.e2econv'
 const FAKE_CONFIG = join(OUT_DIR, 'fake', 'fake-config.json')
 
 const SUBTITLE = 'Cada agente tem a sua conversa: o que ele disse, o que rodou no terminal e o que vem na fila dele.'

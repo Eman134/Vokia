@@ -9,7 +9,7 @@ import { STORE } from './store-acessor.mjs'
 
 const [MODE, PHASE] = process.argv.slice(2)
 const OUT_DIR = process.env.PERSIST_OUT_DIR ?? 'e2e/evidencias-console-ao-vivo'
-const IDENTIFIER = 'com.vokia.desktop.e2econ'
+const IDENTIFIER = process.env.IDENTIFIER ?? 'com.vokia.desktop.e2econ'
 const FAKE_CONFIG = join(OUT_DIR, 'fake', 'fake-config.json')
 const FAKE_LOG = join(OUT_DIR, 'fake', 'fake-log.jsonl')
 const FAKE_OAUTH_TOKEN = 'oauth-e2e-fake-nao-usar'

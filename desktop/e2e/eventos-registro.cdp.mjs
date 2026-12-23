@@ -6,7 +6,7 @@ import { createKit } from './apoio-fases.mjs'
 import { STORE } from './store-acessor.mjs'
 
 const [MODE, PHASE] = process.argv.slice(2)
-const IDENTIFIER = 'com.vokia.desktop.e2e-eventos-registro'
+const IDENTIFIER = process.env.IDENTIFIER ?? 'com.vokia.desktop.e2e-eventos-registro'
 const VOKIA_EVENT = 'vokia://event'
 const SETTLE_MS = 400
 const WAIT_MS = 5000

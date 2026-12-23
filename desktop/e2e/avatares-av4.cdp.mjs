@@ -9,7 +9,7 @@ import { STORE } from './composer-comum.mjs'
 import { BUTTON_BY_TEXT, createMapDialog, DIALOG, HEADER_ADD, SHIFT } from './mapa-dialogo-comum.mjs'
 
 const [MODE, PHASE] = process.argv.slice(2)
-const IDENTIFIER = 'com.vokia.desktop.e2eav4'
+const IDENTIFIER = process.env.IDENTIFIER ?? 'com.vokia.desktop.e2eav4'
 const DATA_DIR = process.env.PERSIST_DATA_DIR
 const OUT_DIR = process.env.PERSIST_OUT_DIR ?? 'e2e/evidencias-av4'
 const SETTING_KEY = 'avatar_profiles'

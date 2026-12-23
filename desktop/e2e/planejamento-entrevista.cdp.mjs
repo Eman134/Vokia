@@ -10,7 +10,7 @@ import { STORE } from './store-acessor.mjs'
 
 const [MODE, PHASE] = process.argv.slice(2)
 const OUT_DIR = process.env.PERSIST_OUT_DIR ?? 'e2e/evidencias-planejamento-entrevista'
-const IDENTIFIER = 'com.vokia.desktop.e2e-planejamento-entrevista'
+const IDENTIFIER = process.env.IDENTIFIER ?? 'com.vokia.desktop.e2e-planejamento-entrevista'
 const POLL_MS = 200
 const WAIT_MS = 30000
 const IDLE_WAIT_MS = 60000

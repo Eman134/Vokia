@@ -7,7 +7,7 @@ import { join } from 'node:path'
 import { createComposer, STORE } from './composer-comum.mjs'
 
 const [MODE, PHASE] = process.argv.slice(2)
-const IDENTIFIER = 'com.vokia.desktop.e2e-etapa1'
+const IDENTIFIER = process.env.IDENTIFIER ?? 'com.vokia.desktop.e2e-etapa1'
 const VOKIA_EVENT = 'vokia://event'
 const WAIT_MS = 5000
 const FACTS = 14

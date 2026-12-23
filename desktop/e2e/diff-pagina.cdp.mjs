@@ -25,8 +25,9 @@ const T_JS = `${GLOBALS_JS}.$t`
 const STORE_JS = (id) => `${GLOBALS_JS}.$pinia._s.get('${id}')`
 const COMMIT_BOX = `document.querySelector('[data-testid=diff-commit-box]')`
 const FILE_ROWS = `[...document.querySelectorAll('aside .overflow-y-auto > div')].filter((row) => row.querySelector('input[type=checkbox]'))`
-const FILE_BUTTON = (path) => `${FILE_ROWS}.map((row) => row.querySelector('button')).find((b) => b?.textContent.includes(${JSON.stringify(path)}))`
-const DIFF_LINES = `[...document.querySelectorAll('section .font-mono.text-small > div')]`
+const BY_PATH = (path) => JSON.stringify(`[title="${path}"]`)
+const FILE_BUTTON = (path) => `${FILE_ROWS}.map((row) => row.querySelector('button')).find((b) => b?.querySelector(${BY_PATH(path)}))`
+const DIFF_LINES = `[...document.querySelectorAll('section .font-mono.text-small > div > div')]`
 
 const run = createVisualRun({
   outDir: OUT_DIR,
@@ -42,7 +43,9 @@ const translate = (key, params = {}) => evaluate(`${T_JS}(${JSON.stringify(key)}
 const exists = (js) => evaluate(`Boolean(${js})`)
 const lineTexts = () => evaluate(`${DIFF_LINES}.map((line) => line.textContent.replace(/\\s+/g, ' ').trim())`)
 const fileCount = () => evaluate(`${FILE_ROWS}.length`)
-const commitButtonText = () => evaluate(`${COMMIT_BOX}.querySelector('button')?.textContent.trim() ?? null`)
+// O botão de commit é o único sem aria-label: o de descrição e o de desfazer só têm ícone.
+const COMMIT_BUTTON = `${COMMIT_BOX}.querySelector('button:not([aria-label])')`
+const commitButtonText = () => evaluate(`${COMMIT_BUTTON}?.textContent.trim() ?? null`)
 
 function gitLog(folder) {
   return spawnSync('git', ['log', '--format=%s'], { cwd: folder, encoding: 'utf8' }).stdout.trim().split('\n')
@@ -80,15 +83,15 @@ async function checkChanges() {
 async function checkCommitSelection() {
   const allText = await commitButtonText()
   check('com tudo marcado o botão commita os dois arquivos', allText.includes('2'), allText)
-  await clickElement(`${FILE_ROWS}.find((row) => row.textContent.includes(${JSON.stringify(NEW_FILE)})).querySelector('input')`)
+  await clickElement(`${FILE_ROWS}.find((row) => row.querySelector(${BY_PATH(NEW_FILE)})).querySelector('input')`)
   const oneText = await commitButtonText()
   check('desmarcar um arquivo tira ele do commit', oneText.includes('1'), oneText)
-  check('sem título o botão de commit fica desabilitado', await evaluate(`${COMMIT_BOX}.querySelector('button').disabled`))
+  check('sem título o botão de commit fica desabilitado', await evaluate(`${COMMIT_BUTTON}.disabled`))
   await clickElement(`${COMMIT_BOX}.closest('aside').querySelector('label input')`)
   check('marcar todos volta a incluir os dois', (await commitButtonText()).includes('2'), await commitButtonText())
   await clickElement(`${COMMIT_BOX}.closest('aside').querySelector('label input')`)
   check('desmarcar todos zera a seleção', (await commitButtonText()).includes('0'), await commitButtonText())
-  await clickElement(`${FILE_ROWS}.find((row) => row.textContent.includes(${JSON.stringify(CODE_FILE)})).querySelector('input')`)
+  await clickElement(`${FILE_ROWS}.find((row) => row.querySelector(${BY_PATH(CODE_FILE)})).querySelector('input')`)
 }
 
 async function checkCommitAndUndo(folder) {
@@ -97,10 +100,10 @@ async function checkCommitAndUndo(folder) {
   await pressKey('Enter', 'Enter', 13, CTRL)
   const committed = await waitUntil(async () => (await fileCount()) === 1, LOAD_TIMEOUT_MS)
   check('Ctrl+Enter commita só o arquivo marcado', committed && gitLog(folder)[0] === COMMIT_SUMMARY, gitLog(folder))
-  check('o campo de título esvazia depois do commit', (await evaluate(`${COMMIT_BOX}.querySelector('input').value`)) === '')
+  check('o campo de título esvazia depois do commit', await waitUntil(async () => (await evaluate(`${COMMIT_BOX}.querySelector('input').value`)) === '', LOAD_TIMEOUT_MS))
   const last = await evaluate(`${COMMIT_BOX}.querySelector('.truncate')?.textContent.trim() ?? null`)
   check('o rodapé mostra o último commit', last === COMMIT_SUMMARY, last)
-  await clickElement(`${COMMIT_BOX}.querySelectorAll('button')[1]`)
+  await clickElement(`${COMMIT_BOX}.querySelector(${JSON.stringify(`button[aria-label="${await translate('diffPage.undoCommit')}"]`)})`)
   const undone = await waitUntil(async () => (await fileCount()) === 2, LOAD_TIMEOUT_MS)
   check('desfazer o commit devolve o arquivo às mudanças', undone && gitLog(folder)[0] !== COMMIT_SUMMARY, gitLog(folder))
 }
@@ -110,7 +113,7 @@ async function checkHistory() {
   const loaded = await waitUntil(() => exists(`document.querySelector('aside button.font-mono, aside [data-commit-sha], aside li')`), LOAD_TIMEOUT_MS)
   info('histórico carregado', loaded)
   const heading = await translate('diffPage.commitFilesHeading', { count: 1 })
-  const headingSeen = await waitUntil(() => evaluate(`document.querySelector('aside').textContent.includes(${JSON.stringify(heading)})`), LOAD_TIMEOUT_MS)
+  const headingSeen = await waitUntil(() => evaluate(`document.querySelector('[data-testid=diff-tab-history]').closest('aside').textContent.includes(${JSON.stringify(heading)})`), LOAD_TIMEOUT_MS)
   check('a aba de histórico abre o commit mais recente com seus arquivos', headingSeen, heading)
   const showsCommit = await waitUntil(async () => (await lineTexts()).some((line) => line.includes('answer')), LOAD_TIMEOUT_MS)
   check('o diff do commit lista o conteúdo commitado', showsCommit, await lineTexts())

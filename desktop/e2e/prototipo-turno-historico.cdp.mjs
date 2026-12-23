@@ -10,7 +10,7 @@ import { createKit } from './apoio-fases.mjs'
 import { createApoio } from './orq-aceite-comum.mjs'
 
 const [COMMAND, PHASE] = process.argv.slice(2)
-const IDENTIFIER = 'com.vokia.desktop.e2eprototurno'
+const IDENTIFIER = process.env.IDENTIFIER ?? 'com.vokia.desktop.e2eprototurno'
 const OUT_DIR = process.env.PERSIST_OUT_DIR ?? 'e2e/evidencias-prototipo-turno-historico'
 const FOLDER_NAME = 'vokia-e2e-prototurno'
 const ACTIVE_MODEL = 'claude-haiku-5-5'

@@ -9,7 +9,7 @@ import { STORE } from './store-acessor.mjs'
 
 const [MODE, PHASE] = process.argv.slice(2)
 const OUT_DIR = process.env.PERSIST_OUT_DIR ?? 'e2e/evidencias-mcp-real'
-const IDENTIFIER = 'com.vokia.desktop.e2emcpreal'
+const IDENTIFIER = process.env.IDENTIFIER ?? 'com.vokia.desktop.e2emcpreal'
 const FAKE_DIR = join(OUT_DIR, 'fake')
 const STREAM_PATH = join(FAKE_DIR, 'real-stream.jsonl')
 const TOKENS_PATH = join(OUT_DIR, 'tokens.txt')

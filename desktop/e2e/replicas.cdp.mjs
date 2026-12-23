@@ -11,7 +11,7 @@ import { createApoio, DELEGATE_BRIEF, STEP_TIMEOUT_MS } from './orq-aceite-comum
 import { STORE } from './store-acessor.mjs'
 
 const [COMMAND, PHASE] = process.argv.slice(2)
-const IDENTIFIER = 'com.vokia.desktop.e2eorq10'
+const IDENTIFIER = process.env.IDENTIFIER ?? 'com.vokia.desktop.e2eorq10'
 const OUT_DIR = process.env.PERSIST_OUT_DIR ?? 'e2e/evidencias-replicas'
 const WORK_REQUEST = 'trabalhe 6s'
 const SAMPLE_MS = 200

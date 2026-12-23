@@ -22,8 +22,9 @@ export function createKit({ identifier, dataDir, outDir, phase, resultPath, titl
 
   // Só mexe em diretório de dados do identificador de teste: nunca no do app do usuário.
   function resetDataDir() {
-    if (!dataDir || !dataDir.endsWith(identifier)) {
-      throw new Error(`PERSIST_DATA_DIR inválido (precisa terminar em ${identifier}): ${dataDir}`)
+    const expected = identifier
+    if (!dataDir || !dataDir.endsWith(expected)) {
+      throw new Error(`PERSIST_DATA_DIR inválido (precisa terminar em ${expected}): ${dataDir}`)
     }
     rmSync(dataDir, { recursive: true, force: true })
     mkdirSync(dataDir, { recursive: true })

@@ -28,7 +28,7 @@ const QUESTION_CODE = 'Qual é o código escrito na imagem anexada? Responda só
 const QUESTION_PHRASE = 'Qual é a frase do arquivo anexado? Responda só com a frase.'
 
 const kit = createKit({
-  identifier: 'com.vokia.desktop.e2eanexosreal',
+  identifier: process.env.IDENTIFIER ?? 'com.vokia.desktop.e2eanexosreal',
   dataDir: DATA_DIR,
   outDir: OUT_DIR,
   phase: PHASE,

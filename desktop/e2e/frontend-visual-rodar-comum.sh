@@ -11,6 +11,7 @@ mkdir -p "$OUT"
 rm -f "$OUT"/*.png "$OUT/checks.jsonl"
 : > "$LOG"
 
+. "$ROOT/e2e/limpeza-comum.sh"
 for port in "$VITE_PORT" "$CDP_PORT"; do
   if netstat -ano | grep -q ":$port .*LISTENING"; then
     echo "PORTA_OCUPADA $port" | tee -a "$LOG"
@@ -18,7 +19,6 @@ for port in "$VITE_PORT" "$CDP_PORT"; do
   fi
 done
 
-. "$ROOT/e2e/limpeza-comum.sh"
 e2e_isolar "$IDENTIFIER"
 export CDP_PORT APP_URL="http://localhost:$VITE_PORT" OUT_DIR="$OUT"
 DATA_DIR="${APPDATA}/${IDENTIFIER}"

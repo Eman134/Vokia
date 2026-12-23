@@ -8,7 +8,7 @@ import { createKit } from './apoio-fases.mjs'
 
 const [MODE, PHASE] = process.argv.slice(2)
 const OUT_DIR = process.env.PERSIST_OUT_DIR ?? 'e2e/evidencias-canal-marca'
-const IDENTIFIER = 'com.vokia.desktop.e2e-mc2'
+const IDENTIFIER = process.env.IDENTIFIER ?? 'com.vokia.desktop.e2e-mc2'
 const FAKE_DIR = join(OUT_DIR, 'fake')
 const FAKE_CONFIG = join(FAKE_DIR, 'fake-config.json')
 const FAKE_LOG = join(FAKE_DIR, 'fake-log.jsonl')

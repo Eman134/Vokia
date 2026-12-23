@@ -9,7 +9,7 @@ import { STORE } from './store-acessor.mjs'
 
 const [MODE, PHASE] = process.argv.slice(2)
 const OUT_DIR = process.env.PERSIST_OUT_DIR ?? 'e2e/evidencias-trilho-responsivo'
-const IDENTIFIER = 'com.vokia.desktop.e2etrilhoresp'
+const IDENTIFIER = process.env.IDENTIFIER ?? 'com.vokia.desktop.e2etrilhoresp'
 const RESULT_PATH = process.env.E2E_RESULT || 'e2e/evidencias-trilho-responsivo/RESULTADO.md'
 
 const SETTLE_MS = 450

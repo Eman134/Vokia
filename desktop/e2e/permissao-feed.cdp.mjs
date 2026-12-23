@@ -14,7 +14,7 @@ const [MODE, PHASE] = process.argv.slice(2)
 const CDP_PORT = process.env.PERSIST_CDP_PORT
 const APP_URL_PREFIX = process.env.PERSIST_APP_URL
 const OUT_DIR = process.env.PERSIST_OUT_DIR ?? 'e2e/evidencias-permissao-feed'
-const IDENTIFIER = 'com.vokia.desktop.e2e8b'
+const IDENTIFIER = process.env.IDENTIFIER ?? 'com.vokia.desktop.e2e8b'
 const DEV_CONFIG = JSON.parse(readFileSync('src-tauri/tauri.dev.conf.json', 'utf8'))
 const DEV_WINDOW_TITLE = DEV_CONFIG.app.windows[0].title
 

@@ -9,7 +9,7 @@ import { STORE } from './store-acessor.mjs'
 
 const [MODE, PHASE] = process.argv.slice(2)
 const OUT_DIR = process.env.PERSIST_OUT_DIR ?? 'e2e/evidencias-perfil'
-const IDENTIFIER = 'com.vokia.desktop.e2eperfil'
+const IDENTIFIER = process.env.IDENTIFIER ?? 'com.vokia.desktop.e2eperfil'
 const RESULT_PATH = process.env.E2E_RESULT || 'e2e/RESULTADO-onboarding.md'
 
 const SETTLE_MS = 400

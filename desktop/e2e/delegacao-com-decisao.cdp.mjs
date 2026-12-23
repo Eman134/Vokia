@@ -10,7 +10,7 @@ import { createKit } from './apoio-fases.mjs'
 import { createApoio, DELEGATE_BRIEF } from './orq-aceite-comum.mjs'
 
 const [COMMAND, PHASE] = process.argv.slice(2)
-const IDENTIFIER = 'com.vokia.desktop.e2edecdeleg'
+const IDENTIFIER = process.env.IDENTIFIER ?? 'com.vokia.desktop.e2edecdeleg'
 const OUT_DIR = process.env.PERSIST_OUT_DIR ?? 'e2e/evidencias-delegacao-com-decisao'
 const HELPER_WAIT_MS = 30000
 const DECISION_TITLE = 'Modo de execução?'

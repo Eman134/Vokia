@@ -10,7 +10,7 @@ import { fakeCli } from './fake-cli-comum.mjs'
 import { STORE } from './store-acessor.mjs'
 
 const [MODE, PHASE] = process.argv.slice(2)
-const IDENTIFIER = 'com.vokia.desktop.e2e50a'
+const IDENTIFIER = process.env.IDENTIFIER ?? 'com.vokia.desktop.e2e50a'
 const DATA_DIR = process.env.PERSIST_DATA_DIR
 const OUT_DIR = process.env.PERSIST_OUT_DIR ?? 'e2e/evidencias-50a'
 const FAKE_DIR = process.env.FAKE_CLAUDE_DIR

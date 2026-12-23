@@ -6,7 +6,7 @@ import { createCdp, waitUntil } from './cdp-comum.mjs'
 import { sha256 } from './apoio-fases.mjs'
 
 const [MODE] = process.argv.slice(2)
-const IDENTIFIER = 'com.vokia.desktop.e2e50b'
+const IDENTIFIER = process.env.IDENTIFIER ?? 'com.vokia.desktop.e2e50b'
 const DATA_DIR = join(process.env.APPDATA ?? '', IDENTIFIER)
 const AGENTS_FILE = join(DATA_DIR, 'agents.json')
 const OUT_DIR = 'e2e/evidencias-50b'

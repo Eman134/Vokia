@@ -9,7 +9,7 @@ import { STORE } from './store-acessor.mjs'
 const [MODE, PHASE] = process.argv.slice(2)
 const OUT_DIR = process.env.PERSIST_OUT_DIR ?? 'e2e/evidencias-visual'
 const SHOTS_DIR = resolve('e2e/evidencias-visual')
-const IDENTIFIER = 'com.vokia.desktop.e2evisual'
+const IDENTIFIER = process.env.IDENTIFIER ?? 'com.vokia.desktop.e2evisual'
 const FAKE_CONFIG = join(OUT_DIR, 'fake', 'fake-config.json')
 
 const SETTLE_MS = 450

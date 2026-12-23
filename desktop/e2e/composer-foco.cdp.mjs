@@ -6,7 +6,7 @@ import { createKit } from './apoio-fases.mjs'
 import { createComposer } from './composer-comum.mjs'
 
 const [MODE, PHASE] = process.argv.slice(2)
-const IDENTIFIER = 'com.vokia.desktop.e2e-composer-foco'
+const IDENTIFIER = process.env.IDENTIFIER ?? 'com.vokia.desktop.e2e-composer-foco'
 const ULTRA_CHARS = 90
 const BASE_TEXT = 'a'.repeat(ULTRA_CHARS - 5)
 const INSERT_AT = 10

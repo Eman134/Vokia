@@ -21,7 +21,7 @@ const OUTRO = 'git branch sempre-outro'
 const PROJECT_B = { name: 'Projeto sempre B E2E', folder: join(tmpdir(), 'vokia-e2e-projeto-sempre-b') }
 
 const kit = createKit({
-  identifier: 'com.vokia.desktop.e2eapsempre',
+  identifier: process.env.IDENTIFIER ?? 'com.vokia.desktop.e2eapsempre',
   dataDir: DATA_DIR,
   outDir: OUT_DIR,
   phase: PHASE,

@@ -10,7 +10,7 @@ const [MODE, PHASE] = process.argv.slice(2)
 const OUT_DIR = process.env.PERSIST_OUT_DIR ?? 'e2e/evidencias-tarefa-pedido'
 const SHOTS_DIR = resolve('e2e/evidencias-visual')
 const SHOT_SUFFIX = '-v4'
-const IDENTIFIER = 'com.vokia.desktop.e2etarefa'
+const IDENTIFIER = process.env.IDENTIFIER ?? 'com.vokia.desktop.e2etarefa'
 const FAKE_CONFIG = join(OUT_DIR, 'fake', 'fake-config.json')
 
 const SETTLE_MS = 450

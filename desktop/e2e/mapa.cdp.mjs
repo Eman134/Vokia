@@ -11,7 +11,7 @@ import { mkdtempSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 
 const [MODE, PHASE] = process.argv.slice(2)
-const IDENTIFIER = 'com.vokia.desktop.e2emapa'
+const IDENTIFIER = process.env.IDENTIFIER ?? 'com.vokia.desktop.e2emapa'
 const OUT_DIR = process.env.PERSIST_OUT_DIR ?? 'e2e/evidencias-mapa'
 const FAKE_DIR = process.env.FAKE_CLAUDE_DIR ?? join(OUT_DIR, 'fake')
 const WIDTHS_PX = [900, 1024, 1280]

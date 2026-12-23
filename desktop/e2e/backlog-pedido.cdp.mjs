@@ -9,7 +9,7 @@ import { STORE } from './store-acessor.mjs'
 
 const [MODE, PHASE] = process.argv.slice(2)
 const OUT_DIR = process.env.PERSIST_OUT_DIR ?? 'e2e/evidencias-backlog-pedido'
-const IDENTIFIER = 'com.vokia.desktop.e2e-bp2'
+const IDENTIFIER = process.env.IDENTIFIER ?? 'com.vokia.desktop.e2e-bp2'
 const POLL_MS = 250
 const SETTLE_MS = 400
 const WAIT_MS = 15000

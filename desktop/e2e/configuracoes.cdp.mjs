@@ -9,7 +9,7 @@ import { DB_FILE, createKit, sameJson, sha256 } from './apoio-fases.mjs'
 import { STORE } from './store-acessor.mjs'
 
 const [MODE, PHASE] = process.argv.slice(2)
-const IDENTIFIER = 'com.vokia.desktop.e2e6b'
+const IDENTIFIER = process.env.IDENTIFIER ?? 'com.vokia.desktop.e2e6b'
 const OUT_DIR = process.env.PERSIST_OUT_DIR
 const DATA_DIR = process.env.PERSIST_DATA_DIR
 const SETTLE_MS = 300

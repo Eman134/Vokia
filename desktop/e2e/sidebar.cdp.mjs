@@ -6,7 +6,7 @@ import { createVisualRun } from './frontend-visual-comum.mjs'
 import { createSeed, EXTRA_BRANCH } from './sidebar-dados.mjs'
 import { STORE } from './store-acessor.mjs'
 
-const IDENTIFIER = 'com.vokia.desktop.e2esidebar'
+const IDENTIFIER = process.env.IDENTIFIER ?? 'com.vokia.desktop.e2esidebar'
 const SETTLE_MS = 400
 const WAIT_MS = 12000
 // Na primeira abertura o motor confere os CLIs da máquina antes de liberar a interface.
