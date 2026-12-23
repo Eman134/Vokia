@@ -5,9 +5,8 @@ import BypassWarning from '../../permissions/BypassWarning.vue'
 import { EXECUTION_MODE_ICONS } from '../../permissions/executionModeIcons'
 import ExecutionModeMenu from '../../permissions/ExecutionModeMenu.vue'
 import { EXECUTION_MODE_INFO, type ExecutionMode } from '../../permissions/executionModes'
+import { useActiveExecutionThread } from '../../permissions/useActiveExecutionThread'
 import { useExecutionMode } from '../../permissions/useExecutionMode'
-import { useModeChoice } from '../../permissions/useModeChoice'
-import { useProjects } from '../../projects/useProjects'
 import UiButton from '../../../ui/UiButton.vue'
 
 const open = defineModel<boolean>('open', { required: true })
@@ -15,13 +14,14 @@ const open = defineModel<boolean>('open', { required: true })
 const { t } = useI18n()
 
 const store = useExecutionMode()
-const projects = useProjects()
-const projectId = computed(() => projects.selected?.id ?? null)
-const mode = computed(() => store.modeOf(projectId.value))
+const activeThread = useActiveExecutionThread()
+const projectId = activeThread.projectId
+const threadKey = activeThread.threadKey
+const mode = computed(() => store.modeForThread(threadKey.value, projectId.value))
 const current = computed(() => EXECUTION_MODE_INFO[mode.value])
 const currentIcon = computed(() => EXECUTION_MODE_ICONS[mode.value])
 const buttonLabel = computed(() => t('team.executionMode.buttonLabel', { label: current.value.label }))
-const { warningOpen, choose, acceptWarning } = useModeChoice(projectId)
+const warningOpen = ref(false)
 const rootRef = ref<HTMLElement>()
 const triggerRef = ref<{ $el: HTMLElement } | null>(null)
 const listId = useId()
@@ -51,9 +51,27 @@ function close(): void {
   triggerRef.value?.$el.focus()
 }
 
+function applyMode(next: ExecutionMode): void {
+  if (threadKey.value !== null) {
+    store.setForThread(threadKey.value, next, projectId.value)
+  } else if (projectId.value !== null) {
+    void store.set(projectId.value, next)
+  }
+}
+
 function select(next: ExecutionMode): void {
   close()
-  choose(next)
+  if (next === mode.value) return
+  if (next === 'bypass' && !store.warningAcknowledged) {
+    warningOpen.value = true
+    return
+  }
+  applyMode(next)
+}
+
+function acceptWarning(): void {
+  store.acknowledgeWarning()
+  applyMode('bypass')
 }
 
 function onKeydown(event: KeyboardEvent): void {
@@ -79,7 +97,7 @@ onUnmounted(() => {
 </script>
 
 <template>
-  <div v-if="projectId !== null" ref="rootRef" class="relative inline-flex items-center">
+  <div v-if="projectId !== null || threadKey !== null" ref="rootRef" class="relative inline-flex items-center">
     <UiButton
       ref="triggerRef"
       variant="quiet"

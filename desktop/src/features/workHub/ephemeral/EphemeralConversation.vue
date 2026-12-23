@@ -15,7 +15,8 @@ import {
 } from 'lucide-vue-next'
 import ContextGraphModal from '../../memory/ContextGraphModal.vue'
 import { pickAttachmentFiles } from '../../attachments/attachmentsApi'
-import { DEFAULT_EXECUTION_MODE, type ExecutionMode } from '../../permissions/executionModes'
+import { type ExecutionMode } from '../../permissions/executionModes'
+import { useExecutionMode } from '../../permissions/useExecutionMode'
 import ProjectContextPicker from '../../projects/ProjectContextPicker.vue'
 import { useProjects } from '../../projects/useProjects'
 import { useComposerMenus } from '../../team/bar/useComposerMenus'
@@ -64,6 +65,7 @@ const backlog = useBacklog()
 const roster = useRoster()
 const ephemeral = useEphemeral()
 const workHub = useWorkHub()
+const executionModeStore = useExecutionMode()
 const draft = ref('')
 const emptyDraftInput = ref<HTMLTextAreaElement>()
 const scrollContainer = ref<HTMLElement>()
@@ -73,7 +75,11 @@ const titleDraft = ref('')
 const titleInput = ref<HTMLInputElement>()
 const ttlMenuOpen = ref(false)
 const selectedRef = ref<SelectedGitRef | null>(null)
-const executionMode = ref<ExecutionMode>(DEFAULT_EXECUTION_MODE)
+const roomThreadKey = computed(() => `room:${props.room.id}`)
+const executionMode = computed<ExecutionMode>({
+  get: () => executionModeStore.modeForThread(roomThreadKey.value, props.room.projectId),
+  set: (next) => executionModeStore.setForThread(roomThreadKey.value, next, props.room.projectId),
+})
 const attachedPaths = ref<string[]>([])
 const emptyMirror = ref<HTMLElement>()
 const activeMirror = ref<HTMLElement>()
@@ -299,16 +305,19 @@ async function send(): Promise<void> {
   attachedPaths.value = []
   scrollToBottom('smooth')
   try {
+    const previousThreadKey = roomThreadKey.value
+    const chosenMode = executionMode.value
     const roomId = await workHub.persistRoom(props.room)
     if (roomId !== initialRoomId) {
       ephemeral.transferPendingTurn(initialRoomId, roomId)
+      executionModeStore.transferThreadMode(previousThreadKey, `room:${roomId}`)
     }
     await ephemeral.sendTurn(
       roomId,
       text,
       {
         cwdOverride: selectedRef.value?.path ?? null,
-        executionMode: executionMode.value,
+        executionMode: chosenMode,
       },
       target,
     )
@@ -587,6 +596,7 @@ function onKeydown(event: KeyboardEvent): void {
                   <RoomExecutionModePicker
                     v-model="executionMode"
                     :project-id="room.projectId"
+                    :thread-key="roomThreadKey"
                   />
                 </div>
               </div>
@@ -786,6 +796,7 @@ function onKeydown(event: KeyboardEvent): void {
                 <RoomExecutionModePicker
                   v-model="executionMode"
                   :project-id="room.projectId"
+                  :thread-key="roomThreadKey"
                 />
               </div>
             </div>

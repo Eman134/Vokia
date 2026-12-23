@@ -17,9 +17,11 @@ const props = withDefaults(
   defineProps<{
     projectId: number | null
     modelValue: ExecutionMode
+    threadKey?: string | null
     placement?: 'up' | 'down'
   }>(),
   {
+    threadKey: null,
     placement: 'up',
   },
 )
@@ -39,22 +41,25 @@ watch(
   (id) => {
     if (id !== null) {
       void store.load(id).then(() => {
-        emit('update:modelValue', store.modeOf(id))
+        if (!props.threadKey) emit('update:modelValue', store.modeOf(id))
       })
     }
   },
   { immediate: true },
 )
 
-const activeMode = computed<ExecutionMode>(() =>
-  props.projectId !== null ? store.modeOf(props.projectId) : props.modelValue || DEFAULT_EXECUTION_MODE,
-)
+const activeMode = computed<ExecutionMode>(() => {
+  if (props.threadKey) return store.modeForThread(props.threadKey, props.projectId)
+  return props.projectId !== null ? store.modeOf(props.projectId) : props.modelValue || DEFAULT_EXECUTION_MODE
+})
 const current = computed(() => EXECUTION_MODE_INFO[activeMode.value])
 const currentIcon = computed(() => EXECUTION_MODE_ICONS[activeMode.value])
 
 function applyMode(next: ExecutionMode): void {
   emit('update:modelValue', next)
-  if (props.projectId !== null) {
+  if (props.threadKey) {
+    store.setForThread(props.threadKey, next, props.projectId)
+  } else if (props.projectId !== null) {
     void store.set(props.projectId, next)
   }
 }

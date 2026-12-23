@@ -18,9 +18,10 @@ function readAcknowledged(): boolean {
   }
 }
 
-// Estado só em memória no backend, por projeto: o app abre sempre no modo manual.
+// Estado em memória por projeto (padrão) e por thread (sobrescrita local da thread).
 export const useExecutionMode = defineStore('execution-mode', () => {
   const modeByProject = ref<Record<number, ExecutionMode>>({})
+  const modeByThread = ref<Record<string, ExecutionMode>>({})
   const warningAcknowledged = ref(readAcknowledged())
   const error = ref<string | null>(null)
   let ackTouched = false
@@ -49,6 +50,38 @@ export const useExecutionMode = defineStore('execution-mode', () => {
 
   function modeOf(projectId: number | null | undefined): ExecutionMode {
     return (projectId != null && modeByProject.value[projectId]) || DEFAULT_EXECUTION_MODE
+  }
+
+  function modeForThread(
+    threadKey: string | null | undefined,
+    projectId?: number | null,
+  ): ExecutionMode {
+    if (threadKey && modeByThread.value[threadKey]) {
+      return modeByThread.value[threadKey]
+    }
+    return modeOf(projectId)
+  }
+
+  function setForThread(
+    threadKey: string,
+    mode: ExecutionMode,
+    projectId?: number | null,
+  ): void {
+    modeByThread.value = { ...modeByThread.value, [threadKey]: mode }
+    // Threads de projeto (card/canal) usam o broker de permissão do backend por projeto;
+    // sincroniza o backend sem sobrescrever as demais threads que tenham modo próprio.
+    if (projectId != null && !threadKey.startsWith('room:')) {
+      void set(projectId, mode)
+    }
+  }
+
+  function transferThreadMode(fromKey: string, toKey: string): void {
+    if (fromKey === toKey) return
+    const existing = modeByThread.value[fromKey]
+    if (!existing) return
+    const next = { ...modeByThread.value, [toKey]: existing }
+    delete next[fromKey]
+    modeByThread.value = next
   }
 
   async function load(projectId: number): Promise<void> {
@@ -84,7 +117,20 @@ export const useExecutionMode = defineStore('execution-mode', () => {
     modeByProject.value[event.projectId] = event.mode
   }
 
-  return { modeByProject, warningAcknowledged, error, modeOf, load, set, acknowledgeWarning, apply }
+  return {
+    modeByProject,
+    modeByThread,
+    warningAcknowledged,
+    error,
+    modeOf,
+    modeForThread,
+    setForThread,
+    transferThreadMode,
+    load,
+    set,
+    acknowledgeWarning,
+    apply,
+  }
 })
 
 export function registerExecutionModeEvents(): void {
