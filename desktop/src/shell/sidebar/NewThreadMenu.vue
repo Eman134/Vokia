@@ -31,7 +31,7 @@ const projects = computed(() => {
 async function create(projectId: number | null): Promise<void> {
   menu.close()
   try {
-    await workHub.createThread(projectId)
+    await workHub.startThread(projectId)
   } catch (error) {
     emit('error', String(error))
   }

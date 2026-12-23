@@ -15,13 +15,15 @@ import {
   type GlobalActiveThread,
   type PromoteEphemeralResult,
 } from './ephemeral/ephemeralApi'
-import { useEphemeral } from './ephemeral/useEphemeral'
+import { DRAFT_ROOM_ID, useEphemeral } from './ephemeral/useEphemeral'
+import { useSidebarScope } from './sidebar/useSidebarScope'
 
 const DEFAULT_ROOM_PROVIDER = 'claude'
 // Um turno emite vários eventos seguidos: a lista recarrega uma vez, depois do último.
 const RELOAD_DELAY_MS = 400
 
 type ThreadRef = Pick<GlobalActiveThread, 'projectId' | 'itemId'>
+type NewThread = Omit<EphemeralRoom, 'id' | 'createdAt' | 'lastActivityAt'>
 
 export const useWorkHub = defineStore('workHub', () => {
   const projects = useProjects()
@@ -30,6 +32,7 @@ export const useWorkHub = defineStore('workHub', () => {
   const feed = useFeed()
   const roster = useRoster()
   const ephemeral = useEphemeral()
+  const scope = useSidebarScope()
 
   const threads = ref<GlobalActiveThread[]>([])
   const conversion = ref<{ room: EphemeralRoom; mode: 'task' | 'channel' } | null>(null)
@@ -88,20 +91,51 @@ export const useWorkHub = defineStore('workHub', () => {
     navigation.openConversation()
   }
 
-  async function createThread(projectId: number | null): Promise<void> {
-    if (projectId !== null) await ensureProject(projectId)
-    const room = await ephemeral.create({
+  function newThread(projectId: number | null): NewThread {
+    return {
       kind: 'chat',
       title: t('workHub.newThread'),
       projectId,
       members: [
         { projectId: null, agentId: DEFAULT_RECIPIENT, agentName: roster.nameOf(DEFAULT_RECIPIENT), avatar: roster.avatarOf(DEFAULT_RECIPIENT) },
       ],
+      instructions: '',
+      autoCleanupHours: null,
       isTemporary: false,
       providerId: DEFAULT_ROOM_PROVIDER,
       model: null,
-    })
+    }
+  }
+
+  const draftRoom = computed<EphemeralRoom>(() => ({
+    ...newThread(scope.project?.id ?? null),
+    ...ephemeral.draftChanges,
+    id: DRAFT_ROOM_ID,
+    createdAt: 0,
+    lastActivityAt: 0,
+  }))
+
+  async function openNewRoom(thread: NewThread): Promise<string> {
+    if (thread.projectId !== null) await ensureProject(thread.projectId)
+    const room = await ephemeral.create(thread)
     navigation.openRoom(room.id)
+    return room.id
+  }
+
+  // Só o rascunho: a thread passa a existir no primeiro envio (persistRoom).
+  async function startThread(projectId: number | null): Promise<void> {
+    if (projectId !== null) await ensureProject(projectId)
+    ephemeral.resetDraft()
+    await ephemeral.setProject(DRAFT_ROOM_ID, projectId)
+    navigation.openHome()
+  }
+
+  async function persistRoom(room: EphemeralRoom): Promise<string> {
+    if (room.id !== DRAFT_ROOM_ID) return room.id
+    const { id: _draftId, createdAt: _createdAt, lastActivityAt: _lastActivityAt, ...thread } = room
+    const roomId = await openNewRoom(thread)
+    ephemeral.resetDraft()
+    return roomId
   }
 
   async function discardRoom(room: EphemeralRoom): Promise<void> {
@@ -147,6 +181,7 @@ export const useWorkHub = defineStore('workHub', () => {
   return {
     threads,
     selectedRoom,
+    draftRoom,
     conversion,
     settingsRoomId,
     switchingProject,
@@ -154,7 +189,8 @@ export const useWorkHub = defineStore('workHub', () => {
     reloadThreads,
     openThread,
     openChannel,
-    createThread,
+    startThread,
+    persistRoom,
     discardRoom,
     viewThreadCard,
     onThreadRenamed,

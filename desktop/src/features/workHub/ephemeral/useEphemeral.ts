@@ -21,10 +21,22 @@ import {
   type PromoteEphemeralResult,
 } from './ephemeralApi'
 
+// A tela inicial mostra uma conversa que só vai para o banco no primeiro envio.
+export const DRAFT_ROOM_ID = 'draft'
+
 export const useEphemeral = defineStore('ephemeral', () => {
   const rooms = ref<EphemeralRoom[]>([])
   const messagesByRoom = ref<Record<string, EphemeralMessage[]>>({})
   const loading = ref(false)
+  const draftChanges = ref<Partial<EphemeralRoom>>({})
+
+  function changeDraft(changes: Partial<EphemeralRoom>): void {
+    draftChanges.value = { ...draftChanges.value, ...changes }
+  }
+
+  function resetDraft(): void {
+    draftChanges.value = {}
+  }
 
   async function loadRooms(): Promise<void> {
     loading.value = true
@@ -36,6 +48,7 @@ export const useEphemeral = defineStore('ephemeral', () => {
   }
 
   async function loadMessages(roomId: string): Promise<EphemeralMessage[]> {
+    if (roomId === DRAFT_ROOM_ID) return []
     const msgs = await listEphemeralMessages(roomId)
     messagesByRoom.value = { ...messagesByRoom.value, [roomId]: msgs }
     return msgs
@@ -58,10 +71,10 @@ export const useEphemeral = defineStore('ephemeral', () => {
     roomId: string,
     isTemporary: boolean,
     autoCleanupHours: number | null = null,
-  ): Promise<EphemeralRoom> {
+  ): Promise<void> {
+    if (roomId === DRAFT_ROOM_ID) return changeDraft({ isTemporary, autoCleanupHours })
     const updated = await setEphemeralRoomTemporary(roomId, isTemporary, autoCleanupHours)
     rooms.value = rooms.value.map((r) => (r.id === roomId ? updated : r))
-    return updated
   }
 
   async function setModel(
@@ -80,19 +93,19 @@ export const useEphemeral = defineStore('ephemeral', () => {
     members: EphemeralRoom['members'],
     providerId: string | null,
     model: string | null,
-  ): Promise<EphemeralRoom> {
+  ): Promise<void> {
+    if (roomId === DRAFT_ROOM_ID) return changeDraft({ kind, members, providerId, model })
     rooms.value = rooms.value.map((r) =>
       r.id === roomId ? { ...r, kind, members, providerId, model } : r,
     )
     const updated = await updateEphemeralRoomMembers(roomId, kind, members, providerId, model)
     rooms.value = rooms.value.map((r) => (r.id === roomId ? updated : r))
-    return updated
   }
 
-  async function setProject(roomId: string, projectId: number | null): Promise<EphemeralRoom> {
+  async function setProject(roomId: string, projectId: number | null): Promise<void> {
+    if (roomId === DRAFT_ROOM_ID) return changeDraft({ projectId })
     const updated = await updateEphemeralRoomProject(roomId, projectId)
     rooms.value = rooms.value.map((r) => (r.id === roomId ? updated : r))
-    return updated
   }
 
   async function sendTurn(
@@ -105,7 +118,9 @@ export const useEphemeral = defineStore('ephemeral', () => {
     const appended = result.assistantMessage
       ? [result.userMessage, result.assistantMessage]
       : [result.userMessage]
-    messagesByRoom.value = { ...messagesByRoom.value, [roomId]: [...current, ...appended] }
+    // Numa conversa recém-criada, a carga das mensagens pode já ter trazido a do usuário.
+    const kept = current.filter((message) => !appended.some((added) => added.id === message.id))
+    messagesByRoom.value = { ...messagesByRoom.value, [roomId]: [...kept, ...appended] }
     const lastTs = result.assistantMessage?.createdAt ?? result.userMessage.createdAt
     rooms.value = rooms.value.map((r) =>
       r.id === roomId ? { ...r, lastActivityAt: lastTs } : r,
@@ -122,6 +137,7 @@ export const useEphemeral = defineStore('ephemeral', () => {
   }
 
   async function clearRoom(roomId: string): Promise<void> {
+    if (roomId === DRAFT_ROOM_ID) return
     await clearEphemeralMessages(roomId)
     messagesByRoom.value = { ...messagesByRoom.value, [roomId]: [] }
   }
@@ -144,6 +160,8 @@ export const useEphemeral = defineStore('ephemeral', () => {
     rooms,
     messagesByRoom,
     loading,
+    draftChanges,
+    resetDraft,
     loadRooms,
     loadMessages,
     create,

@@ -12,6 +12,7 @@ const WAIT_MS = 12000
 // Na primeira abertura o motor confere os CLIs da máquina antes de liberar a interface.
 const START_MS = 60000
 const SIDEBAR_WIDTH = 252
+const FIRST_MESSAGE = 'primeira mensagem pela tela inicial'
 const PROJECT_A = 'Alfa'
 const PROJECT_B = 'Beta'
 const AGENT = 'lumen'
@@ -90,7 +91,8 @@ async function seedData() {
 async function checkSidebar() {
   const box = await evaluate(`(() => { const r = ${TESTID('app-sidebar')}.getBoundingClientRect(); return { width: r.width, left: r.left, bottom: r.bottom, inner: innerHeight } })()`)
   check('a sidebar é única e tem largura fixa', box.width === SIDEBAR_WIDTH && box.left === 0 && (await evaluate(`document.querySelectorAll('aside').length`)) === 1, box)
-  check('o app abre no início, com todos os projetos', (await view()) === 'home' && (await exists(TESTID('work-home'))))
+  check('o app abre no início, com todos os projetos', (await view()) === 'home' && (await exists(TESTID('empty-feed-flow-guide'))))
+  check('abrir o app não cria conversa', (await evaluate(`${STORE('ephemeral')}.rooms.length`)) === 0)
   check('todos os projetos listam as threads dos dois', (await exists(threadRow('Card em andamento'))) && (await exists(threadRow('Card em revisão'))))
   await click(TESTID('sidebar-filter'))
   await click(TESTID('sidebar-filter-ready'))
@@ -101,12 +103,36 @@ async function checkSidebar() {
 }
 
 async function checkFreeThread() {
+  const rooms = () => evaluate(`${STORE('ephemeral')}.rooms.length`)
+  const before = await rooms()
   await click(TESTID('work-hub-new-thread'))
   const fromMenu = await exists(TESTID('sidebar-new-thread-menu'))
   await click(TESTID('sidebar-new-thread-no-project'))
+  await sleep(SETTLE_MS)
+  check('"Nova thread" abre o rascunho sem projeto e não cria conversa', fromMenu && (await view()) === 'home' && (await rooms()) === before && (await evaluate(`${STORE('workHub')}.draftRoom.projectId`)) === null)
+  await sendFromHome('conversa sem projeto')
   await until(`${STORE('workHub')}.selectedRoom !== null`)
-  check('"Nova thread" abre o menu e cria uma conversa sem projeto', fromMenu && (await view()) === 'room')
+  check('o primeiro envio cria a conversa sem projeto', (await view()) === 'room' && (await rooms()) === before + 1 && (await evaluate(`${STORE('workHub')}.selectedRoom.projectId`)) === null)
   await screenshot('conversa-sem-projeto')
+}
+
+async function sendFromHome(text) {
+  await evaluate(`${TESTID('empty-feed-flow-guide')}.closest('section').querySelector('textarea').focus()`)
+  await send('Input.insertText', { text })
+  await send('Input.dispatchKeyEvent', { type: 'keyDown', key: 'Enter', code: 'Enter', windowsVirtualKeyCode: 13, text: '\r' })
+}
+
+async function checkFirstSend() {
+  await evaluate(`${STORE('navigation')}.openHome()`)
+  const before = await evaluate(`${STORE('ephemeral')}.rooms.length`)
+  await sendFromHome(FIRST_MESSAGE)
+  const messages = `(${STORE('ephemeral')}.messagesByRoom[${STORE('workHub')}.selectedRoom?.id] ?? [])`
+  await until(`${messages}.length >= 1`)
+  await sleep(SETTLE_MS)
+  const sent = await evaluate(`${messages}.filter((message) => message.fromAgent === 'user').map((message) => message.text)`)
+  const rooms = await evaluate(`${STORE('ephemeral')}.rooms.length`)
+  check('o primeiro envio da tela inicial cria uma conversa só, com a mensagem uma vez', (await view()) === 'room' && rooms === before + 1 && sent.length === 1 && sent[0] === FIRST_MESSAGE, { before, rooms, sent })
+  await screenshot('primeiro-envio')
 }
 
 async function checkUnread({ alfa, beta, cards }) {
@@ -256,9 +282,6 @@ async function checkGlobalWork({ alfa, beta, cards }) {
   await seed.agentState(beta.id, AGENT, 'thinking', { itemId: cards.review })
   const permission = await seed.askPermission({ projectId: beta.id, agent: AGENT, detail: PERMISSION_THREAD, itemId: cards.review })
   await until(TESTID('global-status'))
-  const waiting = await evaluate(`${TESTID('work-home-needs-you')}.innerText`)
-  const running = await evaluate(`${ALL('global-work-row')}.length`)
-  check('o início mostra o que espera e o que roda nos dois projetos', waiting.includes('Card em revisão') && waiting.includes(PROJECT_B) && running === 3, { waiting, running })
   const status = await evaluate(`${TESTID('global-status')}.innerText.replace(/\\s+/g, ' ').trim()`)
   check('a ActionBar conta o trabalho de fora do projeto e quem espera', status === '+1 1 esperando', status)
   await screenshot('inicio-claro')
@@ -276,6 +299,9 @@ async function checkGlobalWork({ alfa, beta, cards }) {
   await sleep(SETTLE_MS)
   await click(TESTID('global-status'))
   await screenshot('status-global')
+  const listed = await evaluate(`${TESTID('global-status-list')}.innerText`)
+  const rows = await evaluate(`${ALL('global-work-row')}.length`)
+  check('o status global lista o que espera e o que roda nos dois projetos', listed.includes('Card em revisão') && listed.includes(PROJECT_B) && rows === 3, { listed, rows })
   await click(`${TESTID('global-status-list')}.querySelector('[data-testid="global-work-row"]')`)
   await until(`${STORE('navigation')}.conversationOpen && ${STORE('projects')}.selected?.id === ${beta.id}`)
   check('a linha do status global leva à thread de origem', (await evaluate(`${STORE('feed')}.screen.itemId`)) === cards.review && (await selectedProject()) === PROJECT_B)
@@ -319,7 +345,7 @@ const data = await seedData()
 await evaluate(`window.__errs = []; window.addEventListener('error', (e) => window.__errs.push(String(e.message))); window.addEventListener('unhandledrejection', (e) => window.__errs.push(String(e.reason)))`)
 await theme('light')
 
-const scenarios = [checkSidebar, checkFreeThread, checkUnread, checkChannelScope, checkCategories, checkIsland, checkCommitRefreshesIsland, checkPlacement, checkGlobalWork, checkNarrow, checkLanguage, checkProviderLimits, checkProjectRemoval]
+const scenarios = [checkSidebar, checkFreeThread, checkFirstSend, checkUnread, checkChannelScope, checkCategories, checkIsland, checkCommitRefreshesIsland, checkPlacement, checkGlobalWork, checkNarrow, checkLanguage, checkProviderLimits, checkProjectRemoval]
 for (const scenario of scenarios) {
   try {
     // O aviso de atualização dos CLIs chega a qualquer momento e cobriria a barra.
