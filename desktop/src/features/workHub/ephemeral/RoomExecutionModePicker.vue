@@ -60,7 +60,7 @@ function applyMode(next: ExecutionMode): void {
   if (props.threadKey) {
     store.setForThread(props.threadKey, next, props.projectId)
   } else if (props.projectId !== null) {
-    void store.set(props.projectId, next)
+    void store.setProjectDefault(props.projectId, next)
   }
 }
 

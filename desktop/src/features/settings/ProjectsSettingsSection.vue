@@ -367,13 +367,28 @@ onMounted(async () => {
         <div :class="ROW_CLASSES">
           <div :class="ROW_INFO_CLASSES">
             <span :class="ROW_TITLE_CLASSES">{{ t('settings.executionModeLabel') }}</span>
-            <span :class="ROW_DESC_CLASSES">{{ EXECUTION_MODE_INFO[activeExecutionMode].description }}</span>
+            <span :class="ROW_DESC_CLASSES">
+              {{ EXECUTION_MODE_INFO[activeExecutionMode].description }}
+              <template v-if="!executionModeStore.projectOverrideOf(activeProject.id)">
+                ({{ EXECUTION_MODE_INFO[executionModeStore.globalDefaultMode].label }} · Global)
+              </template>
+            </span>
           </div>
-          <RoomExecutionModePicker
-            v-model="currentExecutionMode"
-            :project-id="activeProject.id"
-            placement="down"
-          />
+          <div class="flex shrink-0 items-center gap-2">
+            <button
+              v-if="executionModeStore.projectOverrideOf(activeProject.id)"
+              type="button"
+              class="cursor-pointer text-tiny text-muted underline-offset-2 hover:text-ink hover:underline"
+              @click="void executionModeStore.setProjectDefault(activeProject.id, null)"
+            >
+              Usar global
+            </button>
+            <RoomExecutionModePicker
+              v-model="currentExecutionMode"
+              :project-id="activeProject.id"
+              placement="down"
+            />
+          </div>
         </div>
 
         <!-- Folder -->

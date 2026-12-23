@@ -28,6 +28,8 @@ export const MOMENTS_CONFIG_SETTING_KEY = 'moments_config'
 export const GUIDED_TOUR_STATE_SETTING_KEY = 'guided_tour_state'
 export const AWAKE_CONFIG_SETTING_KEY = 'awake_config'
 export const BYPASS_WARNING_ACK_SETTING_KEY = 'bypass_warning_acknowledged'
+export const DEFAULT_EXECUTION_MODE_SETTING_KEY = 'default_execution_mode'
+export const PROJECT_EXECUTION_MODES_SETTING_KEY = 'project_execution_modes'
 export const UPDATER_STATE_SETTING_KEY = 'updater_state'
 export const SHELL_LAYOUT_SETTING_KEY = 'shell_layout'
 
