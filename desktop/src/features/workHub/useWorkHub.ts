@@ -171,7 +171,7 @@ export const useWorkHub = defineStore('workHub', () => {
     () => void load(),
   )
 
-  const unregister = [onEvent('backlog-changed', scheduleReload), onEvent('agent-state', scheduleReload), onEvent('message', scheduleReload)]
+  const unregister = [onEvent('backlog-changed', scheduleReload), onEvent('message', scheduleReload)]
   onScopeDispose(() => {
     clearTimeout(reloadTimer)
     unregister.forEach((off) => off())

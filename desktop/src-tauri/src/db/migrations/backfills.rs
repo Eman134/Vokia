@@ -161,3 +161,15 @@ pub(super) fn migrate_v51_purge_deleted_channels(tx: &Transaction) -> rusqlite::
     }
     Ok(())
 }
+
+// Índices de cobertura para eliminar varreduras completas em list_backlog, list_unread e work_hub.
+pub(super) fn migrate_v52_performance_indexes(tx: &Transaction) -> rusqlite::Result<()> {
+    tx.execute_batch(
+        "CREATE INDEX IF NOT EXISTS orch_handoffs_by_item \
+             ON orch_handoffs(project_id, item_id) WHERE item_id IS NOT NULL; \
+         CREATE INDEX IF NOT EXISTS messages_unread_idx \
+             ON messages(project_id, item_id, channel_id, created_at); \
+         CREATE INDEX IF NOT EXISTS backlog_items_top_level \
+             ON backlog_items(project_id, \"column\") WHERE parent IS NULL;",
+    )
+}

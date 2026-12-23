@@ -98,16 +98,6 @@ impl PromptCollector {
             .max(MIN_STEP_ELAPSED_MS);
         self.last_at = now;
 
-        let envelope = json!({ "method": SESSION_UPDATE_METHOD, "params": params });
-        if let Some(plan) = plan_from_acp_notification(&envelope) {
-            self.activity.plan = (!plan.is_empty()).then_some(plan.clone());
-            if let Some(c) = console {
-                c.turn_plan(plan);
-                c.live_activity(self.activity.clone());
-            }
-            return;
-        }
-
         let update = params.get("update").unwrap_or(&params);
         let kind = update
             .get("sessionUpdate")
@@ -115,6 +105,18 @@ impl PromptCollector {
             .or_else(|| update.get("type"))
             .and_then(Json::as_str)
             .unwrap_or("");
+        // Evita alocar envelope JSON e varrer plano a cada chunk de texto/pensamento.
+        if !matches!(kind, "agent_message_chunk" | "agent_thought_chunk") {
+            let envelope = json!({ "method": SESSION_UPDATE_METHOD, "params": &params });
+            if let Some(plan) = plan_from_acp_notification(&envelope) {
+                self.activity.plan = (!plan.is_empty()).then_some(plan.clone());
+                if let Some(c) = console {
+                    c.turn_plan(plan);
+                    c.live_activity(self.activity.clone());
+                }
+                return;
+            }
+        }
         match kind {
             "agent_message_chunk" => self.on_message_chunk(update, elapsed_ms, console),
             "agent_thought_chunk" => self.on_thought_chunk(update, elapsed_ms, console),

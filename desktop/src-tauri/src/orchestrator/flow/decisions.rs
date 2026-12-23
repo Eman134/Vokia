@@ -268,6 +268,7 @@ async fn answer_generic(
     let result = handle_request(app, state, &text, decision.agent, project_id, context).await;
     if !matches!(result, Ok(RequestOutcome::Finished)) {
         reconcile_waiting(app, state, project_id);
+        release_held(app, state, project_id);
     }
     result.map(|_| ())
 }
@@ -292,13 +293,13 @@ pub(super) fn resolve_from_user_reply(
                 d.project_id == project_id
                     && d.item_id.as_deref() == item_id
                     && (d.agent == *recipient || (channel_id.is_some() && d.channel_id == channel_id))
+                    // Plano e FastPath têm efeitos colaterais (sair do modo planejamento / promover card)
+                    // e devem ser respondidos pelo fluxo explícito de decisão, não resolvidos silenciosamente.
                     && matches!(
                         d.kind,
                         DecisionKind::Pergunta
                             | DecisionKind::Escolha
                             | DecisionKind::Aprovacao
-                            | DecisionKind::Plano
-                            | DecisionKind::FastPath
                     )
             })
             .map(|(&id, _)| id)
@@ -332,6 +333,7 @@ pub(super) fn resolve_from_user_reply(
             serde_json::json!({ "decisionId": id, "answer": reply, "via": "conversation" }),
         );
         reconcile_waiting(app, state, project_id);
+        release_held(app, state, project_id);
     }
 }
 

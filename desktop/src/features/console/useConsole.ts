@@ -1,4 +1,4 @@
-import { ref, watch } from 'vue'
+import { markRaw, ref, watch } from 'vue'
 import { defineStore } from 'pinia'
 import { onEvent } from '../team/eventRegistry'
 import { t } from '../../i18n'
@@ -20,17 +20,57 @@ export const useConsole = defineStore('console', () => {
 
   watch(() => projects.selected?.id, resetLoadErrors)
 
+  const pendingLines = new Map<string, ConsoleEntry[]>()
+  let flushFrame: number | null = null
+
   function merge(key: string, incoming: readonly ConsoleEntry[]): void {
+    if (incoming.length === 0) return
     const current = entries.value[key] ?? []
+    const rawIncoming = incoming.map((entry) => markRaw(entry))
+    // Caminho rápido para appends em ordem (caso comum durante streaming): evita Set e sort O(N log N).
+    const lastSeq = current.length > 0 ? current[current.length - 1].seq : -1
+    let inOrder = true
+    let prev = lastSeq
+    for (const entry of rawIncoming) {
+      if (entry.seq <= prev) {
+        inOrder = false
+        break
+      }
+      prev = entry.seq
+    }
+    if (inOrder) {
+      const next = [...current, ...rawIncoming]
+      entries.value[key] = next.length > CONSOLE_BUFFER_LINES ? next.slice(-CONSOLE_BUFFER_LINES) : next
+      return
+    }
     const known = new Set(current.map((entry) => entry.seq))
-    const merged = [...current, ...incoming.filter((entry) => !known.has(entry.seq))]
+    const merged = [...current, ...rawIncoming.filter((entry) => !known.has(entry.seq))]
     merged.sort((first, second) => first.seq - second.seq)
     entries.value[key] = merged.slice(-CONSOLE_BUFFER_LINES)
   }
 
+  function flushPending(): void {
+    flushFrame = null
+    for (const [key, batch] of pendingLines) {
+      merge(key, batch)
+    }
+    pendingLines.clear()
+  }
+
   function apply(event: VokiaConsoleLine): void {
     const { seq, kind, text, time } = event
-    merge(projectAgentKey(event.projectId, event.agent), [{ seq, kind, text, time }])
+    const key = projectAgentKey(event.projectId, event.agent)
+    const entry = markRaw({ seq, kind, text, time })
+    if (typeof requestAnimationFrame === 'undefined') {
+      merge(key, [entry])
+      return
+    }
+    const list = pendingLines.get(key)
+    if (list) list.push(entry)
+    else pendingLines.set(key, [entry])
+    if (flushFrame === null) {
+      flushFrame = requestAnimationFrame(flushPending)
+    }
   }
 
   function entriesOf(agent: Agent): ConsoleEntry[] {

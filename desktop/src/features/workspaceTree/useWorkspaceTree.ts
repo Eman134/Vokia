@@ -22,7 +22,7 @@ import { buildWorktreeOptions, resolveActiveWorktree, type WorkspaceScopeSelecti
 export type { WorkspaceEditorLayout } from './store/useEditorLayout'
 
 const PROTOTYPE_KIND = 'prototipo'
-const POLL_INTERVAL_MS = 3000
+const POLL_INTERVAL_MS = 10_000
 const REFRESH_DEBOUNCE_MS = 350
 
 export const useWorkspaceTree = defineStore('workspaceTree', () => {
@@ -240,7 +240,19 @@ export const useWorkspaceTree = defineStore('workspaceTree', () => {
   async function startListeners(): Promise<void> {
     try {
       unlisteners.push(await listen('workspace:tree-changed', scheduleRefresh))
-      unlisteners.push(await listen('vokia:event', scheduleRefresh))
+      // Filtra apenas eventos que podem refletir alteração no filesystem; ignora console-line, agent-activity, etc.
+      unlisteners.push(
+        await listen<{ type?: string; state?: string }>('vokia:event', ({ payload }) => {
+          const kind = payload?.type
+          if (
+            kind === 'task-result' ||
+            kind === 'backlog-changed' ||
+            (kind === 'agent-state' && payload?.state === 'idle')
+          ) {
+            scheduleRefresh()
+          }
+        }),
+      )
     } catch {
       // Sem runtime Tauri (ex.: prévia no navegador).
     }

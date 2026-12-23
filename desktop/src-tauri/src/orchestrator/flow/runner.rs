@@ -12,7 +12,10 @@ use crate::task::TaskOutcome;
 use super::super::emit::{emit, emit_backlog_changed, reconcile_waiting};
 use super::super::error::{FlowError, RequestOutcome};
 use super::super::runs::{auto_pause_on_limit, begin_run, end_run, interrupt_paused_run, pause_run};
-use super::batch::{self, finish_item, mark_deferred_failed, register_main_branch, release_branch, seal_batch, settle_or_defer_runs, BranchOutcome};
+use super::batch::{
+    self, close_branch, finish_item, flush_card_settlements_if_settled, mark_deferred_failed,
+    register_main_branch, release_branch, seal_batch, settle_or_defer_runs, BranchOutcome,
+};
 use super::exchange::{run_exchange, ExchangeRequest};
 use super::job_queue::{combine_queued_jobs, drain_next_jobs_with_db, set_running_item};
 use super::lifecycle::{report_failure, set_agents_idle};
@@ -78,8 +81,36 @@ pub(super) async fn run_flow(
         let journal = match prepare_job(app, state, &key, &mut job, parallel_run) {
             Ok(journal) => journal,
             Err(error) => {
+                let failed_item = job.item_id().map(str::to_string);
                 fail_job(app, state, &key, &mut job);
-                return Err(error);
+                if let Some(item) = failed_item.as_deref() {
+                    let _ = close_branch(state, key.project_id, item, true);
+                    flush_card_settlements_if_settled(
+                        app,
+                        state,
+                        key.project_id,
+                        item,
+                        Some(RequestOutcome::Failed),
+                    );
+                }
+                if reported.is_ok() {
+                    reported = Err(error);
+                }
+                first.get_or_insert(RequestOutcome::Failed);
+                let drained = drain_next_jobs_with_db(app.state::<DbState>().db(), state, key.clone())?;
+                if drained.is_empty() {
+                    reconcile_waiting(app, state, key.project_id);
+                    batch::flush_deferred_wake(app, state, key.project_id, &key.agent);
+                    drain_waiting(app, state, key.project_id);
+                    return reported.map(|()| first.unwrap_or(RequestOutcome::Failed));
+                }
+                let (next, extra_run_ids) = combine_queued_jobs(locale_from_app(app), drained);
+                job = FlowJob {
+                    request: next.text,
+                    context: next.context,
+                    extra_run_ids,
+                };
+                continue;
             }
         };
         let step = run_step(app, state, &key, &job, parallel_run, team).await;

@@ -158,12 +158,12 @@ impl Db {
         Ok(())
     }
 
-    // Tasks com movimento, em andamento e paradas há mais que `older_than_ms`.
+    // Tasks em andamento e paradas há mais que `older_than_ms` (inclui etapas de plano sem `edge_id`).
     pub fn stalled_task_stages(&self, older_than_ms: i64) -> Result<Vec<TaskStage>, DbError> {
-        let conn = self.conn()?;
+        let conn = self.read_conn()?;
         let mut statement = conn.prepare(&format!(
             "SELECT {STAGE_COLUMNS} FROM orch_task_stages \
-             WHERE state = 'em_andamento' AND edge_id IS NOT NULL AND updated_at <= {NOW_MS_SQL} - ?1 \
+             WHERE state = 'em_andamento' AND updated_at <= {NOW_MS_SQL} - ?1 \
              ORDER BY updated_at"
         ))?;
         let rows = statement.query_map([older_than_ms], stage_from_row)?;

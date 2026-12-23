@@ -164,7 +164,10 @@ pub(crate) fn restore_pending(app: &AppHandle) -> Result<(), DbError> {
     let state = app.state::<AppState>();
     let projects = pending.projects();
     if let Ok(mut flow) = state.flow.lock() {
-        for entry in pending.waiting {
+        // Batches existem apenas em memória e não sobrevivem ao reinício; limpar `batch` evita que
+        // delegações restauradas descartem a resposta ao tentar fechar um batch inexistente.
+        for mut entry in pending.waiting {
+            entry.context.batch = None;
             flow.waiting
                 .entry(entry.project_id)
                 .or_default()
@@ -179,9 +182,16 @@ pub(crate) fn restore_pending(app: &AppHandle) -> Result<(), DbError> {
         for entry in pending.deferred_wakes {
             flow.defer_wake(entry.project_id, entry.leader_base, entry.wake);
         }
-        flow.held_requests.extend(pending.held_requests);
+        for mut held in pending.held_requests {
+            held.context.batch = None;
+            flow.held_requests.push(held);
+        }
     }
-    task_card::restore_paused_requests(&state, pending.paused_requests);
+    let mut paused_requests = pending.paused_requests;
+    for paused in &mut paused_requests {
+        paused.context.batch = None;
+    }
+    task_card::restore_paused_requests(&state, paused_requests);
     for project_id in projects {
         release_held(app, &state, project_id);
     }

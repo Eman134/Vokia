@@ -134,6 +134,8 @@ async fn ask_replica(
     let project_id = exchange.key.project_id;
     let card = exchange.card_context();
     let locale = crate::i18n::locale_from_app(exchange.app);
+    let (opening_note, follow_up_note) =
+        plan_approval::mode_notes(exchange.app, project_id, tool_mode, locale);
     let prompts = with_cache(exchange.state, project_id, |cache| {
         Ok(StepPrompts::build(
             cache,
@@ -145,7 +147,7 @@ async fn ask_replica(
             locale,
         ))
     })?
-    .with_note(plan_approval::mode_note(exchange.app, project_id, tool_mode, locale))
+    .with_mode_notes(opening_note, follow_up_note)
     .with_current_card(exchange.current_card_pointer().as_deref());
     let turn_started = Instant::now();
     let mut reply = ask_step(exchange, sessions, agent, &prompts)

@@ -221,6 +221,10 @@ pub async fn resume_run(
         let _ = emit_agent_pauses_changed(app);
     }
     match continue_run(app, state, &run).await {
+        Ok(RequestOutcome::Paused) => {
+            release(app, id)?;
+            Ok(RequestOutcome::Paused)
+        }
         Ok(outcome) => Ok(outcome),
         Err(error) => {
             release(app, id)?;

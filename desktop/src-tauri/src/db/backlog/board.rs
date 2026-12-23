@@ -28,7 +28,7 @@ impl Db {
     }
 
     pub fn read_card(&self, project_id: i64, id: &str) -> Result<BacklogItem, DbError> {
-        let conn = self.conn()?;
+        let conn = self.read_conn()?;
         ensure_project(&conn, project_id)?;
         find_card(&conn, project_id, id)
     }

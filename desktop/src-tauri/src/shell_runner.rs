@@ -14,8 +14,9 @@ use crate::permissions::shell_policy::needs_shell;
 
 pub const DEFAULT_TIMEOUT: Duration = Duration::from_secs(120);
 pub const MAX_TIMEOUT: Duration = Duration::from_secs(600);
-pub const OUTPUT_HEAD_BYTES: u64 = 12 * 1024;
-pub const OUTPUT_TAIL_BYTES: u64 = 4 * 1024;
+// Prioriza o final da saída (onde costumam estar erros e resumos de teste) mantendo o cabeçalho enxuto.
+pub const OUTPUT_HEAD_BYTES: u64 = 4 * 1024;
+pub const OUTPUT_TAIL_BYTES: u64 = 8 * 1024;
 const CAPTURE_DIR: &str = "vokia-shell";
 const CAPTURE_NAME_BYTES: usize = 8;
 const PROMPT_ENV: [(&str, &str); 2] = [("GIT_TERMINAL_PROMPT", "0"), ("GH_PROMPT_DISABLED", "1")];

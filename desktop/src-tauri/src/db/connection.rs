@@ -37,6 +37,10 @@ impl Db {
             .map_err(|error| classify(&path, error))?;
         conn.pragma_update(None, "temp_store", "MEMORY")
             .map_err(|error| classify(&path, error))?;
+        conn.pragma_update(None, "cache_size", -32_000)
+            .map_err(|error| classify(&path, error))?;
+        conn.pragma_update(None, "mmap_size", 268_435_456i64)
+            .map_err(|error| classify(&path, error))?;
         conn.pragma_update(None, "foreign_keys", true)
             .map_err(|error| classify(&path, error))?;
         migrate(&mut conn).map_err(|error| classify(&path, error))?;
@@ -52,6 +56,12 @@ impl Db {
             .map_err(|error| classify(&path, error))?;
         reader
             .pragma_update(None, "temp_store", "MEMORY")
+            .map_err(|error| classify(&path, error))?;
+        reader
+            .pragma_update(None, "cache_size", -32_000)
+            .map_err(|error| classify(&path, error))?;
+        reader
+            .pragma_update(None, "mmap_size", 268_435_456i64)
             .map_err(|error| classify(&path, error))?;
         reader
             .pragma_update(None, "query_only", true)
@@ -73,7 +83,7 @@ impl Db {
 
     pub(crate) fn checkpoint_wal(&self) {
         if let Ok(conn) = self.writer.lock() {
-            let _ = conn.execute_batch("PRAGMA wal_checkpoint(TRUNCATE);");
+            let _ = conn.execute_batch("PRAGMA optimize; PRAGMA wal_checkpoint(TRUNCATE);");
         }
     }
 }

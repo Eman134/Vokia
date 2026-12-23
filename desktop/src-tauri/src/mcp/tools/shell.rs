@@ -16,6 +16,8 @@ use super::{parse, result, SHELL};
 
 pub(super) const MAX_COMMANDS: usize = 16;
 pub(super) const COMMAND_MAX_CHARS: usize = 4_000;
+const AGGREGATE_OUTPUT_MAX_CHARS: usize = 24_000;
+const AGGREGATE_OUTPUT_ECONOMIC_MAX_CHARS: usize = 12_000;
 // O pedido entra no PermissionGate como o Bash nativo: regras salvas, modos e histórico de aprovação continuam valendo.
 const GATE_TOOL: &str = "Bash";
 const GATE_COMMAND_FIELD: &str = "command";
@@ -75,6 +77,15 @@ pub(in crate::mcp) async fn call(app: &AppHandle, binding: &Binding, arguments: 
         );
     }
     let failed = items.iter().any(|item| !item.succeeded());
+    let economic = matches!(
+        app.state::<AppState>().economy.level(),
+        crate::orchestrator::economy::EconomyLevel::Economic
+    );
+    let max_chars = if economic {
+        AGGREGATE_OUTPUT_ECONOMIC_MAX_CHARS
+    } else {
+        AGGREGATE_OUTPUT_MAX_CHARS
+    };
     let text = args
         .commands
         .iter()
@@ -82,6 +93,7 @@ pub(in crate::mcp) async fn call(app: &AppHandle, binding: &Binding, arguments: 
         .map(|(command, item)| render(command, item, limit, locale))
         .collect::<Vec<_>>()
         .join("\n");
+    let text = cap_aggregate_output(&text, max_chars, locale);
     result(&text, failed)
 }
 
@@ -256,13 +268,14 @@ fn push_stream(
     captured: &shell_runner::Captured,
     locale: Locale,
 ) {
-    if captured.text.trim().is_empty() {
+    let cleaned = strip_ansi(&captured.text);
+    if cleaned.trim().is_empty() {
         return;
     }
     if let Some(label) = label {
         let _ = writeln!(out, "[{label}]");
     }
-    out.push_str(captured.text.trim_end());
+    out.push_str(cleaned.trim_end());
     out.push('\n');
     if captured.omitted_bytes > 0 {
         let bytes = captured.omitted_bytes.to_string();
@@ -272,4 +285,45 @@ fn push_stream(
             i18n::format(locale, "mcpShell.truncated", &[("bytes", &bytes)])
         );
     }
+}
+
+fn strip_ansi(input: &str) -> String {
+    if !input.as_bytes().contains(&0x1b) {
+        return input.to_string();
+    }
+    let mut out = String::with_capacity(input.len());
+    let mut chars = input.chars().peekable();
+    while let Some(ch) = chars.next() {
+        if ch == '\x1b' {
+            if matches!(chars.peek(), Some('[')) {
+                chars.next();
+                while let Some(c) = chars.next() {
+                    if ('@'..='~').contains(&c) {
+                        break;
+                    }
+                }
+            }
+            continue;
+        }
+        out.push(ch);
+    }
+    out
+}
+
+fn cap_aggregate_output(text: &str, max_chars: usize, locale: Locale) -> String {
+    let total_chars = text.chars().count();
+    if total_chars <= max_chars {
+        return text.to_string();
+    }
+    // Mantém início curto e prioriza o final onde ficam erros e resumos de execução.
+    let head_budget = max_chars / 3;
+    let tail_budget = max_chars.saturating_sub(head_budget);
+    let head: String = text.chars().take(head_budget).collect();
+    let tail: String = text
+        .chars()
+        .skip(total_chars.saturating_sub(tail_budget))
+        .collect();
+    let omitted_bytes = text.len().saturating_sub(head.len() + tail.len()).to_string();
+    let notice = i18n::format(locale, "mcpShell.truncated", &[("bytes", &omitted_bytes)]);
+    format!("{head}\n[{notice}]\n{tail}")
 }

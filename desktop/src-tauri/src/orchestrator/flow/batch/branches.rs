@@ -14,7 +14,7 @@ use crate::state::{AppState, FlowQueue};
 
 use super::batch_state::base_agent;
 use super::branch_wake::{card_still_in_progress_with_pending_stages, has_pending_plan_stages, sync_completed_branch_stage, wake_for_branch_completion, wake_for_branch_stop};
-use super::leader_wake::{deliver_notice_feedback, resolve_card_leader, wake_leader_if_needed};
+use super::leader_wake::{deliver_notice_feedback, has_open_decision_for, resolve_card_leader, wake_leader_if_needed};
 use super::settlements::flush_card_settlements_if_settled;
 use super::super::report_failure;
 
@@ -143,7 +143,16 @@ pub(in crate::orchestrator) async fn release_branch(
     let leader = resolve_card_leader(app, team, key.project_id, item, outcome.reply_to);
     let base = base_agent(&key.agent);
     let agent_name = team.name_of(&base);
-    if !failed && !outcome.paused {
+    // Não marca a etapa como concluída se o turno abriu decisão pendente (STAGE_WAITING)
+    // ou delegou/ramificou trabalho assíncrono ainda em aberto (`open_branches > 1`).
+    let waiting_decision = has_open_decision_for(state, key.project_id, &base, Some(item));
+    let has_other_open_branches = state
+        .flow
+        .lock()
+        .ok()
+        .and_then(|flow| flow.open_branches.get(&(key.project_id, item.to_string())).copied())
+        .is_some_and(|count| count > 1);
+    if !failed && !outcome.paused && !waiting_decision && !has_other_open_branches {
         sync_completed_branch_stage(app, key.project_id, item, &base, &leader, outcome.parallel);
     }
     if let Some(reason) = outcome.stopped.as_deref() {

@@ -6,6 +6,7 @@ pub const SESSION_ROTATE_MESSAGES: u32 = 30;
 // Cada chamada relê o contexto inteiro; acima disso o pacote de passagem sai mais barato que seguir na mesma sessão,
 // mesmo quando a janela do modelo ainda comporta mais.
 pub const SESSION_ROTATE_CONTEXT_TOKENS: u64 = 150_000;
+pub const SESSION_ROTATE_CONTEXT_TOKENS_ECONOMIC: u64 = 75_000;
 const PERCENT_SCALE: u64 = 100;
 // Estimativa só para mostrar o tamanho do pacote de passagem; a contagem real é a do provedor.
 pub const CHARS_PER_TOKEN: usize = 4;
@@ -32,9 +33,24 @@ impl ContextLoad {
 }
 
 // Uma só decisão para os dois pontos que rotacionam: abrir sessão nova e montar o pacote de passagem.
+#[cfg_attr(not(test), allow(dead_code))]
 pub fn rotation_due(messages: u32, load: &ContextLoad, compact_percent: Option<u8>) -> bool {
+    rotation_due_for_economy(messages, load, compact_percent, false)
+}
+
+pub fn rotation_due_for_economy(
+    messages: u32,
+    load: &ContextLoad,
+    compact_percent: Option<u8>,
+    economic: bool,
+) -> bool {
+    let token_limit = if economic {
+        SESSION_ROTATE_CONTEXT_TOKENS_ECONOMIC
+    } else {
+        SESSION_ROTATE_CONTEXT_TOKENS
+    };
     messages >= SESSION_ROTATE_MESSAGES
-        || load.tokens >= SESSION_ROTATE_CONTEXT_TOKENS
+        || load.tokens >= token_limit
         || compact_percent.is_some_and(|limit| {
             load.percent()
                 .is_some_and(|used| used >= u64::from(limit))

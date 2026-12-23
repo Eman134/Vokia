@@ -4,7 +4,7 @@ use crate::db::{
 
 use crate::i18n::{self, Locale};
 
-use super::limits::{MAX_MEMORIES_CHARS, MAX_MESSAGES_CHARS, MAX_WORK_STEPS};
+use super::limits::{MAX_MEMORIES_CHARS, MAX_MESSAGES_CHARS, MAX_WORK_STEPS, MAX_WORK_STEPS_CHARS};
 use super::redaction::{redact_secrets, truncate_chars, truncate_tail_chars};
 use super::skills::LocalSkillSummary;
 
@@ -104,7 +104,7 @@ fn work_steps_section(locale: Locale, work_steps: &[String]) -> String {
     if selected.is_empty() {
         i18n::text(locale, "memoryReview.prompt.noWorkSteps").to_string()
     } else {
-        selected.join("\n")
+        truncate_tail_chars(&selected.join("\n"), MAX_WORK_STEPS_CHARS)
     }
 }
 

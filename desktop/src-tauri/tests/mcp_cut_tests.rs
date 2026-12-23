@@ -135,8 +135,7 @@ fn prompt_do_passo_ensina_as_ferramentas_com_mcp_e_a_sintaxe_de_texto_sem_mcp() 
         assert!(prompt.contains(DELEGATE_TOOL_TEXT), "{prompt}");
     }
     assert!(!with.follow_up.contains(DELEGATE_TOOL_TEXT), "follow_up não repete as regras: {}", with.follow_up);
-    assert_eq!(with.follow_up, "goal: teste
-instruction: Faça", "follow_up traz só o pedido");
+    assert_eq!(with.follow_up, "instruction: Faça", "follow_up traz só o pedido");
     for prompt in [&without.opening, &without.follow_up, &without.minimal] {
         assert!(!prompt.contains("set_variable"), "{prompt}");
         assert!(!prompt.contains("`$nome = valor`"), "sem variáveis, prompt textual compacto: {prompt}");

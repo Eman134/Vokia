@@ -1,6 +1,10 @@
 use rusqlite::{Connection, Transaction};
 
-use super::backfills::{migrate_v48_drop_direct_chats, migrate_v49_scope_permission_results, migrate_v50_conversation_reads, migrate_v51_purge_deleted_channels};
+use super::backfills::{
+    migrate_v48_drop_direct_chats, migrate_v49_scope_permission_results,
+    migrate_v50_conversation_reads, migrate_v51_purge_deleted_channels,
+    migrate_v52_performance_indexes,
+};
 use super::project_scope_and_ephemeral::{
     migrate_v44_project_scoped_agents_flows, migrate_v45_ephemeral_work,
     migrate_v46_ephemeral_provider_and_saved,
@@ -47,6 +51,7 @@ pub(super) const MIGRATIONS: &[(i64, MigrationFn)] = &[
     (49, migrate_v49_scope_permission_results),
     (50, migrate_v50_conversation_reads),
     (51, migrate_v51_purge_deleted_channels),
+    (52, migrate_v52_performance_indexes),
 ];
 
 pub(in crate::db) fn migrate(conn: &mut Connection) -> rusqlite::Result<()> {

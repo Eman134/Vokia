@@ -49,7 +49,19 @@ fn mode_label(locale: Locale, mode: ExecutionMode) -> &'static str {
 }
 
 // Sem ferramentas o agente não abre rodadas de perguntas: a nota só entra quando ele pode usá-la.
-pub(super) fn mode_note(app: &AppHandle, project_id: i64, tool_mode: ToolPromptMode, locale: Locale) -> Option<&'static str> {
+pub(super) fn mode_notes(
+    app: &AppHandle,
+    project_id: i64,
+    tool_mode: ToolPromptMode,
+    locale: Locale,
+) -> (Option<&'static str>, Option<&'static str>) {
     let planning = app.state::<AppState>().permissions.mode(project_id) == ExecutionMode::Planning;
-    (planning && tool_mode != ToolPromptMode::None).then(|| text(locale, "prompts.planningInterview"))
+    if planning && tool_mode != ToolPromptMode::None {
+        (
+            Some(text(locale, "prompts.planningInterview")),
+            Some(text(locale, "prompts.planningInterviewFollowUp")),
+        )
+    } else {
+        (None, None)
+    }
 }

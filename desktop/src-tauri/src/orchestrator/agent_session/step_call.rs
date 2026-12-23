@@ -37,15 +37,19 @@ impl StepRunner<'_> {
         if agent == &Agent::ember() && !adapter.has_tools() {
             return Ok(None);
         }
+        let is_ember = agent == &Agent::ember();
         let scope = tool_scope(exchange.orchestration, agent);
         let mcp = if adapter.has_tools() {
+            let shell = (!is_ember)
+                .then(|| shell_dir(exchange.project.level, exchange.project.dir))
+                .flatten();
             McpLaunch::new(
                 app,
                 self.project_id(),
                 agent,
                 &crate::orchestration::instances::display_name(exchange.team, agent),
                 scope,
-                shell_dir(exchange.project.level, exchange.project.dir),
+                shell,
             )?
         } else {
             None
@@ -91,6 +95,12 @@ impl StepRunner<'_> {
             .map_err(FlowError::Roles)?;
         let locale = crate::i18n::locale_from_app(app);
         let web_search_configured = super::super::web_search::is_web_search_configured_for_app(app);
+        let is_ember = agent == &Agent::ember();
+        let global = if is_ember {
+            None
+        } else {
+            global_instructions(app, candidate.provider.protocol, &candidate.provider.id)
+        };
         let base = role_with_options(
             self.profile,
             registered_role.as_ref(),
@@ -99,7 +109,7 @@ impl StepRunner<'_> {
             exchange.project_context,
             tool_mode,
             scope,
-            global_instructions(app, candidate.provider.protocol, &candidate.provider.id).as_deref(),
+            global.as_deref(),
             candidate.provider.has_native_web_search,
             web_search_configured,
             locale,

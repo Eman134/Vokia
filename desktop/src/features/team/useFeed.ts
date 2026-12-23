@@ -173,7 +173,9 @@ export const useFeed = defineStore('feed', () => {
       }
       screen.value = GENERAL_SCREEN
       feed.value = []
-      if (projectId !== undefined) void restoreHistory()
+      if (projectId !== undefined) {
+        void Promise.all([restorePauses(), loadProjectHistory(projectId)])
+      }
     },
   )
 

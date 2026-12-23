@@ -37,70 +37,82 @@ pub(crate) fn list_global_active_threads_exec(
 }
 
 #[tauri::command]
-pub fn list_global_active_threads(app: AppHandle) -> Result<Vec<GlobalActiveThread>, String> {
-    list_global_active_threads_exec(&app, ListGlobalActiveThreadsArgs::default())
+pub async fn list_global_active_threads(app: AppHandle) -> Result<Vec<GlobalActiveThread>, String> {
+    tauri::async_runtime::spawn_blocking(move || {
+        list_global_active_threads_exec(&app, ListGlobalActiveThreadsArgs::default())
+    })
+    .await
+    .map_err(|e| e.to_string())?
 }
 
 pub(crate) fn global_active_threads(
     db: &Db,
     project_id: Option<i64>,
 ) -> Result<Vec<GlobalActiveThread>, String> {
-    let projects = db.list_projects().map_err(|e| e.to_string())?;
-    let mut threads = Vec::new();
+    let conn = db.read_conn().map_err(|e| e.to_string())?;
+    let user = crate::events::Speaker::User.as_str();
+    let mut stmt = conn
+        .prepare(
+            "WITH msg_stats AS ( \
+                 SELECT project_id, item_id, \
+                        COUNT(*) AS message_count, \
+                        MAX(created_at) AS last_activity, \
+                        MAX(CASE WHEN from_agent <> ?2 THEN id END) AS last_agent_msg_id \
+                 FROM messages \
+                 WHERE item_id IS NOT NULL AND item_id <> '' \
+                   AND (?1 IS NULL OR project_id = ?1) \
+                 GROUP BY project_id, item_id \
+             ) \
+             SELECT p.id, p.name, p.color, p.symbol, \
+                    b.id, b.public_id, b.title, COALESCE(NULLIF(b.\"column\", ''), 'Backlog'), \
+                    COALESCE(b.description, ''), b.who, \
+                    COALESCE(m.message_count, 0), \
+                    COALESCE(m.last_activity, b.closed_at, 0), \
+                    lm.from_agent \
+             FROM backlog_items b \
+             JOIN projects p ON p.id = b.project_id \
+             LEFT JOIN msg_stats m ON m.project_id = b.project_id AND m.item_id = b.id \
+             LEFT JOIN messages lm ON lm.id = m.last_agent_msg_id \
+             WHERE b.parent IS NULL \
+               AND (?1 IS NULL OR b.project_id = ?1) \
+               AND (COALESCE(NULLIF(b.\"column\", ''), 'Backlog') IN ('In progress', 'In review', 'Ready') \
+                    OR COALESCE(m.message_count, 0) > 0) \
+             ORDER BY COALESCE(m.last_activity, b.closed_at, 0) DESC",
+        )
+        .map_err(|e| e.to_string())?;
 
-    for project in projects.into_iter().filter(|project| project_id.is_none_or(|id| id == project.id)) {
-        let backlog = match db.list_backlog(project.id) {
-            Ok(snap) => snap,
-            Err(_) => continue,
-        };
-        let summaries = db
-            .load_thread_summaries(project.id)
-            .unwrap_or_default();
-
-        for item in backlog.items {
-            if item.parent.is_some() {
-                continue;
-            }
-            let column = item.column.clone().unwrap_or_else(|| "Backlog".to_string());
-            let summary = summaries.iter().find(|s| s.item_id == item.id);
-            let message_count = summary.map(|s| s.message_count as i64).unwrap_or(0);
-            let last_activity_at = summary
-                .map(|s| s.last_activity as i64)
-                .or(item.last_activity_at)
-                .unwrap_or(0);
-            let last_preview = item.description.clone().unwrap_or_default();
-
+    let rows = stmt
+        .query_map(rusqlite::params![project_id, user], |row| {
+            let column: String = row.get(7)?;
+            let message_count: i64 = row.get(10)?;
             let status_group = match column.as_str() {
                 "In progress" => "in-progress",
                 "In review" => "in-review",
                 "Ready" => "ready",
-                "Done" if message_count > 0 => "done",
-                _ if message_count > 0 => "backlog",
-                _ => continue,
+                "Done" => "done",
+                _ => "backlog",
             };
-
-            let active_agent = summary
-                .and_then(|s| s.participants.last().cloned())
-                .unwrap_or_else(|| item.who.clone());
-
-            threads.push(GlobalActiveThread {
-                project_id: project.id,
-                project_name: project.name.clone(),
-                project_color: project.color.clone(),
-                project_symbol: project.symbol.clone(),
-                item_id: item.id,
-                public_id: item.public_id,
-                title: item.title,
+            let description: String = row.get(8)?;
+            let who: String = row.get(9)?;
+            let last_agent: Option<String> = row.get(12)?;
+            Ok(GlobalActiveThread {
+                project_id: row.get(0)?,
+                project_name: row.get(1)?,
+                project_color: row.get(2)?,
+                project_symbol: row.get(3)?,
+                item_id: row.get(4)?,
+                public_id: row.get(5)?,
+                title: row.get(6)?,
                 column,
                 status_group: status_group.to_string(),
-                active_agent,
-                last_message_preview: last_preview.chars().take(140).collect(),
-                last_activity_at,
+                active_agent: last_agent.unwrap_or(who),
+                last_message_preview: description.chars().take(140).collect(),
+                last_activity_at: row.get(11)?,
                 message_count,
-            });
-        }
-    }
+            })
+        })
+        .map_err(|e| e.to_string())?;
 
-    threads.sort_by(|a, b| b.last_activity_at.cmp(&a.last_activity_at));
-    Ok(threads)
+    rows.collect::<rusqlite::Result<Vec<_>>>()
+        .map_err(|e| e.to_string())
 }

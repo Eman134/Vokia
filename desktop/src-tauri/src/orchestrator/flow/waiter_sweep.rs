@@ -89,6 +89,9 @@ impl<'a> WaiterSweep<'a> {
         *pending = kept.into_iter().collect();
         for job in removed {
             batches.extend(job.context.batch);
+            if let Some(item) = job.context.item_id.as_deref() {
+                decrement_open_branch(flow, self.project_id, item);
+            }
             if let Some(requester) = job.context.reply_to {
                 self.visit(requester, job.context.item_id);
             }
@@ -107,6 +110,9 @@ impl<'a> WaiterSweep<'a> {
         *waiting = kept.into_iter().collect();
         for entry in removed {
             batches.extend(entry.context.batch);
+            if let Some(item) = entry.context.item_id.as_deref() {
+                decrement_open_branch(flow, self.project_id, item);
+            }
             if let Some(requester) = entry.context.reply_to {
                 self.visit(requester, entry.context.item_id);
             }
@@ -150,6 +156,16 @@ impl<'a> WaiterSweep<'a> {
         let project_id = self.project_id;
         for wake in flow.take_deferred_wakes(|pid, wake| pid == project_id && wake.from_agent == *current) {
             self.visit(wake.leader, wake.item_id);
+        }
+    }
+}
+
+fn decrement_open_branch(flow: &mut FlowQueue, project_id: i64, item_id: &str) {
+    let key = (project_id, item_id.to_string());
+    if let Some(count) = flow.open_branches.get_mut(&key) {
+        *count = count.saturating_sub(1);
+        if *count == 0 {
+            flow.open_branches.remove(&key);
         }
     }
 }

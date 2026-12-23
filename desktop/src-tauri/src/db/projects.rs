@@ -138,7 +138,7 @@ impl NewProject<'_> {
 
 impl Db {
     pub fn list_projects(&self) -> Result<Vec<Project>, DbError> {
-        let conn = self.conn()?;
+        let conn = self.read_conn()?;
         let mut statement = conn.prepare(&format!(
             "SELECT {PROJECT_COLUMNS} FROM projects ORDER BY id"
         ))?;
@@ -149,7 +149,7 @@ impl Db {
     }
 
     pub fn selected_project(&self) -> Result<Project, DbError> {
-        let conn = self.conn()?;
+        let conn = self.read_conn()?;
         conn.query_row(
             &format!("SELECT {PROJECT_COLUMNS} FROM projects WHERE selected = 1"),
             [],
@@ -162,7 +162,7 @@ impl Db {
     }
 
     pub fn project(&self, id: i64) -> Result<Project, DbError> {
-        let conn = self.conn()?;
+        let conn = self.read_conn()?;
         conn.query_row(
             &format!("SELECT {PROJECT_COLUMNS} FROM projects WHERE id = ?1"),
             [id],

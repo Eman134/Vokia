@@ -88,6 +88,12 @@ pub fn spawn_memory_review_idle_watcher(app: AppHandle) {
     tauri::async_runtime::spawn(async move {
         loop {
             tokio::time::sleep(Duration::from_secs(IDLE_WATCHER_INTERVAL_SECS)).await;
+            if matches!(
+                app.state::<crate::state::AppState>().economy.level(),
+                crate::orchestrator::economy::EconomyLevel::Economic
+            ) {
+                continue;
+            }
             let db_state = app.state::<DbState>();
             let Some(db) = db_state.db() else {
                 continue;

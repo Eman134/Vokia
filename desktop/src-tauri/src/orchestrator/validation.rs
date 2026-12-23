@@ -176,18 +176,24 @@ pub(super) async fn on_flow_end(
         return emit_backlog_changed(app, project_id);
     }
     if matches!(check, FinalCheck::Passed { .. }) {
-        if let Ok(report) = super::verification_gate::run_for_project(app, project_id, Some(item_id)).await {
-            if !report.skipped {
-                if report.passed {
-                    let _ = db.add_card_activity(
-                        project_id,
-                        item_id,
-                        &format!("Verification Gate aprovado: {}", report.summary),
-                    );
-                } else {
-                    let tail = report.failure_tail.unwrap_or(report.summary);
-                    check = FinalCheck::Failed(vec![tail]);
+        match super::verification_gate::run_for_project(app, project_id, Some(item_id)).await {
+            Ok(report) => {
+                if !report.skipped {
+                    if report.passed {
+                        let _ = db.add_card_activity(
+                            project_id,
+                            item_id,
+                            &format!("Verification Gate aprovado: {}", report.summary),
+                        );
+                    } else {
+                        let tail = report.failure_tail.unwrap_or(report.summary);
+                        check = FinalCheck::Failed(vec![tail]);
+                    }
                 }
+            }
+            Err(error) => {
+                // Fail-closed: erro ao executar o verification gate impede fechamento automático silencioso.
+                check = FinalCheck::Failed(vec![format!("Verification Gate falhou ao executar: {error}")]);
             }
         }
     }

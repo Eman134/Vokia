@@ -39,8 +39,10 @@ pub(crate) fn mark_conversation_read_exec(app: &AppHandle, args: MarkConversatio
 }
 
 #[tauri::command]
-pub fn list_unread(app: AppHandle, args: ListUnreadArgs) -> Result<Vec<UnreadConversation>, String> {
-    list_unread_exec(&app, args)
+pub async fn list_unread(app: AppHandle, args: ListUnreadArgs) -> Result<Vec<UnreadConversation>, String> {
+    tauri::async_runtime::spawn_blocking(move || list_unread_exec(&app, args))
+        .await
+        .map_err(|error| error.to_string())?
 }
 
 #[tauri::command]

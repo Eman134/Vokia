@@ -1,9 +1,10 @@
 use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::{Mutex, PoisonError};
+use std::time::{Duration, Instant};
 
 use tauri::{AppHandle, Manager};
 
-use crate::claude::{ConsoleKind, ConsoleLine, TurnActivity};
+use crate::claude::{ConsoleKind, ConsoleLine, ToolStatus, TurnActivity};
 use crate::events::{AgentChildNode, VokiaEvent};
 use crate::orchestrator::turn_plan::{next_turn_id, TurnPlan, TurnPlanSnapshot};
 use crate::session_key::SessionKey;
@@ -16,6 +17,7 @@ const TURN_STARTED_TEXT: &str = "início do turno";
 const TURN_PAUSED_TEXT: &str = "pausado: limite de uso atingido";
 const TURN_DONE_TEXT: &str = "concluído";
 const TURN_FAILED_PREFIX: &str = "falhou: ";
+const LIVE_ACTIVITY_EMIT_INTERVAL: Duration = Duration::from_millis(100);
 
 pub(crate) struct ConsoleSink<'a> {
     app: &'a AppHandle,
@@ -25,6 +27,7 @@ pub(crate) struct ConsoleSink<'a> {
     acted: AtomicBool,
     last_plan: Mutex<Option<TurnPlan>>,
     last_activity: Mutex<Option<TurnActivity>>,
+    last_activity_emit: Mutex<Option<Instant>>,
 }
 
 impl<'a> ConsoleSink<'a> {
@@ -37,12 +40,16 @@ impl<'a> ConsoleSink<'a> {
             acted: AtomicBool::new(false),
             last_plan: Mutex::new(None),
             last_activity: Mutex::new(None),
+            last_activity_emit: Mutex::new(None),
         }
     }
 
     pub(super) fn reset_acted(&self) {
         self.acted.store(false, Ordering::SeqCst);
         if let Ok(mut guard) = self.last_activity.lock() {
+            *guard = None;
+        }
+        if let Ok(mut guard) = self.last_activity_emit.lock() {
             *guard = None;
         }
     }
@@ -67,6 +74,7 @@ impl<'a> ConsoleSink<'a> {
     }
 
     // Só visual: não grava no banco, e a atividade final segue na mensagem do agente.
+    // Aplica throttle de 100ms para evitar tempestade de IPC/clones durante streaming intenso.
     pub(super) fn live_activity(&self, activity: TurnActivity) {
         if !activity.tools.is_empty() {
             self.acted.store(true, Ordering::SeqCst);
@@ -74,18 +82,39 @@ impl<'a> ConsoleSink<'a> {
         if let Some(plan) = activity.plan.clone() {
             self.turn_plan(plan);
         }
-        if let Ok(mut guard) = self.last_activity.lock() {
-            *guard = Some(activity.clone());
+        let has_running_tool = activity
+            .tools
+            .iter()
+            .any(|tool| matches!(tool.status, ToolStatus::Running));
+        let should_emit = if let Ok(mut last_emit) = self.last_activity_emit.lock() {
+            let now = Instant::now();
+            let due = last_emit
+                .map_or(true, |prev| now.duration_since(prev) >= LIVE_ACTIVITY_EMIT_INTERVAL);
+            if due || !has_running_tool {
+                *last_emit = Some(now);
+                true
+            } else {
+                false
+            }
+        } else {
+            true
+        };
+        if should_emit {
+            if let Ok(mut guard) = self.last_activity.lock() {
+                *guard = Some(activity.clone());
+            }
+            let _ = emit(
+                self.app,
+                VokiaEvent::AgentActivity {
+                    agent: self.key.agent.clone(),
+                    project_id: self.key.project_id,
+                    activity,
+                    item_id: self.item_id.clone(),
+                },
+            );
+        } else if let Ok(mut guard) = self.last_activity.lock() {
+            *guard = Some(activity);
         }
-        let _ = emit(
-            self.app,
-            VokiaEvent::AgentActivity {
-                agent: self.key.agent.clone(),
-                project_id: self.key.project_id,
-                activity,
-                item_id: self.item_id.clone(),
-            },
-        );
     }
 
     pub(super) fn children(&self, children: Vec<AgentChildNode>) {

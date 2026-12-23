@@ -2,7 +2,7 @@ use tauri::{AppHandle, Manager};
 
 use crate::agents::Agent;
 use crate::db::{
-    load_recent_work_steps_safe, work_steps_session_key, Db, DbState,
+    load_recent_work_steps_safe, work_steps_session_key, Db, DbState, GENERAL_CHANNEL_ID,
 };
 use crate::events::{Speaker, VokiaEvent};
 
@@ -124,6 +124,10 @@ pub(super) fn build_handoff_prompts(
     let open_plan_steps = load_open_plan_steps(db, project_id, exchange.item_id);
     let card_summary = exchange.card_context();
 
+    let economic = matches!(
+        exchange.state.economy.level(),
+        crate::orchestrator::economy::EconomyLevel::Economic
+    );
     let packet = build_handoff_packet_with(&HandoffInput {
         locale: crate::i18n::locale_from_app(exchange.app),
         from_provider: previous_provider.map(format_provider_label),
@@ -139,7 +143,7 @@ pub(super) fn build_handoff_prompts(
         older_messages,
         work_steps_blocks,
         history_pointers: Vec::new(),
-    }, HandoffBudgets::for_window(context_window));
+    }, HandoffBudgets::for_window_with_economy(context_window, economic));
 
     let memory_context = db
         .map(|d| {
@@ -154,11 +158,18 @@ pub(super) fn build_handoff_prompts(
                 &format!(r#"{{"chars":{}}}"#, packet.total_chars),
                 now_ms,
             );
-            crate::commands::learning::build_compact_memory_context(
+            let query = (!exchange.request.trim().is_empty())
+                .then_some(exchange.request)
+                .or_else(|| {
+                    (!exchange.definition.objetivo.trim().is_empty())
+                        .then_some(exchange.definition.objetivo.as_str())
+                });
+            crate::commands::learning::build_compact_memory_context_for_query(
                 d,
                 project_id,
                 exchange.item_id,
                 Some(agent.as_str()),
+                query,
                 exchange.state.economy.memory_context_chars(),
             )
         })
@@ -169,11 +180,47 @@ pub(super) fn build_handoff_prompts(
         format!("{memory_context}\n\n{}", packet.text)
     };
 
+    // O pacote de handoff já contém objetivo, pedido, card e conversa recente: usar `follow_up` evita duplicar
+    // esses blocos (2k–6k+ tokens desperdiçados) na abertura da sessão rotacionada ou trocada.
+    let combined = format!("{prefix}\n\n{}", prompts.follow_up);
     StepPrompts {
-        opening: format!("{prefix}\n\n{}", prompts.opening),
+        opening: combined.clone(),
         follow_up: prompts.follow_up.clone(),
-        minimal: format!("{prefix}\n\n{}", prompts.minimal),
+        minimal: combined,
     }
+}
+
+// Abertura normal de sessão (sem troca de provedor nem rotação): injeta o resumo relevante da memória
+// do projeto para que o agente não dependa apenas de chamar `memory_graph_query` por iniciativa própria.
+pub(super) fn build_opening_memory_prompts(
+    exchange: &Exchange<'_>,
+    agent: &Agent,
+    prompts: &StepPrompts,
+) -> Option<StepPrompts> {
+    let db_state = exchange.app.state::<DbState>();
+    let db = db_state.db()?;
+    let query = (!exchange.request.trim().is_empty())
+        .then_some(exchange.request)
+        .or_else(|| {
+            (!exchange.definition.objetivo.trim().is_empty())
+                .then_some(exchange.definition.objetivo.as_str())
+        });
+    let memory_context = crate::commands::learning::build_compact_memory_context_for_query(
+        db,
+        exchange.key.project_id,
+        exchange.item_id,
+        Some(agent.as_str()),
+        query,
+        exchange.state.economy.memory_context_chars(),
+    );
+    if memory_context.is_empty() {
+        return None;
+    }
+    Some(StepPrompts {
+        opening: format!("{memory_context}\n\n{}", prompts.opening),
+        follow_up: prompts.follow_up.clone(),
+        minimal: format!("{memory_context}\n\n{}", prompts.minimal),
+    })
 }
 
 pub(super) fn compact_context_text(raw: &str, max_chars: usize) -> String {
@@ -259,6 +306,9 @@ pub(super) fn load_handoff_messages(
                     same_task_family(msg_item.as_deref(), target_item)
                 } else if let Some(target_channel) = channel_id {
                     msg_channel == Some(target_channel)
+                        || (target_channel == GENERAL_CHANNEL_ID
+                            && msg_channel.is_none()
+                            && msg_item.is_none())
                 } else {
                     from == agent_speaker || to == agent_speaker
                 };
