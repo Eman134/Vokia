@@ -32,7 +32,6 @@ import LogsChannelPanel, { type LogFilter } from './LogsChannelPanel.vue'
 import LogsFilterBar from './LogsFilterBar.vue'
 import QueuedEntry from './QueuedEntry.vue'
 import type { LinkedArtifact } from './taskCard/taskCardApi'
-import TaskProgressTimeline from './TaskProgressTimeline.vue'
 import TaskRunMini from './taskCard/TaskRunMini.vue'
 import TriageChannelPanel from './TriageChannelPanel.vue'
 import { useFeed } from './useFeed'
@@ -161,11 +160,7 @@ const showsComposer = computed(() => projects.selected !== null && feed.screen.k
         <UiIcon :path="JUMP_TO_END_ICON" :size="16" />
       </button>
     </div>
-    <ConversationComposer v-if="showsComposer">
-      <template #top>
-        <TaskProgressTimeline v-if="runCards.latest.value" :card="runCards.latest.value" />
-      </template>
-    </ConversationComposer>
+    <ConversationComposer v-if="showsComposer" :steps-card="runCards.latest.value" />
     <ArtifactLightbox :artifact="lightboxArtifact" @close="lightboxArtifact = null" />
   </section>
 </template>

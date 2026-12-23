@@ -1,79 +1,57 @@
 <script setup lang="ts">
-import { computed, onUnmounted, ref, watch } from 'vue'
+import { computed, onUnmounted, ref } from 'vue'
 import { useI18n } from 'vue-i18n'
-import { Check, Copy } from 'lucide-vue-next'
-import UiHandLine from '../../../ui/UiHandLine.vue'
-import { useBacklog } from '../../backlog/useBacklog'
+import { Check, Copy, X } from 'lucide-vue-next'
+import { extractAttachments } from '../../attachments/attachmentBlock'
+import AttachmentPreviewList from '../../attachments/AttachmentPreviewList.vue'
+import DecisionCard from '../../decisions/DecisionCard.vue'
+import { useDecisions } from '../../decisions/useDecisions'
 import ActivityRun from '../../team/ActivityRun.vue'
-import {
-  activityRows,
-  formatClock,
-  summarizeThinking,
-  type AgentNameOf,
-  type CardTitleOf,
-  type CriterionTextOf,
-} from '../../team/activitySummary'
 import AgentPortrait from '../../team/AgentPortrait.vue'
-import CompactToolRows from '../../team/CompactToolRows.vue'
 import MarkdownText from '../../team/MarkdownText.vue'
+import { formatCostUsd, formatUsageModel } from '../../team/messageUsageFormat'
+import PermissionRow from '../../team/PermissionRow.vue'
+import TokenUsageChart from '../../team/TokenUsageChart.vue'
+import TurnPlanCard from '../../team/TurnPlanCard.vue'
+import { useFeed } from '../../team/useFeed'
 import { useRoster } from '../../team/useRoster'
 import type { EphemeralMessage } from './ephemeralApi'
+import EphemeralPendingBlock from './EphemeralPendingBlock.vue'
 import {
   parseEphemeralActivity,
+  parseEphemeralUsage,
   type DisplayEphemeralMessage,
   type PendingEphemeralTurn,
+  type QueuedEphemeralMessage,
 } from './ephemeralTurnState'
-
-const TICK_MS = 1000
-const STATUS_DOT_CLASSES =
-  'absolute -right-0.5 -bottom-0.5 size-2 rounded-full bg-accent motion-reduce:animate-none animate-pulse'
-const THINKING_DOT_CLASSES = 'size-2 fill-current motion-reduce:animate-none'
-const THINKING_DOT_ANIMATIONS = ['animate-dot-1', 'animate-dot-2', 'animate-dot-3'] as const
 
 const props = defineProps<{
   messages: DisplayEphemeralMessage[]
   pendingTurn?: PendingEphemeralTurn
+  queuedMessages: QueuedEphemeralMessage[]
   providerLabel: string
   model?: string | null
   projectId: number | null
   turnError: string | null
+  stopping: boolean
+  searchQuery?: string
 }>()
 
 const emit = defineEmits<{
   quote: [message: EphemeralMessage]
   graph: [message: EphemeralMessage]
+  stop: []
+  removeQueued: [id: number]
 }>()
 
 const { t } = useI18n()
-const backlog = useBacklog()
 const roster = useRoster()
-const now = ref(Date.now())
+const feed = useFeed()
+const decisions = useDecisions()
 const copiedMsgId = ref<number | null>(null)
-let timer: number | undefined
 let copiedTimer: ReturnType<typeof setTimeout> | undefined
 
-function stopClock(): void {
-  if (timer !== undefined) {
-    window.clearInterval(timer)
-    timer = undefined
-  }
-}
-
-watch(
-  () => props.pendingTurn?.startedAt,
-  (startedAt) => {
-    stopClock()
-    if (startedAt === undefined) return
-    now.value = Date.now()
-    timer = window.setInterval(() => {
-      now.value = Date.now()
-    }, TICK_MS)
-  },
-  { immediate: true },
-)
-
 onUnmounted(() => {
-  stopClock()
   clearTimeout(copiedTimer)
 })
 
@@ -104,14 +82,14 @@ function agentRoleOf(agentId: string): string {
   return found?.role ?? ''
 }
 
-const cardTitleOf: CardTitleOf = (cardId) => backlog.items.find((item) => item.id === cardId)?.title
-const agentNameOf: AgentNameOf = (id) => roster.profileOf(id)?.name
-const criterionTextOf: CriterionTextOf = (artifactId, criterionId) => {
-  const normalizedId = artifactId?.replace(/^plano-/, '')
-  const item = normalizedId
-    ? backlog.items.find((entry) => entry.id === normalizedId || entry.id === artifactId)
-    : undefined
-  return item?.criteria?.find((criterion) => criterion.id === criterionId)?.text
+function userPartsOf(text: string) {
+  return extractAttachments(text)
+}
+
+function matchesSearch(msg: DisplayEphemeralMessage): boolean {
+  const q = props.searchQuery?.trim().toLowerCase()
+  if (!q) return false
+  return msg.text.toLowerCase().includes(q)
 }
 
 const parsedActivities = computed(() => {
@@ -122,47 +100,28 @@ const parsedActivities = computed(() => {
   return map
 })
 
-const pendingAgentName = computed(() => {
-  const turn = props.pendingTurn
-  if (!turn) return props.providerLabel
-  return roster.nameOf(turn.targetAgentId) || turn.targetAgentName || props.providerLabel
+const parsedUsages = computed(() => {
+  const map = new Map<number, ReturnType<typeof parseEphemeralUsage>>()
+  for (const msg of props.messages) {
+    if (msg.usage) map.set(msg.id, parseEphemeralUsage(msg.usage))
+  }
+  return map
 })
 
-const pendingAgentRole = computed(() => {
-  const turn = props.pendingTurn
-  return turn ? agentRoleOf(turn.targetAgentId) : ''
-})
-
-const pendingModelMeta = computed(() => {
-  const turn = props.pendingTurn
-  const model = turn?.model || props.model
-  if (model) return `${props.providerLabel} · ${model}`
-  return pendingAgentName.value.toLowerCase() === props.providerLabel.toLowerCase()
-    ? ''
-    : props.providerLabel
-})
-
-const liveTools = computed(() => props.pendingTurn?.activity?.tools ?? [])
-const liveRows = computed(() =>
-  liveTools.value.length > 0
-    ? activityRows(liveTools.value, cardTitleOf, agentNameOf, criterionTextOf)
-    : [],
+const roomPermissions = computed(() =>
+  feed.permissions.filter((perm) =>
+    props.projectId === null
+      ? perm.projectId === null || perm.projectId === 0
+      : perm.projectId === props.projectId || perm.projectId === 0,
+  ),
 )
-const liveThinkingPreview = computed(() =>
-  props.pendingTurn?.activity?.thinkingText
-    ? summarizeThinking(props.pendingTurn.activity.thinkingText, 140) || undefined
-    : undefined,
-)
-const liveStepLabel = computed(() => props.pendingTurn?.activity?.currentStepLabel?.trim() || undefined)
 
-const pendingStatusLabel = computed(() => {
-  const turn = props.pendingTurn
-  if (!turn) return ''
-  if (turn.phase === 'sending') return t('workHub.agentSending')
-  const base = liveStepLabel.value ?? t('workHub.agentResponding')
-  const clock = formatClock(Math.max(0, now.value - turn.startedAt))
-  return liveStepLabel.value ? `${base} · ${clock}` : `${base} ${clock}`
-})
+const roomDecisions = computed(() =>
+  decisions.cards.filter((card) =>
+    card.kind !== 'consentimento' &&
+    (props.projectId === null ? card.projectId === null : card.projectId === props.projectId),
+  ),
+)
 </script>
 
 <template>
@@ -171,7 +130,10 @@ const pendingStatusLabel = computed(() => {
       <!-- Mensagem do usuário -->
       <div
         v-if="msg.fromAgent === 'user'"
-        class="group ml-auto flex max-w-[min(42rem,85%)] flex-col items-end gap-1"
+        :class="[
+          'group ml-auto flex max-w-[min(42rem,85%)] flex-col items-end gap-1 rounded-md transition-colors',
+          matchesSearch(msg) && 'ring-2 ring-accent/50 bg-accent-soft/20 p-1',
+        ]"
         :data-pending="msg.pending ? 'true' : undefined"
       >
         <div class="flex items-center gap-1.5 text-tiny text-muted">
@@ -203,17 +165,29 @@ const pendingStatusLabel = computed(() => {
           <span v-else-if="msg.createdAt" class="tabular-nums">{{ formatMsgTime(msg.createdAt) }}</span>
         </div>
         <div
+          v-if="userPartsOf(msg.text).text || userPartsOf(msg.text).attachments.length === 0"
           :class="[
             'rounded-md bg-surface-2 px-3.5 py-2 text-body text-ink transition-opacity',
             msg.pending ? 'opacity-85' : 'opacity-100',
           ]"
         >
-          <MarkdownText :text="msg.text" agent-mentions />
+          <MarkdownText :text="userPartsOf(msg.text).text || msg.text" agent-mentions />
         </div>
+        <AttachmentPreviewList
+          v-if="userPartsOf(msg.text).attachments.length > 0"
+          :attachments="userPartsOf(msg.text).attachments"
+          align="end"
+        />
       </div>
 
       <!-- Mensagem do agente -->
-      <div v-else class="group flex min-w-0 items-start gap-2">
+      <div
+        v-else
+        :class="[
+          'group flex min-w-0 items-start gap-2 rounded-md transition-colors',
+          matchesSearch(msg) && 'ring-2 ring-accent/50 bg-accent-soft/20 p-1.5',
+        ]"
+      >
         <span class="mt-0.5 flex shrink-0" aria-hidden="true">
           <AgentPortrait :who="msg.fromAgent" :size="28" />
         </span>
@@ -222,6 +196,18 @@ const pendingStatusLabel = computed(() => {
             <span class="text-control font-semibold text-ink">{{ roster.nameOf(msg.fromAgent) || msg.fromAgent }}</span>
             <span v-if="agentRoleOf(msg.fromAgent)" class="text-small text-muted">{{ agentRoleOf(msg.fromAgent) }}</span>
             <span v-if="msg.createdAt" class="text-tiny tabular-nums text-faint">{{ formatMsgTime(msg.createdAt) }}</span>
+            <span v-if="formatUsageModel(parsedUsages.get(msg.id) ?? undefined)" class="text-small text-muted">
+              · {{ formatUsageModel(parsedUsages.get(msg.id) ?? undefined) }}
+            </span>
+            <span
+              v-if="parsedUsages.get(msg.id)"
+              class="inline-flex items-center gap-1.5 opacity-0 transition-opacity duration-150 group-hover:opacity-100 focus-within:opacity-100 motion-reduce:transition-none"
+            >
+              <span v-if="formatCostUsd(parsedUsages.get(msg.id)?.costUsd)" class="tabular-nums text-small text-muted">
+                · {{ formatCostUsd(parsedUsages.get(msg.id)?.costUsd) }}
+              </span>
+              <TokenUsageChart :usage="parsedUsages.get(msg.id) ?? undefined" />
+            </span>
             <button
               type="button"
               class="inline-flex size-5 cursor-pointer items-center justify-center rounded-sm text-muted opacity-0 transition-opacity hover:bg-hover hover:text-ink group-hover:opacity-100 focus-visible:opacity-100"
@@ -259,62 +245,75 @@ const pendingStatusLabel = computed(() => {
               </svg>
             </button>
           </div>
+          <TurnPlanCard
+            v-if="parsedActivities.get(msg.id)?.plan?.steps.length"
+            :plan="parsedActivities.get(msg.id)!.plan!"
+            status="completed"
+            :project-id="projectId ?? undefined"
+            :agent="msg.fromAgent"
+            class="my-1"
+          />
           <ActivityRun v-if="parsedActivities.get(msg.id)" :activity="parsedActivities.get(msg.id)!" />
           <MarkdownText :text="msg.text" agent-mentions />
         </div>
       </div>
     </template>
 
-    <!-- Estado do agente respondendo em tempo real com comandos/ferramentas executados -->
-    <div
-      v-if="pendingTurn"
-      role="status"
-      :aria-label="`${pendingAgentName} · ${pendingStatusLabel}`"
-      data-testid="ephemeral-agent-responding"
-      class="flex min-w-0 items-start gap-2"
-    >
-      <span class="relative mt-0.5 flex shrink-0" aria-hidden="true">
-        <AgentPortrait :who="pendingTurn.targetAgentId" :size="28" emotion="pensando" animated />
-        <span :class="STATUS_DOT_CLASSES" />
-      </span>
-      <div class="flex min-w-0 flex-1 flex-col gap-1">
-        <div class="flex flex-wrap items-baseline gap-x-2 gap-y-0.5 text-caption text-muted">
-          <span class="font-semibold text-ink">{{ pendingAgentName }}</span>
-          <span v-if="pendingAgentRole" class="text-small text-muted">{{ pendingAgentRole }}</span>
-          <time class="text-small tabular-nums text-muted">{{ formatMsgTime(pendingTurn.startedAt) }}</time>
-          <span v-if="pendingModelMeta" class="text-small text-muted">· {{ pendingModelMeta }}</span>
-        </div>
-        <ul
-          v-if="liveRows.length > 0"
-          class="mt-0.5 flex min-w-0 max-w-full flex-col gap-1 text-caption text-muted"
-          data-testid="ephemeral-activity-live"
-        >
-          <CompactToolRows
-            :tools="liveTools"
-            :rows="liveRows"
-            :card-title-of="cardTitleOf"
-            :agent-name-of="agentNameOf"
-            :criterion-text-of="criterionTextOf"
-          />
-        </ul>
-        <p v-if="liveThinkingPreview" class="line-clamp-2 min-w-0 text-caption italic text-muted/85">
-          {{ liveThinkingPreview }}
-        </p>
-        <span class="flex min-w-0 flex-wrap items-center gap-2 text-caption text-muted">
-          <span class="min-w-0 truncate tabular-nums" data-testid="ephemeral-agent-status-label">
-            {{ pendingStatusLabel }}
-          </span>
-          <span class="flex shrink-0 items-center gap-1" aria-hidden="true">
-            <UiHandLine
-              v-for="animation in THINKING_DOT_ANIMATIONS"
-              :key="animation"
-              variant="circle"
-              :class="[THINKING_DOT_CLASSES, animation]"
-            />
-          </span>
-        </span>
-      </div>
+    <!-- Permissões e decisões pendentes inline na thread -->
+    <div v-if="roomPermissions.length > 0 || roomDecisions.length > 0" class="flex w-full flex-col gap-2">
+      <PermissionRow
+        v-if="roomPermissions[0]"
+        :key="roomPermissions[0].id"
+        :permission="roomPermissions[0]"
+        :pending-count="roomPermissions.length"
+      />
+      <DecisionCard
+        v-for="card in roomDecisions"
+        :key="card.key"
+        :card="card"
+        compact
+      />
     </div>
+
+    <!-- Estado do agente respondendo em tempo real -->
+    <EphemeralPendingBlock
+      v-if="pendingTurn"
+      :pending-turn="pendingTurn"
+      :provider-label="providerLabel"
+      :model="model"
+      :project-id="projectId"
+      :stopping="stopping"
+      @stop="emit('stop')"
+    />
+
+    <!-- Mensagens enfileiradas aguardando o fim do turno atual -->
+    <ol
+      v-if="queuedMessages.length > 0"
+      :aria-label="t('team.queue.pendingLabel')"
+      class="flex w-full flex-col gap-2"
+    >
+      <li
+        v-for="item in queuedMessages"
+        :key="item.id"
+        class="ml-auto flex max-w-[min(42rem,85%)] flex-col items-end gap-1"
+      >
+        <div class="flex items-center gap-1.5 text-tiny text-muted">
+          <span>{{ t('workHub.queuedLabel') }}</span>
+          <button
+            type="button"
+            class="inline-flex size-4 cursor-pointer items-center justify-center rounded-sm text-muted hover:bg-hover hover:text-ink"
+            :title="t('common.cancel')"
+            :aria-label="t('common.cancel')"
+            @click="emit('removeQueued', item.id)"
+          >
+            <X class="size-3" />
+          </button>
+        </div>
+        <div class="rounded-md border border-dashed border-line bg-surface px-3.5 py-2 text-body text-muted">
+          <MarkdownText :text="item.text" agent-mentions />
+        </div>
+      </li>
+    </ol>
 
     <p
       v-if="turnError"

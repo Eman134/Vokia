@@ -35,11 +35,26 @@ export interface EphemeralMessage {
 }
 
 export const EPHEMERAL_USER_MESSAGE_EVENT = 'ephemeral:user-message'
+export const EPHEMERAL_ASSISTANT_MESSAGE_EVENT = 'ephemeral:assistant-message'
+export const EPHEMERAL_TURN_AGENT_EVENT = 'ephemeral:turn-agent'
 export const EPHEMERAL_ACTIVITY_EVENT = 'ephemeral:activity'
 
 export interface EphemeralUserMessageEvent {
   roomId: string
   userMessage: EphemeralMessage
+}
+
+export interface EphemeralAssistantMessageEvent {
+  roomId: string
+  assistantMessage: EphemeralMessage
+}
+
+export interface EphemeralTurnAgentEvent {
+  roomId: string
+  agentId: string
+  agentName: string
+  providerId: string | null
+  model: string | null
 }
 
 export interface EphemeralActivityEvent {
@@ -174,6 +189,10 @@ export function sendEphemeralTurn(
     cwdOverride: options?.cwdOverride ?? null,
     executionMode: options?.executionMode ?? null,
   })
+}
+
+export function stopEphemeralTurn(roomId: string): Promise<boolean> {
+  return invoke('stop_ephemeral_turn', { roomId })
 }
 
 export function discardEphemeralRoom(roomId: string): Promise<boolean> {

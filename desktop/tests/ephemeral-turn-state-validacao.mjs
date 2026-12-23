@@ -11,9 +11,13 @@ const {
   completeTurnMessages,
   confirmPendingUserMessage,
   createPendingTurn,
+  createQueuedMessage,
   parseEphemeralActivity,
+  parseEphemeralUsage,
   updatePendingActivity,
+  updatePendingAgent,
 } = jiti('../src/features/workHub/ephemeral/ephemeralTurnState.ts')
+const { mergeThreadSteps, nextStepProgress } = jiti('../src/features/team/bar/useThreadSteps.ts')
 
 const target = {
   targetAgentId: 'ember',
@@ -127,4 +131,47 @@ test('atualiza atividade em tempo real e converte atividade persistida da mensag
   assert.equal(parsed?.tools[0].tool, 'shell')
   assert.equal(parseEphemeralActivity(null), null)
   assert.equal(parseEphemeralActivity('{invalido'), null)
+})
+
+test('troca de agente em delegação limpa atividade anterior, enfileira mensagens e converte uso', () => {
+  const pending = updatePendingActivity(createPendingTurn('Refatora isso', target, 1_700_000_000_000), {
+    tools: [{ tool: 'delegate', category: 'other', label: 'Argo', status: 'done' }],
+  })
+  const delegated = updatePendingAgent(pending, {
+    targetAgentId: 'argo',
+    targetAgentName: 'Argo',
+    providerId: 'claude',
+    model: 'opus',
+  })
+  assert.equal(delegated?.targetAgentId, 'argo')
+  assert.equal(delegated?.activity, undefined)
+
+  const queued = createQueuedMessage('Próximo passo', target)
+  assert.equal(queued.text, 'Próximo passo')
+
+  const usage = parseEphemeralUsage(JSON.stringify({ model: 'claude-sonnet-4-6', inputTokens: 120, outputTokens: 45 }))
+  assert.equal(usage?.model, 'claude-sonnet-4-6')
+  assert.equal(parseEphemeralUsage(null), null)
+})
+
+test('mescla etapas do card com etapas customizadas, remoções e alternância de status', () => {
+  const base = [
+    { id: 's1', title: 'Planejar', progress: 'done', source: 'card' },
+    { id: 's2', title: 'Implementar', progress: 'pending', source: 'card' },
+  ]
+  const merged = mergeThreadSteps(base, {
+    added: [{ id: 'custom:1', title: 'Validar com usuário', progress: 'pending' }],
+    removed: ['s1'],
+    statusOverrides: { s2: 'running' },
+  })
+  assert.deepEqual(
+    merged.map((s) => [s.id, s.progress]),
+    [
+      ['s2', 'running'],
+      ['custom:1', 'pending'],
+    ],
+  )
+  assert.equal(nextStepProgress('pending'), 'running')
+  assert.equal(nextStepProgress('running'), 'done')
+  assert.equal(nextStepProgress('done'), 'pending')
 })

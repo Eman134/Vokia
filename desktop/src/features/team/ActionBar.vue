@@ -29,7 +29,8 @@ import { wantsExpandedComposer } from './bar/expandedDraft'
 import { usePromptDecision } from './usePromptDecision'
 import EconomyModeSelector from './bar/EconomyModeSelector.vue'
 import ExecutionModeSelector from './bar/ExecutionModeSelector.vue'
-import ConversationTools from './bar/ConversationTools.vue'
+import ThreadStepsBar from './bar/ThreadStepsBar.vue'
+import type { TaskCardSnapshot } from './taskCard/taskCardApi'
 import DecisionsButton from './bar/DecisionsButton.vue'
 import GlobalStatus from './bar/GlobalStatus.vue'
 import QuoteChip from './bar/QuoteChip.vue'
@@ -64,6 +65,8 @@ const CONTENT_WIDTH_CLASS = 'w-fit max-w-full'
 
 const props = defineProps<{
   docked?: boolean
+  stepsCard?: TaskCardSnapshot | null
+  roomId?: string | null
 }>()
 const emit = defineEmits<{
   compose: [size: ComposeSize]
@@ -388,7 +391,11 @@ function onPointerLeave(): void {
           @submit="submit"
           @dictating="dictating = $event"
         />
-        <ConversationTools v-else-if="expanded && !flow.active && !inlinePermission" @new-request="emit('compose', 'feature')" />
+        <ThreadStepsBar
+          v-else-if="!flow.active && !inlinePermission"
+          :card="props.stepsCard"
+          :room-id="props.roomId"
+        />
         <MemorySuggestionsButton v-model:open="memoryOpen" />
         <DecisionsButton :expanded="expanded" @crowded="decisionsCrowded = $event" />
         <QueueButton v-model:open="queueOpen" />

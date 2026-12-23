@@ -102,6 +102,7 @@ pub(crate) fn run() {
             commands::ephemeral::list_ephemeral_messages,
             commands::ephemeral::append_ephemeral_message,
             commands::ephemeral::send_ephemeral_turn,
+            commands::ephemeral::stop_ephemeral_turn,
             commands::ephemeral::clear_ephemeral_messages,
             commands::ephemeral::discard_ephemeral_room,
             commands::ephemeral::promote_ephemeral_room,

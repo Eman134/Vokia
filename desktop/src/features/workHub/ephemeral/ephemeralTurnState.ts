@@ -1,5 +1,5 @@
-import type { TurnActivity } from '../../team/events'
-import type { EphemeralMessage, EphemeralTurnResult } from './ephemeralApi'
+import type { TurnActivity, TurnUsage } from '../../team/events'
+import type { EphemeralMessage, EphemeralTurnOptions, EphemeralTurnResult } from './ephemeralApi'
 
 export type EphemeralTurnPhase = 'sending' | 'responding'
 
@@ -20,11 +20,20 @@ export interface PendingEphemeralTurn extends PendingTurnTarget {
   activity?: TurnActivity
 }
 
+export interface QueuedEphemeralMessage {
+  id: number
+  text: string
+  options?: EphemeralTurnOptions
+  target: PendingTurnTarget
+  queuedAt: number
+}
+
 export interface DisplayEphemeralMessage extends EphemeralMessage {
   pending?: boolean
 }
 
 let nextTempId = -1
+let nextQueueId = 1
 
 export function createPendingTurn(
   text: string,
@@ -42,6 +51,21 @@ export function createPendingTurn(
     targetAgentName: target.targetAgentName,
     providerId: target.providerId,
     model: target.model,
+  }
+}
+
+export function createQueuedMessage(
+  text: string,
+  target: PendingTurnTarget,
+  options?: EphemeralTurnOptions,
+  now = Date.now(),
+): QueuedEphemeralMessage {
+  return {
+    id: nextQueueId++,
+    text,
+    options,
+    target,
+    queuedAt: now,
   }
 }
 
@@ -84,12 +108,39 @@ export function updatePendingActivity(
   }
 }
 
+export function updatePendingAgent(
+  pending: PendingEphemeralTurn | undefined,
+  target: PendingTurnTarget,
+): PendingEphemeralTurn | undefined {
+  if (!pending) return undefined
+  const switched = pending.targetAgentId !== target.targetAgentId
+  return {
+    ...pending,
+    targetAgentId: target.targetAgentId,
+    targetAgentName: target.targetAgentName,
+    providerId: target.providerId,
+    model: target.model,
+    activity: switched ? undefined : pending.activity,
+  }
+}
+
 export function parseEphemeralActivity(raw: string | null | undefined): TurnActivity | null {
   if (!raw || !raw.trim()) return null
   try {
     const parsed = JSON.parse(raw) as Partial<TurnActivity>
     if (!parsed || !Array.isArray(parsed.tools)) return null
     return parsed as TurnActivity
+  } catch {
+    return null
+  }
+}
+
+export function parseEphemeralUsage(raw: string | null | undefined): TurnUsage | null {
+  if (!raw || !raw.trim()) return null
+  try {
+    const parsed = JSON.parse(raw) as Partial<TurnUsage>
+    if (!parsed || typeof parsed !== 'object') return null
+    return parsed as TurnUsage
   } catch {
     return null
   }

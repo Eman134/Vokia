@@ -2677,6 +2677,7 @@
     "roomNotFound": "Sala {id} não encontrada.",
     "roomInstructions": "Instruções da conversa:",
     "agentInstructions": "Instruções do agente:",
+    "availableAgents": "Agentes disponíveis para delegação (delegue só quando fizer sentido para o contexto e escolha o especialista certo):",
     "history": "Histórico recente:",
     "userLabel": "Usuário",
     "cliExit": "CLI '{command}' terminou com código {code}.",

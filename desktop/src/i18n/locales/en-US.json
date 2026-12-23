@@ -116,7 +116,10 @@
     "you": "You",
     "messageSending": "Sending…",
     "agentSending": "Sending…",
-    "agentResponding": "Responding…"
+    "agentResponding": "Responding…",
+    "stop": "Stop",
+    "stopAgent": "Stop {name}",
+    "queuedLabel": "Queued"
   },
   "app": {
     "unbuiltPage": "This page does not have a screen in the app yet.",
@@ -1005,6 +1008,15 @@
     "allParticipants": "All ({count})",
     "subthreads": "Subthreads:",
     "taskProgressTitle": "Task progress",
+    "threadSteps": {
+      "title": "Thread steps",
+      "emptyTrigger": "Steps",
+      "emptyHint": "No steps yet. Add steps below as the request evolves.",
+      "addPlaceholder": "Add step...",
+      "addButton": "Add step",
+      "removeStep": "Remove step",
+      "toggleStatus": "Toggle step status"
+    },
     "composer": {
       "artifactToken": "Artifact",
       "fallbackPlaceholder": "Message the team",

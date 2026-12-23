@@ -116,7 +116,10 @@
     "you": "Você",
     "messageSending": "Enviando…",
     "agentSending": "Enviando…",
-    "agentResponding": "Respondendo…"
+    "agentResponding": "Respondendo…",
+    "stop": "Parar",
+    "stopAgent": "Parar {name}",
+    "queuedLabel": "Na fila"
   },
   "app": {
     "unbuiltPage": "Página ainda sem tela no app.",
@@ -1005,6 +1008,15 @@
     "allParticipants": "Todos ({count})",
     "subthreads": "Subthreads:",
     "taskProgressTitle": "Progresso da task",
+    "threadSteps": {
+      "title": "Etapas da thread",
+      "emptyTrigger": "Etapas",
+      "emptyHint": "Nenhuma etapa ainda. Adicione etapas abaixo conforme o andamento do pedido.",
+      "addPlaceholder": "Adicionar etapa...",
+      "addButton": "Adicionar etapa",
+      "removeStep": "Remover etapa",
+      "toggleStatus": "Alternar status da etapa"
+    },
     "composer": {
       "artifactToken": "Artefato",
       "fallbackPlaceholder": "Mensagem para o time",

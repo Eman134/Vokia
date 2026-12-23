@@ -39,8 +39,13 @@ import { useFeed } from './useFeed'
 import { useRoster } from './useRoster'
 import { useThreads } from './useThreads'
 import { useShellLayout } from '../../shell/useShellLayout'
+import type { TaskCardSnapshot } from './taskCard/taskCardApi'
 import ActionBar from './ActionBar.vue'
 import VokiaDecisionBadge from './VokiaDecisionBadge.vue'
+
+const props = defineProps<{
+  stepsCard?: TaskCardSnapshot | null
+}>()
 
 const FOOTER_CLASSES = 'flex shrink-0 flex-col items-center gap-1.5 bg-paper px-4 pb-3 pt-1.5'
 const PILL_DRAG_OVER_CLASSES = 'border-dashed! border-ink-pen! bg-accent-soft/35! ring-2 ring-ink-pen/30'
@@ -132,7 +137,7 @@ const btwTargetHint = computed(() => {
 <template>
   <div :class="FOOTER_CLASSES" data-testid="conversation-composer">
     <slot name="top" />
-    <ActionBar v-if="shellLayout.showActionBar" docked />
+    <ActionBar v-if="shellLayout.showActionBar" docked :steps-card="props.stepsCard" />
     <VokiaDecisionBadge :text="draft" />
     <p v-if="btwTargetHint" class="text-tiny text-muted" data-testid="btw-target-hint">
       {{ btwTargetHint }}

@@ -3,20 +3,47 @@ use std::path::PathBuf;
 use serde::Serialize;
 use tauri::{AppHandle, Emitter, Manager, State};
 
+use crate::agents::AgentRegistry;
 use crate::db::{
     DbState, EphemeralMember, EphemeralMessage, EphemeralRoom, NewEphemeralRoom,
     PromoteEphemeralResult,
 };
 use crate::i18n::{self, locale_from_app};
-use crate::orchestrator::ephemeral_turn::{run_ephemeral_turn, EphemeralTurnRequest};
+use crate::orchestrator::ephemeral_routing::{
+    build_roster_summary, pick_initial_member, resolve_member,
+};
+use crate::orchestrator::ephemeral_turn::{
+    clear_ephemeral_sessions, run_ephemeral_turn, stop_ephemeral_turn as stop_runtime_turn,
+    EphemeralTurnRequest,
+};
 
 pub const EPHEMERAL_USER_MESSAGE_EVENT: &str = "ephemeral:user-message";
+pub const EPHEMERAL_ASSISTANT_MESSAGE_EVENT: &str = "ephemeral:assistant-message";
+pub const EPHEMERAL_TURN_AGENT_EVENT: &str = "ephemeral:turn-agent";
+const MAX_DELEGATION_HOPS: usize = 4;
 
 #[derive(Clone, Debug, Serialize)]
 #[serde(rename_all = "camelCase")]
 pub struct EphemeralUserMessageEvent {
     pub room_id: String,
     pub user_message: EphemeralMessage,
+}
+
+#[derive(Clone, Debug, Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct EphemeralAssistantMessageEvent {
+    pub room_id: String,
+    pub assistant_message: EphemeralMessage,
+}
+
+#[derive(Clone, Debug, Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct EphemeralTurnAgentEvent {
+    pub room_id: String,
+    pub agent_id: String,
+    pub agent_name: String,
+    pub provider_id: Option<String>,
+    pub model: Option<String>,
 }
 
 #[derive(Clone, Debug, Serialize)]
@@ -143,6 +170,11 @@ pub fn append_ephemeral_message(
 }
 
 #[tauri::command]
+pub fn stop_ephemeral_turn(room_id: String) -> bool {
+    stop_runtime_turn(&room_id)
+}
+
+#[tauri::command]
 pub async fn send_ephemeral_turn(
     app: AppHandle,
     db: State<'_, DbState>,
@@ -157,7 +189,11 @@ pub async fn send_ephemeral_turn(
         return Err(i18n::text(locale, "ephemeral.emptyMessage").to_string());
     }
 
-    let (room, history, cwd, chosen_provider, chosen_model, agent_instructions) = {
+    let team = app
+        .try_state::<AgentRegistry>()
+        .and_then(|reg| reg.team().ok());
+
+    let (room, history, cwd, initial_member) = {
         let db = db.require().map_err(|e| e.to_string())?;
         let room = db
             .read_ephemeral_room(&room_id)
@@ -184,39 +220,21 @@ pub async fn send_ephemeral_turn(
             },
         };
 
-        // Resolve provider/model from room first, then selected member's project agent profile, then default.
-        let mut p_id = room.provider_id.clone().filter(|s| !s.trim().is_empty());
-        let mut model = room.model.clone().filter(|s| !s.trim().is_empty());
-        let mut agent_instructions = String::new();
-
-        if let Some(member) = room.members.first() {
-            if let Some(pid) = member.project_id.or(room.project_id) {
-                if let Ok(Some(profile)) = db.read_project_agent(pid, &member.agent_id) {
-                    if p_id.is_none() && !profile.cli.trim().is_empty() {
-                        p_id = Some(profile.cli);
-                    }
-                    if model.is_none() && !profile.model.trim().is_empty() {
-                        model = Some(profile.model);
-                    }
-                    agent_instructions = profile.extra_instructions;
-                }
-            }
-        }
-
-        (room, history, cwd, p_id, model, agent_instructions)
+        let initial_member = pick_initial_member(&room, &clean_text, team.as_ref(), Some(db));
+        (room, history, cwd, initial_member)
     };
-
-    let target_label = room
-        .members
-        .first()
-        .and_then(|m| m.agent_name.clone().or_else(|| Some(m.agent_id.clone())))
-        .or_else(|| chosen_provider.clone())
-        .unwrap_or_else(|| "assistant".to_string());
 
     let user_message = {
         let db = db.require().map_err(|e| e.to_string())?;
-        db.append_ephemeral_message(&room_id, "user", &target_label, &clean_text, None, None)
-            .map_err(|e| e.to_string())?
+        db.append_ephemeral_message(
+            &room_id,
+            "user",
+            &initial_member.agent_name,
+            &clean_text,
+            None,
+            None,
+        )
+        .map_err(|e| e.to_string())?
     };
 
     let _ = app.emit(
@@ -227,103 +245,169 @@ pub async fn send_ephemeral_turn(
         },
     );
 
-    let target_agent_id = room
-        .members
-        .first()
-        .map(|m| m.agent_id.clone())
-        .or_else(|| chosen_provider.clone())
-        .unwrap_or_else(|| "ember".to_string());
-
-    let provider_id = chosen_provider.unwrap_or_else(|| "claude".to_string());
     let _ = std::fs::create_dir_all(&cwd);
-
-    // Build compact conversational prompt including recent history (instructions vão no system prompt do turno).
     let user_label = i18n::text(locale, "ephemeral.userLabel");
+    let needs_auto_title = history.is_empty() && is_default_room_title(&room.title);
+    let exec_mode = execution_mode.unwrap_or_else(|| "auto".to_string());
+
+    let mut current_member = initial_member;
+    let mut current_prompt = build_initial_prompt(&history, user_label, &clean_text, needs_auto_title);
+    let mut current_user_text = clean_text.clone();
+    let mut last_assistant_message: Option<EphemeralMessage> = None;
+    let mut resolved_room_title: Option<String> = None;
+
+    for hop in 0..MAX_DELEGATION_HOPS {
+        let provider_id = current_member
+            .provider_id
+            .clone()
+            .unwrap_or_else(|| "claude".to_string());
+
+        let _ = app.emit(
+            EPHEMERAL_TURN_AGENT_EVENT,
+            EphemeralTurnAgentEvent {
+                room_id: room_id.clone(),
+                agent_id: current_member.agent_id.clone(),
+                agent_name: current_member.agent_name.clone(),
+                provider_id: Some(provider_id.clone()),
+                model: current_member.model.clone(),
+            },
+        );
+
+        let roster_summary = build_roster_summary(&room, team.as_ref(), &current_member.agent_id);
+        let turn_result = run_ephemeral_turn(
+            &app,
+            EphemeralTurnRequest {
+                room_id: room_id.clone(),
+                project_id: room.project_id,
+                agent_id: current_member.agent_id.clone(),
+                agent_name: current_member.agent_name.clone(),
+                provider_id,
+                model: current_member.model.clone(),
+                cwd: cwd.clone(),
+                execution_mode: exec_mode.clone(),
+                prompt: current_prompt,
+                user_text: current_user_text.clone(),
+                room_instructions: room.instructions.clone(),
+                agent_instructions: current_member.instructions.clone(),
+                roster_summary,
+            },
+        )
+        .await;
+
+        match turn_result {
+            Ok(out) => {
+                let reply_text = out.text.trim().to_string();
+                let (extracted_title, clean_reply) = if hop == 0 && needs_auto_title {
+                    extract_thread_title(&reply_text)
+                } else {
+                    (None, reply_text)
+                };
+
+                let db = db.require().map_err(|e| e.to_string())?;
+                if hop == 0 && needs_auto_title {
+                    let candidate =
+                        extracted_title.or_else(|| fallback_title_from_text(&clean_text));
+                    resolved_room_title = candidate.and_then(|title| {
+                        db.rename_ephemeral_room(&room_id, &title)
+                            .ok()
+                            .map(|r| r.title)
+                    });
+                }
+
+                let activity_json = out
+                    .activity
+                    .as_ref()
+                    .and_then(|a| serde_json::to_string(a).ok());
+                let usage_json = out
+                    .usage
+                    .as_ref()
+                    .and_then(|u| serde_json::to_string(u).ok());
+
+                if !clean_reply.is_empty() || out.delegations.is_empty() {
+                    let assistant_message = db
+                        .append_ephemeral_message(
+                            &room_id,
+                            &current_member.agent_id,
+                            "user",
+                            &clean_reply,
+                            activity_json.as_deref(),
+                            usage_json.as_deref(),
+                        )
+                        .map_err(|e| e.to_string())?;
+                    let _ = app.emit(
+                        EPHEMERAL_ASSISTANT_MESSAGE_EVENT,
+                        EphemeralAssistantMessageEvent {
+                            room_id: room_id.clone(),
+                            assistant_message: assistant_message.clone(),
+                        },
+                    );
+                    last_assistant_message = Some(assistant_message);
+                }
+
+                let next_delegation = out
+                    .delegations
+                    .into_iter()
+                    .find(|d| !d.agent.as_str().eq_ignore_ascii_case(&current_member.agent_id));
+                let Some(delegation) = next_delegation else {
+                    break;
+                };
+                if hop + 1 >= MAX_DELEGATION_HOPS {
+                    break;
+                }
+                let prev_name = current_member.agent_name.clone();
+                current_member =
+                    resolve_member(delegation.agent.as_str(), &room, team.as_ref(), Some(db));
+                current_user_text = delegation.request.clone();
+                current_prompt = format!(
+                    "{prev_name} delegou a você:\n{}\n\nPedido original do usuário:\n{clean_text}",
+                    delegation.request
+                );
+            }
+            Err(err) => {
+                return Ok(EphemeralTurnResult {
+                    user_message,
+                    assistant_message: last_assistant_message,
+                    error: Some(err),
+                    room_title: resolved_room_title,
+                });
+            }
+        }
+    }
+
+    Ok(EphemeralTurnResult {
+        user_message,
+        assistant_message: last_assistant_message,
+        error: None,
+        room_title: resolved_room_title,
+    })
+}
+
+fn build_initial_prompt(
+    history: &[EphemeralMessage],
+    user_label: &str,
+    clean_text: &str,
+    needs_auto_title: bool,
+) -> String {
     let mut prompt = String::new();
     if !history.is_empty() {
-        prompt.push_str(i18n::text(locale, "ephemeral.history"));
-        prompt.push('\n');
-        for msg in &history {
-            let role = if msg.from_agent == "user" { user_label } else { &msg.from_agent };
+        prompt.push_str("Recent history:\n");
+        for msg in history {
+            let role = if msg.from_agent == "user" {
+                user_label
+            } else {
+                &msg.from_agent
+            };
             prompt.push_str(&format!("{role}: {}\n", msg.text));
         }
         prompt.push('\n');
     }
-    let needs_auto_title = history.is_empty() && is_default_room_title(&room.title);
     prompt.push_str(&format!("{user_label}: {clean_text}"));
     if needs_auto_title {
         prompt.push_str(
             "\n\n[Instruction: On the very first line of your reply, output a concise 3-6 word title summarizing the topic wrapped in <thread_title>...</thread_title> in the same language as the user's message, then write your normal answer starting on the next line.]",
         );
     }
-
-    let exec_mode = execution_mode.unwrap_or_else(|| "auto".to_string());
-    let turn_result = run_ephemeral_turn(
-        &app,
-        EphemeralTurnRequest {
-            room_id: room_id.clone(),
-            project_id: room.project_id,
-            agent_id: target_agent_id,
-            agent_name: target_label.clone(),
-            provider_id,
-            model: chosen_model,
-            cwd,
-            execution_mode: exec_mode,
-            prompt,
-            user_text: clean_text.clone(),
-            room_instructions: room.instructions.clone(),
-            agent_instructions,
-        },
-    )
-    .await;
-
-    match turn_result {
-        Ok(out) => {
-            let reply_text = out.text.trim().to_string();
-            let (extracted_title, clean_reply) = if needs_auto_title {
-                extract_thread_title(&reply_text)
-            } else {
-                (None, reply_text)
-            };
-            let db = db.require().map_err(|e| e.to_string())?;
-            let room_title = if needs_auto_title {
-                let candidate = extracted_title.or_else(|| fallback_title_from_text(&clean_text));
-                candidate.and_then(|title| db.rename_ephemeral_room(&room_id, &title).ok().map(|r| r.title))
-            } else {
-                None
-            };
-            let activity_json = out
-                .activity
-                .as_ref()
-                .and_then(|a| serde_json::to_string(a).ok());
-            let usage_json = out
-                .usage
-                .as_ref()
-                .and_then(|u| serde_json::to_string(u).ok());
-            let assistant_message = db
-                .append_ephemeral_message(
-                    &room_id,
-                    &target_label,
-                    "user",
-                    &clean_reply,
-                    activity_json.as_deref(),
-                    usage_json.as_deref(),
-                )
-                .map_err(|e| e.to_string())?;
-            Ok(EphemeralTurnResult {
-                user_message,
-                assistant_message: Some(assistant_message),
-                error: None,
-                room_title,
-            })
-        }
-        Err(err) => Ok(EphemeralTurnResult {
-            user_message,
-            assistant_message: None,
-            error: Some(err),
-            room_title: None,
-        }),
-    }
+    prompt
 }
 
 fn is_default_room_title(title: &str) -> bool {
@@ -386,6 +470,7 @@ pub fn discard_ephemeral_room(
     let db = db.require().map_err(|e| e.to_string())?;
     let removed = db.discard_ephemeral_room(&room_id).map_err(|e| e.to_string())?;
     if removed {
+        clear_ephemeral_sessions(&room_id);
         let scratch_dir = scratch_dir_for(&app, &room_id);
         let _ = std::fs::remove_dir_all(scratch_dir);
     }
@@ -398,6 +483,7 @@ pub fn clear_ephemeral_messages(
     room_id: String,
 ) -> Result<(), String> {
     let db = db.require().map_err(|e| e.to_string())?;
+    clear_ephemeral_sessions(&room_id);
     db.clear_ephemeral_messages(&room_id)
         .map_err(|e| e.to_string())
 }
@@ -415,6 +501,7 @@ pub fn promote_ephemeral_room(
     let result = db
         .promote_ephemeral_room(&room_id, target_project_id, &mode, &name)
         .map_err(|e| e.to_string())?;
+    clear_ephemeral_sessions(&room_id);
     let scratch_dir = scratch_dir_for(&app, &room_id);
     let _ = std::fs::remove_dir_all(scratch_dir);
     Ok(result)

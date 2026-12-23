@@ -2677,6 +2677,7 @@
     "roomNotFound": "Room {id} not found.",
     "roomInstructions": "Conversation instructions:",
     "agentInstructions": "Agent instructions:",
+    "availableAgents": "Available agents for delegation (delegate only when it fits the context and pick the right specialist):",
     "history": "Recent history:",
     "userLabel": "User",
     "cliExit": "CLI '{command}' exited with code {code}.",
