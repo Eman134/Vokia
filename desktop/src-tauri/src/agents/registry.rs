@@ -10,7 +10,7 @@ use crate::providers::ProviderRegistry;
 use super::catalog::builtins;
 use super::error::AgentError;
 use super::model::{Agent, AgentDraft, AgentProfile, BuiltinOverride, TeamListing};
-use super::naming::allocate_agent_id;
+use super::naming::{allocate_agent_id, name_key};
 use super::loading::load_or_recover;
 use super::storage::{AGENTS_FILE, write_file};
 use super::team::{BuiltinOverrides, Team, team_of, with_instructions};
@@ -163,6 +163,29 @@ impl AgentRegistry {
         Ok(with_instructions(profile, &stored.instructions, Locale::default()))
     }
 
+    // Agentes importados para um projeto entram no elenco global, que é o que o app lê.
+    pub fn adopt(&self, profiles: Vec<AgentProfile>) -> Result<(), AgentError> {
+        let mut state = self.lock();
+        let stored = stored_mut(&mut state)?;
+        let mut team = team_of(&stored.agents, &stored.builtin_overrides, Locale::default());
+        let mut next = stored.agents.clone();
+        for mut profile in profiles {
+            if team.iter().any(|known| known.id == profile.id) {
+                continue;
+            }
+            profile.name = free_name(&team, &profile.name);
+            team.push(profile.clone());
+            next.push(profile);
+        }
+        if next.len() == stored.agents.len() {
+            return Ok(());
+        }
+        write_file(&self.file, &next, &stored.instructions, &stored.builtin_overrides, stored.next_id)
+            .map_err(AgentError::SaveFailed)?;
+        stored.agents = next;
+        Ok(())
+    }
+
     // Perfis gravados antes de existir `role_id` ganham o id do papel de mesmo nome.
     pub fn backfill_role_ids(&self, id_of_name: impl Fn(&str) -> Option<String>) -> Result<(), AgentError> {
         self.rewrite_roles(|profile| {
@@ -234,6 +257,14 @@ impl AgentRegistry {
     pub(super) fn lock(&self) -> MutexGuard<'_, Result<Stored, String>> {
         self.state.lock().unwrap_or_else(PoisonError::into_inner)
     }
+}
+
+fn free_name(team: &[AgentProfile], name: &str) -> String {
+    let taken = |candidate: &str| team.iter().any(|known| name_key(&known.name) == name_key(candidate));
+    std::iter::once(name.to_string())
+        .chain((2..).map(|n| format!("{name} {n}")))
+        .find(|candidate| !taken(candidate))
+        .unwrap_or_else(|| name.to_string())
 }
 
 pub(super) fn stored_mut<'a>(

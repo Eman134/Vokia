@@ -7,7 +7,7 @@ use super::constants::{
 };
 use super::drafts::{LayerDraft, PlacementDraft, TeamDraft};
 use super::model::OrchestrationSettings;
-use super::queries::{layer_exists, team_exists};
+use super::queries::{fetch_settings, layer_exists, team_exists};
 use super::rows::placement_from_row;
 use super::sql::PLACEMENT_COLUMNS;
 use super::super::error::DbError;
@@ -37,6 +37,13 @@ pub(super) fn grid_position(
         }),
         FLOW_GRID_ORIGIN_Y + FLOW_GRID_ROW_STEP * layers_before as f64,
     ))
+}
+
+pub(in crate::db) fn ensure_settings(conn: &Connection, project_id: i64) -> Result<(), DbError> {
+    if fetch_settings(conn, project_id)?.is_none() {
+        upsert_settings(conn, project_id, &OrchestrationSettings::default())?;
+    }
+    Ok(())
 }
 
 pub(super) fn upsert_settings(

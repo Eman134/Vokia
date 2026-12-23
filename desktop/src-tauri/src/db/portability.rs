@@ -1,18 +1,16 @@
 use rusqlite::params;
 use serde::{Deserialize, Serialize};
 
-use crate::agents::{canonical_agent_id, Agent, AgentProfile};
+use crate::agents::AgentProfile;
 use crate::orchestrator::fallback::LlmTarget;
 use crate::providers::ModelTier;
 use crate::roles::Role;
 
 use super::connection::Db;
 use super::error::DbError;
-use super::orchestration::{ensure_project, read_snapshot_for_project, FlowEdge, FlowGateway, Layer, Placement, Team};
-use super::project_agents::{insert_or_update_agent_row, unique_agent_id};
+use super::orchestration::{ensure_project, ensure_settings, read_snapshot_for_project, FlowEdge, FlowGateway, Layer, Placement, Team};
+use super::portability_agents::{portable_agent_id, AgentImport};
 use super::project_roles::{role_slug, unique_role_id};
-
-const FALLBACK_AGENT_ID: &str = "agente";
 
 pub const SCHEMA_ROLE_V1: &str = "vokia/role@1";
 pub const SCHEMA_AGENT_V1: &str = "vokia/agent@1";
@@ -257,6 +255,9 @@ pub struct ImportResult {
     pub kind: String,
     pub imported_flows: Vec<String>,
     pub imported_agents: Vec<String>,
+    // Ids que o pacote usa no projeto: o elenco global precisa conhecê-los.
+    #[serde(skip)]
+    pub agent_ids: Vec<String>,
     pub imported_roles: Vec<String>,
 }
 
@@ -341,13 +342,6 @@ fn edge_to_portable(e: &FlowEdge) -> PortableEdge {
         instructions: e.instructions.clone(),
         position: e.position,
     }
-}
-
-// Id de agente aceita só letras minúsculas e dígitos, sem os hifens de um slug.
-fn portable_agent_id(slug: &str, name: &str) -> String {
-    let source = if slug.is_empty() { name } else { slug };
-    let id: String = canonical_agent_id(source).chars().filter(|c| c.is_ascii_lowercase() || c.is_ascii_digit()).collect();
-    if id.is_empty() { FALLBACK_AGENT_ID.to_string() } else { id }
 }
 
 fn unique_flow_id(
@@ -700,6 +694,7 @@ impl Db {
 
         let mut imported_flows = Vec::new();
         let mut imported_agents = Vec::new();
+        let mut agent_ids = Vec::new();
         let mut imported_roles = Vec::new();
 
         let import_role = |tx: &rusqlite::Connection,
@@ -734,53 +729,20 @@ impl Db {
             Ok(target_id)
         };
 
+        let joins_flow = matches!(parsed, ParsedBundle::Flow(_));
+        let agent_import = AgentImport { project_id: target_project_id, strategy, joins_flow };
         let import_agent = |tx: &rusqlite::Connection,
                             a: &PortableAgent,
-                            role_id_override: Option<String>,
-                            imported_agents: &mut Vec<String>|
+                            role_id: Option<String>,
+                            imported_agents: &mut Vec<String>,
+                            agent_ids: &mut Vec<String>|
          -> Result<String, DbError> {
-            let base = portable_agent_id(&a.slug, &a.name);
-            let exists: bool = tx.query_row(
-                "SELECT EXISTS(SELECT 1 FROM project_agents WHERE project_id = ?1 AND id = ?2)",
-                params![target_project_id, base],
-                |row| row.get(0),
-            )?;
-            let target_id = if !exists {
-                base
-            } else {
-                match strategy {
-                    "reuse" => return Ok(base),
-                    "overwrite" => base,
-                    _ => unique_agent_id(tx, target_project_id, &base)?,
-                }
-            };
-            let agent = Agent::from_stored(&target_id)
-                .ok_or_else(|| DbError::InvalidAgent(target_id.clone()))?;
-            let profile = AgentProfile {
-                id: agent,
-                name: a.name.clone(),
-                role: if a.role.is_empty() { "Agent".to_string() } else { a.role.clone() },
-                role_id: role_id_override.or_else(|| a.role_slug.clone()),
-                avatar: if a.avatar.is_empty() { "droplet".to_string() } else { a.avatar.clone() },
-                cli: a.cli.clone(),
-                model: a.model.clone(),
-                model_tier: a.model_tier.clone(),
-                reasoning_effort: a.reasoning_effort.clone(),
-                follow_default_llm: a.follow_default_llm,
-                fallback: a.fallback.clone(),
-                command: String::new(),
-                builtin: false,
-                extra_instructions: a.extra_instructions.clone(),
-                title: a.title.clone(),
-                description: a.description.clone(),
-                chat_color: a.chat_color.clone(),
-                extra_dirs: a.extra_dirs.clone(),
-                notification_mode: a.notification_mode.clone(),
-                backup_mode: a.backup_mode.clone(),
-            };
-            insert_or_update_agent_row(tx, target_project_id, &profile)?;
-            imported_agents.push(a.name.clone());
-            Ok(target_id)
+            let (id, written) = agent_import.run(tx, a, role_id)?;
+            if written {
+                imported_agents.push(a.name.clone());
+            }
+            agent_ids.push(id.clone());
+            Ok(id)
         };
 
         match parsed {
@@ -792,7 +754,7 @@ impl Db {
                     Some(r) => Some(import_role(&tx, r, &mut imported_roles)?),
                     None => None,
                 };
-                import_agent(&tx, &a, role_id, &mut imported_agents)?;
+                import_agent(&tx, &a, role_id, &mut imported_agents, &mut agent_ids)?;
             }
             ParsedBundle::Flow(f) => {
                 let mut role_map = std::collections::HashMap::new();
@@ -807,7 +769,7 @@ impl Db {
                         .as_ref()
                         .and_then(|s| role_map.get(s).cloned())
                         .or_else(|| a.role_slug.clone());
-                    let new_id = import_agent(&tx, a, mapped_role, &mut imported_agents)?;
+                    let new_id = import_agent(&tx, a, mapped_role, &mut imported_agents, &mut agent_ids)?;
                     agent_map.insert(a.slug.clone(), new_id);
                 }
                 for l in &f.layers {
@@ -824,13 +786,17 @@ impl Db {
                     params![target_project_id, flow_base],
                     |r| r.get(0),
                 )?;
-                let target_flow_id = if !flow_exists {
-                    flow_base
-                } else if strategy == "overwrite" {
-                    flow_base
+                let target_flow_id = if !flow_exists || strategy == "overwrite" {
+                    flow_base.clone()
                 } else {
                     unique_flow_id(&tx, target_project_id, &flow_base)?
                 };
+                let flow_name = match target_flow_id.strip_prefix(&flow_base).filter(|suffix| !suffix.is_empty()) {
+                    Some(suffix) => format!("{} {}", f.name, suffix.trim_start_matches('-')),
+                    None => f.name.clone(),
+                };
+                // Um projeto sem configurações ainda receberia o fluxo padrão, que puxaria estes agentes para si.
+                ensure_settings(&tx, target_project_id)?;
                 let mapped_leader = f
                     .leader_agent_slug
                     .as_ref()
@@ -849,7 +815,7 @@ impl Db {
                     params![
                         target_project_id,
                         target_flow_id,
-                        f.name,
+                        flow_name,
                         mapped_leader,
                         f.instructions,
                         f.final_validation,
@@ -952,8 +918,23 @@ impl Db {
             kind: kind.to_string(),
             imported_flows,
             imported_agents,
+            agent_ids,
             imported_roles,
         })
+    }
+
+    fn copy_missing_settings(&self, source_project_id: i64, target_project_id: i64) -> Result<(), DbError> {
+        // A trava precisa cair ao fim desta instrução: as chamadas seguintes abrem a própria.
+        let has_settings: bool = self.conn()?.query_row(
+            "SELECT EXISTS(SELECT 1 FROM orch_settings WHERE project_id = ?1)",
+            [target_project_id],
+            |r| r.get(0),
+        )?;
+        if !has_settings {
+            let source = self.orchestration_for_project(source_project_id)?;
+            self.save_settings_for_project(target_project_id, &source.settings)?;
+        }
+        Ok(())
     }
 
     pub fn clone_from_project(
@@ -965,7 +946,10 @@ impl Db {
     ) -> Result<ImportResult, DbError> {
         let mut imported_flows = Vec::new();
         let mut imported_agents = Vec::new();
+        let mut agent_ids = Vec::new();
         let mut imported_roles = Vec::new();
+
+        self.copy_missing_settings(source_project_id, target_project_id)?;
 
         match kind {
             "role" => {
@@ -980,6 +964,7 @@ impl Db {
                     let bundle = self.export_agent_bundle(source_project_id, id)?;
                     let res = self.apply_import_bundle(target_project_id, &bundle, "clone")?;
                     imported_agents.extend(res.imported_agents);
+                    agent_ids.extend(res.agent_ids);
                     imported_roles.extend(res.imported_roles);
                 }
             }
@@ -989,6 +974,7 @@ impl Db {
                     let res = self.apply_import_bundle(target_project_id, &bundle, "reuse")?;
                     imported_flows.extend(res.imported_flows);
                     imported_agents.extend(res.imported_agents);
+                    agent_ids.extend(res.agent_ids);
                     imported_roles.extend(res.imported_roles);
                 }
             }
@@ -1004,6 +990,7 @@ impl Db {
                     let bundle = self.export_agent_bundle(source_project_id, a.id.as_str())?;
                     let res = self.apply_import_bundle(target_project_id, &bundle, "reuse")?;
                     imported_agents.extend(res.imported_agents);
+                    agent_ids.extend(res.agent_ids);
                 }
                 let src_snap = self.orchestration_for_project(source_project_id)?;
                 for t in src_snap.teams {
@@ -1020,22 +1007,11 @@ impl Db {
             }
         }
 
-        // Copy default orch_settings if target project doesn't have any yet.
-        // A trava precisa cair ao fim desta instrução: as chamadas seguintes abrem a própria.
-        let has_settings: bool = self.conn()?.query_row(
-            "SELECT EXISTS(SELECT 1 FROM orch_settings WHERE project_id = ?1)",
-            [target_project_id],
-            |r| r.get(0),
-        )?;
-        if !has_settings {
-            let src_snap = self.orchestration_for_project(source_project_id)?;
-            self.save_settings_for_project(target_project_id, &src_snap.settings)?;
-        }
-
         Ok(ImportResult {
             kind: kind.to_string(),
             imported_flows,
             imported_agents,
+            agent_ids,
             imported_roles,
         })
     }

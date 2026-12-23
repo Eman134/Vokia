@@ -1,6 +1,7 @@
-use tauri::{AppHandle, Emitter, State};
+use tauri::{AppHandle, Emitter, Manager, State};
 
-use crate::db::{DbState, ImportPreview, ImportResult, ProjectCatalogSummary};
+use crate::agents::AgentRegistry;
+use crate::db::{Db, DbState, ImportPreview, ImportResult, ProjectCatalogSummary};
 use crate::events::{VokiaEvent, EVENT_NAME};
 
 #[tauri::command]
@@ -56,6 +57,12 @@ pub fn preview_import_bundle(
         .map_err(|e| e.to_string())
 }
 
+fn adopt_agents(app: &AppHandle, db: &Db, project_id: i64, result: &ImportResult) -> Result<(), String> {
+    let mut agents = db.list_project_agents(project_id).map_err(|e| e.to_string())?;
+    agents.retain(|agent| result.agent_ids.iter().any(|id| id == agent.id.as_str()));
+    app.state::<AgentRegistry>().adopt(agents).map_err(|e| e.to_string())
+}
+
 #[tauri::command]
 pub fn apply_import_bundle(
     app: AppHandle,
@@ -68,6 +75,7 @@ pub fn apply_import_bundle(
     let result = db
         .apply_import_bundle(target_project_id, &json, &strategy)
         .map_err(|e| e.to_string())?;
+    adopt_agents(&app, db, target_project_id, &result)?;
     let _ = app.emit(EVENT_NAME, VokiaEvent::OrchestrationChanged);
     Ok(result)
 }
@@ -85,6 +93,7 @@ pub fn clone_from_project(
     let result = db
         .clone_from_project(source_project_id, target_project_id, &kind, &ids)
         .map_err(|e| e.to_string())?;
+    adopt_agents(&app, db, target_project_id, &result)?;
     let _ = app.emit(EVENT_NAME, VokiaEvent::OrchestrationChanged);
     Ok(result)
 }

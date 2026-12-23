@@ -55,7 +55,8 @@ pub(in crate::db) fn unique_agent_id(
 ) -> Result<String, DbError> {
     let exists = |candidate: &str| -> Result<bool, DbError> {
         Ok(conn.query_row(
-            "SELECT EXISTS(SELECT 1 FROM project_agents WHERE project_id = ?1 AND id = ?2)",
+            "SELECT EXISTS(SELECT 1 FROM project_agents WHERE project_id = ?1 AND id = ?2) \
+                 OR EXISTS(SELECT 1 FROM orch_placements WHERE project_id = ?1 AND agent_id = ?2)",
             params![project_id, candidate],
             |row| row.get(0),
         )?)

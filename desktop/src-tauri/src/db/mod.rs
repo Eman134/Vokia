@@ -26,6 +26,7 @@ mod orch_events;
 mod orchestration;
 mod permission_rules;
 mod portability;
+mod portability_agents;
 mod project_agents;
 mod project_roles;
 mod projects;
