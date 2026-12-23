@@ -30,11 +30,30 @@ export const useProjectPages = defineStore('projectPages', () => {
   const workspaceTree = useWorkspaceTree()
   // Página pedida sem projeto definido: abre assim que o usuário escolher um.
   const pendingPage = ref<AppPage | null>(null)
+  // Projeto escolhido na ilha enquanto a tela é global ou sem projeto, sem sair da aba atual nem de All projects.
+  const pickedProjectId = ref<number | null>(null)
+
+  watch(
+    [() => scope.allProjects, () => navigation.page, () => navigation.workView.kind, () => workHub.selectedRoom?.id],
+    ([allProjects, page, viewKind, roomId], [prevAllProjects, _prevPage, _prevViewKind, prevRoomId]) => {
+      if ((allProjects && !prevAllProjects) || roomId !== prevRoomId || (!GLOBAL_PAGES.has(page) && page !== 'work-hub') || viewKind === 'conversation') {
+        pickedProjectId.value = null
+      }
+    },
+  )
 
   const project = computed(() => {
+    if (pickedProjectId.value !== null) {
+      const picked = projects.projects.find((candidate) => candidate.id === pickedProjectId.value)
+      if (picked) return picked
+    }
     if (navigation.page === 'work-hub' && navigation.workView.kind === 'room') {
       const roomProject = projects.projects.find((candidate) => candidate.id === workHub.selectedRoom?.projectId)
       return roomProject ?? scope.project
+    }
+    if (navigation.page === 'work-hub' && navigation.workView.kind === 'home' && workHub.draftRoom.projectId !== null) {
+      const draftProject = projects.projects.find((candidate) => candidate.id === workHub.draftRoom.projectId)
+      if (draftProject) return draftProject
     }
     const isGlobal = GLOBAL_PAGES.has(navigation.page) || (navigation.page === 'work-hub' && navigation.workView.kind === 'home')
     return scope.allProjects && isGlobal ? null : projects.selected
@@ -77,9 +96,9 @@ export const useProjectPages = defineStore('projectPages', () => {
   async function pickProject(projectId: number): Promise<void> {
     const target = pendingPage.value
     pendingPage.value = null
+    pickedProjectId.value = projectId
     if (projects.selected?.id !== projectId) await projects.select(projectId)
     if (target !== null) navigation.goTo(target)
-    else if (navigation.page === 'work-hub') navigation.openConversation()
   }
 
   return { project, git, pages, available, floating, docked, openTasks, pendingPage, open, pickProject }

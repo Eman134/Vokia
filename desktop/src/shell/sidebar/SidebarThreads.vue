@@ -61,6 +61,7 @@ function closeThreadMenu(): void {
         :entry="entry"
         :now="now"
         :menu-open="openMenuKey === entry.key"
+        show-project-icon
         @open="threads.open(entry)"
         @menu="onMenu"
       />

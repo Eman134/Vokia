@@ -21,6 +21,7 @@ export const NO_PROJECT_SECTION = 'no-project'
 interface EntryBase {
   key: string
   projectId: number | null
+  project: Project | null
   title: string
   status: SidebarStatus
   lastActivityAt: number
@@ -57,12 +58,20 @@ export const useSidebarThreads = defineStore('sidebarThreads', () => {
   const attention = useAttention()
   const scope = useSidebarScope()
 
+  const orderedProjects = computed(() => sortProjects(projects.projects))
+  const projectById = computed(() => new Map(projects.projects.map((project) => [project.id, project])))
+
+  function projectOf(projectId: number | null): Project | null {
+    return projectId !== null ? (projectById.value.get(projectId) ?? null) : null
+  }
+
   function fromThread(thread: GlobalActiveThread): SidebarEntry {
     return {
       kind: 'thread',
       thread,
       key: `thread:${thread.projectId}:${thread.itemId}`,
       projectId: thread.projectId,
+      project: projectOf(thread.projectId),
       title: thread.title,
       status: thread.statusGroup,
       lastActivityAt: thread.lastActivityAt,
@@ -78,6 +87,7 @@ export const useSidebarThreads = defineStore('sidebarThreads', () => {
       room,
       key: `room:${room.id}`,
       projectId: room.projectId,
+      project: projectOf(room.projectId),
       title: room.title,
       status: 'chat',
       lastActivityAt: room.lastActivityAt,
@@ -88,7 +98,6 @@ export const useSidebarThreads = defineStore('sidebarThreads', () => {
   }
 
   const entries = computed<SidebarEntry[]>(() => [...ephemeral.rooms.map(fromRoom), ...workHub.threads.map(fromThread)])
-  const orderedProjects = computed(() => sortProjects(projects.projects))
   const filtering = computed(() => scope.statuses.length > 0)
 
   function matchesFilter(entry: SidebarEntry): boolean {
@@ -112,7 +121,9 @@ export const useSidebarThreads = defineStore('sidebarThreads', () => {
   }
 
   const recent = computed<SidebarSection>(() => {
-    const list = entries.value.filter((entry) => (filtering.value ? matchesFilter(entry) : entry.status !== 'done')).sort(byRecency)
+    const list = entries.value
+      .filter((entry) => (filtering.value ? matchesFilter(entry) : entry.status !== 'done'))
+      .sort(byRecency)
     const visible = limited(list, RECENT_SECTION, RECENT_LIMIT, false)
     return {
       id: RECENT_SECTION,

@@ -1,31 +1,29 @@
 <script setup lang="ts">
-import UiSelectionMark from '../../../ui/UiSelectionMark.vue'
-import { computed, nextTick, onMounted, onUnmounted, ref, useId, watch } from 'vue'
+import { computed, onMounted, onUnmounted, ref, useId, watch } from 'vue'
 import { useI18n } from 'vue-i18n'
 import BypassWarning from '../../permissions/BypassWarning.vue'
-import { EXECUTION_MODE_INFO, EXECUTION_MODES, type ExecutionMode } from '../../permissions/executionModes'
+import { EXECUTION_MODE_ICONS } from '../../permissions/executionModeIcons'
+import ExecutionModeMenu from '../../permissions/ExecutionModeMenu.vue'
+import { EXECUTION_MODE_INFO, type ExecutionMode } from '../../permissions/executionModes'
 import { useExecutionMode } from '../../permissions/useExecutionMode'
 import { useModeChoice } from '../../permissions/useModeChoice'
 import { useProjects } from '../../projects/useProjects'
 import UiButton from '../../../ui/UiButton.vue'
-import { INK_FOCUS_CLASSES, SELECTED_ROW_CLASSES } from '../../../ui/handDrawn'
 
 const open = defineModel<boolean>('open', { required: true })
 
 const { t } = useI18n()
-const OPTION_CLASSES = `flex w-full cursor-pointer items-start gap-2.5 rounded-md px-2.5 py-2 text-left ${INK_FOCUS_CLASSES}`
-const ICON_CLASSES = 'size-4 shrink-0'
 
 const store = useExecutionMode()
 const projects = useProjects()
 const projectId = computed(() => projects.selected?.id ?? null)
 const mode = computed(() => store.modeOf(projectId.value))
 const current = computed(() => EXECUTION_MODE_INFO[mode.value])
+const currentIcon = computed(() => EXECUTION_MODE_ICONS[mode.value])
 const buttonLabel = computed(() => t('team.executionMode.buttonLabel', { label: current.value.label }))
 const { warningOpen, choose, acceptWarning } = useModeChoice(projectId)
 const rootRef = ref<HTMLElement>()
 const triggerRef = ref<{ $el: HTMLElement } | null>(null)
-const optionRefs = ref<HTMLElement[]>([])
 const listId = useId()
 const modeAnimating = ref(false)
 let modeAnimTimer: ReturnType<typeof setTimeout> | null = null
@@ -48,12 +46,6 @@ watch(
   { immediate: true },
 )
 
-watch(open, async (isOpen) => {
-  if (!isOpen) return
-  await nextTick()
-  optionRefs.value[EXECUTION_MODES.indexOf(mode.value)]?.focus()
-})
-
 function close(): void {
   open.value = false
   triggerRef.value?.$el.focus()
@@ -62,15 +54,6 @@ function close(): void {
 function select(next: ExecutionMode): void {
   close()
   choose(next)
-}
-
-function onListKeydown(event: KeyboardEvent): void {
-  const delta = event.key === 'ArrowDown' ? 1 : event.key === 'ArrowUp' ? -1 : 0
-  if (delta === 0) return
-  event.preventDefault()
-  const focused = optionRefs.value.findIndex((option) => option === document.activeElement)
-  const count = EXECUTION_MODES.length
-  optionRefs.value[(focused + delta + count) % count]?.focus()
 }
 
 function onKeydown(event: KeyboardEvent): void {
@@ -102,7 +85,7 @@ onUnmounted(() => {
       variant="quiet"
       size="sm"
       class="relative w-7 px-0"
-      :class="[current.colorClass, modeAnimating && 'mode-shake']"
+      :class="[mode === 'bypass' ? 'text-danger' : 'text-muted hover:text-ink', modeAnimating && 'mode-shake']"
       :aria-label="buttonLabel"
       :title="buttonLabel"
       aria-haspopup="listbox"
@@ -112,46 +95,16 @@ onUnmounted(() => {
       data-testid="execution-mode-selector"
       @press="open = !open"
     >
-      <svg :class="[ICON_CLASSES, current.colorClass]" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
-        <path :d="current.icon" />
-      </svg>
+      <component :is="currentIcon" class="size-4 shrink-0" :stroke-width="1.5" aria-hidden="true" />
     </UiButton>
-    <div v-if="open" class="absolute left-0 bottom-full z-40 pb-2">
-      <ul
-        :id="listId"
-        role="listbox"
-        :aria-label="t('settings.executionModeLabel')"
-        class="flex w-72 flex-col gap-0.5 rounded-md border border-line bg-surface p-1.5 shadow-paper"
-        data-testid="execution-mode-list"
-        @keydown="onListKeydown"
-      >
-        <li v-for="option in EXECUTION_MODES" :key="option" role="presentation">
-          <button
-            ref="optionRefs"
-            type="button"
-            role="option"
-            :aria-selected="option === mode"
-            :class="[OPTION_CLASSES, option === mode ? SELECTED_ROW_CLASSES : 'hover:bg-surface-2']"
-            :data-testid="`execution-mode-option-${option}`"
-            @click="select(option)"
-          >
-            <span
-              class="mt-0.5 inline-flex size-5 shrink-0 items-center justify-center"
-              :class="EXECUTION_MODE_INFO[option].colorClass"
-            >
-              <svg :class="ICON_CLASSES" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
-                <path :d="EXECUTION_MODE_INFO[option].icon" />
-              </svg>
-            </span>
-            <span class="flex min-w-0 flex-col">
-              <span class="text-caption font-semibold text-ink">{{ EXECUTION_MODE_INFO[option].label }}</span>
-              <span class="text-small text-muted">{{ EXECUTION_MODE_INFO[option].description }}</span>
-            </span>
-            <UiSelectionMark v-if="option === mode" />
-          </button>
-        </li>
-      </ul>
-    </div>
+    <ExecutionModeMenu
+      :open="open"
+      :active-mode="mode"
+      placement="up"
+      align="left"
+      :list-id="listId"
+      @select="select"
+    />
     <BypassWarning v-model:open="warningOpen" @accept="acceptWarning" />
   </div>
 </template>

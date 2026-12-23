@@ -33,8 +33,8 @@ import FileMentionMenu from '../../team/conversationComposer/FileMentionMenu.vue
 import { useFileTrigger } from '../../team/conversationComposer/useFileTrigger'
 import MentionMenu from '../../team/MentionMenu.vue'
 import TaskMentionMenu from '../../team/TaskMentionMenu.vue'
+import { useComposerVoice } from '../../team/composer/useComposerVoice'
 import MicrophoneButton from '../../transcription/MicrophoneButton.vue'
-import { useVoiceRecorder } from '../../transcription/useVoiceRecorder'
 import type { EphemeralRoom } from './ephemeralApi'
 import { CLEANUP_OPTIONS, DEFAULT_CLEANUP_HOURS, isCleanupSelected } from './roomCleanup'
 import GitRefPicker, { type SelectedGitRef } from './GitRefPicker.vue'
@@ -69,7 +69,8 @@ const ttlMenuOpen = ref(false)
 const selectedRef = ref<SelectedGitRef | null>(null)
 const executionMode = ref<ExecutionMode>(DEFAULT_EXECUTION_MODE)
 const attachedPaths = ref<string[]>([])
-const voice = useVoiceRecorder()
+const emptyMirror = ref<HTMLElement>()
+const activeMirror = ref<HTMLElement>()
 const activeDraftInput = ref<HTMLTextAreaElement | null>(null)
 const caret = ref(0)
 const confirmed = ref<Set<string>>(new Set())
@@ -93,9 +94,18 @@ function currentInputEl(): HTMLTextAreaElement | null {
   return (messages.value.length === 0 ? emptyDraftInput.value : activeDraftInput.value) ?? null
 }
 
+function currentMirrorEl(): HTMLElement | null {
+  return (messages.value.length === 0 ? emptyMirror.value : activeMirror.value) ?? null
+}
+
 function syncCaret(): void {
   const el = currentInputEl()
   caret.value = el?.selectionStart ?? draft.value.length
+  const mirror = currentMirrorEl()
+  if (mirror && el) {
+    mirror.scrollTop = el.scrollTop
+    mirror.scrollLeft = el.scrollLeft
+  }
 }
 
 async function placeCaret(position: number): Promise<void> {
@@ -106,6 +116,7 @@ async function placeCaret(position: number): Promise<void> {
   syncCaret()
 }
 
+const voice = useComposerVoice({ draft, caret, placeCaret })
 const menus = useComposerMenus({ draft, caret, confirmed, locked, placeCaret })
 const fileTrigger = useFileTrigger({ draft, caret, placeCaret, menuOpen: menus.menuOpen })
 
@@ -131,19 +142,6 @@ async function pickFiles(): Promise<void> {
 
 function removeAttachment(path: string): void {
   attachedPaths.value = attachedPaths.value.filter((p) => p !== path)
-}
-
-async function toggleMic(): Promise<void> {
-  if (voice.state.value === 'idle') {
-    await voice.start()
-    return
-  }
-  if (voice.state.value !== 'recording') return
-  const spoken = await voice.stop()
-  if (spoken && spoken.trim()) {
-    const sep = draft.value.length > 0 && !/\s$/.test(draft.value) ? ' ' : ''
-    draft.value = `${draft.value}${sep}${spoken.trim()}`
-  }
 }
 
 function formatMsgTime(ts: number): string {
@@ -381,11 +379,11 @@ function onKeydown(event: KeyboardEvent): void {
 
             <template #field>
               <div :class="FIELD_WRAP_CLASSES">
-                <div aria-hidden="true" :class="MIRROR_SHARED_CLASSES">
+                <div ref="emptyMirror" aria-hidden="true" :class="MIRROR_SHARED_CLASSES">
                   <HighlightSegments
                     :segments="highlightSegments"
-                    :live-words="[]"
-                    :space-before-live="false"
+                    :live-words="voice.voice.liveWords.value"
+                    :space-before-live="voice.needsSpaceBeforeLive.value"
                     :preview-src-of="() => null"
                   />
                 </div>
@@ -395,13 +393,14 @@ function onKeydown(event: KeyboardEvent): void {
                   rows="2"
                   :disabled="sending"
                   :spellcheck="!hasChips"
-                  :placeholder="PLACEHOLDER"
+                  :placeholder="voice.voice.liveWords.value.length > 0 ? '' : PLACEHOLDER"
                   :class="[FIELD_SHARED_CLASSES, 'min-h-9 max-h-40']"
                   @keydown="onKeydown"
                   @input="syncCaret"
                   @click="syncCaret"
                   @keyup="syncCaret"
                   @select="syncCaret"
+                  @scroll="syncCaret"
                   @blur="menus.dismissMenu"
                 />
               </div>
@@ -460,14 +459,14 @@ function onKeydown(event: KeyboardEvent): void {
                 @select="onTargetSelect"
               />
               <MicrophoneButton
-                :state="voice.state.value"
-                :elapsed-seconds="voice.elapsedSeconds.value"
-                :needs-setup="voice.needsSetup.value"
-                :error="voice.error.value"
+                :state="voice.voice.state.value"
+                :elapsed-seconds="voice.voice.elapsedSeconds.value"
+                :needs-setup="voice.voice.needsSetup.value"
+                :error="voice.voice.error.value"
                 :disabled="sending"
-                @toggle="void toggleMic()"
-                @setup-complete="void toggleMic()"
-                @dismiss-setup="voice.needsSetup.value = false"
+                @toggle="void voice.toggleMicrophone()"
+                @setup-complete="void voice.toggleMicrophone()"
+                @dismiss-setup="voice.voice.needsSetup.value = false"
               />
               <button
                 type="button"
@@ -613,11 +612,11 @@ function onKeydown(event: KeyboardEvent): void {
 
           <template #field>
             <div :class="FIELD_WRAP_CLASSES">
-              <div aria-hidden="true" :class="MIRROR_SHARED_CLASSES">
+              <div ref="activeMirror" aria-hidden="true" :class="MIRROR_SHARED_CLASSES">
                 <HighlightSegments
                   :segments="highlightSegments"
-                  :live-words="[]"
-                  :space-before-live="false"
+                  :live-words="voice.voice.liveWords.value"
+                  :space-before-live="voice.needsSpaceBeforeLive.value"
                   :preview-src-of="() => null"
                 />
               </div>
@@ -627,13 +626,14 @@ function onKeydown(event: KeyboardEvent): void {
                 rows="2"
                 :disabled="sending"
                 :spellcheck="!hasChips"
-                :placeholder="PLACEHOLDER"
+                :placeholder="voice.voice.liveWords.value.length > 0 ? '' : PLACEHOLDER"
                 :class="[FIELD_SHARED_CLASSES, 'min-h-9 max-h-40']"
                 @keydown="onKeydown"
                 @input="syncCaret"
                 @click="syncCaret"
                 @keyup="syncCaret"
                 @select="syncCaret"
+                @scroll="syncCaret"
                 @blur="menus.dismissMenu"
               />
             </div>
@@ -692,14 +692,14 @@ function onKeydown(event: KeyboardEvent): void {
               @select="onTargetSelect"
             />
             <MicrophoneButton
-              :state="voice.state.value"
-              :elapsed-seconds="voice.elapsedSeconds.value"
-              :needs-setup="voice.needsSetup.value"
-              :error="voice.error.value"
+              :state="voice.voice.state.value"
+              :elapsed-seconds="voice.voice.elapsedSeconds.value"
+              :needs-setup="voice.voice.needsSetup.value"
+              :error="voice.voice.error.value"
               :disabled="sending"
-              @toggle="void toggleMic()"
-              @setup-complete="void toggleMic()"
-              @dismiss-setup="voice.needsSetup.value = false"
+              @toggle="void voice.toggleMicrophone()"
+              @setup-complete="void voice.toggleMicrophone()"
+              @dismiss-setup="voice.voice.needsSetup.value = false"
             />
             <button
               type="button"

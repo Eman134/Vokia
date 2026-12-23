@@ -4,6 +4,7 @@ import type { Project } from '../features/projects/projectsApi'
 import { useProjects } from '../features/projects/useProjects'
 import { useUserProfile } from '../features/profile/useUserProfile'
 import { useTriage } from '../features/backlog/useTriage'
+import { useEphemeral } from '../features/workHub/ephemeral/useEphemeral'
 import { useFeed } from '../features/team/useFeed'
 import { usePtyTerminals } from '../features/terminal/usePtyTerminals'
 import { useWorkspaceTree } from '../features/workspaceTree/useWorkspaceTree'
@@ -116,8 +117,10 @@ export const useNavigation = defineStore('navigation', () => {
     // Outra seleção começou depois desta: quem manda na aba é a última.
     if (projects.selected?.id !== project.id) return
     const remembered = rememberedPage(project.id)
-    if (remembered === WORK_PAGE) openConversation()
-    else goTo(remembered)
+    if (remembered === WORK_PAGE) {
+      useEphemeral().resetDraft()
+      openHome()
+    } else goTo(remembered)
   }
 
   function goToArtifacts(): void {

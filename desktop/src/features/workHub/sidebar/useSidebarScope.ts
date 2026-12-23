@@ -2,6 +2,7 @@ import { computed, ref, watch } from 'vue'
 import { defineStore } from 'pinia'
 import { useNavigation } from '../../../shell/useNavigation'
 import { useProjects } from '../../projects/useProjects'
+import { useEphemeral } from '../ephemeral/useEphemeral'
 import { THREAD_STATUSES, type SidebarStatus } from './threadStatuses'
 
 const STORAGE_KEY = 'vokia.sidebarScope.v1'
@@ -35,6 +36,7 @@ function readStored(): StoredScope {
 export const useSidebarScope = defineStore('sidebarScope', () => {
   const projects = useProjects()
   const navigation = useNavigation()
+  const ephemeral = useEphemeral()
   const stored = readStored()
   const allRequested = ref(stored.allProjects)
   const tab = ref<SidebarTab>(stored.tab)
@@ -61,14 +63,18 @@ export const useSidebarScope = defineStore('sidebarScope', () => {
 
   function showAllProjects(): void {
     allRequested.value = true
+    ephemeral.resetDraft()
     navigation.openHome()
   }
 
-  // Trocar de projeto com uma página aberta mantém a página; fora disso, abre a conversa dele.
+  // Trocar de projeto com uma página aberta mantém a página; fora disso, abre a tela de nova thread dele.
   async function showProject(projectId: number): Promise<void> {
     if (projects.selected?.id !== projectId) await projects.select(projectId)
     allRequested.value = false
-    if (navigation.page === 'work-hub' || navigation.page === 'novo-projeto') navigation.openConversation()
+    if (navigation.page === 'work-hub' || navigation.page === 'novo-projeto') {
+      ephemeral.resetDraft()
+      navigation.openHome()
+    }
   }
 
   function toggleStatus(status: SidebarStatus): void {

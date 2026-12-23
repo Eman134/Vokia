@@ -2,6 +2,8 @@
 import { computed, ref } from 'vue'
 import { useI18n } from 'vue-i18n'
 import { MoreHorizontal } from 'lucide-vue-next'
+import { projectColorOf } from '../../features/projects/projectColors'
+import ProjectIcon from '../../features/projects/ProjectIcon.vue'
 import { agentName } from '../../features/team/agents'
 import { relativeTime } from '../../features/workHub/sidebar/relativeTime'
 import { STATUS_LOOKS } from '../../features/workHub/sidebar/threadStatuses'
@@ -20,7 +22,7 @@ export interface EntryMenuRequest {
   opener: HTMLElement | null
 }
 
-const props = defineProps<{ entry: SidebarEntry; now: number; menuOpen?: boolean }>()
+const props = defineProps<{ entry: SidebarEntry; now: number; menuOpen?: boolean; showProjectIcon?: boolean }>()
 const emit = defineEmits<{ open: []; menu: [request: EntryMenuRequest] }>()
 
 const { t } = useI18n()
@@ -30,7 +32,7 @@ const look = computed(() => STATUS_LOOKS[props.entry.status])
 const actionsLabel = computed(() => t('team.threads.actionsAria', { title: props.entry.title }))
 const hint = computed(() => {
   const { entry } = props
-  if (entry.kind === 'room') return entry.title
+  if (entry.kind === 'room') return [entry.title, entry.project?.name].filter(Boolean).join(' · ')
   const { publicId, activeAgent, projectName } = entry.thread
   return [entry.title, publicId, activeAgent && agentName(activeAgent), projectName].filter(Boolean).join(' · ')
 })
@@ -57,6 +59,12 @@ function onMoreClick(): void {
       :title="hint"
       @click="emit('open')"
     >
+      <ProjectIcon
+        v-if="showProjectIcon && entry.project"
+        :icon="entry.project.symbol"
+        :color="projectColorOf(entry.project)"
+        class="size-3.5 shrink-0"
+      />
       <span class="min-w-0 flex-1 truncate">{{ entry.title }}</span>
       <span v-if="entry.needsYou" role="img" :class="NEEDS_YOU_DOT_CLASSES" :aria-label="t('sidebar.needsYou')" :title="t('sidebar.needsYou')" />
       <span v-else-if="entry.unread" role="img" :class="UNREAD_DOT_CLASSES" :aria-label="t('sidebar.unread')" :title="t('sidebar.unread')" />
