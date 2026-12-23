@@ -6,6 +6,7 @@ import { useShellLayout } from '../useShellLayout'
 import { IDLE_CLASSES, SLIM_BUTTON_CLASSES } from './pagesClasses'
 import ProjectPagesIcons from './ProjectPagesIcons.vue'
 import ProjectPagesList from './ProjectPagesList.vue'
+import ProjectPicker from './ProjectPicker.vue'
 import { useProjectPages } from './useProjectPages'
 
 const PICKER_PANEL_CLASSES = 'top-0 right-full mr-3'
@@ -19,9 +20,11 @@ const pages = useProjectPages()
   <Transition name="island" appear>
     <nav v-if="pages.floating" class="relative z-20 shrink-0 pt-8" :aria-label="t('pages.aria')" data-testid="project-pages-island" :data-slim="!layout.islandExpanded">
       <div class="island-surface relative border border-r-0 border-line bg-surface" :class="layout.islandExpanded ? 'flex w-56.5 flex-col px-2 py-2.5' : 'flex flex-col items-center gap-0.5 px-1.25 py-1.75'">
-        <ProjectPagesList v-if="layout.islandExpanded" :collapse-icon="ChevronRight" :picker-panel-class="PICKER_PANEL_CLASSES" />
+        <ProjectPagesList v-if="layout.islandExpanded" :collapse-icon="ChevronRight" :picker-panel-class="PICKER_PANEL_CLASSES" @collapse="layout.patch({ islandExpanded: false })" />
         <template v-else>
-          <ProjectPagesIcons :picker-panel-class="PICKER_PANEL_CLASSES" />
+          <ProjectPicker pinged :trigger-class="`relative ${SLIM_BUTTON_CLASSES} ${IDLE_CLASSES}`" :panel-class="PICKER_PANEL_CLASSES" />
+          <span class="my-0.5 h-px w-5 bg-line" aria-hidden="true" />
+          <ProjectPagesIcons />
           <button type="button" data-testid="project-pages-expand" :class="[SLIM_BUTTON_CLASSES, IDLE_CLASSES]" :aria-label="t('pages.expand')" :title="t('pages.expand')" @click="layout.patch({ islandExpanded: true })">
             <UiIcon :icon="ChevronLeft" :size="14" />
           </button>

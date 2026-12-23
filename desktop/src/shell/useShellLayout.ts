@@ -13,6 +13,7 @@ interface ShellToggles {
   showPageTitle: boolean
   showActionBar: boolean
   islandExpanded: boolean
+  dockExpanded: boolean
 }
 export type ShellToggle = keyof ShellToggles
 
@@ -27,6 +28,7 @@ const TOGGLE_DEFAULTS: ShellToggles = {
   showPageTitle: true,
   showActionBar: true,
   islandExpanded: false,
+  dockExpanded: true,
 }
 const TOGGLE_KEYS = Object.keys(TOGGLE_DEFAULTS) as ShellToggle[]
 

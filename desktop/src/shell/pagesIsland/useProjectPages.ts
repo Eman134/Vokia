@@ -10,6 +10,7 @@ import { useWorkspaceTree } from '../../features/workspaceTree/useWorkspaceTree'
 import { VISIBLE_PROJECT_TOOLS, type AppPage } from '../railNav'
 import { useNavigation } from '../useNavigation'
 import { useShellLayout } from '../useShellLayout'
+import { usePagePings } from './usePagePings'
 
 const PAGES_WITHOUT_ISLAND: ReadonlySet<AppPage> = new Set(['config', 'novo-projeto', 'onboarding'])
 const GLOBAL_PAGES: ReadonlySet<AppPage> = new Set(['inbox', 'estatisticas', 'skills'])
@@ -17,6 +18,8 @@ const DONE_COLUMN = 'Done'
 
 // Páginas do projeto mostradas na ilha ou na SubActionsBar, e o projeto a que elas se referem.
 export const useProjectPages = defineStore('projectPages', () => {
+  // Criado junto para ouvir as mudanças desde o início, com os ícones na tela ou não.
+  usePagePings()
   const navigation = useNavigation()
   const layout = useShellLayout()
   const projects = useProjects()
@@ -50,6 +53,10 @@ export const useProjectPages = defineStore('projectPages', () => {
       !terminals.workspaceOpen &&
       !workspaceTree.isEditorPageActive,
   )
+  // Com a árvore de arquivos aberta, as páginas vão para o rodapé dela: uma coluna só para ícones sobraria vazia.
+  const inIslandMode = computed(() => available.value && layout.pagesPlacement === 'island')
+  const floating = computed(() => inIslandMode.value && !workspaceTree.visible)
+  const docked = computed(() => inIslandMode.value && workspaceTree.visible)
   const openTasks = computed(() =>
     project.value !== null && project.value.id === projects.selected?.id ? backlog.items.filter((item) => item.column !== DONE_COLUMN).length : 0,
   )
@@ -75,5 +82,5 @@ export const useProjectPages = defineStore('projectPages', () => {
     else if (navigation.page === 'work-hub') navigation.openConversation()
   }
 
-  return { project, git, pages, available, openTasks, pendingPage, open, pickProject }
+  return { project, git, pages, available, floating, docked, openTasks, pendingPage, open, pickProject }
 })

@@ -82,6 +82,8 @@ function onFilterKeydown(event: KeyboardEvent): void {
       </template>
     </div>
 
+    <slot name="footer" />
+
     <TreeContextMenu ref="contextMenu" />
     <PanelArtifactMenu ref="artifactMenu" />
     <FileDragGhost />

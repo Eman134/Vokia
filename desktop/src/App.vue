@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import { computed, onMounted, onUnmounted, ref, watch, watchEffect } from 'vue'
 import { useConnection } from './features/team/useConnection'
+import ProjectPagesDock from './shell/pagesIsland/ProjectPagesDock.vue'
 import ProjectPagesIsland from './shell/pagesIsland/ProjectPagesIsland.vue'
 import AppSidebar from './shell/sidebar/AppSidebar.vue'
 import { useSidebarVisibility } from './shell/sidebar/useSidebarVisibility'
@@ -83,6 +84,8 @@ const editorAreaRef = ref<HTMLElement | null>(null)
 const treeColumn = ref<HTMLElement | null>(null)
 const islandColumn = ref<HTMLElement | null>(null)
 const islandWidth = useElementWidth(islandColumn)
+const panelColumn = ref<HTMLElement | null>(null)
+const panelWidth = useElementWidth(panelColumn)
 const rowWidth = useElementWidth(rowRef)
 const treeWidth = useElementWidth(treeColumn)
 const isEditorFull = computed(() => sidePanel.tabsShown && workspaceTree.editorLayout === 'full')
@@ -94,6 +97,15 @@ const terminalsVisible = computed(() => ptyTerminals.workspaceOpen && !isEditorF
 const terminalTarget = computed(() => (ptyTerminals.workspaceOpen ? null : sidePanel.terminalHost))
 const panelStyle = computed(() => (pageHidden.value ? { flex: '1 1 0%' } : { width: `${workspaceTree.editorWidthPct}%` }))
 const { resizing, preview: resizePreview, start: startSplitResize } = useSplitResize(editorAreaRef)
+
+// Os rodapés do panel e dos arquivos ficam sob a barra de ação: ela sobe e o degradê dela não os cobre.
+const SIDE_FOOTER_CLEARANCE = '1.75rem'
+watchEffect(() => {
+  const width = panelWidth.value + islandWidth.value + treeWidth.value
+  const root = document.documentElement.style
+  root.setProperty('--side-w', `${width}px`)
+  root.setProperty('--bar-lift', panelWidth.value + treeWidth.value > 0 ? SIDE_FOOTER_CLEARANCE : '0px')
+})
 
 function onGlobalKeydown(event: KeyboardEvent): void {
   if (event.altKey || !(event.ctrlKey || event.metaKey)) return
@@ -190,6 +202,7 @@ onUnmounted(() => window.removeEventListener('keydown', onGlobalKeydown))
           />
           <!-- Escondido em vez de desmontado: rolagem, escopo do diff e edição continuam ao reabrir. -->
           <div
+            ref="panelColumn"
             v-show="sidePanel.columnShown && !terminalsVisible"
             class="flex min-h-0 min-w-0 flex-col"
             :class="[resizing ? 'pointer-events-none select-none' : '', pageHidden ? '' : 'min-w-[360px]!']"
@@ -219,7 +232,9 @@ onUnmounted(() => window.removeEventListener('keydown', onGlobalKeydown))
           :class="space.floatFiles ? 'absolute inset-y-0 z-30 shadow-paper' : ''"
           :style="space.floatFiles ? { right: `${islandWidth}px` } : undefined"
         >
-          <WorkspaceTreePanel v-show="!terminalsVisible" />
+          <WorkspaceTreePanel v-show="!terminalsVisible">
+            <template #footer><ProjectPagesDock /></template>
+          </WorkspaceTreePanel>
         </div>
       </div>
     </div>

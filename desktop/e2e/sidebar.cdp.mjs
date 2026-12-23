@@ -185,7 +185,7 @@ async function checkCategories({ alfa }) {
   await click(TESTID('sidebar-tab-threads'))
 }
 
-async function checkIsland({ folder }) {
+async function checkIsland({ folder, beta }) {
   await openConversation()
   check('o painel de páginas começa compacto', (await evaluate(`${TESTID('project-pages-island')}?.dataset.slim`)) === 'true')
   await click(TESTID('project-page-backlog'))
@@ -208,7 +208,75 @@ async function checkIsland({ folder }) {
   check('a branch nova aparece no campo de mensagem e no painel', await until(composerBranch))
   await click(TESTID('topbar-files-button'))
   await sleep(SETTLE_MS)
-  check('Files mostra a contagem de alterações e compacta o painel', (await evaluate(`${TESTID('topbar-files-count')}?.textContent.trim()`)) === '2' && (await evaluate(`${TESTID('project-pages-island')}.dataset.slim`)) === 'true')
+  const inFiles = (id) => `Boolean(document.querySelector('[data-testid="workspace-tree-panel"] [data-testid="${id}"]'))`
+  check('Files mostra a contagem de alterações e leva as páginas para o rodapé', (await evaluate(`${TESTID('topbar-files-count')}?.textContent.trim()`)) === '2' && (await evaluate(inFiles('project-pages-dock'))) && !(await exists(TESTID('project-pages-island'))))
+  check('o rodapé vem expandido por padrão', (await evaluate(`${STORE('shellLayout')}.dockExpanded`)) && (await evaluate(inFiles('project-pages-diff-totals'))))
+  await screenshot('rodape-expandido')
+  const branchNow = () => evaluate(`${STORE('projectPages')}.git.branch`)
+  const switchFromRow = async () => {
+    await click(TESTID('project-pages-branch-picker'))
+    await until(TESTID('project-pages-branch'))
+    await click(`${ALL('project-pages-branch')}.find((row) => !row.hasAttribute('aria-current'))`)
+    await sleep(SETTLE_MS)
+    return branchNow()
+  }
+  const startBranch = await branchNow()
+  const switched = await switchFromRow()
+  check('a linha da branch abre a lista e troca de branch', switched !== startBranch && !(await exists(TESTID('project-pages-branch'))), { startBranch, switched })
+  await switchFromRow()
+  await click(TESTID('project-pages-collapse'))
+  check('recolhido, o rodapé oferece a seta de expandir', await until(inFiles('project-pages-expand')))
+  // O ponto central de cada ícone precisa acertar o próprio botão: nada o cobre nem o empurra para outra linha.
+  const dockRow = await evaluate(`(() => {
+    const buttons = [...document.querySelectorAll('[data-testid="project-pages-dock"] button')]
+    const tops = new Set(buttons.map((b) => Math.round(b.getBoundingClientRect().top)))
+    const covered = buttons.filter((b) => { const r = b.getBoundingClientRect(); return !b.contains(document.elementFromPoint(r.left + r.width / 2, r.top + r.height / 2)) }).length
+    const fade = document.querySelector('[data-testid="action-bar-fade"]')?.getBoundingClientRect().right ?? 0
+    return { rows: tops.size, covered, fade, dock: buttons[0].getBoundingClientRect().left, picker: Boolean(document.querySelector('[data-testid="project-pages-dock"] [data-testid="project-pages-picker"]')) }
+  })()`)
+  check('recolhido: uma linha, com o projeto no canto e nada por cima', dockRow.rows === 1 && dockRow.covered === 0 && dockRow.picker && dockRow.fade <= dockRow.dock, dockRow)
+  await screenshot('rodape-recolhido')
+  const pingedIds = () => evaluate(`[...document.querySelectorAll('[data-testid="page-ping"]')].map((dot) => dot.closest('button').dataset.testid).sort()`)
+  // O seletor responde pelos outros projetos, que o roteiro já mexeu antes.
+  const pagePings = async () => (await pingedIds()).filter((id) => id !== 'project-pages-picker')
+  const notify = (type, projectId) => seed.emit({ type, projectId })
+  const current = await evaluate(`${STORE('projects')}.selected.id`)
+  await notify('backlog-changed', current)
+  await notify('artifacts-changed', current)
+  await sleep(SETTLE_MS)
+  check('mudanças em páginas fechadas acendem as bolinhas, sem nada no Diff', JSON.stringify(await pagePings()) === JSON.stringify(['project-page-backlog', 'project-page-canvas']), await pingedIds())
+  await screenshot('rodape-pings')
+  await click(TESTID('project-page-backlog'))
+  await sleep(SETTLE_MS)
+  await notify('backlog-changed', current)
+  await sleep(SETTLE_MS)
+  check('abrir a página apaga a bolinha e ela não acende com a página aberta', JSON.stringify(await pagePings()) === JSON.stringify(['project-page-canvas']), await pingedIds())
+  await click(TESTID('project-page-backlog'))
+  await notify('backlog-changed', beta.id)
+  await sleep(SETTLE_MS)
+  check('novidade em outro projeto acende o seletor de projeto', (await pingedIds()).includes('project-pages-picker'), await pingedIds())
+  await click(TESTID('project-pages-expand'))
+  check('expandido não mostra bolinhas', (await pingedIds()).length === 0)
+  await click(TESTID('project-pages-collapse'))
+  const project = await evaluate(`${STORE('projects')}.selected.id`)
+  await evaluate(`${STORE('sidebarScope')}.showAllProjects(); ${STORE('navigation')}.openHome()`)
+  await sleep(SETTLE_MS)
+  const dockButtons = () => evaluate(`[...document.querySelectorAll('[data-testid="project-pages-dock"] button')].map((b) => [b.dataset.testid, b.disabled])`)
+  const noProject = await dockButtons()
+  check('sem projeto, as páginas ficam desativadas e o seletor ativo', noProject.every(([id, disabled]) => disabled === (id.startsWith('project-page-'))), noProject)
+  await screenshot('rodape-sem-projeto')
+  await click(TESTID('project-pages-picker'))
+  const rows = await evaluate(`[...document.querySelectorAll('[data-testid="project-pages-picker-menu"] [role=menuitem] span')].map((name) => ({ name: name.textContent.trim(), shown: name.getBoundingClientRect().width > 0 && name.scrollWidth <= name.clientWidth, inside: name.getBoundingClientRect().right <= innerWidth }))`)
+  check('o menu do rodapé mostra os nomes inteiros, dentro da janela', rows.length >= 2 && rows.every((row) => row.name && row.shown && row.inside), rows)
+  await screenshot('rodape-menu')
+  await click(`[...document.querySelectorAll('[data-testid="project-pages-picker-menu"] [role=menuitem]')][0]`)
+  await sleep(SETTLE_MS)
+  check('escolher o projeto reativa as páginas', (await dockButtons()).every(([, disabled]) => !disabled))
+  await evaluate(`${STORE('projects')}.select(${project}).then(() => ${STORE('navigation')}.openConversation())`)
+  await sleep(SETTLE_MS)
+  await click(TESTID('project-page-backlog'))
+  check('o rodapé abre a página', (await page()) === 'backlog')
+  await click(TESTID('project-page-backlog'))
   await screenshot('ilha-com-files')
   await click(TESTID('topbar-files-button'))
 }
@@ -288,12 +356,15 @@ async function checkGlobalWork({ alfa, beta, cards }) {
   await theme('dark')
   await screenshot('inicio-escuro')
   await theme('light')
+  // Recolhidas, as páginas ficam desativadas sem projeto; a lista expandida pergunta em qual abrir.
+  await click(TESTID('project-pages-expand'))
   await click(TESTID('project-page-backlog'))
   check('sem projeto definido, a página pergunta em qual abrir', (await page()) === 'work-hub' && (await exists(TESTID('project-pages-picker-menu'))))
   await screenshot('escolher-projeto')
   await click(`[...${TESTID('project-pages-picker-menu')}.querySelectorAll('[role=menuitem]')].find((row) => row.textContent.includes('${PROJECT_A}'))`)
   await until(`${STORE('navigation')}.page === 'backlog'`)
   check('escolher o projeto abre a página nele', (await page()) === 'backlog' && (await selectedProject()) === PROJECT_A)
+  await click(TESTID('project-pages-collapse'))
   // Como o usuário: a barra expande ao passar o mouse e só então o botão é clicado.
   await evaluate(`document.querySelector('form').dispatchEvent(new PointerEvent('pointerenter'))`)
   await sleep(SETTLE_MS)

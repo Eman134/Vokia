@@ -71,5 +71,5 @@ export const createSeed = ({ invoke, evaluate, dataDir }) => {
   const agentState = (projectId, agent, state, origin = {}) => emit({ type: 'agent-state', agent, state, projectId, ...origin })
   const unread = () => ok('list_unread', { args: {} })
 
-  return { ok, createProject, gitFolder, plainFolder, createCard, agentMessage, askPermission, closePermission, agentState, unread }
+  return { ok, emit, createProject, gitFolder, plainFolder, createCard, agentMessage, askPermission, closePermission, agentState, unread }
 }
