@@ -1,5 +1,9 @@
 <script setup lang="ts">
-import { INK_FOCUS_CLASSES } from './handDrawn'
+import {
+  CONTROL_DEFAULT_BORDER_CLASSES,
+  CONTROL_ERROR_BORDER_CLASSES,
+  INPUT_BASE_CLASSES,
+} from './formControls'
 const model = defineModel<string>({ required: true })
 
 defineProps<{
@@ -11,12 +15,11 @@ defineProps<{
   mono?: boolean
 }>()
 
-const INPUT_CLASSES =
-  `h-9 w-full min-w-0 rounded-md border bg-surface px-3 text-ink placeholder:text-faint ${INK_FOCUS_CLASSES}`
+const INPUT_CLASSES = INPUT_BASE_CLASSES
 const INPUT_TEXT_CLASSES = 'text-control'
 const INPUT_MONO_CLASSES = 'font-mono text-meta'
-const INPUT_BORDER_CLASSES = 'border-line'
-const INPUT_ERROR_BORDER_CLASSES = 'border-danger'
+const INPUT_BORDER_CLASSES = CONTROL_DEFAULT_BORDER_CLASSES
+const INPUT_ERROR_BORDER_CLASSES = CONTROL_ERROR_BORDER_CLASSES
 </script>
 
 <template>

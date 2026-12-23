@@ -171,7 +171,7 @@ onUnmounted(() => {
                 >
                   {{ EXECUTION_MODE_INFO[option].label }}
                 </span>
-                <span class="text-[11px] leading-snug text-muted">
+                <span class="text-tiny leading-snug text-muted">
                   {{ EXECUTION_MODE_INFO[option].description }}
                 </span>
               </span>

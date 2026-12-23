@@ -51,7 +51,7 @@ const usage = useUsage()
         <div class="flex flex-wrap items-center gap-1.5">
           <b class="truncate text-lead text-ink">{{ agent.name }}</b>
           <UiTooltip v-if="agent.builtin" :text="t('agents.builtinText')">
-            <span class="rounded-full border border-line bg-surface-2 px-1.5 py-0.5 text-[10px] font-medium text-muted">
+            <span class="rounded-full border border-line bg-surface-2 px-1.5 py-0.5 text-micro font-medium text-muted">
               Core
             </span>
           </UiTooltip>

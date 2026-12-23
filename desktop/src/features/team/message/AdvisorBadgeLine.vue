@@ -72,7 +72,7 @@ const participation = computed<ParticipationInfo | null>(() => {
     v-if="participation"
     type="button"
     :title="participation.summary"
-    class="group/adv mb-0.5 flex max-w-full cursor-pointer items-center gap-1.5 text-left text-[11px] leading-tight text-muted transition-colors hover:text-ink"
+    class="group/adv mb-0.5 flex max-w-full cursor-pointer items-center gap-1.5 text-left text-tiny leading-tight text-muted transition-colors hover:text-ink"
     data-testid="message-advisor-badge"
     @click="expanded = !expanded"
   >

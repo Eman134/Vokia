@@ -59,7 +59,7 @@ function sectionHeader(index: number): string | null {
             v-if="sectionHeader(index)"
             role="presentation"
             :class="[
-              'px-2 pb-1 text-[10px] font-semibold uppercase tracking-[0.08em] text-faint',
+              'px-2 pb-1 text-micro font-semibold uppercase tracking-[0.08em] text-faint',
               index > 0 ? 'mt-1.5 border-t border-line/70 pt-2' : 'pt-1',
             ]"
           >
@@ -93,7 +93,7 @@ function sectionHeader(index: number): string | null {
               </svg>
               <span class="flex min-w-0 flex-1 items-baseline gap-2">
                 <b class="truncate text-label font-medium text-ink">{{ item.artifact.title }}</b>
-                <span class="shrink-0 font-mono text-[10px] text-faint">{{ item.artifact.id }}</span>
+                <span class="shrink-0 font-mono text-micro text-faint">{{ item.artifact.id }}</span>
               </span>
             </template>
 
@@ -103,12 +103,12 @@ function sectionHeader(index: number): string | null {
               </svg>
               <span class="flex min-w-0 flex-1 items-baseline gap-2">
                 <b class="truncate text-label font-medium text-ink">{{ item.group.name }}</b>
-                <span class="shrink-0 font-mono text-[10px] text-faint">{{ item.group.id }}</span>
+                <span class="shrink-0 font-mono text-micro text-faint">{{ item.group.id }}</span>
               </span>
             </template>
 
             <template v-else-if="item.kind === 'task'">
-              <span class="shrink-0 rounded-sm border border-line bg-paper px-1.5 py-0.5 font-mono text-[10px] font-semibold text-ink">
+              <span class="shrink-0 rounded-sm border border-line bg-paper px-1.5 py-0.5 font-mono text-micro font-semibold text-ink">
                 {{ item.task.publicId ?? item.task.id }}
               </span>
               <span class="min-w-0 flex-1 truncate text-label">{{ item.task.title }}</span>
@@ -120,7 +120,7 @@ function sectionHeader(index: number): string | null {
               </svg>
               <span class="flex min-w-0 flex-1 items-baseline gap-2">
                 <b class="shrink-0 text-label font-medium text-ink">{{ item.file.name }}</b>
-                <span class="truncate font-mono text-[10px] text-faint">{{ item.file.path }}</span>
+                <span class="truncate font-mono text-micro text-faint">{{ item.file.path }}</span>
               </span>
             </template>
 

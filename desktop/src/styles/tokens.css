@@ -133,6 +133,8 @@
   --text-meta--line-height: normal;
   --text-tiny: 11px;
   --text-tiny--line-height: normal;
+  --text-micro: 10px;
+  --text-micro--line-height: normal;
   --leading-note: 1.45;
 
   --font-sans: 'Geist', system-ui, sans-serif;

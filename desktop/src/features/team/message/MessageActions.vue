@@ -14,7 +14,7 @@ const emit = defineEmits<{ graph: [] }>()
 
 const COPIED_FEEDBACK_MS = 1500
 const COPY_ID_CLASSES =
-  'inline-flex cursor-pointer items-center gap-1 rounded-sm px-1 py-0.5 font-mono text-[10px] text-muted opacity-0 transition-opacity hover:text-accent focus-visible:opacity-100 group-hover:opacity-100'
+  'inline-flex cursor-pointer items-center gap-1 rounded-sm px-1 py-0.5 font-mono text-micro text-muted opacity-0 transition-opacity hover:text-accent focus-visible:opacity-100 group-hover:opacity-100'
 
 const { t } = useI18n()
 const requests = useRequests()

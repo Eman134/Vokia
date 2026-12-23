@@ -46,6 +46,6 @@ watch(
         <input v-model="title" type="text" class="rounded-sm border border-line bg-surface-2 px-2 py-1 text-caption text-ink outline-none focus:border-accent" />
       </label>
     </div>
-    <textarea v-model="html" spellcheck="false" class="min-h-0 flex-1 resize-none bg-surface-2 p-3 font-mono text-[12px] leading-relaxed text-ink outline-none" />
+    <textarea v-model="html" spellcheck="false" class="min-h-0 flex-1 resize-none bg-surface-2 p-3 font-mono text-small leading-relaxed text-ink outline-none" />
   </aside>
 </template>

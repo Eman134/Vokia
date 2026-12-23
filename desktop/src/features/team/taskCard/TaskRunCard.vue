@@ -133,7 +133,7 @@ function togglePause(): void {
           class="flex min-w-0 items-start gap-2 text-caption"
         >
           <span
-            class="mt-0.5 inline-flex size-3.5 shrink-0 items-center justify-center rounded-full border text-[10px]"
+            class="mt-0.5 inline-flex size-3.5 shrink-0 items-center justify-center rounded-full border text-micro"
             :class="
               criterion.done
                 ? 'border-ok bg-ok text-bg'
@@ -151,7 +151,7 @@ function togglePause(): void {
             </span>
             <span
               v-if="criterion.blocked"
-              class="ml-1.5 inline-flex items-center rounded-sm bg-warn-soft px-1.5 py-0.5 text-[10px] font-semibold text-warn-text"
+              class="ml-1.5 inline-flex items-center rounded-sm bg-warn-soft px-1.5 py-0.5 text-micro font-semibold text-warn-text"
             >
               {{ t('taskCard.criterionBlocked') }}
             </span>

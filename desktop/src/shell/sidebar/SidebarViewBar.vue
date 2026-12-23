@@ -11,7 +11,7 @@ import { INK_FOCUS_CLASSES } from '../../ui/handDrawn'
 import { UNREAD_DOT_CLASSES } from './sidebarClasses'
 import SidebarFilter from './SidebarFilter.vue'
 
-const CHIP_CLASSES = `inline-flex h-5.5 cursor-pointer items-center gap-1 rounded-full border border-line bg-surface pr-1.5 pl-1.75 text-[11px] whitespace-nowrap text-ink transition-colors hover:bg-hover ${INK_FOCUS_CLASSES}`
+const CHIP_CLASSES = `inline-flex h-5.5 cursor-pointer items-center gap-1 rounded-full border border-line bg-surface pr-1.5 pl-1.75 text-tiny whitespace-nowrap text-ink transition-colors hover:bg-hover ${INK_FOCUS_CLASSES}`
 const TABS: readonly { id: SidebarTab; labelKey: string }[] = [
   { id: 'threads', labelKey: 'sidebar.threads' },
   { id: 'channels', labelKey: 'sidebar.channels' },
@@ -61,7 +61,7 @@ const channelsUnread = computed(() => scope.project !== null && !scope.showsChan
     <button
       v-if="activeStatuses.length > 1"
       type="button"
-      :class="`h-5.5 cursor-pointer rounded-full px-1.5 text-[11px] text-muted transition-colors hover:bg-hover hover:text-ink ${INK_FOCUS_CLASSES}`"
+      :class="`h-5.5 cursor-pointer rounded-full px-1.5 text-tiny text-muted transition-colors hover:bg-hover hover:text-ink ${INK_FOCUS_CLASSES}`"
       @click="scope.clearStatuses"
     >
       {{ t('sidebar.filter.clearAll') }}

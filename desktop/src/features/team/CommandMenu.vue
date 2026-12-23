@@ -49,7 +49,7 @@ useMenuActiveScroll(containerRef, () => props.activeIndex, () => props.commands.
           @mousedown.prevent
           @click="emit('choose', command)"
         >
-          <span class="shrink-0 rounded-sm border border-line/80 bg-paper px-1.5 py-0.5 font-mono text-[11px] font-semibold text-ink">
+          <span class="shrink-0 rounded-sm border border-line/80 bg-paper px-1.5 py-0.5 font-mono text-tiny font-semibold text-ink">
             /{{ command.id }}
           </span>
           <span class="min-w-0 flex-1 truncate text-meta text-muted">{{ command.description }}</span>

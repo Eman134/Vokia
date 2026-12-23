@@ -463,7 +463,7 @@ onBeforeUnmount(() => {
           <div class="flex min-h-0 flex-1 flex-col gap-2 overflow-y-auto px-2 py-1.5">
             <!-- 0. RECENTES -->
             <template v-if="activeRail === 'all' && !normalizedQuery && recentTargets.length > 0">
-              <p class="px-2 pt-0.5 text-[10px] font-semibold tracking-wider text-faint uppercase">Recentes</p>
+              <p class="px-2 pt-0.5 text-micro font-semibold tracking-wider text-faint uppercase">Recentes</p>
               <button
                 v-for="item in recentTargets"
                 :key="item.key"
@@ -485,7 +485,7 @@ onBeforeUnmount(() => {
                   <ProviderIcon v-else-if="item.providerId" :provider-id="item.providerId" :size="15" />
                   <div class="flex min-w-0 flex-col">
                     <span class="truncate text-caption font-medium text-ink">{{ item.label }}</span>
-                    <span v-if="item.subtitle" class="truncate text-[10px] text-faint">{{ item.subtitle }}</span>
+                    <span v-if="item.subtitle" class="truncate text-micro text-faint">{{ item.subtitle }}</span>
                   </div>
                 </div>
               </button>
@@ -493,7 +493,7 @@ onBeforeUnmount(() => {
 
             <!-- 1. TIMES -->
             <template v-if="(activeRail === 'all' || activeRail === 'teams') && filteredTeams.length > 0">
-              <p class="px-2 pt-0.5 text-[10px] font-semibold tracking-wider text-faint uppercase">Flows</p>
+              <p class="px-2 pt-0.5 text-micro font-semibold tracking-wider text-faint uppercase">Flows</p>
               <button
                 v-for="team in filteredTeams"
                 :key="team.key"
@@ -514,14 +514,14 @@ onBeforeUnmount(() => {
                     </span>
                     <span
                       v-if="team.members.length > 3"
-                      class="inline-flex size-5 items-center justify-center rounded-full border border-surface bg-surface-2 text-[9px] font-semibold text-muted"
+                      class="inline-flex size-5 items-center justify-center rounded-full border border-surface bg-surface-2 text-micro font-semibold text-muted"
                     >
                       +{{ team.members.length - 3 }}
                     </span>
                   </span>
                   <div class="flex min-w-0 flex-col">
                     <span class="truncate text-caption font-medium">{{ team.name }}</span>
-                    <span class="truncate text-[10px] text-faint">{{ team.projectName }} · {{ team.agentCount }} agentes</span>
+                    <span class="truncate text-micro text-faint">{{ team.projectName }} · {{ team.agentCount }} agentes</span>
                   </div>
                 </div>
                 <Check v-if="isTeamActive(team)" class="size-3.5 shrink-0" />
@@ -531,7 +531,7 @@ onBeforeUnmount(() => {
 
             <!-- 2. AGENTES ÚNICOS -->
             <template v-if="(activeRail === 'all' || activeRail === 'agents') && filteredAgents.length > 0">
-              <p class="px-2 pt-1.5 text-[10px] font-semibold tracking-wider text-faint uppercase">Agentes únicos</p>
+              <p class="px-2 pt-1.5 text-micro font-semibold tracking-wider text-faint uppercase">Agentes únicos</p>
               <button
                 v-for="item in filteredAgents"
                 :key="item.key"
@@ -544,7 +544,7 @@ onBeforeUnmount(() => {
                   <AgentPortrait :who="item.member.agentId" :size="20" class="shrink-0" />
                   <div class="flex min-w-0 flex-col">
                     <span class="truncate text-caption font-medium">{{ item.agent.name }}</span>
-                    <span class="truncate text-[10px] text-faint">{{ item.agent.role || item.projectName }}</span>
+                    <span class="truncate text-micro text-faint">{{ item.agent.role || item.projectName }}</span>
                   </div>
                 </div>
                 <Check v-if="isAgentActive(item)" class="size-3.5 shrink-0" />
@@ -555,7 +555,7 @@ onBeforeUnmount(() => {
             <!-- 3. MODELOS POR PROVEDOR -->
             <template v-if="activeRail === 'all'">
               <template v-for="group in visibleProviderGroups" :key="group.id">
-                <p class="px-2 pt-1.5 text-[10px] font-semibold tracking-wider text-faint uppercase">
+                <p class="px-2 pt-1.5 text-micro font-semibold tracking-wider text-faint uppercase">
                   {{ group.label }}
                 </p>
                 <button
@@ -588,7 +588,7 @@ onBeforeUnmount(() => {
                         @change="(val) => pickEffort(group.id, m.baseModelId, m.displayName, val)"
                       />
                     </Transition>
-                    <span v-if="idx < 6" class="shrink-0 rounded-sm border border-line bg-surface-2 px-1 py-0.5 font-mono text-[9px] text-faint">
+                    <span v-if="idx < 6" class="shrink-0 rounded-sm border border-line bg-surface-2 px-1 py-0.5 font-mono text-micro text-faint">
                       Ctrl+{{ idx + 1 }}
                     </span>
                   </div>
@@ -629,7 +629,7 @@ onBeforeUnmount(() => {
                       @change="(val) => pickEffort(activeRail, m.baseModelId, m.displayName, val)"
                     />
                   </Transition>
-                  <span v-if="idx < 6" class="shrink-0 rounded-sm border border-line bg-surface-2 px-1 py-0.5 font-mono text-[9px] text-faint">
+                  <span v-if="idx < 6" class="shrink-0 rounded-sm border border-line bg-surface-2 px-1 py-0.5 font-mono text-micro text-faint">
                     Ctrl+{{ idx + 1 }}
                   </span>
                 </div>
@@ -659,7 +659,7 @@ onBeforeUnmount(() => {
       </div>
 
       <!-- Compact bottom footer -->
-      <footer class="flex items-center justify-end gap-2 border-t border-line bg-surface-2/30 px-3 py-1.5 text-[11px]">
+      <footer class="flex items-center justify-end gap-2 border-t border-line bg-surface-2/30 px-3 py-1.5 text-tiny">
         <button
           type="button"
           class="cursor-pointer rounded-sm px-2 py-0.5 text-muted transition-colors hover:bg-hover hover:text-ink"

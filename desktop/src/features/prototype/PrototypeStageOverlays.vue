@@ -57,7 +57,7 @@ const pinOf = computed(() => props.pins.find((pin) => pin.comment.id === openPin
     :key="placed.comment.id"
     type="button"
     data-no-pan
-    class="absolute z-20 grid cursor-pointer place-items-center rounded-full rounded-bl-none bg-accent font-mono text-[11px] font-semibold text-accent-ink shadow-paper"
+    class="absolute z-20 grid cursor-pointer place-items-center rounded-full rounded-bl-none bg-accent font-mono text-tiny font-semibold text-accent-ink shadow-paper"
     :class="INK_FOCUS_CLASSES"
     :style="{ left: `${placed.rect.x + placed.rect.width - PIN_SIZE_PX / 2}px`, top: `${placed.rect.y - PIN_SIZE_PX / 2}px`, width: `${PIN_SIZE_PX}px`, height: `${PIN_SIZE_PX}px` }"
     :aria-label="t('prototype.commentPin', { text: placed.comment.text })"

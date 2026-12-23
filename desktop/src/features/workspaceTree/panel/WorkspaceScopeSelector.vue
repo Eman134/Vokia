@@ -75,7 +75,7 @@ function onListKeydown(event: KeyboardEvent): void {
       <span class="flex shrink-0 items-center gap-1">
         <span
           v-if="tree.worktreeOptions.length > 1"
-          class="relative inline-flex items-center gap-0.5 rounded-sm bg-surface-2 px-1 py-0.5 font-mono text-[10px] text-muted"
+          class="relative inline-flex items-center gap-0.5 rounded-sm bg-surface-2 px-1 py-0.5 font-mono text-micro text-muted"
           :title="t('workspaceTree.worktreesCount', { count: tree.worktreeOptions.length })"
         >
           <svg viewBox="0 0 16 16" class="size-2.5" v-bind="ICON_STROKE" aria-hidden="true">
@@ -114,7 +114,7 @@ function onListKeydown(event: KeyboardEvent): void {
         @click="chooseProject"
       >
         <span class="flex min-w-0 items-center gap-1.5">
-          <span class="shrink-0 rounded-sm bg-surface-2 px-1.5 py-0.5 text-[10px] font-medium text-muted">{{ t('workspaceTree.projectBadge') }}</span>
+          <span class="shrink-0 rounded-sm bg-surface-2 px-1.5 py-0.5 text-micro font-medium text-muted">{{ t('workspaceTree.projectBadge') }}</span>
           <span class="truncate text-caption font-medium text-ink">{{ tree.projectName || t('workspaceTree.projectBadge') }}</span>
           <span v-if="tree.rootsWithDiffs.has(tree.projectRoot)" class="size-1.5 shrink-0 rounded-full bg-danger" aria-hidden="true" />
         </span>
@@ -123,7 +123,7 @@ function onListKeydown(event: KeyboardEvent): void {
       </button>
 
       <div class="my-1 border-t border-line" />
-      <div class="px-2 py-0.5 text-[10px] font-semibold uppercase tracking-wide text-muted">{{ t('workspaceTree.worktreesSection') }}</div>
+      <div class="px-2 py-0.5 text-micro font-semibold uppercase tracking-wide text-muted">{{ t('workspaceTree.worktreesSection') }}</div>
 
       <button
         v-for="option in tree.worktreeOptions"
@@ -138,17 +138,17 @@ function onListKeydown(event: KeyboardEvent): void {
       >
         <span class="flex min-w-0 flex-1 flex-col gap-0.5">
           <span class="flex min-w-0 items-center gap-1">
-            <span v-if="option.publicId" class="shrink-0 font-mono text-[10px] font-semibold text-accent">{{ option.publicId }}</span>
+            <span v-if="option.publicId" class="shrink-0 font-mono text-micro font-semibold text-accent">{{ option.publicId }}</span>
             <span class="truncate text-caption font-medium text-ink">{{ option.title }}</span>
             <span v-if="tree.rootsWithDiffs.has(option.path)" class="size-1.5 shrink-0 rounded-full bg-danger" aria-hidden="true" />
-            <span v-if="option.isCurrentThread" class="shrink-0 rounded-sm bg-accent-soft px-1 py-0.2 text-[10px] font-medium text-accent">
+            <span v-if="option.isCurrentThread" class="shrink-0 rounded-sm bg-accent-soft px-1 py-0.2 text-micro font-medium text-accent">
               {{ t('workspaceTree.currentThreadBadge') }}
             </span>
-            <span v-else-if="option.isChildOfCurrentThread" class="shrink-0 rounded-sm bg-surface-2 px-1 py-0.2 text-[10px] font-medium text-muted">
+            <span v-else-if="option.isChildOfCurrentThread" class="shrink-0 rounded-sm bg-surface-2 px-1 py-0.2 text-micro font-medium text-muted">
               {{ t('workspaceTree.subthreadBadge') }}
             </span>
           </span>
-          <span class="truncate font-mono text-[11px] text-muted">{{ option.branch ?? worktreeFolderName(option.path) }}</span>
+          <span class="truncate font-mono text-tiny text-muted">{{ option.branch ?? worktreeFolderName(option.path) }}</span>
         </span>
         <ScopeCheckIcon v-if="isActiveWorktree(option.path)" class="mt-0.5" />
         <UiSelectionMark v-if="isActiveWorktree(option.path)" />

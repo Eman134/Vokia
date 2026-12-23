@@ -60,7 +60,7 @@ function onKeydown(event: KeyboardEvent, path: string): void {
 <template>
   <div v-if="tree.openFiles.length > 0" data-testid="workspace-open-editors" class="shrink-0 border-b border-line bg-paper/60 px-2 py-1.5">
     <div class="mb-1 flex items-center justify-between gap-1 px-1">
-      <span class="text-[11px] font-semibold uppercase tracking-wide text-muted">{{ t('workspaceTree.openEditors') }} ({{ tree.openFiles.length }})</span>
+      <span class="text-tiny font-semibold uppercase tracking-wide text-muted">{{ t('workspaceTree.openEditors') }} ({{ tree.openFiles.length }})</span>
       <button
         v-if="tree.editorLayout === 'collapsed'"
         type="button"
@@ -92,11 +92,11 @@ function onKeydown(event: KeyboardEvent, path: string): void {
           @keydown="onKeydown($event, path)"
         >
           <UiIcon :path="tab.iconPath" :size="13" :class="['shrink-0', tab.iconClass]" />
-          <span class="flex min-w-0 flex-1 items-baseline" :class="tab.kind === 'file' ? 'font-mono text-[11px]' : 'text-[11.5px]'">
+          <span class="flex min-w-0 flex-1 items-baseline" :class="tab.kind === 'file' ? 'font-mono text-tiny' : 'text-meta'">
             <span class="min-w-0 truncate">{{ tab.stem }}</span>
             <span v-if="tab.ext" class="shrink-0">{{ tab.ext }}</span>
           </span>
-          <span v-if="tree.gitStatusByPath.get(path)" class="shrink-0 font-mono text-[10px] font-bold" :class="STATUS_BADGE[tree.gitStatusByPath.get(path)!].className">
+          <span v-if="tree.gitStatusByPath.get(path)" class="shrink-0 font-mono text-micro font-bold" :class="STATUS_BADGE[tree.gitStatusByPath.get(path)!].className">
             {{ STATUS_BADGE[tree.gitStatusByPath.get(path)!].letter }}
           </span>
           <span v-if="tree.dirtyFiles.has(path)" class="size-1.5 shrink-0 rounded-full bg-accent" aria-hidden="true" />

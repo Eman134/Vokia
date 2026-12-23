@@ -181,7 +181,7 @@ onUnmounted(() => window.removeEventListener('pointerdown', onPointerDown))
               </div>
             </div>
             <span class="line-clamp-2 text-tiny text-muted">{{ preset.hint }}</span>
-            <span class="font-mono text-[10px] text-faint">
+            <span class="font-mono text-micro text-faint">
               {{ applyingPreset === preset.id ? 'Aplicando...' : `${preset.agents.length} agentes · ${preset.roles.length} roles` }}
             </span>
           </button>

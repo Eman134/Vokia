@@ -141,7 +141,7 @@ async function confirmRestore() {
       :title="buttonTitle"
       :aria-label="buttonTitle"
       data-testid="message-revert-checkpoint-btn"
-      class="inline-flex cursor-pointer items-center gap-1 rounded-sm px-1 py-0.5 text-[11px] text-muted opacity-0 transition-opacity hover:text-accent focus-visible:opacity-100 group-hover:opacity-100 disabled:cursor-not-allowed disabled:opacity-50"
+      class="inline-flex cursor-pointer items-center gap-1 rounded-sm px-1 py-0.5 text-tiny text-muted opacity-0 transition-opacity hover:text-accent focus-visible:opacity-100 group-hover:opacity-100 disabled:cursor-not-allowed disabled:opacity-50"
       @click.stop="void openConfirm()"
     >
       <svg viewBox="0 0 16 16" class="size-3.5" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">

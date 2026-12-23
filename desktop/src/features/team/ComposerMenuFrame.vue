@@ -16,16 +16,16 @@ const { t } = useI18n()
 <template>
   <div class="absolute bottom-full z-40 mb-2 flex max-w-[calc(100vw-2rem)] flex-col overflow-hidden rounded-md border border-line bg-surface shadow-paper">
     <div class="flex items-center justify-between border-b border-line bg-paper/80 px-2.5 py-1.5">
-      <span class="flex items-center gap-1.5 text-[11px] font-semibold tracking-tight text-ink">
-        <span class="grid size-4 place-items-center rounded-sm border border-line bg-surface font-mono text-[10px] font-bold text-ink">{{ symbol }}</span>
+      <span class="flex items-center gap-1.5 text-tiny font-semibold tracking-tight text-ink">
+        <span class="grid size-4 place-items-center rounded-sm border border-line bg-surface font-mono text-micro font-bold text-ink">{{ symbol }}</span>
         <span>{{ title }}</span>
       </span>
-      <span class="font-mono text-[10px] text-faint tabular-nums">{{ count }}</span>
+      <span class="font-mono text-micro text-faint tabular-nums">{{ count }}</span>
     </div>
 
     <slot />
 
-    <div class="flex items-center justify-between border-t border-line bg-paper/70 px-2.5 py-1 text-[10px] text-faint">
+    <div class="flex items-center justify-between border-t border-line bg-paper/70 px-2.5 py-1 text-micro text-faint">
       <span class="flex items-center gap-2">
         <span class="inline-flex items-center gap-1"><kbd :class="KEY_CLASSES">↑↓</kbd> {{ t('team.menus.hintNavigate') }}</span>
         <span class="inline-flex items-center gap-1"><kbd :class="KEY_CLASSES">↵</kbd> {{ action }}</span>

@@ -140,13 +140,13 @@ function tabClasses(path: string): string[] {
           @keydown="onTabKeydown($event, tab.key)"
         >
           <UiIcon :path="tab.iconPath" :size="13" :class="['shrink-0', tab.iconClass]" />
-          <span class="flex min-w-0 flex-1 items-baseline text-[12px]" :class="tab.kind === 'file' ? 'font-mono' : ''">
+          <span class="flex min-w-0 flex-1 items-baseline text-small" :class="tab.kind === 'file' ? 'font-mono' : ''">
             <span class="min-w-0 truncate">{{ tab.stem }}</span>
             <span v-if="tab.ext" class="shrink-0">{{ tab.ext }}</span>
           </span>
-          <span v-if="foreignRoot(tab.key)" class="shrink-0 truncate font-mono text-[10px] text-faint">{{ foreignRoot(tab.key) }}</span>
+          <span v-if="foreignRoot(tab.key)" class="shrink-0 truncate font-mono text-micro text-faint">{{ foreignRoot(tab.key) }}</span>
           <UiIcon v-if="tree.pinnedFiles.has(tab.key)" :path="ICONS.pin" :size="11" class="shrink-0 text-accent" />
-          <span v-if="gitStatusOf(tab.key)" class="shrink-0 font-mono text-[10px] font-bold" :class="STATUS_BADGE[gitStatusOf(tab.key)!].className">
+          <span v-if="gitStatusOf(tab.key)" class="shrink-0 font-mono text-micro font-bold" :class="STATUS_BADGE[gitStatusOf(tab.key)!].className">
             {{ STATUS_BADGE[gitStatusOf(tab.key)!].letter }}
           </span>
         </button>

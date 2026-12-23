@@ -141,35 +141,35 @@ function enterAdvanced(): void {
       <!-- Mini terminal embutido com comando + prompt pré-preenchido -->
       <div
         v-if="miniTerminalOpen"
-        class="flex flex-col overflow-hidden rounded-md border border-line bg-[#111317] text-[#e6edf3] shadow-paper"
+        class="flex flex-col overflow-hidden rounded-md border border-term-line bg-term-bg text-term-ink shadow-paper"
         data-testid="setup-mini-terminal"
       >
-        <div class="flex items-center justify-between border-b border-white/10 bg-white/5 px-3 py-1.5 text-[11px]">
+        <div class="flex items-center justify-between border-b border-term-line bg-term-surface px-3 py-1.5 text-tiny">
           <div class="flex items-center gap-1.5">
-            <span class="size-2 rounded-full bg-[#ff5f56]" />
-            <span class="size-2 rounded-full bg-[#ffbd2e]" />
-            <span class="size-2 rounded-full bg-[#27c93f]" />
-            <span class="ml-2 font-mono text-white/70">{{ trimmedCommand }} — setup</span>
+            <span class="size-2 rounded-full bg-term-danger" />
+            <span class="size-2 rounded-full bg-term-warn" />
+            <span class="size-2 rounded-full bg-term-ok" />
+            <span class="ml-2 font-mono text-term-muted">{{ trimmedCommand }} — setup</span>
           </div>
           <button
             type="button"
-            class="inline-flex cursor-pointer items-center gap-1 rounded-sm px-2 py-0.5 text-[11px] text-white/75 transition-colors hover:bg-white/10 hover:text-white"
+            class="inline-flex cursor-pointer items-center gap-1 rounded-sm px-2 py-0.5 text-tiny text-term-muted transition-colors hover:bg-term-ink/10 hover:text-term-ink"
             @click="flow.copyPrompt()"
           >
-            <Check v-if="flow.copiedPrompt.value" class="size-3 text-[#27c93f]" />
+            <Check v-if="flow.copiedPrompt.value" class="size-3 text-term-ok" />
             <Copy v-else class="size-3" />
             <span>{{ flow.copiedPrompt.value ? 'Copiado' : 'Copiar prompt' }}</span>
           </button>
         </div>
 
-        <div class="flex flex-col gap-2 p-3 font-mono text-[11px] leading-relaxed">
-          <div class="text-[#7ee787]">$ {{ trimmedCommand }}</div>
-          <pre class="max-h-36 overflow-y-auto whitespace-pre-wrap break-words rounded-sm bg-white/5 p-2 text-white/85">{{ quickPrompt }}</pre>
+        <div class="flex flex-col gap-2 p-3 font-mono text-tiny leading-relaxed">
+          <div class="text-term-ok">$ {{ trimmedCommand }}</div>
+          <pre class="max-h-36 overflow-y-auto whitespace-pre-wrap break-words rounded-sm bg-term-surface p-2 text-term-ink/90">{{ quickPrompt }}</pre>
           <div class="flex flex-wrap items-center justify-between gap-2 pt-1">
             <UiButton
               variant="quiet"
               size="sm"
-              class="border-white/15! bg-white/10! text-white! hover:bg-white/20!"
+              class="border-term-line! bg-term-ink/10! text-term-ink! hover:bg-term-ink/20!"
               :disabled="launchingTerminal"
               @press="launchRealTerminal"
             >
@@ -178,13 +178,13 @@ function enterAdvanced(): void {
             </UiButton>
             <button
               type="button"
-              class="cursor-pointer text-[11px] text-white/60 hover:text-white hover:underline"
+              class="cursor-pointer text-tiny text-white/60 hover:text-white hover:underline"
               @click="() => { mode = 'advanced'; step = 2 }"
             >
               Já tenho o JSON →
             </button>
           </div>
-          <p v-if="terminalHint" class="font-sans text-[11px] text-[#7ee787]">{{ terminalHint }}</p>
+          <p v-if="terminalHint" class="font-sans text-tiny text-[#7ee787]">{{ terminalHint }}</p>
         </div>
       </div>
 
@@ -222,7 +222,7 @@ function enterAdvanced(): void {
             v-for="item in stepItems"
             :key="item.num"
             type="button"
-            class="inline-flex cursor-pointer items-center gap-1.5 rounded-full px-2.5 py-1 text-[11px] font-medium transition-colors"
+            class="inline-flex cursor-pointer items-center gap-1.5 rounded-full px-2.5 py-1 text-tiny font-medium transition-colors"
             :class="
               step === item.num
                 ? 'bg-accent text-accent-ink'

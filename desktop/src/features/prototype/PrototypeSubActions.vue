@@ -78,7 +78,7 @@ function requestFrame(preset: (typeof DEVICE_PRESETS)[number]): void {
       </button>
       <button
         type="button"
-        class="h-7 min-w-11 shrink-0 cursor-pointer rounded-full px-1 font-mono text-[11px] text-muted tabular-nums hover:bg-hover hover:text-ink"
+        class="h-7 min-w-11 shrink-0 cursor-pointer rounded-full px-1 font-mono text-tiny text-muted tabular-nums hover:bg-hover hover:text-ink"
         :class="INK_FOCUS_CLASSES"
         :title="t('prototype.fitView')"
         data-testid="prototype-fit-view"

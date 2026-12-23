@@ -54,7 +54,7 @@ function applyCustomMinutes(): void {
         @click="menu.toggle"
       >
         <UiIcon :icon="Coffee" :size="14" />
-        <span v-if="awake.remainingLabel" class="font-mono text-[10px] tabular-nums">{{ awake.remainingLabel }}</span>
+        <span v-if="awake.remainingLabel" class="font-mono text-micro tabular-nums">{{ awake.remainingLabel }}</span>
         <span v-else-if="awake.isAsserting" class="size-1.5 rounded-full bg-warn" aria-hidden="true" />
       </button>
     </UiTooltip>

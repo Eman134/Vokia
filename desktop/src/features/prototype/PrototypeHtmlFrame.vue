@@ -230,14 +230,14 @@ defineExpose({ selectBySelector, hoverBySelector, loadOutline })
     <div
       data-no-pan
       data-testid="prototype-frame-handle"
-      class="flex cursor-grab items-center justify-between gap-2 px-0.5 text-[11.5px] font-medium text-muted active:cursor-grabbing"
+      class="flex cursor-grab items-center justify-between gap-2 px-0.5 text-meta font-medium text-muted active:cursor-grabbing"
       @pointerdown="onHeaderPointerDown"
     >
       <div class="flex min-w-0 items-center gap-2">
         <span class="truncate font-semibold text-ink">{{ frame.title }}</span>
         <span
           v-if="runtimeErrors.length"
-          class="inline-flex items-center gap-1 rounded-sm bg-danger/10 px-1.5 py-0.5 font-mono text-[10.5px] text-danger"
+          class="inline-flex items-center gap-1 rounded-sm bg-danger/10 px-1.5 py-0.5 font-mono text-micro text-danger"
           :title="runtimeErrors.join('\n')"
           data-testid="prototype-frame-errors"
         >
@@ -246,7 +246,7 @@ defineExpose({ selectBySelector, hoverBySelector, loadOutline })
         </span>
         <select
           :value="frame.device ?? 'custom'"
-          class="cursor-pointer rounded-sm border border-line bg-surface px-1.5 py-0.5 font-mono text-[10.5px] text-muted outline-none hover:text-ink"
+          class="cursor-pointer rounded-sm border border-line bg-surface px-1.5 py-0.5 font-mono text-micro text-muted outline-none hover:text-ink"
           :aria-label="frame.title"
           @change="onDeviceChange"
         >
@@ -258,7 +258,7 @@ defineExpose({ selectBySelector, hoverBySelector, loadOutline })
       <div class="flex shrink-0 items-center gap-0.5">
         <button
           type="button"
-          class="inline-flex h-6 cursor-pointer items-center gap-1 rounded-sm px-1.5 text-[11px] transition-colors"
+          class="inline-flex h-6 cursor-pointer items-center gap-1 rounded-sm px-1.5 text-tiny transition-colors"
           :class="[codeOpen ? 'bg-accent-soft text-accent' : 'text-muted hover:bg-hover hover:text-ink', INK_FOCUS_CLASSES]"
           :title="t('prototype.editCode')"
           data-testid="prototype-frame-code"

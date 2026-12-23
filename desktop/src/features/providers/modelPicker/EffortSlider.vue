@@ -159,7 +159,7 @@ function onKeydown(event: KeyboardEvent): void {
         class="pointer-events-none relative h-full rounded-full transition-[width] duration-150 ease-out"
         :style="{
           width: `max(12px, ${percent}%)`,
-          background: 'linear-gradient(90deg, color-mix(in srgb, var(--color-accent) 72%, #f59e0b) 0%, var(--color-accent) 100%)',
+          background: 'linear-gradient(90deg, color-mix(in srgb, var(--color-accent) 72%, var(--color-warn)) 0%, var(--color-accent) 100%)',
         }"
       />
 
@@ -172,7 +172,7 @@ function onKeydown(event: KeyboardEvent): void {
     </div>
 
     <span
-      class="min-w-11 pr-0.5 text-right font-mono text-[10px] font-semibold tracking-tight transition-colors duration-150"
+      class="min-w-11 pr-0.5 text-right font-mono text-micro font-semibold tracking-tight transition-colors duration-150"
       :class="isHighCost ? 'text-accent' : 'text-ink/80'"
     >
       {{ shortLabel }}
@@ -183,7 +183,7 @@ function onKeydown(event: KeyboardEvent): void {
   <div v-else class="flex flex-col gap-2 select-none" :class="compact ? 'w-full' : 'min-w-44'">
     <div
       v-if="hintText"
-      class="text-center text-[11px] font-medium transition-colors"
+      class="text-center text-tiny font-medium transition-colors"
       :class="isHighCost ? 'text-accent' : 'text-muted'"
     >
       {{ hintText }}
@@ -219,7 +219,7 @@ function onKeydown(event: KeyboardEvent): void {
         class="pointer-events-none relative h-full rounded-full transition-[width] duration-150 ease-out"
         :style="{
           width: `max(20px, ${percent}%)`,
-          background: 'linear-gradient(90deg, color-mix(in srgb, var(--color-accent) 72%, #f59e0b) 0%, var(--color-accent) 100%)',
+          background: 'linear-gradient(90deg, color-mix(in srgb, var(--color-accent) 72%, var(--color-warn)) 0%, var(--color-accent) 100%)',
         }"
       />
 
@@ -236,7 +236,7 @@ function onKeydown(event: KeyboardEvent): void {
         :key="level"
         type="button"
         :disabled="disabled"
-        class="cursor-pointer text-[10px] transition-colors disabled:cursor-not-allowed"
+        class="cursor-pointer text-micro transition-colors disabled:cursor-not-allowed"
         :class="idx === currentIndex ? 'font-semibold text-accent' : 'text-faint hover:text-muted'"
         @click="selectIndex(idx)"
       >

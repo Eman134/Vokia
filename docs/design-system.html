@@ -1,0 +1,3199 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Vokia — Design System</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link
+    href="https://fonts.googleapis.com/css2?family=Caveat:wght@400;600&family=Geist+Mono:wght@400;500;600&family=Geist:wght@400;500;600;700&display=swap"
+    rel="stylesheet"
+  />
+  <style>
+    /* =====================================================================
+       1. TOKENS — Espelho fiel de desktop/src/styles/tokens.css
+       ===================================================================== */
+    :root {
+      color-scheme: light dark;
+
+      /* Papel, superfícies e linhas */
+      --color-paper: light-dark(#faf8f4, #1c1b1a);
+      --color-bg: var(--color-paper);
+      --color-surface: light-dark(#fffdf9, #242321);
+      --color-surface-2: light-dark(#f3f0ea, #2d2b28);
+      --color-graph-paper: light-dark(#fcf6e3, #17171c);
+      --color-line: light-dark(#e7e3da, #3a3834);
+      --color-graphite: light-dark(#8c8678, #9c968b);
+      --color-graphite-soft: light-dark(#d9d3c6, #43403b);
+      --color-ink: light-dark(#1c1c21, #f0ede6);
+      --color-muted: light-dark(#6a6a75, #b5b0a6);
+      --color-faint: light-dark(#6b6b75, #8b867d);
+      --color-ink-pen: light-dark(#c94a1d, #f58a5b);
+      --color-accent: var(--color-ink-pen);
+      --color-accent-soft: light-dark(#ece8e0, #33312d);
+      --color-accent-ink: light-dark(#ffffff, #1c1b1a);
+      --color-hover: light-dark(rgb(28 28 33 / 9%), rgb(240 237 230 / 10%));
+
+      /* Semânticas */
+      --color-ok: light-dark(#2f9e5b, #5fd08e);
+      --color-ok-soft: light-dark(#e7f5ec, #1f3327);
+      --color-warn: light-dark(#e07b24, #ffa257);
+      --color-warn-text: light-dark(#a55917, #ffa257);
+      --color-warn-soft: light-dark(#fdf0e4, #38281c);
+      --color-danger: light-dark(#be3c2f, #ff7f70);
+
+      /* Grade, post-it e marca-texto */
+      --color-dot: light-dark(#e3e3e8, #2c2a27);
+      --color-sticky: light-dark(#fff1a8, #e8dc8f);
+      --color-mark-yellow: var(--color-sticky);
+      --color-mark-green: light-dark(#c8ecd0, #a9dcb6);
+      --color-mark-pink: light-dark(#f9cfd6, #eeb0bb);
+      --color-mark-blue: light-dark(#cfe0fa, #a8c4ee);
+      --color-mark-ink: #1c1c21;
+      --color-overlay: light-dark(rgb(24 22 31 / 36%), rgb(24 22 31 / 36%));
+
+      /* Features e cliente */
+      --color-feature-blue: light-dark(#256abe, #2a78d6);
+      --color-feature-green: light-dark(#137954, #1baf7a);
+      --color-feature-orange: light-dark(#eb6834, #eb6834);
+      --color-feature-purple: light-dark(#6250d6, #6250d6);
+      --color-client: light-dark(#c2185b, #c2185b);
+
+      /* Paleta de projetos e chat de agentes (16 cores) */
+      --color-project-rose: light-dark(#e54166, #d9a0ad);
+      --color-project-peach: light-dark(#ab5000, #dcb08a);
+      --color-project-yellow: light-dark(#a57f00, #d8c985);
+      --color-project-green: light-dark(#007b21, #a2c796);
+      --color-project-teal: light-dark(#008d80, #92c3ba);
+      --color-project-blue: light-dark(#0074af, #99b7d8);
+      --color-project-purple: light-dark(#886df9, #b4a7d6);
+      --color-project-pink: light-dark(#b639a5, #d5a3c3);
+      --color-project-indigo: light-dark(#4f46e5, #a5b4fc);
+      --color-project-cyan: light-dark(#0891b2, #67e8f9);
+      --color-project-emerald: light-dark(#059669, #6ee7b7);
+      --color-project-lime: light-dark(#65a30d, #bef264);
+      --color-project-amber: light-dark(#d97706, #fcd34d);
+      --color-project-orange: light-dark(#ea580c, #fdba74);
+      --color-project-slate: light-dark(#475569, #94a3b8);
+      --color-project-crimson: light-dark(#be123c, #fda4af);
+      --color-project-line: light-dark(var(--color-line), #34322e);
+
+      /* Terminal do console */
+      --color-term-bg: #1f1e1c;
+      --color-term-surface: #191816;
+      --color-term-line: #3a3834;
+      --color-term-ink: #f0ede6;
+      --color-term-muted: #a8a298;
+      --color-term-ok: #5fd08e;
+      --color-term-warn: #ffa257;
+      --color-term-danger: #ff7f70;
+      --color-term-accent: #a8a5ff;
+      --color-term-user: #7aa2f7;
+      --color-term-agent: #7dd3c8;
+
+      /* Sombras */
+      --shadow-seg: 0 1px 2px rgb(0 0 0 / 8%);
+      --shadow-paper: 3px 3px 0 var(--color-graphite-soft);
+      --shadow-paper-stack: 3px 3px 0 var(--color-graphite-soft), 6px 6px 0 var(--color-line);
+      --shadow-bar: 0 8px 24px -8px light-dark(rgb(0 0 0 / 22%), rgb(0 0 0 / 45%)),
+        0 1px 3px light-dark(rgb(0 0 0 / 6%), rgb(0 0 0 / 30%));
+
+      /* Traço à mão */
+      --stroke-hand: 1.4px;
+      --stroke-hand-bold: 2px;
+      --hand-jitter: 1.2;
+
+      /* Raios */
+      --radius-sm: 6px;
+      --radius-md: 10px;
+      --radius-full: 9999px;
+      --radius-hand: 7px 11px 8px 12px / 11px 7px 12px 8px;
+
+      /* Layout */
+      --container-bar: 760px;
+      --spacing-bar-clearance: 150px;
+
+      /* Escala tipográfica */
+      --text-title: 44px;
+      --text-title--font-weight: 600;
+      --text-title--letter-spacing: -0.035em;
+      --text-title--line-height: 1.05;
+      --text-page: 22px;
+      --text-page--font-weight: 600;
+      --text-page--letter-spacing: -0.02em;
+      --text-page--line-height: 1.15;
+      --text-card-title: 18px;
+      --text-card-title--font-weight: 600;
+      --text-card-title--line-height: normal;
+      --text-annotation: 17px;
+      --text-annotation--line-height: 1.2;
+      --text-section: 22px;
+      --text-section--font-weight: 600;
+      --text-section--letter-spacing: -0.02em;
+      --text-section--line-height: normal;
+      --text-lead: 15px;
+      --text-lead--font-weight: 600;
+      --text-lead--line-height: normal;
+      --text-body: 14px;
+      --text-body--font-weight: 400;
+      --text-body--line-height: 1.55;
+      --text-control: 13.5px;
+      --text-control--line-height: normal;
+      --text-label: 13px;
+      --text-label--line-height: normal;
+      --text-caption: 12.5px;
+      --text-caption--line-height: normal;
+      --text-small: 12px;
+      --text-small--line-height: normal;
+      --text-meta: 11.5px;
+      --text-meta--line-height: normal;
+      --text-tiny: 11px;
+      --text-tiny--line-height: normal;
+      --text-micro: 10px;
+      --text-micro--line-height: normal;
+      --leading-note: 1.45;
+
+      /* Fontes */
+      --font-sans: 'Geist', system-ui, -apple-system, sans-serif;
+      --font-mono: 'Geist Mono', ui-monospace, SFMono-Regular, Menlo, monospace;
+      --font-hand: 'Caveat', cursive;
+
+      /* Animações */
+      --animate-dot-1: dot-pulse 1.2s ease-in-out infinite;
+      --animate-dot-2: dot-pulse 1.2s ease-in-out 0.2s infinite;
+      --animate-dot-3: dot-pulse 1.2s ease-in-out 0.4s infinite;
+      --animate-permission-sway: permission-sway 8s ease-in-out infinite;
+    }
+
+    :root[data-theme='light'] { color-scheme: light; }
+    :root[data-theme='dark'] { color-scheme: dark; }
+
+    @keyframes permission-sway {
+      0%, 90%, 100% { transform: rotate(0deg); }
+      93% { transform: rotate(-4deg); }
+      96% { transform: rotate(4deg); }
+    }
+
+    @keyframes dot-pulse {
+      0%, 60%, 100% { opacity: 0.3; transform: translateY(0); }
+      30% { opacity: 1; transform: translateY(-2px); }
+    }
+
+    @keyframes hand-draw {
+      from { stroke-dashoffset: 4000; }
+      to { stroke-dashoffset: 0; }
+    }
+
+    @keyframes skel-pulse {
+      0%, 100% { opacity: 1; }
+      50% { opacity: 0.45; }
+    }
+
+    @keyframes drop-breathe {
+      0%, 100% { transform: scale(1, 1); }
+      50% { transform: scale(1.025, 0.975); }
+    }
+
+    @keyframes drop-celebrate-jump {
+      0%, 100% { transform: translateY(0) scale(1, 1); }
+      45% { transform: translateY(-4.5px) scale(0.96, 1.05); }
+      80% { transform: translateY(0.5px) scale(1.04, 0.95); }
+    }
+
+    @keyframes drop-think-sway {
+      0%, 100% { transform: rotate(-2.5deg) translateY(0); }
+      50% { transform: rotate(2.5deg) translateY(-1.2px); }
+    }
+
+    @media (prefers-reduced-motion: reduce) {
+      :root {
+        --animate-dot-1: none;
+        --animate-dot-2: none;
+        --animate-dot-3: none;
+        --animate-permission-sway: none;
+      }
+      *, *::before, *::after {
+        animation-duration: 0.01ms !important;
+        animation-iteration-count: 1 !important;
+        transition-duration: 0.01ms !important;
+        scroll-behavior: auto !important;
+      }
+    }
+
+    /* =====================================================================
+       2. RESET & BASE — Espelho de desktop/src/styles/main.css
+       ===================================================================== */
+    *, *::before, *::after { box-sizing: border-box; }
+
+    html { scroll-behavior: smooth; }
+
+    body {
+      margin: 0;
+      background-color: var(--color-bg);
+      color: var(--color-ink);
+      font-family: var(--font-sans);
+      font-size: var(--text-body);
+      line-height: var(--text-body--line-height);
+      -webkit-font-smoothing: antialiased;
+      text-rendering: optimizeLegibility;
+    }
+
+    * {
+      scrollbar-width: thin;
+      scrollbar-color: var(--color-line) transparent;
+    }
+    *::-webkit-scrollbar { width: 6px; height: 6px; }
+    *::-webkit-scrollbar-track { background: transparent; }
+    *::-webkit-scrollbar-thumb { background-color: var(--color-line); border-radius: 9999px; }
+    *::-webkit-scrollbar-thumb:hover { background-color: var(--color-faint); }
+
+    button:not(:disabled), [role="button"]:not([aria-disabled="true"]) { cursor: pointer; }
+    button:disabled { cursor: not-allowed; }
+
+    :focus { outline: none; }
+    :focus-visible {
+      outline: 2px solid var(--color-ink);
+      outline-offset: 2px;
+    }
+
+    code, kbd, pre { font-family: var(--font-mono); }
+
+    .inline-code {
+      font-family: var(--font-mono);
+      font-size: var(--text-meta);
+      padding: 1px 5px;
+      border-radius: var(--radius-sm);
+      background: var(--color-surface-2);
+      border: 1px solid var(--color-line);
+      color: var(--color-ink);
+    }
+
+    /* =====================================================================
+       3. SHELL DO DESIGN SYSTEM (espelha AppSidebar + AppTopBar)
+       ===================================================================== */
+    .ds-shell {
+      display: grid;
+      grid-template-columns: 248px minmax(0, 1fr);
+      min-height: 100vh;
+    }
+
+    .ds-sidebar {
+      position: sticky;
+      top: 0;
+      height: 100vh;
+      overflow-y: auto;
+      background: var(--color-paper);
+      border-right: 1px solid var(--color-line);
+      padding: 16px 12px 24px;
+      display: flex;
+      flex-direction: column;
+      gap: 16px;
+    }
+
+    .ds-brand {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      padding: 4px 8px;
+    }
+
+    .ds-brand-mark {
+      display: inline-flex;
+      align-items: center;
+      gap: 8px;
+      font-size: var(--text-small);
+      font-weight: 600;
+      letter-spacing: -0.02em;
+      color: var(--color-ink);
+    }
+
+    .ds-version {
+      font-family: var(--font-mono);
+      font-size: var(--text-tiny);
+      color: var(--color-muted);
+      background: var(--color-surface-2);
+      padding: 2px 6px;
+      border-radius: var(--radius-sm);
+    }
+
+    .ds-nav-group-label {
+      padding: 4px 8px;
+      font-size: var(--text-tiny);
+      font-weight: 600;
+      text-transform: uppercase;
+      letter-spacing: 0.06em;
+      color: var(--color-faint);
+    }
+
+    .ds-nav {
+      display: flex;
+      flex-direction: column;
+      gap: 2px;
+    }
+
+    .ds-nav-link {
+      position: relative;
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      min-height: 30px;
+      padding: 4px 8px 6px;
+      border-radius: var(--radius-md);
+      text-decoration: none;
+      font-size: var(--text-caption);
+      color: var(--color-muted);
+      transition: background-color 150ms ease, color 150ms ease;
+    }
+
+    .ds-nav-link:hover {
+      background: var(--color-hover);
+      color: var(--color-ink);
+    }
+
+    .ds-nav-link.is-active {
+      color: var(--color-ink-pen);
+      font-weight: 500;
+    }
+
+    .ds-nav-num {
+      font-family: var(--font-mono);
+      font-size: var(--text-tiny);
+      color: var(--color-faint);
+      width: 18px;
+      flex: none;
+    }
+
+    .ds-nav-link.is-active .ds-nav-num {
+      color: var(--color-ink-pen);
+    }
+
+    .ds-nav-mark {
+      position: absolute;
+      bottom: 1px;
+      left: 8px;
+      width: calc(100% - 16px);
+      height: 6px;
+      color: var(--color-ink-pen);
+      pointer-events: none;
+      opacity: 0;
+      transform-origin: left;
+      transform: scaleX(0);
+      transition: transform 180ms ease-out, opacity 150ms ease;
+    }
+
+    .ds-nav-link:hover .ds-nav-mark {
+      opacity: 0.7;
+      transform: scaleX(0.3);
+    }
+
+    .ds-nav-link.is-active .ds-nav-mark {
+      opacity: 1;
+      transform: scaleX(1);
+    }
+
+    .ds-sidebar-footer {
+      margin-top: auto;
+      padding: 12px 8px 0;
+      border-top: 1px solid var(--color-line);
+      font-size: var(--text-tiny);
+      color: var(--color-muted);
+      display: flex;
+      flex-direction: column;
+      gap: 4px;
+    }
+
+    .ds-main-wrap {
+      min-width: 0;
+      display: flex;
+      flex-direction: column;
+    }
+
+    .ds-topbar {
+      position: sticky;
+      top: 0;
+      z-index: 30;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+      padding: 10px 28px;
+      background: color-mix(in srgb, var(--color-paper) 88%, transparent);
+      backdrop-filter: blur(8px);
+      border-bottom: 1px solid var(--color-line);
+    }
+
+    .ds-topbar-left {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      min-width: 0;
+    }
+
+    .ds-breadcrumb {
+      font-size: var(--text-caption);
+      color: var(--color-muted);
+      display: flex;
+      align-items: center;
+      gap: 6px;
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+    }
+
+    .ds-breadcrumb strong {
+      color: var(--color-ink);
+      font-weight: 600;
+    }
+
+    .ds-content {
+      width: 100%;
+      max-width: 1040px;
+      margin: 0 auto;
+      padding: 28px 32px 120px;
+      display: flex;
+      flex-direction: column;
+      gap: 64px;
+    }
+
+    /* =====================================================================
+       4. SEÇÕES & ESTRUTURA
+       ===================================================================== */
+    .ds-section {
+      scroll-margin-top: 72px;
+      display: flex;
+      flex-direction: column;
+      gap: 20px;
+    }
+
+    .ds-section-head {
+      display: flex;
+      flex-direction: column;
+      gap: 6px;
+    }
+
+    .ds-section-kicker {
+      font-family: var(--font-mono);
+      font-size: var(--text-tiny);
+      color: var(--color-ink-pen);
+      letter-spacing: 0.04em;
+      text-transform: uppercase;
+    }
+
+    .ds-section-title-wrap {
+      width: fit-content;
+      max-width: 100%;
+    }
+
+    .ds-section-title {
+      margin: 0;
+      font-size: var(--text-section);
+      font-weight: var(--text-section--font-weight);
+      letter-spacing: var(--text-section--letter-spacing);
+      line-height: 1.2;
+      color: var(--color-ink);
+    }
+
+    .ds-section-desc {
+      margin: 4px 0 0;
+      max-width: 68ch;
+      font-size: var(--text-body);
+      color: var(--color-muted);
+    }
+
+    .ds-subhead {
+      margin: 12px 0 0;
+      font-size: var(--text-lead);
+      font-weight: 600;
+      color: var(--color-ink);
+      display: flex;
+      align-items: center;
+      gap: 8px;
+    }
+
+    .ds-subhead-note {
+      font-size: var(--text-meta);
+      font-weight: 400;
+      color: var(--color-muted);
+      font-family: var(--font-mono);
+    }
+
+    .ds-panel {
+      background: var(--color-surface);
+      border: 1px solid var(--color-line);
+      border-radius: var(--radius-md);
+      padding: 20px;
+    }
+
+    .ds-grid-2 { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 16px; }
+    .ds-grid-3 { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 16px; }
+    .ds-grid-4 { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 12px; }
+    .ds-flex-wrap { display: flex; flex-wrap: wrap; align-items: center; gap: 12px; }
+    .ds-stack { display: flex; flex-direction: column; gap: 12px; }
+
+    /* Hero com DOT_GRID_CLASSES */
+    .ds-hero {
+      position: relative;
+      overflow: hidden;
+      border-radius: var(--radius-md);
+      border: 1px solid var(--color-line);
+      background: var(--color-surface);
+      padding: 36px 32px;
+      box-shadow: var(--shadow-paper);
+    }
+
+    .dot-grid {
+      pointer-events: none;
+      position: absolute;
+      inset: 0;
+      background-image: radial-gradient(var(--color-dot) 1.2px, transparent 1.2px);
+      background-size: 18px 18px;
+      -webkit-mask-image: radial-gradient(ellipse at center, black 55%, transparent 100%);
+      mask-image: radial-gradient(ellipse at center, black 55%, transparent 100%);
+    }
+
+    .ds-hero-inner {
+      position: relative;
+      display: flex;
+      flex-direction: column;
+      gap: 14px;
+    }
+
+    .ds-hero-title {
+      margin: 0;
+      font-size: var(--text-title);
+      font-weight: var(--text-title--font-weight);
+      letter-spacing: var(--text-title--letter-spacing);
+      line-height: var(--text-title--line-height);
+      color: var(--color-ink);
+    }
+
+    .ds-hero-sub {
+      margin: 0;
+      max-width: 60ch;
+      font-size: var(--text-body);
+      color: var(--color-muted);
+    }
+
+    /* =====================================================================
+       5. COMPONENTES DE UI DO VOKIA (fidelidade a desktop/src/ui/)
+       ===================================================================== */
+
+    /* --- UiButton --- */
+    .ui-btn {
+      position: relative;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      gap: 6px;
+      border: 0;
+      border-radius: var(--radius-md);
+      font-family: var(--font-sans);
+      font-weight: 500;
+      white-space: nowrap;
+      transition: transform 150ms ease-out, background-color 150ms ease-out, color 150ms ease-out,
+        border-color 150ms ease-out, box-shadow 150ms ease-out;
+    }
+    .ui-btn:disabled { opacity: 0.4; }
+    .ui-btn--sm { height: 28px; padding: 0 10px; font-size: var(--text-label); }
+    .ui-btn--lg { height: 36px; padding: 0 14px; font-size: var(--text-control); }
+
+    .ui-btn--primary {
+      background: var(--color-ink);
+      color: var(--color-bg);
+      box-shadow: var(--shadow-paper);
+    }
+    .ui-btn--primary:not(:disabled):hover {
+      transform: translate(-1px, -1px);
+      background: color-mix(in srgb, var(--color-ink) 85%, transparent);
+    }
+    .ui-btn--primary:not(:disabled):active {
+      transform: translate(1px, 1px);
+      box-shadow: none;
+    }
+
+    .ui-btn--approve {
+      background: var(--color-ink-pen);
+      color: var(--color-accent-ink);
+      box-shadow: var(--shadow-paper);
+    }
+    .ui-btn--approve:not(:disabled):hover {
+      transform: translate(-1px, -1px);
+      background: color-mix(in srgb, var(--color-ink-pen) 90%, transparent);
+    }
+    .ui-btn--approve:not(:disabled):active {
+      transform: translate(1px, 1px);
+      box-shadow: none;
+    }
+
+    .ui-btn--quiet {
+      background: transparent;
+      color: var(--color-muted);
+    }
+    .ui-btn--quiet:not(:disabled):hover {
+      color: var(--color-ink);
+    }
+    .ui-btn--quiet .ui-btn-underline {
+      position: absolute;
+      bottom: 2px;
+      left: 8px;
+      width: calc(100% - 16px);
+      height: 6px;
+      opacity: 0;
+      pointer-events: none;
+      transition: opacity 150ms ease;
+    }
+    .ui-btn--quiet:not(:disabled):hover .ui-btn-underline {
+      opacity: 1;
+    }
+
+    .ui-btn--danger {
+      border: 1px solid color-mix(in srgb, var(--color-danger) 35%, transparent);
+      background: color-mix(in srgb, var(--color-danger) 10%, transparent);
+      color: var(--color-danger);
+      box-shadow: var(--shadow-seg);
+    }
+    .ui-btn--danger:not(:disabled):hover {
+      border-color: color-mix(in srgb, var(--color-danger) 60%, transparent);
+      background: color-mix(in srgb, var(--color-danger) 15%, transparent);
+    }
+    .ui-btn--danger:not(:disabled):active {
+      transform: translateY(1px);
+      box-shadow: none;
+    }
+
+    /* Icon & Toolbar buttons (handDrawn.ts) */
+    .ui-icon-btn {
+      display: inline-flex;
+      width: 32px;
+      height: 32px;
+      align-items: center;
+      justify-content: center;
+      border-radius: var(--radius-md);
+      border: 1px solid transparent;
+      background: transparent;
+      color: var(--color-muted);
+      transition: color 150ms ease-out, background-color 150ms ease-out, border-color 150ms ease-out, transform 150ms ease-out;
+    }
+    .ui-icon-btn:not(:disabled):hover {
+      border-color: var(--color-line);
+      background: color-mix(in srgb, var(--color-surface-2) 80%, transparent);
+      color: var(--color-ink);
+    }
+    .ui-icon-btn:not(:disabled):active { transform: translateY(1px); }
+    .ui-icon-btn:disabled { opacity: 0.4; }
+
+    .ui-icon-btn--danger:not(:disabled):hover {
+      border-color: color-mix(in srgb, var(--color-danger) 35%, transparent);
+      background: color-mix(in srgb, var(--color-danger) 10%, transparent);
+      color: var(--color-danger);
+    }
+
+    .ui-toolbar-btn {
+      display: inline-flex;
+      height: 32px;
+      align-items: center;
+      gap: 6px;
+      padding: 0 10px;
+      border-radius: var(--radius-md);
+      border: 1px solid var(--color-line);
+      background: var(--color-surface);
+      font-family: var(--font-sans);
+      font-size: var(--text-caption);
+      font-weight: 500;
+      color: var(--color-ink);
+      box-shadow: var(--shadow-seg);
+      transition: color 150ms ease-out, background-color 150ms ease-out, border-color 150ms ease-out, transform 150ms ease-out, box-shadow 150ms ease-out;
+    }
+    .ui-toolbar-btn:not(:disabled):hover {
+      border-color: color-mix(in srgb, var(--color-ink) 40%, transparent);
+      background: color-mix(in srgb, var(--color-surface-2) 60%, transparent);
+    }
+    .ui-toolbar-btn:not(:disabled):active {
+      transform: translateY(1px);
+      box-shadow: none;
+    }
+
+    /* --- UiSegmented --- */
+    .ui-segmented {
+      display: inline-flex;
+      gap: 2px;
+      padding: 3px;
+      border-radius: var(--radius-md);
+      background: var(--color-surface-2);
+    }
+    .ui-segmented-opt {
+      position: relative;
+      border: 0;
+      background: transparent;
+      border-radius: var(--radius-sm);
+      padding: 4px 12px;
+      font-family: var(--font-sans);
+      font-size: var(--text-caption);
+      color: var(--color-muted);
+      white-space: nowrap;
+      transition: color 150ms ease, background-color 150ms ease;
+    }
+    .ui-segmented-opt:hover { color: var(--color-ink); }
+    .ui-segmented-opt[aria-checked="true"] {
+      background: var(--color-surface);
+      color: var(--color-ink);
+      font-weight: 500;
+    }
+    .ui-segmented-mark {
+      position: absolute;
+      bottom: 2px;
+      left: 12px;
+      width: calc(100% - 24px);
+      height: 6px;
+      color: var(--color-ink-pen);
+      pointer-events: none;
+      transform-origin: left;
+      transform: scaleX(0);
+      transition: transform 180ms ease-out;
+    }
+    .ui-segmented-opt:hover .ui-segmented-mark { transform: scaleX(0.3); }
+    .ui-segmented-opt[aria-checked="true"] .ui-segmented-mark { transform: scaleX(1); }
+
+    /* --- UiChip --- */
+    .ui-chip {
+      position: relative;
+      display: inline-flex;
+      min-height: 28px;
+      align-items: center;
+      padding: 4px 12px;
+      border-radius: var(--radius-full);
+      border: 0;
+      background: var(--color-surface-2);
+      font-family: var(--font-sans);
+      font-size: var(--text-label);
+      font-weight: 500;
+      color: var(--color-muted);
+      transition: color 150ms ease, border-color 150ms ease;
+    }
+    .ui-chip:hover { color: var(--color-ink); }
+    .ui-chip[aria-pressed="true"] { color: var(--color-ink); }
+    .ui-chip-mark {
+      position: absolute;
+      bottom: 2px;
+      left: 14px;
+      width: calc(100% - 28px);
+      height: 6px;
+      color: var(--color-ink-pen);
+      pointer-events: none;
+      transform-origin: left;
+      transform: scaleX(0);
+      transition: transform 180ms ease-out;
+    }
+    .ui-chip:hover .ui-chip-mark { transform: scaleX(0.3); }
+    .ui-chip[aria-pressed="true"] .ui-chip-mark { transform: scaleX(1); }
+    .ui-chip--add {
+      background: transparent;
+      border: 1px dashed var(--color-line);
+      color: var(--color-muted);
+    }
+    .ui-chip--add:hover {
+      border-color: var(--color-faint);
+      color: var(--color-ink);
+    }
+
+    /* --- UiSwitch --- */
+    .ui-switch {
+      display: inline-flex;
+      align-items: center;
+      width: 36px;
+      height: 20px;
+      padding: 2px;
+      border: 0;
+      border-radius: var(--radius-full);
+      background: var(--color-line);
+      transition: background-color 150ms ease;
+    }
+    .ui-switch:hover:not(:disabled) { background: var(--color-faint); }
+    .ui-switch[aria-checked="true"] { background: var(--color-accent); }
+    .ui-switch[aria-checked="true"]:hover:not(:disabled) {
+      background: color-mix(in srgb, var(--color-accent) 85%, transparent);
+    }
+    .ui-switch:disabled { opacity: 0.4; }
+    .ui-switch-knob {
+      display: block;
+      width: 16px;
+      height: 16px;
+      border-radius: var(--radius-full);
+      background: var(--color-ink);
+      box-shadow: var(--shadow-seg);
+      transition: transform 150ms ease, background-color 150ms ease;
+    }
+    .ui-switch[aria-checked="true"] .ui-switch-knob {
+      transform: translateX(16px);
+      background: var(--color-accent-ink);
+    }
+
+    /* --- UiCheckbox --- */
+    .ui-checkbox {
+      display: inline-flex;
+      align-items: flex-start;
+      gap: 10px;
+      cursor: pointer;
+      font-size: var(--text-control);
+      color: var(--color-ink);
+      user-select: none;
+    }
+    .ui-checkbox-wrap {
+      position: relative;
+      margin-top: 2px;
+      width: 17px;
+      height: 17px;
+      flex: none;
+    }
+    .ui-checkbox-input {
+      position: absolute;
+      inset: 0;
+      opacity: 0;
+      margin: 0;
+      cursor: pointer;
+    }
+    .ui-checkbox-box {
+      display: flex;
+      width: 100%;
+      height: 100%;
+      align-items: center;
+      justify-content: center;
+      border-radius: var(--radius-sm);
+      border: 1px solid var(--color-graphite);
+      background: var(--color-surface);
+      color: var(--color-ink-pen);
+    }
+    .ui-checkbox-input:focus-visible + .ui-checkbox-box {
+      outline: 2px solid var(--color-ink);
+      outline-offset: 2px;
+    }
+    .ui-checkbox.is-checked .ui-checkbox-box { border-color: var(--color-ink-pen); }
+    .ui-checkbox-label { position: relative; }
+    .ui-checkbox.is-checked .ui-checkbox-label { color: var(--color-muted); }
+    .ui-checkbox-strike {
+      position: absolute;
+      left: 0;
+      right: 0;
+      top: 50%;
+      height: 8px;
+      transform: translateY(-50%);
+      pointer-events: none;
+      color: var(--color-muted);
+    }
+
+    /* --- UiField & UiSelect --- */
+    .ui-field { display: flex; flex-direction: column; gap: 6px; }
+    .ui-field-head {
+      display: flex;
+      align-items: baseline;
+      justify-content: space-between;
+      gap: 12px;
+      font-size: var(--text-label);
+      font-weight: 500;
+      color: var(--color-muted);
+    }
+    .ui-field-hint {
+      font-family: var(--font-mono);
+      font-size: var(--text-tiny);
+      font-weight: 400;
+      color: var(--color-faint);
+    }
+    .ui-input, .ui-select {
+      height: 36px;
+      width: 100%;
+      border-radius: var(--radius-md);
+      border: 1px solid var(--color-line);
+      background: var(--color-surface);
+      padding: 0 12px;
+      font-family: var(--font-sans);
+      font-size: var(--text-control);
+      color: var(--color-ink);
+    }
+    .ui-input::placeholder { color: var(--color-faint); }
+    .ui-input--mono { font-family: var(--font-mono); font-size: var(--text-meta); }
+    .ui-input--error { border-color: var(--color-danger); }
+    .ui-field-error { font-size: var(--text-small); color: var(--color-danger); }
+    .ui-field-desc { font-size: var(--text-meta); color: var(--color-muted); }
+
+    .ui-select-wrap { position: relative; display: inline-flex; width: 100%; }
+    .ui-select { appearance: none; padding-right: 36px; cursor: pointer; }
+    .ui-select:hover:not(:disabled) { border-color: var(--color-faint); }
+    .ui-select-chevron {
+      position: absolute;
+      right: 12px;
+      top: 50%;
+      transform: translateY(-50%);
+      pointer-events: none;
+      color: var(--color-muted);
+    }
+
+    /* --- UiBadge --- */
+    .ui-badge {
+      position: relative;
+      display: inline-flex;
+      height: 24px;
+      align-items: center;
+      font-size: var(--text-caption);
+      font-weight: 500;
+      border-radius: var(--radius-sm);
+      padding: 0 8px;
+      white-space: nowrap;
+    }
+    .ui-badge--trabalhando { background: var(--color-mark-green); color: var(--color-mark-ink); }
+    .ui-badge--precisa { background: var(--color-mark-yellow); color: var(--color-mark-ink); border-radius: 50%; padding: 0 12px; }
+    .ui-badge--livre { color: var(--color-faint); }
+    .ui-badge--erro { background: var(--color-mark-pink); color: var(--color-mark-ink); }
+    .ui-badge--backlog { color: var(--color-muted); }
+    .ui-badge--lote { background: var(--color-accent-soft); color: var(--color-accent); }
+
+    .ui-badge-circle {
+      position: absolute;
+      inset: -2px -4px;
+      width: calc(100% + 8px);
+      height: calc(100% + 4px);
+      color: var(--color-ink);
+      pointer-events: none;
+    }
+    .ui-badge-line {
+      position: absolute;
+      left: 4px;
+      right: 4px;
+      bottom: 2px;
+      height: 6px;
+      color: var(--color-graphite);
+      pointer-events: none;
+    }
+
+    /* --- UiMarker --- */
+    .ui-marker {
+      box-decoration-break: clone;
+      padding: 1px 5px;
+      color: var(--color-mark-ink);
+      border-radius: var(--radius-hand);
+    }
+    .ui-marker--yellow { background: var(--color-mark-yellow); }
+    .ui-marker--green { background: var(--color-mark-green); }
+    .ui-marker--pink { background: var(--color-mark-pink); }
+    .ui-marker--blue { background: var(--color-mark-blue); }
+
+    /* --- UiTip & UiAnnotation --- */
+    .ui-tip {
+      margin: 0;
+      border-left: 2px solid var(--color-graphite);
+      padding: 4px 0 4px 12px;
+      font-family: var(--font-hand);
+      font-size: var(--text-annotation);
+      line-height: var(--text-annotation--line-height);
+      color: var(--color-muted);
+    }
+
+    .ui-annotation {
+      display: inline-flex;
+      align-items: center;
+      gap: 4px;
+      color: var(--color-muted);
+      font-family: var(--font-hand);
+      font-size: var(--text-annotation);
+      line-height: var(--text-annotation--line-height);
+    }
+    .ui-annotation--vertical { flex-direction: column; }
+
+    /* --- UiProgress --- */
+    .ui-progress {
+      height: 6px;
+      width: 100%;
+      overflow: hidden;
+      border-radius: var(--radius-full);
+      background: var(--color-surface-2);
+    }
+    .ui-progress-fill {
+      display: block;
+      height: 100%;
+      border-radius: var(--radius-full);
+    }
+    .ui-progress--pencil {
+      height: 10px;
+      border-radius: var(--radius-sm);
+      border: 1px solid var(--color-graphite);
+      background: var(--color-surface);
+    }
+    .ui-progress--pencil .ui-progress-fill {
+      border-radius: 0;
+      border-right: 1px solid currentColor;
+      background-image: repeating-linear-gradient(135deg, currentColor 0 1.5px, transparent 1.5px 5px);
+    }
+
+    /* --- UiStat --- */
+    .ui-stat {
+      display: flex;
+      flex-direction: column;
+      gap: 8px;
+      border-top: 1px solid var(--color-line);
+      padding-top: 12px;
+    }
+    .ui-stat-label { margin: 0; font-size: var(--text-caption); color: var(--color-muted); }
+    .ui-stat-val {
+      margin: 0;
+      font-size: var(--text-section);
+      font-weight: 600;
+      font-variant-numeric: tabular-nums;
+      color: var(--color-ink);
+    }
+    .ui-stat-row { display: flex; align-items: center; justify-content: space-between; gap: 12px; }
+    .ui-stat-note { margin: 0; font-size: var(--text-small); color: var(--color-muted); }
+    .ui-stat-ring { position: relative; width: 44px; height: 44px; display: grid; place-items: center; flex: none; }
+    .ui-stat-ring svg { position: absolute; inset: 0; width: 44px; height: 44px; }
+    .ui-stat-ring span { font-size: var(--text-tiny); font-weight: 500; font-variant-numeric: tabular-nums; }
+
+    /* --- UiNotice --- */
+    .ui-notice {
+      display: flex;
+      align-items: center;
+      gap: 12px;
+      border-left: 2px solid var(--color-graphite);
+      padding: 6px 8px 6px 12px;
+      font-size: var(--text-caption);
+      color: var(--color-ink);
+      background: var(--color-surface);
+    }
+    .ui-notice p { margin: 0; flex: 1; }
+
+    /* --- UiSkeleton --- */
+    .ui-skel-bone {
+      border-radius: var(--radius-sm);
+      background: var(--color-surface-2);
+      animation: skel-pulse 1.6s ease-in-out infinite;
+    }
+
+    /* --- UiTable --- */
+    .ui-table-wrap { width: 100%; overflow-x: auto; }
+    .ui-table { width: 100%; border-collapse: collapse; font-size: var(--text-caption); color: var(--color-ink); }
+    .ui-table th {
+      text-align: left;
+      padding: 8px 12px;
+      font-size: var(--text-meta);
+      font-weight: 400;
+      color: var(--color-muted);
+      border-bottom: 1px solid var(--color-line);
+    }
+    .ui-table td {
+      padding: 8px 12px;
+      border-bottom: 1px solid var(--color-line);
+      font-variant-numeric: tabular-nums;
+    }
+    .ui-table .is-right { text-align: right; }
+
+    /* --- UiModal --- */
+    .ui-modal-backdrop {
+      position: fixed;
+      inset: 0;
+      z-index: 60;
+      display: none;
+      align-items: center;
+      justify-content: center;
+      background: var(--color-overlay);
+      padding: 16px;
+    }
+    .ui-modal-backdrop.is-open { display: flex; }
+    .ui-modal {
+      width: 100%;
+      max-width: 512px;
+      max-height: 90vh;
+      display: flex;
+      flex-direction: column;
+      overflow: hidden;
+      border-radius: var(--radius-md);
+      border: 1px solid var(--color-line);
+      background: var(--color-surface);
+      box-shadow: var(--shadow-paper);
+    }
+    .ui-modal-head {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+      padding: 12px 16px;
+      border-bottom: 1px solid var(--color-line);
+    }
+    .ui-modal-head h3 { margin: 0; font-size: var(--text-control); font-weight: 700; color: var(--color-ink); }
+    .ui-modal-body { padding: 16px; overflow-y: auto; }
+
+    /* --- Sticky / Post-it (STICKY_INK_VARS) --- */
+    .sticky-note {
+      --color-ink: var(--color-mark-ink);
+      --color-muted: color-mix(in srgb, var(--color-mark-ink) 70%, transparent);
+      --color-ok: var(--color-mark-ink);
+      --color-bg: var(--color-mark-yellow);
+      --color-surface: var(--color-mark-yellow);
+      background: var(--color-mark-yellow);
+      color: var(--color-ink);
+      border-radius: var(--radius-hand);
+      box-shadow: var(--shadow-paper);
+      padding: 12px 14px;
+    }
+
+    /* --- UiCommandBlock & UiDiffBlock --- */
+    .ui-command-block {
+      margin: 0;
+      overflow-x: auto;
+      border-radius: var(--radius-md);
+      border: 1px solid var(--color-line);
+      background: var(--color-surface-2);
+      padding: 10px 12px;
+      font-family: var(--font-mono);
+      font-size: var(--text-small);
+      color: var(--color-ink);
+    }
+
+    .ui-diff-block {
+      overflow: hidden;
+      border-radius: var(--radius-md);
+      border: 1px solid var(--color-line);
+      background: var(--color-surface);
+      font-family: var(--font-mono);
+      font-size: var(--text-small);
+    }
+    .ui-diff-head {
+      margin: 0;
+      padding: 8px 12px;
+      border-bottom: 1px solid var(--color-line);
+      font-size: var(--text-caption);
+      color: var(--color-muted);
+    }
+    .ui-diff-body { padding: 8px 0; overflow-x: auto; }
+    .ui-diff-line { white-space: pre; padding: 1px 12px; }
+    .ui-diff-line--add { background: var(--color-ok-soft); color: var(--color-ink); }
+    .ui-diff-line--del { background: color-mix(in srgb, var(--color-danger) 10%, transparent); color: var(--color-ink); }
+    .ui-diff-line--ctx { color: var(--color-muted); }
+
+    /* --- UiProposalCard & UiMemoryCard --- */
+    .ui-proposal-card {
+      display: flex;
+      flex-direction: column;
+      gap: 12px;
+      border-radius: var(--radius-md);
+      border: 1px solid var(--color-line);
+      background: var(--color-surface);
+      padding: 16px;
+    }
+
+    .ui-memory-card {
+      display: flex;
+      flex-direction: column;
+      gap: 6px;
+      border-radius: var(--radius-md);
+      border: 1px solid var(--color-line);
+      background: var(--color-surface);
+      padding: 8px 12px;
+    }
+
+    /* --- Hand outline / SketchBox --- */
+    .hand-outline {
+      border: 1.5px solid var(--color-ink);
+      border-radius: var(--radius-hand);
+    }
+    .hand-selected {
+      border: 1.5px solid var(--color-ink);
+      border-radius: var(--radius-hand);
+      background: var(--color-surface-2);
+    }
+    .sketch-box {
+      position: relative;
+      padding: 14px 16px;
+    }
+    .sketch-box > svg {
+      position: absolute;
+      inset: 0;
+      width: 100%;
+      height: 100%;
+      overflow: visible;
+      pointer-events: none;
+    }
+    .sketch-box-inner { position: relative; }
+
+    /* --- Color Swatch Card --- */
+    .swatch-grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fill, minmax(195px, 1fr));
+      gap: 10px;
+    }
+    .swatch-card {
+      display: flex;
+      flex-direction: column;
+      text-align: left;
+      padding: 0;
+      overflow: hidden;
+      border-radius: var(--radius-md);
+      border: 1px solid var(--color-line);
+      background: var(--color-surface);
+      transition: transform 150ms ease, border-color 150ms ease;
+    }
+    .swatch-card:hover {
+      transform: translateY(-1px);
+      border-color: var(--color-graphite);
+    }
+    .swatch-color {
+      height: 52px;
+      width: 100%;
+      border-bottom: 1px solid var(--color-line);
+      position: relative;
+    }
+    .swatch-meta {
+      padding: 8px 10px;
+      display: flex;
+      flex-direction: column;
+      gap: 2px;
+    }
+    .swatch-name {
+      font-family: var(--font-mono);
+      font-size: var(--text-meta);
+      font-weight: 600;
+      color: var(--color-ink);
+    }
+    .swatch-vals {
+      font-family: var(--font-mono);
+      font-size: var(--text-tiny);
+      color: var(--color-muted);
+    }
+    .swatch-role {
+      font-size: var(--text-tiny);
+      color: var(--color-faint);
+      margin-top: 2px;
+    }
+
+    /* --- Terminal Console Preview --- */
+    .term-box {
+      background: var(--color-term-bg);
+      color: var(--color-term-ink);
+      border: 1px solid var(--color-term-line);
+      border-radius: var(--radius-md);
+      overflow: hidden;
+      font-family: var(--font-mono);
+      font-size: var(--text-small);
+    }
+    .term-head {
+      background: var(--color-term-surface);
+      border-bottom: 1px solid var(--color-term-line);
+      padding: 8px 12px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      color: var(--color-term-muted);
+      font-size: var(--text-tiny);
+    }
+    .term-body {
+      padding: 12px 14px;
+      display: flex;
+      flex-direction: column;
+      gap: 4px;
+      line-height: 1.6;
+    }
+
+    /* --- Toast de cópia --- */
+    .ds-toast {
+      position: fixed;
+      right: 24px;
+      bottom: 24px;
+      z-index: 80;
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      border-left: 2px solid var(--color-ink-pen);
+      border-top: 1px solid var(--color-line);
+      border-right: 1px solid var(--color-line);
+      border-bottom: 1px solid var(--color-line);
+      border-radius: var(--radius-sm);
+      background: var(--color-surface);
+      padding: 8px 14px;
+      font-size: var(--text-caption);
+      color: var(--color-ink);
+      box-shadow: var(--shadow-bar);
+      opacity: 0;
+      transform: translateY(8px);
+      pointer-events: none;
+      transition: opacity 160ms ease, transform 160ms ease;
+    }
+    .ds-toast.is-visible {
+      opacity: 1;
+      transform: translateY(0);
+    }
+
+    /* --- Floating bar demo --- */
+    .floating-bar {
+      display: inline-flex;
+      align-items: center;
+      gap: 10px;
+      border-radius: var(--radius-full);
+      border: 1px solid var(--color-line);
+      background: var(--color-surface);
+      padding: 6px 8px 6px 14px;
+      box-shadow: var(--shadow-bar);
+    }
+
+    /* --- Popover demo --- */
+    .popover-demo {
+      display: flex;
+      flex-direction: column;
+      width: 220px;
+      border-radius: var(--radius-md);
+      border: 1px solid var(--color-line);
+      background: var(--color-surface);
+      padding: 4px;
+      box-shadow: var(--shadow-paper);
+    }
+
+    /* --- UiTooltip (UiSketchBox + shadow-paper) --- */
+    .ui-tooltip-host {
+      position: relative;
+      display: inline-flex;
+    }
+    .ui-tooltip-bubble {
+      position: absolute;
+      bottom: calc(100% + 8px);
+      left: 50%;
+      transform: translateX(-50%) translateY(4px);
+      z-index: 70;
+      width: max-content;
+      max-width: 260px;
+      border-radius: var(--radius-md);
+      background: var(--color-surface);
+      box-shadow: var(--shadow-paper);
+      opacity: 0;
+      pointer-events: none;
+      transition: opacity 150ms ease, transform 150ms ease;
+    }
+    .ui-tooltip-host:hover .ui-tooltip-bubble,
+    .ui-tooltip-host:focus-within .ui-tooltip-bubble {
+      opacity: 1;
+      transform: translateX(-50%) translateY(0);
+    }
+    .ui-tooltip-text {
+      margin: 0;
+      padding: 8px 12px;
+      font-size: var(--text-caption);
+      color: var(--color-ink);
+    }
+
+    /* --- UiCombobox --- */
+    .ui-combobox { position: relative; width: 100%; max-width: 320px; }
+    .ui-combobox-list {
+      position: absolute;
+      top: calc(100% + 4px);
+      left: 0;
+      right: 0;
+      z-index: 70;
+      display: none;
+      max-height: 200px;
+      overflow-y: auto;
+      margin: 0;
+      padding: 4px 0;
+      list-style: none;
+      border-radius: var(--radius-md);
+      border: 1px solid var(--color-line);
+      background: var(--color-surface);
+      box-shadow: var(--shadow-paper);
+    }
+    .ui-combobox-list.is-open { display: block; }
+    .ui-combobox-opt {
+      position: relative;
+      padding: 6px 12px;
+      font-size: var(--text-control);
+      color: var(--color-ink);
+      cursor: pointer;
+    }
+    .ui-combobox-opt:hover { background: var(--color-surface-2); }
+    .ui-combobox-opt.is-selected { color: var(--color-ink-pen); font-weight: 500; }
+
+    /* --- Do / Don't cards --- */
+    .rule-card {
+      border-radius: var(--radius-md);
+      border: 1px solid var(--color-line);
+      background: var(--color-surface);
+      padding: 14px 16px;
+      display: flex;
+      flex-direction: column;
+      gap: 8px;
+    }
+    .rule-card--do { border-left: 3px solid var(--color-ok); }
+    .rule-card--dont { border-left: 3px solid var(--color-danger); }
+    .rule-tag {
+      font-family: var(--font-mono);
+      font-size: var(--text-tiny);
+      font-weight: 600;
+      text-transform: uppercase;
+      letter-spacing: 0.05em;
+    }
+    .rule-card--do .rule-tag { color: var(--color-ok); }
+    .rule-card--dont .rule-tag { color: var(--color-danger); }
+    .popover-heading {
+      padding: 4px 8px 6px;
+      font-size: var(--text-tiny);
+      font-weight: 600;
+      text-transform: uppercase;
+      letter-spacing: 0.05em;
+      color: var(--color-faint);
+    }
+    .popover-divider { height: 1px; background: var(--color-line); margin: 4px; }
+    .popover-row {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      min-height: 28px;
+      padding: 4px 8px;
+      border: 0;
+      border-radius: var(--radius-sm);
+      background: transparent;
+      text-align: left;
+      font-family: var(--font-sans);
+      font-size: var(--text-caption);
+      color: var(--color-ink);
+      transition: background-color 120ms ease;
+    }
+    .popover-row:hover { background: var(--color-hover); }
+
+    /* --- Mascot gallery --- */
+    .mascot-grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fill, minmax(136px, 1fr));
+      gap: 12px;
+    }
+    .mascot-card {
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      gap: 8px;
+      padding: 14px 10px;
+      border-radius: var(--radius-md);
+      border: 1px solid var(--color-line);
+      background: var(--color-surface);
+      text-align: center;
+    }
+    .mascot-label {
+      font-family: var(--font-mono);
+      font-size: var(--text-tiny);
+      color: var(--color-muted);
+    }
+
+    /* --- Responsive --- */
+    @media (max-width: 900px) {
+      .ds-shell { grid-template-columns: 1fr; }
+      .ds-sidebar { display: none; }
+      .ds-content { padding: 20px 16px 96px; }
+      .ds-topbar { padding: 10px 16px; }
+      .ds-grid-2, .ds-grid-3, .ds-grid-4 { grid-template-columns: 1fr; }
+    }
+  </style>
+</head>
+<body>
+  <div class="ds-shell">
+    <!-- ===================================================================
+         SIDEBAR (espelha AppSidebar + UiSelectionMark)
+         =================================================================== -->
+    <aside class="ds-sidebar" aria-label="Navegação do Design System">
+      <div class="ds-brand">
+        <span class="ds-brand-mark">
+          <span data-logo="cheio" data-size="16"></span>
+          <span>Vokia</span>
+        </span>
+        <span class="ds-version">DS v0.40</span>
+      </div>
+
+      <div>
+        <div class="ds-nav-group-label">Fundamentos</div>
+        <nav class="ds-nav" id="ds-nav">
+          <a class="ds-nav-link is-active" href="#principios"><span class="ds-nav-num">01</span>Princípios<svg class="ds-nav-mark" data-hand-line="underline"></svg></a>
+          <a class="ds-nav-link" href="#marca"><span class="ds-nav-num">02</span>Marca & Mascote<svg class="ds-nav-mark" data-hand-line="underline"></svg></a>
+          <a class="ds-nav-link" href="#cores"><span class="ds-nav-num">03</span>Cores & Tokens<svg class="ds-nav-mark" data-hand-line="underline"></svg></a>
+          <a class="ds-nav-link" href="#tipografia"><span class="ds-nav-num">04</span>Tipografia<svg class="ds-nav-mark" data-hand-line="underline"></svg></a>
+          <a class="ds-nav-link" href="#superficies"><span class="ds-nav-num">05</span>Raios, Sombras & Grid<svg class="ds-nav-mark" data-hand-line="underline"></svg></a>
+          <a class="ds-nav-link" href="#hand-drawn"><span class="ds-nav-num">06</span>Traço à Mão<svg class="ds-nav-mark" data-hand-line="underline"></svg></a>
+        </nav>
+      </div>
+
+      <div>
+        <div class="ds-nav-group-label">Biblioteca</div>
+        <nav class="ds-nav">
+          <a class="ds-nav-link" href="#componentes"><span class="ds-nav-num">07</span>Componentes UI<svg class="ds-nav-mark" data-hand-line="underline"></svg></a>
+          <a class="ds-nav-link" href="#padroes"><span class="ds-nav-num">08</span>Padrões do Produto<svg class="ds-nav-mark" data-hand-line="underline"></svg></a>
+          <a class="ds-nav-link" href="#movimento"><span class="ds-nav-num">09</span>Movimento & A11y<svg class="ds-nav-mark" data-hand-line="underline"></svg></a>
+          <a class="ds-nav-link" href="#consistencia"><span class="ds-nav-num">10</span>Consistência & Do/Don't<svg class="ds-nav-mark" data-hand-line="underline"></svg></a>
+        </nav>
+      </div>
+
+      <div class="ds-sidebar-footer">
+        <span>Fonte da verdade visual:</span>
+        <code>desktop/src/styles/tokens.css</code>
+        <code>desktop/src/ui/*</code>
+      </div>
+    </aside>
+
+    <!-- ===================================================================
+         ÁREA PRINCIPAL
+         =================================================================== -->
+    <div class="ds-main-wrap">
+      <header class="ds-topbar">
+        <div class="ds-topbar-left">
+          <div class="ds-breadcrumb">
+            <span>Vokia</span>
+            <span>/</span>
+            <strong>Design System</strong>
+            <span style="color: var(--color-faint)">·</span>
+            <span style="font-family: var(--font-mono); font-size: var(--text-tiny)">branch develop</span>
+          </div>
+        </div>
+
+        <!-- ThemeSwitch fiel a features/theme/ThemeSwitch.vue -->
+        <div class="ui-segmented" role="radiogroup" aria-label="Tema" id="theme-switch">
+          <button type="button" class="ui-segmented-opt" role="radio" data-theme-choice="light" aria-checked="false">
+            Claro<svg class="ui-segmented-mark" data-hand-line="underline"></svg>
+          </button>
+          <button type="button" class="ui-segmented-opt" role="radio" data-theme-choice="dark" aria-checked="false">
+            Escuro<svg class="ui-segmented-mark" data-hand-line="underline"></svg>
+          </button>
+          <button type="button" class="ui-segmented-opt" role="radio" data-theme-choice="system" aria-checked="true">
+            Sistema<svg class="ui-segmented-mark" data-hand-line="underline"></svg>
+          </button>
+        </div>
+      </header>
+
+      <main class="ds-content">
+        <!-- ===============================================================
+             01. VISÃO GERAL & PRINCÍPIOS
+             =============================================================== -->
+        <section class="ds-section" id="principios">
+          <div class="ds-hero">
+            <div class="dot-grid" aria-hidden="true"></div>
+            <div class="ds-hero-inner">
+              <span class="ds-section-kicker">01 · Fundamentos</span>
+              <h1 class="ds-hero-title">Papel, tinta e grafite.</h1>
+              <p class="ds-hero-sub">
+                O Vokia usa uma estética tátil de caderno de trabalho: superfícies quentes de papel
+                (<code class="inline-code">--color-paper</code>), contraste direto em tinta
+                (<code class="inline-code">--color-ink</code>), acento reservado à caneta
+                (<code class="inline-code">--color-ink-pen</code>) e traços procedurais feitos à mão
+                com semente determinística para destacar seleção, estado e atenção humana.
+              </p>
+              <div class="ds-flex-wrap" style="margin-top: 6px">
+                <span class="ui-badge ui-badge--trabalhando" data-badge-glyph="check">light-dark() nativo</span>
+                <span class="ui-badge ui-badge--precisa" data-badge-glyph="circle">Traço à mão determinístico</span>
+                <span class="ui-badge ui-badge--lote">Vue 3 + Tailwind v4</span>
+                <span class="ui-annotation" data-annotation="clique em qualquer cor para copiar" data-dir="left"></span>
+              </div>
+            </div>
+          </div>
+
+          <div class="ds-grid-3">
+            <article class="ds-panel ds-stack">
+              <strong style="font-size: var(--text-lead)">1. Sem cores fixas</strong>
+              <p style="margin: 0; font-size: var(--text-caption); color: var(--color-muted)">
+                Todo componente consome tokens de <code class="inline-code">tokens.css</code> via
+                <code class="inline-code">light-dark()</code>. Marca-textos são sempre pastéis e usam
+                <code class="inline-code">--color-mark-ink</code> nos dois temas para preservar contraste.
+              </p>
+            </article>
+            <article class="ds-panel ds-stack">
+              <strong style="font-size: var(--text-lead)">2. Forma + cor em estados</strong>
+              <p style="margin: 0; font-size: var(--text-caption); color: var(--color-muted)">
+                Nenhum selo depende só da cor: <code class="inline-code">trabalhando</code> traz tique,
+                <code class="inline-code">precisa de você</code> traz círculo à mão,
+                <code class="inline-code">erro</code> traz rabisco e <code class="inline-code">backlog</code>
+                traz sublinhado em grafite.
+              </p>
+            </article>
+            <article class="ds-panel ds-stack">
+              <strong style="font-size: var(--text-lead)">3. Tátil, não decorativo</strong>
+              <p style="margin: 0; font-size: var(--text-caption); color: var(--color-muted)">
+                Botões primários afundam 1px no clique enquanto a sombra de papel some.
+                <code class="inline-code">Caveat</code> entra apenas em anotações e dicas, nunca em
+                controles ou corpo de texto.
+              </p>
+            </article>
+          </div>
+        </section>
+
+        <!-- ===============================================================
+             02. MARCA & MASCOTE
+             =============================================================== -->
+        <section class="ds-section" id="marca">
+          <div class="ds-section-head">
+            <span class="ds-section-kicker">02 · Identidade</span>
+            <div class="ds-section-title-wrap">
+              <h2 class="ds-section-title">Marca & Mascote</h2>
+              <svg style="width: 100%; height: 6px; color: var(--color-graphite)" data-hand-line="underline"></svg>
+            </div>
+            <p class="ds-section-desc">
+              Definidos em <code class="inline-code">desktop/src/features/brand/</code>. O símbolo combina o V com a chama; o recorte interno usa <code class="inline-code">var(--logo-cut, var(--color-bg))</code> para acompanhar a superfície.
+            </p>
+          </div>
+
+          <h3 class="ds-subhead">VokiaLogo <span class="ds-subhead-note">brandLogo.ts · VokiaLogo.vue</span></h3>
+          <div class="ds-grid-4">
+            <div class="ds-panel ds-stack" style="align-items: center; text-align: center">
+              <span data-logo="cheio" data-size="48" style="--logo-cut: var(--color-surface)"></span>
+              <code class="inline-code">variant="cheio"</code>
+              <span style="font-size: var(--text-tiny); color: var(--color-muted)">Padrão em texto/tinta</span>
+            </div>
+            <div class="ds-panel ds-stack" style="align-items: center; text-align: center">
+              <span data-logo="contorno" data-size="48"></span>
+              <code class="inline-code">variant="contorno"</code>
+              <span style="font-size: var(--text-tiny); color: var(--color-muted)">Traço 3px stroke</span>
+            </div>
+            <div class="ds-panel ds-stack" style="align-items: center; text-align: center">
+              <span data-logo="gota" data-size="48" style="--logo-cut: var(--color-surface)"></span>
+              <code class="inline-code">variant="gota"</code>
+              <span style="font-size: var(--text-tiny); color: var(--color-muted)">Gota com V vazado</span>
+            </div>
+            <div class="ds-panel ds-stack" style="align-items: center; text-align: center">
+              <span data-logo="cor" data-size="48"></span>
+              <code class="inline-code">variant="cor"</code>
+              <span style="font-size: var(--text-tiny); color: var(--color-muted)">Gradiente oficial</span>
+            </div>
+          </div>
+
+          <div class="ds-grid-2">
+            <div class="ds-panel ds-stack">
+              <span style="font-size: var(--text-caption); font-weight: 500; color: var(--color-muted)">Escala de tamanhos (LOGO_SIZES)</span>
+              <div class="ds-flex-wrap" style="align-items: flex-end; gap: 18px; padding-top: 6px">
+                <div class="ds-stack" style="align-items: center; gap: 4px"><span data-logo="cor" data-size="64"></span><span class="mascot-label">64</span></div>
+                <div class="ds-stack" style="align-items: center; gap: 4px"><span data-logo="cor" data-size="48"></span><span class="mascot-label">48</span></div>
+                <div class="ds-stack" style="align-items: center; gap: 4px"><span data-logo="cor" data-size="32"></span><span class="mascot-label">32</span></div>
+                <div class="ds-stack" style="align-items: center; gap: 4px"><span data-logo="cor" data-size="24"></span><span class="mascot-label">24</span></div>
+                <div class="ds-stack" style="align-items: center; gap: 4px"><span data-logo="cor" data-size="20"></span><span class="mascot-label">20</span></div>
+                <div class="ds-stack" style="align-items: center; gap: 4px"><span data-logo="cor" data-size="16"></span><span class="mascot-label">16</span></div>
+              </div>
+            </div>
+
+            <div class="ds-panel ds-stack">
+              <span style="font-size: var(--text-caption); font-weight: 500; color: var(--color-muted)">Ícones do App & Assinaturas (VokiaSignature)</span>
+              <div class="ds-flex-wrap" style="gap: 20px; padding-top: 4px">
+                <!-- App Icon Prod -->
+                <div class="ds-stack" style="align-items: center; gap: 4px">
+                  <svg width="48" height="48" viewBox="0 0 1024 1024" aria-label="Ícone produção">
+                    <defs>
+                      <linearGradient id="icon-tile-p" gradientUnits="userSpaceOnUse" x1="288" y1="-105" x2="736" y2="1129">
+                        <stop offset="0" stop-color="#2b2934"/><stop offset="1" stop-color="#121214"/>
+                      </linearGradient>
+                      <linearGradient id="icon-v-p" x1="0" y1="0" x2="0" y2="1">
+                        <stop offset="0" stop-color="#f08a3c"/><stop offset="1" stop-color="#e0524a"/>
+                      </linearGradient>
+                      <linearGradient id="icon-f-p" x1="0" y1="1" x2="0" y2="0">
+                        <stop offset="0" stop-color="#f08a3c"/><stop offset="1" stop-color="#f6b24a"/>
+                      </linearGradient>
+                    </defs>
+                    <rect width="1024" height="1024" rx="225" fill="url(#icon-tile-p)"/>
+                    <svg x="186" y="186" width="652" height="652" viewBox="0 0 64 64">
+                      <path d="M6 16 H20 L32 44 L44 16 H58 L38 60 H26 Z" fill="url(#icon-v-p)"/>
+                      <path d="M32 40 C 24 34, 23 25, 28 18 C 31 14, 31 9, 29 3 C 38 7, 43 15, 41 24 C 40 29, 37 33, 32 40 Z" fill="url(#icon-f-p)"/>
+                      <path d="M32 34 C 29 31, 28 27, 30 23 C 31 21, 32 19, 32 16 C 35 19, 36 23, 35 27 C 34 30, 33 32, 32 34 Z" fill="#ffe08a" opacity=".9"/>
+                    </svg>
+                  </svg>
+                  <span class="mascot-label">app-icon</span>
+                </div>
+                <!-- App Icon Dev -->
+                <div class="ds-stack" style="align-items: center; gap: 4px">
+                  <svg width="48" height="48" viewBox="0 0 1024 1024" aria-label="Ícone dev">
+                    <defs>
+                      <linearGradient id="icon-tile-d" gradientUnits="userSpaceOnUse" x1="288" y1="-105" x2="736" y2="1129">
+                        <stop offset="0" stop-color="#2b2934"/><stop offset="1" stop-color="#121214"/>
+                      </linearGradient>
+                      <linearGradient id="icon-v-d" x1="0" y1="0" x2="0" y2="1">
+                        <stop offset="0" stop-color="#4aa3f0"/><stop offset="1" stop-color="#2f6fe0"/>
+                      </linearGradient>
+                      <linearGradient id="icon-f-d" x1="0" y1="1" x2="0" y2="0">
+                        <stop offset="0" stop-color="#4aa3f0"/><stop offset="1" stop-color="#7cc4ff"/>
+                      </linearGradient>
+                    </defs>
+                    <rect width="1024" height="1024" rx="225" fill="url(#icon-tile-d)"/>
+                    <svg x="186" y="186" width="652" height="652" viewBox="0 0 64 64">
+                      <path d="M6 16 H20 L32 44 L44 16 H58 L38 60 H26 Z" fill="url(#icon-v-d)"/>
+                      <path d="M32 40 C 24 34, 23 25, 28 18 C 31 14, 31 9, 29 3 C 38 7, 43 15, 41 24 C 40 29, 37 33, 32 40 Z" fill="url(#icon-f-d)"/>
+                      <path d="M32 34 C 29 31, 28 27, 30 23 C 31 21, 32 19, 32 16 C 35 19, 36 23, 35 27 C 34 30, 33 32, 32 34 Z" fill="#d6f0ff" opacity=".9"/>
+                    </svg>
+                  </svg>
+                  <span class="mascot-label">app-icon-dev</span>
+                </div>
+                <!-- Horizontal Signature -->
+                <div style="display: inline-flex; align-items: center; gap: 10px; padding: 8px 12px; border: 1px dashed var(--color-line); border-radius: var(--radius-sm); --logo-cut: var(--color-surface)">
+                  <span data-logo="cheio" data-size="32"></span>
+                  <span style="font-size: var(--text-lead); font-weight: 600">Vokia</span>
+                </div>
+                <!-- On Dark Signature -->
+                <div style="display: inline-flex; align-items: center; gap: 10px; padding: 8px 12px; border-radius: var(--radius-sm); background: #1c1b1a; color: #f0ede6">
+                  <span data-logo="cor" data-size="32"></span>
+                  <span style="font-size: var(--text-lead); font-weight: 600">Vokia</span>
+                </div>
+              </div>
+            </div>
+          </div>
+
+          <h3 class="ds-subhead">VokiaMascot <span class="ds-subhead-note">mascotArt.ts · VokiaMascot.vue</span></h3>
+          <div class="mascot-grid" id="mascot-gallery"></div>
+        </section>
+
+        <!-- ===============================================================
+             03. CORES & TOKENS
+             =============================================================== -->
+        <section class="ds-section" id="cores">
+          <div class="ds-section-head">
+            <span class="ds-section-kicker">03 · Sistema de Cores</span>
+            <div class="ds-section-title-wrap">
+              <h2 class="ds-section-title">Cores & Tokens</h2>
+              <svg style="width: 100%; height: 6px; color: var(--color-graphite)" data-hand-line="underline"></svg>
+            </div>
+            <p class="ds-section-desc">
+              Todos os tokens de <code class="inline-code">desktop/src/styles/tokens.css</code>. Clique em qualquer cartão para copiar o nome da variável CSS (<code class="inline-code">var(--color-*)</code>). Alterne o tema no topo para ver os valores ativos.
+            </p>
+          </div>
+
+          <div id="color-sections" class="ds-stack" style="gap: 24px"></div>
+
+          <h3 class="ds-subhead">Paleta do Terminal <span class="ds-subhead-note">--color-term-* (grafite quente escuro nos dois temas)</span></h3>
+          <div class="term-box">
+            <div class="term-head">
+              <span>vokia-cli · sessão de agente</span>
+              <span>#1f1e1c / #191816</span>
+            </div>
+            <div class="term-body">
+              <div><span style="color: var(--color-term-user)">user</span> <span style="color: var(--color-term-muted)">›</span> <span>vokia-cli cmd status</span></div>
+              <div><span style="color: var(--color-term-agent)">agent</span> <span style="color: var(--color-term-muted)">›</span> <span style="color: var(--color-term-accent)">@orquestrador</span> analisando 3 cards em <span style="color: var(--color-term-ink)">develop</span></div>
+              <div><span style="color: var(--color-term-ok)">✓ ok</span> · 48 testes passaram <span style="color: var(--color-term-muted)">(1.2s)</span></div>
+              <div><span style="color: var(--color-term-warn)">⚠ warn</span> · 1 decisão pendente de revisão</div>
+              <div><span style="color: var(--color-term-danger)">✕ danger</span> · timeout ao conectar MCP local</div>
+            </div>
+          </div>
+          <div class="swatch-grid" id="term-swatches"></div>
+        </section>
+
+        <!-- ===============================================================
+             04. TIPOGRAFIA
+             =============================================================== -->
+        <section class="ds-section" id="tipografia">
+          <div class="ds-section-head">
+            <span class="ds-section-kicker">04 · Tipografia</span>
+            <div class="ds-section-title-wrap">
+              <h2 class="ds-section-title">Fontes & Escala</h2>
+              <svg style="width: 100%; height: 6px; color: var(--color-graphite)" data-hand-line="underline"></svg>
+            </div>
+            <p class="ds-section-desc">
+              Três famílias carregadas via <code class="inline-code">@fontsource</code> no app: <strong>Geist</strong> para interface, <strong>Geist Mono</strong> para código/comandos/métricas e <strong>Caveat</strong> exclusivamente para anotações e dicas.
+            </p>
+          </div>
+
+          <div class="ds-grid-3">
+            <div class="ds-panel ds-stack">
+              <span class="mascot-label">--font-sans</span>
+              <div style="font-family: var(--font-sans); font-size: 28px; font-weight: 600; letter-spacing: -0.02em">Geist</div>
+              <p style="margin: 0; font-size: var(--text-caption); color: var(--color-muted)">Pesos 400, 500, 600. Títulos, navegação, botões e corpo de leitura.</p>
+            </div>
+            <div class="ds-panel ds-stack">
+              <span class="mascot-label">--font-mono</span>
+              <div style="font-family: var(--font-mono); font-size: 26px; font-weight: 500">Geist Mono</div>
+              <p style="margin: 0; font-size: var(--text-caption); color: var(--color-muted)">Variável. Comandos, diffs, atalhos (<kbd class="inline-code">⌘K</kbd>), terminal e dados tabulares.</p>
+            </div>
+            <div class="ds-panel ds-stack">
+              <span class="mascot-label">--font-hand</span>
+              <div style="font-family: var(--font-hand); font-size: 32px; line-height: 1.1">Caveat</div>
+              <p style="margin: 0; font-size: var(--text-caption); color: var(--color-muted)">Pesos 400, 600. Uso restrito a <code class="inline-code">UiAnnotation</code> e <code class="inline-code">UiTip</code>.</p>
+            </div>
+          </div>
+
+          <div class="ds-panel ui-table-wrap">
+            <table class="ui-table" id="type-scale-table">
+              <thead>
+                <tr>
+                  <th>Token</th>
+                  <th>Tamanho / Peso / LH</th>
+                  <th>Amostra</th>
+                </tr>
+              </thead>
+              <tbody></tbody>
+            </table>
+          </div>
+        </section>
+
+        <!-- ===============================================================
+             05. RAIOS, SOMBRAS, SUPERFÍCIES & ESPAÇAMENTO
+             =============================================================== -->
+        <section class="ds-section" id="superficies">
+          <div class="ds-section-head">
+            <span class="ds-section-kicker">05 · Elevação & Forma</span>
+            <div class="ds-section-title-wrap">
+              <h2 class="ds-section-title">Raios, Sombras & Superfícies</h2>
+              <svg style="width: 100%; height: 6px; color: var(--color-graphite)" data-hand-line="underline"></svg>
+            </div>
+            <p class="ds-section-desc">
+              Apenas três raios estruturais (<code class="inline-code">sm</code>, <code class="inline-code">md</code>, <code class="inline-code">full</code>) mais o raio assimétrico feito à mão. Sombras imitam camadas de papel recortado, exceto em barras flutuantes (<code class="inline-code">--shadow-bar</code>).
+            </p>
+          </div>
+
+          <div class="ds-grid-4">
+            <div class="ds-panel ds-stack" style="align-items: center; text-align: center">
+              <div style="width: 72px; height: 48px; background: var(--color-surface-2); border: 1px solid var(--color-graphite); border-radius: var(--radius-sm)"></div>
+              <code class="inline-code">--radius-sm · 6px</code>
+              <span style="font-size: var(--text-tiny); color: var(--color-muted)">Chips, selos, itens</span>
+            </div>
+            <div class="ds-panel ds-stack" style="align-items: center; text-align: center">
+              <div style="width: 72px; height: 48px; background: var(--color-surface-2); border: 1px solid var(--color-graphite); border-radius: var(--radius-md)"></div>
+              <code class="inline-code">--radius-md · 10px</code>
+              <span style="font-size: var(--text-tiny); color: var(--color-muted)">Botões, cards, modais</span>
+            </div>
+            <div class="ds-panel ds-stack" style="align-items: center; text-align: center">
+              <div style="width: 72px; height: 48px; background: var(--color-surface-2); border: 1px solid var(--color-graphite); border-radius: var(--radius-full)"></div>
+              <code class="inline-code">--radius-full · 9999px</code>
+              <span style="font-size: var(--text-tiny); color: var(--color-muted)">Switches, pílulas, barras</span>
+            </div>
+            <div class="ds-panel ds-stack" style="align-items: center; text-align: center">
+              <div style="width: 72px; height: 48px; background: var(--color-surface-2); border: 1.5px solid var(--color-ink); border-radius: var(--radius-hand)"></div>
+              <code class="inline-code">HAND_DRAWN_RADIUS</code>
+              <span style="font-size: var(--text-tiny); color: var(--color-muted)">Post-its, marca-texto</span>
+            </div>
+          </div>
+
+          <h3 class="ds-subhead">Sombras</h3>
+          <div class="ds-grid-4">
+            <div class="ds-panel ds-stack" style="box-shadow: var(--shadow-seg)">
+              <code class="inline-code">--shadow-seg</code>
+              <span style="font-size: var(--text-tiny); color: var(--color-muted)">Controles sutis, knobs, toolbar</span>
+            </div>
+            <div class="ds-panel ds-stack" style="box-shadow: var(--shadow-paper)">
+              <code class="inline-code">--shadow-paper</code>
+              <span style="font-size: var(--text-tiny); color: var(--color-muted)">Botões primários, modais, popovers</span>
+            </div>
+            <div class="ds-panel ds-stack" style="box-shadow: var(--shadow-paper-stack)">
+              <code class="inline-code">--shadow-paper-stack</code>
+              <span style="font-size: var(--text-tiny); color: var(--color-muted)">Pilha de folhas / cartões agrupados</span>
+            </div>
+            <div class="ds-panel ds-stack" style="box-shadow: var(--shadow-bar)">
+              <code class="inline-code">--shadow-bar</code>
+              <span style="font-size: var(--text-tiny); color: var(--color-muted)">Barra de ação / triagem flutuante</span>
+            </div>
+          </div>
+
+          <h3 class="ds-subhead">Superfícies & Constantes de Layout</h3>
+          <div class="ds-grid-3">
+            <div class="ds-panel" style="position: relative; overflow: hidden; min-height: 112px; display: flex; flex-direction: column; justify-content: flex-end">
+              <div class="dot-grid" aria-hidden="true"></div>
+              <div style="position: relative">
+                <code class="inline-code">DOT_GRID_CLASSES</code>
+                <p style="margin: 4px 0 0; font-size: var(--text-tiny); color: var(--color-muted)">Grade 18×18px com máscara radial (Fluxo e Artefatos).</p>
+              </div>
+            </div>
+            <div class="ds-panel" style="background: var(--color-graph-paper); min-height: 112px; display: flex; flex-direction: column; justify-content: flex-end">
+              <code class="inline-code">--color-graph-paper</code>
+              <p style="margin: 4px 0 0; font-size: var(--text-tiny); color: var(--color-muted)">Fundo de papel quadriculado / área de protótipo.</p>
+            </div>
+            <div class="ds-panel ds-stack" style="justify-content: center">
+              <div><code class="inline-code">--container-bar: 760px</code></div>
+              <div><code class="inline-code">--spacing-bar-clearance: 150px</code></div>
+              <span style="font-size: var(--text-tiny); color: var(--color-muted)">Folga reservada no fim de toda área rolável sob a barra de ação.</span>
+            </div>
+          </div>
+        </section>
+
+        <!-- ===============================================================
+             06. GRAMÁTICA HAND-DRAWN
+             =============================================================== -->
+        <section class="ds-section" id="hand-drawn">
+          <div class="ds-section-head">
+            <span class="ds-section-kicker">06 · Motor Procedural</span>
+            <div class="ds-section-title-wrap">
+              <h2 class="ds-section-title">Gramática Hand-Drawn</h2>
+              <svg style="width: 100%; height: 6px; color: var(--color-graphite)" data-hand-line="underline"></svg>
+            </div>
+            <p class="ds-section-desc">
+              Gerado deterministicamente por <code class="inline-code">mulberry32</code> em <code class="inline-code">ui/sketch/sketchPath.ts</code> com <code class="inline-code">--hand-jitter: 1.2</code> e <code class="inline-code">--stroke-hand: 1.4px</code>. A mesma semente repete o mesmo traço entre renders sem tremer.
+            </p>
+          </div>
+
+          <div class="ds-grid-2">
+            <div class="ds-panel ds-stack" style="gap: 16px">
+              <strong style="font-size: var(--text-label); color: var(--color-muted)">UiHandLine (variantes)</strong>
+              <div class="ds-flex-wrap" style="gap: 24px">
+                <div class="ds-stack" style="gap: 4px; width: 120px">
+                  <span style="font-size: var(--text-caption)">underline</span>
+                  <svg style="width: 100%; height: 8px; color: var(--color-ink-pen)" data-hand-line="underline"></svg>
+                </div>
+                <div class="ds-stack" style="gap: 4px; width: 120px">
+                  <span style="font-size: var(--text-caption)">strike</span>
+                  <svg style="width: 100%; height: 10px; color: var(--color-ink)" data-hand-line="strike"></svg>
+                </div>
+                <div class="ds-stack" style="gap: 4px; width: 64px">
+                  <span style="font-size: var(--text-caption)">scribble</span>
+                  <svg style="width: 48px; height: 22px; color: var(--color-danger)" data-hand-line="scribble"></svg>
+                </div>
+                <div class="ds-stack" style="gap: 4px; width: 96px">
+                  <span style="font-size: var(--text-caption)">circle</span>
+                  <svg style="width: 84px; height: 32px; color: var(--color-ink-pen)" data-hand-line="circle"></svg>
+                </div>
+              </div>
+
+              <strong style="font-size: var(--text-label); color: var(--color-muted); margin-top: 8px">UiMarker & UiTip</strong>
+              <p style="margin: 0; font-size: var(--text-body); line-height: 1.8">
+                Destaque de texto com
+                <mark class="ui-marker ui-marker--yellow">mark-yellow</mark>,
+                <mark class="ui-marker ui-marker--green">mark-green</mark>,
+                <mark class="ui-marker ui-marker--pink">mark-pink</mark> e
+                <mark class="ui-marker ui-marker--blue">mark-blue</mark> usando sempre <code class="inline-code">mark-ink</code>.
+              </p>
+              <p class="ui-tip">Dica escrita à mão com UiTip: borda esquerda em grafite e fonte Caveat.</p>
+            </div>
+
+            <div class="ds-panel ds-stack" style="gap: 16px">
+              <strong style="font-size: var(--text-label); color: var(--color-muted)">UiSketchBox (duas passadas de lápis)</strong>
+              <div class="ds-grid-2">
+                <div class="sketch-box" data-sketch-box data-tone="graphite" data-seed="1">
+                  <div class="sketch-box-inner"><strong>graphite</strong><div style="font-size: var(--text-tiny); color: var(--color-muted)">Padrão (1.4px)</div></div>
+                </div>
+                <div class="sketch-box" data-sketch-box data-tone="pen" data-bold="true" data-seed="2">
+                  <div class="sketch-box-inner"><strong>pen · bold</strong><div style="font-size: var(--text-tiny); color: var(--color-muted)">Acento (2px)</div></div>
+                </div>
+                <div class="sketch-box" data-sketch-box data-tone="danger" data-seed="3">
+                  <div class="sketch-box-inner"><strong>danger</strong><div style="font-size: var(--text-tiny); color: var(--color-muted)">Erro no TaskCard</div></div>
+                </div>
+                <div class="sketch-box" data-sketch-box data-tone="graphite" data-fill="yellow" data-seed="4">
+                  <div class="sketch-box-inner" style="color: var(--color-mark-ink)"><strong>fill="yellow"</strong><div style="font-size: var(--text-tiny); opacity: 0.75">Com marca-texto</div></div>
+                </div>
+              </div>
+
+              <strong style="font-size: var(--text-label); color: var(--color-muted); margin-top: 4px">UiStepDots (interativo) & UiAnnotation</strong>
+              <div class="ds-flex-wrap" style="justify-content: space-between">
+                <div class="ds-flex-wrap">
+                  <div id="step-dots-demo"></div>
+                  <button type="button" class="ui-btn ui-btn--quiet ui-btn--sm" id="step-prev">Anterior<svg class="ui-btn-underline" data-hand-line="underline"></svg></button>
+                  <button type="button" class="ui-btn ui-btn--quiet ui-btn--sm" id="step-next">Próximo<svg class="ui-btn-underline" data-hand-line="underline"></svg></button>
+                </div>
+                <span class="ui-annotation" data-annotation="seta à mão" data-dir="right"></span>
+              </div>
+            </div>
+          </div>
+        </section>
+
+        <!-- ===============================================================
+             07. COMPONENTES UI (src/ui/)
+             =============================================================== -->
+        <section class="ds-section" id="componentes">
+          <div class="ds-section-head">
+            <span class="ds-section-kicker">07 · Primitivos Interativos</span>
+            <div class="ds-section-title-wrap">
+              <h2 class="ds-section-title">Componentes UI</h2>
+              <svg style="width: 100%; height: 6px; color: var(--color-graphite)" data-hand-line="underline"></svg>
+            </div>
+            <p class="ds-section-desc">
+              Todos os controles abaixo são interativos e reproduzem as classes, estados e acessibilidade de <code class="inline-code">desktop/src/ui/</code>.
+            </p>
+          </div>
+
+          <!-- Botões -->
+          <div class="ds-panel ds-stack" style="gap: 16px">
+            <strong style="font-size: var(--text-label); color: var(--color-muted)">UiButton · Trio de Ações (Create/Edit/Delete/Close) · ToolbarButton</strong>
+            <div class="ds-flex-wrap">
+              <button type="button" class="ui-btn ui-btn--primary ui-btn--lg">Primary lg</button>
+              <button type="button" class="ui-btn ui-btn--approve ui-btn--lg">Approve lg</button>
+              <button type="button" class="ui-btn ui-btn--quiet ui-btn--lg">Quiet lg<svg class="ui-btn-underline" data-hand-line="underline"></svg></button>
+              <button type="button" class="ui-btn ui-btn--danger ui-btn--lg">Danger lg</button>
+              <button type="button" class="ui-btn ui-btn--primary ui-btn--lg" disabled>Disabled</button>
+            </div>
+            <div class="ds-flex-wrap">
+              <button type="button" class="ui-btn ui-btn--primary ui-btn--sm">Primary sm</button>
+              <button type="button" class="ui-btn ui-btn--approve ui-btn--sm">Approve sm</button>
+              <button type="button" class="ui-btn ui-btn--quiet ui-btn--sm">Quiet sm<svg class="ui-btn-underline" data-hand-line="underline"></svg></button>
+              <button type="button" class="ui-btn ui-btn--danger ui-btn--sm">Danger sm</button>
+              <svg style="width: 6px; height: 22px; color: var(--color-graphite)" data-hand-divider></svg>
+              <button type="button" class="ui-toolbar-btn" title="UiCreateButton">
+                <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M12 5v14M5 12h14"/></svg>
+                <span>Novo item</span>
+              </button>
+              <button type="button" class="ui-icon-btn" aria-label="Editar" title="UiEditButton">
+                <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M17 3a2.85 2.83 0 1 1 4 4L7.5 20.5 2 22l1.5-5.5Z"/></svg>
+              </button>
+              <button type="button" class="ui-icon-btn ui-icon-btn--danger" aria-label="Excluir" title="UiDeleteButton">
+                <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 6h18M19 6v14c0 1-1 2-2 2H7c-1 0-2-1-2-2V6M8 6V4c0-1 1-2 2-2h4c1 0 2 1 2 2v2"/></svg>
+              </button>
+              <button type="button" class="ui-icon-btn" aria-label="Fechar" title="UiCloseButton">
+                <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M18 6 6 18M6 6l12 12"/></svg>
+              </button>
+            </div>
+          </div>
+
+          <!-- Seleção & Controles -->
+          <div class="ds-grid-2">
+            <div class="ds-panel ds-stack" style="gap: 16px">
+              <strong style="font-size: var(--text-label); color: var(--color-muted)">UiSegmented · UiChip · UiSwitch</strong>
+              <div>
+                <div class="ui-segmented" role="radiogroup" aria-label="Visualização" data-interactive-segmented>
+                  <button type="button" class="ui-segmented-opt" role="radio" aria-checked="true">Fluxo<svg class="ui-segmented-mark" data-hand-line="underline"></svg></button>
+                  <button type="button" class="ui-segmented-opt" role="radio" aria-checked="false">Kanban<svg class="ui-segmented-mark" data-hand-line="underline"></svg></button>
+                  <button type="button" class="ui-segmented-opt" role="radio" aria-checked="false">Artefatos<svg class="ui-segmented-mark" data-hand-line="underline"></svg></button>
+                </div>
+              </div>
+              <div class="ds-flex-wrap">
+                <button type="button" class="ui-chip" aria-pressed="true" data-toggle-chip>Frontend<svg class="ui-chip-mark" data-hand-line="underline"></svg></button>
+                <button type="button" class="ui-chip" aria-pressed="false" data-toggle-chip>Backend<svg class="ui-chip-mark" data-hand-line="underline"></svg></button>
+                <button type="button" class="ui-chip" aria-pressed="false" data-toggle-chip>Revisão<svg class="ui-chip-mark" data-hand-line="underline"></svg></button>
+                <button type="button" class="ui-chip ui-chip--add">+ Adicionar</button>
+              </div>
+              <div class="ds-flex-wrap" style="gap: 18px">
+                <label class="ds-flex-wrap" style="gap: 8px; cursor: pointer; font-size: var(--text-caption)">
+                  <button type="button" class="ui-switch" role="switch" aria-checked="true" aria-label="Modo atento" data-toggle-switch><span class="ui-switch-knob"></span></button>
+                  <span>Ligado</span>
+                </label>
+                <label class="ds-flex-wrap" style="gap: 8px; cursor: pointer; font-size: var(--text-caption)">
+                  <button type="button" class="ui-switch" role="switch" aria-checked="false" aria-label="Silencioso" data-toggle-switch><span class="ui-switch-knob"></span></button>
+                  <span>Desligado</span>
+                </label>
+                <label class="ds-flex-wrap" style="gap: 8px; font-size: var(--text-caption); color: var(--color-muted)">
+                  <button type="button" class="ui-switch" role="switch" aria-checked="true" disabled aria-label="Desabilitado"><span class="ui-switch-knob"></span></button>
+                  <span>Desabilitado</span>
+                </label>
+              </div>
+            </div>
+
+            <div class="ds-panel ds-stack" style="gap: 14px">
+              <strong style="font-size: var(--text-label); color: var(--color-muted)">UiCheckbox (tique + riscado à mão)</strong>
+              <label class="ui-checkbox" data-toggle-checkbox>
+                <span class="ui-checkbox-wrap">
+                  <input type="checkbox" class="ui-checkbox-input" />
+                  <span class="ui-checkbox-box" aria-hidden="true"></span>
+                </span>
+                <span class="ui-checkbox-label">Revisar tokens de contraste no tema escuro</span>
+              </label>
+              <label class="ui-checkbox is-checked" data-toggle-checkbox>
+                <span class="ui-checkbox-wrap">
+                  <input type="checkbox" class="ui-checkbox-input" checked />
+                  <span class="ui-checkbox-box" aria-hidden="true"></span>
+                </span>
+                <span class="ui-checkbox-label">Exportar SVGs da marca e do mascote</span>
+              </label>
+              <label class="ui-checkbox" data-toggle-checkbox>
+                <span class="ui-checkbox-wrap">
+                  <input type="checkbox" class="ui-checkbox-input" />
+                  <span class="ui-checkbox-box" aria-hidden="true"></span>
+                </span>
+                <span class="ui-checkbox-label">Validar navegação por teclado e Escape</span>
+              </label>
+            </div>
+          </div>
+
+          <!-- Formulários -->
+          <div class="ds-panel ds-grid-3">
+            <label class="ui-field">
+              <span class="ui-field-head">Nome do canal <kbd class="ui-field-hint">⌘K</kbd></span>
+              <input class="ui-input" type="text" value="design-system" placeholder="ex.: geral" />
+              <span class="ui-field-desc">Usado na barra lateral e nas threads.</span>
+            </label>
+            <label class="ui-field">
+              <span class="ui-field-head">Comando do agente <kbd class="ui-field-hint">mono</kbd></span>
+              <input class="ui-input ui-input--mono" type="text" value="vokia-cli cmd status" spellcheck="false" />
+              <span class="ui-field-desc">Prop <code class="inline-code">mono</code> usa Geist Mono 11.5px.</span>
+            </label>
+            <label class="ui-field">
+              <span class="ui-field-head">Modelo de fallback</span>
+              <input class="ui-input ui-input--error" type="text" value="modelo-invalido" aria-invalid="true" />
+              <span class="ui-field-error" role="alert">Modelo não encontrado neste provedor.</span>
+            </label>
+            <label class="ui-field">
+              <span class="ui-field-head">UiSelect</span>
+              <div class="ui-select-wrap">
+                <select class="ui-select" aria-label="Idioma">
+                  <option value="pt-BR">Português (Brasil)</option>
+                  <option value="en-US">English (US)</option>
+                </select>
+                <svg class="ui-select-chevron" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="m6 9 6 6 6-6"/></svg>
+              </div>
+            </label>
+            <div class="ui-field">
+              <span class="ui-field-head">UiCombobox <kbd class="ui-field-hint">filtrável</kbd></span>
+              <div class="ui-combobox" id="demo-combobox">
+                <input class="ui-input" id="demo-combobox-input" type="text" value="claude-sonnet-4" placeholder="Escolha um modelo..." autocomplete="off" role="combobox" aria-expanded="false" aria-controls="demo-combobox-list" />
+                <ul class="ui-combobox-list" id="demo-combobox-list" role="listbox"></ul>
+              </div>
+            </div>
+            <div class="ui-field">
+              <span class="ui-field-head">UiTooltip <kbd class="ui-field-hint">UiSketchBox</kbd></span>
+              <div style="display: flex; align-items: center; height: 36px">
+                <span class="ui-tooltip-host">
+                  <button type="button" class="ui-toolbar-btn">Passe o mouse ou foque</button>
+                  <span class="ui-tooltip-bubble" role="tooltip">
+                    <div class="sketch-box" data-sketch-box data-tone="graphite" data-seed="9" style="padding: 0">
+                      <p class="ui-tooltip-text sketch-box-inner">UiTooltip usa UiSketchBox + shadow-paper em z-70.</p>
+                    </div>
+                  </span>
+                </span>
+              </div>
+            </div>
+          </div>
+
+          <!-- Badges, Progress, Stat -->
+          <div class="ds-grid-2">
+            <div class="ds-panel ds-stack" style="gap: 14px">
+              <strong style="font-size: var(--text-label); color: var(--color-muted)">UiBadge (todos os 6 status)</strong>
+              <div class="ds-flex-wrap" style="gap: 12px">
+                <span class="ui-badge ui-badge--trabalhando" data-badge-glyph="check">trabalhando</span>
+                <span class="ui-badge ui-badge--precisa" data-badge-glyph="circle">precisa de você</span>
+                <span class="ui-badge ui-badge--livre">livre</span>
+                <span class="ui-badge ui-badge--erro" data-badge-glyph="scribble">erro</span>
+                <span class="ui-badge ui-badge--backlog" data-badge-glyph="line">backlog</span>
+                <span class="ui-badge ui-badge--lote">lote · 4</span>
+              </div>
+
+              <strong style="font-size: var(--text-label); color: var(--color-muted); margin-top: 6px">UiProgress (padrão e modo pencil)</strong>
+              <div class="ds-stack" style="gap: 10px">
+                <div class="ui-progress"><span class="ui-progress-fill" style="width: 68%; background: var(--color-accent)"></span></div>
+                <div class="ui-progress"><span class="ui-progress-fill" style="width: 84%; background: var(--color-ok)"></span></div>
+                <div class="ui-progress ui-progress--pencil"><span class="ui-progress-fill" style="width: 62%; color: var(--color-ink)"></span></div>
+                <div class="ui-progress ui-progress--pencil"><span class="ui-progress-fill" style="width: 45%; color: var(--color-warn)"></span></div>
+              </div>
+            </div>
+
+            <div class="ds-panel ds-stack" style="gap: 14px">
+              <strong style="font-size: var(--text-label); color: var(--color-muted)">UiStat (progress · ring · trend)</strong>
+              <div class="ds-grid-3">
+                <article class="ui-stat">
+                  <p class="ui-stat-label">Uso da janela</p>
+                  <p class="ui-stat-val">64%</p>
+                  <div class="ui-progress"><span class="ui-progress-fill" style="width: 64%; background: var(--color-accent)"></span></div>
+                </article>
+                <article class="ui-stat">
+                  <p class="ui-stat-label">Concluídos</p>
+                  <div class="ui-stat-row">
+                    <p class="ui-stat-val">18/24</p>
+                    <div class="ui-stat-ring">
+                      <svg viewBox="0 0 44 44" aria-hidden="true">
+                        <circle cx="22" cy="22" r="18" fill="none" stroke="var(--color-line)" stroke-width="2.4"/>
+                        <circle cx="22" cy="22" r="18" fill="none" stroke="var(--color-ok)" stroke-width="2.4" stroke-linecap="round" stroke-dasharray="84.8 113.1" transform="rotate(-90 22 22)"/>
+                      </svg>
+                      <span>75%</span>
+                    </div>
+                  </div>
+                </article>
+                <article class="ui-stat">
+                  <p class="ui-stat-label">Latência média</p>
+                  <p class="ui-stat-val">1.4s</p>
+                  <p style="margin: 0; font-size: var(--text-caption); color: var(--color-ok)">↑ 12% mais rápido</p>
+                </article>
+              </div>
+            </div>
+          </div>
+
+          <!-- Notice, Skeleton, Empty, Modal, Table, Popover -->
+          <div class="ds-grid-2">
+            <div class="ds-panel ds-stack" style="gap: 14px">
+              <strong style="font-size: var(--text-label); color: var(--color-muted)">UiNotice & UiModal</strong>
+              <div class="ui-notice">
+                <p>Card arquivado no backlog.</p>
+                <button type="button" class="ui-btn ui-btn--quiet ui-btn--sm">Desfazer<svg class="ui-btn-underline" data-hand-line="underline"></svg></button>
+                <button type="button" class="ui-btn ui-btn--quiet ui-btn--sm" aria-label="Fechar">×</button>
+              </div>
+              <div class="ds-flex-wrap">
+                <button type="button" class="ui-btn ui-btn--primary ui-btn--sm" id="open-modal-btn">Abrir UiModal (z-50)</button>
+                <button type="button" class="ui-btn ui-btn--danger ui-btn--sm" id="open-confirm-btn">Abrir UiConfirm (z-60)</button>
+              </div>
+              <span style="font-size: var(--text-tiny); color: var(--color-muted)">UiConfirm inicia com foco em <strong>Cancelar</strong> para evitar ação destrutiva por Enter acidental.</span>
+
+              <strong style="font-size: var(--text-label); color: var(--color-muted); margin-top: 6px">Popover (POPOVER_CLASSES)</strong>
+              <div class="popover-demo">
+                <div class="popover-heading">Ações do canal</div>
+                <button type="button" class="popover-row">Renomear canal</button>
+                <button type="button" class="popover-row">Limpar conversa</button>
+                <div class="popover-divider"></div>
+                <button type="button" class="popover-row" style="color: var(--color-danger)">Arquivar canal</button>
+              </div>
+            </div>
+
+            <div class="ds-panel ds-stack" style="gap: 14px">
+              <strong style="font-size: var(--text-label); color: var(--color-muted)">UiSkeleton & UiEmpty</strong>
+              <div style="display: flex; align-items: center; gap: 12px; border: 1px solid var(--color-line); border-radius: var(--radius-md); padding: 12px">
+                <div class="ui-skel-bone" style="width: 32px; height: 32px; border-radius: 9999px; flex: none"></div>
+                <div class="ds-stack" style="flex: 1; gap: 6px">
+                  <div class="ui-skel-bone" style="height: 12px; width: 65%"></div>
+                  <div class="ui-skel-bone" style="height: 10px; width: 45%"></div>
+                </div>
+              </div>
+              <div style="display: flex; flex-direction: column; align-items: center; gap: 8px; text-align: center; padding: 12px; border: 1px dashed var(--color-line); border-radius: var(--radius-md)">
+                <span data-mascot="tudo-em-dia" data-size="52"></span>
+                <strong style="font-size: var(--text-lead)">Tudo em dia por aqui</strong>
+                <span style="font-size: var(--text-caption); color: var(--color-muted); max-width: 36ch">Nenhuma decisão aguardando sua revisão neste canal.</span>
+                <span class="ui-annotation ui-annotation--vertical" data-annotation="comece por aqui" data-dir="down"></span>
+                <button type="button" class="ui-btn ui-btn--approve ui-btn--sm">Novo pedido</button>
+              </div>
+            </div>
+          </div>
+
+          <!-- UiTable -->
+          <div class="ds-panel ui-table-wrap">
+            <strong style="display: block; margin-bottom: 10px; font-size: var(--text-label); color: var(--color-muted)">UiTable</strong>
+            <table class="ui-table">
+              <thead>
+                <tr>
+                  <th>Agente</th>
+                  <th>Estado</th>
+                  <th>Canal</th>
+                  <th class="is-right">Tokens</th>
+                </tr>
+              </thead>
+              <tbody>
+                <tr>
+                  <td><strong>Orquestrador</strong></td>
+                  <td><span class="ui-badge ui-badge--trabalhando" data-badge-glyph="check">trabalhando</span></td>
+                  <td><code>#geral</code></td>
+                  <td class="is-right">12.480</td>
+                </tr>
+                <tr>
+                  <td><strong>Revisor UI</strong></td>
+                  <td><span class="ui-badge ui-badge--precisa" data-badge-glyph="circle">precisa de você</span></td>
+                  <td><code>#design</code></td>
+                  <td class="is-right">4.190</td>
+                </tr>
+                <tr>
+                  <td><strong>QA Rust</strong></td>
+                  <td><span class="ui-badge ui-badge--livre">livre</span></td>
+                  <td><code>#backend</code></td>
+                  <td class="is-right">8.920</td>
+                </tr>
+              </tbody>
+            </table>
+          </div>
+        </section>
+
+        <!-- ===============================================================
+             08. PADRÕES DO PRODUTO
+             =============================================================== -->
+        <section class="ds-section" id="padroes">
+          <div class="ds-section-head">
+            <span class="ds-section-kicker">08 · Composições Reais</span>
+            <div class="ds-section-title-wrap">
+              <h2 class="ds-section-title">Padrões do Produto</h2>
+              <svg style="width: 100%; height: 6px; color: var(--color-graphite)" data-hand-line="underline"></svg>
+            </div>
+            <p class="ds-section-desc">
+              Como os primitivos se combinam nas telas reais do Vokia: propostas de kanban, memórias expansíveis, post-its de permissão, blocos de código/diff e linhas de sidebar.
+            </p>
+          </div>
+
+          <div class="ds-grid-2">
+            <!-- UiProposalCard -->
+            <article class="ui-proposal-card">
+              <p style="margin: 0; font-size: var(--text-caption); font-weight: 500; color: var(--color-muted)">Proposta para o kanban</p>
+              <p style="margin: 0; font-size: var(--text-lead); font-weight: 600; color: var(--color-ink)">Padronizar tokens de contraste no painel lateral</p>
+              <footer style="display: flex; justify-content: flex-end; gap: 8px">
+                <button type="button" class="ui-btn ui-btn--quiet ui-btn--sm">Ajustar<svg class="ui-btn-underline" data-hand-line="underline"></svg></button>
+                <button type="button" class="ui-btn ui-btn--approve ui-btn--sm">Criar no kanban</button>
+              </footer>
+            </article>
+
+            <!-- UiMemoryCard interativo -->
+            <article class="ui-memory-card" id="memory-card-demo">
+              <div class="ds-flex-wrap" style="gap: 6px">
+                <span class="ui-badge ui-badge--lote">frontend</span>
+              </div>
+              <button type="button" id="memory-toggle" aria-expanded="false" style="border: 0; background: transparent; padding: 0; text-align: left; font-family: var(--font-sans); font-size: var(--text-caption); color: var(--color-ink)">
+                <span id="memory-text">Todo componente novo deve consumir tokens de tokens.css via light-dark() sem cores fixas.</span>
+              </button>
+              <footer style="display: flex; align-items: center; justify-content: space-between; gap: 8px">
+                <span style="font-size: var(--text-tiny); color: var(--color-muted)">Orquestrador · usado 6×</span>
+                <button type="button" class="ui-btn ui-btn--quiet ui-btn--sm">Esquecer<svg class="ui-btn-underline" data-hand-line="underline"></svg></button>
+              </footer>
+            </article>
+          </div>
+
+          <!-- Post-it / Permissão inline -->
+          <div class="ds-grid-2">
+            <div class="ds-panel ds-stack" style="gap: 12px">
+              <strong style="font-size: var(--text-label); color: var(--color-muted)">Post-it / Permissão Inline (STICKY_INK_VARS)</strong>
+              <div class="sticky-note" style="display: flex; align-items: center; justify-content: space-between; gap: 12px; transform: rotate(-0.8deg)">
+                <div style="display: flex; align-items: center; gap: 10px">
+                  <span data-mascot="precisa-de-voce" data-size="36"></span>
+                  <div>
+                    <div style="font-size: var(--text-control); font-weight: 600">Executar cargo test no workspace?</div>
+                    <div style="font-size: var(--text-tiny); color: var(--color-muted)">Mesmo no tema escuro, o texto mantém contraste com --color-mark-ink.</div>
+                  </div>
+                </div>
+                <button type="button" class="ui-btn ui-btn--primary ui-btn--sm">Permitir</button>
+              </div>
+            </div>
+
+            <!-- Barra flutuante -->
+            <div class="ds-panel ds-stack" style="gap: 12px; justify-content: space-between">
+              <strong style="font-size: var(--text-label); color: var(--color-muted)">Barra Flutuante (BatchTriageBar · shadow-bar)</strong>
+              <div style="display: flex; justify-content: center; padding: 8px 0">
+                <div class="floating-bar">
+                  <span style="font-size: var(--text-caption); font-weight: 500">3 itens selecionados</span>
+                  <button type="button" class="ui-btn ui-btn--quiet ui-btn--sm">Limpar<svg class="ui-btn-underline" data-hand-line="underline"></svg></button>
+                  <button type="button" class="ui-btn ui-btn--approve ui-btn--sm">Enviar para fila</button>
+                </div>
+              </div>
+            </div>
+          </div>
+
+          <!-- Command & Diff -->
+          <div class="ds-grid-2">
+            <div class="ds-stack">
+              <strong style="font-size: var(--text-label); color: var(--color-muted)">UiCommandBlock</strong>
+              <pre class="ui-command-block">cd desktop &amp;&amp; npm run typecheck &amp;&amp; npm test</pre>
+            </div>
+            <div class="ds-stack">
+              <strong style="font-size: var(--text-label); color: var(--color-muted)">UiDiffBlock</strong>
+              <div class="ui-diff-block">
+                <p class="ui-diff-head">desktop/src/styles/tokens.css</p>
+                <div class="ui-diff-body">
+                  <div class="ui-diff-line ui-diff-line--ctx"> --color-paper: light-dark(#faf8f4, #1c1b1a);</div>
+                  <div class="ui-diff-line ui-diff-line--del">−--color-accent: #e0524a;</div>
+                  <div class="ui-diff-line ui-diff-line--add">+--color-ink-pen: light-dark(#c94a1d, #f58a5b);</div>
+                  <div class="ui-diff-line ui-diff-line--add">+--color-accent: var(--color-ink-pen);</div>
+                </div>
+              </div>
+            </div>
+          </div>
+        </section>
+
+        <!-- ===============================================================
+             09. MOVIMENTO & ACESSIBILIDADE
+             =============================================================== -->
+        <section class="ds-section" id="movimento">
+          <div class="ds-section-head">
+            <span class="ds-section-kicker">09 · Movimento & A11y</span>
+            <div class="ds-section-title-wrap">
+              <h2 class="ds-section-title">Animações & Guardrails</h2>
+              <svg style="width: 100%; height: 6px; color: var(--color-graphite)" data-hand-line="underline"></svg>
+            </div>
+            <p class="ds-section-desc">
+              Todas as animações respeitam <code class="inline-code">prefers-reduced-motion: reduce</code>. Interações de teclado e foco são obrigatórias em toda a interface.
+            </p>
+          </div>
+
+          <div class="ds-grid-3">
+            <div class="ds-panel ds-stack" style="align-items: center; text-align: center">
+              <span class="mascot-label">--animate-dot-1/2/3</span>
+              <div style="display: inline-flex; gap: 5px; padding: 14px 0">
+                <span style="width: 7px; height: 7px; border-radius: 9999px; background: var(--color-ink-pen); animation: var(--animate-dot-1)"></span>
+                <span style="width: 7px; height: 7px; border-radius: 9999px; background: var(--color-ink-pen); animation: var(--animate-dot-2)"></span>
+                <span style="width: 7px; height: 7px; border-radius: 9999px; background: var(--color-ink-pen); animation: var(--animate-dot-3)"></span>
+              </div>
+              <span style="font-size: var(--text-tiny); color: var(--color-muted)">Indicador de agente digitando</span>
+            </div>
+
+            <div class="ds-panel ds-stack" style="align-items: center; text-align: center">
+              <span class="mascot-label">--animate-permission-sway</span>
+              <div style="padding: 6px 0">
+                <span class="ui-badge ui-badge--precisa" style="animation: var(--animate-permission-sway)" data-badge-glyph="circle">Aguardando você</span>
+              </div>
+              <span style="font-size: var(--text-tiny); color: var(--color-muted)">Balanço sutil a cada 8s</span>
+            </div>
+
+            <div class="ds-panel ds-stack" style="align-items: center; text-align: center">
+              <span class="mascot-label">dropAnimations.css</span>
+              <div style="display: inline-flex; gap: 12px; padding: 4px 0">
+                <span style="display: inline-block; animation: drop-breathe 3.6s ease-in-out infinite" data-mascot="feliz" data-size="40"></span>
+                <span style="display: inline-block; animation: drop-think-sway 2.2s ease-in-out infinite" data-mascot="trabalhando" data-size="40"></span>
+                <span style="display: inline-block; animation: drop-celebrate-jump 0.85s ease-in-out infinite" data-mascot="animado" data-size="40"></span>
+              </div>
+              <span style="font-size: var(--text-tiny); color: var(--color-muted)">Respiração, concentração e celebração</span>
+            </div>
+          </div>
+
+          <div class="ds-panel ds-stack">
+            <strong style="font-size: var(--text-lead)">Escala de camadas (<code class="inline-code">z-index</code>) & Checklist A11y</strong>
+            <div class="ds-flex-wrap" style="gap: 8px">
+              <span class="inline-code">z-30 · topbar / sticky</span>
+              <span class="inline-code">z-40 · popover absoluto</span>
+              <span class="inline-code">z-50 · UiModal</span>
+              <span class="inline-code">z-60 · UiConfirm / UiDeleteButton / fixed picker</span>
+              <span class="inline-code">z-70 · UiTooltip / UiCombobox listbox</span>
+            </div>
+            <ul style="margin: 4px 0 0; padding-left: 18px; display: flex; flex-direction: column; gap: 6px; font-size: var(--text-caption); color: var(--color-muted)">
+              <li><strong style="color: var(--color-ink)">Foco visível em tinta</strong>: usar <code class="inline-code">INK_FOCUS_CLASSES</code> (<code class="inline-code">focus-visible:outline-2 focus-visible:outline-ink</code>).</li>
+              <li><strong style="color: var(--color-ink)">Cursores explícitos</strong>: botão habilitado usa <code class="inline-code">cursor-pointer</code>; desabilitado usa <code class="inline-code">disabled:cursor-not-allowed</code>.</li>
+              <li><strong style="color: var(--color-ink)">Modais e popovers</strong>: <kbd class="inline-code">Escape</kbd> fecha, clique fora fecha e o foco retorna ao elemento que abriu.</li>
+              <li><strong style="color: var(--color-ink)">Internacionalização (i18n)</strong>: nenhum texto hardcoded; chaves sempre em <code class="inline-code">pt-BR.json</code> e <code class="inline-code">en-US.json</code>.</li>
+            </ul>
+          </div>
+        </section>
+
+        <!-- ===============================================================
+             10. CONSISTÊNCIA & DO / DON'T
+             =============================================================== -->
+        <section class="ds-section" id="consistencia">
+          <div class="ds-section-head">
+            <span class="ds-section-kicker">10 · Governança Visual</span>
+            <div class="ds-section-title-wrap">
+              <h2 class="ds-section-title">Consistência & Do / Don't</h2>
+              <svg style="width: 100%; height: 6px; color: var(--color-graphite)" data-hand-line="underline"></svg>
+            </div>
+            <p class="ds-section-desc">
+              Regras práticas levantadas na auditoria de <code class="inline-code">desktop/src/</code> para evitar drift visual entre features e manter toda a interface sob o mesmo sistema.
+            </p>
+          </div>
+
+          <div class="ds-grid-2">
+            <article class="rule-card rule-card--do">
+              <span class="rule-tag">✓ Faça</span>
+              <strong style="font-size: var(--text-control)">Use sempre tokens de escala e cor</strong>
+              <p style="margin: 0; font-size: var(--text-caption); color: var(--color-muted)">
+                Prefira <code class="inline-code">text-micro</code> (10px), <code class="inline-code">text-tiny</code> (11px), <code class="inline-code">text-meta</code> (11.5px) e <code class="inline-code">text-small</code> (12px). Para terminais e logs escuros, use <code class="inline-code">--color-term-*</code>; para gráficos de branch/commits, use <code class="inline-code">--color-project-*</code>.
+              </p>
+            </article>
+            <article class="rule-card rule-card--dont">
+              <span class="rule-tag">✕ Evite</span>
+              <strong style="font-size: var(--text-control)">Valores arbitrários ou hex fixo</strong>
+              <p style="margin: 0; font-size: var(--text-caption); color: var(--color-muted)">
+                Não escreva <code class="inline-code">text-[11px]</code>, <code class="inline-code">text-[12px]</code> ou cores hex hardcoded em componentes de UI. Exceções legítimas restringem-se a logos de provedores externos, confete de celebração e botão fechar nativo do Windows.
+              </p>
+            </article>
+            <article class="rule-card rule-card--do">
+              <span class="rule-tag">✓ Faça</span>
+              <strong style="font-size: var(--text-control)">Reaproveite primitivos de src/ui/</strong>
+              <p style="margin: 0; font-size: var(--text-caption); color: var(--color-muted)">
+                Use <code class="inline-code">UiButton</code>, <code class="inline-code">UiInput</code>, <code class="inline-code">UiTextarea</code>, <code class="inline-code">UiSelect</code>, <code class="inline-code">UiCreateButton</code>, <code class="inline-code">UiEditButton</code>, <code class="inline-code">UiDeleteButton</code>, <code class="inline-code">UiCloseButton</code>, <code class="inline-code">UiTooltip</code>, <code class="inline-code">UiConfirm</code> e <code class="inline-code">UiModal</code> (<code class="inline-code">size="sm|md|lg|xl"</code> + slot <code class="inline-code">#footer</code>) para manter foco, teclado e sombra idênticos.
+              </p>
+            </article>
+            <article class="rule-card rule-card--dont">
+              <span class="rule-tag">✕ Evite</span>
+              <strong style="font-size: var(--text-control)">Duplicar diálogos e inputs crus</strong>
+              <p style="margin: 0; font-size: var(--text-caption); color: var(--color-muted)">
+                Antes de criar um novo <code class="inline-code">role="dialog"</code> ou estilizar um <code class="inline-code">&lt;input&gt;</code>/<code class="inline-code">&lt;select&gt;</code> manual, estenda o primitivo em <code class="inline-code">src/ui/</code> (ex.: prop <code class="inline-code">size</code> e slot <code class="inline-code">footer</code> em <code class="inline-code">UiModal</code>).
+              </p>
+            </article>
+          </div>
+        </section>
+      </main>
+    </div>
+  </div>
+
+  <!-- Modal interativo (UiModal) -->
+  <div class="ui-modal-backdrop" id="demo-modal-backdrop" role="dialog" aria-modal="true" aria-labelledby="demo-modal-title">
+    <div class="ui-modal">
+      <header class="ui-modal-head">
+        <h3 id="demo-modal-title">Exemplo de UiModal</h3>
+        <button type="button" class="ui-icon-btn" id="close-modal-btn" aria-label="Fechar modal">✕</button>
+      </header>
+      <div class="ui-modal-body ds-stack">
+        <p style="margin: 0; font-size: var(--text-body); color: var(--color-muted)">
+          Este diálogo segue o contrato do Vokia: fundo com <code class="inline-code">--color-overlay</code>, cartão com <code class="inline-code">--shadow-paper</code>, fechamento por <kbd class="inline-code">Escape</kbd> ou clique fora e retorno de foco ao botão que abriu.
+        </p>
+        <div style="display: flex; justify-content: flex-end; gap: 8px; margin-top: 8px">
+          <button type="button" class="ui-btn ui-btn--quiet ui-btn--sm" id="cancel-modal-btn">Cancelar<svg class="ui-btn-underline" data-hand-line="underline"></svg></button>
+          <button type="button" class="ui-btn ui-btn--approve ui-btn--sm" id="confirm-modal-btn">Confirmar</button>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- Confirm interativo (UiConfirm) -->
+  <div class="ui-modal-backdrop" style="z-index: 60" id="demo-confirm-backdrop" role="dialog" aria-modal="true" aria-labelledby="demo-confirm-title">
+    <div class="ui-modal" style="max-width: 400px">
+      <div class="ui-modal-body ds-stack" style="padding: 20px; gap: 16px">
+        <div style="display: flex; align-items: flex-start; justify-content: space-between; gap: 8px">
+          <h3 id="demo-confirm-title" style="margin: 0; font-size: var(--text-control); font-weight: 700; color: var(--color-ink)">Remover agente do projeto</h3>
+          <button type="button" class="ui-icon-btn" id="close-confirm-btn" aria-label="Fechar">✕</button>
+        </div>
+        <p style="margin: 0; font-size: var(--text-caption); color: var(--color-muted)">
+          Esta ação desvincula o agente do projeto atual. O foco inicial cai em <strong>Cancelar</strong> por segurança.
+        </p>
+        <div style="display: flex; justify-content: flex-end; gap: 8px">
+          <button type="button" class="ui-btn ui-btn--quiet ui-btn--lg" id="cancel-confirm-btn">Cancelar<svg class="ui-btn-underline" data-hand-line="underline"></svg></button>
+          <button type="button" class="ui-btn ui-btn--danger ui-btn--lg" id="accept-confirm-btn">Remover</button>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- Toast de cópia -->
+  <div class="ds-toast" id="ds-toast" role="status" aria-live="polite"></div>
+
+  <script>
+    (() => {
+      // ===================================================================
+      // 1. MOTOR HAND-DRAWN (port fiel de desktop/src/ui/sketch/sketchPath.ts)
+      // ===================================================================
+      const DEFAULT_JITTER = 1.2;
+      const SECOND_PASS_JITTER_RATIO = 0.8;
+      const OVERSHOOT_RATIO = 0.04;
+      const ELLIPSE_POINTS = 8;
+      const ELLIPSE_TURN = 1.12;
+      const ELLIPSE_RADIUS_NOISE = 0.5;
+      const CATMULL_TENSION = 6;
+      const ARROW_HEAD_MAX = 8;
+      const ARROW_HEAD_RATIO = 0.35;
+      const ARROW_HEAD_ANGLE = Math.PI / 7;
+      const SCRIBBLE_STROKES = 5;
+      const HAND_UNDERLINE_PATH = 'M1 3.4C14 2 22 4.6 36 3.2S58 2.2 70 3.6 88 4.4 99 2.8';
+
+      function mulberry32(seed) {
+        let state = seed >>> 0;
+        return () => {
+          state = (state + 0x6d2b79f5) >>> 0;
+          let t = state;
+          t = Math.imul(t ^ (t >>> 15), t | 1);
+          t ^= t + Math.imul(t ^ (t >>> 7), t | 61);
+          return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
+        };
+      }
+
+      const num = (v) => (Number.isFinite(v) ? v : 0).toFixed(2);
+      const pt = (x, y) => `${num(x)} ${num(y)}`;
+      const noise = (rand, j) => (rand() * 2 - 1) * j;
+      const jittered = (rand, x, y, j) => ({ x: x + noise(rand, j), y: y + noise(rand, j) });
+
+      function cubic(rand, from, to, j) {
+        const ctrl = (r) => pt(from.x + (to.x - from.x) * r + noise(rand, j), from.y + (to.y - from.y) * r + noise(rand, j));
+        return `C${ctrl(1 / 3)} ${ctrl(2 / 3)} ${pt(to.x, to.y)}`;
+      }
+
+      function stroke(rand, points, j) {
+        const [first, ...rest] = points;
+        return `M${pt(first.x, first.y)}${rest.map((to, i) => cubic(rand, points[i], to, j)).join('')}`;
+      }
+
+      function polygonPass(rand, vertices, j) {
+        const corners = vertices.map((v) => jittered(rand, v.x, v.y, j));
+        const [start, next] = corners;
+        const overshoot = { x: start.x + (next.x - start.x) * OVERSHOOT_RATIO, y: start.y + (next.y - start.y) * OVERSHOOT_RATIO };
+        return stroke(rand, [...corners, start, overshoot], j);
+      }
+
+      function sketchLine(x1, y1, x2, y2, seed, j = DEFAULT_JITTER) {
+        const rand = mulberry32(seed);
+        return stroke(rand, [jittered(rand, x1, y1, j / 2), jittered(rand, x2, y2, j / 2)], j);
+      }
+
+      function sketchRect(w, h, seed, j = DEFAULT_JITTER) {
+        const rand = mulberry32(seed);
+        const corners = [{ x: 0, y: 0 }, { x: w, y: 0 }, { x: w, y: h }, { x: 0, y: h }];
+        return polygonPass(rand, corners, j) + polygonPass(rand, corners, j * SECOND_PASS_JITTER_RATIO);
+      }
+
+      function sketchEllipse(w, h, seed, j = DEFAULT_JITTER) {
+        const rand = mulberry32(seed);
+        const rx = w / 2, ry = h / 2;
+        const start = rand() * Math.PI * 2;
+        const pts = [];
+        for (let i = 0; i <= ELLIPSE_POINTS; i++) {
+          const a = start + (i / ELLIPSE_POINTS) * Math.PI * 2 * ELLIPSE_TURN;
+          const wobble = 1 + noise(rand, j * ELLIPSE_RADIUS_NOISE) / Math.max(rx, ry, 1);
+          pts.push({ x: rx + Math.cos(a) * rx * wobble, y: ry + Math.sin(a) * ry * wobble });
+        }
+        const segs = pts.slice(0, -1).map((curr, i) => {
+          const prev = pts[Math.max(i - 1, 0)];
+          const next = pts[i + 1];
+          const after = pts[Math.min(i + 2, pts.length - 1)];
+          const c1 = { x: curr.x + (next.x - prev.x) / CATMULL_TENSION, y: curr.y + (next.y - prev.y) / CATMULL_TENSION };
+          const c2 = { x: next.x - (after.x - curr.x) / CATMULL_TENSION, y: next.y - (after.y - curr.y) / CATMULL_TENSION };
+          return `C${pt(c1.x, c1.y)} ${pt(c2.x, c2.y)} ${pt(next.x, next.y)}`;
+        });
+        return `M${pt(pts[0].x, pts[0].y)}${segs.join('')}`;
+      }
+
+      function sketchArrow(x1, y1, x2, y2, seed, j = DEFAULT_JITTER) {
+        const shaft = sketchLine(x1, y1, x2, y2, seed, j);
+        const dx = x2 - x1, dy = y2 - y1, len = Math.hypot(dx, dy);
+        if (!len) return shaft;
+        const head = Math.min(len * ARROW_HEAD_RATIO, ARROW_HEAD_MAX);
+        const back = Math.atan2(dy, dx) + Math.PI;
+        const wing = (turn, off) => sketchLine(x2, y2, x2 + Math.cos(back + turn) * head, y2 + Math.sin(back + turn) * head, seed + off, j);
+        return shaft + wing(ARROW_HEAD_ANGLE, 1) + wing(-ARROW_HEAD_ANGLE, 2);
+      }
+
+      function sketchCheck(w, h, seed, j = DEFAULT_JITTER) {
+        return sketchLine(w * 0.1, h * 0.55, w * 0.4, h * 0.9, seed, j) +
+               sketchLine(w * 0.4, h * 0.9, w * 0.95, h * 0.1, seed + 1, j);
+      }
+
+      function sketchStrike(w, h, seed, j = DEFAULT_JITTER) {
+        return sketchLine(0, h * 0.6, w, h * 0.4, seed, j) +
+               sketchLine(0, h * 0.5, w, h * 0.55, seed + 1, j);
+      }
+
+      function sketchScribble(w, h, seed, j = DEFAULT_JITTER) {
+        const step = w / SCRIBBLE_STROKES;
+        let d = '';
+        for (let i = 0; i < SCRIBBLE_STROKES; i++) {
+          const top = i % 2 === 0;
+          d += sketchLine(step * i, top ? 0 : h, step * (i + 1), top ? h : 0, seed + i, j);
+        }
+        return d;
+      }
+
+      function populateHandLine(svg, variant = 'underline') {
+        const shapes = {
+          underline: { box: '0 0 100 6', d: HAND_UNDERLINE_PATH },
+          circle: { box: '0 0 100 40', d: sketchEllipse(100, 40, 3) },
+          strike: { box: '0 0 100 8', d: sketchStrike(100, 8, 3) },
+          scribble: { box: '0 0 100 40', d: sketchScribble(100, 40, 3) },
+        };
+        const s = shapes[variant] || shapes.underline;
+        svg.setAttribute('viewBox', s.box);
+        svg.setAttribute('preserveAspectRatio', 'none');
+        svg.setAttribute('fill', 'none');
+        svg.setAttribute('stroke', 'currentColor');
+        svg.setAttribute('aria-hidden', 'true');
+        svg.innerHTML = `<path d="${s.d}" stroke-width="1.4" stroke-linecap="round" vector-effect="non-scaling-stroke"/>`;
+      }
+
+      // ===================================================================
+      // 2. MARCA & MASCOTE (brandLogo.ts + mascotArt.ts)
+      // ===================================================================
+      const LOGO_V = 'M6 16 H20 L32 44 L44 16 H58 L38 60 H26 Z';
+      const LOGO_FLAME = 'M32 40 C 24 34, 23 25, 28 18 C 31 14, 31 9, 29 3 C 38 7, 43 15, 41 24 C 40 29, 37 33, 32 40 Z';
+      const LOGO_CORE = 'M32 34 C 29 31, 28 27, 30 23 C 31 21, 32 19, 32 16 C 35 19, 36 23, 35 27 C 34 30, 33 32, 32 34 Z';
+      const LOGO_CUT = 'M32 44 L36 34 C 34 37, 33 39, 32 40 C 31 39, 30 37, 28 34 Z';
+      const LOGO_DROP = 'M32 3 C 36 12, 52 24, 52 40 a20 20 0 0 1 -40 0 C 12 24, 28 12, 32 3 Z';
+      const LOGO_DROP_CUT = 'M20 30 H28 L32 41 L36 30 H44 L35 52 H29 Z';
+
+      let uid = 0;
+      function renderLogo(variant, size) {
+        const id = `vk-l-${uid++}`;
+        if (variant === 'cheio') {
+          return `<svg width="${size}" height="${size}" viewBox="0 0 64 64" aria-hidden="true"><path d="${LOGO_V}" fill="currentColor"/><path d="${LOGO_FLAME}" fill="currentColor"/><path d="${LOGO_CUT}" style="fill:var(--logo-cut,var(--color-bg))"/></svg>`;
+        }
+        if (variant === 'contorno') {
+          return `<svg width="${size}" height="${size}" viewBox="0 0 64 64" aria-hidden="true"><path d="${LOGO_V}" fill="none" stroke="currentColor" stroke-width="3" stroke-linejoin="round"/><path d="${LOGO_FLAME}" fill="none" stroke="currentColor" stroke-width="3" stroke-linejoin="round"/></svg>`;
+        }
+        if (variant === 'gota') {
+          return `<svg width="${size}" height="${size}" viewBox="0 0 64 64" aria-hidden="true"><path d="${LOGO_DROP}" fill="currentColor"/><path d="${LOGO_DROP_CUT}" style="fill:var(--logo-cut,var(--color-bg))"/></svg>`;
+        }
+        return `<svg width="${size}" height="${size}" viewBox="0 0 64 64" aria-hidden="true"><defs><linearGradient id="${id}v" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#f08a3c"/><stop offset="1" stop-color="#e0524a"/></linearGradient><linearGradient id="${id}f" x1="0" y1="1" x2="0" y2="0"><stop offset="0" stop-color="#f08a3c"/><stop offset="1" stop-color="#f6b24a"/></linearGradient></defs><path d="${LOGO_V}" fill="url(#${id}v)"/><path d="${LOGO_FLAME}" fill="url(#${id}f)"/><path d="${LOGO_CORE}" fill="#ffe08a" opacity=".9"/></svg>`;
+      }
+
+      const FLAME_BODY = 'M32 4 C 34 11, 38 14, 42 19 C 49 27, 52 33, 52 40 C 52 52, 43 60, 32 60 C 21 60, 12 52, 12 40 C 12 31, 18 24, 23 18 C 24 23, 26 25, 29 26 C 27 19, 28 11, 32 4 Z';
+      const FLAME_TUFT = 'M36 8 C 41 11, 43 6, 42 2 C 46 6, 46 13, 40 16 Z';
+      const sh = (tag, attrs, fill, stroke) => ({ tag, attrs, fill, stroke });
+      const strk = (d, stroke, w) => sh('path', { d, 'stroke-width': w, 'stroke-linecap': 'round' }, 'none', stroke);
+      const shadow = (cy, rx) => sh('ellipse', { cx: 32, cy, rx, ry: 3, opacity: 0.12 }, '#000');
+      const flame = (p) => [sh('path', { d: FLAME_BODY }, p), sh('path', { d: FLAME_TUFT }, p)];
+      const eye = (cx, px, py, face, gx, gy) => [
+        sh('ellipse', { cx, cy: 40, rx: 3.6, ry: 4.4 }, face),
+        sh('circle', { cx: px, cy: py, r: 2 }, '#1c1c21'),
+        ...(gx !== undefined ? [sh('circle', { cx: gx, cy: gy, r: 0.8 }, face)] : []),
+      ];
+      const cheeks = [
+        sh('ellipse', { cx: 22, cy: 44, rx: 3, ry: 1.6, opacity: 0.45 }, '#ff8f8f'),
+        sh('ellipse', { cx: 42, cy: 44, rx: 3, ry: 1.6, opacity: 0.45 }, '#ff8f8f'),
+      ];
+      const legs = [
+        strk('M25 58 V71 M39 58 V71', 'ink', 3.5),
+        sh('path', { d: 'M20 74 C 20 71, 24 70, 26 70 H30 V74 Z M34 74 V70 H38 C 40 70, 44 71, 44 74 Z' }, 'ink'),
+        sh('path', { d: 'M21 72 H29', 'stroke-width': 1, opacity: 0.55 }, 'none', 'surface'),
+      ];
+      const armsDown = [
+        strk('M13 44 C 8 46, 7 50, 8 54 M51 44 C 56 46, 57 50, 56 54', 'ink', 3.5),
+        sh('circle', { cx: 8, cy: 55, r: 3.2 }, 'ink'),
+        sh('circle', { cx: 56, cy: 55, r: 3.2 }, 'ink'),
+      ];
+      const armsUp = [
+        strk('M13 42 C 8 38, 6 33, 7 28 M51 42 C 56 38, 58 33, 57 28', 'ink', 3.5),
+        sh('circle', { cx: 7, cy: 26, r: 3.4 }, 'ink'),
+        sh('circle', { cx: 57, cy: 26, r: 3.4 }, 'ink'),
+      ];
+      const smile = (f) => strk('M28 48.5 Q32 53 36 48.5', f, 2);
+      const wink = (f) => strk('M35.5 40.5 Q39 37 42.5 40.5', f, 2);
+      const happyEyes = sh('path', { d: 'M21.5 41 L25 37.5 L28.5 41 M35.5 41 L39 37.5 L42.5 41', 'stroke-width': 2.2, 'stroke-linecap': 'round', 'stroke-linejoin': 'round' }, 'none', 'surface');
+      const openMouth = sh('path', { d: 'M27.5 48 Q32 55 36.5 48 Z' }, 'surface');
+
+      const felizParts = [shadow(76, 20), ...legs, ...armsDown, ...flame('ink'), ...cheeks, ...eye(25, 25.6, 40.4, 'surface', 26.5, 38.6), ...eye(39, 39.6, 40.4, 'surface', 40.5, 38.6), smile('surface')];
+      const raisedParts = [shadow(76, 20), ...legs, ...armsUp, ...flame('ink'), ...cheeks, happyEyes, openMouth];
+
+      const MASCOT_ART = {
+        feliz: { vb: '0 -8 64 88', parts: felizParts },
+        piscando: { vb: '0 -8 64 88', parts: [shadow(76, 20), ...legs, ...armsDown, ...flame('ink'), ...cheeks, ...eye(25, 25.8, 40.4, 'surface'), wink('surface'), smile('surface')] },
+        animado: { vb: '0 -8 64 88', parts: raisedParts },
+        'de-costas': { vb: '0 -8 64 88', parts: [shadow(76, 20), legs[0], legs[1], strk('M13 44 C 8 46, 7 50, 8 54 M51 44 C 56 46, 57 50, 56 54', 'ink', 3.5), ...flame('ink'), sh('path', { d: 'M24 30 C 26 36, 26 42, 24 48', 'stroke-width': 1.5, 'stroke-linecap': 'round', opacity: 0.25 }, 'none', '#fff')] },
+        trabalhando: { vb: '0 -8 64 88', parts: [shadow(76, 20), ...legs, strk('M14 46 C 14 52, 18 55, 22 55 M50 46 C 50 52, 46 55, 42 55', 'ink', 3.5), ...flame('ink'), ...cheeks, ...eye(25, 25.6, 40.4, 'surface', 26.5, 38.6), ...eye(39, 39.6, 40.4, 'surface', 40.5, 38.6), smile('surface'), sh('rect', { x: 19, y: 50, width: 26, height: 15, rx: 2, 'stroke-width': 1.2 }, '#2f2f36', 'surface'), sh('circle', { cx: 32, cy: 57.5, r: 1.8, opacity: 0.8 }, 'surface'), sh('rect', { x: 15, y: 64, width: 34, height: 3, rx: 1.5 }, '#2f2f36')] },
+        'precisa-de-voce': { vb: '0 -8 64 88', parts: [shadow(76, 20), ...legs, strk('M13 44 C 8 46, 6 50, 6 54', 'ink', 3.5), sh('circle', { cx: 6, cy: 55, r: 3.2 }, 'ink'), strk('M51 42 C 56 38, 58 33, 57 28', 'ink', 3.5), sh('circle', { cx: 57, cy: 26, r: 3.4 }, 'ink'), ...flame('ink'), ...cheeks, ...eye(25, 25.8, 40.4, 'surface'), wink('surface'), smile('surface')] },
+        'tudo-em-dia': { vb: '0 -8 64 88', parts: felizParts },
+        erro: { vb: '0 -8 64 88', parts: [shadow(76, 20), ...legs, ...armsDown, strk('M44 6 C 40 2, 46 -2, 42 -6 M48 10 C 46 6, 51 3, 48 -1', '#a6a6b0', 2), sh('path', { d: 'M32 14 C 34 19, 38 22, 42 26 C 49 32, 52 36, 52 42 C 52 53, 43 60, 32 60 C 21 60, 12 53, 12 42 C 12 34, 18 28, 22 24 C 24 28, 27 29, 29 30 C 28 25, 29 19, 32 14 Z' }, 'ink'), ...eye(25, 25, 41.4, 'surface'), ...eye(39, 39, 41.4, 'surface'), strk('M21 34 L28 32.5 M43 34 L36 32.5', 'surface', 1.8), strk('M28.5 50.5 Q32 47.5 35.5 50.5', 'surface', 2)] },
+        pausado: { vb: '0 -8 64 88', parts: [shadow(60, 17), sh('path', { d: 'M14 52 C 14 42, 22 36, 32 36 C 42 36, 50 42, 50 52 C 50 57, 42 60, 32 60 C 22 60, 14 57, 14 52 Z' }, 'ink'), sh('path', { d: 'M30 36 C 30 32, 33 30, 34 27 C 36 30, 35 34, 34 36 Z', opacity: 0.7 }, 'ink'), strk('M21.5 48 Q25 51 28.5 48 M35.5 48 Q39 51 42.5 48', 'surface', 2), strk('M29.5 54 Q32 55.6 34.5 54', 'surface', 1.8)] },
+        'atualizacao-pronta': { vb: '0 -8 64 88', parts: raisedParts },
+        'head:cor': { vb: '0 0 64 64', parts: [...flame('brand'), ...cheeks, ...eye(25, 25.6, 40.4, '#fff', 26.5, 38.6), ...eye(39, 39.6, 40.4, '#fff', 40.5, 38.6), smile('#fff')] },
+        'head:preto': { vb: '0 0 64 64', parts: [...flame('ink'), ...cheeks, ...eye(25, 25.6, 40.4, 'surface', 26.5, 38.6), ...eye(39, 39.6, 40.4, 'surface', 40.5, 38.6), smile('surface')] },
+      };
+
+      function renderMascot(look, size = 64) {
+        const art = MASCOT_ART[look] || MASCOT_ART.feliz;
+        const gid = `vk-m-${uid++}`;
+        const paint = (p) => {
+          if (!p) return '';
+          if (p === 'brand') return `url(#${gid})`;
+          if (p === 'ink' || p === 'surface') return `var(--color-${p})`;
+          return p;
+        };
+        const defs = look === 'head:cor'
+          ? `<defs><linearGradient id="${gid}" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#f6b24a"/><stop offset=".55" stop-color="#f08a3c"/><stop offset="1" stop-color="#e0524a"/></linearGradient></defs>`
+          : '';
+        const body = art.parts.map((p) => {
+          const attrs = Object.entries(p.attrs).map(([k, v]) => `${k}="${v}"`).join(' ');
+          const styleParts = [];
+          if (p.fill === 'ink' || p.fill === 'surface') styleParts.push(`fill:${paint(p.fill)}`);
+          if (p.stroke === 'ink' || p.stroke === 'surface') styleParts.push(`stroke:${paint(p.stroke)}`);
+          const fillAttr = p.fill && p.fill !== 'ink' && p.fill !== 'surface' ? ` fill="${paint(p.fill)}"` : '';
+          const strokeAttr = p.stroke && p.stroke !== 'ink' && p.stroke !== 'surface' ? ` stroke="${paint(p.stroke)}"` : '';
+          const styleAttr = styleParts.length ? ` style="${styleParts.join(';')}"` : '';
+          return `<${p.tag} ${attrs}${fillAttr}${strokeAttr}${styleAttr}/>`;
+        }).join('');
+        return `<svg width="${size}" height="${size}" viewBox="${art.vb}" aria-hidden="true">${defs}${body}</svg>`;
+      }
+
+      // Popular logos e mascotes inline
+      document.querySelectorAll('[data-logo]').forEach((el) => {
+        el.innerHTML = renderLogo(el.dataset.logo, Number(el.dataset.size || 32));
+      });
+      document.querySelectorAll('[data-mascot]').forEach((el) => {
+        el.innerHTML = renderMascot(el.dataset.mascot, Number(el.dataset.size || 56));
+      });
+
+      const mascotGallery = document.getElementById('mascot-gallery');
+      Object.keys(MASCOT_ART).forEach((look) => {
+        const card = document.createElement('div');
+        card.className = 'mascot-card';
+        card.innerHTML = `${renderMascot(look, 58)}<span class="mascot-label">${look}</span>`;
+        mascotGallery.appendChild(card);
+      });
+
+      // ===================================================================
+      // 3. TABELA DE CORES & TOKENS (desktop/src/styles/tokens.css)
+      // ===================================================================
+      const COLOR_GROUPS = [
+        {
+          title: 'Papel, Superfícies & Linhas',
+          items: [
+            ['--color-paper', '#faf8f4', '#1c1b1a', 'Fundo principal (--color-bg)'],
+            ['--color-surface', '#fffdf9', '#242321', 'Cards, modais, inputs'],
+            ['--color-surface-2', '#f3f0ea', '#2d2b28', 'Superfície elevada / chips'],
+            ['--color-graph-paper', '#fcf6e3', '#17171c', 'Fundo do protótipo'],
+            ['--color-line', '#e7e3da', '#3a3834', 'Bordas e divisores'],
+            ['--color-graphite', '#8c8678', '#9c968b', 'Traços de lápis / dividers'],
+            ['--color-graphite-soft', '#d9d3c6', '#43403b', 'Base da sombra de papel'],
+            ['--color-dot', '#e3e3e8', '#2c2a27', 'Pontos do dot-grid'],
+            ['--color-hover', 'rgba(28,28,33,.09)', 'rgba(240,237,230,.10)', 'Véu de hover neutro'],
+            ['--color-overlay', 'rgba(24,22,31,.36)', 'rgba(24,22,31,.36)', 'Backdrop de modal'],
+          ],
+        },
+        {
+          title: 'Tinta & Acento',
+          items: [
+            ['--color-ink', '#1c1c21', '#f0ede6', 'Texto principal e foco'],
+            ['--color-muted', '#6a6a75', '#b5b0a6', 'Texto secundário'],
+            ['--color-faint', '#6b6b75', '#8b867d', 'Metadados e placeholders'],
+            ['--color-ink-pen', '#c94a1d', '#f58a5b', 'Acento / seleção (--color-accent)'],
+            ['--color-accent-soft', '#ece8e0', '#33312d', 'Fundo suave de acento'],
+            ['--color-accent-ink', '#ffffff', '#1c1b1a', 'Texto sobre --color-accent'],
+          ],
+        },
+        {
+          title: 'Semânticas',
+          items: [
+            ['--color-ok', '#2f9e5b', '#5fd08e', 'Sucesso e concluído'],
+            ['--color-ok-soft', '#e7f5ec', '#1f3327', 'Fundo diff add / ok'],
+            ['--color-warn', '#e07b24', '#ffa257', 'Alerta / faixa de uso'],
+            ['--color-warn-text', '#a55917', '#ffa257', 'Texto de aviso acessível'],
+            ['--color-warn-soft', '#fdf0e4', '#38281c', 'Fundo suave de aviso'],
+            ['--color-danger', '#be3c2f', '#ff7f70', 'Erro e ação destrutiva'],
+          ],
+        },
+        {
+          title: 'Marca-texto & Post-it (sempre com --color-mark-ink)',
+          items: [
+            ['--color-sticky', '#fff1a8', '#e8dc8f', 'Post-it / --color-mark-yellow'],
+            ['--color-mark-green', '#c8ecd0', '#a9dcb6', 'Selo trabalhando / destaque'],
+            ['--color-mark-pink', '#f9cfd6', '#eeb0bb', 'Selo erro / destaque'],
+            ['--color-mark-blue', '#cfe0fa', '#a8c4ee', 'Destaque azul'],
+            ['--color-mark-ink', '#1c1c21', '#1c1c21', 'Tinta fixa sobre pastéis'],
+          ],
+        },
+        {
+          title: 'Features & Cliente',
+          items: [
+            ['--color-feature-blue', '#256abe', '#2a78d6', 'Etiqueta feature azul'],
+            ['--color-feature-green', '#137954', '#1baf7a', 'Etiqueta feature verde'],
+            ['--color-feature-orange', '#eb6834', '#eb6834', 'Etiqueta feature laranja'],
+            ['--color-feature-purple', '#6250d6', '#6250d6', 'Etiqueta feature roxa'],
+            ['--color-client', '#c2185b', '#c2185b', 'Etiqueta de cliente'],
+          ],
+        },
+        {
+          title: 'Paleta de Projetos & Chat de Agentes (16 cores)',
+          items: [
+            ['--color-project-rose', '#e54166', '#d9a0ad', 'Rosa'],
+            ['--color-project-peach', '#ab5000', '#dcb08a', 'Pêssego'],
+            ['--color-project-yellow', '#a57f00', '#d8c985', 'Amarelo'],
+            ['--color-project-green', '#007b21', '#a2c796', 'Verde'],
+            ['--color-project-teal', '#008d80', '#92c3ba', 'Turquesa'],
+            ['--color-project-blue', '#0074af', '#99b7d8', 'Azul'],
+            ['--color-project-purple', '#886df9', '#b4a7d6', 'Roxo'],
+            ['--color-project-pink', '#b639a5', '#d5a3c3', 'Pink'],
+            ['--color-project-indigo', '#4f46e5', '#a5b4fc', 'Índigo'],
+            ['--color-project-cyan', '#0891b2', '#67e8f9', 'Ciano'],
+            ['--color-project-emerald', '#059669', '#6ee7b7', 'Esmeralda'],
+            ['--color-project-lime', '#65a30d', '#bef264', 'Lima'],
+            ['--color-project-amber', '#d97706', '#fcd34d', 'Âmbar'],
+            ['--color-project-orange', '#ea580c', '#fdba74', 'Laranja'],
+            ['--color-project-slate', '#475569', '#94a3b8', 'Ardósia'],
+            ['--color-project-crimson', '#be123c', '#fda4af', 'Carmesim'],
+            ['--color-project-line', 'var(--color-line)', '#34322e', 'Borda de swatch no escuro'],
+          ],
+        },
+      ];
+
+      const TERM_ITEMS = [
+        ['--color-term-bg', '#1f1e1c', '#1f1e1c', 'Fundo do console'],
+        ['--color-term-surface', '#191816', '#191816', 'Cabeçalho do console'],
+        ['--color-term-line', '#3a3834', '#3a3834', 'Borda do console'],
+        ['--color-term-ink', '#f0ede6', '#f0ede6', 'Texto padrão'],
+        ['--color-term-muted', '#a8a298', '#a8a298', 'Texto secundário'],
+        ['--color-term-ok', '#5fd08e', '#5fd08e', 'Sucesso'],
+        ['--color-term-warn', '#ffa257', '#ffa257', 'Aviso'],
+        ['--color-term-danger', '#ff7f70', '#ff7f70', 'Erro'],
+        ['--color-term-accent', '#a8a5ff', '#a8a5ff', 'Destaque / menção'],
+        ['--color-term-user', '#7aa2f7', '#7aa2f7', 'Prefixo usuário'],
+        ['--color-term-agent', '#7dd3c8', '#7dd3c8', 'Prefixo agente'],
+      ];
+
+      function makeSwatch([token, light, dark, role]) {
+        const btn = document.createElement('button');
+        btn.type = 'button';
+        btn.className = 'swatch-card';
+        btn.title = `Copiar var(${token})`;
+        btn.innerHTML = `
+          <div class="swatch-color" style="background: var(${token})"></div>
+          <div class="swatch-meta">
+            <span class="swatch-name">${token.replace('--color-', '')}</span>
+            <span class="swatch-vals">☀ ${light} · ☾ ${dark}</span>
+            <span class="swatch-role">${role}</span>
+          </div>`;
+        btn.addEventListener('click', () => copyText(`var(${token})`));
+        return btn;
+      }
+
+      const colorRoot = document.getElementById('color-sections');
+      COLOR_GROUPS.forEach((g) => {
+        const wrap = document.createElement('div');
+        wrap.className = 'ds-stack';
+        wrap.innerHTML = `<h3 class="ds-subhead" style="margin-top:0">${g.title}</h3>`;
+        const grid = document.createElement('div');
+        grid.className = 'swatch-grid';
+        g.items.forEach((item) => grid.appendChild(makeSwatch(item)));
+        wrap.appendChild(grid);
+        colorRoot.appendChild(wrap);
+      });
+
+      const termRoot = document.getElementById('term-swatches');
+      TERM_ITEMS.forEach((item) => termRoot.appendChild(makeSwatch(item)));
+
+      // ===================================================================
+      // 4. ESCALA TIPOGRÁFICA
+      // ===================================================================
+      const TYPE_SCALE = [
+        ['--text-title', '44px · 600 · -0.035em · 1.05', 'Vokia', 'font-size:44px;font-weight:600;letter-spacing:-0.035em;line-height:1.05'],
+        ['--text-page', '22px · 600 · -0.02em · 1.15', 'Título de página', 'font-size:22px;font-weight:600;letter-spacing:-0.02em;line-height:1.15'],
+        ['--text-section', '22px · 600 · -0.02em · normal', 'Título de seção', 'font-size:22px;font-weight:600;letter-spacing:-0.02em'],
+        ['--text-card-title', '18px · 600 · normal', 'Título de cartão', 'font-size:18px;font-weight:600'],
+        ['--text-annotation', '17px · Caveat · 1.2', 'Anotação feita à mão', 'font-family:var(--font-hand);font-size:17px;line-height:1.2'],
+        ['--text-lead', '15px · 600 · normal', 'Subtítulo ou destaque de proposta', 'font-size:15px;font-weight:600'],
+        ['--text-body', '14px · 400 · 1.55', 'Corpo de texto padrão para leitura confortável na interface.', 'font-size:14px;line-height:1.55'],
+        ['--text-control', '13.5px · 400/500 · normal', 'Texto de botão grande, input e checkbox', 'font-size:13.5px;font-weight:500'],
+        ['--text-label', '13px · 500 · normal', 'Rótulo de campo, chip e botão pequeno', 'font-size:13px;font-weight:500'],
+        ['--text-caption', '12.5px · 400 · normal', 'Linha de sidebar, selo, tabela e nota', 'font-size:12.5px'],
+        ['--text-small', '12px · 400 · normal', 'Marca compacta, diff e bloco de comando', 'font-size:12px'],
+        ['--text-meta', '11.5px · 400 · normal', 'Cabeçalho de tabela, descrição de campo e mono', 'font-size:11.5px;color:var(--color-muted)'],
+        ['--text-tiny', '11px · 400/600 · normal', 'ATALHOS, CONTADORES E METADADOS', 'font-size:11px;font-weight:600;letter-spacing:0.04em;color:var(--color-faint)'],
+        ['--text-micro', '10px · 500/600 · normal', 'BADGES COMPACTOS, ATALHOS E CONTADORES', 'font-size:10px;font-weight:600;letter-spacing:0.04em;color:var(--color-faint)'],
+      ];
+      const typeBody = document.querySelector('#type-scale-table tbody');
+      TYPE_SCALE.forEach(([token, spec, sample, style]) => {
+        const tr = document.createElement('tr');
+        tr.innerHTML = `<td><code class="inline-code">${token}</code></td><td style="font-family:var(--font-mono);font-size:var(--text-tiny);color:var(--color-muted);white-space:nowrap">${spec}</td><td><span style="${style}">${sample}</span></td>`;
+        typeBody.appendChild(tr);
+      });
+
+      // ===================================================================
+      // 5. HIDRATAÇÃO DOS ELEMENTOS HAND-DRAWN
+      // ===================================================================
+      document.querySelectorAll('[data-hand-line]').forEach((svg) => {
+        populateHandLine(svg, svg.dataset.handLine);
+      });
+
+      document.querySelectorAll('[data-hand-divider]').forEach((svg) => {
+        svg.setAttribute('viewBox', '0 0 6 1000');
+        svg.setAttribute('preserveAspectRatio', 'none');
+        svg.setAttribute('fill', 'none');
+        svg.setAttribute('aria-hidden', 'true');
+        svg.innerHTML = `<path d="${sketchLine(3, 0, 3, 1000, 7)}" stroke="currentColor" stroke-width="1.4" stroke-linecap="round" vector-effect="non-scaling-stroke"/>`;
+      });
+
+      // Badges glyphs (UiBadge.vue)
+      const badgeCheckPath = sketchCheck(16, 16, 11);
+      document.querySelectorAll('[data-badge-glyph]').forEach((el) => {
+        const kind = el.dataset.badgeGlyph;
+        if (kind === 'check') {
+          el.insertAdjacentHTML('afterbegin', `<svg width="12" height="12" viewBox="0 0 16 16" fill="none" stroke="currentColor" style="margin-right:4px;flex:none" aria-hidden="true"><path d="${badgeCheckPath}" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/></svg>`);
+        } else if (kind === 'scribble') {
+          const svg = document.createElementNS('http://www.w3.org/2000/svg', 'svg');
+          svg.style.cssText = 'width:12px;height:10px;margin-right:4px;flex:none';
+          populateHandLine(svg, 'scribble');
+          el.prepend(svg);
+        } else if (kind === 'circle') {
+          const svg = document.createElementNS('http://www.w3.org/2000/svg', 'svg');
+          svg.classList.add('ui-badge-circle');
+          populateHandLine(svg, 'circle');
+          el.append(svg);
+        } else if (kind === 'line') {
+          const svg = document.createElementNS('http://www.w3.org/2000/svg', 'svg');
+          svg.classList.add('ui-badge-line');
+          populateHandLine(svg, 'underline');
+          el.append(svg);
+        }
+      });
+
+      // UiAnnotation
+      document.querySelectorAll('[data-annotation]').forEach((el) => {
+        const dir = el.dataset.dir || 'right';
+        const text = el.dataset.annotation;
+        const horiz = dir === 'left' || dir === 'right';
+        const arrowFirst = dir === 'left' || dir === 'up';
+        const w = horiz ? 38 : 22, h = horiz ? 22 : 38, mid = (horiz ? h : w) / 2, far = (horiz ? w : h) - 3;
+        const [from, to] = arrowFirst ? [far, 3] : [3, far];
+        const d = horiz ? sketchArrow(from, mid, to, mid, 5) : sketchArrow(mid, from, mid, to, 5);
+        const svgHtml = `<svg width="${w}" height="${h}" viewBox="0 0 ${w} ${h}" fill="none" stroke="currentColor" style="flex:none" aria-hidden="true"><path d="${d}" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round"/></svg>`;
+        el.innerHTML = arrowFirst ? `${svgHtml}<span>${text}</span>` : `<span>${text}</span>${svgHtml}`;
+      });
+
+      // UiSketchBox (ResizeObserver como no componente real)
+      const TONE_MAP = { graphite: 'var(--color-graphite)', pen: 'var(--color-ink-pen)', danger: 'var(--color-danger)' };
+      function drawSketchBox(el) {
+        const w = Math.max(16, Math.round(el.clientWidth / 4) * 4);
+        const h = Math.max(16, Math.round(el.clientHeight / 4) * 4);
+        const seed = Number(el.dataset.seed || 1);
+        const tone = TONE_MAP[el.dataset.tone || 'graphite'];
+        const sw = el.dataset.bold === 'true' ? 'var(--stroke-hand-bold)' : 'var(--stroke-hand)';
+        const fill = el.dataset.fill ? `var(--color-mark-${el.dataset.fill})` : null;
+        const d = sketchRect(w, h, seed);
+        let svg = el.querySelector(':scope > svg');
+        if (!svg) {
+          svg = document.createElementNS('http://www.w3.org/2000/svg', 'svg');
+          svg.setAttribute('aria-hidden', 'true');
+          el.prepend(svg);
+        }
+        svg.setAttribute('viewBox', `0 0 ${w} ${h}`);
+        svg.setAttribute('preserveAspectRatio', 'none');
+        svg.innerHTML = `${fill ? `<path d="${d}" style="fill:${fill}" stroke="none"/>` : ''}<path d="${d}" fill="none" style="stroke:${tone};stroke-width:${sw}" stroke-linecap="round" stroke-linejoin="round" vector-effect="non-scaling-stroke"/>`;
+      }
+      const sketchObserver = new ResizeObserver((entries) => entries.forEach((e) => drawSketchBox(e.target)));
+      document.querySelectorAll('[data-sketch-box]').forEach((el) => {
+        drawSketchBox(el);
+        sketchObserver.observe(el);
+      });
+
+      // UiStepDots interativo
+      let currentStep = 1;
+      const TOTAL_STEPS = 4;
+      function renderStepDots() {
+        const host = document.getElementById('step-dots-demo');
+        const dot = 12, gap = 44, h = 20, margin = 3;
+        const w = TOTAL_STEPS * dot + (TOTAL_STEPS - 1) * gap;
+        const links = [];
+        const dots = [];
+        for (let i = 0; i < TOTAL_STEPS; i++) {
+          const x = i * (dot + gap);
+          const strokeCol = i <= currentStep ? 'var(--color-ink-pen)' : 'var(--color-graphite)';
+          const fillCol = i <= currentStep ? 'var(--color-ink-pen)' : 'none';
+          dots.push(`<path d="${sketchEllipse(dot, dot, 3 + i)}" transform="translate(${x} ${(h - dot) / 2})" fill="${fillCol}" stroke="${strokeCol}" stroke-width="1.4" stroke-linecap="round"/>`);
+          if (i < TOTAL_STEPS - 1) {
+            const lCol = i < currentStep ? 'var(--color-ink-pen)' : 'var(--color-graphite)';
+            links.push(`<path d="${sketchLine(x + dot + margin, h / 2, x + dot + gap - margin, h / 2, 40 + i)}" fill="none" stroke="${lCol}" stroke-width="1.4" stroke-linecap="round"/>`);
+          }
+        }
+        host.innerHTML = `<svg width="${w}" height="${h}" viewBox="0 0 ${w} ${h}" role="img" aria-label="Passo ${currentStep + 1} de ${TOTAL_STEPS}">${links.join('')}${dots.join('')}</svg>`;
+      }
+      renderStepDots();
+      document.getElementById('step-prev').addEventListener('click', () => { currentStep = Math.max(0, currentStep - 1); renderStepDots(); });
+      document.getElementById('step-next').addEventListener('click', () => { currentStep = Math.min(TOTAL_STEPS - 1, currentStep + 1); renderStepDots(); });
+
+      // ===================================================================
+      // 6. INTERAÇÕES (Theme, Segmented, Chip, Switch, Checkbox, Memory, Modal, Toast)
+      // ===================================================================
+      const toastEl = document.getElementById('ds-toast');
+      let toastTimer;
+      function showToast(msg) {
+        toastEl.textContent = msg;
+        toastEl.classList.add('is-visible');
+        clearTimeout(toastTimer);
+        toastTimer = setTimeout(() => toastEl.classList.remove('is-visible'), 1800);
+      }
+
+      async function copyText(text) {
+        try {
+          await navigator.clipboard.writeText(text);
+          showToast(`Copiado: ${text}`);
+        } catch {
+          showToast(`Token: ${text}`);
+        }
+      }
+
+      // ThemeSwitch (features/theme/useTheme.ts)
+      const themeBtns = document.querySelectorAll('#theme-switch [data-theme-choice]');
+      function applyTheme(choice) {
+        if (choice === 'system') {
+          document.documentElement.removeAttribute('data-theme');
+        } else {
+          document.documentElement.dataset.theme = choice;
+        }
+        themeBtns.forEach((b) => b.setAttribute('aria-checked', String(b.dataset.themeChoice === choice)));
+      }
+      themeBtns.forEach((b) => b.addEventListener('click', () => applyTheme(b.dataset.themeChoice)));
+
+      // Generic UiSegmented
+      document.querySelectorAll('[data-interactive-segmented]').forEach((group) => {
+        const opts = group.querySelectorAll('[role="radio"]');
+        opts.forEach((btn) => {
+          btn.addEventListener('click', () => {
+            opts.forEach((o) => o.setAttribute('aria-checked', String(o === btn)));
+          });
+        });
+      });
+
+      // UiChip
+      document.querySelectorAll('[data-toggle-chip]').forEach((chip) => {
+        chip.addEventListener('click', () => {
+          const next = chip.getAttribute('aria-pressed') !== 'true';
+          chip.setAttribute('aria-pressed', String(next));
+        });
+      });
+
+      // UiSwitch
+      document.querySelectorAll('[data-toggle-switch]').forEach((sw) => {
+        sw.addEventListener('click', () => {
+          const next = sw.getAttribute('aria-checked') !== 'true';
+          sw.setAttribute('aria-checked', String(next));
+        });
+      });
+
+      // UiCheckbox (tique e riscado feitos à mão)
+      const cbCheckPath = sketchCheck(16, 16, 7);
+      function syncCheckbox(label) {
+        const input = label.querySelector('input');
+        const box = label.querySelector('.ui-checkbox-box');
+        const textWrap = label.querySelector('.ui-checkbox-label');
+        label.classList.toggle('is-checked', input.checked);
+        box.innerHTML = input.checked
+          ? `<svg width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="currentColor" aria-hidden="true"><path d="${cbCheckPath}" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/></svg>`
+          : '';
+        const existingStrike = textWrap.querySelector('.ui-checkbox-strike');
+        if (input.checked && !existingStrike) {
+          const svg = document.createElementNS('http://www.w3.org/2000/svg', 'svg');
+          svg.classList.add('ui-checkbox-strike');
+          populateHandLine(svg, 'strike');
+          textWrap.appendChild(svg);
+        } else if (!input.checked && existingStrike) {
+          existingStrike.remove();
+        }
+      }
+      document.querySelectorAll('[data-toggle-checkbox]').forEach((label) => {
+        syncCheckbox(label);
+        label.querySelector('input').addEventListener('change', () => syncCheckbox(label));
+      });
+
+      // UiMemoryCard expansível
+      const memBtn = document.getElementById('memory-toggle');
+      const memText = document.getElementById('memory-text');
+      const SHORT_MEM = 'Todo componente novo deve consumir tokens de tokens.css via light-dark() sem cores fixas.';
+      const FULL_MEM = SHORT_MEM + ' Além disso, marca-textos usam --color-mark-ink para preservar contraste nos dois temas, e modais fecham com Escape e devolvem o foco ao gatilho.';
+      memBtn.addEventListener('click', () => {
+        const expanded = memBtn.getAttribute('aria-expanded') === 'true';
+        memBtn.setAttribute('aria-expanded', String(!expanded));
+        memText.textContent = expanded ? SHORT_MEM : FULL_MEM;
+      });
+
+      // UiModal (Escape + clique fora + retorno de foco)
+      const backdrop = document.getElementById('demo-modal-backdrop');
+      const openModalBtn = document.getElementById('open-modal-btn');
+      const closeModalBtn = document.getElementById('close-modal-btn');
+      function closeModal() {
+        backdrop.classList.remove('is-open');
+        openModalBtn.focus();
+      }
+      openModalBtn.addEventListener('click', () => {
+        backdrop.classList.add('is-open');
+        closeModalBtn.focus();
+      });
+      closeModalBtn.addEventListener('click', closeModal);
+      document.getElementById('cancel-modal-btn').addEventListener('click', closeModal);
+      document.getElementById('confirm-modal-btn').addEventListener('click', () => {
+        closeModal();
+        showToast('Ação confirmada no UiModal.');
+      });
+      backdrop.addEventListener('click', (e) => { if (e.target === backdrop) closeModal(); });
+      document.addEventListener('keydown', (e) => {
+        if (e.key === 'Escape' && confirmBackdrop.classList.contains('is-open')) { closeConfirm(); return; }
+        if (e.key === 'Escape' && backdrop.classList.contains('is-open')) closeModal();
+      });
+
+      // UiConfirm (z-60, foco inicial em Cancelar)
+      const confirmBackdrop = document.getElementById('demo-confirm-backdrop');
+      const openConfirmBtn = document.getElementById('open-confirm-btn');
+      const cancelConfirmBtn = document.getElementById('cancel-confirm-btn');
+      function closeConfirm() {
+        confirmBackdrop.classList.remove('is-open');
+        openConfirmBtn.focus();
+      }
+      openConfirmBtn.addEventListener('click', () => {
+        confirmBackdrop.classList.add('is-open');
+        cancelConfirmBtn.focus();
+      });
+      document.getElementById('close-confirm-btn').addEventListener('click', closeConfirm);
+      cancelConfirmBtn.addEventListener('click', closeConfirm);
+      document.getElementById('accept-confirm-btn').addEventListener('click', () => {
+        closeConfirm();
+        showToast('Ação destrutiva confirmada no UiConfirm.');
+      });
+      confirmBackdrop.addEventListener('click', (e) => { if (e.target === confirmBackdrop) closeConfirm(); });
+
+      // UiCombobox interativo
+      const COMBO_OPTS = ['claude-sonnet-4', 'claude-opus-4', 'gemini-2.5-pro', 'gpt-5', 'o3-mini'];
+      const comboInput = document.getElementById('demo-combobox-input');
+      const comboList = document.getElementById('demo-combobox-list');
+      let comboSelected = comboInput.value;
+      function renderComboList(filterText) {
+        const q = (filterText || '').trim().toLowerCase();
+        const items = q ? COMBO_OPTS.filter((o) => o.toLowerCase().includes(q)) : COMBO_OPTS;
+        comboList.innerHTML = items.length
+          ? items.map((o) => `<li class="ui-combobox-opt${o === comboSelected ? ' is-selected' : ''}" role="option" aria-selected="${o === comboSelected}" data-opt="${o}">${o}</li>`).join('')
+          : '<li style="padding:6px 12px;font-size:var(--text-caption);color:var(--color-muted)">Nenhum modelo encontrado</li>';
+      }
+      comboInput.addEventListener('focus', () => {
+        renderComboList('');
+        comboList.classList.add('is-open');
+        comboInput.setAttribute('aria-expanded', 'true');
+      });
+      comboInput.addEventListener('input', () => {
+        renderComboList(comboInput.value);
+        comboList.classList.add('is-open');
+      });
+      comboList.addEventListener('mousedown', (e) => {
+        const li = e.target.closest('[data-opt]');
+        if (!li) return;
+        e.preventDefault();
+        comboSelected = li.dataset.opt;
+        comboInput.value = comboSelected;
+        comboList.classList.remove('is-open');
+        comboInput.setAttribute('aria-expanded', 'false');
+      });
+      comboInput.addEventListener('blur', () => {
+        comboList.classList.remove('is-open');
+        comboInput.setAttribute('aria-expanded', 'false');
+      });
+
+      // Active section tracking na sidebar
+      const navLinks = Array.from(document.querySelectorAll('.ds-nav-link'));
+      const sections = navLinks.map((a) => document.querySelector(a.getAttribute('href'))).filter(Boolean);
+      const secObserver = new IntersectionObserver((entries) => {
+        entries.forEach((entry) => {
+          if (entry.isIntersecting) {
+            navLinks.forEach((a) => a.classList.toggle('is-active', a.getAttribute('href') === `#${entry.target.id}`));
+          }
+        });
+      }, { rootMargin: '-20% 0px -65% 0px' });
+      sections.forEach((s) => secObserver.observe(s));
+    })();
+  </script>
+</body>
+</html>

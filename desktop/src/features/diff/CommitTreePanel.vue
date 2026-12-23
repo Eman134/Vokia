@@ -18,11 +18,11 @@ const { t } = useI18n()
 
 const LANE_COLORS = [
   'var(--color-accent)',
-  '#38bdf8',
-  '#34d399',
-  '#f59e0b',
-  '#a78bfa',
-  '#f472b6',
+  'var(--color-project-cyan)',
+  'var(--color-project-emerald)',
+  'var(--color-project-amber)',
+  'var(--color-project-purple)',
+  'var(--color-project-pink)',
 ]
 const ROW_H = 52
 const LANE_W = 14

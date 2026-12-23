@@ -31,7 +31,7 @@ const segments = computed<{ mode: EditorTabMode; label: string; visible: boolean
       <span class="truncate font-mono text-tiny text-muted" :title="tree.activeFilePath ?? ''">{{ tree.activeFilePath }}</span>
       <span
         v-if="tree.fileData?.gitStatus"
-        class="shrink-0 rounded-sm px-1.5 py-0.5 font-mono text-[10px] font-semibold uppercase"
+        class="shrink-0 rounded-sm px-1.5 py-0.5 font-mono text-micro font-semibold uppercase"
         :class="STATUS_BADGE[tree.fileData.gitStatus].pillClassName"
         data-testid="editor-git-status"
       >
@@ -58,7 +58,7 @@ const segments = computed<{ mode: EditorTabMode; label: string; visible: boolean
             @click="session.tab.value = segment.mode"
           >
             {{ segment.label }}
-            <span v-if="segment.mode === 'diff'" class="rounded-full bg-warn/15 px-1.5 font-mono text-[10px] font-semibold text-warn">
+            <span v-if="segment.mode === 'diff'" class="rounded-full bg-warn/15 px-1.5 font-mono text-micro font-semibold text-warn">
               {{ tree.fileData?.diffLines.length }}
             </span>
           </button>

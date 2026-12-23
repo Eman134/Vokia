@@ -41,7 +41,7 @@ const override = computed(() => (props.plain ? null : overrides.byAgent(props.ag
         :restoring="Boolean(overrides.restoring[agent.id])"
         @restore="overrides.restore(agent.id)"
       />
-      <span v-if="!agent.followDefaultLlm" class="ml-auto shrink-0 rounded-sm bg-surface-2 px-1.5 py-0.5 text-[10px] font-medium text-muted">
+      <span v-if="!agent.followDefaultLlm" class="ml-auto shrink-0 rounded-sm bg-surface-2 px-1.5 py-0.5 text-micro font-medium text-muted">
         {{ t('agents.panel.customModelBadge') }}
       </span>
     </span>

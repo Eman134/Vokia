@@ -81,6 +81,19 @@ onMounted(() => {
 
   const isWindows = typeof navigator !== 'undefined' && navigator.userAgent.includes('Windows')
 
+  const rootStyles = getComputedStyle(document.documentElement)
+  const cssToken = (name: string, fallback: string) => rootStyles.getPropertyValue(name).trim() || fallback
+
+  const termBg = cssToken('--color-term-bg', '#1f1e1c')
+  const termInk = cssToken('--color-term-ink', '#f0ede6')
+  const termMuted = cssToken('--color-term-muted', '#a8a298')
+  const termDanger = cssToken('--color-term-danger', '#ff7f70')
+  const termOk = cssToken('--color-term-ok', '#5fd08e')
+  const termWarn = cssToken('--color-term-warn', '#ffa257')
+  const termUser = cssToken('--color-term-user', '#7aa2f7')
+  const termAccent = cssToken('--color-term-accent', '#a8a5ff')
+  const termAgent = cssToken('--color-term-agent', '#7dd3c8')
+
   term = new Terminal({
     allowProposedApi: true,
     windowsPty: isWindows ? { backend: 'conpty' } : undefined,
@@ -90,26 +103,26 @@ onMounted(() => {
     cursorBlink: true,
     scrollback: 5000,
     theme: {
-      background: '#18181b',
-      foreground: '#ececf0',
-      cursor: '#ececf0',
+      background: termBg,
+      foreground: termInk,
+      cursor: termInk,
       selectionBackground: 'rgba(157, 180, 240, 0.28)',
-      black: '#18181b',
-      brightBlack: '#52525b',
-      red: '#ff7f70',
-      brightRed: '#ff9b8f',
-      green: '#5fd08e',
-      brightGreen: '#82dfaa',
-      yellow: '#ffa257',
-      brightYellow: '#ffbc82',
-      blue: '#9db4f0',
-      brightBlue: '#b8c9f5',
-      magenta: '#c4a7f5',
-      brightMagenta: '#d8c2fa',
-      cyan: '#7dd3c8',
-      brightCyan: '#9fe2da',
-      white: '#d4d4dc',
-      brightWhite: '#ffffff',
+      black: termBg,
+      brightBlack: termMuted,
+      red: termDanger,
+      brightRed: termDanger,
+      green: termOk,
+      brightGreen: termOk,
+      yellow: termWarn,
+      brightYellow: termWarn,
+      blue: termUser,
+      brightBlue: termUser,
+      magenta: termAccent,
+      brightMagenta: termAccent,
+      cyan: termAgent,
+      brightCyan: termAgent,
+      white: termInk,
+      brightWhite: termInk,
     },
   })
 

@@ -47,11 +47,11 @@ useMenuActiveScroll(containerRef, () => props.activeIndex, () => props.tasks.len
           @mousedown.prevent
           @click="emit('choose', task)"
         >
-          <span class="shrink-0 rounded-sm border border-line bg-paper px-1.5 py-0.5 font-mono text-[10px] font-semibold text-ink">
+          <span class="shrink-0 rounded-sm border border-line bg-paper px-1.5 py-0.5 font-mono text-micro font-semibold text-ink">
             {{ task.publicId ?? task.id }}
           </span>
           <span class="min-w-0 flex-1 truncate text-label">{{ task.title }}</span>
-          <span v-if="task.column" class="shrink-0 text-[10px] text-faint">
+          <span v-if="task.column" class="shrink-0 text-micro text-faint">
             {{ COLUMN_LABEL[task.column] }}
           </span>
           <UiSelectionMark v-if="index === activeIndex" />
