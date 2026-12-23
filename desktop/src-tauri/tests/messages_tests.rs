@@ -266,7 +266,7 @@ fn task_result_persiste_ordem_canal_e_clear_messages() {
     assert_eq!(history.len(), 2);
     assert!(matches!(
         &history[0],
-        VokiaEvent::TaskResult { objective, channel_id: None, .. } if objective == "Sem canal"
+        VokiaEvent::TaskResult { objective, channel_id: Some(0), .. } if objective == "Sem canal"
     ));
     assert!(matches!(
         &history[1],
@@ -305,7 +305,7 @@ fn task_result_com_json_corrompido_faz_fallback_para_mensagem_sem_derrubar_histo
     assert_eq!(history.len(), 1);
     assert!(matches!(
         &history[0],
-        VokiaEvent::Message { text, channel_id: None, .. } if text.is_empty()
+        VokiaEvent::Message { text, channel_id: Some(0), .. } if text.is_empty()
     ));
 }
 

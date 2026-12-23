@@ -170,6 +170,13 @@ pub(super) fn subgraph_node_ids(
     hop1
 }
 
+fn query_mentions_vokia_tools(query: &str) -> bool {
+    let lower = query.to_ascii_lowercase();
+    ["vokia-tool", "vokia tool", "vokia-cli", "app_command", "mcp", "ferramenta", "comando"]
+        .iter()
+        .any(|needle| lower.contains(needle))
+}
+
 pub(crate) fn query_memory_graph(
     db: &Db,
     project_id: i64,
@@ -184,7 +191,8 @@ pub(crate) fn query_memory_graph(
         .map_err(|e| e.to_string())?;
     let memory_ids: HashSet<&str> = memories.iter().map(|m| m.id.as_str()).collect();
     let evidence = memory_evidence_reports(db, project_id, &memory_ids);
-    let graph = build_context_graph_with_focus(db, project_id, &memories)?;
+    let include_vokia_tools = query_mentions_vokia_tools(query);
+    let graph = build_context_graph_with_focus(db, project_id, &memories, include_vokia_tools)?;
     let needle = query.trim().to_lowercase();
     if needle.is_empty() {
         let (decisions, keywords, compact_context) =
@@ -249,7 +257,12 @@ pub(crate) fn memory_graph_query_exec(
         effective_limit,
         args.intent,
     )?;
-    let node_ids: Vec<String> = result.nodes.iter().map(|node| node.id.clone()).collect();
+    let node_ids: Vec<String> = result
+        .nodes
+        .iter()
+        .filter(|node| node.kind != "vokia-tool" && node.id != "keyword:vokia-tools")
+        .map(|node| node.id.clone())
+        .collect();
     let _ = db.record_context_usage(args.project_id, &node_ids, chrono::Utc::now().timestamp_millis());
     let should_compact = match detail.as_str() {
         "minimal" => true,

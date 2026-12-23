@@ -5,6 +5,7 @@ use super::backfills::{
     migrate_v50_conversation_reads, migrate_v51_purge_deleted_channels,
     migrate_v52_performance_indexes,
 };
+use super::memory_hygiene::migrate_v53_memory_graph_and_message_scope_hygiene;
 use super::project_scope_and_ephemeral::{
     migrate_v44_project_scoped_agents_flows, migrate_v45_ephemeral_work,
     migrate_v46_ephemeral_provider_and_saved,
@@ -52,6 +53,7 @@ pub(super) const MIGRATIONS: &[(i64, MigrationFn)] = &[
     (50, migrate_v50_conversation_reads),
     (51, migrate_v51_purge_deleted_channels),
     (52, migrate_v52_performance_indexes),
+    (53, migrate_v53_memory_graph_and_message_scope_hygiene),
 ];
 
 pub(in crate::db) fn migrate(conn: &mut Connection) -> rusqlite::Result<()> {

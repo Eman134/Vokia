@@ -1260,7 +1260,7 @@ fn save_item_plan_pelo_mcp_grava_na_memoria_so_a_referencia_ao_plano() {
     assert_eq!(facts.len(), 1, "{facts:?}");
     let fact = &facts[0];
     assert!(fact.contains(&format!("plano-{card}")), "{fact}");
-    assert!(fact.contains("get_artifact"), "{fact}");
+    assert!(fact.contains("artifact(op=\"read\""), "{fact}");
     assert!(fact.contains("Login com refresh token"), "{fact}");
     assert!(!fact.contains("#lote") && !fact.contains("Criar tabela"), "{fact}");
 }
@@ -1280,7 +1280,7 @@ fn memory_graph_save_pelo_mcp_recusa_copia_de_plano_e_orienta_a_referencia() {
 
     assert!(outcome.is_error, "{}", outcome.text);
     assert!(outcome.text.contains(&format!("plano-{card}")), "{}", outcome.text);
-    assert!(outcome.text.contains("get_artifact"), "{}", outcome.text);
+    assert!(outcome.text.contains("artifact(op=\"read\""), "{}", outcome.text);
     assert!(memory_facts(&world, project).is_empty());
 }
 

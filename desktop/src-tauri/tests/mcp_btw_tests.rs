@@ -129,7 +129,7 @@ fn contexto_com_item_usa_so_a_conversa_da_task() {
     say(&world, project, None, IN_DIRECT_CHAT);
     let app = world.app.handle();
 
-    let context = btw_context(app, Locale::PtBr, project, Some(CARD), "argo");
+    let context = btw_context(app, Locale::PtBr, project, Some(CARD), "argo", None);
 
     assert!(context.contains(IN_TASK), "{context}");
     assert!(!context.contains(IN_OTHER_TASK), "{context}");
@@ -144,7 +144,7 @@ fn contexto_sem_item_mantem_a_conversa_recente_do_projeto() {
     say(&world, project, Some(CARD), IN_TASK);
     say(&world, project, None, IN_DIRECT_CHAT);
 
-    let context = btw_context(world.app.handle(), Locale::EnUs, project, None, "argo");
+    let context = btw_context(world.app.handle(), Locale::EnUs, project, None, "argo", None);
 
     assert!(context.contains(IN_TASK), "{context}");
     assert!(context.contains(IN_DIRECT_CHAT), "{context}");

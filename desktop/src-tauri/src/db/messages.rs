@@ -241,6 +241,7 @@ impl Db {
     ) -> Result<(), DbError> {
         let json = serde_json::to_string(result)
             .map_err(|error| DbError::MessageActivityData(error.to_string()))?;
+        let channel_id = anchored_channel(channel_id, item_id);
         let mut conn = self.conn()?;
         let tx = conn.transaction()?;
         let inserted = tx.execute(

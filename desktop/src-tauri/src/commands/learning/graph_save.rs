@@ -9,7 +9,7 @@ use crate::i18n::{self, Locale};
 use crate::plan_proposal::{contains_plan_lot, contains_plan_ready};
 
 use super::args::MemoryGraphSaveArgs;
-use super::file_touches::normalize_graph_path;
+use super::file_touches::normalize_graph_path_for_project;
 use super::graph_model::{CONFIDENCE_ASSERTED, CONFIDENCE_INFERRED, CONFIDENCE_PINNED, NODE_PREFIXES, REL_ABOUT_CARD, REL_HAS_KEYWORD, REL_TOUCHES_FILE};
 use super::graph_query::extract_domain_keywords;
 use super::memories::{next_memory_id, now_millis_i64};
@@ -77,11 +77,16 @@ pub(super) fn link_memory_graph_edges(
 ) -> Result<(), String> {
     let mem_node = format!("memory:{memory_id}");
     let asserted = asserted_confidence(pinned);
+    let project_root = db.project(args.project_id).ok().map(|p| p.path);
     let link = |target: String, relation: &str, confidence: f64| {
         db.upsert_memory_edge(args.project_id, &mem_node, &target, relation, confidence, now_ms)
             .map_err(|e| e.to_string())
     };
-    for path in args.files.iter().filter_map(|raw| normalize_graph_path(raw)) {
+    for path in args
+        .files
+        .iter()
+        .filter_map(|raw| normalize_graph_path_for_project(raw, project_root.as_deref()))
+    {
         link(format!("file:{path}"), REL_TOUCHES_FILE, asserted)?;
     }
     if let Some(cid) = args.card_id.as_deref().map(str::trim).filter(|s| !s.is_empty()) {
@@ -156,7 +161,7 @@ pub(super) const PLAN_REFERENCE_TITLE_MAX_CHARS: usize = 120;
 pub(super) const UNKNOWN_CARD_PLACEHOLDER: &str = "<card>";
 
 pub(super) fn read_original_hint(artifact: &str) -> String {
-    format!("get_artifact(id=\"{artifact}\")")
+    format!("artifact(op=\"read\", id=\"{artifact}\")")
 }
 
 // Plano e artefato têm fonte própria: a memória guarda só o ponteiro, senão a cópia envelhece e gasta contexto.
@@ -166,6 +171,7 @@ pub(crate) fn copied_source_refusal(
     fact: &str,
     card_id: Option<&str>,
 ) -> Option<String> {
+    let locale = i18n::locale_from_db(db);
     if contains_plan_ready(fact) || contains_plan_lot(fact) {
         let plan = artifact_id(
             card_id
@@ -173,17 +179,19 @@ pub(crate) fn copied_source_refusal(
                 .filter(|id| !id.is_empty())
                 .unwrap_or(UNKNOWN_CARD_PLACEHOLDER),
         );
-        return Some(format!(
-            "Memória rejeitada: o fato copia o conteúdo de um plano. Salve só a referência ({plan}, com o título) e uma frase curta orientando a ler o original com {}.",
-            read_original_hint(&plan)
+        let hint = read_original_hint(&plan);
+        return Some(i18n::format(
+            locale,
+            "memoryGraph.save.copiedPlanRefusal",
+            &[("plan", &plan), ("hint", &hint)],
         ));
     }
     let document = copied_document(db, project_id, fact)?;
-    Some(format!(
-        "Memória rejeitada: o fato copia o conteúdo do artefato {} (\"{}\"). Salve só a referência (id e título) e uma frase curta orientando a ler o original com {}.",
-        document.id,
-        document.title,
-        read_original_hint(&document.id)
+    let hint = read_original_hint(&document.id);
+    Some(i18n::format(
+        locale,
+        "memoryGraph.save.copiedArtifactRefusal",
+        &[("id", &document.id), ("title", &document.title), ("hint", &hint)],
     ))
 }
 
@@ -215,39 +223,65 @@ pub(super) fn copied_document(db: &Db, project_id: i64, fact: &str) -> Option<Ar
         })
 }
 
+fn card_worktree_dir(db: &Db, project_id: i64, card_id: Option<&str>) -> Option<std::path::PathBuf> {
+    let cid = card_id.map(str::trim).filter(|s| !s.is_empty())?;
+    let card = db.read_card(project_id, cid).ok()?;
+    let path = card.worktree_path.as_deref().map(str::trim).filter(|s| !s.is_empty())?;
+    let dir = std::path::PathBuf::from(path);
+    dir.is_dir().then_some(dir)
+}
+
+fn record_evidence_best_effort(
+    db: &Db,
+    project_id: i64,
+    memory_id: &str,
+    files: &[String],
+    worktree: Option<&std::path::Path>,
+    now_ms: i64,
+) {
+    if let Err(err) = record_memory_evidence(db, project_id, memory_id, files, worktree, now_ms) {
+        eprintln!("Aviso: falha ao gravar memory_evidence para {memory_id}: {err}");
+    }
+}
+
 pub(crate) fn save_memory_graph_fact(
     db: &Db,
     args: MemoryGraphSaveArgs,
 ) -> Result<ProjectMemory, String> {
+    let locale = i18n::locale_from_db(db);
     let compacted_fact = compact_node_fact(&args.fact);
     let fact = compacted_fact.as_str();
     if fact.is_empty() {
-        return Err("O fato da memória não pode ser vazio.".to_string());
+        return Err(i18n::text(locale, "memoryGraph.save.emptyFact").to_string());
     }
     if let Some(refusal) = copied_source_refusal(db, args.project_id, &args.fact, args.card_id.as_deref()) {
         return Err(refusal);
     }
     if is_noise_memory_fact(fact) {
-        return Err(
-            "Memória rejeitada pelo Write Gate: informe uma decisão durável, regra ou mapa de arquivos (não erros transitórios)."
-                .to_string(),
-        );
+        return Err(i18n::text(locale, "memoryGraph.save.noiseRefusal").to_string());
     }
-    validate_memory_relations(db, &args, i18n::locale_from_db(db))?;
-    // Fail-closed: quando o projeto existe no disco e `files` foram informados, valida os caminhos.
+    validate_memory_relations(db, &args, locale)?;
+    let worktree = card_worktree_dir(db, args.project_id, args.card_id.as_deref());
+    // Fail-closed: quando o projeto existe no disco e `files` foram informados, valida os caminhos
+    // no repositório principal ou na worktree ativa do card.
     if !args.files.is_empty() {
         if let Ok(project) = db.project(args.project_id) {
             let root = std::path::Path::new(&project.path);
             if root.is_dir() {
-                for f in &args.files {
-                    let rel = f.trim();
-                    if rel.is_empty() || rel.contains('*') {
+                for raw in &args.files {
+                    let Some(rel) = normalize_graph_path_for_project(raw, Some(&project.path)) else {
+                        continue;
+                    };
+                    if rel.contains('*') {
                         continue;
                     }
-                    let candidate = root.join(rel);
-                    if !candidate.exists() {
-                        return Err(format!(
-                            "Contrato fail-closed: arquivo '{rel}' não existe no projeto."
+                    let exists_in_root = root.join(&rel).exists();
+                    let exists_in_wt = worktree.as_deref().is_some_and(|wt| wt.join(&rel).exists());
+                    if !exists_in_root && !exists_in_wt {
+                        return Err(i18n::format(
+                            locale,
+                            "memoryGraph.save.missingFile",
+                            &[("path", &rel)],
                         ));
                     }
                 }
@@ -267,7 +301,7 @@ pub(crate) fn save_memory_graph_fact(
         {
             let _ = db.touch_project_memory(args.project_id, &dup.id, now_ms);
             link_memory_graph_edges(db, &args, &dup.id, fact, dup.pinned, now_ms)?;
-            record_memory_evidence(db, args.project_id, &dup.id, &args.files, now_ms)?;
+            record_evidence_best_effort(db, args.project_id, &dup.id, &args.files, worktree.as_deref(), now_ms);
             let _ = db.record_orchestration_event(
                 args.project_id,
                 "memory_reinforced",
@@ -279,7 +313,7 @@ pub(crate) fn save_memory_graph_fact(
             return db
                 .get_project_memory(args.project_id, &dup.id)
                 .map_err(|e| e.to_string())?
-                .ok_or_else(|| "Memória reforçada não encontrada.".to_string());
+                .ok_or_else(|| i18n::text(locale, "memoryGraph.save.notFound").to_string());
         }
     }
 
@@ -324,8 +358,9 @@ pub(super) fn insert_memory_graph_fact(
     if let Some(old_id) = args.supersede_id.as_deref().map(str::trim).filter(|s| !s.is_empty()) {
         let _ = db.supersede_project_memory(args.project_id, old_id, &id, now_ms);
     }
+    let worktree = card_worktree_dir(db, args.project_id, args.card_id.as_deref());
     link_memory_graph_edges(db, args, &id, fact, pinned, now_ms)?;
-    record_memory_evidence(db, args.project_id, &id, &args.files, now_ms)?;
+    record_evidence_best_effort(db, args.project_id, &id, &args.files, worktree.as_deref(), now_ms);
     let _ = db.record_orchestration_event(
         args.project_id,
         "memory_saved",
@@ -336,7 +371,7 @@ pub(super) fn insert_memory_graph_fact(
     );
     db.get_project_memory(args.project_id, &id)
         .map_err(|e| e.to_string())?
-        .ok_or_else(|| "Memória salva não encontrada.".to_string())
+        .ok_or_else(|| i18n::text(i18n::locale_from_db(db), "memoryGraph.save.notFound").to_string())
 }
 
 pub(crate) fn memory_graph_save_exec(
