@@ -872,7 +872,7 @@
         "description": "External MCP connectors that agents can use."
       },
       "advisor": {
-        "description": "A cheap agent that reviews deliveries and suggests the model tier and effort per step. Set it per project or for the whole app."
+        "description": "Technical reviewer that understands delegation context, catches bugs and improvements, sends work back to the agent for fixes before returning to the caller, and tunes model tier and effort. Set it per project or for the whole app."
       }
     },
     "checking": "Checking…",
@@ -5202,13 +5202,14 @@
       "ask": "Ask",
       "auto": "Automatic",
       "hint": {
-        "off": "The Advisor stays out: the model comes from the agent settings and the routing table.",
-        "ask": "The Advisor proposes a tier and effort and you decide whether to apply it.",
-        "auto": "The Advisor applies the tier and effort it recommends on its own, within the Economic mode cap."
+        "off": "The Advisor stays out: deliveries go straight back to the caller and the model comes from agent settings and the routing table.",
+        "ask": "The Advisor reviews delegations and deliveries normally, and asks before applying model tier and effort changes on plans.",
+        "auto": "The Advisor reviews delegations and deliveries, sends work back for fixes when it finds bugs, and applies model adjustments automatically within Economic mode caps."
       }
     },
     "roles": {
       "heading": "What the Advisor does",
+      "delegationReview": "Review delegation deliveries: catch bugs/improvements and send back to the agent for fixes before returning to the caller",
       "triage": "Triage and plan: set tier and effort per step",
       "review": "Review the implementation before closing the card",
       "reevaluate": "Reassess during execution (returns and blockers)",
@@ -5216,7 +5217,15 @@
     },
     "lightTier": "Tier for light tasks and triage",
     "consultTier": "Tier for consultations and review",
-    "maxConsults": "Consultations per step (maximum)"
+    "maxConsults": "Consultations per step (maximum)",
+    "maxReviewRounds": "Fix rounds per delegation",
+    "maxReviewRoundsHint": "How many times the Advisor can send work back to the same agent before returning to the caller.",
+    "badge": {
+      "consulted": "Consulted in this step",
+      "reviewLabel": "Review",
+      "reviewed": "Reviewed in this step",
+      "participated": "Participated in this step"
+    }
   },
   "mcp": {
     "intro": "Connect external tools and MCP servers so agents can access APIs, docs, browsers, GitHub, and more. You choose which projects each connector applies to.",

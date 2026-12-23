@@ -6,12 +6,13 @@ use crate::task::TaskOutcome;
 use super::decisions::raise_decision;
 use super::human_wait::human_wait_decision;
 use super::gates::{card_continuation_gates, has_open_plan_criteria, has_pending_decision_for, is_turn_leader, load_pending_verification_items, plan_claimed_but_unsaved, speaker_usage_limit_paused};
+use super::super::advisor::{self, DelegationReviewInput, DelegationReviewOutcome};
 use super::super::continuation::{is_waiting_for_human, TurnEndInput};
 use super::super::emit::emit_state;
 use super::super::error::FlowError;
 use super::super::flow::mark_flow_end;
 use super::super::goal::Trigger;
-use super::turn::Attachments;
+use super::turn::{Attachments, Turn};
 use super::turn_loop::TurnLoop;
 use super::turn_reply::TurnEndFacts;
 
@@ -22,8 +23,12 @@ impl TurnLoop<'_, '_> {
         end: TurnEndFacts,
         line_item: Option<&str>,
     ) -> Result<Option<TaskOutcome>, FlowError> {
+        let activity_summary = end.activity_summary.clone();
         let input = self.chain_end_input(visible, end);
         if self.try_continue(&input)? {
+            return Ok(None);
+        }
+        if self.maybe_review_delegation(visible, activity_summary.as_deref(), line_item).await {
             return Ok(None);
         }
         if let Some(decision) = self.chain_end_decision(visible, line_item)? {
@@ -35,6 +40,75 @@ impl TurnLoop<'_, '_> {
             emit_state(self.exchange.app, self.project_id(), requester.clone(), AgentState::Idle, self.exchange.item_id)?;
         }
         self.settle(Trigger::EndOfChain).await
+    }
+
+    // Se o turno concluiu uma delegação síncrona, o Advisor revisa a entrega e pode devolvê-la ao mesmo agente
+    // para correção antes de encerrar a cadeia.
+    async fn maybe_review_delegation(
+        &mut self,
+        visible: &str,
+        activity_summary: Option<&str>,
+        line_item: Option<&str>,
+    ) -> bool {
+        let Some(requester) = self.turn.requesters.last().cloned() else {
+            return false;
+        };
+        if visible.trim().is_empty()
+            || has_pending_decision_for(self.exchange.state, self.project_id(), &self.turn.speaker)
+        {
+            return false;
+        }
+        let max_rounds = advisor::max_review_rounds_for(self.exchange.app, self.project_id());
+        if self.advisor_review_rounds >= max_rounds {
+            return false;
+        }
+        let requester_name = self.exchange.team.name_of(&requester);
+        let agent_name = self.exchange.team.name_of(&self.turn.speaker);
+        let round = self.advisor_review_rounds + 1;
+        let outcome = advisor::review_delegation(
+            self.exchange.app,
+            &DelegationReviewInput {
+                project_id: self.project_id(),
+                requester_name,
+                agent: &self.turn.speaker,
+                agent_name,
+                item_id: line_item.or(self.exchange.item_id),
+                channel_id: self.exchange.channel_id,
+                request: &self.turn.received,
+                delivery: visible,
+                activity_summary,
+                working_dir: Some(self.exchange.project.dir),
+                round,
+                max_rounds,
+                previous_feedback: self.advisor_last_feedback.as_deref(),
+            },
+        )
+        .await;
+        match outcome {
+            Some(DelegationReviewOutcome::NeedsFix { feedback, .. }) => {
+                self.advisor_review_rounds = round;
+                self.advisor_last_feedback = Some(feedback.clone());
+                let revision = advisor::build_revision_prompt(
+                    self.locale,
+                    requester_name,
+                    &feedback,
+                    round,
+                    max_rounds,
+                );
+                self.turn = Turn::new(
+                    self.turn.speaker.clone(),
+                    &revision,
+                    &self.turn.received,
+                    self.turn.requesters.clone(),
+                );
+                true
+            }
+            Some(DelegationReviewOutcome::Approved { .. }) | None => {
+                self.advisor_review_rounds = 0;
+                self.advisor_last_feedback = None;
+                false
+            }
+        }
     }
 
     fn chain_end_input(&self, visible: &str, end: TurnEndFacts) -> TurnEndInput {

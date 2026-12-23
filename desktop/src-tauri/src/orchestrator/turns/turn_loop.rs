@@ -85,6 +85,8 @@ pub(super) struct TurnLoop<'a, 's> {
     pub(super) lote_open: bool,
     pub(super) rejections: u32,
     pub(super) question_round_asked: bool,
+    pub(super) advisor_review_rounds: u32,
+    pub(super) advisor_last_feedback: Option<String>,
 }
 
 impl<'a, 's> TurnLoop<'a, 's> {
@@ -113,6 +115,8 @@ impl<'a, 's> TurnLoop<'a, 's> {
             lote_open: false,
             rejections: 0,
             question_round_asked: false,
+            advisor_review_rounds: 0,
+            advisor_last_feedback: None,
         }
     }
 

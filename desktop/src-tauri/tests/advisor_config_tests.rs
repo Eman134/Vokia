@@ -46,4 +46,14 @@ fn partial_json_fills_missing_fields_with_defaults() {
     let config: AdvisorConfig = serde_json::from_str(r#"{"defaults":{"mode":"ask"}}"#).unwrap();
     assert_eq!(config.defaults.mode, AdvisorMode::Ask);
     assert!(config.defaults.review);
+    assert!(config.defaults.delegation_review);
+    assert_eq!(config.defaults.max_review_rounds, DEFAULT_MAX_REVIEW_ROUNDS);
+}
+
+#[test]
+fn review_rounds_outside_range_is_rejected() {
+    for bad in [0, MAX_REVIEW_ROUNDS_LIMIT + 1] {
+        let settings = AdvisorSettings { max_review_rounds: bad, ..AdvisorSettings::default() };
+        assert!(AdvisorConfig::default().with_settings(None, Some(settings)).is_err(), "{bad}");
+    }
 }

@@ -19,7 +19,7 @@ use super::batch::{
 use super::exchange::{run_exchange, ExchangeRequest};
 use super::job_queue::{combine_queued_jobs, drain_next_jobs_with_db, set_running_item};
 use super::lifecycle::{report_failure, set_agents_idle};
-use super::parallel::run_parallel_item;
+use super::parallel::{run_parallel_item, ParallelItemRequest};
 use super::waiting::drain_waiting;
 
 // Cabeçalho do pedido "Executar" de um card, montado em src/features/backlog/runPrompt.ts (RUN_TITLE_PREFIX):
@@ -226,7 +226,22 @@ async fn run_step(
         };
     }
     let run_id = context.run_id.or(parallel_run);
-    let item = run_parallel_item(app, state, key.clone(), &job.request, job.item_id(), context.channel_id, run_id, context.batch, team).await;
+    let item = run_parallel_item(
+        app,
+        state,
+        ParallelItemRequest {
+            key: key.clone(),
+            request: &job.request,
+            item_id: job.item_id(),
+            channel_id: context.channel_id,
+            run_id,
+            batch: context.batch,
+            reply_to: context.reply_to.as_ref(),
+            feedback: context.feedback,
+        },
+        team,
+    )
+    .await;
     let in_batch = context.batch.is_some();
     match item {
         Ok((outcome, reply)) if in_batch => StepRun {

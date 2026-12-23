@@ -111,10 +111,12 @@ pub(in crate::orchestrator) fn record_passage(
     run_id: Option<u64>,
     project_id: i64,
     item_id: Option<&str>,
+    channel_id: Option<i64>,
     event: Option<&str>,
     from: &Agent,
     to: &Agent,
     passage: &Passage,
+    request_context: Option<&str>,
 ) -> Result<(), FlowError> {
     let state = app.state::<DbState>();
     let draft = HandoffDraft {
@@ -138,7 +140,15 @@ pub(in crate::orchestrator) fn record_passage(
         // Nada na tela depende das passagens, exceto a etapa da task com card, que sai a cada movimento.
         Ok(()) => match item_id {
             Some(item) => {
-                super::super::advisor::qa_on_passage(app, project_id, item, from, to);
+                super::super::advisor::qa_on_passage(
+                    app,
+                    project_id,
+                    item,
+                    channel_id,
+                    from,
+                    to,
+                    request_context,
+                );
                 emit_stage(app, project_id, item)
             }
             None => Ok(()),

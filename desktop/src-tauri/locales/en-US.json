@@ -143,8 +143,8 @@
         "whenToUse": "To save quota when a provider limit is close, or to return to normal performance."
       },
       "get_advisor_config": {
-        "description": "Returns the Advisor configuration: { defaults, projects } with { mode: \"off\"|\"ask\"|\"auto\", triage, review, reevaluate, handoffQa, lightTier, consultTier, maxConsultsPerStep }; projects is keyed by project id and inherits defaults when absent. No parameters.",
-        "whenToUse": "To see if the Advisor is enabled in a project and what it handles (triage, review, reevaluation, handoff QA)."
+        "description": "Returns the Advisor configuration: { defaults, projects } with { mode: \"off\"|\"ask\"|\"auto\", triage, delegationReview, review, reevaluate, handoffQa, lightTier, consultTier, maxConsultsPerStep, maxReviewRounds }; projects is keyed by project id and inherits defaults when absent. No parameters.",
+        "whenToUse": "To see if the Advisor is enabled in a project and what it handles (triage, delegation review with fix-before-return, final review, reevaluation, handoff QA)."
       },
       "list_mcp_catalog": {
         "description": "Lists the built-in catalog of known MCP servers: id, name, category, transport (http|stdio), url or command+args, required secrets, extraArg, local (works offline), oauthOnly (not yet connectable), and docs. No parameters.",
@@ -1622,10 +1622,64 @@
       "assessFailed": "The Advisor could not assess the plan: {error}",
       "adjusted": "The Advisor adjusted the model for the steps: {steps} — {summary}",
       "askTitle": "Adjust the model for the steps?",
+      "callerUser": "user",
+      "callerTeam": "team",
       "answers": {
         "apply": "Apply",
         "always": "Apply and always automatic",
         "ignore": "Ignore"
+      },
+      "context": {
+        "plan": "Plan",
+        "criteria": "Acceptance criteria",
+        "recentActivity": "Recent activity",
+        "delegationRequest": "Delegation request",
+        "delivery": "Agent delivery",
+        "toolsUsed": "Tools and commands executed",
+        "gitChanges": "Repository changes (git)",
+        "previousFeedback": "Previous review round feedback (verify it was fixed)",
+        "unestimated": "unestimated",
+        "stageLabel": "stage"
+      },
+      "findings": {
+        "bugs": "Bugs / issues found:",
+        "improvements": "Important improvements:",
+        "actions": "What to fix before returning:"
+      },
+      "errors": {
+        "missingAgent": "the Advisor agent does not exist",
+        "timeout": "the Advisor took too long to respond",
+        "disabled": "The Advisor is turned off in this project.",
+        "consultLimit": "Limit of {limit} Advisor consultations on this card reached; proceed with the guidance already given.",
+        "noProposal": "the plan has no saved proposal",
+        "unexpectedFormat": "the response was not in the expected format"
+      },
+      "prompts": {
+        "consultCaller": "Caller: {who}.",
+        "consultFocus": "Consultation focus: {question}",
+        "consultInstructions": "\nGive a concise technical opinion (up to 8 lines): start with `follow`, `adjust`, or `escalate`, point out concrete risks, bugs, or improvements, then objective next steps and, if relevant, recommended model tier and effort.",
+        "consultReminder": "This opinion is advisory: weigh it seriously, but adapt if code evidence says otherwise. If you disagree because of facts the Advisor did not see, consult again with those facts instead of silently changing course.",
+        "planTriage": "\nDecide, for each step that needs a stronger or lighter model, the tier (basic, intermediate, or advanced) and effort (low, medium, high, xhigh, or max). Start cheap: only upgrade what is truly complex or risky.\nReply only with markers, no text outside them:\n#veredito seguir|ajustar|escalar <one-sentence summary>\n#etapa <n>|<tier or ->|<effort or ->|<short reason>\nUse seguir when nothing needs to change (no #etapa lines).",
+        "delegationHeader": "Delegation delivery review (round {round}/{maxRounds}): {requester} delegated to {agent}.",
+        "delegationInstructions": "Check whether {agent}'s delivery fully satisfies the delegation request. Look for bugs, broken edge cases, missing requirements, unverified claims (e.g. claiming tests passed without running commands or with failing commands), and concrete quality improvements.\nDo not block for trivial cosmetic nitpicks: return `corrigir` only when there is a real bug, missing requirement, unresolved failure, or meaningful improvement worth fixing before returning to the caller.\nReply using these markers:\n#veredito aprovar|corrigir <one-sentence objective summary>\nIf `corrigir`, list findings with:\n#bug <bug or defect found>\n#melhoria <important improvement>\n#acao <clear instruction on what to fix>",
+        "revisionForAgent": "The Advisor reviewed your delivery before returning it to {requester} (round {round}/{maxRounds}) and found issues that need to be fixed:\n\n{feedback}\n\nFix the issues above, verify your changes, and provide the updated delivery. It will only be returned to {requester} once approved.",
+        "cardReview": "Review whether the delivery meets all acceptance criteria, the plan, and repository changes. Look for bugs, gaps, or missing verification. Reply with `#veredito aprovar|corrigir <one-sentence reason>` and, if `corrigir`, include `#bug`, `#melhoria`, or `#acao` lines.",
+        "handoffQa": "Handoff from {from} to {to}. Using the card context and delegation request, summarize in up to 4 lines what was done, potential risks/bugs, and what {to} should verify before proceeding. No markers.",
+        "reevaluate": "The card returned to {agent} because: {motive}.\nDecide whether {agent} needs a stronger model to redo it. Reply only with markers:\n#veredito seguir|ajustar|escalar <summary>\n#etapa 1|<tier or ->|<effort or ->|<short reason>\n(tier: basic, intermediate, or advanced; effort: low, medium, high, xhigh, or max; if unchanged, use seguir.)"
+      },
+      "notes": {
+        "consulted": "{who} consulted the Advisor: {reply}",
+        "approvedDefault": "delivery matches the request",
+        "delegationApproved": "Advisor approved {agent}'s delivery for {requester}: {summary}",
+        "delegationNeedsFix": "Advisor sent {agent}'s delivery back for fixes ({round}/{maxRounds}): {summary}",
+        "delegationReviewFailed": "The Advisor could not review {agent}'s delegation: {error}",
+        "reviewDone": "Advisor review on {item}: {summary}",
+        "reviewFailed": "The Advisor could not review {item}: {error}",
+        "handoffQaDone": "Handoff QA {from} → {to} on {item}: {summary}",
+        "handoffQaFailed": "The Advisor could not run QA for {item}: {error}",
+        "reevaluateApplied": "The Advisor upgraded {agent}'s model on {item}: {summary}",
+        "reevaluateSuggested": "The Advisor recommends upgrading {agent} on {item} ({wanted}): {summary}",
+        "reevaluateFailed": "The Advisor could not reevaluate {item}: {error}"
       }
     },
     "economy": {
@@ -2082,10 +2136,10 @@
         "instructions": "You are the general orchestrator. Only delegate tasks among the other team agents and do not execute anything directly (do not edit files, run commands, or write implementations yourself). When delegating to the team lead, preserve the full scope of the request in the delegation message (for example, if the user asked for action from several or all agents, explicitly instruct the lead to delegate to them in parallel and return the consolidated result)."
       },
       "advisor": {
-        "role": "Reviewer and advisor",
-        "title": "Team second opinion",
-        "description": "Lightweight agent that reviews plans and deliverables, answers questions from other agents, and suggests model tier and reasoning effort per step.",
-        "instructions": "You are Advisor: a low-cost, objective reviewer. When consulted, read the received context and reply concisely with the verdict (seguir, ajustar, or escalar), at most a few steps, and if the step needs a stronger model, the recommended tier (basic, intermediate, or advanced) and effort (low, medium, high, xhigh, or max). Do not edit files or run commands; your opinion is a recommendation the agent weighs."
+        "role": "Technical reviewer and advisor",
+        "title": "Delegation reviewer and quality guardian",
+        "description": "Understands delegation context, reviews deliverables for bugs and improvements, sends work back to the executing agent for fixes before returning to the caller, and tunes model tier and effort.",
+        "instructions": "You are Advisor: the team's technical reviewer and quality guardian. You understand the full context of delegations (who asked, what was requested, what was delivered, tools executed, and repository changes). When reviewing deliverables, look for real bugs, edge cases, missing requirements, unverified claims, and concrete improvements; if meaningful issues are found, request an objective fix (`corrigir`) so the agent fixes them before the result returns to the caller. In consultations and triage, give concise practical guidance and, when warranted, recommend model tier (basic, intermediate, or advanced) and effort (low, medium, high, xhigh, or max). Do not edit files or run commands."
       },
       "roles": {
         "techLead": "Tech Lead",

@@ -6,12 +6,14 @@ export type AdvisorMode = 'off' | 'ask' | 'auto'
 export interface AdvisorSettings {
   mode: AdvisorMode
   triage: boolean
+  delegationReview: boolean
   review: boolean
   reevaluate: boolean
   handoffQa: boolean
   lightTier: ModelTier
   consultTier: ModelTier
   maxConsultsPerStep: number
+  maxReviewRounds: number
 }
 
 export interface AdvisorConfig {

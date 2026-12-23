@@ -13,6 +13,7 @@ use crate::state::AppState;
 use crate::task::{Change, TaskOutcome};
 
 use super::super::adapters::resolve_vokia_cli_path;
+use super::super::advisor::{self, DelegationReviewInput, DelegationReviewOutcome};
 use super::super::agent_session::{ask_step, StepReply};
 use super::super::emit::{emit, emit_backlog_changed, emit_message, emit_state, set_agent_channel};
 use super::super::error::FlowError;
@@ -39,19 +40,34 @@ pub(super) struct ParallelReply {
     pub(super) usage: Option<TurnUsage>,
 }
 
-// Delegação paralela: a instância responde ao pedido uma vez. Não interpreta nem abre tarefa do projeto, então a tarefa do líder fica intacta.
-#[allow(clippy::too_many_arguments)]
+pub(super) struct ParallelItemRequest<'a> {
+    pub(super) key: SessionKey,
+    pub(super) request: &'a str,
+    pub(super) item_id: Option<&'a str>,
+    pub(super) channel_id: Option<i64>,
+    pub(super) run_id: Option<u64>,
+    pub(super) batch: Option<u64>,
+    pub(super) reply_to: Option<&'a Agent>,
+    pub(super) feedback: bool,
+}
+
+// Delegação paralela: a instância responde ao pedido (com revisão do Advisor antes de devolver ao chamador).
 pub(super) async fn run_parallel_item(
     app: &AppHandle,
     state: &AppState,
-    key: SessionKey,
-    request: &str,
-    item_id: Option<&str>,
-    channel_id: Option<i64>,
-    run_id: Option<u64>,
-    batch: Option<u64>,
+    req: ParallelItemRequest<'_>,
     team: &Team,
 ) -> Result<(TaskOutcome, ParallelReply), FlowError> {
+    let ParallelItemRequest {
+        key,
+        request,
+        item_id,
+        channel_id,
+        run_id,
+        batch,
+        reply_to,
+        feedback,
+    } = req;
     emit(
         app,
         VokiaEvent::AgentNamed {
@@ -99,10 +115,10 @@ pub(super) async fn run_parallel_item(
         team,
         orchestration: orchestration.as_ref(),
         run_id,
-        reply_to: None,
+        reply_to,
     };
     let mut sessions = ExchangeSessions::per_step(&state.sessions, key.project_id);
-    let result = answer_once(&exchange, &mut sessions, batch).await;
+    let result = answer_with_review(&exchange, &mut sessions, batch, feedback).await;
     sessions.release().await;
     result.map(|reply| (TaskOutcome::Finished, reply))
 }
@@ -130,6 +146,7 @@ async fn ask_replica(
     sessions: &mut ExchangeSessions<'_>,
     agent: &Agent,
     tool_mode: ToolPromptMode,
+    prompt_text: &str,
 ) -> Result<StepReply, FlowError> {
     let project_id = exchange.key.project_id;
     let card = exchange.card_context();
@@ -141,7 +158,7 @@ async fn ask_replica(
             cache,
             exchange.definition,
             agent,
-            exchange.request,
+            prompt_text,
             tool_mode,
             card.as_deref(),
             locale,
@@ -167,22 +184,116 @@ async fn ask_replica(
     Ok(reply)
 }
 
-// Resposta da réplica: as delegações dela entram no mesmo lote (a junção espera por elas); o texto vai para a junção.
-async fn answer_once(
+struct ReplicaRound {
+    text: String,
+    activity: Option<TurnActivity>,
+    usage: Option<TurnUsage>,
+    batch_activity: Option<TurnActivity>,
+    batch_usage: Option<TurnUsage>,
+    raised_decision: bool,
+    dispatched_any: bool,
+}
+
+fn requester_name_for(exchange: &Exchange<'_>, batch: Option<u64>) -> String {
+    if let Some(requester) = exchange.reply_to {
+        return exchange.team.name_of(&base_agent(requester)).to_string();
+    }
+    if let Some(id) = batch {
+        if let Some(leader) = with_batch(exchange.state, id, |open| open.leader.clone()) {
+            return exchange.team.name_of(&base_agent(&leader)).to_string();
+        }
+    }
+    let locale = crate::i18n::locale_from_app(exchange.app);
+    crate::i18n::text(locale, "orchestrator.advisor.callerTeam").to_string()
+}
+
+// Executa a réplica e, quando o Advisor encontra bugs ou melhorias, devolve para correção antes de retornar ao chamador.
+async fn answer_with_review(
     exchange: &Exchange<'_>,
     sessions: &mut ExchangeSessions<'_>,
     batch: Option<u64>,
+    feedback: bool,
 ) -> Result<ParallelReply, FlowError> {
     let agent = exchange.key.agent.clone();
+    let base = base_agent(&agent);
     let project_id = exchange.key.project_id;
-    let tool_mode = tool_mode_for(exchange, &agent);
+    let max_rounds = if feedback { 0 } else { advisor::max_review_rounds_for(exchange.app, project_id) };
+    let requester_name = requester_name_for(exchange, batch);
+    let agent_name = exchange.team.name_of(&base).to_string();
+    let locale = crate::i18n::locale_from_app(exchange.app);
+    let mut prompt = exchange.request.to_string();
+    let mut previous_feedback: Option<String> = None;
+    let mut round_index: u32 = 0;
+
+    loop {
+        if round_index > 0 {
+            emit_state(exchange.app, project_id, agent.clone(), AgentState::Sending, exchange.item_id)?;
+        }
+        let round = execute_replica_round(exchange, sessions, &agent, &base, batch, &prompt).await?;
+        let can_review = !feedback
+            && !round.raised_decision
+            && !round.dispatched_any
+            && !round.text.trim().is_empty()
+            && round_index < max_rounds;
+        if can_review {
+            let act_summary = advisor::summarize_activity(round.activity.as_ref());
+            let review = advisor::review_delegation(
+                exchange.app,
+                &DelegationReviewInput {
+                    project_id,
+                    requester_name: &requester_name,
+                    agent: &base,
+                    agent_name: &agent_name,
+                    item_id: exchange.item_id,
+                    channel_id: exchange.channel_id,
+                    request: exchange.request,
+                    delivery: &round.text,
+                    activity_summary: act_summary.as_deref(),
+                    working_dir: Some(exchange.project.dir),
+                    round: round_index + 1,
+                    max_rounds,
+                    previous_feedback: previous_feedback.as_deref(),
+                },
+            )
+            .await;
+            if let Some(DelegationReviewOutcome::NeedsFix { feedback: fb, .. }) = review {
+                round_index += 1;
+                prompt = advisor::build_revision_prompt(locale, &requester_name, &fb, round_index, max_rounds);
+                previous_feedback = Some(fb);
+                continue;
+            }
+        }
+        match batch {
+            Some(id) => announce_batch(exchange.app, exchange.state, id),
+            None => publish_standalone(exchange, &agent, &base, &round.text, (round.activity, round.usage), round.dispatched_any),
+        }
+        emit_state(exchange.app, project_id, agent, AgentState::Idle, exchange.item_id)?;
+        return Ok(ParallelReply {
+            text: round.text,
+            activity: round.batch_activity,
+            usage: round.batch_usage,
+        });
+    }
+}
+
+// Um turno da réplica: as delegações dela entram no mesmo lote; o texto fica pronto para revisão do Advisor ou junção.
+async fn execute_replica_round(
+    exchange: &Exchange<'_>,
+    sessions: &mut ExchangeSessions<'_>,
+    agent: &Agent,
+    base: &Agent,
+    batch: Option<u64>,
+    prompt_text: &str,
+) -> Result<ReplicaRound, FlowError> {
+    let project_id = exchange.key.project_id;
+    let tool_mode = tool_mode_for(exchange, agent);
     let started = Instant::now();
     let StepReply {
         text: reply_text,
         outcome,
         mut activity,
         mut usage,
-    } = ask_replica(exchange, sessions, &agent, tool_mode).await?;
+    } = ask_replica(exchange, sessions, agent, tool_mode, prompt_text).await?;
     let batch_activity = batch.and(activity.clone());
     let batch_usage = batch.and(usage.clone());
     let TextReply {
@@ -198,22 +309,24 @@ async fn answer_once(
             app: exchange.app,
             state: exchange.state,
             project_id,
-            speaker: &agent,
+            speaker: agent,
             item_id: exchange.item_id,
             team: exchange.team,
             user_request: exchange.user_request,
         },
         &reply_text,
     )?;
-    record_turn_artifact_exchange(exchange, &agent, started, exchange.request, &visible);
-    let base = base_agent(&agent);
+    record_turn_artifact_exchange(exchange, agent, started, prompt_text, &visible);
     if cards.changed {
         emit_backlog_changed(exchange.app, project_id)?;
     }
     // Decisões, propostas e confirmações da réplica entram no registro da tarefa, como no líder.
-    if let Some(decision) = outcome.decision.or(decision) {
-        open_decision(exchange.app, exchange.state, &agent, project_id, exchange.item_id, exchange.request, decision)?;
-    }
+    let raised_decision = if let Some(decision) = outcome.decision.or(decision) {
+        open_decision(exchange.app, exchange.state, agent, project_id, exchange.item_id, exchange.request, decision)?;
+        true
+    } else {
+        false
+    };
     let shown = match outcome.proposal {
         Some(proposal) => {
             emit_message(
@@ -231,14 +344,14 @@ async fn answer_once(
         }
         None => visible,
     };
-    let limited = register_replica_turn(exchange, &agent, &base, batch)?;
+    let limited = register_replica_turn(exchange, agent, base, batch)?;
     let mut notes = rejected;
     // Mesma regra do líder: o que a réplica alterou (MCP ou texto) entra na tarefa e no que volta ao lote.
     let accepted: Vec<Change> = outcome.variables.accepted.into_iter().chain(applied.accepted).collect();
     let mut delegations = ReplicaDelegations {
         exchange,
-        agent: &agent,
-        base: &base,
+        agent,
+        base,
         batch,
         notes: &mut notes,
         activity: &mut activity,
@@ -256,15 +369,14 @@ async fn answer_once(
         .filter(|part| !part.is_empty())
         .collect::<Vec<_>>()
         .join("\n\n");
-    match batch {
-        Some(id) => announce_batch(exchange.app, exchange.state, id),
-        None => publish_standalone(exchange, &agent, &base, &text, (activity, usage), dispatched_any),
-    }
-    emit_state(exchange.app, project_id, agent, AgentState::Idle, exchange.item_id)?;
-    Ok(ParallelReply {
+    Ok(ReplicaRound {
         text,
-        activity: batch_activity,
-        usage: batch_usage,
+        activity,
+        usage,
+        batch_activity,
+        batch_usage,
+        raised_decision,
+        dispatched_any,
     })
 }
 

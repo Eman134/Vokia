@@ -1,5 +1,6 @@
 <script setup lang="ts">
 import { computed, ref } from 'vue'
+import { useI18n } from 'vue-i18n'
 import AgentPortrait from '../AgentPortrait.vue'
 import type { VokiaMessage } from '../events'
 
@@ -11,11 +12,12 @@ interface ParticipationInfo {
 
 const props = defineProps<{ message: VokiaMessage }>()
 const expanded = ref(false)
+const { t } = useI18n()
 
 function cleanSummary(raw: string): string {
   return raw
     .replace(/\s+/g, ' ')
-    .replace(/^#veredito\s+/i, '')
+    .replace(/^#(?:veredito|verdict)\s+/i, '')
     .trim()
 }
 
@@ -32,21 +34,21 @@ const participation = computed<ParticipationInfo | null>(() => {
       return {
         agent: 'advisor',
         label: 'Advisor',
-        summary: detail || 'Consultado nesta etapa',
+        summary: detail || t('advisor.badge.consulted'),
       }
     }
     if (name.includes('review') || name.includes('revis')) {
       const detail = cleanSummary(rawDetail)
       return {
         agent: 'review',
-        label: 'Revisão',
-        summary: detail || 'Revisão realizada nesta etapa',
+        label: t('advisor.badge.reviewLabel'),
+        summary: detail || t('advisor.badge.reviewed'),
       }
     }
   }
 
   const thinking = msg.activity?.thinkingText ?? ''
-  const verdictMatch = thinking.match(/#veredito\s+([^\n]+)/i)
+  const verdictMatch = thinking.match(/#(?:veredito|verdict)\s+([^\n]+)/i)
   if (verdictMatch?.[1]) {
     return {
       agent: 'advisor',
@@ -55,11 +57,11 @@ const participation = computed<ParticipationInfo | null>(() => {
     }
   }
 
-  if (/advisor consultado/i.test(thinking)) {
+  if (/advisor consultado|advisor reviewed|advisor aprovou|advisor devolveu/i.test(thinking)) {
     return {
       agent: 'advisor',
       label: 'Advisor',
-      summary: 'Consultado durante este turno',
+      summary: t('advisor.badge.participated'),
     }
   }
 

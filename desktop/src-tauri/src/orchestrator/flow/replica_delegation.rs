@@ -153,7 +153,18 @@ impl ReplicaDelegations<'_, '_> {
                 count_passage(&mut open.counters, self.base, &target, &passage);
             });
         }
-        record_passage(exchange.app, exchange.run_id, project_id, exchange.item_id, None, self.agent, &target, &passage)?;
+        record_passage(
+            exchange.app,
+            exchange.run_id,
+            project_id,
+            exchange.item_id,
+            exchange.channel_id,
+            None,
+            self.agent,
+            &target,
+            &passage,
+            Some(request),
+        )?;
         let mut context = RequestContext::new(exchange.run_id, exchange.item_id.map(str::to_string), exchange.channel_id);
         context.batch = self.batch;
         count_branch(exchange.state, project_id, exchange.item_id)?;

@@ -143,8 +143,8 @@
         "whenToUse": "Para poupar cota quando o limite de um provedor está perto, ou para voltar ao desempenho normal."
       },
       "get_advisor_config": {
-        "description": "Devolve a configuração do Advisor: { defaults, projects } com { mode: \"off\"|\"ask\"|\"auto\", triage, review, reevaluate, handoffQa, lightTier, consultTier, maxConsultsPerStep }; projects é indexado pelo id do projeto e herda defaults quando ausente. Sem parâmetros.",
-        "whenToUse": "Para ver se o Advisor está ligado num projeto e o que ele faz (triagem, revisão, reavaliação, QA na passagem de etapa)."
+        "description": "Devolve a configuração do Advisor: { defaults, projects } com { mode: \"off\"|\"ask\"|\"auto\", triage, delegationReview, review, reevaluate, handoffQa, lightTier, consultTier, maxConsultsPerStep, maxReviewRounds }; projects é indexado pelo id do projeto e herda defaults quando ausente. Sem parâmetros.",
+        "whenToUse": "Para ver se o Advisor está ligado num projeto e o que ele faz (triagem, revisão de delegações com devolução para correção, revisão final, reavaliação, QA na passagem)."
       },
       "list_mcp_catalog": {
         "description": "Lista o catálogo embutido de servidores MCP conhecidos: id, name, category, transport (http|stdio), url ou command+args, secrets pedidos, extraArg, local (funciona sem rede), oauthOnly (ainda não conectável) e docs. Sem parâmetros.",
@@ -1622,10 +1622,64 @@
       "assessFailed": "O Advisor não conseguiu avaliar o plano: {error}",
       "adjusted": "O Advisor ajustou o modelo das etapas: {steps} — {summary}",
       "askTitle": "Ajustar o modelo das etapas?",
+      "callerUser": "usuário",
+      "callerTeam": "time",
       "answers": {
         "apply": "Aplicar",
         "always": "Aplicar e sempre automático",
         "ignore": "Ignorar"
+      },
+      "context": {
+        "plan": "Plano",
+        "criteria": "Critérios de aceite",
+        "recentActivity": "Atividade recente",
+        "delegationRequest": "Pedido da delegação",
+        "delivery": "Entrega produzida pelo agente",
+        "toolsUsed": "Ferramentas e comandos executados",
+        "gitChanges": "Alterações no repositório (git)",
+        "previousFeedback": "Feedback da rodada anterior de revisão (verifique se foi corrigido)",
+        "unestimated": "não estimado",
+        "stageLabel": "etapa"
+      },
+      "findings": {
+        "bugs": "Bugs / problemas encontrados:",
+        "improvements": "Melhorias importantes:",
+        "actions": "O que corrigir antes de devolver:"
+      },
+      "errors": {
+        "missingAgent": "o agente Advisor não existe",
+        "timeout": "o Advisor demorou demais para responder",
+        "disabled": "O Advisor está desligado neste projeto.",
+        "consultLimit": "Limite de {limit} consultas ao Advisor neste card atingido; siga com o que já foi orientado.",
+        "noProposal": "o plano não tem proposta gravada",
+        "unexpectedFormat": "a resposta não veio no formato esperado"
+      },
+      "prompts": {
+        "consultCaller": "Quem consulta: {who}.",
+        "consultFocus": "Foco da consulta: {question}",
+        "consultInstructions": "\nDê um parecer curto e técnico (até 8 linhas): comece com `seguir`, `ajustar` ou `escalar`, aponte riscos, bugs ou melhorias concretas, depois os passos objetivos e, se couber, o nível e o esforço recomendados para a etapa.",
+        "consultReminder": "O parecer é uma recomendação: pese com seriedade, mas adapte se a evidência do código disser outra coisa. Se discordar por um dado que o Advisor não viu, consulte de novo com esse dado em vez de mudar de rumo em silêncio.",
+        "planTriage": "\nDecida, para cada etapa que precise de mais ou menos modelo, o nível (basic, intermediate ou advanced) e o esforço (low, medium, high, xhigh ou max). Comece barato: só eleve o que for realmente complexo ou arriscado.\nResponda só com marcadores, sem texto fora deles:\n#veredito seguir|ajustar|escalar <resumo em uma frase>\n#etapa <n>|<nível ou ->|<esforço ou ->|<motivo curto>\nUse seguir quando nada precisa mudar (sem linhas #etapa).",
+        "delegationHeader": "Revisão de entrega de delegação (rodada {round}/{maxRounds}): {requester} delegou para {agent}.",
+        "delegationInstructions": "Analise se a entrega de {agent} cumpre integralmente o pedido da delegação. Procure bugs, casos de borda quebrados, requisitos faltando, afirmações sem evidência (ex.: dizer que testou sem rodar comando ou com comando falhando) e melhorias concretas de qualidade.\nNão bloqueie por detalhes cosméticos irrelevantes: reprove (`corrigir`) apenas quando houver bug real, lacuna no pedido, falha não resolvida ou melhoria relevante que vale corrigir antes de devolver ao chamador.\nResponda usando estes marcadores:\n#veredito aprovar|corrigir <resumo objetivo em uma frase>\nSe for `corrigir`, liste os pontos com:\n#bug <bug ou falha encontrada>\n#melhoria <melhoria importante>\n#acao <instrução objetiva do que corrigir>",
+        "revisionForAgent": "O Advisor revisou sua entrega antes de devolvê-la para {requester} (rodada {round}/{maxRounds}) e encontrou pontos que precisam ser corrigidos:\n\n{feedback}\n\nCorrija os problemas apontados, valide o resultado e entregue a resposta atualizada. Só depois da aprovação ela voltará para {requester}.",
+        "cardReview": "Revise se a entrega cumpre todos os critérios de aceite, o plano e as mudanças no repositório. Procure bugs, lacunas ou verificações pendentes. Responda com `#veredito aprovar|corrigir <motivo em uma frase>` e, se for `corrigir`, inclua linhas `#bug`, `#melhoria` ou `#acao`.",
+        "handoffQa": "Passagem de {from} para {to}. Considerando o contexto do card e o pedido da delegação, resuma em até 4 linhas o que foi feito, possíveis riscos/bugs e o que {to} deve conferir antes de seguir. Sem marcadores.",
+        "reevaluate": "O card voltou a {agent} pelo motivo: {motive}.\nDecida se {agent} precisa de mais modelo para refazer. Responda só com marcadores:\n#veredito seguir|ajustar|escalar <resumo>\n#etapa 1|<nível ou ->|<esforço ou ->|<motivo curto>\n(nível: basic, intermediate ou advanced; esforço: low, medium, high, xhigh ou max; sem mudança, use seguir.)"
+      },
+      "notes": {
+        "consulted": "{who} consultou o Advisor: {reply}",
+        "approvedDefault": "entrega alinhada ao pedido",
+        "delegationApproved": "Advisor aprovou a entrega de {agent} para {requester}: {summary}",
+        "delegationNeedsFix": "Advisor devolveu a entrega de {agent} para correção ({round}/{maxRounds}): {summary}",
+        "delegationReviewFailed": "O Advisor não conseguiu revisar a delegação de {agent}: {error}",
+        "reviewDone": "Revisão do Advisor em {item}: {summary}",
+        "reviewFailed": "O Advisor não conseguiu revisar {item}: {error}",
+        "handoffQaDone": "QA da passagem {from} → {to} em {item}: {summary}",
+        "handoffQaFailed": "O Advisor não conseguiu fazer o QA de {item}: {error}",
+        "reevaluateApplied": "O Advisor reforçou o modelo de {agent} em {item}: {summary}",
+        "reevaluateSuggested": "O Advisor recomenda reforçar {agent} em {item} ({wanted}): {summary}",
+        "reevaluateFailed": "O Advisor não conseguiu reavaliar {item}: {error}"
       }
     },
     "economy": {
@@ -2082,10 +2136,10 @@
         "instructions": "Você é o orquestrador geral. Apenas delegue tarefas entre os outros agentes do time e não execute nada diretamente (não edite arquivos, não rode comandos nem faça implementações por conta própria). Ao delegar para o líder do time, preserve integralmente o escopo do pedido na mensagem da delegação (por exemplo, se o usuário pediu ação de vários ou de todos os agentes, instrua explicitamente o líder a delegar em paralelo para eles e retornar o resultado consolidado)."
       },
       "advisor": {
-        "role": "Revisor e consultor",
-        "title": "Segunda opinião do time",
-        "description": "Agente leve que revisa planos e entregas, responde dúvidas dos outros agentes e sugere nível e esforço de modelo por etapa.",
-        "instructions": "Você é o Advisor: um revisor barato e objetivo. Quando consultado, leia o contexto recebido e responda curto, com o veredito (seguir, ajustar ou escalar), no máximo poucos passos e, se a etapa precisar de um modelo mais forte, o nível (basic, intermediate ou advanced) e o esforço (low, medium, high, xhigh ou max) recomendados. Não edite arquivos nem execute comandos; seu parecer é uma recomendação que o agente pondera."
+        "role": "Revisor técnico e consultor",
+        "title": "Revisor de delegações e qualidade do time",
+        "description": "Entende o contexto das delegações, revisa entregas procurando bugs e melhorias, devolve ao agente para corrigir antes de retornar ao chamador e ajusta nível e esforço de modelo.",
+        "instructions": "Você é o Advisor: revisor técnico e guardião de qualidade do time. Você entende o contexto completo das delegações (quem pediu, o que foi pedido, o que foi entregue, ferramentas executadas e mudanças no repositório). Ao revisar entregas, procure bugs reais, casos de borda, requisitos não atendidos, afirmações sem verificação e melhorias concretas; se encontrar problemas relevantes, peça correção objetiva (`corrigir`) para o agente ajustar antes de devolver a resposta ao chamador. Em consultas e triagens, dê parecer curto, prático e, quando couber, recomende nível (basic, intermediate ou advanced) e esforço (low, medium, high, xhigh ou max). Não edite arquivos nem execute comandos."
       },
       "roles": {
         "techLead": "Tech Lead",

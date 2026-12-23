@@ -22,6 +22,7 @@ pub(super) struct TurnEndFacts {
     pub(super) plan: Option<TurnPlan>,
     pub(super) provider: Option<String>,
     pub(super) model: Option<String>,
+    pub(super) activity_summary: Option<String>,
 }
 
 impl TurnEndFacts {
@@ -31,6 +32,7 @@ impl TurnEndFacts {
             plan: activity.and_then(|act| act.plan.clone()),
             provider: usage.and_then(|u| u.provider.clone()),
             model: usage.and_then(|u| u.model.clone()),
+            activity_summary: super::super::advisor::summarize_activity(activity),
         }
     }
 }

@@ -207,7 +207,18 @@ impl TurnLoop<'_, '_> {
         let max_parallel = super::super::economy::max_parallel_of(state, snapshot);
         for Branch { to: helper, request, passage, intent } in parallel {
             let branch_item = intent.item_id.as_deref().or(exchange.item_id);
-            record_passage(app, exchange.run_id, project_id, branch_item, None, &self.turn.speaker, &helper, &passage)?;
+            record_passage(
+                app,
+                exchange.run_id,
+                project_id,
+                branch_item,
+                exchange.channel_id,
+                None,
+                &self.turn.speaker,
+                &helper,
+                &passage,
+                Some(&request),
+            )?;
             let max_instances = snapshot
                 .and_then(|snapshot| placement_of(snapshot, &helper))
                 .map_or(1, |placement| state.economy.max_instances_of(placement.max_instances));
@@ -264,6 +275,8 @@ impl TurnLoop<'_, '_> {
         }
         self.sessions.review(&next.speaker, 0, loop_repeats).await;
         self.waiters.set(&next.requesters);
+        self.advisor_review_rounds = 0;
+        self.advisor_last_feedback = None;
         self.turn = next;
         Ok(None)
     }
@@ -306,7 +319,18 @@ impl TurnLoop<'_, '_> {
         self.lote_open |= passage.action != ACTION_CONSULT;
         count_passage(&mut self.counters.task, &speaker, helper, passage);
         let target_item = intent.item_id.as_deref().or(exchange.item_id);
-        record_passage(exchange.app, exchange.run_id, project_id, target_item, intent.event.as_deref(), &speaker, helper, passage)?;
+        record_passage(
+            exchange.app,
+            exchange.run_id,
+            project_id,
+            target_item,
+            exchange.channel_id,
+            intent.event.as_deref(),
+            &speaker,
+            helper,
+            passage,
+            Some(request),
+        )?;
         // O Ember só orquestra: despacha o líder e fica livre, quem espera o ajudante é o líder.
         let orchestrator_hands_off = speaker == Agent::ember();
         if !passage.asynchronous && !orchestrator_hands_off {
