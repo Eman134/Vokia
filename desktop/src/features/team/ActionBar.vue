@@ -127,6 +127,7 @@ const ultraExpanded = computed(
   () =>
     !isConversationPage.value &&
     !voiceCall.target &&
+    !dictating.value &&
     !promptModalOpen.value &&
     canAsk.value &&
     expanded.value &&
@@ -163,6 +164,7 @@ const layoutKey = computed(() =>
     feed.activeAgents.length,
     attachments.attachments.value.length,
     attachments.saving.value,
+    dictating.value,
     voiceCall.target !== null,
   ].join('|'),
 )

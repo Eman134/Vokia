@@ -3,6 +3,7 @@ import { computed, nextTick, onBeforeUnmount, onMounted, onUnmounted, ref, watch
 import type { RailPage } from '../../../shell/railNav'
 import UiImageViewer from '../../../ui/UiImageViewer.vue'
 import AttachmentChips from '../../attachments/AttachmentChips.vue'
+import { useErrorBalloon } from '../../balloon/useErrorBalloon'
 import DictationWordStream from '../../transcription/DictationWordStream.vue'
 import MicrophoneButton from '../../transcription/MicrophoneButton.vue'
 import CommandMenu from '../CommandMenu.vue'
@@ -119,9 +120,17 @@ const queueHint = computed(() => {
   return onlyMentions ? queueSuffix() : null
 })
 
+const { reportError } = useErrorBalloon()
+
 watch(
   () => voice.voice.state.value !== 'idle' || voice.voice.needsSetup.value,
   (active) => emit('dictating', active),
+)
+watch(
+  () => voice.voice.error.value,
+  (err) => {
+    if (err) reportError(err)
+  },
 )
 // O campo é desmontado offline; sem o false final o pai ficaria com o menu aberto sem menu visível.
 watch(menuOpen, (open) => emit('menu-open', open), { immediate: true })

@@ -28,7 +28,13 @@ const root = ref<HTMLElement | null>(null)
 const reply = computed(() => {
   const last = [...feed.feed]
     .reverse()
-    .find((entry) => entry.type === 'message' && entry.from === props.target.agent && entry.time >= startedAt)
+    .find(
+      (entry) =>
+        entry.type === 'message' &&
+        entry.from === props.target.agent &&
+        entry.time >= startedAt &&
+        (!props.target.itemId || entry.itemId === props.target.itemId),
+    )
   return last?.type === 'message' ? last.text : null
 })
 

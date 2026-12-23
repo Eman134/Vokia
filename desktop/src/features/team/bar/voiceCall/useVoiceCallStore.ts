@@ -10,6 +10,7 @@ export interface VoiceCallTarget {
   title: string
   projectId: number
   channelId: number
+  itemId?: string | null
 }
 
 export const useVoiceCallStore = defineStore('voiceCall', () => {

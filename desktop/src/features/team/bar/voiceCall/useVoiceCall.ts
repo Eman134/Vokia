@@ -1,5 +1,6 @@
 import { computed, onMounted, onUnmounted, ref, watch } from 'vue'
 import { prototypeCallRequest } from '../../../prototype/prototypeAgentRequest'
+import { ensurePrototypeThread } from '../../../prototype/prototypeThread'
 import { usePrototypeEditor } from '../../../prototype/usePrototypeEditor'
 import { useProjects } from '../../../projects/useProjects'
 import { useVoiceRecorder } from '../../../transcription/useVoiceRecorder'
@@ -26,6 +27,7 @@ export function useVoiceCall(target: VoiceCallTarget) {
   const finishing = ref(false)
   let pendingSince = 0
   let ticker: ReturnType<typeof setInterval> | null = null
+  let resolvedItemId: string | null | undefined = target.itemId
 
   const recorder = useVoiceRecorder({
     onSegment: (segment) => {
@@ -71,9 +73,21 @@ export function useVoiceCall(target: VoiceCallTarget) {
       keep(speech)
     }
     try {
+      if (resolvedItemId === undefined) {
+        resolvedItemId = await ensurePrototypeThread({
+          projectId: target.projectId,
+          documentId: target.documentId,
+          title: target.title,
+          agent: target.agent,
+        })
+        if (resolvedItemId) {
+          target.itemId = resolvedItemId
+        }
+      }
       const sent = await requests.send(prototypeCallRequest(target, call.intent, speech), target.agent, {
         projectId: target.projectId,
-        channelId: target.channelId,
+        channelId: resolvedItemId ? undefined : target.channelId,
+        itemId: resolvedItemId ?? undefined,
         userAuthored: true,
         onRejected: refuse,
         onSettled: (result: RunResult) => {

@@ -36,6 +36,7 @@ import { useArtifacts } from '../../artifacts/useArtifacts'
 import { expandDraftTokens } from '../draftTokens'
 import { GENERAL_CHANNEL_ID } from '../../channels/channelRouting'
 import { prototypeBarRoute } from '../../prototype/prototypeAgentRequest'
+import { ensurePrototypeThread } from '../../prototype/prototypeThread'
 import { usePrototypeEditor } from '../../prototype/usePrototypeEditor'
 
 // Rascunho é persistido automaticamente por contexto (conversa/barra), sobrevivendo à troca de página sem modal.
@@ -246,9 +247,28 @@ export function useComposerSubmit(scope: ComposerScope = 'bar') {
       triageTarget,
     )
     const expandedCommand = expandCommand(text)
-    const prototypeRoute =
-      scope === 'bar' && !expandedCommand ? prototypeBarRoute(usePrototypeEditor().barTarget, mention, text) : null
-    const { to, channelId, itemId } = prototypeRoute ? { to: prototypeRoute.to, channelId: destination.channelId ?? GENERAL_CHANNEL_ID, itemId: null } : destination
+    const prototypeTarget = scope === 'bar' && !expandedCommand ? usePrototypeEditor().barTarget : null
+    const prototypeRoute = prototypeTarget ? prototypeBarRoute(prototypeTarget, mention, text) : null
+    let resolvedChannelId: number | null | undefined = destination.channelId
+    let resolvedItemId: string | null | undefined = destination.itemId
+    let to = destination.to
+    if (prototypeRoute && prototypeTarget) {
+      to = prototypeRoute.to
+      const projectId = projects.selected?.id
+      const threadId =
+        projectId !== undefined
+          ? await ensurePrototypeThread({
+              projectId,
+              documentId: prototypeTarget.documentId,
+              title: prototypeTarget.title,
+              agent: prototypeRoute.to,
+            })
+          : null
+      resolvedItemId = threadId ?? undefined
+      resolvedChannelId = threadId ? undefined : (destination.channelId ?? GENERAL_CHANNEL_ID)
+    }
+    const channelId = resolvedChannelId
+    const itemId = resolvedItemId
     const pending = draft.value
     const pendingQuote = requests.pendingQuote
     // O watch do rascunho esvazia as menções confirmadas; guardá-las antes permite restaurá-las na falha.
@@ -284,9 +304,9 @@ export function useComposerSubmit(scope: ComposerScope = 'bar') {
     const forceMode = deliveryMode.value === 'auto' ? undefined : deliveryMode.value
     deliveryMode.value = 'auto'
     let resolvedTo = expandedCommand ? (to ?? DEFAULT_RECIPIENT) : to
-    // Complemento de auto-roteamento via Vokia Decision quando não há @menção explícita em canais.
+    // Complemento de auto-roteamento via Vokia Decision quando não há @menção explícita em canais (fora do protótipo).
     const currentScreen = feed.screen
-    if (mention === null && currentScreen.kind === 'channel' && rawBody.trim().length >= 4) {
+    if (!prototypeRoute && mention === null && currentScreen.kind === 'channel' && rawBody.trim().length >= 4) {
       const activeChannel =
         currentScreen.channel !== 'geral'
           ? channels.channels.find((c) => c.id === currentScreen.channel) ?? null
