@@ -70,7 +70,7 @@ async function onLoggedOut(message: string): Promise<void> {
     :class="selected ? 'border-accent ring-1 ring-accent' : 'border-line'"
   >
     <div class="flex flex-wrap items-start justify-between gap-3">
-      <div class="flex min-w-0 flex-1 items-start gap-2.5">
+      <div class="flex min-w-0 grow basis-64 items-start gap-2.5">
         <span v-if="provider.badgeCode" class="grid size-8 shrink-0 place-items-center rounded-sm bg-surface-2 font-mono text-small font-bold text-ink">
           {{ provider.badgeCode }}
         </span>

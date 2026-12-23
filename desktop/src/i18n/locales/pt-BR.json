@@ -699,7 +699,7 @@
         "shortcutsHint": "procurar, mencionar um agente, pausar o time",
         "spaceKey": "Espaço",
         "tour": "Tour e configuração inicial",
-        "tourHint": "as seis etapas de boas-vindas, conexões, projeto, time, pedido e pronto",
+        "tourHint": "refaz as boas-vindas, o perfil e os provedores, e reinicia o tour pelas telas",
         "reviewOnboarding": "Rever o onboarding"
       },
       "agents": {
@@ -4142,17 +4142,33 @@
     "steps": {
       "start": "Começar",
       "continue": "Continuar",
-      "openProjects": "Abrir projetos"
+      "startTour": "Conhecer o Vokia",
+      "createProject": "Criar projeto agora",
+      "openWork": "Ir direto para o Work"
     },
     "welcome": {
       "title": "Boas-vindas à Vokia",
       "note": "seu time começa aqui",
-      "text": "Um time de agentes de IA trabalhando no seu código, no seu computador. Antes de começar, são dois passos rápidos: seu nome e sua foto."
+      "text": "Um time de agentes de IA trabalhando no seu código, no seu computador. Antes de começar, são três passos rápidos: seu nome, sua foto e seus provedores de IA."
     },
     "ready": {
       "title": "Tudo pronto",
       "titleNamed": "Tudo pronto, {name}",
-      "text": "Seu perfil e seus provedores ficam em Configurações (ou digite /setup), onde dá para mudar quando quiser."
+      "text": "É assim que o Vokia se organiza. O tour mostra cada parte na própria tela.",
+      "overview": {
+        "thread": {
+          "title": "Tudo começa em uma thread",
+          "text": "Escreva o que precisa e escolha quem responde. Dá para conversar até sem projeto."
+        },
+        "project": {
+          "title": "O projeto dá contexto ao time",
+          "text": "Conecte uma pasta ou repositório para os agentes lerem e alterarem o código."
+        },
+        "pages": {
+          "title": "As páginas acompanham o trabalho",
+          "text": "Tasks, agentes, artefatos e diff do projeto ficam sempre ao lado da conversa."
+        }
+      }
     },
     "providers": {
       "title": "Conecte suas LLMs",
@@ -4175,84 +4191,100 @@
       "stepOf": "Etapa {current} de {total}",
       "firstTimeHere": "Primeira vez aqui",
       "skipOnboarding": "Pular onboarding",
-      "presetPrompt": "Prompt pronto",
-      "running": "Executando...",
-      "run": "Executar",
-      "openConversation": "Abrir conversa",
-      "waitingOrchestrator": "Aguardando resposta do orquestrador...",
       "guidedTour": "Tour guiado",
       "finish": "Concluir",
       "gotIt": "Entendi",
-      "defaultPresetPrompt": "Crie um time para este projeto com os agentes disponíveis e configure um fluxo de orquestração completo entre eles.",
-      "selectProjectError": "Selecione ou crie um projeto antes de executar o teste.",
-      "sendTestError": "Não foi possível enviar o pedido de teste.",
+      "trial": {
+        "prompt": "Leia este projeto sem alterar nenhum arquivo e me diga, em poucas linhas, o que ele faz e por onde começar.",
+        "run": "Enviar pedido",
+        "running": "Enviado…",
+        "status": {
+          "running": "Acompanhe a resposta no #geral.",
+          "done": "Pronto! A resposta está na conversa.",
+          "error": "O pedido não foi concluído. Veja o motivo na conversa."
+        }
+      },
       "steps": {
-        "projetos": {
-          "title": "Seus projetos",
-          "description": "Centralize seus repositórios e pastas de trabalho. Aqui você cria, fixa e alterna entre projetos.",
-          "firstActionHint": "Primeira ação: clique em \"+ Novo projeto\" para conectar uma pasta ou repositório GitHub."
+        "inicio": {
+          "title": "Comece por uma thread",
+          "description": "Esta é a tela inicial do Work. Escreva aqui o que você quer fazer e escolha o projeto, o agente e o modelo que vão responder.",
+          "firstActionHint": "Experimente: escreva um pedido ou digite {'@'} e / para ver os atalhos."
         },
-        "novoProjeto": {
-          "title": "Criar primeiro projeto",
-          "description": "Escolha uma pasta local ou conecte um repositório GitHub para os agentes trabalharem.",
-          "firstActionHint": "Primeira ação: selecione a origem, dê um nome e conclua a criação."
+        "sidebar": {
+          "title": "Suas conversas ficam aqui",
+          "description": "A barra lateral reúne as threads de todos os projetos. No topo você troca de projeto, busca e cria um novo; com um projeto aberto, também aparecem os canais dele.",
+          "firstActionHint": "Experimente: abra o menu \"Nova thread\" para ver onde ela pode começar."
+        },
+        "novo-projeto": {
+          "title": "Crie seu primeiro projeto",
+          "description": "Escolha uma pasta do computador ou um repositório do GitHub, defina a permissão e o time inicial.",
+          "firstActionHint": "Conclua a criação para continuar o tour dentro do projeto."
+        },
+        "pedido": {
+          "title": "Faça o primeiro pedido",
+          "description": "Esta é a conversa do projeto. O orquestrador recebe o pedido e delega aos agentes do time; use {'@'} para chamar um agente específico.",
+          "firstActionHint": "Envie um pedido de leitura para ver o time respondendo. Ele usa o seu provedor de IA."
+        },
+        "paginas": {
+          "title": "As páginas do projeto",
+          "description": "Tasks, Agentes, Artefatos e Diff ficam sempre à mão. Clicar de novo na página aberta volta para a conversa.",
+          "firstActionHint": "Experimente: abra uma página e o tour segue com você."
         },
         "agentes": {
-          "title": "1. Configurar os agentes",
-          "description": "Ajuste o modelo, instruções, permissões, habilidades e opções avançadas de cada agente do elenco.",
-          "firstActionHint": "Primeira ação: clique em um agente para revisar o modelo e as instruções do papel."
-        },
-        "mapa": {
-          "title": "2. Criar times e fazer o fluxo",
-          "description": "Organize seus times, posicione os agentes no diagrama, defina o líder e conecte as etapas do fluxo.",
-          "firstActionHint": "Primeira ação: clique em um agente no diagrama e escolha \"Configurar\" para ajustar instâncias."
-        },
-        "testeFluxo": {
-          "title": "3. Testar criação de time e fluxo",
-          "description": "Execute um pedido pronto para pedir ao orquestrador que monte um time e configure o fluxo automaticamente.",
-          "firstActionHint": "Clique em \"Executar\" abaixo para rodar o teste e ver o resultado em tempo real."
-        },
-        "conversas": {
-          "title": "4. Iniciar um pedido",
-          "description": "Converse com o orquestrador, acompanhe delegações em paralelo e veja cada etapa executada.",
-          "firstActionHint": "Primeira ação: envie um pedido na barra inferior ou use {'@'} para chamar um agente específico."
+          "title": "Flows, agentes e papéis",
+          "description": "Em Flows você desenha como o time trabalha; em Agentes ajusta modelo, instruções e permissões; em Papéis define responsabilidades.",
+          "firstActionHint": "Experimente: abra um flow para ver quem faz cada etapa."
         },
         "backlog": {
-          "title": "5. Backlog e execução",
-          "description": "Organize cards em colunas (Backlog, Ready, In progress, In review, Done) e acompanhe critérios.",
-          "firstActionHint": "Primeira ação: crie um card ou mova uma tarefa para iniciar o fluxo dos agentes."
+          "title": "Acompanhe pelas Tasks",
+          "description": "Cada pedido maior vira um card no quadro, com plano, critérios e thread própria. O card anda pelas colunas enquanto o time trabalha.",
+          "firstActionHint": "Experimente: crie um card com \"Novo pedido\"."
         },
         "canvas": {
-          "title": "6. Artefatos",
-          "description": "Consulte planos técnicos, especificações e arquivos gerados pelos agentes em um só lugar.",
-          "firstActionHint": "Primeira ação: abra um plano ou documento criado durante uma tarefa."
+          "title": "Artefatos do time",
+          "description": "Planos, documentos e protótipos produzidos nas conversas ficam guardados aqui, com versões.",
+          "firstActionHint": "Quando um agente entregar um plano, abra-o por aqui."
         },
         "diff": {
-          "title": "7. Revisão de código (Diff)",
-          "description": "Revise as alterações de arquivos produzidas pelos agentes antes de aprovar ou commitar.",
-          "firstActionHint": "Primeira ação: selecione um arquivo modificado para inspecionar o diff."
+          "title": "Revise antes de aprovar",
+          "description": "Veja o que os agentes mudaram, troque de branch, comente e faça o commit.",
+          "firstActionHint": "Selecione um arquivo alterado para ver as linhas."
         },
         "memoria": {
-          "title": "8. Memória do projeto",
-          "description": "Veja fatos, decisões e aprendizados duráveis que o time registra entre conversas.",
-          "firstActionHint": "Primeira ação: explore as memórias salvas ou remova itens desatualizados."
+          "title": "Memória e grafo",
+          "description": "O que o time aprendeu sobre o projeto: decisões, preferências e o mapa do código. Este botão abre e fecha a página.",
+          "firstActionHint": "Revise as sugestões e remova o que não vale mais."
         },
-        "skills": {
-          "title": "9. Habilidades (Skills)",
-          "description": "Crie e gerencie habilidades reutilizáveis para orientar o comportamento dos agentes.",
-          "firstActionHint": "Primeira ação: crie uma skill e atribua aos agentes que devem segui-la."
+        "painel": {
+          "title": "Trabalhe com tudo ao lado",
+          "description": "O panel lateral abre arquivos, diff e terminal sem sair da conversa. O botão vizinho mostra os arquivos do projeto.",
+          "firstActionHint": "Experimente: abra o panel com Ctrl+Shift+B."
         },
-        "estatisticas": {
-          "title": "10. Estatísticas e uso",
-          "description": "Acompanhe o consumo dos provedores, janelas de limite e histórico de uso do time.",
-          "firstActionHint": "Primeira ação: confira o ritmo de uso do provedor principal."
+        "inbox": {
+          "title": "O que precisa de você",
+          "description": "Decisões, permissões, revisões e erros de todos os projetos chegam na Inbox. Um ponto no ícone avisa quando há algo novo.",
+          "firstActionHint": "Passe por aqui quando voltar ao Vokia."
         },
         "config": {
-          "title": "11. Configurações",
-          "description": "Ajuste tema, idioma, provedores de IA, notificações e momentos como a Festa.",
-          "firstActionHint": "Primeira ação: revise as preferências de Momentos e notificações."
+          "title": "Ajuste do seu jeito",
+          "description": "Provedores, modelos, tema, idioma, projetos e notificações ficam em Configurações.",
+          "firstActionHint": "Para repetir este tour, use \"Rever o onboarding\" em Geral."
+        },
+        "skills": {
+          "title": "Skills dos agentes",
+          "description": "Crie instruções reutilizáveis e atribua aos agentes que devem segui-las.",
+          "firstActionHint": "Primeira ação: crie uma skill e escolha quem vai usá-la."
+        },
+        "estatisticas": {
+          "title": "Estatísticas de uso",
+          "description": "Acompanhe o consumo dos provedores, as janelas de limite e o histórico do time.",
+          "firstActionHint": "Primeira ação: confira o ritmo de uso do provedor principal."
         }
       }
+    },
+    "name": {
+      "title": "Como devemos te chamar?",
+      "text": "De {min} a {max} caracteres."
     }
   },
   "skills": {
@@ -4325,6 +4357,8 @@
   },
   "profile": {
     "defaultDisplayName": "Você",
+    "nameLabel": "Seu nome",
+    "photoLabel": "Sua foto",
     "icons": {
       "sol": "Sol",
       "lua": "Lua",

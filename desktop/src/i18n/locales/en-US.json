@@ -699,7 +699,7 @@
         "shortcutsHint": "search, mention an agent, pause the team",
         "spaceKey": "Space",
         "tour": "Tour & initial setup",
-        "tourHint": "the six steps: welcome, connections, project, team, request, and ready",
+        "tourHint": "repeats the welcome, profile, and provider steps, and restarts the tour of the screens",
         "reviewOnboarding": "Review onboarding"
       },
       "agents": {
@@ -4142,17 +4142,33 @@
     "steps": {
       "start": "Get started",
       "continue": "Continue",
-      "openProjects": "Open projects"
+      "startTour": "Take the tour",
+      "createProject": "Create a project now",
+      "openWork": "Go straight to Work"
     },
     "welcome": {
       "title": "Welcome to Vokia",
       "note": "your team starts here",
-      "text": "A team of AI agents working on your code, right on your computer. Before getting started, there are two quick steps: your name and your photo."
+      "text": "A team of AI agents working on your code, right on your computer. Before getting started, there are three quick steps: your name, your photo, and your AI providers."
     },
     "ready": {
       "title": "All set",
       "titleNamed": "All set, {name}",
-      "text": "Your profile and providers live in Settings (or type /setup), where you can change them anytime."
+      "text": "This is how Vokia is organized. The tour shows each part on the actual screen.",
+      "overview": {
+        "thread": {
+          "title": "Everything starts in a thread",
+          "text": "Write what you need and choose who answers. You can chat even without a project."
+        },
+        "project": {
+          "title": "A project gives the team context",
+          "text": "Connect a folder or repository so agents can read and change the code."
+        },
+        "pages": {
+          "title": "Pages follow the work",
+          "text": "The project's tasks, agents, artifacts, and diff stay next to the conversation."
+        }
+      }
     },
     "providers": {
       "title": "Connect your LLMs",
@@ -4175,84 +4191,100 @@
       "stepOf": "Step {current} of {total}",
       "firstTimeHere": "First time here",
       "skipOnboarding": "Skip onboarding",
-      "presetPrompt": "Ready prompt",
-      "running": "Running...",
-      "run": "Run",
-      "openConversation": "Open conversation",
-      "waitingOrchestrator": "Waiting for orchestrator response...",
       "guidedTour": "Guided tour",
       "finish": "Finish",
       "gotIt": "Got it",
-      "defaultPresetPrompt": "Create a team for this project with the available agents and configure a complete orchestration flow between them.",
-      "selectProjectError": "Select or create a project before running the test.",
-      "sendTestError": "Could not send the test request.",
+      "trial": {
+        "prompt": "Read this project without changing any files and tell me, in a few lines, what it does and where to start.",
+        "run": "Send request",
+        "running": "Sent…",
+        "status": {
+          "running": "Follow the answer in #geral.",
+          "done": "Done! The answer is in the conversation.",
+          "error": "The request was not completed. See why in the conversation."
+        }
+      },
       "steps": {
-        "projetos": {
-          "title": "Your projects",
-          "description": "Centralize your repositories and working folders. Here you create, pin, and switch between projects.",
-          "firstActionHint": "First action: click \"+ New project\" to connect a folder or GitHub repository."
+        "inicio": {
+          "title": "Start with a thread",
+          "description": "This is the Work home screen. Write what you want to do here and choose the project, agent, and model that will answer.",
+          "firstActionHint": "Try it: write a request, or type {'@'} and / to see the shortcuts."
         },
-        "novoProjeto": {
-          "title": "Create first project",
-          "description": "Choose a local folder or connect a GitHub repository for the agents to work on.",
-          "firstActionHint": "First action: select the source, give it a name, and finish creating."
+        "sidebar": {
+          "title": "Your conversations live here",
+          "description": "The sidebar gathers threads from every project. At the top you switch projects, search, and create a new one; with a project open, its channels show up too.",
+          "firstActionHint": "Try it: open the \"New thread\" menu to see where it can start."
+        },
+        "novo-projeto": {
+          "title": "Create your first project",
+          "description": "Choose a folder on your computer or a GitHub repository, then set the permission and the starting team.",
+          "firstActionHint": "Finish creating it to continue the tour inside the project."
+        },
+        "pedido": {
+          "title": "Send your first request",
+          "description": "This is the project conversation. The orchestrator receives the request and delegates to the team's agents; use {'@'} to call a specific agent.",
+          "firstActionHint": "Send a read-only request to see the team answer. It uses your AI provider."
+        },
+        "paginas": {
+          "title": "The project pages",
+          "description": "Tasks, Agents, Artifacts, and Diff are always at hand. Clicking the open page again returns to the conversation.",
+          "firstActionHint": "Try it: open a page and the tour follows you."
         },
         "agentes": {
-          "title": "1. Configure agents",
-          "description": "Adjust the model, instructions, permissions, skills, and advanced options for each agent in the roster.",
-          "firstActionHint": "First action: click an agent to review its model and role instructions."
-        },
-        "mapa": {
-          "title": "2. Create teams and build the flow",
-          "description": "Organize your teams, position agents on the diagram, set the lead, and connect flow steps.",
-          "firstActionHint": "First action: click an agent on the diagram and choose \"Configure\" to adjust instances."
-        },
-        "testeFluxo": {
-          "title": "3. Test team and flow creation",
-          "description": "Run a ready prompt asking the orchestrator to assemble a team and configure the flow automatically.",
-          "firstActionHint": "Click \"Run\" below to execute the test and watch the result in real time."
-        },
-        "conversas": {
-          "title": "4. Start a request",
-          "description": "Chat with the orchestrator, follow parallel delegations, and watch each step execute.",
-          "firstActionHint": "First action: send a request in the bottom bar or use {'@'} to call a specific agent."
+          "title": "Flows, agents, and roles",
+          "description": "In Flows you design how the team works; in Agents you adjust model, instructions, and permissions; in Roles you define responsibilities.",
+          "firstActionHint": "Try it: open a flow to see who does each step."
         },
         "backlog": {
-          "title": "5. Backlog and execution",
-          "description": "Organize cards in columns (Backlog, Ready, In progress, In review, Done) and track criteria.",
-          "firstActionHint": "First action: create a card or move a task to start the agents' flow."
+          "title": "Follow along in Tasks",
+          "description": "Each larger request becomes a card on the board, with its own plan, criteria, and thread. The card moves across columns as the team works.",
+          "firstActionHint": "Try it: create a card with \"New request\"."
         },
         "canvas": {
-          "title": "6. Artifacts",
-          "description": "Browse technical plans, specs, and files generated by agents in one place.",
-          "firstActionHint": "First action: open a plan or document created during a task."
+          "title": "Team artifacts",
+          "description": "Plans, documents, and prototypes produced in conversations are kept here, with versions.",
+          "firstActionHint": "When an agent delivers a plan, open it from here."
         },
         "diff": {
-          "title": "7. Code review (Diff)",
-          "description": "Review file changes produced by agents before approving or committing.",
-          "firstActionHint": "First action: select a modified file to inspect the diff."
+          "title": "Review before approving",
+          "description": "See what the agents changed, switch branches, comment, and commit.",
+          "firstActionHint": "Select a changed file to see its lines."
         },
         "memoria": {
-          "title": "8. Project memory",
-          "description": "View durable facts, decisions, and learnings that the team records across conversations.",
-          "firstActionHint": "First action: explore saved memories or remove outdated items."
+          "title": "Memory and graph",
+          "description": "What the team learned about the project: decisions, preferences, and the code map. This button opens and closes the page.",
+          "firstActionHint": "Review the suggestions and remove what no longer applies."
         },
-        "skills": {
-          "title": "9. Skills",
-          "description": "Create and manage reusable skills to guide agent behavior.",
-          "firstActionHint": "First action: create a skill and assign it to the agents that should follow it."
+        "painel": {
+          "title": "Work with everything side by side",
+          "description": "The side panel opens files, diff, and terminal without leaving the conversation. The button next to it shows the project files.",
+          "firstActionHint": "Try it: open the panel with Ctrl+Shift+B."
         },
-        "estatisticas": {
-          "title": "10. Statistics and usage",
-          "description": "Track provider consumption, limit windows, and team usage history.",
-          "firstActionHint": "First action: check the usage pace of the primary provider."
+        "inbox": {
+          "title": "What needs you",
+          "description": "Decisions, permissions, reviews, and errors from every project land in the Inbox. A dot on the icon tells you when something is new.",
+          "firstActionHint": "Stop by when you come back to Vokia."
         },
         "config": {
-          "title": "11. Settings",
-          "description": "Adjust theme, language, AI providers, notifications, and moments like Party.",
-          "firstActionHint": "First action: review Moments and notification preferences."
+          "title": "Make it yours",
+          "description": "Providers, models, theme, language, projects, and notifications live in Settings.",
+          "firstActionHint": "To repeat this tour, use \"Review onboarding\" under General."
+        },
+        "skills": {
+          "title": "Agent skills",
+          "description": "Create reusable instructions and assign them to the agents that should follow them.",
+          "firstActionHint": "First action: create a skill and choose who will use it."
+        },
+        "estatisticas": {
+          "title": "Usage statistics",
+          "description": "Track provider consumption, limit windows, and the team's history.",
+          "firstActionHint": "First action: check the usage pace of your primary provider."
         }
       }
+    },
+    "name": {
+      "title": "What should we call you?",
+      "text": "{min} to {max} characters."
     }
   },
   "skills": {
@@ -4325,6 +4357,8 @@
   },
   "profile": {
     "defaultDisplayName": "You",
+    "nameLabel": "Your name",
+    "photoLabel": "Your photo",
     "icons": {
       "sol": "Sun",
       "lua": "Moon",

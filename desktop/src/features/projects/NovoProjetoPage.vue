@@ -35,8 +35,9 @@ function closeModal(): void {
 </script>
 
 <template>
-  <section class="flex min-h-0 min-w-0 flex-1 items-center justify-center overflow-y-auto bg-paper/70 px-4 py-6">
-    <div class="flex max-h-[88vh] w-full max-w-xl flex-col overflow-hidden rounded-md border border-line bg-surface shadow-paper">
+  <!-- `pb-24`: a pílula de etapas flutua embaixo e não pode cobrir os botões do cartão. -->
+  <section class="flex min-h-0 min-w-0 flex-1 items-center justify-center overflow-y-auto bg-paper/70 px-4 pt-6 pb-24">
+    <div class="flex max-h-full w-full max-w-xl flex-col overflow-hidden rounded-md border border-line bg-surface shadow-paper">
       <header class="flex items-center justify-between gap-3 border-b border-line px-5 py-3">
         <h1 class="min-w-0 truncate text-body font-semibold text-ink">
           {{ stepTitles[index] }}

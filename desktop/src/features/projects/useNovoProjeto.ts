@@ -206,7 +206,8 @@ export const useNovoProjeto = defineStore('newProject', () => {
   function back() {
     if (step.value === FIRST_STEP) {
       reset()
-      navigation.goTo('projetos')
+      if (projects.projects.length === 0) navigation.openHome()
+      else navigation.goTo('projetos')
       return
     }
     step.value = (step.value - 1) as WizardStep
@@ -273,14 +274,13 @@ export const useNovoProjeto = defineStore('newProject', () => {
       if (scanAfter) {
         void graphScan.startScan(created)
       }
+      await navigation.enterProject(created)
+      // Só depois de entrar no projeto: antes, a navegação da criação tiraria o usuário da etapa aberta pelo tour.
       if (wasEmpty) {
         guidedTour.onFirstProjectCreated()
       }
       if (initialPrompt !== '') {
-        await navigation.enterProject(created)
         await requests.send(initialPrompt, initialAgent, { projectId: created.id, userAuthored: true })
-      } else {
-        await navigation.enterProject(created)
       }
     } catch (cause) {
       error.value = { field: 'general', message: messageOf(cause) }

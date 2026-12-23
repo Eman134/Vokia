@@ -1,206 +1,13 @@
 import { computed, ref, watch } from 'vue'
 import { defineStore } from 'pinia'
-import { t } from '../../i18n'
 import { useNavigation } from '../../shell/useNavigation'
-import type { AppPage } from '../../shell/railNav'
 import { useProjects } from '../projects/useProjects'
 import { fetchSettings, GUIDED_TOUR_STATE_SETTING_KEY, saveSetting } from '../settings/settingsApi'
-import { DEFAULT_RECIPIENT } from '../team/agents'
-import { useFeed } from '../team/useFeed'
-import { useRequests } from '../team/useRequests'
-
-export interface TourStep {
-  id: string
-  page: AppPage
-  title: string
-  description: string
-  firstActionHint: string
-  requiresProject?: boolean
-  interactiveTest?: boolean
-}
-
-export const TOUR_STEPS: readonly TourStep[] = [
-  {
-    id: 'projetos',
-    page: 'projetos',
-    get title() {
-      return t('onboarding.tour.steps.projetos.title')
-    },
-    get description() {
-      return t('onboarding.tour.steps.projetos.description')
-    },
-    get firstActionHint() {
-      return t('onboarding.tour.steps.projetos.firstActionHint')
-    },
-  },
-  {
-    id: 'novo-projeto',
-    page: 'novo-projeto',
-    get title() {
-      return t('onboarding.tour.steps.novoProjeto.title')
-    },
-    get description() {
-      return t('onboarding.tour.steps.novoProjeto.description')
-    },
-    get firstActionHint() {
-      return t('onboarding.tour.steps.novoProjeto.firstActionHint')
-    },
-  },
-  {
-    id: 'agentes',
-    page: 'agentes',
-    get title() {
-      return t('onboarding.tour.steps.agentes.title')
-    },
-    get description() {
-      return t('onboarding.tour.steps.agentes.description')
-    },
-    get firstActionHint() {
-      return t('onboarding.tour.steps.agentes.firstActionHint')
-    },
-  },
-  {
-    id: 'mapa',
-    page: 'mapa',
-    get title() {
-      return t('onboarding.tour.steps.mapa.title')
-    },
-    get description() {
-      return t('onboarding.tour.steps.mapa.description')
-    },
-    get firstActionHint() {
-      return t('onboarding.tour.steps.mapa.firstActionHint')
-    },
-    requiresProject: true,
-  },
-  {
-    id: 'teste-fluxo',
-    page: 'mapa',
-    get title() {
-      return t('onboarding.tour.steps.testeFluxo.title')
-    },
-    get description() {
-      return t('onboarding.tour.steps.testeFluxo.description')
-    },
-    get firstActionHint() {
-      return t('onboarding.tour.steps.testeFluxo.firstActionHint')
-    },
-    requiresProject: true,
-    interactiveTest: true,
-  },
-  {
-    id: 'conversas',
-    page: 'work-hub',
-    get title() {
-      return t('onboarding.tour.steps.conversas.title')
-    },
-    get description() {
-      return t('onboarding.tour.steps.conversas.description')
-    },
-    get firstActionHint() {
-      return t('onboarding.tour.steps.conversas.firstActionHint')
-    },
-    requiresProject: true,
-  },
-  {
-    id: 'backlog',
-    page: 'backlog',
-    get title() {
-      return t('onboarding.tour.steps.backlog.title')
-    },
-    get description() {
-      return t('onboarding.tour.steps.backlog.description')
-    },
-    get firstActionHint() {
-      return t('onboarding.tour.steps.backlog.firstActionHint')
-    },
-    requiresProject: true,
-  },
-  {
-    id: 'canvas',
-    page: 'canvas',
-    get title() {
-      return t('onboarding.tour.steps.canvas.title')
-    },
-    get description() {
-      return t('onboarding.tour.steps.canvas.description')
-    },
-    get firstActionHint() {
-      return t('onboarding.tour.steps.canvas.firstActionHint')
-    },
-    requiresProject: true,
-  },
-  {
-    id: 'diff',
-    page: 'diff',
-    get title() {
-      return t('onboarding.tour.steps.diff.title')
-    },
-    get description() {
-      return t('onboarding.tour.steps.diff.description')
-    },
-    get firstActionHint() {
-      return t('onboarding.tour.steps.diff.firstActionHint')
-    },
-    requiresProject: true,
-  },
-  {
-    id: 'memoria',
-    page: 'memoria',
-    get title() {
-      return t('onboarding.tour.steps.memoria.title')
-    },
-    get description() {
-      return t('onboarding.tour.steps.memoria.description')
-    },
-    get firstActionHint() {
-      return t('onboarding.tour.steps.memoria.firstActionHint')
-    },
-    requiresProject: true,
-  },
-  {
-    id: 'skills',
-    page: 'skills',
-    get title() {
-      return t('onboarding.tour.steps.skills.title')
-    },
-    get description() {
-      return t('onboarding.tour.steps.skills.description')
-    },
-    get firstActionHint() {
-      return t('onboarding.tour.steps.skills.firstActionHint')
-    },
-  },
-  {
-    id: 'estatisticas',
-    page: 'estatisticas',
-    get title() {
-      return t('onboarding.tour.steps.estatisticas.title')
-    },
-    get description() {
-      return t('onboarding.tour.steps.estatisticas.description')
-    },
-    get firstActionHint() {
-      return t('onboarding.tour.steps.estatisticas.firstActionHint')
-    },
-  },
-  {
-    id: 'config',
-    page: 'config',
-    get title() {
-      return t('onboarding.tour.steps.config.title')
-    },
-    get description() {
-      return t('onboarding.tour.steps.config.description')
-    },
-    get firstActionHint() {
-      return t('onboarding.tour.steps.config.firstActionHint')
-    },
-  },
-]
+import { FIRST_PROJECT_STEP_ID, TOUR_STEPS, type TourStep } from './tourSteps'
 
 interface GuidedTourState {
   skippedAll: boolean
+  // Ids das etapas já vistas; o nome do campo é o que está gravado nas instalações existentes.
   seenPages: string[]
   tourCompleted: boolean
   firstProjectDone: boolean
@@ -216,44 +23,32 @@ const DEFAULT_STATE: GuidedTourState = {
 export const useGuidedTour = defineStore('guidedTour', () => {
   const navigation = useNavigation()
   const projects = useProjects()
-  const feed = useFeed()
-  const requests = useRequests()
 
   const loaded = ref(false)
   const state = ref<GuidedTourState>({ ...DEFAULT_STATE })
-  const tourActive = ref(false)
-  const tourIndex = ref(0)
-  const dismissedForNow = ref(false)
+  const isGuidedSequence = ref(false)
+  const activeStepId = ref<string | null>(null)
 
-  const testStatus = ref<'idle' | 'running' | 'done' | 'error'>('idle')
-  const testResultText = ref<string | null>(null)
-  const testError = ref<string | null>(null)
-  const testFeedStartIndex = ref(0)
-
-  const presetPrompt = computed(() => t('onboarding.tour.defaultPresetPrompt'))
-
-  const eligibleSteps = computed(() => {
-    const hasProject = projects.selected !== null
-    return TOUR_STEPS.filter((step) => {
-      if (step.page === 'novo-projeto' && hasProject) return false
-      if (step.requiresProject && !hasProject) return false
-      return true
-    })
+  const availableSteps = computed(() => {
+    const available = projects.selected === null ? 'no-project' : 'project'
+    return TOUR_STEPS.filter((step) => step.needs === undefined || step.needs === available)
   })
+  const sequence = computed(() => availableSteps.value.filter((step) => !step.hintOnly))
+  const activeIndex = computed(() => sequence.value.findIndex((step) => step.id === activeStepId.value))
 
   const currentStep = computed<TourStep | null>(() => {
     if (!loaded.value || state.value.skippedAll || state.value.tourCompleted || navigation.page === 'onboarding') return null
-    if (tourActive.value) {
-      return eligibleSteps.value[tourIndex.value] ?? null
-    }
-    if (dismissedForNow.value) return null
-    if (state.value.seenPages.includes(navigation.page)) return null
-    return TOUR_STEPS.find((step) => !step.interactiveTest && step.page === navigation.page) ?? null
+    if (isGuidedSequence.value) return sequence.value[activeIndex.value] ?? null
+    const hint = availableSteps.value.find(isHere)
+    return hint && !state.value.seenPages.includes(hint.id) ? hint : null
   })
+  const totalSteps = computed(() => sequence.value.length)
+  const currentStepNumber = computed(() => activeIndex.value + 1)
+  const isLastStep = computed(() => activeIndex.value === sequence.value.length - 1)
 
-  const totalSteps = computed(() => (tourActive.value ? eligibleSteps.value.length : 1))
-  const currentStepNumber = computed(() => (tourActive.value ? tourIndex.value + 1 : 1))
-  const isGuidedSequence = computed(() => tourActive.value)
+  function isHere({ place }: TourStep): boolean {
+    return navigation.page === place.page && (place.page !== 'work-hub' || navigation.workView.kind === place.view)
+  }
 
   async function persist(): Promise<void> {
     try {
@@ -263,13 +58,13 @@ export const useGuidedTour = defineStore('guidedTour', () => {
     }
   }
 
-  function markStepSeen(stepId: string): void {
-    if (state.value.seenPages.includes(stepId)) return
-    state.value = {
-      ...state.value,
-      seenPages: [...state.value.seenPages, stepId],
-    }
+  function patchState(changes: Partial<GuidedTourState>): void {
+    state.value = { ...state.value, ...changes }
     void persist()
+  }
+
+  function markStepSeen(stepId: string): void {
+    if (!state.value.seenPages.includes(stepId)) patchState({ seenPages: [...state.value.seenPages, stepId] })
   }
 
   async function start(): Promise<void> {
@@ -293,124 +88,73 @@ export const useGuidedTour = defineStore('guidedTour', () => {
     }
   }
 
+  function showStep(step: TourStep): void {
+    activeStepId.value = step.id
+    if (isHere(step)) return
+    if (step.place.page !== 'work-hub') navigation.goTo(step.place.page)
+    else if (step.place.view === 'home') navigation.openHome()
+    else navigation.openConversation()
+  }
+
   function startTour(startAtId?: string): void {
-    if (state.value.skippedAll) return
-    tourActive.value = true
-    dismissedForNow.value = false
-    const steps = eligibleSteps.value
-    const idx = startAtId ? steps.findIndex((s) => s.id === startAtId || s.page === startAtId) : 0
-    tourIndex.value = idx >= 0 ? idx : 0
-    const target = steps[tourIndex.value]
-    if (target && navigation.page !== target.page) {
-      navigation.goTo(target.page)
-    }
+    if (state.value.skippedAll || state.value.tourCompleted) return
+    const first = sequence.value.find((step) => step.id === startAtId) ?? sequence.value[0]
+    if (!first) return
+    isGuidedSequence.value = true
+    showStep(first)
   }
 
   function onFirstProjectCreated(): void {
     if (state.value.firstProjectDone) return
-    state.value = { ...state.value, firstProjectDone: true }
-    void persist()
-    if (!state.value.skippedAll && !state.value.tourCompleted) {
-      startTour('agentes')
-    }
+    patchState({ firstProjectDone: true })
+    startTour(FIRST_PROJECT_STEP_ID)
+  }
+
+  function stopTour(): void {
+    isGuidedSequence.value = false
+    activeStepId.value = null
   }
 
   function nextStep(): void {
-    const active = currentStep.value
-    if (active) markStepSeen(active.id)
-    if (!tourActive.value) {
-      dismissedForNow.value = false
+    if (currentStep.value) markStepSeen(currentStep.value.id)
+    if (!isGuidedSequence.value) return
+    const next = sequence.value[activeIndex.value + 1]
+    if (next) {
+      showStep(next)
       return
     }
-    const nextIdx = tourIndex.value + 1
-    if (nextIdx >= eligibleSteps.value.length) {
-      tourActive.value = false
-      state.value = { ...state.value, tourCompleted: true }
-      void persist()
-      return
-    }
-    tourIndex.value = nextIdx
-    const next = eligibleSteps.value[nextIdx]
-    if (next && navigation.page !== next.page) {
-      navigation.goTo(next.page)
-    }
+    stopTour()
+    // Sem projeto só metade do tour existe: o restante começa quando o primeiro for criado.
+    if (projects.selected !== null) patchState({ tourCompleted: true })
   }
 
   function prevStep(): void {
-    if (!tourActive.value || tourIndex.value <= 0) return
-    tourIndex.value -= 1
-    const prev = eligibleSteps.value[tourIndex.value]
-    if (prev && navigation.page !== prev.page) {
-      navigation.goTo(prev.page)
-    }
+    const previous = sequence.value[activeIndex.value - 1]
+    if (previous) showStep(previous)
   }
 
   function skipAll(): void {
-    tourActive.value = false
-    dismissedForNow.value = true
-    state.value = {
-      ...state.value,
-      skippedAll: true,
-      tourCompleted: true,
-    }
-    void persist()
+    stopTour()
+    patchState({ skippedAll: true, tourCompleted: true })
   }
 
   function resetTour(): void {
-    tourActive.value = false
-    tourIndex.value = 0
-    dismissedForNow.value = false
+    stopTour()
     state.value = { ...DEFAULT_STATE }
     void persist()
   }
 
-  async function runTestPrompt(): Promise<void> {
-    if (testStatus.value === 'running') return
-    if (projects.selected === null) {
-      testStatus.value = 'error'
-      testError.value = t('onboarding.tour.selectProjectError')
-      return
-    }
-    testStatus.value = 'running'
-    testResultText.value = null
-    testError.value = null
-    testFeedStartIndex.value = feed.feed.length
-
-    const sent = await requests.send(presetPrompt.value, DEFAULT_RECIPIENT)
-    if (!sent) {
-      testStatus.value = 'error'
-      testError.value = t('onboarding.tour.sendTestError')
-    }
+  // Quem abre a próxima tela por conta própria avança o tour, em vez de ficar com o cartão da tela anterior.
+  function followNavigation(): void {
+    const active = sequence.value[activeIndex.value]
+    if (!isGuidedSequence.value || (active && isHere(active))) return
+    const target = sequence.value.slice(activeIndex.value + 1).find(isHere) ?? sequence.value.find(isHere)
+    if (!target) return
+    if (active) markStepSeen(active.id)
+    activeStepId.value = target.id
   }
 
-  watch(
-    () => feed.feed.length,
-    (len) => {
-      if (testStatus.value !== 'running') return
-      const slice = feed.feed.slice(testFeedStartIndex.value, len)
-      for (let i = slice.length - 1; i >= 0; i -= 1) {
-        const entry = slice[i]
-        if (!entry) continue
-        if (entry.type === 'message' && entry.from !== 'user' && entry.text.trim() !== '') {
-          testResultText.value = entry.text
-          testStatus.value = 'done'
-          return
-        }
-        if (entry.type === 'error') {
-          testError.value = entry.message
-          testStatus.value = 'error'
-          return
-        }
-      }
-    },
-  )
-
-  watch(
-    () => navigation.page,
-    () => {
-      dismissedForNow.value = false
-    },
-  )
+  watch([() => navigation.page, () => navigation.workView.kind], followNavigation)
 
   return {
     loaded,
@@ -418,11 +162,8 @@ export const useGuidedTour = defineStore('guidedTour', () => {
     currentStep,
     totalSteps,
     currentStepNumber,
+    isLastStep,
     isGuidedSequence,
-    presetPrompt,
-    testStatus,
-    testResultText,
-    testError,
     start,
     startTour,
     onFirstProjectCreated,
@@ -430,6 +171,5 @@ export const useGuidedTour = defineStore('guidedTour', () => {
     prevStep,
     skipAll,
     resetTour,
-    runTestPrompt,
   }
 })

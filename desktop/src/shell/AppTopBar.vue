@@ -68,7 +68,7 @@ const conversation = useConversationLabel(overlayPageActive)
     <div data-tauri-drag-region class="flex min-w-0 flex-1 items-center gap-1.5">
       <!-- Sem a sidebar, o canto superior esquerdo é daqui. -->
       <VokiaBrand v-if="!sidebar.visible" class="mr-1.5" />
-      <UiTooltip v-if="!sidebar.visible" :text="t('app.topBar.showRail')">
+      <UiTooltip v-if="sidebar.available && !sidebar.visible" :text="t('app.topBar.showRail')">
         <button
           type="button"
           data-testid="topbar-show-rail"
@@ -109,7 +109,7 @@ const conversation = useConversationLabel(overlayPageActive)
     <div class="flex h-full shrink-0 items-center gap-0.5">
       <TerminalWorkspaceActions v-if="terminalsActive" />
       <AwakeMenu />
-      <ProjectToolButtons />
+      <ProjectToolButtons v-if="!onboarding" />
       <ViewSettingsMenu />
       <span class="mx-1 h-4 w-px bg-line" aria-hidden="true" />
       <WindowControls />
