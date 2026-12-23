@@ -91,7 +91,7 @@ async function forward(): Promise<void> {
 
 <template>
   <div class="relative flex min-h-0 min-w-0 flex-1 items-center justify-center overflow-y-auto bg-paper/75 px-4 py-8 text-ink">
-    <main class="flex w-[min(560px,100%)] flex-col overflow-hidden rounded-md border border-line bg-surface shadow-paper">
+    <main class="flex max-h-[88vh] w-[min(560px,100%)] flex-col overflow-hidden rounded-md border border-line bg-surface shadow-paper">
       <header class="flex items-center justify-between gap-3 border-b border-line px-5 py-3">
         <div class="flex items-center gap-2">
           <UiSketchBox bold>
@@ -104,7 +104,7 @@ async function forward(): Promise<void> {
         <UiStepDots :total="STEPS.length" :current="index" />
       </header>
 
-      <div class="flex flex-col items-center gap-6 px-6 py-6 sm:px-7">
+      <div class="flex min-h-0 flex-1 flex-col items-center gap-6 overflow-y-auto px-6 py-6 sm:px-7">
         <component :is="current.view" />
       </div>
 

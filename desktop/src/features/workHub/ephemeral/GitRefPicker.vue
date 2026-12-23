@@ -187,7 +187,7 @@ onUnmounted(() => {
 
     <div
       v-if="open"
-      class="absolute right-0 bottom-full z-50 mb-1.5 flex w-72 flex-col overflow-hidden rounded-md border border-line bg-surface shadow-paper"
+      class="absolute right-0 bottom-full z-50 mb-1.5 flex w-72 max-w-[calc(100vw-2rem)] flex-col overflow-hidden rounded-md border border-line bg-surface shadow-paper"
     >
       <div class="flex items-center gap-2 border-b border-line px-2.5 py-2">
         <Search class="size-3.5 shrink-0 text-muted" />
@@ -209,7 +209,7 @@ onUnmounted(() => {
               'flex w-full cursor-pointer items-center justify-between gap-2 rounded-sm px-2 py-1.5 text-left text-caption transition-colors',
               isSelected(item)
                 ? SELECTED_ROW_CLASSES
-                : 'text-ink hover:bg-surface-2',
+                : 'text-ink hover:bg-hover',
               INK_FOCUS_CLASSES,
             ]"
             @click="select(item)"

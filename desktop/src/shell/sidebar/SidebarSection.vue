@@ -2,7 +2,7 @@
 import { computed } from 'vue'
 import { useI18n } from 'vue-i18n'
 import { ChevronDown, ChevronRight } from 'lucide-vue-next'
-import { projectColorCss, projectColorOf } from '../../features/projects/projectColors'
+import { projectColorOf } from '../../features/projects/projectColors'
 import ProjectIcon from '../../features/projects/ProjectIcon.vue'
 import { STATUS_LOOKS } from '../../features/workHub/sidebar/threadStatuses'
 import { useSidebarScope } from '../../features/workHub/sidebar/useSidebarScope'
@@ -18,15 +18,11 @@ const { t } = useI18n()
 const scope = useSidebarScope()
 const threads = useSidebarThreads()
 const expanded = computed(() => Boolean(scope.expandedSections[props.section.id]))
-const lineColor = computed(() =>
-  props.section.project ? projectColorCss(projectColorOf(props.section.project)) : 'var(--color-graphite-soft)',
-)
 const name = computed(() => props.section.project?.name ?? t('workHub.noProject'))
 </script>
 
 <template>
-  <section class="relative mt-3.5 pt-2.5" :data-testid="`sidebar-section-${section.id}`">
-    <span class="absolute inset-x-2 top-0 h-0.5 rounded-full opacity-80" :style="{ background: lineColor }" aria-hidden="true" />
+  <section class="mt-5" :data-testid="`sidebar-section-${section.id}`">
     <component
       :is="section.collapsible ? 'button' : 'div'"
       :type="section.collapsible ? 'button' : undefined"

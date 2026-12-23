@@ -1,14 +1,19 @@
 <script setup lang="ts">
+import { Columns2, LayoutGrid, Maximize2, Plus } from 'lucide-vue-next'
 import { computed } from 'vue'
 import { useI18n } from 'vue-i18n'
 import UiIcon from '../../ui/UiIcon.vue'
 import UiNotice from '../../ui/UiNotice.vue'
+import UiTooltip from '../../ui/UiTooltip.vue'
 import { INK_FOCUS_CLASSES } from '../../ui/handDrawn'
 import PtyTerminalPane from './PtyTerminalPane.vue'
 import { usePtyTerminals } from './usePtyTerminals'
 
-const PLUS_ICON = 'M8 3v10M3 8h10'
-const FULL_SCREEN_ICON = 'M9.5 2.5h4v4M6.5 13.5h-4v-4M13.5 2.5L9 7M2.5 13.5L7 9'
+const LAYOUT_MODES = [
+  { mode: 'auto', labelKey: 'terminal.workspace.layoutAuto', icon: LayoutGrid },
+  { mode: 'columns', labelKey: 'terminal.workspace.layoutColumns', icon: Columns2 },
+] as const
+const SEGMENT_BUTTON_CLASSES = `grid size-6 shrink-0 cursor-pointer place-items-center rounded-sm transition-colors ${INK_FOCUS_CLASSES}`
 
 // No panel o cabeçalho é daqui; em tela cheia as ações ficam na barra superior.
 const props = defineProps<{ inPanel: boolean }>()
@@ -48,56 +53,58 @@ function paneSpanClass(sessionId: string): string | undefined {
     class="@container flex min-h-0 min-w-0 flex-1 flex-col bg-paper"
     data-testid="real-terminal-workspace"
   >
-    <header v-if="props.inPanel" class="flex min-h-10 shrink-0 select-none flex-wrap items-center justify-between gap-x-3 gap-y-1.5 border-b border-line bg-paper px-3.5 py-1.5">
-      <div class="flex min-w-0 flex-wrap items-center gap-2.5">
-        <span class="text-label font-semibold text-ink">{{ t('terminal.workspace.title') }}</span>
-        <span class="font-mono text-tiny text-faint">
+    <header v-if="props.inPanel" class="flex h-9 shrink-0 select-none items-center justify-between gap-2 border-b border-line bg-paper px-2.5">
+      <div class="flex min-w-0 items-center gap-2">
+        <UiTooltip :text="t('terminal.workspace.newTerminal')">
+          <button
+            type="button"
+            data-terminal-launcher
+            :aria-label="t('terminal.workspace.newTerminal')"
+            :class="`inline-flex h-7 shrink-0 cursor-pointer items-center gap-1 whitespace-nowrap rounded-sm border border-ink bg-ink px-2 text-tiny font-medium text-bg transition-opacity hover:opacity-90 @max-sm:px-1.5 ${INK_FOCUS_CLASSES}`"
+            @click="pty.openPalette($event.currentTarget as HTMLElement, { inPanel: true })"
+          >
+            <UiIcon :icon="Plus" :size="13" />
+            <span class="@max-sm:hidden">{{ t('terminal.workspace.newTerminal') }}</span>
+          </button>
+        </UiTooltip>
+        <span class="shrink-0 whitespace-nowrap font-mono text-tiny text-faint">
           {{ t('terminal.workspace.activeCount', { count: pty.activeCount }) }}
         </span>
-        <button
-          type="button"
-          data-terminal-launcher
-          :class="`inline-flex h-7 cursor-pointer items-center gap-1.5 rounded-sm border border-ink bg-ink px-2.5 text-small font-medium text-bg transition-opacity hover:opacity-90 ${INK_FOCUS_CLASSES}`"
-          @click="pty.openPalette($event.currentTarget as HTMLElement, { inPanel: true })"
-        >
-          <UiIcon :path="PLUS_ICON" :size="13" />
-          <span>{{ t('terminal.workspace.newTerminal') }}</span>
-        </button>
       </div>
 
-      <div class="flex flex-wrap items-center gap-1">
-        <button
-          type="button"
-          :class="[
-            'h-7 cursor-pointer rounded-sm px-2.5 text-small font-medium transition-colors',
-            INK_FOCUS_CLASSES,
-            pty.layoutMode === 'auto' ? 'bg-surface-2 text-ink' : 'text-muted hover:bg-hover hover:text-ink',
-          ]"
-          @click="pty.setLayoutMode('auto')"
+      <div class="flex shrink-0 items-center gap-1">
+        <div
+          role="group"
+          :aria-label="t('terminal.workspace.title')"
+          class="inline-flex h-7 shrink-0 items-center gap-0.5 rounded-sm bg-surface-2 p-0.5"
         >
-          {{ t('terminal.workspace.layoutAuto') }}
-        </button>
-        <button
-          type="button"
-          :class="[
-            'h-7 cursor-pointer rounded-sm px-2.5 text-small font-medium transition-colors',
-            INK_FOCUS_CLASSES,
-            pty.layoutMode === 'columns' ? 'bg-surface-2 text-ink' : 'text-muted hover:bg-hover hover:text-ink',
-          ]"
-          @click="pty.setLayoutMode('columns')"
-        >
-          {{ t('terminal.workspace.layoutColumns') }}
-        </button>
-        <span class="mx-1 h-4 w-px bg-line" aria-hidden="true" />
-        <button
-          type="button"
-          :class="`inline-flex h-7 cursor-pointer items-center gap-1.5 rounded-sm px-2.5 text-small font-medium text-muted hover:bg-hover hover:text-ink ${INK_FOCUS_CLASSES}`"
-          data-testid="terminal-panel-full"
-          @click="pty.openFullScreen()"
-        >
-          <UiIcon :path="FULL_SCREEN_ICON" :size="13" />
-          <span>{{ t('terminal.workspace.fullScreen') }}</span>
-        </button>
+          <UiTooltip v-for="layout in LAYOUT_MODES" :key="layout.mode" :text="t(layout.labelKey)">
+            <button
+              type="button"
+              :aria-label="t(layout.labelKey)"
+              :aria-pressed="pty.layoutMode === layout.mode"
+              :class="[
+                SEGMENT_BUTTON_CLASSES,
+                pty.layoutMode === layout.mode ? 'bg-surface text-ink shadow-seg' : 'text-muted hover:text-ink',
+              ]"
+              @click="pty.setLayoutMode(layout.mode)"
+            >
+              <UiIcon :icon="layout.icon" :size="13" />
+            </button>
+          </UiTooltip>
+        </div>
+        <span class="mx-0.5 h-4 w-px bg-line" aria-hidden="true" />
+        <UiTooltip :text="t('terminal.workspace.fullScreen')">
+          <button
+            type="button"
+            data-testid="terminal-panel-full"
+            :aria-label="t('terminal.workspace.fullScreen')"
+            :class="`grid size-7 shrink-0 cursor-pointer place-items-center rounded-sm text-muted transition-colors hover:bg-hover hover:text-ink ${INK_FOCUS_CLASSES}`"
+            @click="pty.openFullScreen()"
+          >
+            <UiIcon :icon="Maximize2" :size="13" />
+          </button>
+        </UiTooltip>
       </div>
     </header>
 

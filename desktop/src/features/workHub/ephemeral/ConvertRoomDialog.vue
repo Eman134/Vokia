@@ -60,8 +60,8 @@ async function submit(): Promise<void> {
 </script>
 
 <template>
-  <UiModal :open="workHub.conversion !== null" :title="title" @close="close">
-    <form class="flex flex-col gap-4" @submit.prevent="void submit()">
+  <UiModal :open="workHub.conversion !== null" :title="title" :busy="busy" @close="close">
+    <form id="convert-room-form" class="flex flex-col gap-4" @submit.prevent="void submit()">
       <p class="text-caption text-muted">{{ t(isCard ? 'workHub.convertCardHint' : 'workHub.convertChannelHint') }}</p>
 
       <label class="flex flex-col gap-1.5">
@@ -77,14 +77,14 @@ async function submit(): Promise<void> {
       </label>
 
       <UiNotice v-if="errorMessage" :text="errorMessage" @close="errorMessage = null" />
-
-      <div class="flex items-center justify-end gap-2 pt-1">
-        <UiButton variant="quiet" size="sm" @press="close">{{ t('common.cancel') }}</UiButton>
-        <UiButton variant="primary" size="sm" type="submit" :disabled="!targetProjectId || busy">
-          <ArrowUpRight class="size-3.5" />
-          <span>{{ busy ? t('workHub.converting') : title }}</span>
-        </UiButton>
-      </div>
     </form>
+
+    <template #footer>
+      <UiButton variant="quiet" size="sm" :disabled="busy" @press="close">{{ t('common.cancel') }}</UiButton>
+      <UiButton variant="primary" size="sm" :disabled="!targetProjectId || busy" @press="void submit()">
+        <ArrowUpRight class="size-3.5" />
+        <span>{{ busy ? t('workHub.converting') : title }}</span>
+      </UiButton>
+    </template>
   </UiModal>
 </template>

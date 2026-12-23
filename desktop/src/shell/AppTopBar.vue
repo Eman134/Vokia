@@ -10,6 +10,7 @@ import { usePtyTerminals } from '../features/terminal/usePtyTerminals'
 import { useWorkspaceTree } from '../features/workspaceTree/useWorkspaceTree'
 import { INK_FOCUS_CLASSES } from '../ui/handDrawn'
 import UiIcon from '../ui/UiIcon.vue'
+import UiTooltip from '../ui/UiTooltip.vue'
 import { isWorkspaceUnifiedPage, PAGE_LABELS } from './railNav'
 import AwakeMenu from './topBar/AwakeMenu.vue'
 import ConversationBreadcrumb from './topBar/ConversationBreadcrumb.vue'
@@ -67,17 +68,17 @@ const conversation = useConversationLabel(overlayPageActive)
     <div data-tauri-drag-region class="flex min-w-0 flex-1 items-center gap-1.5">
       <!-- Sem a sidebar, o canto superior esquerdo é daqui. -->
       <VokiaBrand v-if="!sidebar.visible" class="mr-1.5" />
-      <button
-        v-if="!sidebar.visible"
-        type="button"
-        data-testid="topbar-show-rail"
-        :class="`grid size-7 shrink-0 cursor-pointer place-items-center rounded-sm text-muted transition-colors hover:bg-hover hover:text-ink ${INK_FOCUS_CLASSES}`"
-        :title="t('app.topBar.showRail')"
-        :aria-label="t('app.topBar.showRail')"
-        @click="sidebar.show()"
-      >
-        <UiIcon :icon="PanelLeft" :size="15" />
-      </button>
+      <UiTooltip v-if="!sidebar.visible" :text="t('app.topBar.showRail')">
+        <button
+          type="button"
+          data-testid="topbar-show-rail"
+          :class="`grid size-7 shrink-0 cursor-pointer place-items-center rounded-sm text-muted transition-colors hover:bg-hover hover:text-ink ${INK_FOCUS_CLASSES}`"
+          :aria-label="t('app.topBar.showRail')"
+          @click="sidebar.show()"
+        >
+          <UiIcon :icon="PanelLeft" :size="15" />
+        </button>
+      </UiTooltip>
       <!-- Sem breadcrumb no onboarding: o seletor de página deixaria sair dele pela metade. -->
       <nav
         v-if="!onboarding && shellLayout.showBreadcrumb"
@@ -89,10 +90,10 @@ const conversation = useConversationLabel(overlayPageActive)
         <template v-if="overlayPageActive || (shellLayout.showPageTitle && pageLabel)">
           <span v-if="showProjectSegment" class="text-graphite-soft" aria-hidden="true">/</span>
           <PageBreadcrumb v-if="!overlayPageActive" :label="pageLabel" />
-          <span v-else-if="terminalsActive" class="inline-flex items-center gap-1.5 px-1.5 py-0.5 font-semibold tracking-tight text-ink">
+          <span v-else-if="terminalsActive" class="inline-flex min-w-0 items-center gap-1.5 px-1.5 py-0.5 font-semibold tracking-tight text-ink">
             <UiIcon :icon="Terminal" :size="13" class="shrink-0 text-accent" />
             <span :class="PAGE_TITLE_SIZE_CLASSES">{{ t('terminal.workspace.title') }}</span>
-            <span class="font-mono text-tiny font-normal text-faint">{{ t('terminal.workspace.activeCount', { count: terminals.activeCount }) }}</span>
+            <span class="shrink-0 whitespace-nowrap font-mono text-tiny font-normal text-faint">{{ t('terminal.workspace.activeCount', { count: terminals.activeCount }) }}</span>
           </span>
           <span v-else class="inline-flex min-w-0 items-center gap-1.5 px-1.5 py-0.5 font-semibold tracking-tight text-ink" data-testid="topbar-editor-page">
             <UiIcon :icon="FileCode" :size="13" class="shrink-0 text-accent" />

@@ -43,16 +43,16 @@ const GRAPH_SECTION_CLASSES = `${SECTION_CLASSES} min-h-[420px] flex-1 @3xl/page
 </script>
 
 <template>
-  <main :class="PAGE_CLASSES">
-    <div class="flex items-center gap-3">
+  <section :class="PAGE_CLASSES">
+    <div v-if="learningStore.pendingCount > 0" class="flex items-center gap-3">
       <UiPageHeader :title="t('memory.pageTitle')" />
       <span
-        v-if="learningStore.pendingCount > 0"
         class="inline-flex items-center rounded-full bg-accent-soft px-2.5 py-0.5 text-tiny font-semibold text-accent"
       >
         {{ t('memory.pendingCount', { count: learningStore.pendingCount }) }}
       </span>
     </div>
+    <UiPageHeader v-else :title="t('memory.pageTitle')" />
 
     <div class="flex flex-wrap items-center gap-2">
       <input
@@ -106,5 +106,5 @@ const GRAPH_SECTION_CLASSES = `${SECTION_CLASSES} min-h-[420px] flex-1 @3xl/page
         <ContextGraphPanel />
       </section>
     </div>
-  </main>
+  </section>
 </template>

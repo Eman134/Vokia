@@ -237,7 +237,7 @@ function openThread(itemId: string): void {
               :class="[
                 'inline-flex cursor-pointer items-center gap-1.5 rounded-sm px-3 py-1 text-caption font-medium transition-colors',
                 INK_FOCUS_CLASSES,
-                activeTab === tab ? 'bg-ink text-bg shadow-seg' : 'text-muted hover:text-ink',
+                activeTab === tab ? 'bg-surface text-ink shadow-seg' : 'text-muted hover:text-ink',
               ]"
               @click="activeTab = tab"
               @keydown="onTabKeydown"
@@ -246,14 +246,14 @@ function openThread(itemId: string): void {
               <span
                 v-if="tab === 'pending' && decisions.cards.length + needsAttentionThreads.length > 0"
                 class="rounded-full px-1.5 py-0.25 text-tiny tabular-nums"
-                :class="activeTab === tab ? 'bg-bg/20 text-bg' : 'bg-surface-2 text-muted'"
+                :class="activeTab === tab ? 'bg-accent-soft text-accent' : 'bg-surface text-muted'"
               >
                 {{ decisions.cards.length + needsAttentionThreads.length }}
               </span>
             </button>
           </div>
 
-          <div class="flex items-center gap-2">
+          <div class="flex flex-wrap items-center gap-2">
             <label class="flex h-7 cursor-pointer select-none items-center gap-1.5 rounded-md border border-line bg-surface px-2.5 text-small text-ink">
               <input v-model="allProjects" type="checkbox" class="accent-accent" data-testid="inbox-all-projects" />
               <span>{{ t('inboxPage.allProjectsToggle') }}</span>
@@ -272,14 +272,22 @@ function openThread(itemId: string): void {
 
         <div
           v-if="
-            totalPendingCount === 0 &&
-            otherProjectDecisions.length === 0 &&
-            visibleReviewCards.length === 0 &&
-            blockingErrors.length === 0 &&
-            logs.items.length === 0 &&
-            needsAttentionThreads.length === 0
+            activeTab === 'pending'
+              ? totalPendingCount === 0 &&
+                otherProjectDecisions.length === 0 &&
+                visibleReviewCards.length === 0 &&
+                blockingErrors.length === 0 &&
+                needsAttentionThreads.length === 0
+              : activeTab === 'logs'
+                ? logs.items.length === 0
+                : totalPendingCount === 0 &&
+                  otherProjectDecisions.length === 0 &&
+                  visibleReviewCards.length === 0 &&
+                  blockingErrors.length === 0 &&
+                  logs.items.length === 0 &&
+                  needsAttentionThreads.length === 0
           "
-          class="flex py-16 items-center justify-center"
+          class="flex items-center justify-center py-16"
         >
           <UiEmpty :title="t('inboxPage.empty')" />
         </div>

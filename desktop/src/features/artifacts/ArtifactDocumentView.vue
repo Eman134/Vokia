@@ -1,9 +1,13 @@
 <script setup lang="ts">
+import { MessageSquare, PanelRight, Share2 } from 'lucide-vue-next'
 import { computed, ref, toRef } from 'vue'
 import { useI18n } from 'vue-i18n'
 import UiButton from '../../ui/UiButton.vue'
 import UiHandLine from '../../ui/UiHandLine.vue'
+import UiIcon from '../../ui/UiIcon.vue'
 import UiMarker from '../../ui/UiMarker.vue'
+import UiTooltip from '../../ui/UiTooltip.vue'
+import { INK_FOCUS_CLASSES } from '../../ui/handDrawn'
 import { useFeed } from '../team/useFeed'
 import { DEFAULT_JITTER, sketchLine } from '../../ui/sketch/sketchPath'
 import { tagLabel, tagMarkerTone } from '../backlog/tags'
@@ -29,8 +33,9 @@ const MARGIN_SEED = 4
 // A margem de caderno é um traço vertical que estica com a folha; o desenho cabe numa altura fixa.
 const MARGIN_PATH = sketchLine(4, 0, 4, MARGIN_HEIGHT, MARGIN_SEED, DEFAULT_JITTER)
 const SHEET_CLASSES =
-  'relative mx-auto flex w-full min-w-0 max-w-5xl flex-col gap-5 rounded-sm border border-line bg-surface py-6 pr-8 pl-14 shadow-paper'
-const MARGIN_CLASSES = 'pointer-events-none absolute inset-y-0 left-9 h-full w-2 overflow-visible text-danger opacity-40'
+  'relative mx-auto flex w-full min-w-0 max-w-5xl flex-col gap-5 rounded-sm border border-line bg-surface py-6 pr-8 pl-14 shadow-paper max-sm:px-4 max-sm:py-4'
+const MARGIN_CLASSES = 'pointer-events-none absolute inset-y-0 left-9 h-full w-2 overflow-visible text-danger opacity-40 max-sm:hidden'
+const HEADER_ICON_BUTTON_CLASSES = `grid size-7 shrink-0 cursor-pointer place-items-center rounded-sm text-muted transition-colors hover:bg-hover hover:text-ink disabled:cursor-not-allowed disabled:opacity-40 ${INK_FOCUS_CLASSES}`
 const TITLE_CLASSES = `text-card-title text-ink ${WRAP_CLASSES}`
 
 const props = defineProps<{ document: ArtifactDocument; kindLabel: string }>()
@@ -173,15 +178,41 @@ async function remove(): Promise<void> {
               {{ group.name }}
             </option>
           </select>
-          <UiButton variant="quiet" size="sm" :disabled="artifacts.saving" data-testid="artifact-pin-panel" @press="void sidePanel.openArtifact(document.id)">
-            {{ t('workspaceTree.pinInPanel') }}
-          </UiButton>
-          <UiButton variant="quiet" size="sm" :disabled="artifacts.saving" data-testid="artifact-share" @press="state.copyArtifactLink">
-            {{ t('artifacts.document.share') }}
-          </UiButton>
-          <UiButton variant="quiet" size="sm" data-testid="artifact-open-conversation" @press="state.goToConversation">
-            {{ t('artifacts.document.conversation') }}
-          </UiButton>
+          <UiTooltip :text="t('workspaceTree.pinInPanel')">
+            <button
+              type="button"
+              :disabled="artifacts.saving"
+              data-testid="artifact-pin-panel"
+              :aria-label="t('workspaceTree.pinInPanel')"
+              :class="HEADER_ICON_BUTTON_CLASSES"
+              @click="void sidePanel.openArtifact(document.id)"
+            >
+              <UiIcon :icon="PanelRight" :size="14" />
+            </button>
+          </UiTooltip>
+          <UiTooltip :text="t('artifacts.document.share')">
+            <button
+              type="button"
+              :disabled="artifacts.saving"
+              data-testid="artifact-share"
+              :aria-label="t('artifacts.document.share')"
+              :class="HEADER_ICON_BUTTON_CLASSES"
+              @click="state.copyArtifactLink"
+            >
+              <UiIcon :icon="Share2" :size="14" />
+            </button>
+          </UiTooltip>
+          <UiTooltip :text="t('artifacts.document.conversation')">
+            <button
+              type="button"
+              data-testid="artifact-open-conversation"
+              :aria-label="t('artifacts.document.conversation')"
+              :class="HEADER_ICON_BUTTON_CLASSES"
+              @click="state.goToConversation"
+            >
+              <UiIcon :icon="MessageSquare" :size="14" />
+            </button>
+          </UiTooltip>
           <UiButton v-if="editable" variant="quiet" size="sm" :disabled="artifacts.saving" data-testid="artifact-edit" @press="emit('edit')">
             {{ t('common.edit') }}
           </UiButton>

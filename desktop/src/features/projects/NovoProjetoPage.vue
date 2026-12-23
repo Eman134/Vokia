@@ -3,6 +3,7 @@ import { computed, onBeforeUnmount, watch } from 'vue'
 import { useNavigation } from '../../shell/useNavigation'
 import { PROJECT_LIST_PAGE } from '../../shell/railNav'
 import UiCloseButton from '../../ui/UiCloseButton.vue'
+import UiStepDots from '../../ui/UiStepDots.vue'
 import { useFlow } from '../team/useFlow'
 import { getStepTitles } from './projetosCopy'
 import PrimeiroPedidoStep from './PrimeiroPedidoStep.vue'
@@ -36,11 +37,14 @@ function closeModal(): void {
 <template>
   <section class="flex min-h-0 min-w-0 flex-1 items-center justify-center overflow-y-auto bg-paper/70 px-4 py-6">
     <div class="flex max-h-[88vh] w-full max-w-xl flex-col overflow-hidden rounded-md border border-line bg-surface shadow-paper">
-      <header class="flex items-center justify-between gap-2 border-b border-line px-5 py-3">
-        <h1 class="truncate text-body font-semibold text-ink">
+      <header class="flex items-center justify-between gap-3 border-b border-line px-5 py-3">
+        <h1 class="min-w-0 truncate text-body font-semibold text-ink">
           {{ stepTitles[index] }}
         </h1>
-        <UiCloseButton @click="closeModal" />
+        <div class="flex shrink-0 items-center gap-3">
+          <UiStepDots :total="stepTitles.length" :current="index" />
+          <UiCloseButton @press="closeModal" />
+        </div>
       </header>
 
       <div class="min-h-0 flex-1 overflow-y-auto p-5">

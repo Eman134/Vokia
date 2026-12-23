@@ -273,7 +273,7 @@ const btwTargetHint = computed(() => {
       </template>
 
       <template #meta>
-        <div class="flex items-center justify-between gap-2 px-1 text-tiny text-muted">
+        <div class="flex flex-wrap items-center justify-between gap-2 px-1 text-tiny text-muted">
           <ProjectContextPicker
             :model-value="projects.selected?.id ?? null"
             :allow-none="false"
@@ -281,7 +281,7 @@ const btwTargetHint = computed(() => {
             @update:model-value="onProjectSelect"
           />
 
-          <div class="flex items-center gap-1.5">
+          <div class="flex min-w-0 flex-wrap items-center gap-1.5">
             <GitRefPicker
               v-model="selectedRef"
               :project-id="projects.selected?.id ?? null"

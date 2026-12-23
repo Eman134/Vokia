@@ -27,7 +27,7 @@ const percent = computed(() => {
     data-testid="sprint-progress-strip"
   >
     <span class="font-semibold text-ink">{{ sprint.name }}</span>
-    <span v-if="sprint.goal" class="hidden truncate text-muted sm:inline">{{ sprint.goal }}</span>
+    <span v-if="sprint.goal" class="hidden min-w-0 flex-1 truncate text-muted sm:block">{{ sprint.goal }}</span>
     <div class="ml-auto flex items-center gap-2">
       <div class="h-1.5 w-24 overflow-hidden rounded-full bg-surface-2">
         <div

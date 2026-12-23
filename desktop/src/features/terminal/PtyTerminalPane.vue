@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { ExternalLink, Maximize2, Minimize2, RotateCcw, X } from 'lucide-vue-next'
 import { computed, onMounted, onUnmounted, ref, watch } from 'vue'
 import { useI18n } from 'vue-i18n'
 import { Terminal } from '@xterm/xterm'
@@ -8,15 +9,12 @@ import { WebLinksAddon } from '@xterm/addon-web-links'
 import { WebglAddon } from '@xterm/addon-webgl'
 import '@xterm/xterm/css/xterm.css'
 import UiIcon from '../../ui/UiIcon.vue'
+import UiTooltip from '../../ui/UiTooltip.vue'
 import { decodeBase64Bytes, type PtySessionInfo } from './ptyApi'
 import { usePtyTerminals } from './usePtyTerminals'
 
-const ZOOM_ICON = 'M9.5 2.5h4v4M6.5 13.5h-4v-4M13.5 2.5L9 7M2.5 13.5L7 9'
-const CLOSE_ICON = 'M4 4l8 8M12 4l-8 8'
-const EXTERNAL_ICON = 'M9 2.5h4.5V7M13.5 2.5L7.5 8.5M12 9.5v4H2.5V4h4'
-const RESUME_ICON = 'M3.5 8a4.5 4.5 0 1 1 1.3 3.2M3.5 4.5V8H7'
 const HEADER_BUTTON_CLASSES =
-  'grid size-5.5 cursor-pointer place-items-center rounded-sm text-term-muted transition-colors duration-150 hover:bg-term-ink/10 motion-reduce:transition-none'
+  'grid size-5.5 cursor-pointer place-items-center rounded-sm text-term-muted transition-colors duration-150 hover:bg-term-ink/10 focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-term-ink motion-reduce:transition-none'
 const RESIZE_DEBOUNCE_MS = 45
 
 const props = defineProps<{
@@ -215,7 +213,7 @@ onUnmounted(() => {
     @mousedown="focusTerminal"
   >
     <header
-      class="flex h-7.5 shrink-0 select-none items-center justify-between gap-2 border-b border-term-line bg-[#131316] px-2.5 font-mono text-tiny text-term-muted"
+      class="flex h-7.5 shrink-0 select-none items-center justify-between gap-2 border-b border-term-line bg-term-surface px-2.5 font-mono text-tiny text-term-muted"
       :class="focused ? 'shadow-[inset_0_2px_0_var(--color-ink-pen)]' : undefined"
     >
       <div class="flex min-w-0 items-center gap-2">
@@ -224,58 +222,61 @@ onUnmounted(() => {
           :class="session.alive ? 'bg-term-ok' : 'bg-term-muted/45'"
           :title="session.alive ? t('terminal.pane.running') : t('terminal.pane.exited')"
         />
-        <span class="truncate font-medium text-term-ink" :title="session.command">
+        <span class="min-w-0 truncate font-medium text-term-ink" :title="session.command">
           {{ pty.displayTitle(session) }}
         </span>
-        <span v-if="shortDir" class="truncate text-term-muted/70" :title="session.cwd">
+        <span v-if="shortDir" class="max-w-[45%] shrink truncate text-term-muted/70" :title="session.cwd">
           {{ shortDir }}
         </span>
-        <span v-if="!session.alive" class="shrink-0 text-term-warn">
+        <span v-if="!session.alive" class="shrink-0 whitespace-nowrap text-term-warn">
           {{ t('terminal.pane.exitCode', { code: session.exitCode ?? 0 }) }}
         </span>
       </div>
 
       <div class="flex shrink-0 items-center gap-0.5">
-        <button
-          v-if="!session.alive"
-          type="button"
-          data-testid="pty-pane-resume"
-          :class="`${HEADER_BUTTON_CLASSES} hover:text-term-ok`"
-          :aria-label="session.resumable ? t('terminal.pane.resume') : t('terminal.pane.restart')"
-          :title="session.resumable ? t('terminal.pane.resume') : t('terminal.pane.restart')"
-          @click.stop="pty.resumeSession(session.id)"
-        >
-          <UiIcon :path="RESUME_ICON" :size="13" />
-        </button>
+        <UiTooltip v-if="!session.alive" :text="session.resumable ? t('terminal.pane.resume') : t('terminal.pane.restart')">
+          <button
+            type="button"
+            data-testid="pty-pane-resume"
+            :class="`${HEADER_BUTTON_CLASSES} hover:text-term-ok`"
+            :aria-label="session.resumable ? t('terminal.pane.resume') : t('terminal.pane.restart')"
+            @click.stop="pty.resumeSession(session.id)"
+          >
+            <UiIcon :icon="RotateCcw" :size="12" />
+          </button>
+        </UiTooltip>
         <template v-if="!external">
-          <button
-            type="button"
-            :class="`${HEADER_BUTTON_CLASSES} hover:text-term-ink`"
-            :aria-label="t('terminal.pane.openExternal')"
-            :title="t('terminal.pane.openExternal')"
-            @click.stop="pty.detach(session)"
-          >
-            <UiIcon :path="EXTERNAL_ICON" :size="13" />
-          </button>
-          <button
-            type="button"
-            :class="`${HEADER_BUTTON_CLASSES} hover:text-term-ink`"
-            :aria-label="zoomed ? t('terminal.pane.restore') : t('terminal.pane.maximize')"
-            :title="zoomed ? t('terminal.pane.restore') : t('terminal.pane.maximize')"
-            @click.stop="pty.toggleZoom(session.id)"
-          >
-            <UiIcon :path="ZOOM_ICON" :size="13" />
-          </button>
+          <UiTooltip :text="t('terminal.pane.openExternal')">
+            <button
+              type="button"
+              :class="`${HEADER_BUTTON_CLASSES} hover:text-term-ink`"
+              :aria-label="t('terminal.pane.openExternal')"
+              @click.stop="pty.detach(session)"
+            >
+              <UiIcon :icon="ExternalLink" :size="12" />
+            </button>
+          </UiTooltip>
+          <UiTooltip :text="zoomed ? t('terminal.pane.restore') : t('terminal.pane.maximize')">
+            <button
+              type="button"
+              :class="`${HEADER_BUTTON_CLASSES} hover:text-term-ink`"
+              :aria-label="zoomed ? t('terminal.pane.restore') : t('terminal.pane.maximize')"
+              @click.stop="pty.toggleZoom(session.id)"
+            >
+              <UiIcon :icon="zoomed ? Minimize2 : Maximize2" :size="12" />
+            </button>
+          </UiTooltip>
         </template>
-        <button
-          type="button"
-          :class="`${HEADER_BUTTON_CLASSES} hover:text-term-danger`"
-          :aria-label="t('terminal.pane.close')"
-          :title="t('terminal.pane.close')"
-          @click.stop="pty.kill(session.id)"
-        >
-          <UiIcon :path="CLOSE_ICON" :size="13" />
-        </button>
+        <UiTooltip :text="t('terminal.pane.close')">
+          <button
+            type="button"
+            :class="`${HEADER_BUTTON_CLASSES} hover:text-term-danger`"
+            :aria-label="t('terminal.pane.close')"
+            @click.stop="pty.kill(session.id)"
+          >
+            <UiIcon :icon="X" :size="13" />
+          </button>
+        </UiTooltip>
       </div>
     </header>
 

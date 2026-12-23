@@ -259,20 +259,20 @@ async function confirmCopy(): Promise<void> {
       </template>
 
       <UiNotice v-if="error" :text="error" @close="error = null" />
-
-      <div class="flex items-center justify-end gap-2 border-t border-line pt-3">
-        <UiButton variant="quiet" size="sm" @press="emit('close')">Cancelar</UiButton>
-        <UiButton
-          variant="primary"
-          size="sm"
-          :disabled="!sourceProjectId || selectedIds.length === 0 || busy"
-          @press="confirmCopy"
-        >
-          <Copy class="size-3.5" />
-          <span>{{ busy ? 'Copiando...' : `Copiar (${selectedIds.length})` }}</span>
-        </UiButton>
-      </div>
     </div>
+
+    <template #footer>
+      <UiButton variant="quiet" size="sm" :disabled="busy" @press="emit('close')">Cancelar</UiButton>
+      <UiButton
+        variant="primary"
+        size="sm"
+        :disabled="!sourceProjectId || selectedIds.length === 0 || busy"
+        @press="confirmCopy"
+      >
+        <Copy class="size-3.5" />
+        <span>{{ busy ? 'Copiando...' : `Copiar (${selectedIds.length})` }}</span>
+      </UiButton>
+    </template>
 
     <Teleport to="body">
       <div

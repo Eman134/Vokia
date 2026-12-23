@@ -40,6 +40,7 @@ import { CLEANUP_OPTIONS, DEFAULT_CLEANUP_HOURS, isCleanupSelected } from './roo
 import GitRefPicker, { type SelectedGitRef } from './GitRefPicker.vue'
 import RoomExecutionModePicker from './RoomExecutionModePicker.vue'
 import ThreadTargetPicker from './ThreadTargetPicker.vue'
+import { useWorkHub } from '../useWorkHub'
 import { useEphemeral } from './useEphemeral'
 import type { ThreadModelSelection } from './useThreadTargetCatalog'
 
@@ -59,6 +60,7 @@ const projects = useProjects()
 const backlog = useBacklog()
 const roster = useRoster()
 const ephemeral = useEphemeral()
+const workHub = useWorkHub()
 const draft = ref('')
 const emptyDraftInput = ref<HTMLTextAreaElement>()
 const sending = ref(false)
@@ -243,7 +245,8 @@ async function send(): Promise<void> {
   draft.value = ''
   attachedPaths.value = []
   try {
-    const res = await ephemeral.sendTurn(props.room.id, text, {
+    const roomId = await workHub.persistRoom(props.room)
+    const res = await ephemeral.sendTurn(roomId, text, {
       cwdOverride: selectedRef.value?.path ?? null,
       executionMode: executionMode.value,
     })
@@ -541,7 +544,8 @@ function onKeydown(event: KeyboardEvent): void {
 
         <p
           v-if="turnError"
-          class="rounded-md border border-err/40 bg-err-soft px-3 py-2 text-caption text-err whitespace-pre-wrap"
+          role="alert"
+          class="rounded-md border border-danger/40 bg-danger/10 px-3 py-2 text-caption text-danger whitespace-pre-wrap"
         >
           {{ turnError }}
         </p>

@@ -11,6 +11,7 @@ import {
 } from '../../permissions/executionModes'
 import { useExecutionMode } from '../../permissions/useExecutionMode'
 import { INK_FOCUS_CLASSES } from '../../../ui/handDrawn'
+import UiTooltip from '../../../ui/UiTooltip.vue'
 
 const MODE_ICONS: Record<ExecutionMode, Component> = {
   planejamento: ClipboardList,
@@ -105,22 +106,24 @@ onUnmounted(() => {
 
 <template>
   <div ref="rootRef" class="relative inline-flex items-center">
-    <button
-      type="button"
-      class="inline-flex cursor-pointer items-center gap-1.5 rounded-md px-1.5 py-0.5 text-tiny font-medium transition-colors duration-75 hover:bg-hover hover:text-ink"
-      :class="[
-        activeMode === 'bypass' ? 'text-danger' : 'text-muted',
-        open ? 'bg-hover text-ink' : '',
-        INK_FOCUS_CLASSES,
-      ]"
-      :title="t('team.executionMode.buttonLabel', { label: current.label })"
-      aria-haspopup="listbox"
-      :aria-expanded="open"
-      @click="open = !open"
-    >
-      <component :is="currentIcon" class="size-3.5 shrink-0" :stroke-width="1.5" aria-hidden="true" />
-      <span class="whitespace-nowrap">{{ current.label }}</span>
-    </button>
+    <UiTooltip :text="t('team.executionMode.buttonLabel', { label: current.label })">
+      <button
+        type="button"
+        class="inline-flex cursor-pointer items-center gap-1.5 rounded-sm px-1.5 py-0.5 text-tiny font-medium transition-colors duration-75 hover:bg-hover hover:text-ink"
+        :class="[
+          activeMode === 'bypass' ? 'text-danger' : 'text-muted',
+          open ? 'bg-hover text-ink' : '',
+          INK_FOCUS_CLASSES,
+        ]"
+        :aria-label="t('team.executionMode.buttonLabel', { label: current.label })"
+        aria-haspopup="listbox"
+        :aria-expanded="open"
+        @click="open = !open"
+      >
+        <component :is="currentIcon" class="size-3.5 shrink-0" :stroke-width="1.5" aria-hidden="true" />
+        <span class="whitespace-nowrap">{{ current.label }}</span>
+      </button>
+    </UiTooltip>
 
     <Transition
       enter-active-class="transition duration-120 ease-out"

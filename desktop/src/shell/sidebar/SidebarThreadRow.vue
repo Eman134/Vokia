@@ -61,7 +61,7 @@ function onMoreClick(): void {
       <span v-if="entry.needsYou" role="img" :class="NEEDS_YOU_DOT_CLASSES" :aria-label="t('sidebar.needsYou')" :title="t('sidebar.needsYou')" />
       <span v-else-if="entry.unread" role="img" :class="UNREAD_DOT_CLASSES" :aria-label="t('sidebar.unread')" :title="t('sidebar.unread')" />
       <span class="flex shrink-0 items-center gap-1.5 transition-opacity group-hover/entry:opacity-0 group-focus-within/entry:opacity-0 motion-reduce:transition-none" :class="menuOpen && 'opacity-0'">
-        <span role="img" class="inline-flex" :class="look.colorClass" :aria-label="t(look.labelKey)" :title="t(look.labelKey)">
+        <span v-if="entry.status !== 'chat'" role="img" class="inline-flex" :class="look.colorClass" :aria-label="t(look.labelKey)" :title="t(look.labelKey)">
           <UiIcon :path="look.path" :size="STATUS_ICON_SIZE" />
         </span>
         <span class="min-w-6 text-right text-tiny font-normal tabular-nums text-muted">{{ entry.lastActivityAt > 0 ? relativeTime(entry.lastActivityAt, now) : '' }}</span>

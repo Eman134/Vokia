@@ -2,7 +2,7 @@
 import UiSelectionMark from '../../../ui/UiSelectionMark.vue'
 import { SELECTED_ROW_CLASSES } from '../../../ui/handDrawn'
 import { computed, nextTick, onBeforeUnmount, ref, watch } from 'vue'
-import { Check, Clock, Plus, Search, User, Users } from 'lucide-vue-next'
+import { Clock, Plus, Search, User, Users } from 'lucide-vue-next'
 import ProviderIcon from '../../providers/ProviderIcon.vue'
 import EffortSlider from '../../providers/modelPicker/EffortSlider.vue'
 import { EFFORT_LABELS } from '../../providers/providerModelCatalog'
@@ -498,7 +498,7 @@ onBeforeUnmount(() => {
                 v-for="team in filteredTeams"
                 :key="team.key"
                 type="button"
-                class="flex w-full cursor-pointer items-center justify-between gap-2 rounded-sm px-2 py-1.5 text-left transition-colors hover:bg-surface-2"
+                class="flex w-full cursor-pointer items-center justify-between gap-2 rounded-sm px-2 py-1.5 text-left transition-colors hover:bg-hover"
                 :class="isTeamActive(team) ? SELECTED_ROW_CLASSES : 'text-ink'"
                 @click="pickTeam(team)"
               >
@@ -524,7 +524,6 @@ onBeforeUnmount(() => {
                     <span class="truncate text-micro text-faint">{{ team.projectName }} · {{ team.agentCount }} agentes</span>
                   </div>
                 </div>
-                <Check v-if="isTeamActive(team)" class="size-3.5 shrink-0" />
                 <UiSelectionMark v-if="isTeamActive(team)" />
               </button>
             </template>
@@ -536,7 +535,7 @@ onBeforeUnmount(() => {
                 v-for="item in filteredAgents"
                 :key="item.key"
                 type="button"
-                class="flex w-full cursor-pointer items-center justify-between gap-2 rounded-sm px-2 py-1.5 text-left transition-colors hover:bg-surface-2"
+                class="flex w-full cursor-pointer items-center justify-between gap-2 rounded-sm px-2 py-1.5 text-left transition-colors hover:bg-hover"
                 :class="isAgentActive(item) ? SELECTED_ROW_CLASSES : 'text-ink'"
                 @click="pickAgent(item)"
               >
@@ -547,7 +546,6 @@ onBeforeUnmount(() => {
                     <span class="truncate text-micro text-faint">{{ item.agent.role || item.projectName }}</span>
                   </div>
                 </div>
-                <Check v-if="isAgentActive(item)" class="size-3.5 shrink-0" />
                 <UiSelectionMark v-if="isAgentActive(item)" />
               </button>
             </template>
@@ -559,7 +557,7 @@ onBeforeUnmount(() => {
                   {{ group.label }}
                 </p>
                 <button
-                  v-for="(m, idx) in group.models.slice(0, normalizedQuery ? 30 : 4)"
+                  v-for="m in group.models.slice(0, normalizedQuery ? 30 : 4)"
                   :key="`${group.id}:${m.baseModelId}`"
                   type="button"
                   class="flex w-full cursor-pointer items-center justify-between gap-2 rounded-sm px-2 py-1.5 text-left transition-colors hover:bg-hover"
@@ -569,7 +567,6 @@ onBeforeUnmount(() => {
                   <div class="flex min-w-0 items-center gap-2.5">
                     <ProviderIcon :provider-id="group.id" :label="group.label" :size="15" />
                     <span class="truncate text-caption font-medium">{{ m.displayName }}</span>
-                    <Check v-if="isModelActive(group.id, m.baseModelId)" class="size-3.5 shrink-0" />
                   </div>
                   <div class="flex shrink-0 items-center gap-2">
                     <Transition
@@ -588,9 +585,6 @@ onBeforeUnmount(() => {
                         @change="(val) => pickEffort(group.id, m.baseModelId, m.displayName, val)"
                       />
                     </Transition>
-                    <span v-if="idx < 6" class="shrink-0 rounded-sm border border-line bg-surface-2 px-1 py-0.5 font-mono text-micro text-faint">
-                      Ctrl+{{ idx + 1 }}
-                    </span>
                   </div>
                   <UiSelectionMark v-if="isModelActive(group.id, m.baseModelId)" />
                 </button>
@@ -600,17 +594,16 @@ onBeforeUnmount(() => {
             <!-- Single provider tab -->
             <template v-else-if="activeRail !== 'teams' && activeRail !== 'agents'">
               <button
-                v-for="(m, idx) in activeProviderModels"
+                v-for="m in activeProviderModels"
                 :key="`${activeRail}:${m.baseModelId}`"
                 type="button"
-                class="flex w-full cursor-pointer items-center justify-between gap-2 rounded-sm px-2 py-1.5 text-left transition-colors hover:bg-surface-2"
+                class="flex w-full cursor-pointer items-center justify-between gap-2 rounded-sm px-2 py-1.5 text-left transition-colors hover:bg-hover"
                 :class="isModelActive(activeRail, m.baseModelId) ? SELECTED_ROW_CLASSES : 'text-ink'"
                 @click="pickModel(activeRail, m.baseModelId, m.displayName)"
               >
                 <div class="flex min-w-0 items-center gap-2.5">
                   <ProviderIcon :provider-id="activeRail" :size="15" />
                   <span class="truncate text-caption font-medium">{{ m.displayName }}</span>
-                  <Check v-if="isModelActive(activeRail, m.baseModelId)" class="size-3.5 shrink-0" />
                 </div>
                 <div class="flex shrink-0 items-center gap-2">
                   <Transition
@@ -629,9 +622,6 @@ onBeforeUnmount(() => {
                       @change="(val) => pickEffort(activeRail, m.baseModelId, m.displayName, val)"
                     />
                   </Transition>
-                  <span v-if="idx < 6" class="shrink-0 rounded-sm border border-line bg-surface-2 px-1 py-0.5 font-mono text-micro text-faint">
-                    Ctrl+{{ idx + 1 }}
-                  </span>
                 </div>
                 <UiSelectionMark v-if="isModelActive(activeRail, m.baseModelId)" />
               </button>

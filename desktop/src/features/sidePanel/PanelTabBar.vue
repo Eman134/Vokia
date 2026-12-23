@@ -6,6 +6,7 @@ import { moveFocusInContainer } from '../../ui/keyboardNav'
 import { HIDDEN_SCROLLBAR_CLASSES } from '../../ui/pageLayout'
 import UiHandLine from '../../ui/UiHandLine.vue'
 import UiIcon from '../../ui/UiIcon.vue'
+import UiTooltip from '../../ui/UiTooltip.vue'
 import { useArtifacts } from '../artifacts/useArtifacts'
 import EditorTabMenu, { type TabMenuAnchor } from '../workspaceTree/editorPane/EditorTabMenu.vue'
 import { ICON_BUTTON_CLASSES, ICONS, STATUS_BADGE } from '../workspaceTree/editorPane/editorPaneStyle'
@@ -113,7 +114,7 @@ function tabClasses(path: string): string[] {
 </script>
 
 <template>
-  <div class="flex h-9.5 shrink-0 items-center justify-between gap-1 border-b border-line bg-paper px-1.5">
+  <div class="flex h-9 shrink-0 items-center justify-between gap-1 border-b border-line bg-paper px-1.5">
     <div ref="tablist" role="tablist" :class="`flex min-w-0 flex-1 items-center gap-0.5 overflow-x-auto ${HIDDEN_SCROLLBAR_CLASSES}`">
       <div
         v-for="tab in tabs"
@@ -144,7 +145,7 @@ function tabClasses(path: string): string[] {
             <span class="min-w-0 truncate">{{ tab.stem }}</span>
             <span v-if="tab.ext" class="shrink-0">{{ tab.ext }}</span>
           </span>
-          <span v-if="foreignRoot(tab.key)" class="shrink-0 truncate font-mono text-micro text-faint">{{ foreignRoot(tab.key) }}</span>
+          <span v-if="foreignRoot(tab.key)" class="max-w-24 shrink-0 truncate font-mono text-micro text-faint">{{ foreignRoot(tab.key) }}</span>
           <UiIcon v-if="tree.pinnedFiles.has(tab.key)" :path="ICONS.pin" :size="11" class="shrink-0 text-accent" />
           <span v-if="gitStatusOf(tab.key)" class="shrink-0 font-mono text-micro font-bold" :class="STATUS_BADGE[gitStatusOf(tab.key)!].className">
             {{ STATUS_BADGE[gitStatusOf(tab.key)!].letter }}
@@ -171,41 +172,43 @@ function tabClasses(path: string): string[] {
         </button>
         <UiHandLine :class="[HAND_MARK_CLASSES, 'bottom-0 left-1.5 w-[calc(100%-0.75rem)] text-ink-pen!', handReveal(isActive(tab.key))]" />
       </div>
-      <button
-        type="button"
-        data-testid="panel-new-tab"
-        :title="t('sidePanel.newTab')"
-        :aria-label="t('sidePanel.newTab')"
-        :aria-pressed="panel.choosing"
-        :class="ICON_BUTTON_CLASSES"
-        @click="panel.choose()"
-      >
-        <UiIcon :path="PLUS_ICON" :size="13" />
-      </button>
+      <UiTooltip :text="t('sidePanel.newTab')">
+        <button
+          type="button"
+          data-testid="panel-new-tab"
+          :aria-label="t('sidePanel.newTab')"
+          :aria-pressed="panel.choosing"
+          :class="ICON_BUTTON_CLASSES"
+          @click="panel.choose()"
+        >
+          <UiIcon :path="PLUS_ICON" :size="13" />
+        </button>
+      </UiTooltip>
     </div>
 
     <div class="flex shrink-0 items-center gap-0.5 pl-1">
-      <button
-        v-if="tree.openFiles.length > 0"
-        type="button"
-        :data-testid="expanded ? 'editor-layout-split' : 'editor-layout-full'"
-        :title="expanded ? t('sidePanel.restore') : t('sidePanel.expand')"
-        :aria-label="expanded ? t('sidePanel.restore') : t('sidePanel.expand')"
-        :class="ICON_BUTTON_CLASSES"
-        @click="panel.toggleExpanded()"
-      >
-        <UiIcon :path="expanded ? ICONS.split : ICONS.full" :size="13" />
-      </button>
-      <button
-        type="button"
-        data-testid="editor-layout-collapse"
-        :title="t('sidePanel.hide')"
-        :aria-label="t('sidePanel.hide')"
-        :class="ICON_BUTTON_CLASSES"
-        @click="panel.hide()"
-      >
-        <UiIcon :path="ICONS.collapse" :size="13" />
-      </button>
+      <UiTooltip v-if="tree.openFiles.length > 0" :text="expanded ? t('sidePanel.restore') : t('sidePanel.expand')">
+        <button
+          type="button"
+          :data-testid="expanded ? 'editor-layout-split' : 'editor-layout-full'"
+          :aria-label="expanded ? t('sidePanel.restore') : t('sidePanel.expand')"
+          :class="ICON_BUTTON_CLASSES"
+          @click="panel.toggleExpanded()"
+        >
+          <UiIcon :path="expanded ? ICONS.split : ICONS.full" :size="13" />
+        </button>
+      </UiTooltip>
+      <UiTooltip :text="t('sidePanel.hide')">
+        <button
+          type="button"
+          data-testid="editor-layout-collapse"
+          :aria-label="t('sidePanel.hide')"
+          :class="ICON_BUTTON_CLASSES"
+          @click="panel.hide()"
+        >
+          <UiIcon :path="ICONS.collapse" :size="13" />
+        </button>
+      </UiTooltip>
     </div>
     <EditorTabMenu v-if="menu" :anchor="menu" :session="session" @close="menu = null" />
   </div>

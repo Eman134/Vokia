@@ -5,7 +5,7 @@ import { invoke } from '@tauri-apps/api/core'
 import { useNavigation } from '../../shell/useNavigation'
 import { INK_FOCUS_CLASSES } from '../../ui/handDrawn'
 import UiButton from '../../ui/UiButton.vue'
-import UiCloseButton from '../../ui/UiCloseButton.vue'
+import UiModal from '../../ui/UiModal.vue'
 import { listProviders, type ProviderWithStatus } from '../providers/providersApi'
 import { useRoster } from '../team/useRoster'
 
@@ -128,73 +128,59 @@ async function applyModel(): Promise<void> {
 </script>
 
 <template>
-  <div
-    v-if="open"
-    class="fixed inset-0 z-50 flex items-center justify-center bg-overlay p-4"
-    role="dialog"
-    aria-modal="true"
-    @mousedown.self="emit('close')"
-    @keydown.esc.window="emit('close')"
+  <UiModal
+    :open="open"
+    :title="t('invalidModel.modalTitle')"
+    :subtitle="t('invalidModel.modalDesc')"
+    size="md"
+    :busy="saving"
+    @close="emit('close')"
   >
-    <div class="w-full max-w-md rounded-md border border-line bg-surface p-5 shadow-paper">
-      <div class="flex items-start justify-between gap-2">
-        <div class="min-w-0">
-          <h3 class="text-balance text-control font-bold text-ink">
-            {{ t('invalidModel.modalTitle') }}
-          </h3>
-          <p class="mt-1 text-pretty text-caption text-muted">
-            {{ t('invalidModel.modalDesc') }}
-          </p>
-        </div>
-        <UiCloseButton @press="emit('close')" />
-      </div>
-
-      <div class="mt-4 flex flex-col gap-3">
-        <label class="flex flex-col gap-1">
-          <span class="text-caption font-medium text-muted">{{ t('invalidModel.targetAgent') }}</span>
-          <select
-            v-model="targetAgent"
-            :class="`w-full rounded-md border border-line bg-paper px-3 py-2 text-control text-ink ${INK_FOCUS_CLASSES}`"
-          >
-            <option v-for="agent in roster.agents" :key="agent.id" :value="agent.id">
-              {{ agent.name }}
-            </option>
-          </select>
-        </label>
-
-        <label class="flex flex-col gap-1">
-          <span class="text-caption font-medium text-muted">
-            {{ t('invalidModel.modelLabel') }} {{ loadingModels ? `(${t('invalidModel.loadingProviders')})` : '' }}
-          </span>
-          <select
-            v-model="selectedModel"
-            :class="`w-full rounded-md border border-line bg-paper px-3 py-2 text-control text-ink ${INK_FOCUS_CLASSES}`"
-          >
-            <option value="" disabled>
-              {{ t('invalidModel.selectPlaceholder') }}
-            </option>
-            <option v-for="m in modelChoices" :key="m.value" :value="m.value">
-              {{ m.label }}
-            </option>
-          </select>
-        </label>
-      </div>
-
-      <p v-if="saveError" class="mt-2 text-caption text-danger">{{ saveError }}</p>
-
-      <div class="mt-5 flex justify-end gap-2">
-        <UiButton variant="quiet" size="sm" @press="emit('close')">
-          {{ t('common.cancel') }}
-        </UiButton>
-        <UiButton
-          variant="primary"
-          size="sm"
-          :disabled="!selectedModel || saving"
-          @press="applyModel"
+    <div class="flex flex-col gap-3">
+      <label class="flex flex-col gap-1">
+        <span class="text-caption font-medium text-muted">{{ t('invalidModel.targetAgent') }}</span>
+        <select
+          v-model="targetAgent"
+          :class="`w-full rounded-md border border-line bg-paper px-3 py-2 text-control text-ink ${INK_FOCUS_CLASSES}`"
         >
-          {{ saving ? '...' : t('invalidModel.applyAndContinue') }}
-        </UiButton>
-      </div>
+          <option v-for="agent in roster.agents" :key="agent.id" :value="agent.id">
+            {{ agent.name }}
+          </option>
+        </select>
+      </label>
+
+      <label class="flex flex-col gap-1">
+        <span class="text-caption font-medium text-muted">
+          {{ t('invalidModel.modelLabel') }} {{ loadingModels ? `(${t('invalidModel.loadingProviders')})` : '' }}
+        </span>
+        <select
+          v-model="selectedModel"
+          :class="`w-full rounded-md border border-line bg-paper px-3 py-2 text-control text-ink ${INK_FOCUS_CLASSES}`"
+        >
+          <option value="" disabled>
+            {{ t('invalidModel.selectPlaceholder') }}
+          </option>
+          <option v-for="m in modelChoices" :key="m.value" :value="m.value">
+            {{ m.label }}
+          </option>
+        </select>
+      </label>
+
+      <p v-if="saveError" class="text-caption text-danger" role="alert">{{ saveError }}</p>
     </div>
-  </div>
+
+    <template #footer>
+      <UiButton variant="quiet" size="sm" :disabled="saving" @press="emit('close')">
+        {{ t('common.cancel') }}
+      </UiButton>
+      <UiButton
+        variant="primary"
+        size="sm"
+        :disabled="!selectedModel || saving"
+        @press="applyModel"
+      >
+        {{ saving ? '...' : t('invalidModel.applyAndContinue') }}
+      </UiButton>
+    </template>
+  </UiModal>
 </template>

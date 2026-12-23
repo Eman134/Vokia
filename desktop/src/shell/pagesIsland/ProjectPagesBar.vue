@@ -2,13 +2,14 @@
 import { useI18n } from 'vue-i18n'
 import { ChevronDown } from 'lucide-vue-next'
 import UiIcon from '../../ui/UiIcon.vue'
+import UiTooltip from '../../ui/UiTooltip.vue'
 import { INK_FOCUS_CLASSES } from '../../ui/handDrawn'
 import { useNavigation } from '../useNavigation'
 import DiffTotals from './DiffTotals.vue'
 import ProjectPicker from './ProjectPicker.vue'
 import { useProjectPages } from './useProjectPages'
 
-const BUTTON_CLASSES = `inline-flex h-8 min-w-0 cursor-pointer items-center gap-1.5 rounded-full px-2.5 text-caption transition-colors motion-reduce:transition-none ${INK_FOCUS_CLASSES}`
+const BUTTON_CLASSES = `inline-flex h-8 min-w-0 shrink-0 cursor-pointer items-center gap-1.5 whitespace-nowrap rounded-full px-2.5 text-caption transition-colors motion-reduce:transition-none ${INK_FOCUS_CLASSES}`
 
 // `compact`: só ícones, quando outras ações dividem a mesma pílula.
 defineProps<{ compact: boolean }>()
@@ -25,22 +26,21 @@ const pages = useProjectPages()
       <UiIcon :icon="ChevronDown" :size="11" class="shrink-0 text-muted" />
     </ProjectPicker>
     <span class="mx-0.5 h-4 w-px shrink-0 bg-line" aria-hidden="true" />
-    <button
-      v-for="item in pages.pages"
-      :key="item.page"
-      type="button"
-      :data-testid="`project-page-${item.page}`"
-      :class="[BUTTON_CLASSES, navigation.page === item.page ? 'bg-surface-2 text-ink' : 'text-muted hover:bg-hover hover:text-ink']"
-      :aria-pressed="navigation.page === item.page"
-      :aria-label="item.label"
-      :title="item.label"
-      @click="pages.open(item.page)"
-    >
-      <UiIcon :icon="item.icon" :size="15" class="shrink-0" />
-      <template v-if="!compact">
-        <span class="truncate max-lg:hidden">{{ item.label }}</span>
-        <DiffTotals v-if="item.page === 'diff'" class="max-md:hidden" />
-      </template>
-    </button>
+    <UiTooltip v-for="item in pages.pages" :key="item.page" :text="item.label">
+      <button
+        type="button"
+        :data-testid="`project-page-${item.page}`"
+        :class="[BUTTON_CLASSES, navigation.page === item.page ? 'bg-surface-2 text-ink' : 'text-muted hover:bg-hover hover:text-ink']"
+        :aria-pressed="navigation.page === item.page"
+        :aria-label="item.label"
+        @click="pages.open(item.page)"
+      >
+        <UiIcon :icon="item.icon" :size="15" class="shrink-0" />
+        <template v-if="!compact">
+          <span class="truncate max-lg:hidden">{{ item.label }}</span>
+          <DiffTotals v-if="item.page === 'diff'" class="max-md:hidden" />
+        </template>
+      </button>
+    </UiTooltip>
   </nav>
 </template>

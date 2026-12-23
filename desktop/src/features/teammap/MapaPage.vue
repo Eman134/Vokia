@@ -1,7 +1,9 @@
 <script setup lang="ts">
+import { ArrowLeft } from 'lucide-vue-next'
 import { computed, ref } from 'vue'
 import UiButton from '../../ui/UiButton.vue'
-import UiEmpty from '../../ui/UiEmpty.vue'
+import UiIcon from '../../ui/UiIcon.vue'
+import UiSkeleton from '../../ui/UiSkeleton.vue'
 import { PAGE_INSET_CLASSES } from '../../ui/pageLayout'
 import UiPageHeader from '../../ui/UiPageHeader.vue'
 import { flowSourceFrom } from '../orchestration/flowSync'
@@ -15,8 +17,8 @@ import { useOrchestration } from '../orchestration/useOrchestration'
 
 const props = defineProps<{ embedded?: boolean }>()
 
-const PAGE_BASE_CLASSES = `flex min-h-0 min-w-0 flex-1 flex-col gap-4 ${PAGE_INSET_CLASSES}`
-const EMBEDDED_BASE_CLASSES = 'flex min-h-0 min-w-0 flex-1 flex-col gap-4'
+const PAGE_BASE_CLASSES = `flex min-h-0 min-w-0 flex-1 flex-col gap-3 ${PAGE_INSET_CLASSES}`
+const EMBEDDED_BASE_CLASSES = 'flex min-h-0 min-w-0 flex-1 flex-col gap-3'
 
 const orchestration = useOrchestration()
 const selectedTeamId = ref<string | null>(null)
@@ -25,6 +27,7 @@ const selectedTeam = computed(
   () => orchestration.snapshot?.teams.find((team) => team.id === selectedTeamId.value) ?? null,
 )
 const hasSelectedTeam = computed(() => selectedTeam.value !== null)
+const selectedDirty = computed(() => (selectedTeamId.value ? peekFlowDraft(selectedTeamId.value)?.dirty.value === true : false))
 // Agentes posicionados em algum time: a atividade do mapa mostra todos eles.
 const placedAgents = computed(() => [...new Set((orchestration.snapshot?.placements ?? []).map((placement) => placement.agentId))])
 const confirmingLeave = ref(false)
@@ -33,7 +36,11 @@ function openCreateFlow(): void {
   teamsListRef.value?.openCreate()
 }
 
-defineExpose({ openCreateFlow, hasSelectedTeam })
+function openTeam(teamId: string): void {
+  selectedTeamId.value = teamId
+}
+
+defineExpose({ openCreateFlow, openTeam, hasSelectedTeam })
 
 // Sair do time com o fluxo alterado e não salvo pede confirmação; descartar volta o desenho ao que está gravado.
 function backToTeams(): void {
@@ -57,11 +64,24 @@ function discardAndLeave(): void {
 <template>
   <section :class="[props.embedded ? EMBEDDED_BASE_CLASSES : PAGE_BASE_CLASSES, selectedTeam ? 'overflow-hidden' : 'overflow-y-auto']">
     <UiPageHeader v-if="!props.embedded" :title="selectedTeam ? VIEW_COPY.flowTitle : VIEW_COPY.teamsTitle" class="shrink-0" />
-    <UiEmpty v-if="orchestration.snapshot === null" :title="VIEW_COPY.loadingTeams" />
+    <div v-if="orchestration.snapshot === null" class="flex flex-col gap-3 py-4" :aria-label="VIEW_COPY.loadingTeams">
+      <UiSkeleton class="h-24 w-full" />
+      <UiSkeleton class="h-24 w-full" />
+    </div>
     <template v-else-if="selectedTeam">
-      <div class="flex min-w-0 shrink-0 items-center gap-3">
-        <UiButton variant="quiet" size="sm" @press="backToTeams">{{ VIEW_COPY.backToTeams }}</UiButton>
+      <div class="flex min-w-0 shrink-0 items-center gap-2.5">
+        <UiButton variant="quiet" size="sm" @press="backToTeams">
+          <UiIcon :icon="ArrowLeft" :size="14" />
+          <span>{{ VIEW_COPY.backToTeams }}</span>
+        </UiButton>
+        <span class="text-faint" aria-hidden="true">/</span>
         <h2 class="min-w-0 truncate text-control font-bold text-ink">{{ selectedTeam.name }}</h2>
+        <span
+          v-if="selectedDirty"
+          class="shrink-0 rounded-full bg-warn-soft px-2 py-0.5 text-micro font-medium text-warn-text"
+        >
+          {{ VIEW_COPY.unsaved }}
+        </span>
       </div>
       <OrchestrationView :key="selectedTeam.id" :team-id="selectedTeam.id" />
     </template>

@@ -1,13 +1,15 @@
 <script setup lang="ts">
+import { ExternalLink, FolderOpen } from 'lucide-vue-next'
 import { computed, nextTick, ref } from 'vue'
 import { useI18n } from 'vue-i18n'
-import UiButton from '../../ui/UiButton.vue'
+import UiIcon from '../../ui/UiIcon.vue'
+import UiTooltip from '../../ui/UiTooltip.vue'
 import EditorDiffView from './editorPane/EditorDiffView.vue'
 import EditorFileHeader from './editorPane/EditorFileHeader.vue'
 import EditorPreview from './editorPane/EditorPreview.vue'
 import EditorSelectionPopover from './editorPane/EditorSelectionPopover.vue'
 import EditorTextView from './editorPane/EditorTextView.vue'
-import { formatBytes } from './editorPane/editorPaneStyle'
+import { formatBytes, ICON_BUTTON_CLASSES } from './editorPane/editorPaneStyle'
 import { useCodeSelection } from './editorPane/useCodeSelection'
 import type { EditorSession } from './editorPane/useEditorSession'
 import { useWorkspaceTree } from './useWorkspaceTree'
@@ -55,16 +57,32 @@ function onKeydown(event: KeyboardEvent): void {
         </template>
       </div>
 
-      <footer class="flex shrink-0 flex-wrap items-center justify-between gap-2 border-t border-line bg-surface px-3 py-1.5">
-        <p v-if="session.actionError.value" class="text-caption text-danger" role="alert">{{ session.actionError.value }}</p>
+      <footer class="flex shrink-0 items-center justify-between gap-2 border-t border-line bg-surface px-3 py-1">
+        <p v-if="session.actionError.value" class="min-w-0 truncate text-caption text-danger" role="alert" :title="session.actionError.value">{{ session.actionError.value }}</p>
         <span v-else class="font-mono text-tiny text-muted">{{ tree.fileData ? formatBytes(tree.fileData.sizeBytes) : '' }}</span>
-        <div class="flex items-center gap-2">
-          <UiButton variant="quiet" size="sm" data-testid="file-modal-reveal" @press="session.runExternal(tree.revealActiveFile)">
-            {{ t('workspaceTree.fileModal.reveal') }}
-          </UiButton>
-          <UiButton variant="quiet" size="sm" data-testid="file-modal-open-external" @press="session.runExternal(tree.openExternalActiveFile)">
-            {{ t('workspaceTree.fileModal.openExternal') }}
-          </UiButton>
+        <div class="flex shrink-0 items-center gap-0.5">
+          <UiTooltip :text="t('workspaceTree.fileModal.reveal')">
+            <button
+              type="button"
+              data-testid="file-modal-reveal"
+              :aria-label="t('workspaceTree.fileModal.reveal')"
+              :class="ICON_BUTTON_CLASSES"
+              @click="session.runExternal(tree.revealActiveFile)"
+            >
+              <UiIcon :icon="FolderOpen" :size="13" />
+            </button>
+          </UiTooltip>
+          <UiTooltip :text="t('workspaceTree.fileModal.openExternal')">
+            <button
+              type="button"
+              data-testid="file-modal-open-external"
+              :aria-label="t('workspaceTree.fileModal.openExternal')"
+              :class="ICON_BUTTON_CLASSES"
+              @click="session.runExternal(tree.openExternalActiveFile)"
+            >
+              <UiIcon :icon="ExternalLink" :size="13" />
+            </button>
+          </UiTooltip>
         </div>
       </footer>
 

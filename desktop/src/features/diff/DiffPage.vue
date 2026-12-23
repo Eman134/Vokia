@@ -4,6 +4,7 @@ import { useNavigation } from '../../shell/useNavigation'
 import { PAGE_INSET_CLASSES } from '../../ui/pageLayout'
 import UiButton from '../../ui/UiButton.vue'
 import UiEmpty from '../../ui/UiEmpty.vue'
+import UiNotice from '../../ui/UiNotice.vue'
 import VokiaMascot from '../brand/VokiaMascot.vue'
 import { useProjects } from '../projects/useProjects'
 import type { DiffTarget } from '../sidePanel/useSidePanel'
@@ -54,10 +55,7 @@ const { error, changes } = page
       </UiEmpty>
     </div>
     <div v-else class="flex min-h-0 flex-1 flex-col gap-2.5">
-      <div v-if="error" role="alert" class="flex items-center justify-between gap-2 rounded-md border border-danger/40 bg-danger/10 px-3 py-2 text-caption text-danger">
-        <span class="min-w-0 wrap-break-word">{{ error }}</span>
-        <button type="button" class="shrink-0 cursor-pointer text-tiny font-medium hover:underline" @click="error = null">×</button>
-      </div>
+      <UiNotice v-if="error" :text="error" @close="error = null" />
       <div class="grid min-h-0 flex-1 grid-cols-1 grid-rows-[auto_minmax(0,1fr)] gap-3 @3xl/page:grid-cols-[276px_minmax(0,1fr)] @3xl/page:grid-rows-1 @5xl/page:grid-cols-[300px_minmax(0,1fr)]">
         <DiffSidebar :page="page" />
         <DiffLinesPane :page="page" />

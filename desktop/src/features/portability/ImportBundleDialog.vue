@@ -205,19 +205,21 @@ async function confirmImport(): Promise<void> {
           </div>
         </div>
       </div>
+    </div>
 
-      <div class="flex flex-wrap items-center justify-between gap-2 border-t border-line pt-3">
+    <template #footer>
+      <div class="flex w-full flex-wrap items-center justify-between gap-2">
         <UiButton variant="quiet" size="sm" :disabled="!rawJson.trim() || busy" @press="runPreview">
           <FileJson class="size-3.5" />
           <span>Validar & pré-visualizar</span>
         </UiButton>
         <div class="flex items-center gap-2">
-          <UiButton variant="quiet" size="sm" @press="emit('close')">Cancelar</UiButton>
+          <UiButton variant="quiet" size="sm" :disabled="busy" @press="emit('close')">Cancelar</UiButton>
           <UiButton variant="primary" size="sm" :disabled="!preview || busy" @press="confirmImport">
             {{ busy ? 'Importando...' : 'Importar' }}
           </UiButton>
         </div>
       </div>
-    </div>
+    </template>
   </UiModal>
 </template>

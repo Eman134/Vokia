@@ -10,6 +10,7 @@ import { useLogs } from '../../features/team/useLogs'
 import { useSidebarScope } from '../../features/workHub/sidebar/useSidebarScope'
 import UiIcon from '../../ui/UiIcon.vue'
 import UiNotice from '../../ui/UiNotice.vue'
+import UiTooltip from '../../ui/UiTooltip.vue'
 import { PAGE_LABELS, SIDEBAR_WIDTH } from '../railNav'
 import { useNavigation } from '../useNavigation'
 import NewThreadMenu from './NewThreadMenu.vue'
@@ -68,31 +69,35 @@ onUnmounted(() => window.removeEventListener('keydown', onKeydown))
     </div>
     <header class="relative flex h-11 shrink-0 items-center gap-0.5 pr-1.5 pl-2">
       <ProjectSwitcher />
-      <button type="button" data-testid="rail-global-search" :class="ICON_BUTTON_CLASSES" :aria-label="t('nav.search')" :title="`${t('nav.search')} (${SEARCH_SHORTCUT})`" @click="search.toggle()">
-        <UiIcon :icon="Search" :size="ICON_SIZE" />
-      </button>
-      <button
-        type="button"
-        data-testid="sidebar-inbox"
-        :class="[ICON_BUTTON_CLASSES, navigation.page === 'inbox' && ICON_BUTTON_ON_CLASSES]"
-        :aria-label="inboxLabel"
-        :title="inboxLabel"
-        :aria-current="navigation.page === 'inbox' ? 'page' : undefined"
-        @click="navigation.goTo('inbox')"
-      >
-        <UiIcon :icon="Inbox" :size="ICON_SIZE" />
-        <span v-if="inboxCount > 0" :class="[NEEDS_YOU_DOT_CLASSES, 'absolute top-1 right-1']" aria-hidden="true" />
-      </button>
-      <button
-        type="button"
-        data-testid="sidebar-new-project"
-        :class="[ICON_BUTTON_CLASSES, navigation.page === 'novo-projeto' && ICON_BUTTON_ON_CLASSES]"
-        :aria-label="PAGE_LABELS['novo-projeto']"
-        :title="PAGE_LABELS['novo-projeto']"
-        @click="navigation.goTo('novo-projeto')"
-      >
-        <UiIcon :icon="FolderPlus" :size="ICON_SIZE" />
-      </button>
+      <UiTooltip :text="`${t('nav.search')} (${SEARCH_SHORTCUT})`">
+        <button type="button" data-testid="rail-global-search" :class="ICON_BUTTON_CLASSES" :aria-label="t('nav.search')" @click="search.toggle()">
+          <UiIcon :icon="Search" :size="ICON_SIZE" />
+        </button>
+      </UiTooltip>
+      <UiTooltip :text="inboxLabel">
+        <button
+          type="button"
+          data-testid="sidebar-inbox"
+          :class="[ICON_BUTTON_CLASSES, navigation.page === 'inbox' && ICON_BUTTON_ON_CLASSES]"
+          :aria-label="inboxLabel"
+          :aria-current="navigation.page === 'inbox' ? 'page' : undefined"
+          @click="navigation.goTo('inbox')"
+        >
+          <UiIcon :icon="Inbox" :size="ICON_SIZE" />
+          <span v-if="inboxCount > 0" :class="[NEEDS_YOU_DOT_CLASSES, 'absolute top-1 right-1']" aria-hidden="true" />
+        </button>
+      </UiTooltip>
+      <UiTooltip :text="PAGE_LABELS['novo-projeto']">
+        <button
+          type="button"
+          data-testid="sidebar-new-project"
+          :class="[ICON_BUTTON_CLASSES, navigation.page === 'novo-projeto' && ICON_BUTTON_ON_CLASSES]"
+          :aria-label="PAGE_LABELS['novo-projeto']"
+          @click="navigation.goTo('novo-projeto')"
+        >
+          <UiIcon :icon="FolderPlus" :size="ICON_SIZE" />
+        </button>
+      </UiTooltip>
     </header>
     <div class="relative z-10 shrink-0 px-2">
       <NewThreadMenu @error="failure = $event" />

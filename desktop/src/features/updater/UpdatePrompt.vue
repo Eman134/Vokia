@@ -8,7 +8,7 @@ export const RESTART_LABEL = translate('updater.restart')
 import { computed } from 'vue'
 import { useI18n } from 'vue-i18n'
 import UiButton from '../../ui/UiButton.vue'
-import UiCloseButton from '../../ui/UiCloseButton.vue'
+import UiModal from '../../ui/UiModal.vue'
 import UiProgress from '../../ui/UiProgress.vue'
 import VokiaMascot from '../brand/VokiaMascot.vue'
 import MarkdownText from '../team/MarkdownText.vue'
@@ -90,77 +90,47 @@ const installLabel = computed<string>(() => {
     </div>
   </div>
 
-  <div
-    v-if="updater.status !== 'idle' && updater.presentation === 'modal'"
-    class="fixed inset-0 z-50 flex items-center justify-center bg-overlay p-4"
+  <UiModal
+    :open="updater.status !== 'idle' && updater.presentation === 'modal'"
+    :title="updater.status === 'ready' ? (updater.readyText ?? t('updater.newVersionAvailable')) : t('updater.newVersionAvailable')"
+    :subtitle="updater.status === 'ready' ? undefined : t('updater.versionInstalled', { version: updater.version, current: updater.currentVersion })"
+    size="md"
+    :busy="updater.busy"
+    @close="updater.dismissUpdate()"
   >
-    <section
-      role="dialog"
-      aria-modal="true"
-      aria-labelledby="update-prompt-title"
-      class="relative w-130 max-w-full rounded-md border border-line bg-surface p-6 shadow-paper"
-    >
-      <UiCloseButton v-if="!updater.busy" class="absolute right-3 top-3 z-10" @press="updater.dismissUpdate()" />
-      <template v-if="updater.status === 'ready'">
-        <div class="flex flex-col items-center gap-3 text-center">
-          <VokiaMascot look="atualizacao-pronta" />
-          <h2 id="update-prompt-title" class="text-control font-bold text-ink">{{ updater.readyText }}</h2>
-          <p class="text-caption text-muted">{{ t('updater.readyHint') }}</p>
-        </div>
-      </template>
-      <template v-else>
-        <h2 id="update-prompt-title" class="text-control font-bold text-ink">{{ t('updater.newVersionAvailable') }}</h2>
-        <p class="mt-1 text-caption text-muted">
-          {{ t('updater.versionInstalled', { version: updater.version, current: updater.currentVersion }) }}
-        </p>
-        <p v-if="releaseDate" class="text-caption text-muted">{{ t('updater.publishedOn', { date: releaseDate }) }}</p>
-
-        <div class="mt-4 max-h-64 overflow-y-auto rounded-md bg-surface-2 p-3 [&_code]:bg-surface">
-          <MarkdownText v-if="updater.notes" :text="updater.notes" />
-          <p v-else class="text-control text-muted">{{ t('updater.noReleaseNotes') }}</p>
-        </div>
-      </template>
-
-      <p v-if="updater.installError" class="mt-4 text-small text-danger">{{ updater.installError }}</p>
-
-      <div class="mt-6 flex justify-end gap-2">
-        <button
-          v-if="updater.status === 'ready'"
-          type="button"
-          class="h-9 rounded-md bg-ink px-3.5 text-control font-medium text-bg"
-          @click="updater.restart()"
-        >
-          {{ t('updater.restart') }}
-        </button>
-        <button
-          v-else-if="updater.status === 'failed'"
-          type="button"
-          class="h-9 rounded-md bg-surface-2 px-3.5 text-control font-medium text-ink"
-          @click="updater.dismissUpdate()"
-        >
-          {{ t('common.close') }}
-        </button>
-        <template v-else>
-          <button
-            type="button"
-            class="h-9 rounded-md px-3.5 text-control font-medium text-muted disabled:opacity-40"
-            :disabled="updater.busy"
-            @click="updater.dismissUpdate()"
-          >
-            {{ t('updater.later') }}
-          </button>
-          <button
-            type="button"
-            class="h-9 rounded-md bg-ink px-3.5 text-control font-medium text-bg disabled:opacity-40"
-            :disabled="updater.busy"
-            @click="updater.install()"
-          >
-            {{ installLabel }}
-          </button>
-        </template>
+    <template v-if="updater.status === 'ready'">
+      <div class="flex flex-col items-center gap-3 py-2 text-center">
+        <VokiaMascot look="atualizacao-pronta" />
+        <p class="text-caption text-muted">{{ t('updater.readyHint') }}</p>
       </div>
-    </section>
-  </div>
+    </template>
+    <template v-else>
+      <p v-if="releaseDate" class="mb-3 text-caption text-muted">{{ t('updater.publishedOn', { date: releaseDate }) }}</p>
+      <div class="max-h-64 overflow-y-auto rounded-md bg-surface-2 p-3 [&_code]:bg-surface">
+        <MarkdownText v-if="updater.notes" :text="updater.notes" />
+        <p v-else class="text-control text-muted">{{ t('updater.noReleaseNotes') }}</p>
+      </div>
+    </template>
+
+    <p v-if="updater.installError" class="mt-3 text-small text-danger" role="alert">{{ updater.installError }}</p>
+
+    <template #footer>
+      <UiButton v-if="updater.status === 'ready'" variant="primary" size="sm" @press="updater.restart()">
+        {{ t('updater.restart') }}
+      </UiButton>
+      <UiButton v-else-if="updater.status === 'failed'" variant="quiet" size="sm" @press="updater.dismissUpdate()">
+        {{ t('common.close') }}
+      </UiButton>
+      <template v-else>
+        <UiButton variant="quiet" size="sm" :disabled="updater.busy" @press="updater.dismissUpdate()">
+          {{ t('updater.later') }}
+        </UiButton>
+        <UiButton variant="primary" size="sm" :disabled="updater.busy" @press="updater.install()">
+          {{ installLabel }}
+        </UiButton>
+      </template>
+    </template>
+  </UiModal>
 
   <div
     v-if="updater.checkError"

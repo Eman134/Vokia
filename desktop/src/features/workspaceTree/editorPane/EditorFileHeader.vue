@@ -1,14 +1,16 @@
 <script setup lang="ts">
+import { Check, Copy } from 'lucide-vue-next'
 import { computed } from 'vue'
 import { useI18n } from 'vue-i18n'
 import UiIcon from '../../../ui/UiIcon.vue'
+import UiTooltip from '../../../ui/UiTooltip.vue'
 import { useWorkspaceTree } from '../useWorkspaceTree'
 import { ICON_BUTTON_CLASSES, ICONS, STATUS_BADGE } from './editorPaneStyle'
 import type { EditorTabMode } from './previewKind'
 import type { EditorSession } from './useEditorSession'
 
-const SEGMENT_CLASSES = 'cursor-pointer rounded-sm px-2 py-0.5 transition-colors'
-const SEGMENT_ACTIVE_CLASSES = 'bg-surface font-medium text-ink shadow-xs'
+const SEGMENT_CLASSES = 'cursor-pointer whitespace-nowrap rounded-sm px-2 py-0.5 transition-colors'
+const SEGMENT_ACTIVE_CLASSES = 'bg-surface font-medium text-ink shadow-seg'
 const SEGMENT_IDLE_CLASSES = 'text-muted hover:text-ink'
 const SAVE_BUTTON_CLASSES = 'bg-accent-soft text-accent hover:bg-accent hover:text-accent-ink'
 
@@ -37,13 +39,16 @@ const segments = computed<{ mode: EditorTabMode; label: string; visible: boolean
       >
         {{ t(`workspaceTree.gitStatus.${tree.fileData.gitStatus}`) }}
       </span>
-      <button
-        type="button"
-        class="shrink-0 cursor-pointer rounded-sm px-1.5 py-0.5 text-tiny text-muted transition-colors hover:bg-hover hover:text-ink"
-        @click="session.copyActivePath"
-      >
-        {{ session.copied.value ? t('workspaceTree.fileModal.copied') : t('workspaceTree.fileModal.copyPath') }}
-      </button>
+      <UiTooltip :text="session.copied.value ? t('workspaceTree.fileModal.copied') : t('workspaceTree.fileModal.copyPath')">
+        <button
+          type="button"
+          :class="[ICON_BUTTON_CLASSES, session.copied.value && 'text-ok!']"
+          :aria-label="session.copied.value ? t('workspaceTree.fileModal.copied') : t('workspaceTree.fileModal.copyPath')"
+          @click="session.copyActivePath"
+        >
+          <UiIcon :icon="session.copied.value ? Check : Copy" :size="13" />
+        </button>
+      </UiTooltip>
     </div>
 
     <div class="flex shrink-0 flex-wrap items-center gap-2">
@@ -66,41 +71,42 @@ const segments = computed<{ mode: EditorTabMode; label: string; visible: boolean
       </div>
 
       <template v-if="session.canEdit.value && session.tab.value === 'file'">
-        <button
-          v-if="!session.editing.value"
-          type="button"
-          data-testid="file-modal-edit"
-          :title="t('workspaceTree.fileModal.edit')"
-          :aria-label="t('workspaceTree.fileModal.edit')"
-          :class="ICON_BUTTON_CLASSES"
-          @click="emit('startEdit')"
-        >
-          <UiIcon :path="ICONS.edit" :size="13" />
-        </button>
-        <template v-else>
+        <UiTooltip v-if="!session.editing.value" :text="t('workspaceTree.fileModal.edit')">
           <button
             type="button"
-            :disabled="tree.fileSaving"
-            data-testid="file-modal-cancel-edit"
-            :title="t('workspaceTree.fileModal.cancelEdit')"
-            :aria-label="t('workspaceTree.fileModal.cancelEdit')"
+            data-testid="file-modal-edit"
+            :aria-label="t('workspaceTree.fileModal.edit')"
             :class="ICON_BUTTON_CLASSES"
-            @click="session.cancelEdit"
+            @click="emit('startEdit')"
           >
-            <UiIcon :path="ICONS.discard" :size="14" />
+            <UiIcon :path="ICONS.edit" :size="13" />
           </button>
-          <button
-            v-if="session.hasUnsavedChanges.value || tree.fileSaving"
-            type="button"
-            :disabled="tree.fileSaving"
-            data-testid="file-modal-save"
-            :title="t('workspaceTree.fileModal.save')"
-            :aria-label="t('workspaceTree.fileModal.save')"
-            :class="[ICON_BUTTON_CLASSES, SAVE_BUTTON_CLASSES]"
-            @click="session.save"
-          >
-            <UiIcon :path="ICONS.save" :size="14" />
-          </button>
+        </UiTooltip>
+        <template v-else>
+          <UiTooltip :text="t('workspaceTree.fileModal.cancelEdit')">
+            <button
+              type="button"
+              :disabled="tree.fileSaving"
+              data-testid="file-modal-cancel-edit"
+              :aria-label="t('workspaceTree.fileModal.cancelEdit')"
+              :class="ICON_BUTTON_CLASSES"
+              @click="session.cancelEdit"
+            >
+              <UiIcon :path="ICONS.discard" :size="14" />
+            </button>
+          </UiTooltip>
+          <UiTooltip v-if="session.hasUnsavedChanges.value || tree.fileSaving" :text="t('workspaceTree.fileModal.save')">
+            <button
+              type="button"
+              :disabled="tree.fileSaving"
+              data-testid="file-modal-save"
+              :aria-label="t('workspaceTree.fileModal.save')"
+              :class="[ICON_BUTTON_CLASSES, SAVE_BUTTON_CLASSES]"
+              @click="session.save"
+            >
+              <UiIcon :path="ICONS.save" :size="14" />
+            </button>
+          </UiTooltip>
         </template>
       </template>
 

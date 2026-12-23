@@ -49,7 +49,7 @@ function clearAndClose(): void {
     </button>
     <div
       v-if="menu.open.value"
-      class="absolute left-0 top-full z-30 mt-1.5 flex w-68 flex-col gap-2 rounded-md border border-line bg-surface p-3 shadow-paper"
+      class="absolute left-0 top-full z-30 mt-1.5 flex w-68 max-w-[calc(100vw-2rem)] flex-col gap-2 rounded-md border border-line bg-surface p-3 shadow-paper"
     >
       <UiSegmented
         v-if="filters.featureOptions.value.length > 1"

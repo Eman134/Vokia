@@ -84,14 +84,16 @@ function convertToChannel(): void {
           </button>
         </div>
       </div>
+    </div>
 
-      <div class="flex justify-between gap-2 border-t border-line pt-3">
+    <template v-if="room" #footer>
+      <div class="flex w-full items-center justify-between gap-2">
         <UiButton variant="quiet" size="sm" data-testid="room-settings-to-channel" @press="convertToChannel">
           <Hash class="size-3.5" />
           <span>{{ t('workHub.turnIntoChannel') }}</span>
         </UiButton>
         <UiButton variant="primary" size="sm" @press="close">{{ t('common.done') }}</UiButton>
       </div>
-    </div>
+    </template>
   </UiModal>
 </template>

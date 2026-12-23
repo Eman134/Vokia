@@ -3,8 +3,8 @@ import { computed, onMounted, ref, watch } from 'vue'
 import { useI18n } from 'vue-i18n'
 import UiButton from '../../ui/UiButton.vue'
 import UiChip from '../../ui/UiChip.vue'
-import UiCloseButton from '../../ui/UiCloseButton.vue'
 import UiConfirm from '../../ui/UiConfirm.vue'
+import UiConfirmDialog from '../../ui/UiConfirmDialog.vue'
 import UiEmpty from '../../ui/UiEmpty.vue'
 import UiField from '../../ui/UiField.vue'
 import UiNotice from '../../ui/UiNotice.vue'
@@ -534,40 +534,27 @@ onMounted(async () => {
       </div>
     </template>
 
-    <Teleport to="body">
-      <div
-        v-if="confirmScanOpen && activeProject"
-        class="fixed inset-0 z-60 flex items-center justify-center bg-overlay p-4"
-        data-testid="project-scan-confirm"
-        @mousedown.self="confirmScanOpen = false"
-        @keydown.esc.window="confirmScanOpen = false"
-      >
-        <div role="dialog" aria-modal="true" class="flex w-full max-w-md flex-col gap-4 rounded-md border border-line bg-surface p-5 shadow-paper">
-          <div class="flex items-start justify-between gap-2">
-            <h2 class="text-control font-bold text-ink">{{ t('projects.scanConfirmTitle') }}</h2>
-            <UiCloseButton @press="confirmScanOpen = false" />
-          </div>
-          <div class="flex flex-col gap-1.5">
-            <i18n-t keypath="projects.scanConfirmBody" tag="p" class="text-caption leading-relaxed text-muted">
-              <template #name>
-                <strong>{{ activeProject.name }}</strong>
-              </template>
-            </i18n-t>
-            <p class="text-caption text-muted">
-              {{ t('projects.scanConfirmFollow') }}
-            </p>
-          </div>
-          <div class="flex justify-end gap-2">
-            <UiButton variant="quiet" size="sm" @press="confirmScanOpen = false">
-              {{ t('common.cancel') }}
-            </UiButton>
-            <UiButton variant="primary" size="sm" data-testid="project-scan-confirm-start" @press="confirmAndStartScan">
-              {{ t('projects.scanConfirmStart') }}
-            </UiButton>
-          </div>
-        </div>
+    <UiConfirmDialog
+      :open="confirmScanOpen && activeProject !== null"
+      :title="t('projects.scanConfirmTitle')"
+      :confirm-label="t('projects.scanConfirmStart')"
+      variant="primary"
+      test-id="project-scan-confirm"
+      confirm-test-id="project-scan-confirm-start"
+      @close="confirmScanOpen = false"
+      @confirm="confirmAndStartScan"
+    >
+      <div v-if="activeProject" class="flex flex-col gap-1.5">
+        <i18n-t keypath="projects.scanConfirmBody" tag="p" class="text-caption leading-relaxed text-muted">
+          <template #name>
+            <strong>{{ activeProject.name }}</strong>
+          </template>
+        </i18n-t>
+        <p class="text-caption text-muted">
+          {{ t('projects.scanConfirmFollow') }}
+        </p>
       </div>
-    </Teleport>
+    </UiConfirmDialog>
 
     <ContextGraphModal
       :open="graphOpen && activeProject !== null"

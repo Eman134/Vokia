@@ -7,12 +7,11 @@ import { focusElement, moveFocusInContainer } from '../../../ui/keyboardNav'
 import { usePopoverMenu } from '../../../ui/usePopoverMenu'
 import { useWorkspaceTree } from '../useWorkspaceTree'
 import { worktreeFolderName } from '../worktreeScope'
-import ScopeCheckIcon from './ScopeCheckIcon.vue'
 import { ICON_STROKE, isListNavKey } from './treePanelShared'
 import { useScopeLabel } from './useScopeLabel'
 
 const OPTION_CLASSES = 'flex w-full cursor-pointer justify-between gap-2 rounded-sm px-2 py-1.5 text-left transition-colors'
-const IDLE_OPTION_CLASSES = 'hover:bg-surface-2'
+const IDLE_OPTION_CLASSES = 'hover:bg-hover'
 
 const { t } = useI18n()
 const tree = useWorkspaceTree()
@@ -50,7 +49,7 @@ function onListKeydown(event: KeyboardEvent): void {
 
 <template>
   <div ref="root" class="relative" @keydown.esc="menu.onEscape">
-    <div v-if="!tree.hasWorktrees" class="flex items-center gap-1.5 px-0.5 py-0.5 text-tiny">
+    <div v-if="!tree.hasWorktrees" class="flex min-w-0 items-center gap-1.5 px-0.5 py-0.5 text-tiny">
       <span class="shrink-0 rounded-sm bg-surface-2 px-1.5 py-0.5 font-medium text-muted">{{ t('workspaceTree.projectBadge') }}</span>
       <span class="truncate font-mono text-muted" :title="scope.title.value">{{ scope.label.value }}</span>
     </div>
@@ -118,7 +117,6 @@ function onListKeydown(event: KeyboardEvent): void {
           <span class="truncate text-caption font-medium text-ink">{{ tree.projectName || t('workspaceTree.projectBadge') }}</span>
           <span v-if="tree.rootsWithDiffs.has(tree.projectRoot)" class="size-1.5 shrink-0 rounded-full bg-danger" aria-hidden="true" />
         </span>
-        <ScopeCheckIcon v-if="!tree.usingWorktree" />
         <UiSelectionMark v-if="!tree.usingWorktree" />
       </button>
 
@@ -141,16 +139,15 @@ function onListKeydown(event: KeyboardEvent): void {
             <span v-if="option.publicId" class="shrink-0 font-mono text-micro font-semibold text-accent">{{ option.publicId }}</span>
             <span class="truncate text-caption font-medium text-ink">{{ option.title }}</span>
             <span v-if="tree.rootsWithDiffs.has(option.path)" class="size-1.5 shrink-0 rounded-full bg-danger" aria-hidden="true" />
-            <span v-if="option.isCurrentThread" class="shrink-0 rounded-sm bg-accent-soft px-1 py-0.2 text-micro font-medium text-accent">
+            <span v-if="option.isCurrentThread" class="shrink-0 rounded-sm bg-accent-soft px-1 py-0.5 text-micro font-medium text-accent">
               {{ t('workspaceTree.currentThreadBadge') }}
             </span>
-            <span v-else-if="option.isChildOfCurrentThread" class="shrink-0 rounded-sm bg-surface-2 px-1 py-0.2 text-micro font-medium text-muted">
+            <span v-else-if="option.isChildOfCurrentThread" class="shrink-0 rounded-sm bg-surface-2 px-1 py-0.5 text-micro font-medium text-muted">
               {{ t('workspaceTree.subthreadBadge') }}
             </span>
           </span>
           <span class="truncate font-mono text-tiny text-muted">{{ option.branch ?? worktreeFolderName(option.path) }}</span>
         </span>
-        <ScopeCheckIcon v-if="isActiveWorktree(option.path)" class="mt-0.5" />
         <UiSelectionMark v-if="isActiveWorktree(option.path)" />
       </button>
     </div>

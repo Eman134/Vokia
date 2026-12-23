@@ -1,9 +1,12 @@
 <script setup lang="ts">
+import { RefreshCw } from 'lucide-vue-next'
 import { useI18n } from 'vue-i18n'
 import UiCloseButton from '../../../ui/UiCloseButton.vue'
+import UiIcon from '../../../ui/UiIcon.vue'
+import UiTooltip from '../../../ui/UiTooltip.vue'
 import { useWorkspaceTree } from '../useWorkspaceTree'
 import OnlyChangedToggle from './OnlyChangedToggle.vue'
-import { ICON_BTN_CLASSES, ICON_STROKE } from './treePanelShared'
+import { ICON_BTN_CLASSES } from './treePanelShared'
 import WorkspaceScopeSelector from './WorkspaceScopeSelector.vue'
 
 const { t } = useI18n()
@@ -17,19 +20,17 @@ const tree = useWorkspaceTree()
     <div class="flex shrink-0 items-center gap-0.5">
       <OnlyChangedToggle v-if="tree.hasGit" />
 
-      <button
-        type="button"
-        :class="ICON_BTN_CLASSES"
-        :title="t('workspaceTree.refresh')"
-        :aria-label="t('workspaceTree.refresh')"
-        data-testid="workspace-tree-refresh"
-        @click="tree.refreshAll()"
-      >
-        <svg viewBox="0 0 16 16" class="size-3.5" v-bind="ICON_STROKE" aria-hidden="true">
-          <path d="M13.5 8a5.5 5.5 0 1 1-1.4-3.7" />
-          <path d="M13.5 2.5v3h-3" />
-        </svg>
-      </button>
+      <UiTooltip :text="t('workspaceTree.refresh')">
+        <button
+          type="button"
+          :class="ICON_BTN_CLASSES"
+          :aria-label="t('workspaceTree.refresh')"
+          data-testid="workspace-tree-refresh"
+          @click="tree.refreshAll()"
+        >
+          <UiIcon :icon="RefreshCw" :size="13" />
+        </button>
+      </UiTooltip>
 
       <UiCloseButton class="size-6.5!" data-testid="workspace-tree-close" @press="tree.setOpen(false)" />
     </div>
