@@ -98,6 +98,7 @@ pub(crate) fn run() {
             commands::ephemeral::update_ephemeral_room_model,
             commands::ephemeral::update_ephemeral_room_members,
             commands::ephemeral::update_ephemeral_room_project,
+            commands::ephemeral::rename_ephemeral_room,
             commands::ephemeral::list_ephemeral_messages,
             commands::ephemeral::append_ephemeral_message,
             commands::ephemeral::send_ephemeral_turn,

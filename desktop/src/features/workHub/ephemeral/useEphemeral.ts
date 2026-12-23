@@ -1,12 +1,15 @@
-import { ref } from 'vue'
+import { onScopeDispose, ref } from 'vue'
+import { listen, type UnlistenFn } from '@tauri-apps/api/event'
 import { defineStore } from 'pinia'
 import {
   clearEphemeralMessages,
   createEphemeralRoom,
   discardEphemeralRoom,
+  EPHEMERAL_USER_MESSAGE_EVENT,
   listEphemeralMessages,
   listEphemeralRooms,
   promoteEphemeralRoom,
+  renameEphemeralRoom,
   saveEphemeralRoom,
   sendEphemeralTurn,
   setEphemeralRoomTemporary,
@@ -17,18 +20,67 @@ import {
   type EphemeralRoom,
   type EphemeralTurnOptions,
   type EphemeralTurnResult,
+  type EphemeralUserMessageEvent,
   type NewEphemeralRoom,
   type PromoteEphemeralResult,
 } from './ephemeralApi'
+import {
+  buildDisplayMessages,
+  completeTurnMessages,
+  confirmPendingUserMessage,
+  createPendingTurn,
+  type DisplayEphemeralMessage,
+  type PendingEphemeralTurn,
+  type PendingTurnTarget,
+} from './ephemeralTurnState'
 
 // A tela inicial mostra uma conversa que só vai para o banco no primeiro envio.
 export const DRAFT_ROOM_ID = 'draft'
 
+const DEFAULT_PENDING_TARGET: PendingTurnTarget = {
+  targetAgentId: 'assistant',
+  targetAgentName: 'Claude',
+  providerId: 'claude',
+  model: null,
+}
+
 export const useEphemeral = defineStore('ephemeral', () => {
   const rooms = ref<EphemeralRoom[]>([])
   const messagesByRoom = ref<Record<string, EphemeralMessage[]>>({})
+  const pendingByRoom = ref<Record<string, PendingEphemeralTurn>>({})
+  const errorByRoom = ref<Record<string, string | null>>({})
   const loading = ref(false)
   const draftChanges = ref<Partial<EphemeralRoom>>({})
+
+  let unlistenUserMessage: UnlistenFn | null = null
+  let disposed = false
+
+  void listen<EphemeralUserMessageEvent>(EPHEMERAL_USER_MESSAGE_EVENT, (event) => {
+    const { roomId, userMessage } = event.payload
+    const current = messagesByRoom.value[roomId] ?? []
+    const currentPending = pendingByRoom.value[roomId]
+    const updated = confirmPendingUserMessage(current, currentPending, userMessage)
+    messagesByRoom.value = { ...messagesByRoom.value, [roomId]: updated.messages }
+    if (updated.pending) {
+      pendingByRoom.value = { ...pendingByRoom.value, [roomId]: updated.pending }
+    }
+    rooms.value = rooms.value.map((r) =>
+      r.id === roomId ? { ...r, lastActivityAt: userMessage.createdAt } : r,
+    )
+  })
+    .then((fn) => {
+      if (disposed) fn()
+      else unlistenUserMessage = fn
+    })
+    .catch(() => {
+      // Ambiente sem runtime Tauri (ex.: testes unitários).
+    })
+
+  onScopeDispose(() => {
+    disposed = true
+    unlistenUserMessage?.()
+    unlistenUserMessage = null
+  })
 
   function changeDraft(changes: Partial<EphemeralRoom>): void {
     draftChanges.value = { ...draftChanges.value, ...changes }
@@ -36,6 +88,54 @@ export const useEphemeral = defineStore('ephemeral', () => {
 
   function resetDraft(): void {
     draftChanges.value = {}
+  }
+
+  function pendingOf(roomId: string): PendingEphemeralTurn | undefined {
+    return pendingByRoom.value[roomId]
+  }
+
+  function isSending(roomId: string): boolean {
+    return pendingByRoom.value[roomId] !== undefined
+  }
+
+  function errorOf(roomId: string): string | null {
+    return errorByRoom.value[roomId] ?? null
+  }
+
+  function setError(roomId: string, error: string | null): void {
+    errorByRoom.value = { ...errorByRoom.value, [roomId]: error }
+  }
+
+  function displayMessagesOf(roomId: string): DisplayEphemeralMessage[] {
+    return buildDisplayMessages(roomId, messagesByRoom.value[roomId] ?? [], pendingByRoom.value[roomId])
+  }
+
+  function startPendingTurn(roomId: string, text: string, target: PendingTurnTarget): void {
+    const turn = createPendingTurn(text, target)
+    pendingByRoom.value = { ...pendingByRoom.value, [roomId]: turn }
+    errorByRoom.value = { ...errorByRoom.value, [roomId]: null }
+  }
+
+  function transferPendingTurn(fromRoomId: string, toRoomId: string): void {
+    if (fromRoomId === toRoomId) return
+    const pending = pendingByRoom.value[fromRoomId]
+    if (!pending) return
+    const nextPending = { ...pendingByRoom.value, [toRoomId]: pending }
+    delete nextPending[fromRoomId]
+    pendingByRoom.value = nextPending
+    const nextErrors = { ...errorByRoom.value }
+    if (fromRoomId in nextErrors) {
+      nextErrors[toRoomId] = nextErrors[fromRoomId]
+      delete nextErrors[fromRoomId]
+      errorByRoom.value = nextErrors
+    }
+  }
+
+  function clearPendingTurn(roomId: string): void {
+    if (!(roomId in pendingByRoom.value)) return
+    const next = { ...pendingByRoom.value }
+    delete next[roomId]
+    pendingByRoom.value = next
   }
 
   async function loadRooms(): Promise<void> {
@@ -116,24 +216,46 @@ export const useEphemeral = defineStore('ephemeral', () => {
     rooms.value = rooms.value.map((r) => (r.id === roomId ? updated : r))
   }
 
+  async function rename(roomId: string, title: string): Promise<void> {
+    const clean = title.trim()
+    if (!clean) return
+    if (roomId === DRAFT_ROOM_ID) return changeDraft({ title: clean })
+    const updated = await renameEphemeralRoom(roomId, clean)
+    rooms.value = rooms.value.map((r) => (r.id === roomId ? updated : r))
+  }
+
   async function sendTurn(
     roomId: string,
     text: string,
     options?: EphemeralTurnOptions,
+    target?: PendingTurnTarget,
   ): Promise<EphemeralTurnResult> {
-    const result = await sendEphemeralTurn(roomId, text, options)
-    const current = messagesByRoom.value[roomId] ?? []
-    const appended = result.assistantMessage
-      ? [result.userMessage, result.assistantMessage]
-      : [result.userMessage]
-    // Numa conversa recém-criada, a carga das mensagens pode já ter trazido a do usuário.
-    const kept = current.filter((message) => !appended.some((added) => added.id === message.id))
-    messagesByRoom.value = { ...messagesByRoom.value, [roomId]: [...kept, ...appended] }
-    const lastTs = result.assistantMessage?.createdAt ?? result.userMessage.createdAt
-    rooms.value = rooms.value.map((r) =>
-      r.id === roomId ? { ...r, lastActivityAt: lastTs } : r,
-    )
-    return result
+    if (!pendingByRoom.value[roomId]) {
+      startPendingTurn(roomId, text, target ?? DEFAULT_PENDING_TARGET)
+    } else {
+      errorByRoom.value = { ...errorByRoom.value, [roomId]: null }
+    }
+    try {
+      const result = await sendEphemeralTurn(roomId, text, options)
+      const current = messagesByRoom.value[roomId] ?? []
+      messagesByRoom.value = {
+        ...messagesByRoom.value,
+        [roomId]: completeTurnMessages(current, result),
+      }
+      const lastTs = result.assistantMessage?.createdAt ?? result.userMessage.createdAt
+      rooms.value = rooms.value.map((r) =>
+        r.id === roomId
+          ? { ...r, lastActivityAt: lastTs, ...(result.roomTitle ? { title: result.roomTitle } : {}) }
+          : r,
+      )
+      errorByRoom.value = { ...errorByRoom.value, [roomId]: result.error }
+      return result
+    } catch (error) {
+      errorByRoom.value = { ...errorByRoom.value, [roomId]: String(error) }
+      throw error
+    } finally {
+      clearPendingTurn(roomId)
+    }
   }
 
   async function discard(roomId: string): Promise<void> {
@@ -142,12 +264,18 @@ export const useEphemeral = defineStore('ephemeral', () => {
     const next = { ...messagesByRoom.value }
     delete next[roomId]
     messagesByRoom.value = next
+    clearPendingTurn(roomId)
+    const nextErrors = { ...errorByRoom.value }
+    delete nextErrors[roomId]
+    errorByRoom.value = nextErrors
   }
 
   async function clearRoom(roomId: string): Promise<void> {
     if (roomId === DRAFT_ROOM_ID) return
     await clearEphemeralMessages(roomId)
     messagesByRoom.value = { ...messagesByRoom.value, [roomId]: [] }
+    clearPendingTurn(roomId)
+    errorByRoom.value = { ...errorByRoom.value, [roomId]: null }
   }
 
   async function promote(
@@ -161,15 +289,29 @@ export const useEphemeral = defineStore('ephemeral', () => {
     const next = { ...messagesByRoom.value }
     delete next[roomId]
     messagesByRoom.value = next
+    clearPendingTurn(roomId)
+    const nextErrors = { ...errorByRoom.value }
+    delete nextErrors[roomId]
+    errorByRoom.value = nextErrors
     return result
   }
 
   return {
     rooms,
     messagesByRoom,
+    pendingByRoom,
+    errorByRoom,
     loading,
     draftChanges,
     resetDraft,
+    pendingOf,
+    isSending,
+    errorOf,
+    setError,
+    displayMessagesOf,
+    startPendingTurn,
+    transferPendingTurn,
+    clearPendingTurn,
     loadRooms,
     loadMessages,
     create,
@@ -178,6 +320,7 @@ export const useEphemeral = defineStore('ephemeral', () => {
     setModel,
     setTarget,
     setProject,
+    rename,
     sendTurn,
     clearRoom,
     discard,

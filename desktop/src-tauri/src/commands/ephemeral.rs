@@ -2,7 +2,7 @@ use std::path::{Path, PathBuf};
 use std::process::Stdio;
 
 use serde::Serialize;
-use tauri::{AppHandle, Manager, State};
+use tauri::{AppHandle, Emitter, Manager, State};
 
 use crate::db::{
     DbState, EphemeralMember, EphemeralMessage, EphemeralRoom, NewEphemeralRoom,
@@ -12,12 +12,22 @@ use crate::i18n::{self, locale_from_app};
 use crate::providers::ProviderRegistry;
 use crate::silent_process::configure_tokio_command;
 
+pub const EPHEMERAL_USER_MESSAGE_EVENT: &str = "ephemeral:user-message";
+
+#[derive(Clone, Debug, Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct EphemeralUserMessageEvent {
+    pub room_id: String,
+    pub user_message: EphemeralMessage,
+}
+
 #[derive(Clone, Debug, Serialize)]
 #[serde(rename_all = "camelCase")]
 pub struct EphemeralTurnResult {
     pub user_message: EphemeralMessage,
     pub assistant_message: Option<EphemeralMessage>,
     pub error: Option<String>,
+    pub room_title: Option<String>,
 }
 
 #[tauri::command]
@@ -96,6 +106,17 @@ pub fn update_ephemeral_room_project(
 ) -> Result<EphemeralRoom, String> {
     let db = db.require().map_err(|e| e.to_string())?;
     db.update_ephemeral_room_project(&room_id, project_id)
+        .map_err(|e| e.to_string())
+}
+
+#[tauri::command]
+pub fn rename_ephemeral_room(
+    db: State<'_, DbState>,
+    room_id: String,
+    title: String,
+) -> Result<EphemeralRoom, String> {
+    let db = db.require().map_err(|e| e.to_string())?;
+    db.rename_ephemeral_room(&room_id, &title)
         .map_err(|e| e.to_string())
 }
 
@@ -201,6 +222,14 @@ pub async fn send_ephemeral_turn(
             .map_err(|e| e.to_string())?
     };
 
+    let _ = app.emit(
+        EPHEMERAL_USER_MESSAGE_EVENT,
+        EphemeralUserMessageEvent {
+            room_id: room_id.clone(),
+            user_message: user_message.clone(),
+        },
+    );
+
     let provider_id = chosen_provider.unwrap_or_else(|| "claude".to_string());
     let command_name = providers
         .get(&provider_id)
@@ -239,7 +268,13 @@ pub async fn send_ephemeral_turn(
         }
         prompt.push('\n');
     }
+    let needs_auto_title = history.is_empty() && is_default_room_title(&room.title);
     prompt.push_str(&format!("{user_label}: {clean_text}"));
+    if needs_auto_title {
+        prompt.push_str(
+            "\n\n[Instruction: On the very first line of your reply, output a concise 3-6 word title summarizing the topic wrapped in <thread_title>...</thread_title> in the same language as the user's message, then write your normal answer starting on the next line.]",
+        );
+    }
 
     let exec_mode = execution_mode.as_deref().unwrap_or("auto");
     let args = build_ephemeral_cli_args(&provider_id, exec_mode, chosen_model.as_deref(), prompt);
@@ -258,13 +293,24 @@ pub async fn send_ephemeral_turn(
             let stdout = String::from_utf8_lossy(&out.stdout).trim().to_string();
             let stderr = String::from_utf8_lossy(&out.stderr).trim().to_string();
             if out.status.success() && !stdout.is_empty() {
+                let (extracted_title, clean_reply) = if needs_auto_title {
+                    extract_thread_title(&stdout)
+                } else {
+                    (None, stdout)
+                };
                 let db = db.require().map_err(|e| e.to_string())?;
+                let room_title = if needs_auto_title {
+                    let candidate = extracted_title.or_else(|| fallback_title_from_text(&clean_text));
+                    candidate.and_then(|title| db.rename_ephemeral_room(&room_id, &title).ok().map(|r| r.title))
+                } else {
+                    None
+                };
                 let assistant_message = db
                     .append_ephemeral_message(
                         &room_id,
                         &target_label,
                         "user",
-                        &stdout,
+                        &clean_reply,
                         None,
                         None,
                     )
@@ -273,6 +319,7 @@ pub async fn send_ephemeral_turn(
                     user_message,
                     assistant_message: Some(assistant_message),
                     error: None,
+                    room_title,
                 })
             } else {
                 let err = if !stderr.is_empty() {
@@ -287,6 +334,7 @@ pub async fn send_ephemeral_turn(
                     user_message,
                     assistant_message: None,
                     error: Some(err),
+                    room_title: None,
                 })
             }
         }
@@ -294,8 +342,52 @@ pub async fn send_ephemeral_turn(
             user_message,
             assistant_message: None,
             error: Some(i18n::format(locale, "ephemeral.cliFailed", &[("command", &command_name), ("error", &e.to_string())])),
+            room_title: None,
         }),
     }
+}
+
+fn is_default_room_title(title: &str) -> bool {
+    let lower = title.trim().to_lowercase();
+    lower.is_empty()
+        || lower == "new thread"
+        || lower == "nova thread"
+        || lower == "nova conversa"
+        || lower == "new chat"
+}
+
+fn extract_thread_title(raw: &str) -> (Option<String>, String) {
+    const OPEN: &str = "<thread_title>";
+    const CLOSE: &str = "</thread_title>";
+    if let Some(start) = raw.find(OPEN) {
+        let after_open = start + OPEN.len();
+        if let Some(rel_end) = raw[after_open..].find(CLOSE) {
+            let end = after_open + rel_end;
+            let title = raw[after_open..end]
+                .trim()
+                .trim_matches('"')
+                .trim_matches('\'')
+                .trim()
+                .to_string();
+            let mut rest = String::with_capacity(raw.len());
+            rest.push_str(&raw[..start]);
+            rest.push_str(&raw[end + CLOSE.len()..]);
+            let cleaned = rest.trim().to_string();
+            let valid_title = (!title.is_empty()).then(|| title.chars().take(72).collect());
+            return (valid_title, if cleaned.is_empty() { raw.to_string() } else { cleaned });
+        }
+    }
+    (None, raw.to_string())
+}
+
+fn fallback_title_from_text(text: &str) -> Option<String> {
+    let first_line = text.lines().map(str::trim).find(|line| !line.is_empty())?;
+    let collapsed = first_line.split_whitespace().collect::<Vec<_>>().join(" ");
+    if collapsed.is_empty() {
+        return None;
+    }
+    let truncated: String = collapsed.chars().take(48).collect();
+    Some(truncated.trim().to_string())
 }
 
 fn build_ephemeral_cli_args(
@@ -433,7 +525,16 @@ pub fn promote_ephemeral_room(
 
 #[cfg(test)]
 mod tests {
-    use super::build_ephemeral_cli_args;
+    use super::{build_ephemeral_cli_args, extract_thread_title, fallback_title_from_text};
+
+    #[test]
+    fn extracts_and_strips_thread_title_tag() {
+        let raw = "<thread_title>Configurar Blender MCP</thread_title>\nSim, instale o uv primeiro.";
+        let (title, body) = extract_thread_title(raw);
+        assert_eq!(title.as_deref(), Some("Configurar Blender MCP"));
+        assert_eq!(body, "Sim, instale o uv primeiro.");
+        assert_eq!(fallback_title_from_text("Como instalar Blender MCP no Claude?").as_deref(), Some("Como instalar Blender MCP no Claude?"));
+    }
 
     #[test]
     fn antigravity_uses_agy_flags_instead_of_claude_permission_mode() {

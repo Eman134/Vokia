@@ -302,6 +302,26 @@ impl Db {
         require_room(&conn, room_id)
     }
 
+    pub fn rename_ephemeral_room(
+        &self,
+        room_id: &str,
+        title: &str,
+    ) -> Result<EphemeralRoom, DbError> {
+        let clean: String = title.trim().chars().take(80).collect();
+        if clean.is_empty() {
+            return Err(DbError::Unavailable("Título inválido.".into()));
+        }
+        let conn = self.conn()?;
+        let changed = conn.execute(
+            "UPDATE ephemeral_rooms SET title = ?2 WHERE id = ?1",
+            params![room_id, clean],
+        )?;
+        if changed == 0 {
+            return Err(DbError::Unavailable(format!("Sala temporária {room_id} não encontrada.")));
+        }
+        require_room(&conn, room_id)
+    }
+
     pub fn append_ephemeral_message(
         &self,
         room_id: &str,

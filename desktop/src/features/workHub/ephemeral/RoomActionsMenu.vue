@@ -1,14 +1,16 @@
 <script setup lang="ts">
 import { nextTick, onMounted, onUnmounted, ref } from 'vue'
 import { useI18n } from 'vue-i18n'
-import { Pin, Settings, SquareKanban, Trash2 } from 'lucide-vue-next'
+import { Pencil, Pin, Settings, SquareKanban, Trash2 } from 'lucide-vue-next'
 import { INK_FOCUS_CLASSES } from '../../../ui/handDrawn'
+import UiButton from '../../../ui/UiButton.vue'
+import UiModal from '../../../ui/UiModal.vue'
 import { useWorkHub } from '../useWorkHub'
 import type { EphemeralRoom } from './ephemeralApi'
 import { useEphemeral } from './useEphemeral'
 
 const MENU_WIDTH = 232
-const MENU_HEIGHT = 152
+const MENU_HEIGHT = 188
 const VIEWPORT_PADDING = 8
 const ITEM_CLASSES = `flex w-full cursor-pointer items-center gap-2 rounded-md px-2.5 py-1.5 text-left text-caption font-medium transition-colors duration-150 ${INK_FOCUS_CLASSES} motion-reduce:transition-none`
 const DEFAULT_ITEM_CLASSES = 'text-ink hover:bg-hover [&_svg]:text-muted hover:[&_svg]:text-ink'
@@ -20,6 +22,9 @@ const { t } = useI18n()
 const workHub = useWorkHub()
 const ephemeral = useEphemeral()
 const state = ref<{ room: EphemeralRoom; x: number; y: number } | null>(null)
+const renamingRoom = ref<EphemeralRoom | null>(null)
+const renameDraft = ref('')
+const renameInput = ref<HTMLInputElement>()
 const menu = ref<HTMLElement>()
 let opener: HTMLElement | null = null
 
@@ -51,9 +56,25 @@ function run(action: (room: EphemeralRoom) => void): void {
 }
 
 const makePermanent = (room: EphemeralRoom) => void ephemeral.setTemporary(room.id, false, null)
+const openRename = (room: EphemeralRoom) => {
+  renamingRoom.value = room
+  renameDraft.value = room.title
+  void nextTick(() => {
+    renameInput.value?.focus()
+    renameInput.value?.select()
+  })
+}
 const openSettings = (room: EphemeralRoom) => (workHub.settingsRoomId = room.id)
 const turnIntoCard = (room: EphemeralRoom) => (workHub.conversion = { room, mode: 'task' })
 const discard = (room: EphemeralRoom) => void workHub.discardRoom(room)
+
+async function submitRename(): Promise<void> {
+  const room = renamingRoom.value
+  const next = renameDraft.value.trim()
+  if (!room || !next) return
+  await ephemeral.rename(room.id, next)
+  renamingRoom.value = null
+}
 
 function onPointerDown(event: PointerEvent): void {
   if (!(event.target instanceof Node && menu.value?.contains(event.target))) close()
@@ -84,6 +105,10 @@ defineExpose({ open })
       :style="{ left: `${state.x}px`, top: `${state.y}px`, width: `${MENU_WIDTH}px` }"
       class="fixed z-50 flex flex-col gap-0.5 rounded-md border border-line bg-surface p-1 shadow-paper"
     >
+      <button type="button" role="menuitem" data-testid="room-menu-rename" :class="[ITEM_CLASSES, DEFAULT_ITEM_CLASSES]" @click="run(openRename)">
+        <Pencil class="size-3.5 shrink-0" />
+        <span>{{ t('common.rename') }}</span>
+      </button>
       <button
         v-if="state.room.isTemporary"
         type="button"
@@ -110,4 +135,20 @@ defineExpose({ open })
       </button>
     </div>
   </Teleport>
+
+  <UiModal :open="renamingRoom !== null" :title="t('common.rename')" @close="renamingRoom = null">
+    <form class="flex flex-col gap-3" @submit.prevent="void submitRename()">
+      <input
+        ref="renameInput"
+        v-model="renameDraft"
+        type="text"
+        maxlength="80"
+        class="h-9 w-full rounded-md border border-line bg-surface-2 px-3 text-body text-ink outline-none focus:border-accent"
+      />
+      <div class="flex justify-end gap-2">
+        <UiButton variant="quiet" size="sm" @press="renamingRoom = null">{{ t('common.cancel') }}</UiButton>
+        <UiButton variant="primary" size="sm" :disabled="!renameDraft.trim()" @press="void submitRename()">{{ t('common.save') }}</UiButton>
+      </div>
+    </form>
+  </UiModal>
 </template>

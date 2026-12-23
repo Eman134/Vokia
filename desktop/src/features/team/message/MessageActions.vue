@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import { onUnmounted, ref, toRef } from 'vue'
 import { useI18n } from 'vue-i18n'
+import { Check, Copy } from 'lucide-vue-next'
 import type { VokiaMessage } from '../events'
 import { useRequests } from '../useRequests'
 import { HOVER_ACTION_CLASSES } from './messageStyle'
@@ -20,7 +21,9 @@ const { t } = useI18n()
 const requests = useRequests()
 const meta = useMessageMeta(toRef(props, 'message'))
 const copied = ref(false)
+const copiedText = ref(false)
 let copiedTimer: ReturnType<typeof setTimeout> | undefined
+let copiedTextTimer: ReturnType<typeof setTimeout> | undefined
 
 async function copyRef(): Promise<void> {
   await navigator.clipboard.writeText(meta.refId.value)
@@ -31,11 +34,24 @@ async function copyRef(): Promise<void> {
   }, COPIED_FEEDBACK_MS)
 }
 
+async function copyMessageText(): Promise<void> {
+  if (!props.message.text) return
+  await navigator.clipboard.writeText(props.message.text)
+  copiedText.value = true
+  clearTimeout(copiedTextTimer)
+  copiedTextTimer = setTimeout(() => {
+    copiedText.value = false
+  }, COPIED_FEEDBACK_MS)
+}
+
 function quote(): void {
   requests.requestQuote({ author: meta.author.value, text: props.message.text, itemId: props.message.itemId })
 }
 
-onUnmounted(() => clearTimeout(copiedTimer))
+onUnmounted(() => {
+  clearTimeout(copiedTimer)
+  clearTimeout(copiedTextTimer)
+})
 </script>
 
 <template>
@@ -49,6 +65,17 @@ onUnmounted(() => clearTimeout(copiedTimer))
     @click.stop="void copyRef()"
   >
     <span>{{ copied ? '✓' : meta.refId.value }}</span>
+  </button>
+  <button
+    type="button"
+    :class="HOVER_ACTION_CLASSES"
+    :title="copiedText ? t('common.copied') : t('common.copy')"
+    :aria-label="t('common.copy')"
+    data-testid="message-copy-text-btn"
+    @click.stop="void copyMessageText()"
+  >
+    <Check v-if="copiedText" class="size-3.5 text-ok" aria-hidden="true" />
+    <Copy v-else class="size-3.5" aria-hidden="true" />
   </button>
   <button
     type="button"

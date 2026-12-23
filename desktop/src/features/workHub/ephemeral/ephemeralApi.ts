@@ -33,10 +33,18 @@ export interface EphemeralMessage {
   createdAt: number
 }
 
+export const EPHEMERAL_USER_MESSAGE_EVENT = 'ephemeral:user-message'
+
+export interface EphemeralUserMessageEvent {
+  roomId: string
+  userMessage: EphemeralMessage
+}
+
 export interface EphemeralTurnResult {
   userMessage: EphemeralMessage
   assistantMessage: EphemeralMessage | null
   error: string | null
+  roomTitle?: string | null
 }
 
 export interface NewEphemeralRoom {
@@ -127,6 +135,13 @@ export function updateEphemeralRoomProject(
   projectId: number | null,
 ): Promise<EphemeralRoom> {
   return invoke('update_ephemeral_room_project', { roomId, projectId })
+}
+
+export function renameEphemeralRoom(
+  roomId: string,
+  title: string,
+): Promise<EphemeralRoom> {
+  return invoke('rename_ephemeral_room', { roomId, title })
 }
 
 export function listEphemeralMessages(

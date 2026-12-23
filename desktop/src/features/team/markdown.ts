@@ -20,8 +20,8 @@ interface FenceRules {
   close: RegExp
 }
 
-// No chat a cerca é estrita, para que "```npm run build```" numa linha continue sendo código inline.
-const CHAT_FENCES: FenceRules = { open: /^(```|~~~)\s*([\w+#.-]*)\s*$/, close: /^(```|~~~)\s*$/ }
+// No chat a cerca é estrita no fim da linha, para que "```npm run build```" numa linha continue sendo código inline, mas aceita recuo (ex.: dentro de listas).
+const CHAT_FENCES: FenceRules = { open: /^\s*(```|~~~)\s*([\w+#.-]*)\s*$/, close: /^\s*(```|~~~)\s*$/ }
 // Com taskList vale a regra de toggle_check e de artifactChecks.ts: toda linha que começa com ``` (após espaços) abre ou fecha cerca.
 const TASK_FENCES: FenceRules = { open: /^\s*(```|~~~)\s*([\w+#.-]*).*$/, close: /^\s*(```|~~~)/ }
 const HEADING = /^(#{1,6})\s+(.+?)\s*#*\s*$/
@@ -403,17 +403,25 @@ function renderBlocks(
     const fence = fences.open.exec(line)
     if (fence) {
       const marker = fence[1]
+      const indentLen = line.length - line.trimStart().length
       const code: string[] = []
       i++
       while (i < lines.length) {
         const closeMatch = fences.close.exec(lines[i])
         if (closeMatch && closeMatch[1] === marker) break
-        code.push(lines[i])
+        const rawLine = lines[i]
+        const stripped =
+          indentLen > 0 && rawLine.startsWith(' '.repeat(indentLen)) ? rawLine.slice(indentLen) : rawLine
+        code.push(stripped)
         i++
       }
       i++ // pula a cerca de fechamento (ou o fim do texto)
-      const lang = fence[2] ? ` class="language-${escapeHtml(fence[2])}"` : ''
-      html.push(`<pre><code${lang}>${escapeHtml(code.join('\n'))}</code></pre>`)
+      const langName = fence[2] ? escapeHtml(fence[2]) : ''
+      const lang = langName ? ` class="language-${langName}"` : ''
+      const copyLabel = escapeHtml(t('common.copy'))
+      html.push(
+        `<div data-code-block class="my-1 overflow-hidden rounded-md border border-line bg-surface"><div class="flex items-center justify-between gap-2 border-b border-line/70 bg-surface-2/60 px-3 py-1 text-micro text-muted"><span class="font-mono">${langName}</span><button type="button" data-copy-code class="inline-flex cursor-pointer items-center gap-1 rounded-sm px-1.5 py-0.5 text-micro font-medium text-muted transition-colors hover:bg-hover hover:text-ink">${copyLabel}</button></div><pre><code${lang}>${escapeHtml(code.join('\n'))}</code></pre></div>`,
+      )
       continue
     }
 

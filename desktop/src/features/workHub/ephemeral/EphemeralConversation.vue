@@ -10,8 +10,10 @@ import {
   Hash,
   Loader2,
   MessageSquare,
+  Pencil,
   X,
 } from 'lucide-vue-next'
+import ContextGraphModal from '../../memory/ContextGraphModal.vue'
 import { pickAttachmentFiles } from '../../attachments/attachmentsApi'
 import { DEFAULT_EXECUTION_MODE, type ExecutionMode } from '../../permissions/executionModes'
 import ProjectContextPicker from '../../projects/ProjectContextPicker.vue'
@@ -24,8 +26,6 @@ import HighlightSegments from '../../team/composer/HighlightSegments.vue'
 import { findAgentMentions } from '../../team/agentMentions'
 import { composerHighlightSegments, findTaskMentions } from '../../team/composerMentions'
 import ActionBar from '../../team/ActionBar.vue'
-import AgentPortrait from '../../team/AgentPortrait.vue'
-import MarkdownText from '../../team/MarkdownText.vue'
 import { useRoster } from '../../team/useRoster'
 import EmptyFeedGuide from '../../team/conversation/EmptyFeedGuide.vue'
 import { useBacklog } from '../../backlog/useBacklog'
@@ -35,7 +35,9 @@ import MentionMenu from '../../team/MentionMenu.vue'
 import TaskMentionMenu from '../../team/TaskMentionMenu.vue'
 import { useComposerVoice } from '../../team/composer/useComposerVoice'
 import MicrophoneButton from '../../transcription/MicrophoneButton.vue'
-import type { EphemeralRoom } from './ephemeralApi'
+import type { EphemeralMessage, EphemeralRoom } from './ephemeralApi'
+import EphemeralMessageList from './EphemeralMessageList.vue'
+import type { PendingTurnTarget } from './ephemeralTurnState'
 import { CLEANUP_OPTIONS, DEFAULT_CLEANUP_HOURS, isCleanupSelected } from './roomCleanup'
 import GitRefPicker, { type SelectedGitRef } from './GitRefPicker.vue'
 import RoomExecutionModePicker from './RoomExecutionModePicker.vue'
@@ -53,6 +55,7 @@ const PROVIDERS = [
   { id: 'codex', label: 'Codex' },
   { id: 'gemini', label: 'Gemini' },
   { id: 'opencode', label: 'OpenCode' },
+  { id: 'antigravity', label: 'Antigravity' },
 ] as const
 
 const { t } = useI18n()
@@ -63,8 +66,11 @@ const ephemeral = useEphemeral()
 const workHub = useWorkHub()
 const draft = ref('')
 const emptyDraftInput = ref<HTMLTextAreaElement>()
-const sending = ref(false)
-const turnError = ref<string | null>(null)
+const scrollContainer = ref<HTMLElement>()
+const graphMsg = ref<EphemeralMessage | null>(null)
+const editingTitle = ref(false)
+const titleDraft = ref('')
+const titleInput = ref<HTMLInputElement>()
 const ttlMenuOpen = ref(false)
 const selectedRef = ref<SelectedGitRef | null>(null)
 const executionMode = ref<ExecutionMode>(DEFAULT_EXECUTION_MODE)
@@ -74,6 +80,9 @@ const activeMirror = ref<HTMLElement>()
 const activeDraftInput = ref<HTMLTextAreaElement | null>(null)
 const caret = ref(0)
 const confirmed = ref<Set<string>>(new Set())
+const pendingTurn = computed(() => ephemeral.pendingOf(props.room.id))
+const sending = computed(() => pendingTurn.value !== undefined)
+const turnError = computed(() => ephemeral.errorOf(props.room.id))
 const locked = computed(() => sending.value)
 
 const FIELD_WRAP_CLASSES = 'relative w-full min-w-0 overflow-hidden'
@@ -144,22 +153,42 @@ function removeAttachment(path: string): void {
   attachedPaths.value = attachedPaths.value.filter((p) => p !== path)
 }
 
-function formatMsgTime(ts: number): string {
-  if (!ts) return ''
-  try {
-    const ms = ts < 1e12 ? ts * 1000 : ts
-    return new Date(ms).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })
-  } catch {
-    return ''
+function quoteMessage(msg: EphemeralMessage): void {
+  const author = msg.fromAgent === 'user' ? t('workHub.you') : (roster.nameOf(msg.fromAgent) || msg.fromAgent)
+  const quoted = msg.text
+    .trim()
+    .split('\n')
+    .slice(0, 8)
+    .map((line) => `> ${line}`)
+    .join('\n')
+  const block = `> **${author}:**\n${quoted}\n\n`
+  draft.value = draft.value ? `${draft.value}\n\n${block}` : block
+  void placeCaret(draft.value.length)
+}
+
+function startRenameTitle(): void {
+  titleDraft.value = props.room.title
+  editingTitle.value = true
+  void nextTick(() => {
+    titleInput.value?.focus()
+    titleInput.value?.select()
+  })
+}
+
+async function commitRenameTitle(): Promise<void> {
+  if (!editingTitle.value) return
+  editingTitle.value = false
+  const next = titleDraft.value.trim()
+  if (next && next !== props.room.title) {
+    await ephemeral.rename(props.room.id, next)
   }
 }
 
-function agentRoleOf(agentId: string): string {
-  const found = roster.agents.find((a) => a.id === agentId || a.name.toLowerCase() === agentId.toLowerCase())
-  return found?.role ?? ''
+function cancelRenameTitle(): void {
+  editingTitle.value = false
 }
 
-const messages = computed(() => ephemeral.messagesByRoom[props.room.id] ?? [])
+const messages = computed(() => ephemeral.displayMessagesOf(props.room.id))
 const currentProjectName = computed(() => {
   if (props.room.projectId === null) return null
   return projects.projects.find((p) => p.id === props.room.projectId)?.name ?? null
@@ -173,14 +202,39 @@ const activeTtlShort = computed(() => {
   return CLEANUP_OPTIONS.find((o) => o.hours === hours)?.short || `${hours}h`
 })
 
+function resolvePendingTarget(): PendingTurnTarget {
+  const member = props.room.members[0]
+  const targetAgentId = member?.agentId || props.room.providerId || 'claude'
+  const targetAgentName =
+    member?.agentName || roster.nameOf(targetAgentId) || providerLabel.value
+  return {
+    targetAgentId,
+    targetAgentName,
+    providerId: props.room.providerId,
+    model: props.room.model,
+  }
+}
+
+function scrollToBottom(behavior: ScrollBehavior = 'smooth'): void {
+  void nextTick(() => {
+    const el = scrollContainer.value
+    if (!el) return
+    el.scrollTo({ top: el.scrollHeight, behavior })
+  })
+}
+
 watch(
   () => props.room.id,
   (id) => {
-    turnError.value = null
     ttlMenuOpen.value = false
-    void ephemeral.loadMessages(id)
+    void ephemeral.loadMessages(id).then(() => scrollToBottom('auto'))
   },
   { immediate: true },
+)
+
+watch(
+  [() => messages.value.length, () => pendingTurn.value?.phase, () => turnError.value],
+  () => scrollToBottom('smooth'),
 )
 
 async function onTargetSelect(selection: ThreadModelSelection): Promise<void> {
@@ -193,9 +247,9 @@ async function onTargetSelect(selection: ThreadModelSelection): Promise<void> {
       selection.providerId,
       selection.model,
     )
-    turnError.value = null
+    ephemeral.setError(props.room.id, null)
   } catch (e) {
-    turnError.value = String(e)
+    ephemeral.setError(props.room.id, String(e))
   }
 }
 
@@ -214,7 +268,6 @@ async function selectCleanup(hours: number | null): Promise<void> {
 
 async function clearConversation(): Promise<void> {
   await ephemeral.clearRoom(props.room.id)
-  turnError.value = null
 }
 
 function applySuggestion(prompt: string): void {
@@ -238,21 +291,30 @@ async function send(): Promise<void> {
     files.length > 0
       ? `${rawText}${rawText ? '\n\n' : ''}Arquivos anexados:\n${files.map((p) => `- ${p}`).join('\n')}`
       : rawText
-  sending.value = true
-  turnError.value = null
+  const initialRoomId = props.room.id
+  const target = resolvePendingTarget()
+  // Exibe a mensagem do usuário e o estado de resposta do agente de imediato.
+  ephemeral.startPendingTurn(initialRoomId, text, target)
   draft.value = ''
   attachedPaths.value = []
+  scrollToBottom('smooth')
   try {
     const roomId = await workHub.persistRoom(props.room)
-    const res = await ephemeral.sendTurn(roomId, text, {
-      cwdOverride: selectedRef.value?.path ?? null,
-      executionMode: executionMode.value,
-    })
-    if (res.error) turnError.value = res.error
+    if (roomId !== initialRoomId) {
+      ephemeral.transferPendingTurn(initialRoomId, roomId)
+    }
+    await ephemeral.sendTurn(
+      roomId,
+      text,
+      {
+        cwdOverride: selectedRef.value?.path ?? null,
+        executionMode: executionMode.value,
+      },
+      target,
+    )
   } catch (e) {
-    turnError.value = String(e)
-  } finally {
-    sending.value = false
+    ephemeral.clearPendingTurn(initialRoomId)
+    ephemeral.setError(props.room.id, String(e))
   }
 }
 
@@ -274,11 +336,39 @@ function onKeydown(event: KeyboardEvent): void {
       v-if="messages.length > 0"
       class="flex items-center justify-between gap-2 border-b border-line px-4 py-2"
     >
-      <div class="flex min-w-0 items-center gap-2">
+      <div class="group/title flex min-w-0 items-center gap-2">
         <Hash v-if="room.kind === 'channel'" class="size-3.5 shrink-0 text-muted" />
         <Clock v-else-if="room.isTemporary" class="size-3.5 shrink-0 text-muted" />
         <MessageSquare v-else class="size-3.5 shrink-0 text-accent" />
-        <h2 class="truncate text-caption font-semibold text-ink">{{ room.title }}</h2>
+        <input
+          v-if="editingTitle"
+          ref="titleInput"
+          v-model="titleDraft"
+          type="text"
+          maxlength="80"
+          class="h-6 min-w-0 flex-1 rounded-sm border border-accent bg-surface px-1.5 text-caption font-semibold text-ink outline-none"
+          @keydown.enter.prevent="void commitRenameTitle()"
+          @keydown.esc.prevent="cancelRenameTitle()"
+          @blur="void commitRenameTitle()"
+        />
+        <template v-else>
+          <h2
+            class="cursor-pointer truncate text-caption font-semibold text-ink hover:underline"
+            :title="t('common.rename')"
+            @click="startRenameTitle"
+          >
+            {{ room.title }}
+          </h2>
+          <button
+            type="button"
+            class="inline-flex size-5 shrink-0 cursor-pointer items-center justify-center rounded-sm text-muted opacity-0 transition-opacity hover:bg-hover hover:text-ink group-hover/title:opacity-100 focus-visible:opacity-100"
+            :title="t('common.rename')"
+            :aria-label="t('common.rename')"
+            @click="startRenameTitle"
+          >
+            <Pencil class="size-3" />
+          </button>
+        </template>
       </div>
       <div class="flex items-center gap-1.5">
         <button
@@ -294,7 +384,7 @@ function onKeydown(event: KeyboardEvent): void {
       </div>
     </div>
 
-    <div class="flex min-h-0 flex-1 flex-col overflow-y-auto px-4 py-4">
+    <div ref="scrollContainer" class="flex min-h-0 flex-1 flex-col overflow-y-auto px-4 py-4">
       <div
         v-if="messages.length === 0"
         class="m-auto flex w-full max-w-[76ch] flex-col items-center gap-6"
@@ -505,51 +595,17 @@ function onKeydown(event: KeyboardEvent): void {
         </div>
       </div>
 
-      <div v-else class="flex w-full flex-col gap-4">
-        <template v-for="msg in messages" :key="msg.id">
-          <!-- Mensagem do usuário (mesmo padrão da conversa real) -->
-          <div
-            v-if="msg.fromAgent === 'user'"
-            class="ml-auto flex max-w-[min(42rem,85%)] flex-col items-end gap-1"
-          >
-            <div class="flex items-center gap-1.5 text-tiny text-muted">
-              <span class="font-semibold text-ink">Você</span>
-              <span v-if="msg.createdAt">{{ formatMsgTime(msg.createdAt) }}</span>
-            </div>
-            <div class="rounded-md bg-surface-2 px-3.5 py-2 text-body text-ink">
-              <MarkdownText :text="msg.text" agent-mentions />
-            </div>
-          </div>
-
-          <!-- Mensagem do agente (mesmo padrão do AgentMessage.vue) -->
-          <div v-else class="group flex min-w-0 items-start gap-2">
-            <span class="mt-0.5 flex shrink-0" aria-hidden="true">
-              <AgentPortrait :who="msg.fromAgent" :size="28" />
-            </span>
-            <div class="flex min-w-0 flex-1 flex-col gap-0.5">
-              <div class="flex flex-wrap items-center gap-x-1.5 gap-y-0.5">
-                <span class="text-control font-semibold text-ink">{{ roster.nameOf(msg.fromAgent) || msg.fromAgent }}</span>
-                <span v-if="agentRoleOf(msg.fromAgent)" class="text-small text-muted">{{ agentRoleOf(msg.fromAgent) }}</span>
-                <span v-if="msg.createdAt" class="text-tiny text-faint">{{ formatMsgTime(msg.createdAt) }}</span>
-              </div>
-              <MarkdownText :text="msg.text" agent-mentions />
-            </div>
-          </div>
-        </template>
-
-        <div v-if="sending" class="mr-auto flex items-center gap-2 text-caption text-muted">
-          <Loader2 class="size-3.5 animate-spin text-accent" />
-          <span>{{ providerLabel }}{{ room.model ? ` (${room.model})` : '' }}...</span>
-        </div>
-
-        <p
-          v-if="turnError"
-          role="alert"
-          class="rounded-md border border-danger/40 bg-danger/10 px-3 py-2 text-caption text-danger whitespace-pre-wrap"
-        >
-          {{ turnError }}
-        </p>
-      </div>
+      <EphemeralMessageList
+        v-else
+        :messages="messages"
+        :pending-turn="pendingTurn"
+        :provider-label="providerLabel"
+        :model="room.model"
+        :project-id="room.projectId"
+        :turn-error="turnError"
+        @quote="quoteMessage"
+        @graph="graphMsg = $event"
+      />
     </div>
 
     <footer v-if="messages.length > 0" class="flex shrink-0 flex-col items-center gap-1.5 bg-paper px-4 pb-3 pt-1.5">
@@ -737,5 +793,17 @@ function onKeydown(event: KeyboardEvent): void {
         </ComposerCard>
       </div>
     </footer>
+
+    <ContextGraphModal
+      v-if="graphMsg && room.projectId !== null"
+      open
+      :project-id="room.projectId"
+      :title="t('team.message.graphTitle')"
+      :query="graphMsg.text.slice(0, 160)"
+      :context-text="graphMsg.text"
+      :agent="graphMsg.fromAgent !== 'user' ? graphMsg.fromAgent : undefined"
+      :meta-summary="`${roster.nameOf(graphMsg.fromAgent) || graphMsg.fromAgent} · ${room.title}`"
+      @close="graphMsg = null"
+    />
   </section>
 </template>
