@@ -1,5 +1,13 @@
 import { applyImportBundle } from '../portability/portabilityApi'
 
+type LayerKind = 'planejar' | 'implementar' | 'revisar'
+
+// Valores aceitos pelo banco: o fluxo com qualquer outro é recusado na importação.
+const FLOW_START = '__inicio'
+const FLOW_END = '__fim'
+const START_EVENT = 'plano_aprovado'
+const DONE_EVENT = 'tarefa_concluida'
+
 export type ProjectPlaybook = 'general' | 'dev' | 'design' | 'research' | 'ops' | 'content'
 
 export interface PresetRoleDef {
@@ -31,7 +39,7 @@ export interface ProjectTeamPreset {
   flowInstructions: string
   roles: PresetRoleDef[]
   agents: PresetAgentDef[]
-  layers: { slug: string; name: string; kind: 'planejar' | 'executar' | 'revisar'; position: number; description: string }[]
+  layers: { slug: string; name: string; kind: LayerKind; position: number; description: string }[]
 }
 
 export const PROJECT_TEAM_PRESETS: readonly ProjectTeamPreset[] = [
@@ -51,7 +59,7 @@ export const PROJECT_TEAM_PRESETS: readonly ProjectTeamPreset[] = [
     ],
     layers: [
       { slug: 'plan', name: 'Planejamento', kind: 'planejar', position: 0, description: 'Definição técnica e arquitetura.' },
-      { slug: 'build', name: 'Execução', kind: 'executar', position: 1, description: 'Implementação de código.' },
+      { slug: 'build', name: 'Execução', kind: 'implementar', position: 1, description: 'Implementação de código.' },
       { slug: 'review', name: 'Revisão & QA', kind: 'revisar', position: 2, description: 'Verificação final.' },
     ],
     agents: [
@@ -77,7 +85,7 @@ export const PROJECT_TEAM_PRESETS: readonly ProjectTeamPreset[] = [
     ],
     layers: [
       { slug: 'discovery', name: 'Descoberta', kind: 'planejar', position: 0, description: 'Pesquisa e arquitetura da informação.' },
-      { slug: 'craft', name: 'Prototipação', kind: 'executar', position: 1, description: 'Criação visual e copy.' },
+      { slug: 'craft', name: 'Prototipação', kind: 'implementar', position: 1, description: 'Criação visual e copy.' },
       { slug: 'polish', name: 'Revisão Visual', kind: 'revisar', position: 2, description: 'Checklist de qualidade visual.' },
     ],
     agents: [
@@ -102,7 +110,7 @@ export const PROJECT_TEAM_PRESETS: readonly ProjectTeamPreset[] = [
     ],
     layers: [
       { slug: 'scope', name: 'Escopo', kind: 'planejar', position: 0, description: 'Perguntas e plano de pesquisa.' },
-      { slug: 'analyze', name: 'Síntese', kind: 'executar', position: 1, description: 'Levantamento e análise.' },
+      { slug: 'analyze', name: 'Síntese', kind: 'implementar', position: 1, description: 'Levantamento e análise.' },
       { slug: 'verify', name: 'Revisão', kind: 'revisar', position: 2, description: 'Validação das evidências.' },
     ],
     agents: [
@@ -126,7 +134,7 @@ export const PROJECT_TEAM_PRESETS: readonly ProjectTeamPreset[] = [
     ],
     layers: [
       { slug: 'plan', name: 'Plano', kind: 'planejar', position: 0, description: 'Impacto e rollback.' },
-      { slug: 'execute', name: 'Execução', kind: 'executar', position: 1, description: 'Automação e infra.' },
+      { slug: 'execute', name: 'Execução', kind: 'implementar', position: 1, description: 'Automação e infra.' },
       { slug: 'audit', name: 'Auditoria', kind: 'revisar', position: 2, description: 'Verificação de segurança.' },
     ],
     agents: [
@@ -150,7 +158,7 @@ export const PROJECT_TEAM_PRESETS: readonly ProjectTeamPreset[] = [
     ],
     layers: [
       { slug: 'brief', name: 'Briefing', kind: 'planejar', position: 0, description: 'Pauta e posicionamento.' },
-      { slug: 'draft', name: 'Redação', kind: 'executar', position: 1, description: 'Produção do texto.' },
+      { slug: 'draft', name: 'Redação', kind: 'implementar', position: 1, description: 'Produção do texto.' },
       { slug: 'edit', name: 'Edição', kind: 'revisar', position: 2, description: 'Revisão final.' },
     ],
     agents: [
@@ -174,7 +182,7 @@ export const PROJECT_TEAM_PRESETS: readonly ProjectTeamPreset[] = [
     ],
     layers: [
       { slug: 'plan', name: 'Planejamento', kind: 'planejar', position: 0, description: 'Organização inicial.' },
-      { slug: 'exec', name: 'Execução', kind: 'executar', position: 1, description: 'Trabalho principal.' },
+      { slug: 'exec', name: 'Execução', kind: 'implementar', position: 1, description: 'Trabalho principal.' },
       { slug: 'review', name: 'Revisão', kind: 'revisar', position: 2, description: 'Checagem final.' },
     ],
     agents: [
@@ -198,60 +206,39 @@ export function buildTeamPresetBundleJson(playbook: ProjectPlaybook): string {
   let position = 0
 
   const byLayer = (slug: string) => preset.agents.filter((a) => a.layerSlug === slug)
-  const startAgents = firstLayer ? byLayer(firstLayer) : []
-  for (const agent of startAgents) {
+  const connect = (fromNode: string, toNode: string, whenEvent: string, kind: LayerKind) => {
     edges.push({
-      fromNode: 'start',
-      toNode: agent.slug,
+      fromNode,
+      toNode,
       link: 'fluxo',
       syncMode: 'sincrona',
-      whenEvent: 'inicio',
+      whenEvent,
       isDefault: true,
-      action: 'encaminhar',
-      kind: 'sucesso',
+      action: toNode === FLOW_END ? 'escalar' : 'delegar',
+      kind,
       curve: 0,
       instructions: '',
       position: position++,
     })
   }
+
+  // Um time tem uma única entrada: a do líder.
+  const leader = preset.agents.find((a) => a.layerSlug === firstLayer)
+  if (leader) connect(FLOW_START, leader.slug, START_EVENT, 'planejar')
 
   for (let i = 0; i < preset.layers.length - 1; i++) {
     const currentAgents = byLayer(preset.layers[i].slug)
     const nextAgents = byLayer(preset.layers[i + 1].slug)
     for (const from of currentAgents) {
       for (const to of nextAgents) {
-        edges.push({
-          fromNode: from.slug,
-          toNode: to.slug,
-          link: 'fluxo',
-          syncMode: 'sincrona',
-          whenEvent: 'concluido',
-          isDefault: true,
-          action: 'encaminhar',
-          kind: 'sucesso',
-          curve: 0,
-          instructions: '',
-          position: position++,
-        })
+        connect(from.slug, to.slug, DONE_EVENT, preset.layers[i + 1].kind)
       }
     }
   }
 
   const endAgents = lastLayer ? byLayer(lastLayer) : []
   for (const agent of endAgents) {
-    edges.push({
-      fromNode: agent.slug,
-      toNode: 'end',
-      link: 'fluxo',
-      syncMode: 'sincrona',
-      whenEvent: 'concluido',
-      isDefault: true,
-      action: 'finalizar',
-      kind: 'sucesso',
-      curve: 0,
-      instructions: '',
-      position: position++,
-    })
+    connect(agent.slug, FLOW_END, DONE_EVENT, preset.layers[preset.layers.length - 1].kind)
   }
 
   const bundle = {

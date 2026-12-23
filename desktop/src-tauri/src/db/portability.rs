@@ -1,7 +1,7 @@
 use rusqlite::params;
 use serde::{Deserialize, Serialize};
 
-use crate::agents::{Agent, AgentProfile};
+use crate::agents::{canonical_agent_id, Agent, AgentProfile};
 use crate::orchestrator::fallback::LlmTarget;
 use crate::providers::ModelTier;
 use crate::roles::Role;
@@ -11,6 +11,8 @@ use super::error::DbError;
 use super::orchestration::{ensure_project, read_snapshot_for_project, FlowEdge, FlowGateway, Layer, Placement, Team};
 use super::project_agents::{insert_or_update_agent_row, unique_agent_id};
 use super::project_roles::{role_slug, unique_role_id};
+
+const FALLBACK_AGENT_ID: &str = "agente";
 
 pub const SCHEMA_ROLE_V1: &str = "vokia/role@1";
 pub const SCHEMA_AGENT_V1: &str = "vokia/agent@1";
@@ -341,6 +343,13 @@ fn edge_to_portable(e: &FlowEdge) -> PortableEdge {
     }
 }
 
+// Id de agente aceita só letras minúsculas e dígitos, sem os hifens de um slug.
+fn portable_agent_id(slug: &str, name: &str) -> String {
+    let source = if slug.is_empty() { name } else { slug };
+    let id: String = canonical_agent_id(source).chars().filter(|c| c.is_ascii_lowercase() || c.is_ascii_digit()).collect();
+    if id.is_empty() { FALLBACK_AGENT_ID.to_string() } else { id }
+}
+
 fn unique_flow_id(
     conn: &rusqlite::Connection,
     project_id: i64,
@@ -513,6 +522,9 @@ impl Db {
     }
 
     pub fn export_flow_bundle(&self, project_id: i64, flow_id: &str) -> Result<String, DbError> {
+        // Lidos antes da trava: a conexão não é reentrante.
+        let project_agents = self.list_project_agents(project_id)?;
+        let project_roles = self.list_project_roles(project_id)?;
         let conn = self.conn()?;
         ensure_project(&conn, project_id)?;
         let snap = read_snapshot_for_project(&conn, project_id)?;
@@ -547,8 +559,6 @@ impl Db {
             .map(edge_to_portable)
             .collect();
 
-        let project_agents = self.list_project_agents(project_id).unwrap_or_default();
-        let project_roles = self.list_project_roles(project_id).unwrap_or_default();
         let agent_ids: std::collections::HashSet<&str> =
             placements.iter().map(|p| p.agent_id.as_str()).collect();
         let mut exported_agents = Vec::new();
@@ -635,7 +645,7 @@ impl Db {
                 }
             }
             ParsedBundle::Agent(a) => {
-                let slug = if a.slug.is_empty() { role_slug(&a.name) } else { a.slug };
+                let slug = portable_agent_id(&a.slug, &a.name);
                 agents.push(a.name.clone());
                 if existing_agents.contains(&slug) {
                     conflicts.push(format!("Agent: {}", a.name));
@@ -729,7 +739,7 @@ impl Db {
                             role_id_override: Option<String>,
                             imported_agents: &mut Vec<String>|
          -> Result<String, DbError> {
-            let base = if a.slug.is_empty() { role_slug(&a.name) } else { a.slug.clone() };
+            let base = portable_agent_id(&a.slug, &a.name);
             let exists: bool = tx.query_row(
                 "SELECT EXISTS(SELECT 1 FROM project_agents WHERE project_id = ?1 AND id = ?2)",
                 params![target_project_id, base],
@@ -744,7 +754,8 @@ impl Db {
                     _ => unique_agent_id(tx, target_project_id, &base)?,
                 }
             };
-            let agent = Agent::from_stored(&target_id).unwrap_or_else(Agent::argo);
+            let agent = Agent::from_stored(&target_id)
+                .ok_or_else(|| DbError::InvalidAgent(target_id.clone()))?;
             let profile = AgentProfile {
                 id: agent,
                 name: a.name.clone(),
@@ -910,9 +921,10 @@ impl Db {
                     let from_node = remap_node(&e.from_node);
                     let to_node = remap_node(&e.to_node);
                     tx.execute(
-                        "INSERT OR IGNORE INTO orch_flow_edges (project_id, team_id, from_node, to_node, \
+                        "INSERT INTO orch_flow_edges (project_id, team_id, from_node, to_node, \
                             link, sync_mode, when_event, is_default, action, kind, turn_limit, curve, instructions, position) \
-                         VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9, ?10, ?11, ?12, ?13, ?14)",
+                         VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9, ?10, ?11, ?12, ?13, ?14) \
+                         ON CONFLICT DO NOTHING",
                         params![
                             target_project_id,
                             target_flow_id,
@@ -996,7 +1008,8 @@ impl Db {
                 let src_snap = self.orchestration_for_project(source_project_id)?;
                 for t in src_snap.teams {
                     let bundle = self.export_flow_bundle(source_project_id, &t.id)?;
-                    let res = self.apply_import_bundle(target_project_id, &bundle, "clone")?;
+                    // Agentes e papéis já vieram acima: "clone" criaria um segundo elenco.
+                    let res = self.apply_import_bundle(target_project_id, &bundle, "reuse")?;
                     imported_flows.extend(res.imported_flows);
                 }
             }
@@ -1008,18 +1021,15 @@ impl Db {
         }
 
         // Copy default orch_settings if target project doesn't have any yet.
-        let conn = self.conn()?;
-        let has_settings: bool = conn
-            .query_row(
-                "SELECT EXISTS(SELECT 1 FROM orch_settings WHERE project_id = ?1)",
-                [target_project_id],
-                |r| r.get(0),
-            )
-            .unwrap_or(false);
+        // A trava precisa cair ao fim desta instrução: as chamadas seguintes abrem a própria.
+        let has_settings: bool = self.conn()?.query_row(
+            "SELECT EXISTS(SELECT 1 FROM orch_settings WHERE project_id = ?1)",
+            [target_project_id],
+            |r| r.get(0),
+        )?;
         if !has_settings {
             let src_snap = self.orchestration_for_project(source_project_id)?;
-            drop(conn);
-            let _ = self.save_settings_for_project(target_project_id, &src_snap.settings);
+            self.save_settings_for_project(target_project_id, &src_snap.settings)?;
         }
 
         Ok(ImportResult {

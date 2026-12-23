@@ -64,12 +64,12 @@ pub(in crate::db) fn unique_agent_id(
         return Ok(base.to_string());
     }
     for n in 2..=999 {
-        let candidate = format!("{base}-{n}");
+        let candidate = format!("{base}{n}");
         if !exists(&candidate)? {
             return Ok(candidate);
         }
     }
-    Ok(format!("{base}-copy"))
+    Ok(format!("{base}copy"))
 }
 
 pub(in crate::db) fn insert_or_update_agent_row(

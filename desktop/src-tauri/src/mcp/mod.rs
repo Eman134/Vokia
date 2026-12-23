@@ -194,3 +194,7 @@ mod search_workspace_tests;
 #[cfg(test)]
 #[path = "../../tests/mcp_unread_tests.rs"]
 mod unread_tests;
+
+#[cfg(test)]
+#[path = "../../tests/mcp_portability_tests.rs"]
+mod portability_tests;
