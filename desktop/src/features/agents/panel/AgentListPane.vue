@@ -5,6 +5,7 @@ import { useI18n } from 'vue-i18n'
 import { INK_FOCUS_CLASSES } from '../../../ui/handDrawn'
 import UiButton from '../../../ui/UiButton.vue'
 import UiCreateButton from '../../../ui/UiCreateButton.vue'
+import UiEmpty from '../../../ui/UiEmpty.vue'
 import UiIcon from '../../../ui/UiIcon.vue'
 import UiTooltip from '../../../ui/UiTooltip.vue'
 import { normalizeName, useRoster } from '../../team/useRoster'
@@ -46,9 +47,16 @@ const visible = computed(() => {
   )
 })
 
+const hasActiveFilters = computed(() => query.value.trim() !== '' || domainFilter.value !== 'all')
+
+function clearFilters(): void {
+  query.value = ''
+  domainFilter.value = 'all'
+}
+
 const groups = computed(() =>
   groupAgentsBySection(visible.value, sections.state, {
-    searching: query.value.trim() !== '' || domainFilter.value !== 'all',
+    searching: hasActiveFilters.value,
     keepEmptyUncategorized: props.drag.draggingId.value !== null,
   }),
 )
@@ -81,6 +89,7 @@ const groups = computed(() =>
             :class="SEARCH_CLASSES"
             :aria-label="t('agents.searchLabel')"
             :placeholder="t('agents.searchLabel')"
+            @keydown.esc.prevent="query = ''"
           />
           <button
             v-if="query"
@@ -135,7 +144,14 @@ const groups = computed(() =>
     </form>
 
     <div class="flex flex-col gap-3" data-testid="agents-sectioned-list">
-      <p v-if="groups.length === 0" class="py-4 text-center text-caption text-muted">{{ t('agents.noAgents') }}</p>
+      <UiEmpty v-if="groups.length === 0" class="py-6" :title="t('agents.noAgents')">
+        <template #action>
+          <UiButton v-if="hasActiveFilters" variant="quiet" size="sm" @press="clearFilters">
+            {{ t('agents.clearFilters') }}
+          </UiButton>
+          <UiCreateButton v-else @press="emit('newAgent')">{{ t('agents.newAgent') }}</UiCreateButton>
+        </template>
+      </UiEmpty>
       <AgentSectionGroup
         v-for="(group, index) in groups"
         :key="sectionDropKey(group.id)"

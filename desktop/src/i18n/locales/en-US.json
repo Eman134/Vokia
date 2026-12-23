@@ -55,8 +55,6 @@
       "title": "Now, in all projects",
       "needsYou": "Needs you",
       "running": "Running now",
-      "nothingWaiting": "Nothing is waiting for you.",
-      "nothingRunning": "No agents are working right now.",
       "runningElsewhere": "{count} running in other projects",
       "waiting": "{count} waiting",
       "card": "Card",
@@ -2394,8 +2392,32 @@
   "agents": {
     "pageTitle": "Agents",
     "pageSubtitle": "Who works on your team and the roles they take on.",
+    "tabFlows": "Flows",
     "tabAgents": "Agents",
     "tabRoles": "Roles",
+    "copyFromProject": "Copy from another project",
+    "importJson": "Import JSON",
+    "howItWorks": "How it works",
+    "guideFlows": "Flows connect agents in sequence or parallel to execute tasks.",
+    "guideAgents": "Agents do the work: each runs on a model and takes on a role.",
+    "guideRoles": "Roles hold reusable instructions you can assign to multiple agents.",
+    "clearFilters": "Clear filters",
+    "activeFlowsLabel": "Part of flows",
+    "noActiveFlows": "Not placed in any flow yet",
+    "viewRole": "View role",
+    "roleSearchLabel": "Search role by name or description",
+    "roleUsedBy": "Used by {count} agent | Used by {count} agents",
+    "roleUnused": "No agents use this role",
+    "roleDuplicate": "Duplicate",
+    "roleCopyInstructions": "Copy instructions",
+    "roleCopied": "Copied",
+    "roleGlobalLabel": "Global role (all projects)",
+    "roleGlobalHint": "When enabled, this role is available in every project.",
+    "roleNamePlaceholder": "E.g., Code Reviewer, Researcher, QA...",
+    "roleDescriptionPlaceholder": "Short summary of when and why to use this role",
+    "roleInstructionsPlaceholder": "Describe the behavior, quality criteria, and boundaries for this role...",
+    "roleDeleteInUseWarning": "In use by {count} agent — switch their role before deleting. | In use by {count} agents — switch their role before deleting.",
+    "roleCopySuffix": "copy",
     "searchLabel": "Search by name or role",
     "newAgent": "New agent",
     "newRole": "New role",
@@ -2463,7 +2485,7 @@
       "fallbackProviderLabel": "Fallback Provider",
       "effortLevelLabel": "Effort/Intelligence Level",
       "modelLabel": "Model",
-      "teamLabel": "Team",
+      "teamLabel": "Flow",
       "layerLabel": "Layer",
       "titleLabel": "Title",
       "descriptionLabel": "Description",
@@ -4743,7 +4765,25 @@
     "teamsTitle": "Flows",
     "loadingTeams": "Loading flows…",
     "saveFlow": "Save flow",
+    "flowSaved": "Flow saved",
     "unsaved": "unsaved",
+    "searchFlows": "Search flows by name...",
+    "openFlow": "Open editor",
+    "globalBadge": "Global",
+    "autoLayout": "Auto-layout",
+    "autoLayoutHint": "Automatically arranges nodes from start to end",
+    "paletteHint": "Click to add or drag onto the canvas",
+    "paletteInFlowHint": "Already in flow — click to select",
+    "gatewayParallelHint": "Splits work into simultaneous paths and waits for all to finish",
+    "gatewayExclusiveHint": "Picks a single path based on the outcome (e.g., approved or rejected)",
+    "helpTitle": "Shortcuts & gestures",
+    "helpClickAdd": "Click or drag an agent/gateway from the bar above to add it to the canvas",
+    "helpConnect": "Hover a node and drag a connection port to another node",
+    "helpDoubleClick": "Double-click a node to open its configuration immediately",
+    "helpPan": "Hold Space + drag (or middle mouse) to pan the canvas",
+    "helpSelect": "Shift + click or drag on the background to select multiple nodes",
+    "helpSave": "Ctrl+S to save · Delete to remove selected · Esc to clear",
+    "problemGoTo": "Focus node",
     "noLayer": "Create a layer before saving the flow.",
     "discardTitle": "Discard unsaved changes?",
     "discardConfirm": "Discard",
@@ -4768,7 +4808,7 @@
     "instructions": "Instructions",
     "instances": "Instances",
     "saveAgent": "Save agent",
-    "noPlacementPossible": "Create a layer and a team before placing agents.",
+    "noPlacementPossible": "Create a layer and a flow before placing agents.",
     "validation": {
       "gatewayLabel": "{kind} gateway",
       "startNeedsOneExit": "Start needs exactly one outgoing connection.",
@@ -4777,7 +4817,7 @@
       "nodeNotOnPath": "{label} is not on a path from start to end.",
       "gatewayInvalid": "The {kind} gateway has invalid connections.",
       "communicationSameRow": "Communication only connects agents on the same row.",
-      "notInTeam": "{name} is not on this team.",
+      "notInTeam": "{name} is not in this flow.",
       "problemCount": "1 problem | {count} problems"
     },
     "batch": {
@@ -4914,7 +4954,7 @@
   "teammap": {
     "title": "Activity",
     "copies": "{count} copies running",
-    "noTeam": "No team",
+    "noTeam": "No flow",
     "maxInstancesTitle": "Up to {count} parallel instances"
   },
   "identities": {
@@ -5414,5 +5454,46 @@
   },
   "splash": {
     "starting": "Starting Vokia…"
+  },
+  "teamPresets": {
+    "emptyHint": "Pick a ready team with flow, agents and roles, or create a blank flow.",
+    "newFlowHint": "Start from a ready team or a blank flow. Existing flows stay as they are: agents already in use get a copy.",
+    "blank": "Blank flow",
+    "applying": "Applying...",
+    "counts": "{agents} agents · {roles} roles",
+    "steps": {
+      "preset": "Preset",
+      "presetHint": "Choose the team type",
+      "adjust": "Adjust",
+      "adjustHint": "Edit roles and prompts",
+      "run": "Run",
+      "runHint": "Run tasks in the flow"
+    },
+    "items": {
+      "dev": {
+        "label": "Development",
+        "hint": "Tech Lead, Backend, Frontend and QA wired into a full flow."
+      },
+      "design": {
+        "label": "Design & UI",
+        "hint": "UX Research, UI Designer, UX Writer and Visual QA."
+      },
+      "research": {
+        "label": "Research",
+        "hint": "Lead researcher, analyst and reviewer in read-only mode."
+      },
+      "ops": {
+        "label": "Operations & Infra",
+        "hint": "SRE Lead, Infrastructure and Security Audit."
+      },
+      "content": {
+        "label": "Content & Marketing",
+        "hint": "Strategist, Writer and Editor for campaigns and docs."
+      },
+      "general": {
+        "label": "General",
+        "hint": "Lean team with Coordinator, Specialist and Reviewer."
+      }
+    }
   }
 }

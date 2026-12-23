@@ -1,5 +1,6 @@
 import { computed, reactive, ref } from 'vue'
 import type { Agent } from '../team/events'
+import { computeAutoLayout, computeNextFreePoint } from './flowAutoLayout'
 import {
   canLink,
   clampEndpoint,
@@ -307,6 +308,19 @@ function createFlowDraft() {
     }
   }
 
+  function nextFreePoint(): FlowPoint {
+    return computeNextFreePoint(positions, endpoints)
+  }
+
+  function autoLayout(): void {
+    const layout = computeAutoLayout(nodeIds.value, edges.value, leader.value, endpoints)
+    if (!layout) return
+    endpoints.start = layout.start
+    endpoints.end = layout.end
+    for (const [id, point] of layout.positions) positions.set(id, point)
+    curves.clear()
+  }
+
   function configOf(agent: Agent): FlowNodeConfig {
     return configs.get(agent) ?? DEFAULT_NODE_CONFIG
   }
@@ -351,6 +365,8 @@ function createFlowDraft() {
     setCurve,
     setLeader,
     alignAgents,
+    nextFreePoint,
+    autoLayout,
     configOf,
     setConfig,
   }

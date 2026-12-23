@@ -23,13 +23,18 @@ const selection = useFlowSelection(draft)
 const lines = useFlowLineEditors(draft, selection)
 const editing = useFlowEditing(draft, selection, lines)
 const save = useFlowSave(draft, props.teamId, selection.clear)
-const drag = usePaletteDrag(draft, flowRef)
-useFlowShortcuts(selection, editing)
+const drag = usePaletteDrag(draft, flowRef, (id) => selection.highlight(id))
+useFlowShortcuts(selection, editing, save)
 
 const pairLimit = computed(() => save.snapshot.value?.settings.pairTurnLimit ?? 0)
 const { agents, gateways, positions, endpoints, completed, curves, configOf, dirty } = draft
 const { group, selectedNode, selectedLineKey } = selection
 const { hint } = editing
+const canAutoLayout = computed(() => agents.value.length + gateways.value.length > 0)
+
+function focusNode(nodeId: string): void {
+  selection.select(nodeId, false)
+}
 
 watch(save.snapshot, (next) => {
   if (next === null) selection.clear()
@@ -37,11 +42,19 @@ watch(save.snapshot, (next) => {
 </script>
 
 <template>
-  <section class="relative grid min-h-0 min-w-0 flex-1 grid-cols-[minmax(0,1fr)] grid-rows-[auto_minmax(0,1fr)] gap-5">
+  <section class="relative grid min-h-0 min-w-0 flex-1 grid-cols-[minmax(0,1fr)] grid-rows-[auto_minmax(0,1fr)] gap-3">
     <BatchProgressList />
-    <div class="row-start-2 flex min-h-0 min-w-0 flex-col gap-4">
+    <div class="row-start-2 flex min-h-0 min-w-0 flex-col gap-2.5">
       <FlowPalette :drag="drag" />
-      <FlowToolbar :save="save" :dirty="dirty" :hint="hint" />
+      <FlowToolbar
+        :save="save"
+        :dirty="dirty"
+        :hint="hint"
+        :can-auto-layout="canAutoLayout"
+        :node-ids="draft.nodeIds.value"
+        @auto-layout="draft.autoLayout()"
+        @focus-node="focusNode"
+      />
       <FlowDiagram
         ref="flowRef"
         class="min-h-0 flex-1"
@@ -75,7 +88,7 @@ watch(save.snapshot, (next) => {
     </div>
 
     <FlowPanels :draft="draft" :selection="selection" :lines="lines" :editing="editing" :pair-limit="pairLimit" />
-    <FlowFloatingMenus :selection="selection" :draft="draft" />
+    <FlowFloatingMenus :selection="selection" :draft="draft" :editing="editing" />
     <FlowDragGhost :drag="drag" />
   </section>
 </template>

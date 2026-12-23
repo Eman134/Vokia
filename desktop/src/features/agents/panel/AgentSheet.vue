@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { ChevronDown, ChevronRight, Info } from 'lucide-vue-next'
+import { ArrowUpRight, ChevronDown, ChevronRight, GitBranch, Info } from 'lucide-vue-next'
 import { computed, ref, watch } from 'vue'
 import { useI18n } from 'vue-i18n'
 import { useNavigation } from '../../../shell/useNavigation'
@@ -9,6 +9,7 @@ import UiSelect from '../../../ui/UiSelect.vue'
 import UiSwitch from '../../../ui/UiSwitch.vue'
 import UiTooltip from '../../../ui/UiTooltip.vue'
 import { useLearningSuggestions } from '../../memory/useLearningSuggestions'
+import { useOrchestration } from '../../orchestration/useOrchestration'
 import { useActiveLlm } from '../../providers/useActiveLlm'
 import type { AgentProfile, ModelTier } from '../../team/teamApi'
 import { useUsageAnalytics } from '../../usage/useUsageAnalytics'
@@ -17,6 +18,7 @@ import AgentSettingsRow from '../AgentSettingsRow.vue'
 import type { AgentSubpanelId } from '../AgentSettingsSubpanel.vue'
 import { isPinnedAgent } from '../agentSections'
 import { useAgentSections } from '../useAgentSections'
+import { useRoles } from '../useRoles'
 import AgentAdvancedModal from './AgentAdvancedModal.vue'
 import AgentIdentityForm from './AgentIdentityForm.vue'
 import { SECTION_CARD_CLASSES } from './agentPanelClasses'
@@ -29,7 +31,12 @@ const NO_TIER_PLACEHOLDER = '—'
 const MORE_OPTIONS_BASE_COUNT = 4
 
 const props = defineProps<{ agent: AgentProfile; editing: AgentEditing; summaries: AgentSummaries }>()
-const emit = defineEmits<{ subpanel: [id: AgentSubpanelId, event: MouseEvent]; pickModel: [] }>()
+const emit = defineEmits<{
+  subpanel: [id: AgentSubpanelId, event: MouseEvent]
+  pickModel: []
+  openFlow: [teamId: string]
+  openRole: [roleName: string]
+}>()
 
 const { t } = useI18n()
 const sections = useAgentSections()
@@ -37,6 +44,21 @@ const navigation = useNavigation()
 const usageAnalytics = useUsageAnalytics()
 const learning = useLearningSuggestions()
 const activeLlm = useActiveLlm()
+const orchestration = useOrchestration()
+const rolesStore = useRoles()
+
+const agentFlows = computed(() => {
+  const snapshot = orchestration.snapshot
+  if (!snapshot) return []
+  const teamIds = new Set(
+    snapshot.placements.filter((placement) => placement.agentId === props.agent.id).map((placement) => placement.teamId),
+  )
+  return snapshot.teams.filter((team) => teamIds.has(team.id))
+})
+
+const hasLinkedRole = computed(() =>
+  rolesStore.roles.some((role) => role.name.toLowerCase() === props.agent.role.toLowerCase()),
+)
 
 const showMore = ref(false)
 const showAdvanced = ref(false)
@@ -88,6 +110,33 @@ function fromAdvanced(action: () => void): void {
 <template>
   <aside class="flex w-full min-w-0 flex-col gap-2.5 rounded-md border border-line bg-surface p-3.5 @3xl/page:sticky @3xl/page:top-0 @3xl/page:max-h-[calc(100vh-10rem)] @3xl/page:overflow-y-auto">
     <AgentIdentityForm :agent="agent" :editing="editing" @edit-avatar="emit('subpanel', 'avatar', $event)" />
+
+    <div class="flex flex-wrap items-center gap-1.5 border-t border-line/70 pt-2.5 text-tiny">
+      <span class="text-muted">{{ t('agents.activeFlowsLabel') }}:</span>
+      <template v-if="agentFlows.length > 0">
+        <button
+          v-for="flow in agentFlows"
+          :key="flow.id"
+          type="button"
+          class="inline-flex cursor-pointer items-center gap-1 rounded-full border border-line bg-surface-2/70 px-2 py-0.5 text-tiny font-medium text-ink transition-colors hover:border-graphite-soft hover:bg-hover"
+          @click="emit('openFlow', flow.id)"
+        >
+          <UiIcon :icon="GitBranch" :size="11" class="text-muted" />
+          <span class="max-w-32 truncate">{{ flow.name }}</span>
+          <UiIcon :icon="ArrowUpRight" :size="11" class="text-faint" />
+        </button>
+      </template>
+      <span v-else class="text-faint">{{ t('agents.noActiveFlows') }}</span>
+      <button
+        v-if="hasLinkedRole"
+        type="button"
+        class="ml-auto inline-flex cursor-pointer items-center gap-0.5 text-tiny font-medium text-accent hover:underline"
+        @click="emit('openRole', agent.role)"
+      >
+        <span>{{ t('agents.viewRole') }}</span>
+        <UiIcon :icon="ArrowUpRight" :size="11" />
+      </button>
+    </div>
 
     <section class="flex flex-col gap-2 border-t border-line/70 pt-2.5">
       <div class="flex items-center justify-between gap-2 rounded-md border border-line bg-surface-2/50 px-3 py-2">

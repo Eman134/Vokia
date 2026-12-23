@@ -45,8 +45,8 @@ function onImportFile(event: Event): void {
 const playbookOptions = computed(() =>
   PROJECT_TEAM_PRESETS.map((preset) => ({
     id: preset.id,
-    label: preset.label,
-    hint: preset.hint,
+    label: t(`teamPresets.items.${preset.id}.label`),
+    hint: t(`teamPresets.items.${preset.id}.hint`),
     count: preset.agents.length,
     flowName: preset.flowName,
   })),

@@ -21,11 +21,21 @@ const COLUMNS_CLASSES =
   'grid min-h-0 min-w-0 flex-1 grid-cols-1 items-start gap-4 overflow-y-auto pb-16 @3xl/page:grid-cols-[minmax(0,1fr)_minmax(0,360px)] @5xl/page:grid-cols-[minmax(0,1fr)_minmax(0,440px)]'
 const DRAG_GHOST_CLASSES = 'pointer-events-none fixed z-50 rotate-1 rounded-md bg-surface opacity-90 shadow-paper'
 
+const props = defineProps<{ focusAgentId?: string | null }>()
+const emit = defineEmits<{ openFlow: [teamId: string]; openRole: [roleName: string] }>()
+
 const { t } = useI18n()
 const roster = useRoster()
 const sections = useAgentSections()
 
-const selectedId = ref<string | null>(null)
+const selectedId = ref<string | null>(props.focusAgentId ?? null)
+
+watch(
+  () => props.focusAgentId,
+  (next) => {
+    if (next) selectedId.value = next
+  },
+)
 const selected = computed(() => roster.agents.find((agent) => agent.id === selectedId.value) ?? roster.agents[0] ?? null)
 const drag = useAgentSectionDrag()
 const summaries = useAgentSummaries(selected)
@@ -82,6 +92,8 @@ async function removeSelected(): Promise<void> {
       :summaries="summaries"
       @subpanel="openSubpanel"
       @pick-model="modelPickerOpen = true"
+      @open-flow="emit('openFlow', $event)"
+      @open-role="emit('openRole', $event)"
     />
 
     <AgentSettingsSubpanel

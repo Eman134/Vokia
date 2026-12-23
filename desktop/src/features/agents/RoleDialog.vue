@@ -1,5 +1,6 @@
 <script setup lang="ts">
 import { ref } from 'vue'
+import { useI18n } from 'vue-i18n'
 import UiButton from '../../ui/UiButton.vue'
 import UiField from '../../ui/UiField.vue'
 import UiModal from '../../ui/UiModal.vue'
@@ -20,18 +21,25 @@ import type { Role } from './rolesApi'
 import { useRoles } from './useRoles'
 import { useRoster } from '../team/useRoster'
 
-const props = defineProps<{ role?: Role }>()
+export interface RoleTemplate {
+  name: string
+  description: string
+  instructions: string
+}
+
+const props = defineProps<{ role?: Role; template?: RoleTemplate }>()
 const emit = defineEmits<{ saved: [role: Role]; close: [] }>()
 
+const { t } = useI18n()
 const roles = useRoles()
 const roster = useRoster()
 const projects = useProjects()
 const globalCatalog = useGlobalCatalog()
 const { reportError } = useErrorBalloon()
 
-const name = ref(props.role?.name ?? '')
-const description = ref(props.role?.description ?? '')
-const instructions = ref(props.role?.instructions ?? '')
+const name = ref(props.role?.name ?? props.template?.name ?? '')
+const description = ref(props.role?.description ?? props.template?.description ?? '')
+const instructions = ref(props.role?.instructions ?? props.template?.instructions ?? '')
 const isGlobal = ref(props.role ? globalCatalog.isGlobal('role', projects.selected?.id, props.role.id) : false)
 const submitting = ref(false)
 
@@ -73,16 +81,24 @@ async function submit(): Promise<void> {
     @close="close()"
   >
     <fieldset :disabled="submitting" class="m-0 flex min-w-0 flex-col gap-4 border-0 p-0">
-      <UiField v-model="name" :label="ROLE_NAME_LABEL" />
-      <UiField v-model="description" :label="ROLE_DESCRIPTION_LABEL" />
+      <UiField v-model="name" :label="ROLE_NAME_LABEL" :placeholder="t('agents.roleNamePlaceholder')" />
+      <UiField v-model="description" :label="ROLE_DESCRIPTION_LABEL" :placeholder="t('agents.roleDescriptionPlaceholder')" />
       <label class="flex flex-col gap-1.5">
-        <span class="text-label font-medium text-muted">{{ ROLE_INSTRUCTIONS_LABEL }}</span>
-        <UiTextarea v-model="instructions" :rows="14" class="min-h-72 resize-y leading-relaxed" />
+        <span class="flex items-baseline justify-between gap-2 text-label font-medium text-muted">
+          <span>{{ ROLE_INSTRUCTIONS_LABEL }}</span>
+          <span class="font-mono text-tiny font-normal tabular-nums text-faint">{{ instructions.length }}</span>
+        </span>
+        <UiTextarea
+          v-model="instructions"
+          :rows="14"
+          :placeholder="t('agents.roleInstructionsPlaceholder')"
+          class="min-h-72 resize-y leading-relaxed"
+        />
       </label>
       <GlobalScopeToggle
         v-model="isGlobal"
-        label="Role global (todos os projetos)"
-        hint="Quando ativo, esta role fica disponível em qualquer projeto."
+        :label="t('agents.roleGlobalLabel')"
+        :hint="t('agents.roleGlobalHint')"
       />
     </fieldset>
 

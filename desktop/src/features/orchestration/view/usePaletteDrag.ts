@@ -27,9 +27,13 @@ export function gatewayKindOfDrag(id: string): GatewayKind | null {
   return id.startsWith(GATEWAY_DRAG_PREFIX) ? (id.slice(GATEWAY_DRAG_PREFIX.length) as GatewayKind) : null
 }
 
-// Arrastar um agente ou gateway da paleta até o canvas o põe onde foi solto; clique sem arrasto não faz nada.
-// Quem já está no fluxo não arrasta: continua clicável.
-export function usePaletteDrag(draft: FlowDraft, canvas: Ref<CanvasTarget | null>) {
+// Arrastar posiciona exatamente onde soltar; 1 clique adiciona automaticamente no próximo ponto livre
+// (ou seleciona o agente caso ele já esteja no fluxo).
+export function usePaletteDrag(
+  draft: FlowDraft,
+  canvas: Ref<CanvasTarget | null>,
+  onSelectExisting?: (id: string) => void,
+) {
   const roster = useRoster()
   const drag = ref<PaletteDrag | null>(null)
 
@@ -58,11 +62,24 @@ export function usePaletteDrag(draft: FlowDraft, canvas: Ref<CanvasTarget | null
   function onEnd(event: PointerEvent): void {
     const current = drag.value
     stop()
-    if (!current?.dragging) return
+    if (!current) return
+    const gatewayKind = gatewayKindOfDrag(current.id)
+    // Clique simples (sem arrasto): adiciona com 1 clique no próximo ponto livre, ou seleciona se já estiver no fluxo.
+    if (!current.dragging) {
+      if (gatewayKind !== null) {
+        const id = draft.addGateway(gatewayKind, draft.nextFreePoint())
+        onSelectExisting?.(id)
+      } else if (current.movable) {
+        draft.addAgent(current.id, draft.nextFreePoint())
+        onSelectExisting?.(current.id)
+      } else {
+        onSelectExisting?.(current.id)
+      }
+      return
+    }
     if (!document.elementFromPoint(event.clientX, event.clientY)?.closest(DROP_ZONE_SELECTOR)) return
     const point = canvas.value?.toCanvasPoint(event.clientX, event.clientY)
     if (!point) return
-    const gatewayKind = gatewayKindOfDrag(current.id)
     if (gatewayKind !== null) draft.addGateway(gatewayKind, point)
     else draft.addAgent(current.id, point)
   }

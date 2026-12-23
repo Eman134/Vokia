@@ -173,7 +173,7 @@ pub(crate) fn validate_flow(
                 problems.push(problem(
                     "V7",
                     Some(id),
-                    format!("{} não é deste time.", name_of(id)),
+                    format!("{} não faz parte deste flow.", name_of(id)),
                 ));
             }
         }

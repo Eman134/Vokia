@@ -110,9 +110,10 @@ export function flowSourceFrom(snapshot: OrchestrationSnapshot, teamId: string):
       }
       source.edges.push(flowEdge)
       remember(lineKey(flowEdge), edge)
-    } else {
+    } else if (fromNode && toNode) {
       source.extraEdges.push(draftOf(edge))
     }
+    // Ligações órfãs (referenciando agentes/gateways removidos do flow) são descartadas para não travar V7.
   }
   return source
 }

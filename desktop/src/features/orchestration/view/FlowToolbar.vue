@@ -16,7 +16,13 @@ const PROBLEMS_LIST_CLASSES =
 const HELP_POPOVER_CLASSES =
   'absolute right-0 top-full z-20 mt-1 flex w-80 max-w-[85vw] flex-col gap-1.5 rounded-md border border-line bg-surface p-3 text-caption text-ink shadow-paper'
 
-const props = defineProps<{ save: FlowSave; dirty: boolean; hint: string | null; canAutoLayout?: boolean }>()
+const props = defineProps<{
+  save: FlowSave
+  dirty: boolean
+  hint: string | null
+  canAutoLayout?: boolean
+  nodeIds?: readonly string[]
+}>()
 const emit = defineEmits<{ autoLayout: []; focusNode: [nodeId: string] }>()
 
 const { t } = useI18n()
@@ -38,7 +44,8 @@ function bindHelpTrigger(component: unknown): void {
 }
 
 function canFocus(nodeId: string | null): nodeId is string {
-  return nodeId !== null && nodeId !== FLOW_START && nodeId !== FLOW_END
+  if (nodeId === null || nodeId === FLOW_START || nodeId === FLOW_END) return false
+  return props.nodeIds === undefined || props.nodeIds.includes(nodeId)
 }
 
 function focusProblemNode(nodeId: string): void {

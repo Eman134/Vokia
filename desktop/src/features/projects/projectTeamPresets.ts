@@ -31,8 +31,6 @@ export interface PresetAgentDef {
 
 export interface ProjectTeamPreset {
   id: ProjectPlaybook
-  label: string
-  hint: string
   defaultPermission: 'leitura' | 'edicao' | 'liberado'
   autoScanGraph: boolean
   flowName: string
@@ -45,8 +43,6 @@ export interface ProjectTeamPreset {
 export const PROJECT_TEAM_PRESETS: readonly ProjectTeamPreset[] = [
   {
     id: 'dev',
-    label: 'Desenvolvimento',
-    hint: 'Tech Lead, Backend, Frontend e QA conectados em fluxo completo.',
     defaultPermission: 'edicao',
     autoScanGraph: true,
     flowName: 'Engenharia',
@@ -71,8 +67,6 @@ export const PROJECT_TEAM_PRESETS: readonly ProjectTeamPreset[] = [
   },
   {
     id: 'design',
-    label: 'Design & UI',
-    hint: 'Pesquisa UX, UI Designer, UX Writer e QA Visual.',
     defaultPermission: 'edicao',
     autoScanGraph: false,
     flowName: 'Design & Produto',
@@ -97,8 +91,6 @@ export const PROJECT_TEAM_PRESETS: readonly ProjectTeamPreset[] = [
   },
   {
     id: 'research',
-    label: 'Pesquisa',
-    hint: 'Pesquisador líder, analista e revisor em modo leitura.',
     defaultPermission: 'leitura',
     autoScanGraph: true,
     flowName: 'Pesquisa & Análise',
@@ -121,8 +113,6 @@ export const PROJECT_TEAM_PRESETS: readonly ProjectTeamPreset[] = [
   },
   {
     id: 'ops',
-    label: 'Operações & Infra',
-    hint: 'SRE Lead, Infraestrutura e Auditoria de segurança.',
     defaultPermission: 'edicao',
     autoScanGraph: false,
     flowName: 'Operações & SRE',
@@ -145,8 +135,6 @@ export const PROJECT_TEAM_PRESETS: readonly ProjectTeamPreset[] = [
   },
   {
     id: 'content',
-    label: 'Conteúdo & Marketing',
-    hint: 'Estrategista, Redator e Editor para campanhas e docs.',
     defaultPermission: 'edicao',
     autoScanGraph: false,
     flowName: 'Editorial',
@@ -169,8 +157,6 @@ export const PROJECT_TEAM_PRESETS: readonly ProjectTeamPreset[] = [
   },
   {
     id: 'general',
-    label: 'Geral',
-    hint: 'Time enxuto com Coordenador, Especialista e Revisor.',
     defaultPermission: 'edicao',
     autoScanGraph: false,
     flowName: 'Fluxo principal',

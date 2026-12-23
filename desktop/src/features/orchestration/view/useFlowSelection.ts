@@ -88,6 +88,20 @@ export function useFlowSelection(draft: FlowDraft) {
     else selectSingle(agent, point)
   }
 
+  // Realça um nó no canvas sem abrir a gaveta de configuração (útil ao adicionar com 1 clique da paleta).
+  function highlight(id: string): void {
+    closeMenus()
+    editingLine.value = null
+    editingEnd.value = false
+    if (draft.gateways.value.some((gateway) => gateway.id === id)) {
+      selection.value = { kind: 'gateway', id }
+      group.value = []
+      return
+    }
+    selection.value = { kind: 'node', id }
+    group.value = [id]
+  }
+
   function openNodeConfig(): void {
     if (!nodeActionMenu.value) return
     selection.value = { kind: 'node', id: nodeActionMenu.value.agent }
@@ -120,6 +134,7 @@ export function useFlowSelection(draft: FlowDraft) {
     openLine,
     selectEndpoint,
     select,
+    highlight,
     openNodeConfig,
     marquee,
   }

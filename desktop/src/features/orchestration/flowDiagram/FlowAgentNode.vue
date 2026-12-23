@@ -69,6 +69,7 @@ const pillX = computed(() => left.value + FLOW_GEOMETRY.nodeWidth - LEADER_PILL.
     @pointerdown="emit('grab', $event)"
     @pointerenter="emit('hover', true)"
     @pointerleave="emit('hover', false)"
+    @dblclick.stop="emit('select')"
     @keydown.enter.prevent="emit('select')"
     @keydown.space.prevent="emit('select')"
   >

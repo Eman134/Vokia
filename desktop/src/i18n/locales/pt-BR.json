@@ -55,8 +55,6 @@
       "title": "Agora, em todos os projetos",
       "needsYou": "Precisa de você",
       "running": "Em execução",
-      "nothingWaiting": "Nada esperando por você.",
-      "nothingRunning": "Nenhum agente trabalhando agora.",
       "runningElsewhere": "{count} em execução em outros projetos",
       "waiting": "{count} esperando",
       "card": "Card",
@@ -2394,8 +2392,32 @@
   "agents": {
     "pageTitle": "Agentes",
     "pageSubtitle": "Quem trabalha no seu time e os papéis que eles assumem.",
+    "tabFlows": "Flows",
     "tabAgents": "Agentes",
     "tabRoles": "Papéis",
+    "copyFromProject": "Copiar de outro projeto",
+    "importJson": "Importar JSON",
+    "howItWorks": "Como funciona",
+    "guideFlows": "Flows conectam agentes em sequência ou paralelo para executar tarefas.",
+    "guideAgents": "Agentes são quem executa: cada um usa um modelo e assume um papel.",
+    "guideRoles": "Papéis guardam instruções reutilizáveis que você atribui a vários agentes.",
+    "clearFilters": "Limpar filtros",
+    "activeFlowsLabel": "Participa dos flows",
+    "noActiveFlows": "Ainda não participa de nenhum flow",
+    "viewRole": "Ver papel",
+    "roleSearchLabel": "Buscar papel por nome ou descrição",
+    "roleUsedBy": "Usado por {count} agente | Usado por {count} agentes",
+    "roleUnused": "Nenhum agente usa este papel",
+    "roleDuplicate": "Duplicar",
+    "roleCopyInstructions": "Copiar instruções",
+    "roleCopied": "Copiado",
+    "roleGlobalLabel": "Papel global (todos os projetos)",
+    "roleGlobalHint": "Quando ativo, este papel fica disponível em qualquer projeto.",
+    "roleNamePlaceholder": "Ex.: Revisor de código, Pesquisador, QA...",
+    "roleDescriptionPlaceholder": "Resumo curto de quando e por que usar este papel",
+    "roleInstructionsPlaceholder": "Descreva o comportamento, critérios de qualidade e limites deste papel...",
+    "roleDeleteInUseWarning": "Em uso por {count} agente — troque o papel deles antes de excluir. | Em uso por {count} agentes — troque o papel deles antes de excluir.",
+    "roleCopySuffix": "cópia",
     "searchLabel": "Buscar por nome ou papel",
     "newAgent": "Novo agente",
     "newRole": "Novo papel",
@@ -2463,7 +2485,7 @@
       "fallbackProviderLabel": "Provedor Fallback",
       "effortLevelLabel": "Nível de Esforço/Inteligência",
       "modelLabel": "Modelo",
-      "teamLabel": "Time",
+      "teamLabel": "Flow",
       "layerLabel": "Camada",
       "titleLabel": "Título",
       "descriptionLabel": "Descrição",
@@ -4743,7 +4765,25 @@
     "teamsTitle": "Fluxos",
     "loadingTeams": "Carregando os fluxos…",
     "saveFlow": "Salvar fluxo",
+    "flowSaved": "Fluxo salvo",
     "unsaved": "não salvo",
+    "searchFlows": "Buscar flow por nome...",
+    "openFlow": "Abrir editor",
+    "globalBadge": "Global",
+    "autoLayout": "Organizar fluxo",
+    "autoLayoutHint": "Alinha automaticamente os nós do início ao fim",
+    "paletteHint": "Clique para adicionar ou arraste para o canvas",
+    "paletteInFlowHint": "Já está no fluxo — clique para selecionar",
+    "gatewayParallelHint": "Divide o trabalho em caminhos simultâneos e aguarda todos terminarem",
+    "gatewayExclusiveHint": "Escolhe um único caminho conforme o resultado (ex.: aprovado ou reprovado)",
+    "helpTitle": "Atalhos e gestos",
+    "helpClickAdd": "Clique ou arraste um agente/gateway da barra acima para colocá-lo no canvas",
+    "helpConnect": "Passe o mouse em um nó e arraste uma bolinha de conexão até outro nó",
+    "helpDoubleClick": "Clique duas vezes em um nó para abrir suas configurações",
+    "helpPan": "Segure Espaço + arraste (ou botão do meio) para mover o canvas",
+    "helpSelect": "Shift + clique ou arraste no fundo para selecionar vários nós",
+    "helpSave": "Ctrl+S para salvar · Delete para remover selecionado · Esc para limpar",
+    "problemGoTo": "Ir para o nó",
     "noLayer": "Crie uma camada antes de salvar o fluxo.",
     "discardTitle": "Descartar mudanças não salvas?",
     "discardConfirm": "Descartar",
@@ -4768,7 +4808,7 @@
     "instructions": "Instruções",
     "instances": "Instâncias",
     "saveAgent": "Salvar agente",
-    "noPlacementPossible": "Crie uma camada e um time antes de posicionar agentes.",
+    "noPlacementPossible": "Crie uma camada e um flow antes de posicionar agentes.",
     "validation": {
       "gatewayLabel": "gateway {kind}",
       "startNeedsOneExit": "O início precisa de exatamente uma ligação de saída.",
@@ -4777,7 +4817,7 @@
       "nodeNotOnPath": "{label} não está no caminho do início ao fim.",
       "gatewayInvalid": "O gateway {kind} está com ligações inválidas.",
       "communicationSameRow": "A comunicação liga só agentes da mesma linha.",
-      "notInTeam": "{name} não é deste time.",
+      "notInTeam": "{name} não faz parte deste flow.",
       "problemCount": "1 problema | {count} problemas"
     },
     "batch": {
@@ -4914,7 +4954,7 @@
   "teammap": {
     "title": "Atividade",
     "copies": "{count} cópias em execução",
-    "noTeam": "Sem time",
+    "noTeam": "Sem flow",
     "maxInstancesTitle": "Até {count} instâncias em paralelo"
   },
   "identities": {
@@ -5414,5 +5454,46 @@
   },
   "splash": {
     "starting": "Iniciando o Vokia…"
+  },
+  "teamPresets": {
+    "emptyHint": "Escolha um time pré-configurado com fluxo, agentes e papéis prontos, ou crie um fluxo em branco.",
+    "newFlowHint": "Comece por um time pronto ou em branco. Os fluxos que já existem não mudam: agentes em uso ganham uma cópia.",
+    "blank": "Fluxo em branco",
+    "applying": "Aplicando...",
+    "counts": "{agents} agentes · {roles} papéis",
+    "steps": {
+      "preset": "Preset",
+      "presetHint": "Escolher tipo de time",
+      "adjust": "Ajustar",
+      "adjustHint": "Editar papéis e prompts",
+      "run": "Executar",
+      "runHint": "Rodar tarefas no fluxo"
+    },
+    "items": {
+      "dev": {
+        "label": "Desenvolvimento",
+        "hint": "Tech Lead, Backend, Frontend e QA conectados em fluxo completo."
+      },
+      "design": {
+        "label": "Design & UI",
+        "hint": "Pesquisa UX, UI Designer, UX Writer e QA Visual."
+      },
+      "research": {
+        "label": "Pesquisa",
+        "hint": "Pesquisador líder, analista e revisor em modo leitura."
+      },
+      "ops": {
+        "label": "Operações & Infra",
+        "hint": "SRE Lead, Infraestrutura e Auditoria de segurança."
+      },
+      "content": {
+        "label": "Conteúdo & Marketing",
+        "hint": "Estrategista, Redator e Editor para campanhas e docs."
+      },
+      "general": {
+        "label": "Geral",
+        "hint": "Time enxuto com Coordenador, Especialista e Revisor."
+      }
+    }
   }
 }

@@ -1,4 +1,4 @@
-import { computed, ref, watch } from 'vue'
+import { computed, onUnmounted, ref, watch } from 'vue'
 import { useFeed } from '../../team/useFeed'
 import { useRoster } from '../../team/useRoster'
 import { configChanges, flowSourceFrom, toTeamFlowDraft, validationInputOf } from '../flowSync'
@@ -8,12 +8,16 @@ import type { FlowProblem } from '../orchestrationTypes'
 import type { FlowDraft } from '../useFlowDraft'
 import { useOrchestration } from '../useOrchestration'
 
+const SAVED_FEEDBACK_MS = 2500
+
 // Validação local, gravação do fluxo no backend e descarte do rascunho.
 export function useFlowSave(draft: FlowDraft, teamId: string, onDiscard: () => void) {
   const orchestration = useOrchestration()
   const roster = useRoster()
   const feed = useFeed()
   const saving = ref(false)
+  const justSaved = ref(false)
+  let savedTimer: ReturnType<typeof setTimeout> | null = null
   const snapshot = computed(() => orchestration.snapshot)
 
   // Validação local (mesmas regras V1 a V7 do backend): pinta início, fim e nós e trava o Salvar fluxo.
@@ -34,6 +38,26 @@ export function useFlowSave(draft: FlowDraft, teamId: string, onDiscard: () => v
   watch(problems, () => {
     refusedProblems.value = []
   })
+
+  watch(
+    () => draft.dirty.value,
+    (dirty) => {
+      if (dirty) justSaved.value = false
+    },
+  )
+
+  onUnmounted(() => {
+    if (savedTimer !== null) clearTimeout(savedTimer)
+  })
+
+  function markJustSaved(): void {
+    justSaved.value = true
+    if (savedTimer !== null) clearTimeout(savedTimer)
+    savedTimer = setTimeout(() => {
+      justSaved.value = false
+      savedTimer = null
+    }, SAVED_FEEDBACK_MS)
+  }
 
   // As configurações dos agentes que mudaram são regravadas depois que a estrutura foi aceita.
   async function saveConfigs(): Promise<boolean> {
@@ -57,7 +81,10 @@ export function useFlowSave(draft: FlowDraft, teamId: string, onDiscard: () => v
     try {
       const result = await orchestration.saveFlow(teamId, flow)
       if (!result.saved) refusedProblems.value = result.problems
-      else if (await saveConfigs()) draft.markSaved()
+      else if (await saveConfigs()) {
+        draft.markSaved()
+        markJustSaved()
+      }
     } finally {
       saving.value = false
     }
@@ -68,10 +95,11 @@ export function useFlowSave(draft: FlowDraft, teamId: string, onDiscard: () => v
     if (!current || !draft.dirty.value || saving.value) return
     onDiscard()
     refusedProblems.value = []
+    justSaved.value = false
     draft.load(flowSourceFrom(current, teamId))
   }
 
-  return { snapshot, saving, canSave, shownProblems, problemMessages, save, discard }
+  return { snapshot, saving, justSaved, canSave, shownProblems, problemMessages, save, discard }
 }
 
 export type FlowSave = ReturnType<typeof useFlowSave>
