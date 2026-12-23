@@ -17,7 +17,7 @@ use super::super::console::ConsoleSink;
 use super::super::error::FlowError;
 
 // Cada abertura de sessão da CLI ganha Binding, token e arquivo próprios; `--resume` nunca reaproveita o token antigo.
-pub(super) struct McpLaunch {
+pub(in crate::orchestrator) struct McpLaunch {
     pub(super) server: McpServer,
     pub(super) dir: PathBuf,
     pub(super) project_id: i64,
@@ -33,7 +33,7 @@ pub(super) struct ShellLaunch {
     pub(super) grant_per_session: bool,
 }
 
-pub(super) fn offers_shell(mcp: Option<&McpLaunch>) -> bool {
+pub(in crate::orchestrator) fn offers_shell(mcp: Option<&McpLaunch>) -> bool {
     mcp.is_some_and(|launch| launch.shell.is_some())
 }
 
@@ -44,7 +44,7 @@ pub(super) fn shell_dir(level: PermissionLevel, dir: &Path) -> Option<&Path> {
 
 impl McpLaunch {
     // Servidor fora do ar: o agente sobe sem MCP e sem regra de ferramentas.
-    pub(super) fn new(
+    pub(in crate::orchestrator) fn new(
         app: &AppHandle,
         project_id: i64,
         agent: &Agent,

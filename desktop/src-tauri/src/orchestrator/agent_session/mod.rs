@@ -21,7 +21,7 @@ pub(super) use session_store::SessionStore;
 pub(super) use session::{SESSION_CLOSE_GRACE, SESSION_IDLE_LIMIT, AgentSession};
 pub(super) use preload::{preload_targets, preload_candidate, open_preloaded_session};
 pub(super) use call::AgentCall;
-pub(super) use mcp_launch::{open_mcp, open_mcp_headless, send_in_slot};
+pub(super) use mcp_launch::{McpLaunch, offers_shell, open_mcp, open_mcp_headless, send_in_slot};
 #[cfg(test)]
 pub(super) use session_store::Place;
 

@@ -1,4 +1,5 @@
 import { invoke } from '@tauri-apps/api/core'
+import type { TurnActivity } from '../../team/events'
 
 export interface EphemeralMember {
   projectId?: number | null
@@ -34,10 +35,16 @@ export interface EphemeralMessage {
 }
 
 export const EPHEMERAL_USER_MESSAGE_EVENT = 'ephemeral:user-message'
+export const EPHEMERAL_ACTIVITY_EVENT = 'ephemeral:activity'
 
 export interface EphemeralUserMessageEvent {
   roomId: string
   userMessage: EphemeralMessage
+}
+
+export interface EphemeralActivityEvent {
+  roomId: string
+  activity: TurnActivity
 }
 
 export interface EphemeralTurnResult {

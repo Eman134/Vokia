@@ -1,5 +1,4 @@
-use std::path::{Path, PathBuf};
-use std::process::Stdio;
+use std::path::PathBuf;
 
 use serde::Serialize;
 use tauri::{AppHandle, Emitter, Manager, State};
@@ -9,8 +8,7 @@ use crate::db::{
     PromoteEphemeralResult,
 };
 use crate::i18n::{self, locale_from_app};
-use crate::providers::ProviderRegistry;
-use crate::silent_process::configure_tokio_command;
+use crate::orchestrator::ephemeral_turn::{run_ephemeral_turn, EphemeralTurnRequest};
 
 pub const EPHEMERAL_USER_MESSAGE_EVENT: &str = "ephemeral:user-message";
 
@@ -148,7 +146,6 @@ pub fn append_ephemeral_message(
 pub async fn send_ephemeral_turn(
     app: AppHandle,
     db: State<'_, DbState>,
-    providers: State<'_, ProviderRegistry>,
     room_id: String,
     text: String,
     cwd_override: Option<String>,
@@ -230,35 +227,19 @@ pub async fn send_ephemeral_turn(
         },
     );
 
-    let provider_id = chosen_provider.unwrap_or_else(|| "claude".to_string());
-    let command_name = providers
-        .get(&provider_id)
-        .map(|p| p.default_command)
-        .unwrap_or_else(|_| match provider_id.as_str() {
-            "codex" => "codex".to_string(),
-            "gemini" | "gemini-cli" => "gemini".to_string(),
-            "opencode" => "opencode".to_string(),
-            "antigravity" => "agy".to_string(),
-            _ => "claude".to_string(),
-        });
+    let target_agent_id = room
+        .members
+        .first()
+        .map(|m| m.agent_id.clone())
+        .or_else(|| chosen_provider.clone())
+        .unwrap_or_else(|| "ember".to_string());
 
+    let provider_id = chosen_provider.unwrap_or_else(|| "claude".to_string());
     let _ = std::fs::create_dir_all(&cwd);
 
-    // Build compact conversational prompt including room/agent instructions and recent history.
+    // Build compact conversational prompt including recent history (instructions vão no system prompt do turno).
     let user_label = i18n::text(locale, "ephemeral.userLabel");
     let mut prompt = String::new();
-    if !room.instructions.trim().is_empty() {
-        prompt.push_str(i18n::text(locale, "ephemeral.roomInstructions"));
-        prompt.push('\n');
-        prompt.push_str(room.instructions.trim());
-        prompt.push_str("\n\n");
-    }
-    if !agent_instructions.trim().is_empty() {
-        prompt.push_str(i18n::text(locale, "ephemeral.agentInstructions"));
-        prompt.push('\n');
-        prompt.push_str(agent_instructions.trim());
-        prompt.push_str("\n\n");
-    }
     if !history.is_empty() {
         prompt.push_str(i18n::text(locale, "ephemeral.history"));
         prompt.push('\n');
@@ -276,72 +257,70 @@ pub async fn send_ephemeral_turn(
         );
     }
 
-    let exec_mode = execution_mode.as_deref().unwrap_or("auto");
-    let args = build_ephemeral_cli_args(&provider_id, exec_mode, chosen_model.as_deref(), prompt);
+    let exec_mode = execution_mode.unwrap_or_else(|| "auto".to_string());
+    let turn_result = run_ephemeral_turn(
+        &app,
+        EphemeralTurnRequest {
+            room_id: room_id.clone(),
+            project_id: room.project_id,
+            agent_id: target_agent_id,
+            agent_name: target_label.clone(),
+            provider_id,
+            model: chosen_model,
+            cwd,
+            execution_mode: exec_mode,
+            prompt,
+            user_text: clean_text.clone(),
+            room_instructions: room.instructions.clone(),
+            agent_instructions,
+        },
+    )
+    .await;
 
-    // stdin fechado: um CLI que esperasse entrada deixaria a conversa presa.
-    let output = configure_tokio_command(Path::new(&command_name))
-        .args(&args)
-        .current_dir(&cwd)
-        .stdin(Stdio::null())
-        .kill_on_drop(true)
-        .output()
-        .await;
-
-    match output {
+    match turn_result {
         Ok(out) => {
-            let stdout = String::from_utf8_lossy(&out.stdout).trim().to_string();
-            let stderr = String::from_utf8_lossy(&out.stderr).trim().to_string();
-            if out.status.success() && !stdout.is_empty() {
-                let (extracted_title, clean_reply) = if needs_auto_title {
-                    extract_thread_title(&stdout)
-                } else {
-                    (None, stdout)
-                };
-                let db = db.require().map_err(|e| e.to_string())?;
-                let room_title = if needs_auto_title {
-                    let candidate = extracted_title.or_else(|| fallback_title_from_text(&clean_text));
-                    candidate.and_then(|title| db.rename_ephemeral_room(&room_id, &title).ok().map(|r| r.title))
-                } else {
-                    None
-                };
-                let assistant_message = db
-                    .append_ephemeral_message(
-                        &room_id,
-                        &target_label,
-                        "user",
-                        &clean_reply,
-                        None,
-                        None,
-                    )
-                    .map_err(|e| e.to_string())?;
-                Ok(EphemeralTurnResult {
-                    user_message,
-                    assistant_message: Some(assistant_message),
-                    error: None,
-                    room_title,
-                })
+            let reply_text = out.text.trim().to_string();
+            let (extracted_title, clean_reply) = if needs_auto_title {
+                extract_thread_title(&reply_text)
             } else {
-                let err = if !stderr.is_empty() {
-                    stderr
-                } else if !stdout.is_empty() {
-                    stdout
-                } else {
-                    let code = out.status.code().map(|code| code.to_string()).unwrap_or_else(|| "?".to_string());
-                    i18n::format(locale, "ephemeral.cliExit", &[("command", &command_name), ("code", &code)])
-                };
-                Ok(EphemeralTurnResult {
-                    user_message,
-                    assistant_message: None,
-                    error: Some(err),
-                    room_title: None,
-                })
-            }
+                (None, reply_text)
+            };
+            let db = db.require().map_err(|e| e.to_string())?;
+            let room_title = if needs_auto_title {
+                let candidate = extracted_title.or_else(|| fallback_title_from_text(&clean_text));
+                candidate.and_then(|title| db.rename_ephemeral_room(&room_id, &title).ok().map(|r| r.title))
+            } else {
+                None
+            };
+            let activity_json = out
+                .activity
+                .as_ref()
+                .and_then(|a| serde_json::to_string(a).ok());
+            let usage_json = out
+                .usage
+                .as_ref()
+                .and_then(|u| serde_json::to_string(u).ok());
+            let assistant_message = db
+                .append_ephemeral_message(
+                    &room_id,
+                    &target_label,
+                    "user",
+                    &clean_reply,
+                    activity_json.as_deref(),
+                    usage_json.as_deref(),
+                )
+                .map_err(|e| e.to_string())?;
+            Ok(EphemeralTurnResult {
+                user_message,
+                assistant_message: Some(assistant_message),
+                error: None,
+                room_title,
+            })
         }
-        Err(e) => Ok(EphemeralTurnResult {
+        Err(err) => Ok(EphemeralTurnResult {
             user_message,
             assistant_message: None,
-            error: Some(i18n::format(locale, "ephemeral.cliFailed", &[("command", &command_name), ("error", &e.to_string())])),
+            error: Some(err),
             room_title: None,
         }),
     }
@@ -388,88 +367,6 @@ fn fallback_title_from_text(text: &str) -> Option<String> {
     }
     let truncated: String = collapsed.chars().take(48).collect();
     Some(truncated.trim().to_string())
-}
-
-fn build_ephemeral_cli_args(
-    provider_id: &str,
-    exec_mode: &str,
-    chosen_model: Option<&str>,
-    prompt: String,
-) -> Vec<String> {
-    let mut args = Vec::<String>::new();
-    match provider_id {
-        "codex" => {
-            args.push("exec".to_string());
-            if exec_mode == "bypass" {
-                args.push("--dangerously-bypass-approvals-and-sandbox".to_string());
-            } else if exec_mode == "auto" {
-                args.push("--full-auto".to_string());
-            }
-            if let Some(m) = chosen_model {
-                args.push("--model".to_string());
-                args.push(m.to_string());
-            }
-            args.push(prompt);
-        }
-        "antigravity" | "agy" => {
-            if exec_mode == "bypass" {
-                args.push("--dangerously-skip-permissions".to_string());
-            } else {
-                args.push("--sandbox".to_string());
-                args.push("--mode".to_string());
-                let agy_mode = match exec_mode {
-                    "planejamento" | "manual" => "plan",
-                    _ => "accept-edits",
-                };
-                args.push(agy_mode.to_string());
-            }
-            if let Some(m) = chosen_model {
-                args.push("--model".to_string());
-                args.push(m.to_string());
-            }
-            args.push("-p".to_string());
-            args.push(prompt);
-        }
-        "gemini" | "gemini-cli" => {
-            if exec_mode == "bypass" {
-                args.push("--yolo".to_string());
-            } else if exec_mode == "auto" {
-                args.push("--approval-mode".to_string());
-                args.push("auto_edit".to_string());
-            }
-            if let Some(m) = chosen_model {
-                args.push("-m".to_string());
-                args.push(m.to_string());
-            }
-            args.push("-p".to_string());
-            args.push(prompt);
-        }
-        "opencode" => {
-            args.push("run".to_string());
-            if let Some(m) = chosen_model {
-                args.push("-m".to_string());
-                args.push(m.to_string());
-            }
-            args.push(prompt);
-        }
-        _ => {
-            args.push("-p".to_string());
-            let perm_mode = match exec_mode {
-                "planejamento" => "plan",
-                "manual" => "default",
-                "bypass" => "bypassPermissions",
-                _ => "acceptEdits",
-            };
-            args.push("--permission-mode".to_string());
-            args.push(perm_mode.to_string());
-            if let Some(m) = chosen_model {
-                args.push("--model".to_string());
-                args.push(m.to_string());
-            }
-            args.push(prompt);
-        }
-    }
-    args
 }
 
 fn scratch_dir_for(app: &AppHandle, room_id: &str) -> PathBuf {
@@ -525,7 +422,7 @@ pub fn promote_ephemeral_room(
 
 #[cfg(test)]
 mod tests {
-    use super::{build_ephemeral_cli_args, extract_thread_title, fallback_title_from_text};
+    use super::{extract_thread_title, fallback_title_from_text};
 
     #[test]
     fn extracts_and_strips_thread_title_tag() {
@@ -534,29 +431,5 @@ mod tests {
         assert_eq!(title.as_deref(), Some("Configurar Blender MCP"));
         assert_eq!(body, "Sim, instale o uv primeiro.");
         assert_eq!(fallback_title_from_text("Como instalar Blender MCP no Claude?").as_deref(), Some("Como instalar Blender MCP no Claude?"));
-    }
-
-    #[test]
-    fn antigravity_uses_agy_flags_instead_of_claude_permission_mode() {
-        let auto_args = build_ephemeral_cli_args("antigravity", "auto", Some("gemini-2.5-pro"), "eai".into());
-        assert_eq!(
-            auto_args,
-            vec![
-                "--sandbox",
-                "--mode",
-                "accept-edits",
-                "--model",
-                "gemini-2.5-pro",
-                "-p",
-                "eai",
-            ]
-        );
-        assert!(!auto_args.iter().any(|a| a == "--permission-mode" || a == "acceptEdits"));
-
-        let plan_args = build_ephemeral_cli_args("agy", "planejamento", None, "oi".into());
-        assert_eq!(plan_args, vec!["--sandbox", "--mode", "plan", "-p", "oi"]);
-
-        let bypass_args = build_ephemeral_cli_args("antigravity", "bypass", None, "oi".into());
-        assert_eq!(bypass_args, vec!["--dangerously-skip-permissions", "-p", "oi"]);
     }
 }

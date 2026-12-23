@@ -5,6 +5,7 @@ import {
   clearEphemeralMessages,
   createEphemeralRoom,
   discardEphemeralRoom,
+  EPHEMERAL_ACTIVITY_EVENT,
   EPHEMERAL_USER_MESSAGE_EVENT,
   listEphemeralMessages,
   listEphemeralRooms,
@@ -16,6 +17,7 @@ import {
   updateEphemeralRoomMembers,
   updateEphemeralRoomModel,
   updateEphemeralRoomProject,
+  type EphemeralActivityEvent,
   type EphemeralMessage,
   type EphemeralRoom,
   type EphemeralTurnOptions,
@@ -29,6 +31,7 @@ import {
   completeTurnMessages,
   confirmPendingUserMessage,
   createPendingTurn,
+  updatePendingActivity,
   type DisplayEphemeralMessage,
   type PendingEphemeralTurn,
   type PendingTurnTarget,
@@ -53,6 +56,7 @@ export const useEphemeral = defineStore('ephemeral', () => {
   const draftChanges = ref<Partial<EphemeralRoom>>({})
 
   let unlistenUserMessage: UnlistenFn | null = null
+  let unlistenActivity: UnlistenFn | null = null
   let disposed = false
 
   void listen<EphemeralUserMessageEvent>(EPHEMERAL_USER_MESSAGE_EVENT, (event) => {
@@ -76,10 +80,27 @@ export const useEphemeral = defineStore('ephemeral', () => {
       // Ambiente sem runtime Tauri (ex.: testes unitários).
     })
 
+  void listen<EphemeralActivityEvent>(EPHEMERAL_ACTIVITY_EVENT, (event) => {
+    const { roomId, activity } = event.payload
+    const nextPending = updatePendingActivity(pendingByRoom.value[roomId], activity)
+    if (nextPending) {
+      pendingByRoom.value = { ...pendingByRoom.value, [roomId]: nextPending }
+    }
+  })
+    .then((fn) => {
+      if (disposed) fn()
+      else unlistenActivity = fn
+    })
+    .catch(() => {
+      // Ambiente sem runtime Tauri (ex.: testes unitários).
+    })
+
   onScopeDispose(() => {
     disposed = true
     unlistenUserMessage?.()
     unlistenUserMessage = null
+    unlistenActivity?.()
+    unlistenActivity = null
   })
 
   function changeDraft(changes: Partial<EphemeralRoom>): void {

@@ -15,12 +15,12 @@ pub(in crate::orchestrator) struct AgentCall {
     pub(in crate::orchestrator) role: String,
     pub(in crate::orchestrator) model: String,
     pub(in crate::orchestrator) resume_session: Option<String>,
-    pub(super) item_id: Option<String>,
-    pub(super) channel_id: Option<i64>,
-    pub(super) user_request: Option<String>,
-    pub(super) mcp: Option<McpLaunch>,
-    pub(super) has_variables: bool,
-    pub(super) collected: StdMutex<ExchangeOutcome>,
+    pub(in crate::orchestrator) item_id: Option<String>,
+    pub(in crate::orchestrator) channel_id: Option<i64>,
+    pub(in crate::orchestrator) user_request: Option<String>,
+    pub(in crate::orchestrator) mcp: Option<McpLaunch>,
+    pub(in crate::orchestrator) has_variables: bool,
+    pub(in crate::orchestrator) collected: StdMutex<ExchangeOutcome>,
 }
 
 impl AgentCall {

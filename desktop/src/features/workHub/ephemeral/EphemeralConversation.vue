@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import UiSelectionMark from '../../../ui/UiSelectionMark.vue'
 import { SELECTED_ROW_CLASSES } from '../../../ui/handDrawn'
+import { HIDDEN_SCROLLBAR_CLASSES } from '../../../ui/pageLayout'
 import { computed, nextTick, ref, watch } from 'vue'
 import { useI18n } from 'vue-i18n'
 import {
@@ -27,6 +28,9 @@ import HighlightSegments from '../../team/composer/HighlightSegments.vue'
 import { findAgentMentions } from '../../team/agentMentions'
 import { composerHighlightSegments, findTaskMentions } from '../../team/composerMentions'
 import ActionBar from '../../team/ActionBar.vue'
+import ExpandEditorButton from '../../team/bar/ExpandEditorButton.vue'
+import { wantsExpandedComposer } from '../../team/bar/expandedDraft'
+import PromptEditorModal from '../../team/bar/PromptEditorModal.vue'
 import { useRoster } from '../../team/useRoster'
 import EmptyFeedGuide from '../../team/conversation/EmptyFeedGuide.vue'
 import { useBacklog } from '../../backlog/useBacklog'
@@ -90,10 +94,14 @@ const pendingTurn = computed(() => ephemeral.pendingOf(props.room.id))
 const sending = computed(() => pendingTurn.value !== undefined)
 const turnError = computed(() => ephemeral.errorOf(props.room.id))
 const locked = computed(() => sending.value)
+const promptModalOpen = ref(false)
+const expanded = computed(() => wantsExpandedComposer(draft.value))
 
 const FIELD_WRAP_CLASSES = 'relative w-full min-w-0 overflow-hidden'
 const FIELD_TEXT_CLASSES = 'font-sans text-body leading-5 [overflow-wrap:break-word]'
-const FIELD_SHARED_CLASSES = `relative block w-full min-w-0 resize-none border-0 bg-transparent ${FIELD_TEXT_CLASSES} text-transparent caret-ink outline-none placeholder:text-faint selection:bg-accent/25 selection:text-transparent`
+const FIELD_SHARED_CLASSES = `relative block field-sizing-content min-h-9 w-full min-w-0 resize-none border-0 bg-transparent ${FIELD_TEXT_CLASSES} ${HIDDEN_SCROLLBAR_CLASSES} text-transparent caret-ink outline-none placeholder:text-faint selection:bg-accent/25 selection:text-transparent`
+const FIELD_COLLAPSED_CLASSES = `${FIELD_SHARED_CLASSES} max-h-36`
+const FIELD_EXPANDED_CLASSES = `${FIELD_SHARED_CLASSES} max-h-56`
 const MIRROR_SHARED_CLASSES = `pointer-events-none absolute inset-0 z-10 overflow-hidden whitespace-pre-wrap ${FIELD_TEXT_CLASSES}`
 
 const highlightSegments = computed(() =>
@@ -239,9 +247,24 @@ watch(
 )
 
 watch(
-  [() => messages.value.length, () => pendingTurn.value?.phase, () => turnError.value],
+  [
+    () => messages.value.length,
+    () => pendingTurn.value?.phase,
+    () => pendingTurn.value?.activity?.tools.length,
+    () => turnError.value,
+  ],
   () => scrollToBottom('smooth'),
 )
+
+function closePromptModal(): void {
+  promptModalOpen.value = false
+  void placeCaret(draft.value.length)
+}
+
+function submitFromModal(): void {
+  promptModalOpen.value = false
+  void send()
+}
 
 async function onTargetSelect(selection: ThreadModelSelection): Promise<void> {
   const nextKind = selection.kind === 'team' ? 'channel' : 'chat'
@@ -493,7 +516,7 @@ function onKeydown(event: KeyboardEvent): void {
                   :disabled="sending"
                   :spellcheck="!hasChips"
                   :placeholder="voice.voice.liveWords.value.length > 0 ? '' : PLACEHOLDER"
-                  :class="[FIELD_SHARED_CLASSES, 'min-h-9 max-h-40']"
+                  :class="expanded ? FIELD_EXPANDED_CLASSES : FIELD_COLLAPSED_CLASSES"
                   @keydown="onKeydown"
                   @input="syncCaret"
                   @click="syncCaret"
@@ -510,6 +533,11 @@ function onKeydown(event: KeyboardEvent): void {
                 icon-class="size-4"
                 :disabled="sending"
                 @press="void pickFiles()"
+              />
+              <ExpandEditorButton
+                v-if="expanded"
+                data-testid="ephemeral-empty-composer-expand"
+                @press="promptModalOpen = true"
               />
               <div class="relative flex items-center" @click.stop>
                 <button
@@ -694,7 +722,7 @@ function onKeydown(event: KeyboardEvent): void {
                 :disabled="sending"
                 :spellcheck="!hasChips"
                 :placeholder="voice.voice.liveWords.value.length > 0 ? '' : PLACEHOLDER"
-                :class="[FIELD_SHARED_CLASSES, 'min-h-9 max-h-40']"
+                :class="expanded ? FIELD_EXPANDED_CLASSES : FIELD_COLLAPSED_CLASSES"
                 @keydown="onKeydown"
                 @input="syncCaret"
                 @click="syncCaret"
@@ -711,6 +739,11 @@ function onKeydown(event: KeyboardEvent): void {
               icon-class="size-4"
               :disabled="sending"
               @press="void pickFiles()"
+            />
+            <ExpandEditorButton
+              v-if="expanded"
+              data-testid="ephemeral-composer-expand"
+              @press="promptModalOpen = true"
             />
             <div class="relative flex items-center" @click.stop>
               <button
@@ -804,6 +837,13 @@ function onKeydown(event: KeyboardEvent): void {
         </ComposerCard>
       </div>
     </footer>
+
+    <PromptEditorModal
+      v-model:draft="draft"
+      :open="promptModalOpen"
+      @close="closePromptModal"
+      @submit="submitFromModal"
+    />
 
     <ContextGraphModal
       v-if="graphMsg && room.projectId !== null"

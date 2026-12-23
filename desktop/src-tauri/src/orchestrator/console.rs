@@ -2,7 +2,8 @@ use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::{Mutex, PoisonError};
 use std::time::{Duration, Instant};
 
-use tauri::{AppHandle, Manager};
+use serde::Serialize;
+use tauri::{AppHandle, Emitter, Manager};
 
 use crate::claude::{ConsoleKind, ConsoleLine, ToolStatus, TurnActivity};
 use crate::events::{AgentChildNode, VokiaEvent};
@@ -18,11 +19,20 @@ const TURN_PAUSED_TEXT: &str = "pausado: limite de uso atingido";
 const TURN_DONE_TEXT: &str = "concluído";
 const TURN_FAILED_PREFIX: &str = "falhou: ";
 const LIVE_ACTIVITY_EMIT_INTERVAL: Duration = Duration::from_millis(100);
+pub const EPHEMERAL_ACTIVITY_EVENT: &str = "ephemeral:activity";
+
+#[derive(Clone, Debug, Serialize)]
+#[serde(rename_all = "camelCase")]
+struct EphemeralActivityEvent {
+    room_id: String,
+    activity: TurnActivity,
+}
 
 pub(crate) struct ConsoleSink<'a> {
     app: &'a AppHandle,
     key: SessionKey,
     item_id: Option<String>,
+    ephemeral_room_id: Option<String>,
     turn_id: String,
     acted: AtomicBool,
     last_plan: Mutex<Option<TurnPlan>>,
@@ -36,6 +46,21 @@ impl<'a> ConsoleSink<'a> {
             app,
             key,
             item_id,
+            ephemeral_room_id: None,
+            turn_id: next_turn_id(),
+            acted: AtomicBool::new(false),
+            last_plan: Mutex::new(None),
+            last_activity: Mutex::new(None),
+            last_activity_emit: Mutex::new(None),
+        }
+    }
+
+    pub(super) fn for_ephemeral(app: &'a AppHandle, key: SessionKey, room_id: String) -> Self {
+        Self {
+            app,
+            key,
+            item_id: None,
+            ephemeral_room_id: Some(room_id),
             turn_id: next_turn_id(),
             acted: AtomicBool::new(false),
             last_plan: Mutex::new(None),
@@ -102,6 +127,15 @@ impl<'a> ConsoleSink<'a> {
         if should_emit {
             if let Ok(mut guard) = self.last_activity.lock() {
                 *guard = Some(activity.clone());
+            }
+            if let Some(room_id) = &self.ephemeral_room_id {
+                let _ = self.app.emit(
+                    EPHEMERAL_ACTIVITY_EVENT,
+                    EphemeralActivityEvent {
+                        room_id: room_id.clone(),
+                        activity: activity.clone(),
+                    },
+                );
             }
             let _ = emit(
                 self.app,

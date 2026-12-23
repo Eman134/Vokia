@@ -112,7 +112,11 @@
     "composerPlaceholder": "Pergunte qualquer coisa. {'@'} arquivos, / comandos",
     "searchRefs": "Buscar refs...",
     "noRefsFound": "Nenhuma ref encontrada.",
-    "selectRefTitle": "Selecionar branch ou worktree"
+    "selectRefTitle": "Selecionar branch ou worktree",
+    "you": "Você",
+    "messageSending": "Enviando…",
+    "agentSending": "Enviando…",
+    "agentResponding": "Respondendo…"
   },
   "app": {
     "unbuiltPage": "Página ainda sem tela no app.",

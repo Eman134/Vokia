@@ -1,0 +1,135 @@
+import type { TurnActivity } from '../../team/events'
+import type { EphemeralMessage, EphemeralTurnResult } from './ephemeralApi'
+
+export type EphemeralTurnPhase = 'sending' | 'responding'
+
+export interface PendingTurnTarget {
+  targetAgentId: string
+  targetAgentName: string
+  providerId: string | null
+  model: string | null
+}
+
+export interface PendingEphemeralTurn extends PendingTurnTarget {
+  tempId: number
+  text: string
+  createdAt: number
+  startedAt: number
+  phase: EphemeralTurnPhase
+  persistedUserMessageId: number | null
+  activity?: TurnActivity
+}
+
+export interface DisplayEphemeralMessage extends EphemeralMessage {
+  pending?: boolean
+}
+
+let nextTempId = -1
+
+export function createPendingTurn(
+  text: string,
+  target: PendingTurnTarget,
+  now = Date.now(),
+): PendingEphemeralTurn {
+  return {
+    tempId: nextTempId--,
+    text,
+    createdAt: now,
+    startedAt: now,
+    phase: 'sending',
+    persistedUserMessageId: null,
+    targetAgentId: target.targetAgentId,
+    targetAgentName: target.targetAgentName,
+    providerId: target.providerId,
+    model: target.model,
+  }
+}
+
+export function mergeEphemeralMessages(
+  current: readonly EphemeralMessage[],
+  incoming: readonly EphemeralMessage[],
+): EphemeralMessage[] {
+  if (incoming.length === 0) return [...current]
+  const incomingIds = new Set(incoming.map((msg) => msg.id))
+  const kept = current.filter((msg) => !incomingIds.has(msg.id))
+  return [...kept, ...incoming]
+}
+
+export function confirmPendingUserMessage(
+  current: readonly EphemeralMessage[],
+  pending: PendingEphemeralTurn | undefined,
+  userMessage: EphemeralMessage,
+): { messages: EphemeralMessage[]; pending: PendingEphemeralTurn | undefined } {
+  const messages = mergeEphemeralMessages(current, [userMessage])
+  if (!pending) return { messages, pending }
+  return {
+    messages,
+    pending: {
+      ...pending,
+      phase: 'responding',
+      persistedUserMessageId: userMessage.id,
+    },
+  }
+}
+
+export function updatePendingActivity(
+  pending: PendingEphemeralTurn | undefined,
+  activity: TurnActivity,
+): PendingEphemeralTurn | undefined {
+  if (!pending) return undefined
+  return {
+    ...pending,
+    phase: 'responding',
+    activity,
+  }
+}
+
+export function parseEphemeralActivity(raw: string | null | undefined): TurnActivity | null {
+  if (!raw || !raw.trim()) return null
+  try {
+    const parsed = JSON.parse(raw) as Partial<TurnActivity>
+    if (!parsed || !Array.isArray(parsed.tools)) return null
+    return parsed as TurnActivity
+  } catch {
+    return null
+  }
+}
+
+export function completeTurnMessages(
+  current: readonly EphemeralMessage[],
+  result: EphemeralTurnResult,
+): EphemeralMessage[] {
+  const appended = result.assistantMessage
+    ? [result.userMessage, result.assistantMessage]
+    : [result.userMessage]
+  return mergeEphemeralMessages(current, appended)
+}
+
+export function buildDisplayMessages(
+  roomId: string,
+  persisted: readonly EphemeralMessage[],
+  pending: PendingEphemeralTurn | undefined,
+): DisplayEphemeralMessage[] {
+  if (!pending) return [...persisted]
+  const alreadyPersisted =
+    pending.persistedUserMessageId !== null &&
+    persisted.some((msg) => msg.id === pending.persistedUserMessageId)
+  if (alreadyPersisted) return [...persisted]
+  // Se a lista recarregou do banco antes do evento chegar, evita duplicar a última mensagem igual do usuário.
+  const last = persisted[persisted.length - 1]
+  if (last && last.fromAgent === 'user' && last.text.trim() === pending.text.trim()) {
+    return [...persisted]
+  }
+  const optimistic: DisplayEphemeralMessage = {
+    id: pending.tempId,
+    roomId,
+    fromAgent: 'user',
+    toAgent: pending.targetAgentName,
+    text: pending.text,
+    activity: null,
+    usage: null,
+    createdAt: pending.createdAt,
+    pending: pending.phase === 'sending',
+  }
+  return [...persisted, optimistic]
+}
