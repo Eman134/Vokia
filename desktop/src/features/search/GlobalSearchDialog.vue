@@ -15,7 +15,7 @@ import {
 } from './useGlobalSearch'
 
 const OVERLAY_CLASSES =
-  'fixed inset-0 z-50 flex items-start justify-center bg-overlay px-4 pt-[min(12vh,5.5rem)] pb-6'
+  'fixed inset-0 z-60 flex items-start justify-center bg-overlay px-4 pt-[min(12vh,5.5rem)] pb-6'
 const FRAME_CLASSES =
   'flex w-full max-w-2xl max-h-[min(76dvh,640px)] flex-col overflow-hidden rounded-md border border-line bg-surface shadow-paper'
 const HEADER_CLASSES = 'flex items-center gap-2.5 border-b border-line px-4 py-3'

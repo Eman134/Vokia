@@ -4,7 +4,6 @@ import GlobalWorkPage from '../features/workHub/GlobalWorkPage.vue'
 import AgentesPage from '../features/agents/AgentesPage.vue'
 import SkillsPage from '../features/skills/SkillsPage.vue'
 import ArtefatosPage from '../features/artifacts/ArtefatosPage.vue'
-import ConfiguracoesPage from '../features/settings/ConfiguracoesPage.vue'
 import OnboardingPage from '../features/onboarding/OnboardingPage.vue'
 import MemoriaPage from '../features/memory/MemoriaPage.vue'
 import NovoProjetoPage from '../features/projects/NovoProjetoPage.vue'
@@ -21,7 +20,6 @@ export const PAGE_VIEWS: Partial<Record<AppPage, readonly Component[]>> = {
   estatisticas: [EstatisticasPage],
   skills: [SkillsPage],
   canvas: [ArtefatosPage],
-  config: [ConfiguracoesPage],
   onboarding: [OnboardingPage],
   memoria: [MemoriaPage],
   'novo-projeto': [NovoProjetoPage],

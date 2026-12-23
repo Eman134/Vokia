@@ -199,6 +199,12 @@ function closeAddMenu(): void {
   void nextTick(() => (addButton.value?.$el as HTMLElement | undefined)?.focus())
 }
 
+function onAddMenuEscape(event: KeyboardEvent): void {
+  if (!addOpen.value) return
+  event.stopPropagation()
+  closeAddMenu()
+}
+
 function addToQueue(cli: string): void {
   closeAddMenu()
   void saveOrder([...queue.value, cli])
@@ -289,7 +295,7 @@ function addToQueue(cli: string): void {
       </p>
 
       <div class="flex flex-wrap items-center gap-2">
-        <div v-if="outsideQueue.length > 0" class="relative" @keydown.esc="closeAddMenu()">
+        <div v-if="outsideQueue.length > 0" class="relative" @keydown.esc="onAddMenuEscape">
           <UiButton
             ref="addButton"
             variant="quiet"

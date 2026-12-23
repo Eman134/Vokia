@@ -13,6 +13,7 @@ import QuickRunDialog from '../features/quickRun/QuickRunDialog.vue'
 import { useQuickRun } from '../features/quickRun/useQuickRun'
 import GlobalSearchDialog from '../features/search/GlobalSearchDialog.vue'
 import { useGlobalSearch } from '../features/search/useGlobalSearch'
+import SettingsModal from '../features/settings/SettingsModal.vue'
 import TerminalModelPalette from '../features/terminal/TerminalModelPalette.vue'
 import UpdatePrompt from '../features/updater/UpdatePrompt.vue'
 import CloseConfirmDialog from './CloseConfirmDialog.vue'
@@ -46,6 +47,8 @@ watch(
   <TaskItemModal />
   <PlanDialog />
   <ProviderSetupDialog />
+  <!-- Montado só ao abrir: entra por último no body e cobre o diálogo de onde foi chamado. -->
+  <SettingsModal v-if="navigation.settingsOpen" />
 
   <!-- Paletas rápidas (Ctrl+K / Ctrl+Shift+K / modelos) -->
   <GlobalSearchDialog />

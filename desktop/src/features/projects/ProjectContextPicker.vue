@@ -63,25 +63,24 @@ function onPointerDown(event: PointerEvent): void {
   }
 }
 
-function onKeydown(event: KeyboardEvent): void {
-  if (open.value && event.key === 'Escape') {
-    open.value = false
-  }
+// O modal de Configurações também fecha no Escape: com a lista aberta, só a lista fecha.
+function onEscape(event: KeyboardEvent): void {
+  if (!open.value) return
+  event.stopPropagation()
+  open.value = false
 }
 
 onMounted(() => {
   window.addEventListener('pointerdown', onPointerDown)
-  window.addEventListener('keydown', onKeydown)
 })
 
 onUnmounted(() => {
   window.removeEventListener('pointerdown', onPointerDown)
-  window.removeEventListener('keydown', onKeydown)
 })
 </script>
 
 <template>
-  <div ref="rootRef" class="relative inline-flex items-center">
+  <div ref="rootRef" class="relative inline-flex items-center" @keydown.esc="onEscape">
     <button
       type="button"
       class="inline-flex cursor-pointer items-center gap-1.5 rounded-sm px-1.5 py-0.5 text-tiny text-muted transition-colors hover:bg-hover hover:text-ink"

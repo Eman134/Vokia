@@ -44,7 +44,7 @@ function onKeydown(event: KeyboardEvent): void {
 }
 
 // Na gaveta, escolher um destino já é o fim da visita à sidebar.
-watch([() => navigation.page, () => navigation.workView, () => feed.screen], () => visibility.closeDrawer())
+watch([() => navigation.page, () => navigation.workView, () => navigation.settingsOpen, () => feed.screen], () => visibility.closeDrawer())
 
 onMounted(() => {
   if (visibility.narrow) aside.value?.focus()

@@ -47,7 +47,7 @@ export const useGuidedTour = defineStore('guidedTour', () => {
   const isLastStep = computed(() => activeIndex.value === sequence.value.length - 1)
 
   function isHere({ place }: TourStep): boolean {
-    return navigation.page === place.page && (place.page !== 'work-hub' || navigation.workView.kind === place.view)
+    return place !== null && navigation.page === place.page && (place.page !== 'work-hub' || navigation.workView.kind === place.view)
   }
 
   async function persist(): Promise<void> {
@@ -90,7 +90,7 @@ export const useGuidedTour = defineStore('guidedTour', () => {
 
   function showStep(step: TourStep): void {
     activeStepId.value = step.id
-    if (isHere(step)) return
+    if (step.place === null || isHere(step)) return
     if (step.place.page !== 'work-hub') navigation.goTo(step.place.page)
     else if (step.place.view === 'home') navigation.openHome()
     else navigation.openConversation()

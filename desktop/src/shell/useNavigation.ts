@@ -36,6 +36,8 @@ export const useNavigation = defineStore('navigation', () => {
   const pendingArtifactGroupId = ref<string | null>(null)
   // Página de onde um artefato foi aberto (ex.: a conversa), para o Back da página Work voltar a ela.
   const artifactReturnPage = ref<AppPage | null>(null)
+  // Configurações abre em modal sobre a página atual: `page` não muda.
+  const settingsOpen = ref(false)
   const pendingSettingsSection = ref<string | null>(null)
   const pendingCardId = ref<string | null>(null)
   const pendingMessageTarget = ref<PendingMessageTarget | null>(null)
@@ -77,6 +79,11 @@ export const useNavigation = defineStore('navigation', () => {
       openSettingsSection(PROJECTS_SECTION_TITLE)
       return
     }
+    if (target === 'config') {
+      settingsOpen.value = true
+      return
+    }
+    closeSettings()
     const pty = usePtyTerminals()
     if (pty.workspaceOpen) {
       pty.closeWorkspace()
@@ -172,6 +179,10 @@ export const useNavigation = defineStore('navigation', () => {
     goTo('config')
   }
 
+  function closeSettings(): void {
+    settingsOpen.value = false
+  }
+
   function takePendingSettingsSection(): string | null {
     const section = pendingSettingsSection.value
     pendingSettingsSection.value = null
@@ -229,6 +240,7 @@ export const useNavigation = defineStore('navigation', () => {
     pendingArtifactPlanId,
     pendingArtifactDocumentId,
     pendingArtifactGroupId,
+    settingsOpen,
     pendingSettingsSection,
     pendingCardId,
     pendingMessageTarget,
@@ -249,6 +261,7 @@ export const useNavigation = defineStore('navigation', () => {
     takePendingArtifactGroupId,
     takeArtifactReturnPage,
     openSettingsSection,
+    closeSettings,
     takePendingSettingsSection,
     openCard,
     takePendingCardId,

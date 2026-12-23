@@ -33,7 +33,7 @@ const PROJECT_STEPS = [
   { id: 'memoria', page: 'memoria', target: '[data-testid="topbar-project-memory"]' },
   { id: 'painel', page: 'work-hub', target: '[data-testid="topbar-panel-button"]' },
   { id: 'inbox', page: 'inbox', target: '[data-testid="sidebar-inbox"]' },
-  { id: 'config', page: 'config', target: '[data-testid="sidebar-settings"]' },
+  { id: 'config', page: 'inbox', target: '[data-testid="sidebar-settings"]' },
 ]
 const FULL_TOUR_LENGTH = PROJECT_STEPS.length + 2
 

@@ -68,6 +68,7 @@ function openRunThread(quickId: string): void {
   <UiModal
     :open="quickRun.isOpen"
     size="lg"
+    z-index="confirm"
     :title="t('quickRun.title')"
     test-id="quick-run-dialog"
     @close="quickRun.close()"

@@ -12,7 +12,7 @@ import { useNavigation } from '../useNavigation'
 import { useShellLayout } from '../useShellLayout'
 import { usePagePings } from './usePagePings'
 
-const PAGES_WITHOUT_ISLAND: ReadonlySet<AppPage> = new Set(['config', 'novo-projeto', 'onboarding'])
+const PAGES_WITHOUT_ISLAND: ReadonlySet<AppPage> = new Set(['novo-projeto', 'onboarding'])
 const GLOBAL_PAGES: ReadonlySet<AppPage> = new Set(['inbox', 'estatisticas', 'skills'])
 const DONE_COLUMN = 'Done'
 

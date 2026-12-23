@@ -206,8 +206,8 @@ export const useNovoProjeto = defineStore('newProject', () => {
   function back() {
     if (step.value === FIRST_STEP) {
       reset()
-      if (projects.projects.length === 0) navigation.openHome()
-      else navigation.goTo('projetos')
+      navigation.openHome()
+      if (projects.projects.length > 0) navigation.goTo('projetos')
       return
     }
     step.value = (step.value - 1) as WizardStep

@@ -92,7 +92,7 @@ async function checkExecuteAndRecent() {
   await key('Enter', 'Enter', 13)
   await sleep(SETTLE_MS * 2)
   const opened = await evaluate(`${STORE_JS('providers')}.setupOpen`)
-  check('Enter executa a ação: fecha a busca, vai para Configurações e abre os provedores', !(await exists(DIALOG)) && opened && (await evaluate(`${STORE_JS('navigation')}.page`)) === 'config', { opened })
+  check('Enter executa a ação: fecha a busca, abre Configurações e os provedores', !(await exists(DIALOG)) && opened && (await evaluate(`${STORE_JS('navigation')}.settingsOpen`)) === true, { opened })
   await evaluate(`${STORE_JS('providers')}.closeSetup()`)
   await sleep(SETTLE_MS)
   await openPalette()

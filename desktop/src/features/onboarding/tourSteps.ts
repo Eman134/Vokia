@@ -5,12 +5,13 @@ export type TourCardSide = 'right' | 'left' | 'below' | 'above'
 
 export type TourPlace =
   | { page: 'work-hub'; view: Exclude<WorkView['kind'], 'room'> }
-  | { page: Exclude<AppPage, 'work-hub' | 'onboarding' | 'projetos'> }
+  | { page: Exclude<AppPage, 'work-hub' | 'onboarding' | 'projetos' | 'config'> }
 
 // O `id` também é a chave dos textos em `onboarding.tour.steps`.
 export interface TourStep {
   id: string
-  place: TourPlace
+  // Sem lugar próprio, a etapa aparece sobre a página em que o usuário estiver.
+  place: TourPlace | null
   // O primeiro visível é destacado; sem nenhum (ex.: páginas ocultas), o cartão fica no canto da janela, à esquerda se `side` for 'left'.
   targets: readonly string[]
   side: TourCardSide
@@ -39,7 +40,7 @@ export const TOUR_STEPS: readonly TourStep[] = [
   { id: 'memoria', place: { page: 'memoria' }, targets: [testId('topbar-project-memory')], side: 'below', needs: 'project' },
   { id: 'painel', place: { page: 'work-hub', view: 'conversation' }, targets: [testId('topbar-panel-button')], side: 'below', needs: 'project' },
   { id: 'inbox', place: { page: 'inbox' }, targets: [testId('sidebar-inbox')], side: 'right', needs: 'project' },
-  { id: 'config', place: { page: 'config' }, targets: [testId('sidebar-settings')], side: 'right', needs: 'project' },
+  { id: 'config', place: null, targets: [testId('sidebar-settings')], side: 'right', needs: 'project' },
   { id: 'skills', place: { page: 'skills' }, targets: [], side: 'right', hintOnly: true },
   { id: 'estatisticas', place: { page: 'estatisticas' }, targets: [], side: 'right', hintOnly: true },
 ]

@@ -19,7 +19,6 @@ const terminals = usePtyTerminals()
 const workspaceTree = useWorkspaceTree()
 
 const terminalsOpen = computed(() => terminals.workspaceOpen)
-const settingsOpen = computed(() => navigation.page === 'config' && !terminalsOpen.value && !workspaceTree.isEditorPageActive)
 const terminalsLabel = computed(() =>
   terminals.totalCount > 0 ? `${t('nav.terminals')}: ${t('terminal.workspace.activeCount', { count: terminals.totalCount })}` : t('nav.terminals'),
 )
@@ -50,9 +49,10 @@ function toggleTerminals(): void {
       <button
         type="button"
         data-testid="sidebar-settings"
-        :class="[ICON_BUTTON_CLASSES, settingsOpen && ICON_BUTTON_ON_CLASSES]"
+        :class="[ICON_BUTTON_CLASSES, navigation.settingsOpen && ICON_BUTTON_ON_CLASSES]"
         :aria-label="PAGE_LABELS.config"
-        :aria-current="settingsOpen ? 'page' : undefined"
+        aria-haspopup="dialog"
+        :aria-expanded="navigation.settingsOpen"
         @click="navigation.goTo('config')"
       >
         <UiIcon :icon="Settings" :size="ICON_SIZE" />
