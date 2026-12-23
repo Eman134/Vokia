@@ -2598,5 +2598,15 @@
       "cardTitle": "Card",
       "cardText": "Surface that groups related content."
     }
+  },
+  "ephemeral": {
+    "emptyMessage": "The message cannot be empty.",
+    "roomNotFound": "Room {id} not found.",
+    "roomInstructions": "Conversation instructions:",
+    "agentInstructions": "Agent instructions:",
+    "history": "Recent history:",
+    "userLabel": "User",
+    "cliExit": "CLI '{command}' exited with code {code}.",
+    "cliFailed": "Failed to run '{command}': {error}"
   }
 }

@@ -2598,5 +2598,15 @@
       "cardTitle": "Cartão",
       "cardText": "Superfície para agrupar conteúdo relacionado."
     }
+  },
+  "ephemeral": {
+    "emptyMessage": "A mensagem não pode ser vazia.",
+    "roomNotFound": "Sala {id} não encontrada.",
+    "roomInstructions": "Instruções da conversa:",
+    "agentInstructions": "Instruções do agente:",
+    "history": "Histórico recente:",
+    "userLabel": "Usuário",
+    "cliExit": "CLI '{command}' terminou com código {code}.",
+    "cliFailed": "Falha ao executar '{command}': {error}"
   }
 }

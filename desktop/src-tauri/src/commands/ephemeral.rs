@@ -1,4 +1,5 @@
-use std::path::PathBuf;
+use std::path::{Path, PathBuf};
+use std::process::Stdio;
 
 use serde::Serialize;
 use tauri::{AppHandle, Manager, State};
@@ -7,7 +8,9 @@ use crate::db::{
     DbState, EphemeralMember, EphemeralMessage, EphemeralRoom, NewEphemeralRoom,
     PromoteEphemeralResult,
 };
+use crate::i18n::{self, locale_from_app};
 use crate::providers::ProviderRegistry;
+use crate::silent_process::configure_tokio_command;
 
 #[derive(Clone, Debug, Serialize)]
 #[serde(rename_all = "camelCase")]
@@ -130,9 +133,10 @@ pub async fn send_ephemeral_turn(
     cwd_override: Option<String>,
     execution_mode: Option<String>,
 ) -> Result<EphemeralTurnResult, String> {
+    let locale = locale_from_app(&app);
     let clean_text = text.trim().to_string();
     if clean_text.is_empty() {
-        return Err("A mensagem não pode ser vazia.".to_string());
+        return Err(i18n::text(locale, "ephemeral.emptyMessage").to_string());
     }
 
     let (room, history, cwd, chosen_provider, chosen_model, agent_instructions) = {
@@ -140,7 +144,7 @@ pub async fn send_ephemeral_turn(
         let room = db
             .read_ephemeral_room(&room_id)
             .map_err(|e| e.to_string())?
-            .ok_or_else(|| format!("Sala {room_id} não encontrada."))?;
+            .ok_or_else(|| i18n::format(locale, "ephemeral.roomNotFound", &[("id", &room_id)]))?;
         let history = db
             .list_ephemeral_messages(&room_id, 24)
             .unwrap_or_default();
@@ -212,37 +216,40 @@ pub async fn send_ephemeral_turn(
     let _ = std::fs::create_dir_all(&cwd);
 
     // Build compact conversational prompt including room/agent instructions and recent history.
+    let user_label = i18n::text(locale, "ephemeral.userLabel");
     let mut prompt = String::new();
     if !room.instructions.trim().is_empty() {
-        prompt.push_str("Instruções da conversa:\n");
+        prompt.push_str(i18n::text(locale, "ephemeral.roomInstructions"));
+        prompt.push('\n');
         prompt.push_str(room.instructions.trim());
         prompt.push_str("\n\n");
     }
     if !agent_instructions.trim().is_empty() {
-        prompt.push_str("Instruções do agente:\n");
+        prompt.push_str(i18n::text(locale, "ephemeral.agentInstructions"));
+        prompt.push('\n');
         prompt.push_str(agent_instructions.trim());
         prompt.push_str("\n\n");
     }
     if !history.is_empty() {
-        prompt.push_str("Histórico recente:\n");
+        prompt.push_str(i18n::text(locale, "ephemeral.history"));
+        prompt.push('\n');
         for msg in &history {
-            let role = if msg.from_agent == "user" {
-                "Usuário"
-            } else {
-                &msg.from_agent
-            };
+            let role = if msg.from_agent == "user" { user_label } else { &msg.from_agent };
             prompt.push_str(&format!("{role}: {}\n", msg.text));
         }
         prompt.push('\n');
     }
-    prompt.push_str(&format!("Usuário: {clean_text}"));
+    prompt.push_str(&format!("{user_label}: {clean_text}"));
 
     let exec_mode = execution_mode.as_deref().unwrap_or("auto");
     let args = build_ephemeral_cli_args(&provider_id, exec_mode, chosen_model.as_deref(), prompt);
 
-    let output = tokio::process::Command::new(&command_name)
+    // stdin fechado: um CLI que esperasse entrada deixaria a conversa presa.
+    let output = configure_tokio_command(Path::new(&command_name))
         .args(&args)
         .current_dir(&cwd)
+        .stdin(Stdio::null())
+        .kill_on_drop(true)
         .output()
         .await;
 
@@ -273,7 +280,8 @@ pub async fn send_ephemeral_turn(
                 } else if !stdout.is_empty() {
                     stdout
                 } else {
-                    format!("CLI '{command_name}' terminou com código {:?}.", out.status.code())
+                    let code = out.status.code().map(|code| code.to_string()).unwrap_or_else(|| "?".to_string());
+                    i18n::format(locale, "ephemeral.cliExit", &[("command", &command_name), ("code", &code)])
                 };
                 Ok(EphemeralTurnResult {
                     user_message,
@@ -285,7 +293,7 @@ pub async fn send_ephemeral_turn(
         Err(e) => Ok(EphemeralTurnResult {
             user_message,
             assistant_message: None,
-            error: Some(format!("Falha ao executar '{command_name}': {e}")),
+            error: Some(i18n::format(locale, "ephemeral.cliFailed", &[("command", &command_name), ("error", &e.to_string())])),
         }),
     }
 }
