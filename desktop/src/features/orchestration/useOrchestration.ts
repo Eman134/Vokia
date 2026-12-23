@@ -1,13 +1,15 @@
-import { ref } from 'vue'
+import { ref, watch } from 'vue'
 import { defineStore } from 'pinia'
+import { useProjects } from '../projects/useProjects'
 import { onEvent } from '../team/eventRegistry'
 import { useFeed } from '../team/useFeed'
 import type { Agent, VokiaBatchProgress } from '../team/events'
 import { syncFlowDrafts } from './flowSync'
 import * as orchestrationApi from './orchestrationApi'
 import type { FlowProblem, OrchPlacementDraft, OrchTaskStage, OrchTeamDraft, OrchestrationSnapshot, TeamFlowDraft } from './orchestrationTypes'
+import { forgetFlowDraft } from './useFlowDraft'
 
-// A orquestração é global: um só snapshot para todos os projetos, recarregado a cada evento de mudança.
+// A orquestração é por projeto: recarregada a cada evento de mudança e ao trocar de projeto selecionado.
 function parseProblems(error: unknown): FlowProblem[] {
   try {
     const parsed: unknown = JSON.parse(errorText(error))
@@ -26,6 +28,7 @@ export function batchKey(batch: Pick<VokiaBatchProgress, 'projectId' | 'leader' 
 }
 
 export const useOrchestration = defineStore('orchestration', () => {
+  const projects = useProjects()
   const snapshot = ref<OrchestrationSnapshot | null>(null)
   // Placar de cada lote aberto, por projeto, líder e card; o evento done tira o lote da lista.
   const batches = ref(new Map<string, VokiaBatchProgress>())
@@ -55,21 +58,37 @@ export const useOrchestration = defineStore('orchestration', () => {
     feed.feed.push({ type: 'error', message: errorText(error) })
   }
 
-  // Resposta de carga anterior é descartada pela sequência; a tela não é limpa entre cargas.
-  async function load(): Promise<boolean> {
+  // Resposta de carga anterior é descartada pela sequência; ao trocar de projeto, limpa rascunhos do projeto anterior.
+  async function load(resetDrafts = false): Promise<boolean> {
     const seq = (loadSeq += 1)
     try {
       const next = await orchestrationApi.fetchOrchestration()
       if (seq !== loadSeq) return false
       const previousTeamIds = snapshot.value?.teams.map((team) => team.id) ?? []
+      if (resetDrafts) {
+        for (const teamId of previousTeamIds) forgetFlowDraft(teamId)
+      }
       snapshot.value = next
-      syncFlowDrafts(next, previousTeamIds)
+      syncFlowDrafts(next, resetDrafts ? [] : previousTeamIds)
       return true
     } catch (error) {
       if (seq === loadSeq) reportError(error)
       return false
     }
   }
+
+  watch(
+    () => projects.selected?.id ?? null,
+    (nextId, prevId) => {
+      if (nextId === prevId) return
+      if (nextId === null) {
+        for (const team of snapshot.value?.teams ?? []) forgetFlowDraft(team.id)
+        snapshot.value = null
+        return
+      }
+      void load(true)
+    },
+  )
 
   // Escrita não mexe no estado: a tela muda quando o evento orchestration-changed recarregar.
   async function write(operation: () => Promise<unknown>): Promise<boolean> {

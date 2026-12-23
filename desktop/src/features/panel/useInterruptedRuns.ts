@@ -1,5 +1,6 @@
-import { ref } from 'vue'
+import { ref, watch } from 'vue'
 import { defineStore } from 'pinia'
+import { useProjects } from '../projects/useProjects'
 import { useFeed } from '../team/useFeed'
 import {
   discardInterruptedRun,
@@ -10,6 +11,7 @@ import {
 import { usePanelTab } from './usePanelTab'
 
 export const useInterruptedRuns = defineStore('interruptedRuns', () => {
+  const projects = useProjects()
   const runs = ref<InterruptedRun[]>([])
   const feed = useFeed()
   const panelTab = usePanelTab()
@@ -58,6 +60,13 @@ export const useInterruptedRuns = defineStore('interruptedRuns', () => {
       await load()
     }
   }
+
+  watch(
+    () => projects.selected?.id,
+    (nextId, prevId) => {
+      if (nextId !== prevId && nextId !== undefined) void load()
+    },
+  )
 
   return { runs, start, resume, discard }
 })

@@ -14,9 +14,6 @@ import {
   ROLE_INSTRUCTIONS_LABEL,
   ROLE_NAME_LABEL,
 } from './agentesCopy'
-import GlobalScopeToggle from '../orchestration/GlobalScopeToggle.vue'
-import { useGlobalCatalog } from '../orchestration/useGlobalCatalog'
-import { useProjects } from '../projects/useProjects'
 import type { Role } from './rolesApi'
 import { useRoles } from './useRoles'
 import { useRoster } from '../team/useRoster'
@@ -33,14 +30,11 @@ const emit = defineEmits<{ saved: [role: Role]; close: [] }>()
 const { t } = useI18n()
 const roles = useRoles()
 const roster = useRoster()
-const projects = useProjects()
-const globalCatalog = useGlobalCatalog()
 const { reportError } = useErrorBalloon()
 
 const name = ref(props.role?.name ?? props.template?.name ?? '')
 const description = ref(props.role?.description ?? props.template?.description ?? '')
 const instructions = ref(props.role?.instructions ?? props.template?.instructions ?? '')
-const isGlobal = ref(props.role ? globalCatalog.isGlobal('role', projects.selected?.id, props.role.id) : false)
 const submitting = ref(false)
 
 function close(): void {
@@ -62,7 +56,6 @@ async function submit(): Promise<void> {
     const saved = props.role
       ? await updateRole(props.role)
       : await roles.create({ name: name.value, description: description.value, instructions: instructions.value })
-    globalCatalog.setGlobal('role', projects.selected?.id, saved.id, isGlobal.value)
     submitting.value = false
     emit('saved', saved)
     emit('close')
@@ -95,11 +88,6 @@ async function submit(): Promise<void> {
           class="min-h-72 resize-y leading-relaxed"
         />
       </label>
-      <GlobalScopeToggle
-        v-model="isGlobal"
-        :label="t('agents.roleGlobalLabel')"
-        :hint="t('agents.roleGlobalHint')"
-      />
     </fieldset>
 
     <template #footer>

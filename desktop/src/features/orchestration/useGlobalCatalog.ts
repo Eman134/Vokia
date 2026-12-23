@@ -51,7 +51,7 @@ export const useGlobalCatalog = defineStore('globalCatalog', () => {
 
   function isGlobal(kind: GlobalCatalogKind, projectId: number | null | undefined, id: string): boolean {
     const key = keyOf(projectId, id)
-    return listOf(kind).includes(key) || listOf(kind).includes(id)
+    return listOf(kind).includes(key)
   }
 
   function setGlobal(kind: GlobalCatalogKind, projectId: number | null | undefined, id: string, enabled: boolean): void {

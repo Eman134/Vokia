@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { computed, onMounted, ref } from 'vue'
+import { computed, onMounted, ref, watch } from 'vue'
 import { Copy, HelpCircle, Upload } from 'lucide-vue-next'
 import { useI18n } from 'vue-i18n'
 import { PAGE_INSET_CLASSES } from '../../ui/pageLayout'
@@ -99,6 +99,14 @@ async function loadAll(): Promise<void> {
 }
 
 onMounted(loadAll)
+
+watch(currentProjectId, (nextId, prevId) => {
+  if (nextId !== null && nextId !== prevId) {
+    focusAgentId.value = null
+    focusRoleName.value = null
+    void loadAll()
+  }
+})
 </script>
 
 <template>

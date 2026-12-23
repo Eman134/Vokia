@@ -5,9 +5,8 @@ import { BarChart3 } from 'lucide-vue-next'
 import { PAGE_LABELS } from '../../shell/railNav'
 import { useNavigation } from '../../shell/useNavigation'
 import UiButton from '../../ui/UiButton.vue'
-import { PAGE_INSET_CLASSES } from '../../ui/pageLayout'
-import UiPageHeader from '../../ui/UiPageHeader.vue'
 import UiHandLine from '../../ui/UiHandLine.vue'
+import UiModal from '../../ui/UiModal.vue'
 import { HAND_MARK_CLASSES, INK_FOCUS_CLASSES, handReveal } from '../../ui/handDrawn'
 import UserAvatar from '../profile/UserAvatar.vue'
 import UserProfileForm from '../profile/UserProfileForm.vue'
@@ -39,17 +38,19 @@ import {
   settingsSectionLabel,
 } from './configuracoesSample'
 
-const PAGE_CLASSES = `flex min-w-0 flex-1 flex-col @max-3xl/page:overflow-y-auto @3xl/page:overflow-hidden ${PAGE_INSET_CLASSES}`
+// Altura fixa: trocar de seção não redimensiona nem desloca o modal.
+const DIALOG_CLASSES = 'h-[85vh]'
+// As seções usam as variantes `@…/page`: o corpo do modal faz o papel do contêiner da página.
+const BODY_CLASSES = '@container/page'
+const LAYOUT_CLASSES = 'flex min-h-0 flex-col items-start gap-6 @3xl/page:h-full @3xl/page:flex-row'
 const NAV_ITEM_CLASSES = `group relative block w-full cursor-pointer rounded-md px-3 py-2 text-left text-control ${INK_FOCUS_CLASSES}`
 const NAV_ITEM_ACTIVE_CLASSES = 'font-semibold text-ink'
 const NAV_ITEM_IDLE_CLASSES = 'text-muted hover:bg-surface-2 hover:text-ink'
 const NAV_ITEM_MARK_CLASSES = `${HAND_MARK_CLASSES} bottom-0.5 left-3 w-[calc(100%-1.5rem)]`
 const NAV_CLASSES = 'flex w-full shrink-0 flex-col gap-3 @max-3xl/page:flex-row @max-3xl/page:flex-wrap @max-3xl/page:gap-x-6 @3xl/page:max-h-full @3xl/page:w-[210px] @3xl/page:overflow-y-auto'
 const PROFILE_AVATAR_SIZE = 40
-const PROFILE_CLASSES = 'flex max-w-[860px] flex-col gap-4 rounded-md border border-line bg-surface p-4'
-const COLUMN_NARROW_CLASSES = 'max-w-[860px]'
-const COLUMN_WIDE_CLASSES = 'max-w-[1280px]'
-const COLUMN_CLASSES = 'flex w-full min-w-0 flex-1 basis-0 flex-col gap-4 @3xl/page:h-full @3xl/page:overflow-x-hidden @3xl/page:overflow-y-auto @3xl/page:pr-2'
+const PROFILE_CLASSES = 'flex flex-col gap-4 rounded-md border border-line bg-surface p-4'
+const COLUMN_CLASSES = 'flex w-full min-w-0 flex-col gap-4 @3xl/page:h-full @3xl/page:flex-1 @3xl/page:overflow-x-hidden @3xl/page:overflow-y-auto @3xl/page:pr-2'
 
 const ALL_NAV_SECTIONS = new Set<string>(SETTINGS_NAV_GROUPS.flatMap((group) => group.sections))
 
@@ -118,22 +119,28 @@ async function save(): Promise<void> {
 </script>
 
 <template>
-  <div :class="PAGE_CLASSES">
-    <UiPageHeader :title="PAGE_LABELS.config">
-      <template #actions>
-        <UiButton
-          variant="quiet"
-          size="sm"
-          data-testid="settings-open-analytics"
-          @press="navigation.goTo('estatisticas')"
-        >
-          <BarChart3 class="size-3.5" aria-hidden="true" />
-          {{ t('usage.panel.openAnalytics') }}
-        </UiButton>
-      </template>
-    </UiPageHeader>
+  <UiModal
+    open
+    size="2xl"
+    test-id="settings-modal"
+    :title="PAGE_LABELS.config"
+    :dialog-class="DIALOG_CLASSES"
+    :body-class="BODY_CLASSES"
+    @close="navigation.closeSettings()"
+  >
+    <template #header-actions>
+      <UiButton
+        variant="quiet"
+        size="sm"
+        data-testid="settings-open-analytics"
+        @press="navigation.goTo('estatisticas')"
+      >
+        <BarChart3 class="size-3.5" aria-hidden="true" />
+        {{ t('usage.panel.openAnalytics') }}
+      </UiButton>
+    </template>
 
-    <div class="mt-5 flex min-h-0 flex-1 flex-col items-start gap-6 @3xl/page:flex-row">
+    <div :class="LAYOUT_CLASSES">
       <nav :aria-label="t('settings.sectionsAria')" :class="NAV_CLASSES">
         <div v-for="group in SETTINGS_NAV_GROUPS" :key="group.label" class="flex flex-col gap-0.5">
           <span class="px-3 pb-1 text-tiny font-semibold uppercase tracking-wide text-faint">
@@ -153,7 +160,7 @@ async function save(): Promise<void> {
         </div>
       </nav>
 
-      <div :class="[COLUMN_CLASSES, activeSection === MCP_SECTION_TITLE || activeSection === PROJECTS_SECTION_TITLE ? COLUMN_WIDE_CLASSES : COLUMN_NARROW_CLASSES]">
+      <div :class="COLUMN_CLASSES">
         <section v-if="activeSection === GENERAL_SECTION_TITLE" :class="PROFILE_CLASSES" data-testid="profile-row" :aria-label="t('settings.yourProfile')">
           <div class="flex items-center gap-3">
             <UserAvatar :size="PROFILE_AVATAR_SIZE" />
@@ -272,5 +279,5 @@ async function save(): Promise<void> {
         </template>
       </div>
     </div>
-  </div>
+  </UiModal>
 </template>

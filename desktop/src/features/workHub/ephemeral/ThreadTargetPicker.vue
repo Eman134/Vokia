@@ -56,11 +56,13 @@ function saveRecentTargets(entries: RecentTargetEntry[]): void {
 
 const props = withDefaults(
   defineProps<{
+    projectId?: number | null
     providerId?: string | null
     model?: string | null
     members?: EphemeralMember[]
   }>(),
   {
+    projectId: undefined,
     providerId: 'claude',
     model: null,
     members: () => [],
@@ -72,7 +74,7 @@ const emit = defineEmits<{
 }>()
 
 const providersStore = useProviders()
-const catalog = useThreadTargetCatalog()
+const catalog = useThreadTargetCatalog(() => props.projectId)
 
 const open = ref(false)
 const activeRail = ref<string>('all')
@@ -316,7 +318,7 @@ watch(open, async (isOpen) => {
   if (isOpen) {
     query.value = ''
     showAllModels.value = false
-    await catalog.ensureLoaded()
+    await catalog.ensureLoaded(true)
     await nextTick()
     searchEl.value?.focus()
     document.addEventListener('pointerdown', onDocumentPointerDown)

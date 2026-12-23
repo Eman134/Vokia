@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { ArrowUpRight, Check, Copy, Files, Globe, Search, Users, X } from 'lucide-vue-next'
+import { ArrowUpRight, Check, Copy, Files, Search, Users, X } from 'lucide-vue-next'
 import { computed, onUnmounted, ref, watch } from 'vue'
 import { useI18n } from 'vue-i18n'
 import { HAND_SELECTED_CLASSES, INK_FOCUS_CLASSES } from '../../ui/handDrawn'
@@ -10,8 +10,6 @@ import UiEmpty from '../../ui/UiEmpty.vue'
 import UiIcon from '../../ui/UiIcon.vue'
 import UiTooltip from '../../ui/UiTooltip.vue'
 import { useErrorBalloon } from '../balloon/useErrorBalloon'
-import { useGlobalCatalog } from '../orchestration/useGlobalCatalog'
-import { useProjects } from '../projects/useProjects'
 import AgentPortrait from '../team/AgentPortrait.vue'
 import type { AgentProfile } from '../team/teamApi'
 import { normalizeName, useRoster } from '../team/useRoster'
@@ -48,8 +46,6 @@ const emit = defineEmits<{ openAgent: [agentId: string] }>()
 const { t } = useI18n()
 const roles = useRoles()
 const roster = useRoster()
-const projects = useProjects()
-const globalCatalog = useGlobalCatalog()
 const selectedId = ref<string | null>(null)
 const query = ref('')
 const dialog = ref<{ role?: Role; template?: RoleTemplate } | null>(null)
@@ -70,10 +66,6 @@ const agentsByRole = computed(() => {
 
 function agentsOfRole(role: Role): AgentProfile[] {
   return agentsByRole.value.get(role.name.toLowerCase()) ?? []
-}
-
-function isGlobalRole(roleId: string): boolean {
-  return globalCatalog.isGlobal('role', projects.selected?.id, roleId)
 }
 
 const visibleRoles = computed(() => {
@@ -218,13 +210,6 @@ async function removeSelected(): Promise<void> {
             <b :class="NAME_CLASSES">{{ role.name }}</b>
             <span class="flex shrink-0 items-center gap-1">
               <span
-                v-if="isGlobalRole(role.id)"
-                class="inline-flex items-center rounded-full bg-surface-2 px-1.5 py-0.5 text-micro font-medium text-muted"
-                :title="t('orchestration.globalBadge')"
-              >
-                <UiIcon :icon="Globe" :size="10" />
-              </span>
-              <span
                 v-if="agentsOfRole(role).length > 0"
                 class="inline-flex items-center gap-0.5 rounded-full bg-surface-2 px-1.5 py-0.5 text-micro font-medium tabular-nums text-muted"
                 :title="t('agents.roleUsedBy', { count: agentsOfRole(role).length }, agentsOfRole(role).length)"
@@ -244,13 +229,6 @@ async function removeSelected(): Promise<void> {
         <div class="flex min-w-0 flex-1 flex-col gap-0.5">
           <div class="flex items-center gap-1.5">
             <b :class="NAME_CLASSES">{{ selected.name }}</b>
-            <span
-              v-if="isGlobalRole(selected.id)"
-              class="inline-flex shrink-0 items-center gap-0.5 rounded-full bg-surface-2 px-1.5 py-0.5 text-micro font-medium text-muted"
-            >
-              <UiIcon :icon="Globe" :size="10" />
-              <span>{{ t('orchestration.globalBadge') }}</span>
-            </span>
           </div>
           <span class="text-caption text-muted">{{ selected.description || ROLE_EMPTY_DESCRIPTION }}</span>
         </div>

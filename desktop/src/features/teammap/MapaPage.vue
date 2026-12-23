@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import { ArrowLeft } from 'lucide-vue-next'
-import { computed, ref } from 'vue'
+import { computed, ref, watch } from 'vue'
+import { useProjects } from '../projects/useProjects'
 import UiButton from '../../ui/UiButton.vue'
 import UiIcon from '../../ui/UiIcon.vue'
 import UiSkeleton from '../../ui/UiSkeleton.vue'
@@ -20,6 +21,7 @@ const props = defineProps<{ embedded?: boolean }>()
 const PAGE_BASE_CLASSES = `flex min-h-0 min-w-0 flex-1 flex-col gap-3 ${PAGE_INSET_CLASSES}`
 const EMBEDDED_BASE_CLASSES = 'flex min-h-0 min-w-0 flex-1 flex-col gap-3'
 
+const projects = useProjects()
 const orchestration = useOrchestration()
 const selectedTeamId = ref<string | null>(null)
 const teamsListRef = ref<InstanceType<typeof TeamsList>>()
@@ -31,6 +33,16 @@ const selectedDirty = computed(() => (selectedTeamId.value ? peekFlowDraft(selec
 // Agentes posicionados em algum time: a atividade do mapa mostra todos eles.
 const placedAgents = computed(() => [...new Set((orchestration.snapshot?.placements ?? []).map((placement) => placement.agentId))])
 const confirmingLeave = ref(false)
+
+watch(
+  () => projects.selected?.id ?? null,
+  (nextId, prevId) => {
+    if (nextId !== prevId) {
+      confirmingLeave.value = false
+      selectedTeamId.value = null
+    }
+  },
+)
 
 function openCreateFlow(): void {
   teamsListRef.value?.openCreate()

@@ -72,13 +72,18 @@ function fallbackCollapsedModels(
   }))
 }
 
-export function useThreadTargetCatalog() {
+export function useThreadTargetCatalog(projectIdSource?: () => number | null | undefined) {
   const providersStore = useProviders()
   const projects = useProjects()
   const globalCatalog = useGlobalCatalog()
   const catalogs = ref<ProjectCatalogSummary[]>([])
   const loading = ref(false)
   let loadedOnce = false
+
+  const activeProjectId = computed<number | null>(() => {
+    const explicit = projectIdSource?.()
+    return explicit !== undefined ? explicit : (projects.selected?.id ?? null)
+  })
 
   async function ensureLoaded(force = false): Promise<void> {
     if (loadedOnce && !force) return
@@ -87,7 +92,7 @@ export function useThreadTargetCatalog() {
       const tasks: Promise<unknown>[] = [
         listProjectsCatalogSummary()
           .then((res) => { catalogs.value = res })
-          .catch(() => { catalogs.value = [] }),
+          .catch(() => { if (!loadedOnce) catalogs.value = [] }),
       ]
       if (providersStore.providers.length === 0) {
         tasks.push(providersStore.load().catch(() => undefined))
@@ -100,11 +105,11 @@ export function useThreadTargetCatalog() {
   }
 
   const teams = computed<ThreadTeamOption[]>(() => {
-    const activeProjectId = projects.selected?.id ?? null
+    const projectId = activeProjectId.value
     const out: ThreadTeamOption[] = []
     for (const catalog of catalogs.value) {
       if (catalog.agents.length === 0) continue
-      const isCurrentProject = activeProjectId === null || catalog.projectId === activeProjectId
+      const isCurrentProject = projectId === null || catalog.projectId === projectId
       const allMembers: EphemeralMember[] = catalog.agents.map((a) => ({
         projectId: catalog.projectId,
         agentId: a.id,
@@ -139,11 +144,11 @@ export function useThreadTargetCatalog() {
   })
 
   const agents = computed<ThreadAgentOption[]>(() => {
-    const activeProjectId = projects.selected?.id ?? null
+    const projectId = activeProjectId.value
     const out: ThreadAgentOption[] = []
     let hasEmber = false
     for (const catalog of catalogs.value) {
-      const isCurrentProject = activeProjectId === null || catalog.projectId === activeProjectId
+      const isCurrentProject = projectId === null || catalog.projectId === projectId
       for (const agent of catalog.agents) {
         const isGlobal = globalCatalog.isGlobal('agent', catalog.projectId, agent.id)
         if (!isCurrentProject && !isGlobal) continue

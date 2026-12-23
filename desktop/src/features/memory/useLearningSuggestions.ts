@@ -1,5 +1,6 @@
-import { computed, ref } from 'vue'
+import { computed, ref, watch } from 'vue'
 import { defineStore } from 'pinia'
+import { useProjects } from '../projects/useProjects'
 import { onEvent } from '../team/eventRegistry'
 import { listen, type UnlistenFn } from '@tauri-apps/api/event'
 import { t } from '../../i18n'
@@ -22,6 +23,7 @@ import {
 } from './learningApi'
 
 export const useLearningSuggestions = defineStore('learningSuggestions', () => {
+  const projects = useProjects()
   const suggestions = ref<LearningSuggestion[]>([])
   const memories = ref<ProjectMemory[]>([])
   const loading = ref(false)
@@ -252,6 +254,16 @@ export const useLearningSuggestions = defineStore('learningSuggestions', () => {
     })
     return bindingPromise
   }
+
+  watch(
+    () => projects.selected?.id,
+    (nextId, prevId) => {
+      if (nextId === prevId) return
+      if (activeProjectId.value !== undefined || unlisten !== null) {
+        void load(nextId)
+      }
+    },
+  )
 
   return {
     suggestions,

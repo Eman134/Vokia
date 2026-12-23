@@ -453,6 +453,7 @@ function onKeydown(event: KeyboardEvent): void {
 
             <template #right>
               <ThreadTargetPicker
+                :project-id="room.projectId"
                 :provider-id="room.providerId"
                 :model="room.model"
                 :members="room.members"
@@ -686,6 +687,7 @@ function onKeydown(event: KeyboardEvent): void {
 
           <template #right>
             <ThreadTargetPicker
+              :project-id="room.projectId"
               :provider-id="room.providerId"
               :model="room.model"
               :members="room.members"
