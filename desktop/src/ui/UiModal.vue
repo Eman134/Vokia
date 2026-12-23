@@ -31,6 +31,7 @@ const props = withDefaults(
     testId?: string
     busy?: boolean
     closable?: boolean
+    showCloseButton?: boolean
     closeOnBackdrop?: boolean
     initialFocus?: 'dialog' | 'first-input'
     bodyClass?: string
@@ -43,6 +44,7 @@ const props = withDefaults(
     testId: undefined,
     busy: false,
     closable: true,
+    showCloseButton: true,
     closeOnBackdrop: true,
     initialFocus: 'dialog',
     bodyClass: undefined,
@@ -144,7 +146,7 @@ onBeforeUnmount(() => {
           </div>
           <div class="flex shrink-0 items-center gap-1.5">
             <slot name="header-actions" />
-            <UiCloseButton v-if="closable && !busy" @press="requestClose" />
+            <UiCloseButton v-if="closable && showCloseButton && !busy" @press="requestClose" />
           </div>
         </header>
         <div :class="['min-h-0 flex-1 overflow-y-auto p-5', bodyClass]">

@@ -32,7 +32,7 @@ function flattenKeys(obj, prefix = '') {
 }
 
 test('nenhum arquivo de src/ usa tokens Tailwind inválidos zerados por @theme static', () => {
-  const invalidTokenRe = /\b(rounded-xs|rounded-lg|rounded-xl|rounded-2xl|text-xs|shadow-sm|shadow-md|shadow-lg|shadow-xl|bg-canvas)\b|bg-black\//g
+  const invalidTokenRe = /\b(rounded-xs|rounded-lg|rounded-xl|rounded-2xl|text-xs|shadow-sm|shadow-md|shadow-lg|shadow-xl|bg-canvas)\b|\b(bg|text|border)-(white|black)(?:\/\d+)?\b/g
   const violations = []
 
   for (const file of walkFiles(SRC_ROOT, ['.vue', '.ts'])) {

@@ -7,7 +7,7 @@ export type BridgeMode = 'canvas' | 'inspect'
 export function bridgeScript(frameId: string, mode: BridgeMode): string {
   return `<script>
 (function(){
-  var FRAME_ID = ${JSON.stringify(frameId)};
+  var FRAME_ID = ${JSON.stringify(frameId).replace(/</g, '\\u003c')};
   var MODE = ${JSON.stringify(mode)};
   var tool = 'select';
   var selected = [];

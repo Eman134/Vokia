@@ -237,22 +237,32 @@ export const useWorkspaceTree = defineStore('workspaceTree', () => {
     { immediate: true },
   )
 
+  let disposed = false
+
   async function startListeners(): Promise<void> {
     try {
-      unlisteners.push(await listen('workspace:tree-changed', scheduleRefresh))
+      const unTree = await listen('workspace:tree-changed', scheduleRefresh)
+      if (disposed) {
+        unTree()
+        return
+      }
+      unlisteners.push(unTree)
       // Filtra apenas eventos que podem refletir alteração no filesystem; ignora console-line, agent-activity, etc.
-      unlisteners.push(
-        await listen<{ type?: string; state?: string }>('vokia:event', ({ payload }) => {
-          const kind = payload?.type
-          if (
-            kind === 'task-result' ||
-            kind === 'backlog-changed' ||
-            (kind === 'agent-state' && payload?.state === 'idle')
-          ) {
-            scheduleRefresh()
-          }
-        }),
-      )
+      const unEvent = await listen<{ type?: string; state?: string }>('vokia:event', ({ payload }) => {
+        const kind = payload?.type
+        if (
+          kind === 'task-result' ||
+          kind === 'backlog-changed' ||
+          (kind === 'agent-state' && payload?.state === 'idle')
+        ) {
+          scheduleRefresh()
+        }
+      })
+      if (disposed) {
+        unEvent()
+        return
+      }
+      unlisteners.push(unEvent)
     } catch {
       // Sem runtime Tauri (ex.: prévia no navegador).
     }
@@ -261,10 +271,12 @@ export const useWorkspaceTree = defineStore('workspaceTree', () => {
   void startListeners()
 
   onScopeDispose(() => {
+    disposed = true
     drag.stop()
     if (refreshTimer !== null) clearTimeout(refreshTimer)
     if (pollTimer !== null) clearInterval(pollTimer)
     for (const unlisten of unlisteners) unlisten()
+    unlisteners.length = 0
   })
 
   return {

@@ -112,7 +112,9 @@ jobs:
         run: |
           if [ -n "$_APPLE_CERTIFICATE" ]; then
             {
-              echo "APPLE_CERTIFICATE=$_APPLE_CERTIFICATE"
+              echo "APPLE_CERTIFICATE<<EOF"
+              echo "$_APPLE_CERTIFICATE"
+              echo "EOF"
               echo "APPLE_CERTIFICATE_PASSWORD=$_APPLE_CERTIFICATE_PASSWORD"
               echo "APPLE_SIGNING_IDENTITY=$_APPLE_SIGNING_IDENTITY"
               echo "APPLE_ID=$_APPLE_ID"

@@ -5,8 +5,8 @@ use crate::flags::{missing_flag, next_val, parse_bool, parse_integer, parse_json
 use crate::text::{t, tf};
 
 const ARTIFACT_OPS: [&str; 5] = ["list", "read", "create", "update", "check"];
-const ARTIFACT_TEXT_FLAGS: [&str; 5] = ["--id", "--kind", "--title", "--summary", "--body"];
-const ARTIFACT_EDIT_FIELDS: [&str; 4] = ["title", "summary", "body", "tags"];
+const ARTIFACT_TEXT_FLAGS: [&str; 6] = ["--id", "--kind", "--title", "--summary", "--body", "--file-path"];
+const ARTIFACT_EDIT_FIELDS: [&str; 5] = ["title", "summary", "body", "tags", "file_path"];
 
 // O corpo Markdown longo entra por --stdin; as demais flags e --json montam o resto dos argumentos da tool.
 pub(crate) fn parse_artifact<F>(rest: &[String], read_stdin: F) -> Result<Action, String>

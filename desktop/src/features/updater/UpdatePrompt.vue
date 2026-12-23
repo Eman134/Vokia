@@ -8,6 +8,7 @@ export const RESTART_LABEL = translate('updater.restart')
 import { computed } from 'vue'
 import { useI18n } from 'vue-i18n'
 import UiButton from '../../ui/UiButton.vue'
+import UiCloseButton from '../../ui/UiCloseButton.vue'
 import UiModal from '../../ui/UiModal.vue'
 import UiProgress from '../../ui/UiProgress.vue'
 import VokiaMascot from '../brand/VokiaMascot.vue'
@@ -137,12 +138,8 @@ const installLabel = computed<string>(() => {
     class="fixed top-6 right-6 z-50 flex max-w-sm items-start gap-3 rounded-md border border-line bg-surface px-3.5 py-3 shadow-paper"
   >
     <p class="text-caption text-muted">{{ updater.checkError }}</p>
-    <button
-      type="button"
-      class="h-7.5 shrink-0 rounded-sm px-3.5 text-control font-medium text-muted"
-      @click="updater.dismissCheckError()"
-    >
+    <UiButton variant="quiet" size="sm" class="shrink-0" @press="updater.dismissCheckError()">
       {{ t('common.close') }}
-    </button>
+    </UiButton>
   </div>
 </template>

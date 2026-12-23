@@ -150,7 +150,7 @@ function onKeydown(event: KeyboardEvent): void {
           v-for="(level, idx) in levels"
           :key="level"
           class="size-1 rounded-full transition-colors duration-150"
-          :class="idx <= currentIndex ? 'bg-white/45' : 'bg-faint/35'"
+          :class="idx <= currentIndex ? 'bg-accent-ink/45' : 'bg-faint/35'"
         />
       </div>
 
@@ -211,7 +211,7 @@ function onKeydown(event: KeyboardEvent): void {
           v-for="(level, idx) in levels"
           :key="level"
           class="size-1 rounded-full transition-colors duration-150"
-          :class="idx <= currentIndex ? 'bg-white/50' : 'bg-faint/40'"
+          :class="idx <= currentIndex ? 'bg-accent-ink/50' : 'bg-faint/40'"
         />
       </div>
 

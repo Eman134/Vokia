@@ -84,7 +84,12 @@ export const useLearningSuggestions = defineStore('learningSuggestions', () => {
     return query === '' || text.toLowerCase().includes(query)
   }
 
+  let loadSeq = 0
+  let bindingPromise: Promise<void> | null = null
+  let disposed = false
+
   async function load(projectId?: number): Promise<void> {
+    const seq = ++loadSeq
     activeProjectId.value = projectId
     loading.value = true
     error.value = null
@@ -93,12 +98,16 @@ export const useLearningSuggestions = defineStore('learningSuggestions', () => {
         listLearningSuggestions(projectId, 'pending'),
         projectId !== undefined ? listProjectMemories(projectId) : Promise.resolve([]),
       ])
+      if (seq !== loadSeq || activeProjectId.value !== projectId) return
       suggestions.value = sugList
       memories.value = memList
     } catch (err) {
+      if (seq !== loadSeq || activeProjectId.value !== projectId) return
       error.value = t('memory.suggestions.loadError', { error: String(err) })
     } finally {
-      loading.value = false
+      if (seq === loadSeq) {
+        loading.value = false
+      }
     }
   }
 
@@ -206,31 +215,42 @@ export const useLearningSuggestions = defineStore('learningSuggestions', () => {
   }
 
   async function bindEvents(): Promise<void> {
-    if (unlisten !== null) return
-    unlisten = await listen<VokiaEvent>(VOKIA_EVENT, (event) => {
-      const payload = event.payload
-      if (payload.type !== 'learning-suggestions-changed') return
-      if (activeProjectId.value !== undefined && payload.projectId !== activeProjectId.value) return
-      void load(activeProjectId.value ?? payload.projectId)
-      if (payload.newCount > 0) {
-        const moments = useMoments()
-        const navigation = useNavigation()
-        moments.emitMoment({
-          kind: 'memory',
-          dedupeKey: `learning:${payload.projectId}:${Date.now()}`,
-          title:
-            payload.newCount === 1
-              ? t('memory.suggestions.momentSingleTitle')
-              : t('memory.suggestions.momentMultiTitle', { count: payload.newCount }),
-          text: t('memory.suggestions.momentText'),
-          actionLabel: t('memory.suggestions.momentAction'),
-          confirmText: t('memory.suggestions.momentConfirm'),
-          onAccept: () => {
-            navigation.goTo('memoria')
-          },
-        })
+    if (unlisten !== null || disposed) return
+    if (bindingPromise !== null) return bindingPromise
+    bindingPromise = (async () => {
+      const fn = await listen<VokiaEvent>(VOKIA_EVENT, (event) => {
+        const payload = event.payload
+        if (payload.type !== 'learning-suggestions-changed') return
+        if (activeProjectId.value !== undefined && payload.projectId !== activeProjectId.value) return
+        void load(activeProjectId.value ?? payload.projectId)
+        if (payload.newCount > 0) {
+          const moments = useMoments()
+          const navigation = useNavigation()
+          moments.emitMoment({
+            kind: 'memory',
+            dedupeKey: `learning:${payload.projectId}:${payload.newCount}`,
+            title:
+              payload.newCount === 1
+                ? t('memory.suggestions.momentSingleTitle')
+                : t('memory.suggestions.momentMultiTitle', { count: payload.newCount }),
+            text: t('memory.suggestions.momentText'),
+            actionLabel: t('memory.suggestions.momentAction'),
+            confirmText: t('memory.suggestions.momentConfirm'),
+            onAccept: () => {
+              navigation.goTo('memoria')
+            },
+          })
+        }
+      })
+      if (disposed) {
+        fn()
+      } else {
+        unlisten = fn
       }
+    })().finally(() => {
+      bindingPromise = null
     })
+    return bindingPromise
   }
 
   return {

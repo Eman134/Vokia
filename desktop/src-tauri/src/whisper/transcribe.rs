@@ -1,4 +1,3 @@
-use std::fs;
 use std::path::Path;
 use std::time::{Instant, SystemTime, UNIX_EPOCH};
 
@@ -77,11 +76,15 @@ pub async fn transcribe_audio_bytes(
         .map(|d| d.as_nanos())
         .unwrap_or(0);
     let temp_wav = std::env::temp_dir().join(format!("vokia-whisper-{nonce}.wav"));
-    fs::write(&temp_wav, &wav_bytes).map_err(|e| e.to_string())?;
+    tokio::fs::write(&temp_wav, &wav_bytes)
+        .await
+        .map_err(|e| e.to_string())?;
     let _guard = TempWavGuard(temp_wav.clone());
 
     run_whisper_cli(app, &bin_path, &model_path, &temp_wav, &model_id, &language).await
 }
+
+const MAX_AUDIO_FILE_BYTES: u64 = 50 * 1024 * 1024;
 
 pub async fn transcribe_file(
     app: &AppHandle,
@@ -89,7 +92,15 @@ pub async fn transcribe_file(
     model_override: Option<&str>,
     language_override: Option<&str>,
 ) -> Result<TranscribeResult, String> {
-    let bytes = fs::read(file_path).map_err(|e| e.to_string())?;
+    let meta = tokio::fs::metadata(file_path)
+        .await
+        .map_err(|e| e.to_string())?;
+    if meta.len() > MAX_AUDIO_FILE_BYTES {
+        return Err("Audio file exceeds the 50 MB limit".to_string());
+    }
+    let bytes = tokio::fs::read(file_path)
+        .await
+        .map_err(|e| e.to_string())?;
     let hint_ext = file_path.extension().and_then(|e| e.to_str());
     transcribe_audio_bytes(app, &bytes, hint_ext, model_override, language_override).await
 }

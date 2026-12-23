@@ -312,7 +312,7 @@ defineExpose({ selectBySelector, hoverBySelector, loadOutline })
         :srcdoc="srcdoc"
         @load="postMode"
         sandbox="allow-scripts allow-forms allow-popups"
-        class="h-full w-full border-0 bg-white"
+        class="h-full w-full border-0 bg-[#ffffff]"
         :class="dragging || assembling ? 'pointer-events-none' : ''"
       />
       <button

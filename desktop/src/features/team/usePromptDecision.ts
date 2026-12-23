@@ -1,4 +1,4 @@
-import { ref, watch, type WatchSource } from 'vue'
+import { onScopeDispose, ref, watch, type WatchSource } from 'vue'
 import {
   evaluatePromptQuality,
   routeMessageDecision,
@@ -19,9 +19,11 @@ export function usePromptDecision(
   const result = ref<DecisionScore | null>(null)
   const routing = ref<RoutingDecision | null>(null)
   let timer: ReturnType<typeof setTimeout> | null = null
+  let reqSeq = 0
 
   watch(source, (val) => {
     if (timer) clearTimeout(timer)
+    const seq = ++reqSeq
     const trimmed = val.trim()
     if (trimmed.length < 4) {
       result.value = null
@@ -37,15 +39,24 @@ export function usePromptDecision(
           evaluatePromptQuality(trimmed),
           list.length > 0 ? routeMessageDecision(trimmed, list) : Promise.resolve(null),
         ])
+        if (seq !== reqSeq) return
         result.value = score
         routing.value = route
       } catch {
+        if (seq !== reqSeq) return
         result.value = null
         routing.value = null
       } finally {
-        thinking.value = false
+        if (seq === reqSeq) {
+          thinking.value = false
+        }
       }
     }, 320)
+  })
+
+  onScopeDispose(() => {
+    reqSeq += 1
+    if (timer) clearTimeout(timer)
   })
 
   return { thinking, result, routing }

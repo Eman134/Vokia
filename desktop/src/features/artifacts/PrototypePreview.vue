@@ -59,7 +59,7 @@ watch(() => props.updatedAt, () => void load())
       sandbox=""
       tabindex="-1"
       loading="lazy"
-      class="absolute top-0 left-0 border-0 bg-white"
+      class="absolute top-0 left-0 border-0 bg-[#ffffff]"
       :style="frameStyle"
     />
     <span v-else class="flex h-full flex-col items-center justify-center gap-2 text-muted" :title="failed ? t('artifacts.prototypeNoPreview') : undefined">

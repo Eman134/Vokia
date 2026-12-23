@@ -18,6 +18,8 @@ pub(crate) struct WhisperModelArgs {
 #[derive(Deserialize)]
 #[serde(rename_all = "camelCase")]
 pub(crate) struct TranscribeAudioArgs {
+    #[serde(default)]
+    pub project_id: Option<i64>,
     pub audio_base64: Option<String>,
     pub file_path: Option<String>,
     pub attachment_id: Option<String>,
@@ -68,12 +70,19 @@ pub(crate) async fn transcribe_audio_exec(
         let path = {
             let state = app.state::<DbState>();
             let db = state.require().map_err(|e| e.to_string())?;
-            let found = db
-                .find_attachment_by_id(attachment_id)
-                .map_err(|e| e.to_string())?
-                .ok_or_else(|| {
-                    i18n::text(locale, "commands.transcription.attachmentNotFound").to_string()
-                })?;
+            let found = match args.project_id {
+                Some(pid) => db
+                    .find_attachments(pid, &[attachment_id.to_string()])
+                    .map_err(|e| e.to_string())?
+                    .into_iter()
+                    .next(),
+                None => db
+                    .find_attachment_by_id(attachment_id)
+                    .map_err(|e| e.to_string())?,
+            }
+            .ok_or_else(|| {
+                i18n::text(locale, "commands.transcription.attachmentNotFound").to_string()
+            })?;
             PathBuf::from(found.path)
         };
         return whisper::transcribe_file(
@@ -86,9 +95,10 @@ pub(crate) async fn transcribe_audio_exec(
     }
 
     if let Some(path) = args.file_path.as_deref() {
+        let target = validate_transcribe_file_path(app, args.project_id, path, locale)?;
         return whisper::transcribe_file(
             app,
-            &PathBuf::from(path),
+            &target,
             args.model.as_deref(),
             args.language.as_deref(),
         )
@@ -96,6 +106,29 @@ pub(crate) async fn transcribe_audio_exec(
     }
 
     Err(i18n::text(locale, "commands.transcription.missingInput").to_string())
+}
+
+fn validate_transcribe_file_path(
+    app: &AppHandle,
+    project_id: Option<i64>,
+    raw_path: &str,
+    locale: crate::i18n::Locale,
+) -> Result<PathBuf, String> {
+    let Some(pid) = project_id else {
+        return Ok(PathBuf::from(raw_path));
+    };
+    let state = app.state::<DbState>();
+    let db = state.require().map_err(|e| e.to_string())?;
+    let project_dir = PathBuf::from(db.project(pid).map_err(|e| e.to_string())?.path);
+    let data_dir = app.path().app_data_dir().map_err(|e| e.to_string())?;
+    let attachments =
+        crate::attachments::project_dir(&data_dir, pid).map_err(|e| e.to_string())?;
+    let roots = [
+        project_dir.clone(),
+        attachments,
+        crate::projects::worktree::project_worktrees_dir(&data_dir, pid),
+    ];
+    crate::reader::resolve_project_file(raw_path, &project_dir, &roots, locale)
 }
 
 #[tauri::command]
@@ -126,6 +159,7 @@ pub async fn transcribe_audio(
     transcribe_audio_exec(
         &app,
         TranscribeAudioArgs {
+            project_id: None,
             audio_base64,
             file_path,
             attachment_id,

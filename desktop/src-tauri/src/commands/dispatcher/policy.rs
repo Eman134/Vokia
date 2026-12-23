@@ -83,6 +83,13 @@ pub(super) const fn str_eq(a: &str, b: &str) -> bool {
 
 pub(super) const fn default_policy_for(name: &str) -> CommandPolicy {
     const READ_COMMANDS: &[&str] = &[
+        "list_workspace_dir",
+        "workspace_git_status",
+        "read_workspace_file",
+        "get_task_card",
+        "list_task_cards",
+        "list_pending_decisions",
+        "list_item_artifacts",
         "find_symbol",
         "list_agent_pauses",
         "list_interrupted_runs",
@@ -193,6 +200,19 @@ pub(super) fn is_project_scoped(name: &str) -> bool {
     matches!(
         name,
         "send_request"
+            | "list_pending_decisions"
+            | "get_task_card"
+            | "list_task_cards"
+            | "pause_task_run"
+            | "resume_task_run"
+            | "set_stage_review_gate"
+            | "list_item_artifacts"
+            | "set_permission_level"
+            | "delete_permission_rule"
+            | "ask_advisor"
+            | "set_advisor_config"
+            | "read_attachment_preview"
+            | "transcribe_audio"
             | "list_workspace_dir"
             | "workspace_git_status"
             | "git_checkout_branch"

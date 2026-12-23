@@ -240,6 +240,24 @@ fn build_platform_command(program: &str, args: &[String]) -> CommandBuilder {
 
     match ext.as_deref() {
         Some("cmd") | Some("bat") => {
+            if let Some(path) = resolved_path.as_ref() {
+                let direct = crate::silent_process::resolve_direct_executable(path);
+                let direct_ext = direct
+                    .program
+                    .extension()
+                    .and_then(|e| e.to_str())
+                    .map(|e| e.to_ascii_lowercase());
+                if !matches!(direct_ext.as_deref(), Some("cmd") | Some("bat")) {
+                    let mut cmd = CommandBuilder::new(direct.program.to_string_lossy().to_string());
+                    for prefix_arg in &direct.prefix_args {
+                        cmd.arg(prefix_arg);
+                    }
+                    for arg in args {
+                        cmd.arg(arg);
+                    }
+                    return cmd;
+                }
+            }
             let mut cmd = CommandBuilder::new("cmd.exe");
             cmd.arg("/C");
             if let Some(path) = resolved_path {

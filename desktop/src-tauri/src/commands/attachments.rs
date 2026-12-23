@@ -43,6 +43,8 @@ pub(crate) struct DiscardAttachmentArgs {
 #[serde(rename_all = "camelCase")]
 pub(crate) struct ReadAttachmentPreviewArgs {
     pub path: String,
+    #[serde(default)]
+    pub project_id: Option<i64>,
 }
 
 pub(crate) async fn save_attachment_files_exec(
@@ -121,13 +123,17 @@ pub(crate) fn read_attachment_preview_exec(
     args: ReadAttachmentPreviewArgs,
 ) -> Result<String, String> {
     let locale = locale_from_app(app);
-    attachments::read_image_data_url(&data_dir(app)?, Path::new(&args.path))
-        .map_err(|error| error.localized(locale))
+    attachments::read_image_data_url_for_project(
+        &data_dir(app)?,
+        args.project_id,
+        Path::new(&args.path),
+    )
+    .map_err(|error| error.localized(locale))
 }
 
 #[tauri::command]
 pub async fn read_attachment_preview(app: AppHandle, path: String) -> Result<String, String> {
-    read_attachment_preview_exec(&app, ReadAttachmentPreviewArgs { path })
+    read_attachment_preview_exec(&app, ReadAttachmentPreviewArgs { path, project_id: None })
 }
 
 // A operação principal já deu certo; sobra de arquivo é varrida na próxima abertura do app.

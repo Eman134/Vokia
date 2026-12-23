@@ -198,7 +198,7 @@ function clearCustomImage() {
           <button
             type="button"
             class="grid size-6 cursor-pointer place-items-center rounded-full border border-dashed text-small font-semibold leading-none transition-transform hover:scale-110"
-            :class="customHexActive ? 'border-ink ring-2 ring-ink/25 text-white' : 'border-line text-muted hover:border-accent hover:text-ink'"
+            :class="customHexActive ? 'border-ink ring-2 ring-ink/25 text-accent-ink' : 'border-line text-muted hover:border-accent hover:text-ink'"
             :style="customHexActive ? { backgroundColor: resolvedColor } : undefined"
             :title="t('projects.avatar.customColor')"
             :aria-label="t('projects.avatar.customColor')"

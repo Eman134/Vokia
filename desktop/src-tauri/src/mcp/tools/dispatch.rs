@@ -28,6 +28,18 @@ use tauri::AppHandle;
 // None quando o nome não é uma ferramenta deste módulo.
 pub fn call(app: &AppHandle, binding: &Binding, name: &str, arguments: &Value) -> Option<Value> {
     let locale = locale_from_app(app);
+    if !binding.scope.allows(name) {
+        let denied = crate::i18n::format(
+            locale,
+            "dispatcher.errors.workerCommandDenied",
+            &[("command", name), ("domains", &super::names::WORKER_COMMAND_DOMAINS.join(", "))],
+        );
+        return Some(json!({
+            "content": [{ "type": "text", "text": denied }],
+            "structuredError": { "code": "permission_denied", "message": denied },
+            "isError": true
+        }));
+    }
     let outcome = match name {
         LIST_BACKLOG => {
             parse(locale, name, arguments).and_then(|args| list_backlog(app, binding, args))

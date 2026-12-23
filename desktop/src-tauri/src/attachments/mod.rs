@@ -314,8 +314,20 @@ fn format_size(bytes: u64) -> String {
     }
 }
 
+#[cfg(test)]
 pub fn read_image_data_url(data_dir: &Path, path: &Path) -> Result<String, AttachmentError> {
-    let attachments_dir = data_dir.join(TEMP_DIR).join(ATTACHMENTS_DIR);
+    read_image_data_url_for_project(data_dir, None, path)
+}
+
+pub fn read_image_data_url_for_project(
+    data_dir: &Path,
+    project_id: Option<i64>,
+    path: &Path,
+) -> Result<String, AttachmentError> {
+    let mut attachments_dir = data_dir.join(TEMP_DIR).join(ATTACHMENTS_DIR);
+    if let Some(pid) = project_id {
+        attachments_dir = attachments_dir.join(pid.to_string());
+    }
     let attachments_root = fs::canonicalize(&attachments_dir)
         .map_err(|_| AttachmentError::OutsideAttachmentsDir(path.display().to_string()))?;
     let target = fs::canonicalize(path)

@@ -161,7 +161,7 @@ pub(super) const COMMANDS: &[CommandMeta] = &[
     ui_only("artifacts", "open_artifact_file"),
     ui_only("artifacts", "reveal_artifact_file"),
     ui_only("attachments", "pick_attachment_files"),
-    exposed("attachments", "save_attachment_files", empty_object_schema),
+    ui_only("attachments", "save_attachment_files"),
     ui_only("attachments", "save_attachment_bytes"),
     exposed("attachments", "discard_attachment", empty_object_schema),
     exposed("attachments", "read_attachment_preview", schema_read_attachment_preview),

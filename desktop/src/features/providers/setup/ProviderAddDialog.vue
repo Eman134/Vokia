@@ -178,13 +178,13 @@ function enterAdvanced(): void {
             </UiButton>
             <button
               type="button"
-              class="cursor-pointer text-tiny text-white/60 hover:text-white hover:underline"
+              class="cursor-pointer text-tiny text-term-muted hover:text-term-ink hover:underline"
               @click="() => { mode = 'advanced'; step = 2 }"
             >
               Já tenho o JSON →
             </button>
           </div>
-          <p v-if="terminalHint" class="font-sans text-tiny text-[#7ee787]">{{ terminalHint }}</p>
+          <p v-if="terminalHint" class="font-sans text-tiny text-term-ok">{{ terminalHint }}</p>
         </div>
       </div>
 

@@ -59,7 +59,14 @@ export function useScreenInbox(active: ActiveThread, runCards: ThreadRunCards) {
 
   // Consentimento é desenhado pela linha do tempo, com o mesmo escopo de qualquer mensagem.
   const decisionCards = computed(() => decisions.cards.filter((card) => card.kind !== CONSENT_KIND && matchesScreen(card)))
-  const resolvedDecisions = computed(() => decisions.resolved.filter((entry) => entry.card && matchesScreen(entry.card)))
+  const resolvedDecisions = computed(() =>
+    decisions.resolved.filter(
+      (entry) =>
+        entry.card &&
+        (entry.card.projectId === null || entry.card.projectId === projects.selected?.id) &&
+        matchesScreen(entry.card),
+    ),
+  )
   const permissions = computed(() =>
     feed.projectPermissions.filter((permission) => permissionMatchesScreen(permission, feed.screen, Boolean(runCards.live.value))),
   )
@@ -89,8 +96,13 @@ export function useScreenInbox(active: ActiveThread, runCards: ThreadRunCards) {
 }
 
 function suggestionFits(item: { sourceCardId?: string | null }, screen: ConversationScreen): boolean {
-  if (screen.kind === 'thread') return !item.sourceCardId || item.sourceCardId === (screen.subItemId ?? screen.itemId)
-  return true
+  if (screen.kind === 'thread') {
+    return Boolean(item.sourceCardId) && item.sourceCardId === (screen.subItemId ?? screen.itemId)
+  }
+  if (screen.kind === 'channel') {
+    return !item.sourceCardId
+  }
+  return screen.kind === 'all'
 }
 
 export type ScreenInbox = ReturnType<typeof useScreenInbox>

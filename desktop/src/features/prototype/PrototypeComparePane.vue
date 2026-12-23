@@ -26,7 +26,7 @@ const srcdocOf = (frameId: string, html: string) => buildPrototypeSrcdoc(frameId
       <div v-for="frame in proto.frames" :key="frame.id" class="flex flex-col gap-1">
         <span class="truncate text-meta font-medium text-muted">{{ frame.title }}</span>
         <div class="overflow-hidden rounded-md border border-dashed border-line bg-surface opacity-90" :style="{ width: `${frame.width}px`, height: `${frame.height}px` }">
-          <iframe :title="frame.title" :srcdoc="srcdocOf(frame.id, frame.html)" sandbox="allow-scripts" class="pointer-events-none h-full w-full border-0 bg-white" />
+          <iframe :title="frame.title" :srcdoc="srcdocOf(frame.id, frame.html)" sandbox="allow-scripts" class="pointer-events-none h-full w-full border-0 bg-[#ffffff]" />
         </div>
       </div>
     </div>

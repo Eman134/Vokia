@@ -1,8 +1,9 @@
+use std::net::{IpAddr, Ipv4Addr, Ipv6Addr};
 use std::time::Duration;
 
 use anydoc::Format;
 use encoding_rs::{Encoding, UTF_8};
-use reqwest::header::{ACCEPT, CONTENT_TYPE};
+use reqwest::header::{ACCEPT, CONTENT_TYPE, LOCATION};
 use url::Url;
 
 use super::document::{bytes_to_markdown, detect_format};
@@ -10,6 +11,7 @@ use super::html::{self, visible_chars};
 use super::{front_matter, ReadError};
 
 const REQUEST_TIMEOUT: Duration = Duration::from_secs(30);
+const MAX_REDIRECTS: usize = 5;
 const MAX_BODY_BYTES: usize = 25 * 1024 * 1024;
 // Identificar-se é o que sites como a Wikipédia exigem: UA fingindo ser navegador leva 429.
 const USER_AGENT: &str = concat!("Mozilla/5.0 (compatible; Vokia/", env!("CARGO_PKG_VERSION"), "; desktop web reader)");
@@ -57,19 +59,71 @@ struct FetchedPage {
     body: Vec<u8>,
 }
 
-async fn fetch(url: Url) -> Result<FetchedPage, ReadError> {
+async fn fetch(initial_url: Url) -> Result<FetchedPage, ReadError> {
     crate::tls::install_crypto_provider();
     let client = reqwest::Client::builder()
         .user_agent(USER_AGENT)
         .timeout(REQUEST_TIMEOUT)
+        .redirect(reqwest::redirect::Policy::none())
         .build()
         .map_err(|error| ReadError::Failed(format!("Falha ao inicializar cliente HTTP: {error}")))?;
-    let mut response = client
-        .get(url.clone())
-        .header(ACCEPT, ACCEPT_PAGES)
-        .send()
-        .await
-        .map_err(|error| ReadError::Failed(format!("Falha ao acessar {url}: {error}")))?;
+    let mut url = initial_url;
+    let first_response = loop {
+        validate_public_url(&url).await?;
+        let resp = client
+            .get(url.clone())
+            .header(ACCEPT, ACCEPT_PAGES)
+            .send()
+            .await
+            .map_err(|error| ReadError::Failed(format!("Falha ao acessar {url}: {error}")))?;
+        if resp.status().is_redirection() {
+            if let Some(location) = resp.headers().get(LOCATION).and_then(|v| v.to_str().ok()) {
+                let next = url
+                    .join(location)
+                    .map_err(|error| ReadError::Failed(format!("Redirect inválido de {url}: {error}")))?;
+                if !matches!(next.scheme(), "http" | "https") {
+                    return Err(ReadError::Failed(
+                        crate::i18n::text(crate::i18n::Locale::PtBr, "readerExt.httpOnly").to_string(),
+                    ));
+                }
+                url = next;
+                break Err(resp);
+            }
+        }
+        break Ok(resp);
+    };
+    let mut redirects = 0usize;
+    let mut response = match first_response {
+        Ok(resp) => resp,
+        Err(_) => loop {
+            redirects += 1;
+            if redirects > MAX_REDIRECTS {
+                return Err(ReadError::Failed(format!("Redirecionamentos demais ao acessar {url}.")));
+            }
+            validate_public_url(&url).await?;
+            let resp = client
+                .get(url.clone())
+                .header(ACCEPT, ACCEPT_PAGES)
+                .send()
+                .await
+                .map_err(|error| ReadError::Failed(format!("Falha ao acessar {url}: {error}")))?;
+            if resp.status().is_redirection() {
+                if let Some(location) = resp.headers().get(LOCATION).and_then(|v| v.to_str().ok()) {
+                    let next = url
+                        .join(location)
+                        .map_err(|error| ReadError::Failed(format!("Redirect inválido de {url}: {error}")))?;
+                    if !matches!(next.scheme(), "http" | "https") {
+                        return Err(ReadError::Failed(
+                            crate::i18n::text(crate::i18n::Locale::PtBr, "readerExt.httpOnly").to_string(),
+                        ));
+                    }
+                    url = next;
+                    continue;
+                }
+            }
+            break resp;
+        },
+    };
     let status = response.status();
     if !status.is_success() {
         let message = format!("{url} respondeu {status}.");
@@ -156,4 +210,66 @@ fn charset_label(text: &str) -> Option<String> {
 
 fn too_large(url: &Url) -> ReadError {
     ReadError::Failed(format!("{url} passa de 25 MB, o limite de leitura."))
+}
+
+async fn validate_public_url(url: &Url) -> Result<(), ReadError> {
+    let host = url
+        .host_str()
+        .ok_or_else(|| ReadError::Failed(format!("URL sem host: {url}")))?;
+    let lower = host.trim_end_matches('.').to_ascii_lowercase();
+    if cfg!(not(test))
+        && (lower == "localhost" || lower.ends_with(".localhost") || lower.ends_with(".local"))
+    {
+        return Err(ReadError::Failed(format!("Host local bloqueado por segurança: {host}")));
+    }
+    if let Ok(ip) = host.trim_matches(['[', ']']).parse::<IpAddr>() {
+        if !(cfg!(test) && ip.is_loopback()) && is_blocked_ip(ip) {
+            return Err(ReadError::Failed(format!("Endereço privado/local bloqueado por segurança: {ip}")));
+        }
+        return Ok(());
+    }
+    let port = url.port_or_known_default().unwrap_or(80);
+    let addrs = tokio::net::lookup_host((host, port))
+        .await
+        .map_err(|error| ReadError::Failed(format!("Falha ao resolver {host}: {error}")))?;
+    for addr in addrs {
+        if !(cfg!(test) && addr.ip().is_loopback()) && is_blocked_ip(addr.ip()) {
+            return Err(ReadError::Failed(format!(
+                "Host {host} resolveu para endereço privado/local bloqueado: {}",
+                addr.ip()
+            )));
+        }
+    }
+    Ok(())
+}
+
+fn is_blocked_ip(ip: IpAddr) -> bool {
+    match ip {
+        IpAddr::V4(v4) => is_blocked_v4(v4),
+        IpAddr::V6(v6) => is_blocked_v6(v6),
+    }
+}
+
+fn is_blocked_v4(v4: Ipv4Addr) -> bool {
+    let [a, b, _, _] = v4.octets();
+    v4.is_loopback()
+        || v4.is_private()
+        || v4.is_link_local()
+        || v4.is_broadcast()
+        || v4.is_documentation()
+        || v4.is_unspecified()
+        || v4.is_multicast()
+        || (a == 100 && (64..=127).contains(&b))
+}
+
+fn is_blocked_v6(v6: Ipv6Addr) -> bool {
+    if let Some(v4) = v6.to_ipv4_mapped() {
+        return is_blocked_v4(v4);
+    }
+    let seg0 = v6.segments()[0];
+    v6.is_loopback()
+        || v6.is_unspecified()
+        || v6.is_multicast()
+        || (seg0 & 0xfe00) == 0xfc00
+        || (seg0 & 0xffc0) == 0xfe80
 }

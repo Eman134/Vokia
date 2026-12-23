@@ -51,6 +51,9 @@ pub(super) fn is_demanding(
     let Some(command) = input.get(COMMAND_FIELD).and_then(Value::as_str) else {
         return false;
     };
+    if has_shell_operators(command) {
+        return true;
+    }
     let tokens: Vec<String> = command
         .split_whitespace()
         .map(|token| token.trim_matches(|c| c == '"' || c == '\'').to_lowercase())
@@ -62,6 +65,17 @@ pub(super) fn is_demanding(
         || tokens
             .iter()
             .any(|token| is_path_like(token) && !inside_any(&normalize(token), &roots))
+}
+
+fn has_shell_operators(command: &str) -> bool {
+    command.contains(';')
+        || command.contains("&&")
+        || command.contains("||")
+        || command.contains('|')
+        || command.contains('`')
+        || command.contains("$(")
+        || command.contains('\n')
+        || command.contains('\r')
 }
 
 fn normalized_root(path: &str) -> Option<String> {
@@ -93,14 +107,26 @@ fn installs_packages(tokens: &[String]) -> bool {
     })
 }
 
-// Cada `git <verbo> <resto...>` que aparece no comando.
+// Cada `git [flags globais...] <verbo> <resto...>` que aparece no comando.
 fn git_calls(tokens: &[String]) -> impl Iterator<Item = (&str, &[String])> {
     tokens.iter().enumerate().filter_map(|(index, token)| {
-        if token != GIT {
+        let base = token.rsplit(['/', '\\']).next().unwrap_or(token);
+        if base != GIT && base != "git.exe" {
             return None;
         }
-        let verb = tokens.get(index + 1)?;
-        Some((verb.as_str(), &tokens[index + 2..]))
+        let mut cursor = index + 1;
+        while let Some(arg) = tokens.get(cursor) {
+            if !arg.starts_with('-') {
+                break;
+            }
+            let takes_value = matches!(
+                arg.as_str(),
+                "-c" | "--git-dir" | "--work-tree" | "--namespace" | "--exec-path" | "--config-env"
+            );
+            cursor += if takes_value { 2 } else { 1 };
+        }
+        let verb = tokens.get(cursor)?;
+        Some((verb.as_str(), &tokens[cursor + 1..]))
     })
 }
 
@@ -130,5 +156,14 @@ fn inside(path: &str, root: &str) -> bool {
     if path.split('/').any(|segment| segment == "..") {
         return false;
     }
-    path == root || path.starts_with(&format!("{root}/"))
+    if !(path == root || path.starts_with(&format!("{root}/"))) {
+        return false;
+    }
+    if let (Ok(canon_path), Ok(canon_root)) = (
+        std::fs::canonicalize(std::path::Path::new(path)),
+        std::fs::canonicalize(std::path::Path::new(root)),
+    ) {
+        return canon_path.starts_with(&canon_root);
+    }
+    true
 }

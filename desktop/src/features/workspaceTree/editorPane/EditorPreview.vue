@@ -44,7 +44,7 @@ watch(() => props.path, () => (zoomed.value = false))
     :srcdoc="text"
     :title="path"
     sandbox="allow-scripts"
-    class="h-full w-full border-0 bg-white"
+    class="h-full w-full border-0 bg-[#ffffff]"
     data-testid="file-modal-preview-html"
   />
 

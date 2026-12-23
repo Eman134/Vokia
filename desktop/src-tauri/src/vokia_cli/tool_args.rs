@@ -53,8 +53,11 @@ pub(crate) fn parse_delegate(rest: &[String]) -> Result<Action, String> {
     map.insert("agent".to_string(), json!(require_one(&flags, "--agent")?));
     map.insert("task".to_string(), json!(require_one(&flags, "--task")?));
     insert_optional(&mut map, &flags, &DELEGATE_BRIEF_FLAGS);
-    if get_one(&flags, "--notify").is_some_and(|value| value == "true") {
-        map.insert("notify".to_string(), json!(true));
+    if let Some(raw_notify) = get_one(&flags, "--notify") {
+        let notify = parse_bool("--notify", &raw_notify)?;
+        if notify {
+            map.insert("notify".to_string(), json!(true));
+        }
     }
     insert_optional(&mut map, &flags, &DELEGATE_OPTIONAL_FLAGS);
     if let Some(seconds) = get_one(&flags, "--ping-seconds") {
@@ -119,14 +122,28 @@ where
 }
 
 pub(crate) fn parse_set_criterion(rest: &[String]) -> Result<Action, String> {
-    let flags = parse_flags(rest, &["--artifact-id", "--criterion-id", "--done"])?;
+    let flags = parse_flags(
+        rest,
+        &["--artifact-id", "--criterion-id", "--done", "--blocked", "--blocked-reason"],
+    )?;
     let artifact_id = require_one(&flags, "--artifact-id")?;
     let criterion_id = require_one(&flags, "--criterion-id")?;
-    let done = parse_bool("--done", &require_one(&flags, "--done")?)?;
-    Ok(Action::call_tool(
-        "artifact_set_criterion",
-        json!({ "artifact_id": artifact_id, "criterion_id": criterion_id, "done": done }),
-    ))
+    let mut map = Map::new();
+    map.insert("artifact_id".to_string(), json!(artifact_id));
+    map.insert("criterion_id".to_string(), json!(criterion_id));
+    if let Some(raw_done) = get_one(&flags, "--done") {
+        map.insert("done".to_string(), json!(parse_bool("--done", &raw_done)?));
+    }
+    if let Some(raw_blocked) = get_one(&flags, "--blocked") {
+        map.insert("blocked".to_string(), json!(parse_bool("--blocked", &raw_blocked)?));
+    }
+    if let Some(reason) = get_one(&flags, "--blocked-reason") {
+        map.insert("blocked_reason".to_string(), json!(reason));
+    }
+    if !map.contains_key("done") && !map.contains_key("blocked") {
+        return Err(missing_flag("--done"));
+    }
+    Ok(Action::call_tool("artifact_set_criterion", Value::Object(map)))
 }
 
 pub(crate) fn parse_memory_graph_query(rest: &[String]) -> Result<Action, String> {

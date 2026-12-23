@@ -95,11 +95,19 @@ export const useEphemeral = defineStore('ephemeral', () => {
     model: string | null,
   ): Promise<void> {
     if (roomId === DRAFT_ROOM_ID) return changeDraft({ kind, members, providerId, model })
+    const previous = rooms.value.find((r) => r.id === roomId)
     rooms.value = rooms.value.map((r) =>
       r.id === roomId ? { ...r, kind, members, providerId, model } : r,
     )
-    const updated = await updateEphemeralRoomMembers(roomId, kind, members, providerId, model)
-    rooms.value = rooms.value.map((r) => (r.id === roomId ? updated : r))
+    try {
+      const updated = await updateEphemeralRoomMembers(roomId, kind, members, providerId, model)
+      rooms.value = rooms.value.map((r) => (r.id === roomId ? updated : r))
+    } catch (error) {
+      if (previous) {
+        rooms.value = rooms.value.map((r) => (r.id === roomId ? previous : r))
+      }
+      throw error
+    }
   }
 
   async function setProject(roomId: string, projectId: number | null): Promise<void> {

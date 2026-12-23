@@ -236,7 +236,7 @@ const REFRESH_CLASSES =
         tabindex="-1"
         :disabled="disabled"
         :aria-label="t('ui.toggleSuggestions')"
-        class="absolute top-1/2 right-1.5 flex size-6 -translate-y-1/2 cursor-pointer items-center justify-center rounded-sm text-muted enabled:hover:text-ink disabled:cursor-default disabled:opacity-40"
+        class="absolute top-1/2 right-1.5 flex size-6 -translate-y-1/2 cursor-pointer items-center justify-center rounded-sm text-muted enabled:hover:text-ink disabled:cursor-not-allowed disabled:opacity-40"
         @mousedown.prevent
         @click="toggleDropdown"
       >

@@ -142,6 +142,17 @@ async fn dispatch_as_agent(
     arguments: Value,
 ) -> Option<Result<Value, String>> {
     let canonical = name.strip_prefix(dispatcher::APP_PREFIX).unwrap_or(name);
+    if let Some(domain) = dispatcher::command_domain(canonical) {
+        if !binding.scope.allows_command(domain, canonical) {
+            let locale = crate::i18n::locale_from_app(app);
+            let denied = crate::i18n::format(
+                locale,
+                "dispatcher.errors.workerCommandDenied",
+                &[("command", canonical), ("domains", &tools::WORKER_COMMAND_DOMAINS.join(", "))],
+            );
+            return Some(Err(denied));
+        }
+    }
     let requested = arguments.clone();
     let outcome = dispatcher::dispatch_for_project(
         app,

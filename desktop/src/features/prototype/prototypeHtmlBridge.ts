@@ -73,7 +73,7 @@ export function expandPrototypeComponents(html: string, components: Record<strin
     const name = props.name
     const template = name ? components[name] : undefined
     if (!template) return raw
-    let rendered = template.replace(/\{\{\s*slot\s*\}\}/g, slot ?? '')
+    let rendered = template.replace(/\{\{\s*slot\s*\}\}/g, () => slot ?? '')
     rendered = rendered.replace(/\{\{\s*([a-zA-Z0-9_-]+)\s*\}\}/g, (_, key: string) => props[key] ?? '')
     return expandPrototypeComponents(rendered, components, depth + 1)
   })
@@ -109,7 +109,9 @@ export function buildPrototypeSrcdoc(frameId: string, rawHtml: string, themeCss:
   // Os tokens ficam no fim do head para valer sobre o CSS do frame.
   if (HEAD_OPEN_RE.test(trimmed)) {
     const withScript = trimmed.replace(HEAD_OPEN_RE, (head) => `${head}${script}`)
-    return HEAD_CLOSE_RE.test(withScript) ? withScript.replace(HEAD_CLOSE_RE, `${bridgeStyle}\n</head>`) : withScript.replace(script, `${script}${bridgeStyle}`)
+    return HEAD_CLOSE_RE.test(withScript)
+      ? withScript.replace(HEAD_CLOSE_RE, () => `${bridgeStyle}\n</head>`)
+      : withScript.replace(script, () => `${script}${bridgeStyle}`)
   }
   return `<!DOCTYPE html><html><head><meta charset="UTF-8" />${bridgeStyle}${script}</head><body>${trimmed}</body></html>`
 }

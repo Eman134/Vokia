@@ -92,40 +92,65 @@ export const usePtyTerminals = defineStore('ptyTerminals', () => {
   async function start(): Promise<void> {
     if (started) return
     started = true
-    stopOutput = await listenPtyOutput((event) => {
-      const bytes = decodeBase64Bytes(event.dataBase64)
-      const listeners = outputListeners.get(event.id)
-      if (listeners && listeners.size > 0) {
-        for (const listener of listeners) {
-          listener(bytes)
+    try {
+      const unsubOutput = await listenPtyOutput((event) => {
+        const bytes = decodeBase64Bytes(event.dataBase64)
+        const listeners = outputListeners.get(event.id)
+        if (listeners && listeners.size > 0) {
+          for (const listener of listeners) {
+            listener(bytes)
+          }
+        } else {
+          const queue = pendingChunks.get(event.id) ?? []
+          queue.push(bytes)
+          if (queue.length > 200) queue.shift()
+          pendingChunks.set(event.id, queue)
         }
-      } else {
-        const queue = pendingChunks.get(event.id) ?? []
-        queue.push(bytes)
-        if (queue.length > 200) queue.shift()
-        pendingChunks.set(event.id, queue)
+      })
+      if (!started) {
+        unsubOutput()
+        return
       }
-    })
-    stopExit = await listenPtyExit((event) => {
-      const target = sessions.value.find((s) => s.id === event.id)
-      if (target) {
-        target.alive = false
-        target.exitCode = event.exitCode
+      stopOutput = unsubOutput
+
+      const unsubExit = await listenPtyExit((event) => {
+        const target = sessions.value.find((s) => s.id === event.id)
+        if (target) {
+          target.alive = false
+          target.exitCode = event.exitCode
+        }
+      })
+      if (!started) {
+        unsubExit()
+        stop()
+        return
       }
-    })
-    stopSessionUpdated = await listenPtySessionUpdated((updated) => {
-      const idx = sessions.value.findIndex((s) => s.id === updated.id)
-      if (idx >= 0) {
-        const next = [...sessions.value]
-        next[idx] = updated
-        sessions.value = next
-      } else {
-        sessions.value = [...sessions.value, updated]
+      stopExit = unsubExit
+
+      const unsubUpdated = await listenPtySessionUpdated((updated) => {
+        const idx = sessions.value.findIndex((s) => s.id === updated.id)
+        if (idx >= 0) {
+          const next = [...sessions.value]
+          next[idx] = updated
+          sessions.value = next
+        } else {
+          sessions.value = [...sessions.value, updated]
+        }
+        mergeLiveTitles([updated])
+      })
+      if (!started) {
+        unsubUpdated()
+        stop()
+        return
       }
-      mergeLiveTitles([updated])
-    })
-    await syncFromBackend()
-    await maybeAutoOpenWorkspace()
+      stopSessionUpdated = unsubUpdated
+
+      await syncFromBackend()
+      await maybeAutoOpenWorkspace()
+    } catch (error) {
+      stop()
+      throw error
+    }
   }
 
   function stop(): void {
@@ -135,6 +160,8 @@ export const usePtyTerminals = defineStore('ptyTerminals', () => {
     stopOutput = null
     stopExit = null
     stopSessionUpdated = null
+    pendingChunks.clear()
+    outputListeners.clear()
     started = false
     hydrated = false
     appReady = false

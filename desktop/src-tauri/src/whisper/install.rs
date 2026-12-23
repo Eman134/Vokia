@@ -98,6 +98,8 @@ pub async fn download_model(app: &AppHandle, model_id: &str) -> Result<WhisperSt
 
     let client = reqwest::Client::builder()
         .user_agent("Vokia-Desktop/1.0")
+        .connect_timeout(std::time::Duration::from_secs(15))
+        .timeout(std::time::Duration::from_secs(600))
         .build()
         .map_err(|e| e.to_string())?;
 

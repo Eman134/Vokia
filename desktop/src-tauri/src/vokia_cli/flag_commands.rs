@@ -34,7 +34,12 @@ const FLAG_COMMANDS: &[FlagCommand] = &[
         cli: "update-card",
         tool: "update_card",
         required: &[("--id", "id")],
-        optional: &[("--title", "title"), ("--description", "description")],
+        optional: &[
+            ("--title", "title"),
+            ("--description", "description"),
+            ("--effort", "effort"),
+            ("--execution-style", "execution_style"),
+        ],
     },
     FlagCommand {
         cli: "add-label",
@@ -52,7 +57,10 @@ const FLAG_COMMANDS: &[FlagCommand] = &[
         cli: "set-responsible",
         tool: "backlog_set_responsible",
         required: &[ITEM_ID, ("--agent", "agent")],
-        optional: &[],
+        optional: &[
+            ("--public-id", "public_id"),
+            ("--execution-style", "execution_style"),
+        ],
     },
     FlagCommand { cli: "archive-card", tool: "backlog_archive_item", required: &[ITEM_ID], optional: &[] },
     FlagCommand { cli: "restore-card", tool: "backlog_restore_item", required: &[ITEM_ID], optional: &[] },

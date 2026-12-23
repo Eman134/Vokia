@@ -50,16 +50,22 @@ where
     Err(exit_error(&output, classify))
 }
 
+const MAX_STDERR_BYTES: usize = 256 * 1024;
+const STDERR_DRAIN_GRACE: Duration = Duration::from_secs(5);
+
 async fn collect_output<F: FnMut(&str)>(
     child: &mut Child,
     stdin_input: Option<String>,
     limit: Duration,
     on_line: &mut F,
 ) -> Result<Output, ClaudeError> {
-    feed_stdin(child, stdin_input).await?;
+    let stdin = child.stdin.take();
     let (stdout, stderr) = (child.stdout.take(), child.stderr.take());
-    let (stdout_buf, stderr_buf) =
-        tokio::try_join!(read_stdout(stdout, limit, on_line), read_stderr(stderr))?;
+    let ((), stdout_buf, stderr_buf) = tokio::try_join!(
+        feed_stdin(stdin, stdin_input, limit),
+        read_stdout(stdout, limit, on_line),
+        read_stderr(stderr, limit),
+    )?;
     let status = timeout(limit, child.wait())
         .await
         .map_err(|_| ClaudeError::Timeout(limit))?
@@ -71,16 +77,22 @@ async fn collect_output<F: FnMut(&str)>(
     })
 }
 
-async fn feed_stdin(child: &mut Child, input: Option<String>) -> Result<(), ClaudeError> {
-    let stdin = child.stdin.take();
+async fn feed_stdin(
+    stdin: Option<tokio::process::ChildStdin>,
+    input: Option<String>,
+    limit: Duration,
+) -> Result<(), ClaudeError> {
     let (Some(input), Some(mut stdin)) = (input, stdin) else {
         return Ok(());
     };
-    stdin
-        .write_all(input.as_bytes())
+    timeout(limit, stdin.write_all(input.as_bytes()))
         .await
+        .map_err(|_| ClaudeError::Timeout(limit))?
         .map_err(ClaudeError::Spawn)?;
-    stdin.shutdown().await.map_err(ClaudeError::Spawn)
+    timeout(limit, stdin.shutdown())
+        .await
+        .map_err(|_| ClaudeError::Timeout(limit))?
+        .map_err(ClaudeError::Spawn)
 }
 
 async fn read_stdout<F: FnMut(&str)>(
@@ -107,14 +119,33 @@ async fn read_stdout<F: FnMut(&str)>(
     }
 }
 
-async fn read_stderr(stderr: Option<ChildStderr>) -> Result<Vec<u8>, ClaudeError> {
+async fn read_stderr(
+    stderr: Option<ChildStderr>,
+    limit: Duration,
+) -> Result<Vec<u8>, ClaudeError> {
     let mut buf = Vec::new();
-    if let Some(mut err) = stderr {
-        err.read_to_end(&mut buf)
-            .await
-            .map_err(ClaudeError::Spawn)?;
+    let Some(mut err) = stderr else {
+        return Ok(buf);
+    };
+    let mut chunk = [0u8; 4096];
+    let step_limit = limit.max(STDERR_DRAIN_GRACE);
+    loop {
+        match timeout(step_limit, err.read(&mut chunk)).await {
+            Ok(Ok(0)) => return Ok(buf),
+            Ok(Ok(n)) => {
+                if buf.len() + n > MAX_STDERR_BYTES {
+                    let keep = MAX_STDERR_BYTES.saturating_sub(n);
+                    let drop_count = buf.len().saturating_sub(keep);
+                    if drop_count > 0 {
+                        buf.drain(..drop_count);
+                    }
+                }
+                buf.extend_from_slice(&chunk[..n]);
+            }
+            Ok(Err(error)) => return Err(ClaudeError::Spawn(error)),
+            Err(_) => return Ok(buf),
+        }
     }
-    Ok(buf)
 }
 
 fn exit_error(output: &Output, classify: Option<(&ProviderConfig, &str)>) -> ClaudeError {

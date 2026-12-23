@@ -143,7 +143,11 @@ pub(super) fn enforce_project_binding(
         *arguments = json!({});
     }
     let Some(obj) = arguments.as_object_mut() else {
-        return Ok(());
+        return Err(format(
+            locale,
+            "dispatcher.errors.invalidArgs",
+            &[("error", "expected JSON object")],
+        ));
     };
     if let Some(pid) = obj.get("projectId").and_then(Value::as_i64) {
         if pid != bound {
