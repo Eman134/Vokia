@@ -158,26 +158,6 @@ impl Db {
             .optional()?)
     }
 
-    pub fn upsert_project_agent(
-        &self,
-        project_id: i64,
-        profile: &AgentProfile,
-    ) -> Result<(), DbError> {
-        let conn = self.conn()?;
-        ensure_project(&conn, project_id)?;
-        insert_or_update_agent_row(&conn, project_id, profile)
-    }
-
-    pub fn delete_project_agent(&self, project_id: i64, agent_id: &str) -> Result<(), DbError> {
-        let conn = self.conn()?;
-        ensure_project(&conn, project_id)?;
-        conn.execute(
-            "DELETE FROM project_agents WHERE project_id = ?1 AND id = ?2",
-            params![project_id, agent_id],
-        )?;
-        Ok(())
-    }
-
     pub fn seed_project_agents_if_empty(
         &self,
         project_id: i64,

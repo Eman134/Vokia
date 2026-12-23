@@ -76,10 +76,7 @@ pub use channels::Channel;
 pub use ephemeral::{
     EphemeralMember, EphemeralMessage, EphemeralRoom, NewEphemeralRoom, PromoteEphemeralResult,
 };
-pub use portability::{
-    AgentCatalogItem, FlowCatalogItem, ImportPreview, ImportResult, ProjectCatalogSummary,
-    RoleCatalogItem,
-};
+pub use portability::{ImportPreview, ImportResult, ProjectCatalogSummary};
 pub use connection::{Db, DbState};
 pub use conversation_reads::{ConversationKind, UnreadConversation};
 pub use error::{DbError, DbProblem};

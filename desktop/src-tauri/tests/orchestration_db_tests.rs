@@ -380,6 +380,7 @@ fn apagar_camada_com_agente_posicionado_e_recusado_e_nada_muda() {
 fn apagar_time_com_agente_passa_os_cards_ao_sucessor_e_apaga_as_posicoes() {
     let t = TempDb::open();
     let project = t.project("alfa");
+    t.db.select_project(project).unwrap();
     let team = t.team("Time");
     let layer = t.layer("Implementação");
     t.place("lumen", &team.id, &layer.id);

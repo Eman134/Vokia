@@ -523,36 +523,6 @@ impl Db {
         Ok(result)
     }
 
-    pub fn ephemeral_session_id(
-        &self,
-        room_id: &str,
-        agent: &str,
-    ) -> Result<Option<String>, DbError> {
-        let conn = self.conn()?;
-        Ok(conn
-            .query_row(
-                "SELECT session_id FROM ephemeral_sessions WHERE room_id = ?1 AND agent = ?2",
-                params![room_id, agent],
-                |row| row.get(0),
-            )
-            .optional()?)
-    }
-
-    pub fn save_ephemeral_session_id(
-        &self,
-        room_id: &str,
-        agent: &str,
-        session_id: &str,
-    ) -> Result<(), DbError> {
-        let conn = self.conn()?;
-        conn.execute(
-            "INSERT INTO ephemeral_sessions (room_id, agent, session_id) VALUES (?1, ?2, ?3) \
-             ON CONFLICT (room_id, agent) DO UPDATE SET session_id = excluded.session_id, \
-             updated_at = CAST(unixepoch('subsec') * 1000 AS INTEGER)",
-            params![room_id, agent, session_id],
-        )?;
-        Ok(())
-    }
 }
 
 #[cfg(test)]
