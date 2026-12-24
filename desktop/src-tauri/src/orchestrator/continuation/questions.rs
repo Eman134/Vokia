@@ -16,8 +16,14 @@ pub fn reply_questions(text: &str) -> Vec<String> {
 pub fn question_count(text: &str) -> usize {
     prose_lines(text)
         .iter()
-        .map(|line| sentences(line).iter().filter(|sentence| sentence.ends_with('?')).count())
+        .map(|line| sentences(line).iter().filter(|sentence| is_question(sentence)).count())
         .sum()
+}
+
+// O "??" solto do git status não pergunta nada: a interrogação precisa fechar uma palavra.
+fn is_question(sentence: &str) -> bool {
+    let asked = sentence.trim_end_matches('?');
+    asked.len() < sentence.len() && asked.ends_with(|last: char| !last.is_whitespace())
 }
 
 fn prose_lines(text: &str) -> Vec<String> {
@@ -60,8 +66,8 @@ fn strip_list_marker(text: &str) -> &str {
 fn question_of(text: &str) -> Option<String> {
     let (label, body) = split_label(text);
     let parts = sentences(body);
-    let first = parts.iter().position(|sentence| sentence.ends_with('?'))?;
-    let last = parts.iter().rposition(|sentence| sentence.ends_with('?'))?;
+    let first = parts.iter().position(|sentence| is_question(sentence))?;
+    let last = parts.iter().rposition(|sentence| is_question(sentence))?;
     let start = if first > 0 && parts[first].chars().count() < SHORT_QUESTION_CHARS { first - 1 } else { first };
     let question = parts[start..=last].join(" ");
     Some(match label {

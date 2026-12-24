@@ -44,6 +44,14 @@ fn interrogacao_em_url_ou_bloco_de_codigo_nao_espera_o_usuario() {
 }
 
 #[test]
+fn status_do_git_nao_e_pergunta() {
+    let reply = "Verifiquei os dois arquivos.\n\n`git status` da raiz: só `?? saudacao.txt` e `?? despedida.txt`, e ??";
+    assert!(reply_questions(reply).is_empty(), "{:?}", reply_questions(reply));
+    assert!(!is_waiting_for_human(reply));
+    assert_eq!(reply_questions("Crio o commit??"), ["Crio o commit??"]);
+}
+
+#[test]
 fn uma_pergunta_so_fica_no_detalhe_sem_rodada() {
     let reply = "## Ajuste do menu\n\nTroquei o layout do menu lateral.\n\nPosso remover o item antigo de configurações?";
     let decision = human_wait_decision(reply, Locale::PtBr);

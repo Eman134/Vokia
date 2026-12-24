@@ -189,6 +189,27 @@ fn edicao_da_tela_sobre_copia_velha_mantem_o_que_o_agente_gravou() {
     assert!(merged["activity"].to_string().contains("Agente trabalhou"), "{merged}");
 }
 
+// Falha coberta: o agente recebia "Aprovado" só com o título do cartão, sem saber o que foi aprovado, e repetia o pedido.
+#[test]
+fn aprovar_leva_ao_agente_o_que_foi_aprovado() {
+    let world = world();
+    let sandbox = Sandbox::new();
+    let (project, _) = setup(&world, &sandbox);
+    let id = ask_color(&world, project);
+    if let Some(pending) = world.app.state::<AppState>().decisions.lock().unwrap().get_mut(&id) {
+        pending.kind = DecisionKind::Aprovacao;
+        pending.title = "Os arquivos estão prontos".to_string();
+        pending.detail = "Aguardo sua confirmação para criar o commit.".to_string();
+        pending.options = Vec::new();
+    }
+
+    answer(&world, id, "Aprovado");
+
+    let received = sandbox.received();
+    assert!(received.contains("Aguardo sua confirmação para criar o commit."), "{received}");
+    assert!(received.contains("Faça o que foi aprovado"), "{received}");
+}
+
 #[test]
 fn mensagem_sobre_outro_assunto_nao_responde_a_decisao_aberta() {
     let world = world();

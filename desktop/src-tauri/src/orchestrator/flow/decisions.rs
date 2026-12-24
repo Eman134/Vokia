@@ -275,14 +275,7 @@ async fn answer_generic(
         None,
         None,
     );
-    let text = if decision.kind == DecisionKind::Aprovacao {
-        format!(
-            "Decisão \"{}\": {answer}. Se a tarefa já foi concluída, apenas confirme e encerre sem reexecutar.",
-            decision.title
-        )
-    } else {
-        format!("Decisão \"{}\": {answer}", decision.title)
-    };
+    let text = answered_text(locale_from_app(app), &decision.kind, &decision.title, &decision.detail, answer);
     let text = with_original_request(app, text, &decision.request);
     let mut context = RequestContext::new(None, item_id, channel_id);
     context.silent = true;
@@ -292,6 +285,20 @@ async fn answer_generic(
         release_held(app, state, project_id);
     }
     result.map(|_| ())
+}
+
+// O título costuma ser só a primeira linha da resposta do agente; o que foi de fato perguntado ou aprovado está no detalhe.
+fn answered_text(locale: i18n::Locale, kind: &DecisionKind, title: &str, detail: &str, answer: &str) -> String {
+    let subject = match detail.trim() {
+        "" => format!("\"{title}\""),
+        detail => format!("\"{title}\" ({detail})"),
+    };
+    let key = if *kind == DecisionKind::Aprovacao {
+        "orchestrator.wake.approvalAnswered"
+    } else {
+        "orchestrator.wake.decisionAnswered"
+    };
+    i18n::format(locale, key, &[("subject", &subject), ("answer", answer)])
 }
 
 // Quem retoma pode ser outra instância do agente, sem o histórico: a resposta leva junto o pedido que gerou a pergunta.
