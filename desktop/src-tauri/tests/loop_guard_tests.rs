@@ -12,7 +12,7 @@ fn agent(id: &str) -> Agent {
 }
 
 fn with_team(check: impl FnOnce(&Team)) {
-    let dir: PathBuf = std::env::temp_dir().join(format!(
+    let dir: PathBuf = crate::test_dirs::temp_dir().join(format!(
         "vokia-loop-guard-test-{}-{}",
         std::process::id(),
         NEXT_DIR.fetch_add(1, Ordering::SeqCst)

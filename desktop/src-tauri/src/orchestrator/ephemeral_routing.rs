@@ -243,7 +243,7 @@ mod tests {
     }
 
     fn default_team() -> Team {
-        let dir = std::env::temp_dir().join("vokia-ephemeral-routing-test");
+        let dir = crate::test_dirs::temp_dir().join("vokia-ephemeral-routing-test");
         AgentRegistry::load(&dir).team().expect("team")
     }
 
@@ -310,7 +310,7 @@ mod tests {
         let mut ember = team.named("ember").and_then(|a| team.profile(&a)).expect("ember").clone();
         ember.cli = "antigravity".into();
         ember.model = "gemini-project".into();
-        let dir = std::env::temp_dir().join(format!("vokia-ephemeral-routing-db-{}", std::process::id()));
+        let dir = crate::test_dirs::temp_dir().join(format!("vokia-ephemeral-routing-db-{}", std::process::id()));
         let _ = std::fs::remove_dir_all(&dir);
         std::fs::create_dir_all(&dir).expect("dir");
         let db = Db::open(&dir).expect("db");

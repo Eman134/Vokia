@@ -17,7 +17,7 @@ impl TempDir {
     fn new() -> Self {
         let id = NEXT_DIR.fetch_add(1, Ordering::SeqCst);
         let path =
-            std::env::temp_dir().join(format!("vokia-folder-tree-{}-{id}", std::process::id()));
+            crate::test_dirs::temp_dir().join(format!("vokia-folder-tree-{}-{id}", std::process::id()));
         fs::create_dir_all(&path).unwrap();
         Self(path)
     }

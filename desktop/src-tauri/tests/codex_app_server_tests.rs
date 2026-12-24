@@ -1286,7 +1286,7 @@ fn diagnosticos_pt_br_para_binario_antigo_backfill_code_mode_host_e_fallback_jso
     );
 
     // Detecção preventiva de binário incompleto para modelo code-mode
-    let empty_dir = std::env::temp_dir().join(format!("vokia-empty-codex-{}", std::process::id()));
+    let empty_dir = crate::test_dirs::temp_dir().join(format!("vokia-empty-codex-{}", std::process::id()));
     let _ = std::fs::create_dir_all(&empty_dir);
     assert!(detect_missing_code_mode_host(&empty_dir, false, "gpt-6-luna").is_some());
     assert!(detect_missing_code_mode_host(&empty_dir, true, "gpt-6-luna").is_none());

@@ -31,7 +31,7 @@ fn on_claude(profile: &AgentProfile) -> AgentProfile {
 }
 
 fn test_team() -> (Team, PathBuf) {
-    let dir = std::env::temp_dir().join(format!(
+    let dir = crate::test_dirs::temp_dir().join(format!(
         "vokia-pool-tests-{}-{}",
         std::process::id(),
         TEST_DIR_COUNTER.fetch_add(1, Ordering::SeqCst)

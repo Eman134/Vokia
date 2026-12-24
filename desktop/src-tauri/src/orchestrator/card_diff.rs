@@ -225,7 +225,7 @@ mod tests {
     static NEXT_DIFF_REPO: AtomicU32 = AtomicU32::new(0);
 
     fn temp_repo() -> std::path::PathBuf {
-        let dir = std::env::temp_dir().join(format!(
+        let dir = crate::test_dirs::temp_dir().join(format!(
             "vokia-card-diff-{}-{}",
             std::process::id(),
             NEXT_DIFF_REPO.fetch_add(1, Ordering::SeqCst)

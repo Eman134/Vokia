@@ -37,7 +37,7 @@ const NOW_MS: u64 = 1_764_000_000_000;
 fn temp_test_dir(tag: &str) -> PathBuf {
     static SEQ: AtomicUsize = AtomicUsize::new(0);
     let n = SEQ.fetch_add(1, Ordering::SeqCst);
-    let dir = std::env::temp_dir().join(format!(
+    let dir = crate::test_dirs::temp_dir().join(format!(
         "vokia-usage-readers-{tag}-{}-{n}",
         std::process::id()
     ));

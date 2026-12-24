@@ -243,7 +243,7 @@ mod tests {
             Some("01a25bc0-12cf-70c1-9c83-7695bec7c01d")
         );
 
-        let root = std::env::temp_dir().join(format!("vokia-codex-drv-{}", new_uuid_v4().unwrap()));
+        let root = crate::test_dirs::temp_dir().join(format!("vokia-codex-drv-{}", new_uuid_v4().unwrap()));
         fs::create_dir_all(&root).unwrap();
         let db_path = root.join("state_5.sqlite");
         {

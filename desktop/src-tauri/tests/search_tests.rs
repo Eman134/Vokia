@@ -13,7 +13,7 @@ use super::{build_fts_query, GlobalSearchQuery, SearchKind};
 
 fn temp_dir(tag: &str) -> PathBuf {
     static NEXT: AtomicU32 = AtomicU32::new(0);
-    std::env::temp_dir().join(format!(
+    crate::test_dirs::temp_dir().join(format!(
         "vokia-search-{tag}-{}-{}",
         std::process::id(),
         NEXT.fetch_add(1, Ordering::SeqCst)

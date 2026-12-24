@@ -120,7 +120,7 @@ mod tests {
 
     #[test]
     fn roundtrip_de_frames_e_componentes_em_disco() {
-        let dir = std::env::temp_dir().join(format!("vokia-proto-storage-test-{}", std::process::id()));
+        let dir = crate::test_dirs::temp_dir().join(format!("vokia-proto-storage-test-{}", std::process::id()));
         let frames_dir = dir.join(FRAMES_DIR);
         let components_dir = dir.join(COMPONENTS_DIR);
         fs::create_dir_all(&frames_dir).unwrap();

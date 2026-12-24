@@ -31,7 +31,7 @@ struct FakeGh {
 
 impl FakeGh {
     fn install(issue_state: &str) -> FakeGh {
-        let dir = std::env::temp_dir().join(format!("vokia-fake-gh-{}", std::process::id()));
+        let dir = crate::test_dirs::temp_dir().join(format!("vokia-fake-gh-{}", std::process::id()));
         fs::create_dir_all(&dir).unwrap();
         fs::write(dir.join("list.json"), GH_LIST).unwrap();
         fs::write(dir.join("view.json"), format!(r#"{{"state":"{issue_state}"}}"#)).unwrap();

@@ -440,7 +440,7 @@ mod tests {
             .duration_since(std::time::UNIX_EPOCH)
             .unwrap()
             .as_nanos();
-        let root = std::env::temp_dir().join(format!("vokia-opencode-{nanos}"));
+        let root = crate::test_dirs::temp_dir().join(format!("vokia-opencode-{nanos}"));
         let home = root.join("home");
         let xdg = root.join("xdg");
         let explicit = root.join("explicit.json");

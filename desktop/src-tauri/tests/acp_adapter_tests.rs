@@ -26,7 +26,7 @@ use crate::providers::{ProviderProtocol, ProviderRegistry};
 use crate::session_key::SessionKey;
 
 fn temp_test_dir(prefix: &str) -> PathBuf {
-    let dir = std::env::temp_dir().join(format!(
+    let dir = crate::test_dirs::temp_dir().join(format!(
         "vokia-acp-test-{prefix}-{}-{}",
         std::process::id(),
         crate::mcp::random_hex(4).unwrap_or_else(|_| "0".to_string())

@@ -395,7 +395,7 @@ mod tests {
 
     #[test]
     fn matches_room_members_to_registered_flow_and_builds_anchor() {
-        let dir = std::env::temp_dir().join("vokia-ephemeral-ctx-test");
+        let dir = crate::test_dirs::temp_dir().join("vokia-ephemeral-ctx-test");
         let team = AgentRegistry::load(&dir).team().expect("team");
         let snapshot = sample_snapshot();
         let room = EphemeralRoom {

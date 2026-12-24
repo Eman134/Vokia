@@ -164,7 +164,7 @@ fn roteiro_aceita_etapa_inicial_de_qualquer_membro_e_camada_pulada() {
 }
 
 fn prompt_text(snapshot: &OrchestrationSnapshot, agent: &str) -> String {
-    let dir = std::env::temp_dir().join(format!("vokia-judgment-prompt-{}-{agent}", std::process::id()));
+    let dir = crate::test_dirs::temp_dir().join(format!("vokia-judgment-prompt-{}-{agent}", std::process::id()));
     std::fs::create_dir_all(&dir).unwrap();
     let cast = crate::agents::AgentRegistry::load(&dir).team().expect("time padrão");
     let agent = crate::agents::Agent::from_stored(agent).expect("agente");

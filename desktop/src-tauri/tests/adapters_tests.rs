@@ -603,7 +603,7 @@ fn tok4_flags_de_retomada_e_extracao_de_sessao_em_opencode_e_antigravity() {
 
 #[test]
 fn llm1_seed_de_providers_json_em_diretorio_vazio_cria_quatro_provedores_iniciais() {
-    let dir = std::env::temp_dir().join(format!(
+    let dir = crate::test_dirs::temp_dir().join(format!(
         "vokia-llm1-seed-test-{}-{}",
         std::process::id(),
         std::time::SystemTime::now()
@@ -642,7 +642,7 @@ fn llm1_seed_de_providers_json_em_diretorio_vazio_cria_quatro_provedores_iniciai
 
 #[test]
 fn llm1_adicao_de_provedor_customizado_sem_recompilar_e_persistencia() {
-    let dir = std::env::temp_dir().join(format!(
+    let dir = crate::test_dirs::temp_dir().join(format!(
         "vokia-llm1-custom-test-{}-{}",
         std::process::id(),
         std::time::SystemTime::now()
@@ -729,7 +729,7 @@ fn llm1_adicao_de_provedor_customizado_sem_recompilar_e_persistencia() {
 
 #[test]
 fn llm1_modelo_livre_valido_aceito_vs_invalid_model_em_vazio_ou_com_quebra() {
-    let dir = std::env::temp_dir().join(format!(
+    let dir = crate::test_dirs::temp_dir().join(format!(
         "vokia-llm1-model-test-{}-{}",
         std::process::id(),
         std::time::SystemTime::now()
@@ -1151,7 +1151,7 @@ async fn llm3_inspect_cli_sem_shell_cli_ausente_e_truncamento_8kb() {
 
 #[test]
 fn llm3_remover_provedor_em_uso_por_agente_e_recusado() {
-    let dir = std::env::temp_dir().join(format!(
+    let dir = crate::test_dirs::temp_dir().join(format!(
         "vokia-llm3-delete-test-{}-{}",
         std::process::id(),
         std::time::SystemTime::now()
@@ -1646,7 +1646,7 @@ fn llm4_expiracao_automatica_vs_clear_temporary_override() {
 
 #[test]
 fn agentes_embutidos_tem_titulo_e_descricao_e_seguem_o_principal_por_escolha() {
-    let dir = std::env::temp_dir().join(format!(
+    let dir = crate::test_dirs::temp_dir().join(format!(
         "vokia-builtin-follow-{}-{}",
         std::process::id(),
         std::time::SystemTime::now()
@@ -1705,7 +1705,7 @@ fn agentes_embutidos_tem_titulo_e_descricao_e_seguem_o_principal_por_escolha() {
 
 #[test]
 fn llm4_update_builtin_llm_aceita_mcp_e_recusa_sem_mcp() {
-    let dir = std::env::temp_dir().join(format!(
+    let dir = crate::test_dirs::temp_dir().join(format!(
         "vokia-llm4-ember-test-{}-{}",
         std::process::id(),
         std::time::SystemTime::now()
@@ -1880,7 +1880,7 @@ fn req085_declarative_effort_mapping_and_suffix_resolution_across_providers() {
 
 #[test]
 fn req085_reasoning_effort_persists_in_agent_profile_and_llm_target() {
-    let dir = std::env::temp_dir().join(format!(
+    let dir = crate::test_dirs::temp_dir().join(format!(
         "vokia-req085-effort-test-{}-{}",
         std::process::id(),
         std::time::SystemTime::now()
@@ -2013,7 +2013,7 @@ fn req085_evaluate_provider_status_abstract_probe() {
 
 #[test]
 fn billing_or_auth_error_disables_provider_and_excludes_from_candidates() {
-    let dir = std::env::temp_dir().join(format!(
+    let dir = crate::test_dirs::temp_dir().join(format!(
         "vokia-provider-disable-{}-{}",
         std::process::id(),
         std::time::SystemTime::now()
@@ -2178,7 +2178,7 @@ fn economico_nao_troca_o_modelo_do_usuario_por_nivel_sem_modelo() {
     use crate::providers::ProviderRegistry;
     use tauri::Manager;
 
-    let data_dir = std::env::temp_dir().join(format!("vokia-economy-model-{}", std::process::id()));
+    let data_dir = crate::test_dirs::temp_dir().join(format!("vokia-economy-model-{}", std::process::id()));
     std::fs::create_dir_all(&data_dir).unwrap();
     let app = crate::mcp::support::build_app(&data_dir);
     apply_level(app.handle(), EconomyLevel::Economic, true).expect("modo econômico");

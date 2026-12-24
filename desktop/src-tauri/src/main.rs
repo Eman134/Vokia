@@ -31,6 +31,9 @@ mod shell_runner;
 mod silent_process;
 mod state;
 mod task;
+#[cfg(test)]
+#[path = "../tests/test_dirs.rs"]
+mod test_dirs;
 mod tls;
 mod usage;
 mod whisper;

@@ -226,7 +226,7 @@ mod tests {
 
     #[test]
     fn run_gate_passes_and_fails_with_tail() {
-        let dir = std::env::temp_dir();
+        let dir = crate::test_dirs::temp_dir();
         let rt = tokio::runtime::Runtime::new().unwrap();
 
         let skipped = rt.block_on(run_gate(&dir, &[], &[], Duration::from_secs(5), 3));

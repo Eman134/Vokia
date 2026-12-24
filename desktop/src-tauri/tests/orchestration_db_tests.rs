@@ -13,7 +13,7 @@ use crate::db::projects::NewProject;
 static NEXT_DIR: AtomicU32 = AtomicU32::new(0);
 
 fn temp_dir() -> PathBuf {
-    std::env::temp_dir().join(format!(
+    crate::test_dirs::temp_dir().join(format!(
         "vokia-orchestration-test-{}-{}-{}",
         std::process::id(),
         NEXT_DIR.fetch_add(1, Ordering::SeqCst),

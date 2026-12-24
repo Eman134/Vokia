@@ -43,7 +43,7 @@ fn write(root: &PathBuf, relative: &str, content: impl AsRef<[u8]>) {
 }
 
 fn tree() -> Tree {
-    let root = std::env::temp_dir().join(format!(
+    let root = crate::test_dirs::temp_dir().join(format!(
         "vokia-search-tree-{}-{}",
         std::process::id(),
         NEXT_TREE.fetch_add(1, Ordering::SeqCst)
@@ -233,7 +233,7 @@ fn argumentos_invalidos_voltam_com_o_detalhe_do_serde() {
 #[test]
 fn raiz_fora_do_projeto_e_recusada() {
     let tree = tree();
-    let outside = std::env::temp_dir();
+    let outside = crate::test_dirs::temp_dir();
     let error = tree
         .search(json!({ "projectId": tree.project_id, "query": TARGET, "rootPath": outside.to_string_lossy() }))
         .expect_err("rootPath fora do projeto");

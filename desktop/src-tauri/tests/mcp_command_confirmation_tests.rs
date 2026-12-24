@@ -36,7 +36,7 @@ pub(super) struct Sandbox {
 impl Sandbox {
     // CLI falsa que anota cada mensagem recebida (argumento -p ou linha NDJSON no stdin) e responde com sucesso.
     pub(super) fn new() -> Sandbox {
-        let dir = std::env::temp_dir().join(format!(
+        let dir = crate::test_dirs::temp_dir().join(format!(
             "vokia-command-confirmation-{}-{}",
             std::process::id(),
             NEXT_DIR.fetch_add(1, Ordering::SeqCst)

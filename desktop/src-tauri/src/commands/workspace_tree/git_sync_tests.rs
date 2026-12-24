@@ -20,7 +20,7 @@ struct Sandbox {
 impl Sandbox {
     fn new() -> Self {
         let id = SANDBOX_SEQ.fetch_add(1, Ordering::SeqCst);
-        let root = std::env::temp_dir().join(format!("vokia-git-sync-{}-{id}", std::process::id()));
+        let root = crate::test_dirs::temp_dir().join(format!("vokia-git-sync-{}-{id}", std::process::id()));
         let _ = fs::remove_dir_all(&root);
         fs::create_dir_all(&root).unwrap();
         Self { root }

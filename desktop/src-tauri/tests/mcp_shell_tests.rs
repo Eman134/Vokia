@@ -28,7 +28,7 @@ impl Drop for Repo {
 }
 
 fn repo() -> Repo {
-    let dir = std::env::temp_dir().join(format!(
+    let dir = crate::test_dirs::temp_dir().join(format!(
         "vokia-mcp-shell-{}-{}",
         std::process::id(),
         NEXT_REPO.fetch_add(1, Ordering::SeqCst)

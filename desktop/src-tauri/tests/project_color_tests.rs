@@ -13,7 +13,7 @@ struct TempDb {
 
 impl TempDb {
     fn open() -> TempDb {
-        let dir = std::env::temp_dir().join(format!(
+        let dir = crate::test_dirs::temp_dir().join(format!(
             "vokia-project-color-test-{}-{}",
             std::process::id(),
             NEXT_DIR.fetch_add(1, Ordering::SeqCst)

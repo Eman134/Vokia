@@ -28,7 +28,7 @@ fn tok4_provider_sessions_are_scoped_and_prefixed_ids_are_not_claude_resumes() {
     assert_eq!(decode_provider_session(&stored, "antigravity", "model-a", Some("item-1")), None);
     assert_eq!(decode_provider_session(&stored, "opencode", "model-b", Some("item-1")), None);
 
-    let data_dir = std::env::temp_dir().join(format!(
+    let data_dir = crate::test_dirs::temp_dir().join(format!(
         "vokia-claude-session-filter-{}-{}",
         std::process::id(),
         std::time::SystemTime::now()
@@ -153,7 +153,7 @@ fn detect_previous_provider_identifica_troca_sem_falso_positivo_no_resume_claude
 fn record_provider_switch_registra_origem_e_destino_na_atividade_do_card() {
     use crate::db::NewCard;
 
-    let data_dir = std::env::temp_dir().join(format!(
+    let data_dir = crate::test_dirs::temp_dir().join(format!(
         "vokia-provider-switch-card-{}-{}",
         std::process::id(),
         std::time::SystemTime::now()
@@ -212,7 +212,7 @@ fn record_provider_switch_registra_origem_e_destino_na_atividade_do_card() {
 
 #[test]
 fn handoff_historico_nao_perde_mensagens_e_purga_saida_de_terminal_grande() {
-    let data_dir = std::env::temp_dir().join(format!(
+    let data_dir = crate::test_dirs::temp_dir().join(format!(
         "vokia-handoff-history-{}-{}",
         std::process::id(),
         std::time::SystemTime::now().duration_since(std::time::UNIX_EPOCH).unwrap().as_nanos()
@@ -279,7 +279,7 @@ fn handoff_historico_nao_perde_mensagens_e_purga_saida_de_terminal_grande() {
 
 #[test]
 fn alternar_entre_cards_na_mesma_instancia_retoma_a_conversa_de_cada_um() {
-    let data_dir = std::env::temp_dir().join(format!("vokia-card-switch-{}-{}", std::process::id(), std::time::SystemTime::now().duration_since(std::time::UNIX_EPOCH).unwrap().as_nanos()));
+    let data_dir = crate::test_dirs::temp_dir().join(format!("vokia-card-switch-{}-{}", std::process::id(), std::time::SystemTime::now().duration_since(std::time::UNIX_EPOCH).unwrap().as_nanos()));
     std::fs::create_dir_all(&data_dir).unwrap();
     let app = support::build_app(&data_dir);
     let project_id = app.state::<DbState>().db().expect("banco").insert_project(&NewProject {
@@ -325,7 +325,7 @@ fn sessao_gira_pelo_tamanho_do_contexto_mesmo_sem_janela_informada() {
 // outro card misturada; card longo levando a conversa inteira.
 #[test]
 fn sessao_nova_no_card_abre_com_a_conversa_ja_gravada_nele() {
-    let data_dir = std::env::temp_dir().join(format!("vokia-card-opening-{}-{}", std::process::id(), std::time::SystemTime::now().duration_since(std::time::UNIX_EPOCH).unwrap().as_nanos()));
+    let data_dir = crate::test_dirs::temp_dir().join(format!("vokia-card-opening-{}-{}", std::process::id(), std::time::SystemTime::now().duration_since(std::time::UNIX_EPOCH).unwrap().as_nanos()));
     std::fs::create_dir_all(&data_dir).unwrap();
     let app = support::build_app(&data_dir);
     let state = app.state::<DbState>();

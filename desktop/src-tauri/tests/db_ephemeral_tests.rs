@@ -11,7 +11,7 @@ const DEADLOCK_TIMEOUT: Duration = Duration::from_secs(10);
 
 #[test]
 fn gravar_uma_sala_devolve_o_registro_sem_travar_o_banco() {
-    let dir = std::env::temp_dir().join(format!("vokia-ephemeral-test-{}", std::process::id()));
+    let dir = crate::test_dirs::temp_dir().join(format!("vokia-ephemeral-test-{}", std::process::id()));
     let (done, finished) = mpsc::channel();
     let worker_dir = dir.clone();
     thread::spawn(move || {
@@ -55,7 +55,7 @@ fn gravar_uma_sala_devolve_o_registro_sem_travar_o_banco() {
 
 #[test]
 fn threads_criadas_em_seguida_viram_cards_com_ids_proprios() {
-    let dir = std::env::temp_dir().join(format!("vokia-ephemeral-promote-test-{}", std::process::id()));
+    let dir = crate::test_dirs::temp_dir().join(format!("vokia-ephemeral-promote-test-{}", std::process::id()));
     let db = Db::open(&dir).expect("o banco de teste deveria abrir");
     let project = db
         .insert_project(&NewProject {

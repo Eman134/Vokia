@@ -211,6 +211,9 @@ pub fn build_app(data_dir: &std::path::Path) -> tauri::App {
         .plugin(tauri_plugin_notification::init())
         .build(context)
         .expect("o app de teste deveria abrir");
+    for dir in [app.path().app_data_dir(), app.path().app_local_data_dir()] {
+        crate::test_dirs::remove_after_run(&dir.expect("pasta de dados do app de teste"));
+    }
     let agents = crate::agents::AgentRegistry::load(data_dir);
     app.manage(crate::roles::RoleRegistry::load(data_dir, &agents));
     let db = crate::db::DbState::open(data_dir);
@@ -292,7 +295,7 @@ impl FakeCli {
     }
 
     fn compile(name: &str, code: &str) -> FakeCli {
-        let dir = std::env::temp_dir().join(format!(
+        let dir = crate::test_dirs::temp_dir().join(format!(
             "vokia-fake-cli-{}-{}",
             std::process::id(),
             NEXT_CLI_DIR.fetch_add(1, std::sync::atomic::Ordering::SeqCst)

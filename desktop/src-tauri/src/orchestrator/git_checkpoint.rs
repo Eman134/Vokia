@@ -289,7 +289,7 @@ mod tests {
     static NEXT_REPO: AtomicU32 = AtomicU32::new(0);
 
     fn temp_git_repo() -> std::path::PathBuf {
-        let dir = std::env::temp_dir().join(format!(
+        let dir = crate::test_dirs::temp_dir().join(format!(
             "vokia-git-ckpt-{}-{}",
             std::process::id(),
             NEXT_REPO.fetch_add(1, Ordering::SeqCst)

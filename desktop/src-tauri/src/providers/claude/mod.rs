@@ -201,7 +201,7 @@ mod tests {
             Some("572999ed-9684-4648-b55b-5317cbd989d4")
         );
 
-        let root = std::env::temp_dir().join(format!("vokia-claude-drv-{}", new_uuid_v4().unwrap()));
+        let root = crate::test_dirs::temp_dir().join(format!("vokia-claude-drv-{}", new_uuid_v4().unwrap()));
         let cwd = root.join("Vokia");
         let cwd_str = cwd.to_string_lossy().to_string();
         let proj = root.join("projects").join(encode_project_dir(&cwd_str));

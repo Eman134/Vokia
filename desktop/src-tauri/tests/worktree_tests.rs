@@ -25,7 +25,7 @@ struct Sandbox {
 
 impl Sandbox {
     fn new() -> Sandbox {
-        let root = std::env::temp_dir().join(format!(
+        let root = crate::test_dirs::temp_dir().join(format!(
             "vokia-worktree-{}-{}",
             std::process::id(),
             NEXT_DIR.fetch_add(1, Ordering::SeqCst)

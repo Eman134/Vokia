@@ -26,7 +26,7 @@ use crate::state::AppState;
 static NEXT_DIR: AtomicU32 = AtomicU32::new(0);
 
 fn temp_dir(prefix: &str) -> PathBuf {
-    let dir = std::env::temp_dir().join(format!(
+    let dir = crate::test_dirs::temp_dir().join(format!(
         "vokia-pty-ws-{prefix}-{}-{}",
         std::process::id(),
         NEXT_DIR.fetch_add(1, Ordering::SeqCst)

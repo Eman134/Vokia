@@ -23,7 +23,7 @@ fn temp_test_dir(prefix: &str) -> std::path::PathBuf {
         .duration_since(UNIX_EPOCH)
         .unwrap()
         .as_nanos();
-    let dir = std::env::temp_dir().join(format!("vokia-{prefix}-{}-{nanos}", std::process::id()));
+    let dir = crate::test_dirs::temp_dir().join(format!("vokia-{prefix}-{}-{nanos}", std::process::id()));
     fs::create_dir_all(&dir).unwrap();
     dir
 }
@@ -288,7 +288,7 @@ fn effective_tool_transport_prioritizes_mcp_and_falls_back_to_vokia_cli() {
 
 #[test]
 fn read_or_seed_restores_builtin_protocol_and_transport() {
-    let dir = std::env::temp_dir().join(format!(
+    let dir = crate::test_dirs::temp_dir().join(format!(
         "vokia-provider-seed-restore-{}",
         std::process::id()
     ));

@@ -242,7 +242,7 @@ struct Repo {
 
 impl Repo {
     fn new() -> Self {
-        let root = std::env::temp_dir().join(format!(
+        let root = crate::test_dirs::temp_dir().join(format!(
             "vokia-unread-repo-{}-{}",
             std::process::id(),
             NEXT_REPO.fetch_add(1, Ordering::SeqCst)

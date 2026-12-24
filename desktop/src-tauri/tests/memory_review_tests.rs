@@ -22,7 +22,7 @@ use crate::usage::model::{ProviderPlanUsage, UsageWindow, FIVE_HOUR_MINS};
 use crate::usage::UsageEngine;
 
 fn temp_dir(tag: &str) -> PathBuf {
-    let dir = std::env::temp_dir().join(format!(
+    let dir = crate::test_dirs::temp_dir().join(format!(
         "vokia-memory-review-{tag}-{}-{}",
         std::process::id(),
         std::time::SystemTime::now()

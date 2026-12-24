@@ -149,7 +149,7 @@ mod tests {
             Some("ses_da40b1707ffefmavTVL9K7M26M")
         );
 
-        let root = std::env::temp_dir().join(format!("vokia-oc-drv-{}", new_uuid_v4().unwrap()));
+        let root = crate::test_dirs::temp_dir().join(format!("vokia-oc-drv-{}", new_uuid_v4().unwrap()));
         fs::create_dir_all(&root).unwrap();
         let db_path = root.join("opencode.db");
         let cwd = root.join("Repo");

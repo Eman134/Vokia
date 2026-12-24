@@ -11,7 +11,7 @@ struct TempDir(PathBuf);
 
 impl TempDir {
     fn new() -> TempDir {
-        TempDir(std::env::temp_dir().join(format!(
+        TempDir(crate::test_dirs::temp_dir().join(format!(
             "vokia-backlog-cards-test-{}-{}",
             std::process::id(),
             NEXT_DIR.fetch_add(1, Ordering::SeqCst)
@@ -521,7 +521,7 @@ fn ember_edita_card_alheio_e_outro_agente_nao() {
 }
 
 fn default_team() -> crate::agents::Team {
-    let dir = std::env::temp_dir().join(format!(
+    let dir = crate::test_dirs::temp_dir().join(format!(
         "vokia-responsible-test-{}-{}",
         std::process::id(),
         NEXT_DIR.fetch_add(1, Ordering::SeqCst)

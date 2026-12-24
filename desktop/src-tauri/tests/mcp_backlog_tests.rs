@@ -43,7 +43,7 @@ pub(super) struct Outcome {
 }
 
 pub(super) fn world() -> World {
-    let dir = std::env::temp_dir().join(format!(
+    let dir = crate::test_dirs::temp_dir().join(format!(
         "vokia-mcp-backlog-{}-{}",
         std::process::id(),
         NEXT_DIR.fetch_add(1, Ordering::SeqCst)

@@ -156,7 +156,7 @@ mod tests {
             Some("9a936d60-d264-4909-b412-3132c33a5917")
         );
 
-        let root = std::env::temp_dir().join(format!("vokia-gem-drv-{}", new_uuid_v4().unwrap()));
+        let root = crate::test_dirs::temp_dir().join(format!("vokia-gem-drv-{}", new_uuid_v4().unwrap()));
         let chats = root.join("vokia").join("chats");
         fs::create_dir_all(&chats).unwrap();
         let sid = "eeeeeeee-eeee-4eee-8eee-eeeeeeeeeeee";

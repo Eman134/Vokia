@@ -31,7 +31,7 @@ fn tok1_fast_definition_trunca_utf8_e_inclui_agente_mencionado_uma_vez() {
     use crate::agents::{Agent, AgentRegistry};
     use crate::task::fast_definition;
 
-    let dir = std::env::temp_dir().join(format!(
+    let dir = crate::test_dirs::temp_dir().join(format!(
         "vokia-fast-definition-test-{}-{}",
         std::process::id(),
         std::time::SystemTime::now()
@@ -118,7 +118,7 @@ mod dispatch {
     }
 
     fn setup() -> Setup {
-        let dir = std::env::temp_dir().join(format!(
+        let dir = crate::test_dirs::temp_dir().join(format!(
             "vokia-flow-dispatch-{}-{}",
             std::process::id(),
             NEXT_DIR.fetch_add(1, Ordering::SeqCst)
@@ -427,7 +427,7 @@ mod waiting_reconcile {
     }
 
     fn world() -> World {
-        let dir = std::env::temp_dir().join(format!(
+        let dir = crate::test_dirs::temp_dir().join(format!(
             "vokia-waiting-reconcile-{}-{}",
             std::process::id(),
             NEXT_DIR.fetch_add(1, Ordering::SeqCst)
@@ -655,7 +655,7 @@ mod parallel_improvements {
     static NEXT_DIR: AtomicU32 = AtomicU32::new(0);
 
     fn setup() -> (tauri::App, std::path::PathBuf) {
-        let dir = std::env::temp_dir().join(format!(
+        let dir = crate::test_dirs::temp_dir().join(format!(
             "vokia-parallel-improvements-{}-{}",
             std::process::id(),
             NEXT_DIR.fetch_add(1, Ordering::SeqCst)
@@ -1059,7 +1059,7 @@ mod orchestration_continuity {
     }
 
     fn world() -> World {
-        let dir = std::env::temp_dir().join(format!(
+        let dir = crate::test_dirs::temp_dir().join(format!(
             "vokia-orchestration-continuity-{}-{}",
             std::process::id(),
             NEXT_DIR.fetch_add(1, Ordering::SeqCst)

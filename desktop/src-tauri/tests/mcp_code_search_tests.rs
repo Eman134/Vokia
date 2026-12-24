@@ -14,7 +14,7 @@ const OVERSIZED_FILE_BYTES: usize = 600 * 1024;
 static NEXT_PROJECT: AtomicU32 = AtomicU32::new(0);
 
 fn project_with_sources(world: &World) -> i64 {
-    let dir = std::env::temp_dir().join(format!(
+    let dir = crate::test_dirs::temp_dir().join(format!(
         "vokia-code-search-{}-{}",
         std::process::id(),
         NEXT_PROJECT.fetch_add(1, Ordering::SeqCst)

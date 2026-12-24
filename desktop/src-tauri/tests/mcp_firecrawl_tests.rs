@@ -183,7 +183,7 @@ fn aceite_do_usuario_entrega_o_firecrawl_na_config_do_claude_com_ferramentas_lib
     assert_eq!(consent(&world), FirecrawlConsent::Granted);
     let server = firecrawl::session_server(world.app.handle(), project)
         .expect("com consentimento o Firecrawl vai para a sessão");
-    let dir = std::env::temp_dir().join(format!("vokia-firecrawl-cfg-{}", std::process::id()));
+    let dir = crate::test_dirs::temp_dir().join(format!("vokia-firecrawl-cfg-{}", std::process::id()));
     let mut session = world
         .server
         .open_session(&dir, super::support::binding("argo", "Argo"))
@@ -299,7 +299,7 @@ impl Drop for ProjectFolder {
 }
 
 fn project_with_folder(world: &World, tag: &str) -> ProjectFolder {
-    let dir = std::env::temp_dir().join(format!("vokia-firecrawl-{tag}-{}", std::process::id()));
+    let dir = crate::test_dirs::temp_dir().join(format!("vokia-firecrawl-{tag}-{}", std::process::id()));
     std::fs::create_dir_all(&dir).unwrap();
     let id = world
         .db()
@@ -607,7 +607,7 @@ fn parse_recusa_arquivo_fora_do_projeto() {
     let world = world();
     let project = project_with_folder(&world, "parse-fora");
     let argo = world.agent("argo", "Argo", project.id);
-    let outside_dir = std::env::temp_dir().join(format!("vokia-firecrawl-segredo-{}", std::process::id()));
+    let outside_dir = crate::test_dirs::temp_dir().join(format!("vokia-firecrawl-segredo-{}", std::process::id()));
     std::fs::create_dir_all(&outside_dir).unwrap();
     let secret = outside_dir.join("segredo.csv");
     std::fs::write(&secret, "chave,valor\n").unwrap();

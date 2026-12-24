@@ -240,7 +240,7 @@ mod tests {
 
     fn test_db() -> (TempDir, Db, i64) {
         let id = TEST_COUNTER.fetch_add(1, Ordering::Relaxed);
-        let dir = std::env::temp_dir().join(format!(
+        let dir = crate::test_dirs::temp_dir().join(format!(
             "vokia-queued-requests-test-{}-{id}",
             std::process::id()
         ));

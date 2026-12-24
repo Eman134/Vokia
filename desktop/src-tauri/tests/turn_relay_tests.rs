@@ -198,7 +198,7 @@ fn cls1_settlement_ended_persiste_task_result_somente_para_demanda_ou_conversa_p
         assert!(matches!(step, Step::End(TaskOutcome::Finished)));
     }
 
-    let data_dir = std::env::temp_dir().join(format!(
+    let data_dir = crate::test_dirs::temp_dir().join(format!(
         "vokia-ended-task-result-{}-{}",
         std::process::id(),
         std::time::SystemTime::now()
@@ -290,7 +290,7 @@ fn objetivo_incompleto_libera_quem_falava_ao_devolver_o_turno() {
     use tauri::Manager;
 
     let cli = FakeCli::new("INCOMPLETO\nMotivo: falta conferir.\nProximo: conferir.");
-    let data_dir = std::env::temp_dir().join(format!("vokia-goal-handover-{}", std::process::id()));
+    let data_dir = crate::test_dirs::temp_dir().join(format!("vokia-goal-handover-{}", std::process::id()));
     std::fs::create_dir_all(&data_dir).unwrap();
     let tauri_app = build_app(&data_dir);
     use_fake_claude(&tauri_app, &cli.program);
@@ -314,7 +314,7 @@ fn objetivo_incompleto_libera_quem_falava_ao_devolver_o_turno() {
     let (argo, lumen) = (agent("argo"), agent("lumen"));
     let mut definition = definition();
     definition.verify = true;
-    let project_dir = std::env::temp_dir();
+    let project_dir = crate::test_dirs::temp_dir();
     let exchange = Exchange {
         app,
         state: &state,

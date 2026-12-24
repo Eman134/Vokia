@@ -19,7 +19,7 @@ const DELEGATE_TOOL_TEXT: &str = "delegate (agent, what, why, task, done, return
 const OLD_MARKERS: [&str; 6] = ["#card", "#decisao", "@<Name>", "$name", "@time", "+= item"];
 
 fn with_team(check: impl FnOnce(&Team)) {
-    let dir: PathBuf = std::env::temp_dir().join(format!(
+    let dir: PathBuf = crate::test_dirs::temp_dir().join(format!(
         "vokia-mcp-cut-{}-{}",
         std::process::id(),
         NEXT_DIR.fetch_add(1, Ordering::SeqCst)

@@ -20,7 +20,7 @@ use crate::plan_proposal::plan_protocol_hint;
 use crate::task::Scope;
 
 fn with_test_context(check: impl FnOnce(&Team, &AgentProfile)) {
-    let dir = std::env::temp_dir().join(format!(
+    let dir = crate::test_dirs::temp_dir().join(format!(
         "vokia-prompts-test-{}-{}",
         std::process::id(),
         std::time::SystemTime::now()
@@ -509,7 +509,7 @@ fn worker_nao_ve_orientacao_de_ferramentas_que_nao_recebe() {
 fn prompt_da_gitta_traz_o_papel_registrado_entre_identidade_e_camada() {
     use crate::roles::{RoleDraft, RoleRegistry};
 
-    let dir = std::env::temp_dir().join(format!(
+    let dir = crate::test_dirs::temp_dir().join(format!(
         "vokia-prompts-gitta-{}-{}",
         std::process::id(),
         std::time::SystemTime::now()

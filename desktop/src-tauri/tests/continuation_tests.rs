@@ -49,7 +49,7 @@ fn plan_with(steps: Vec<TurnPlanStep>) -> TurnPlan {
 }
 
 fn setup_app(name: &str) -> (tauri::App, std::path::PathBuf) {
-    let dir = std::env::temp_dir().join(format!(
+    let dir = crate::test_dirs::temp_dir().join(format!(
         "vokia-continuation-{name}-{}-{}",
         std::process::id(),
         NEXT_DIR.fetch_add(1, Ordering::SeqCst)
