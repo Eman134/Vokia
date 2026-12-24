@@ -13,6 +13,7 @@ ROOT="$PWD"
 e2e_isolar "$IDENTIFIER"
 OUT="$ROOT/e2e/evidencias-$E2E_NAME"
 LOG="$OUT/rodar.log"
+export E2E_FROZEN_UI=1
 TAURI_CONFIG="{\"identifier\":\"$IDENTIFIER\",\"build\":{\"beforeDevCommand\":\"npx vite --port $VITE_PORT --strictPort\",\"devUrl\":\"http://localhost:$VITE_PORT\"}}"
 # E2E_EMIT_EVENTS=1: concede ao WebView a permissão de emitir eventos (só nesta execução), para o roteiro injetar eventos pelo canal do Tauri.
 if [ "${E2E_EMIT_EVENTS:-}" = "1" ]; then
