@@ -67,7 +67,7 @@ fn refuse_if_positioned(tx: &Connection, agent: &Agent, agent_name: &str) -> Res
         .query_map([agent.as_str()], |row| {
             let team: String = row.get(0)?;
             let layer: String = row.get(1)?;
-            Ok(format!("time {team}, camada {layer}"))
+            Ok(format!("flow {team}, camada {layer}"))
         })?
         .collect::<rusqlite::Result<_>>()?;
     if !positions.is_empty() {
@@ -85,7 +85,7 @@ fn refuse_if_positioned(tx: &Connection, agent: &Agent, agent_name: &str) -> Res
         .optional()?;
     if let Some(team) = led_team {
         return Err(DbError::AgentHasPosition(format!(
-            "{agent_name} é líder do time {team}; troque o líder antes de excluir."
+            "{agent_name} é líder do flow {team}; troque o líder antes de excluir."
         )));
     }
     let leads_project: bool = tx.query_row(

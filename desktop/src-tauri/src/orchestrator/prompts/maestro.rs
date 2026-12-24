@@ -40,6 +40,8 @@ pub(super) const MAESTRO_PINNED_LABEL: TextKey = TextKey("prompts.maestroPinnedL
 
 pub(super) const MAESTRO_PROJECT_RULE: TextKey = TextKey("prompts.maestroProjectRule");
 
+pub(super) const BROADCAST_RULE: TextKey = TextKey("prompts.broadcastRule");
+
 pub(super) const MAESTRO_INSTRUCTIONS_MANUAL_TRIAGE: TextKey =
     TextKey("prompts.maestroInstructionsManualTriage");
 
@@ -84,8 +86,13 @@ pub(in crate::orchestrator) fn maestro_role(
     } else {
         MAESTRO_INSTRUCTIONS_MANUAL_TRIAGE.get(locale)
     };
+    // No CLI o envio a todos já está na linha do delegate; sem ferramentas, a delegação em texto só alcança um agente por vez.
+    let broadcast = match tool_mode {
+        ToolPromptMode::Mcp => format!(" {}", BROADCAST_RULE.get(locale)),
+        ToolPromptMode::VokiaCli | ToolPromptMode::None => String::new(),
+    };
     let head = format!(
-        "{base} {instructions} {} {projects}{teams}{cli_hint}",
+        "{base} {instructions}{broadcast} {} {projects}{teams}{cli_hint}",
         MAESTRO_PROJECT_RULE.get(locale)
     );
     // O servidor MCP já entrega o schema das ferramentas; no CLI vai só o catálogo compacto das essenciais.
@@ -111,7 +118,7 @@ pub(in crate::orchestrator) fn maestro_role(
     )
 }
 
-// Sem times cadastrados a seção não existe e o Ember segue só com a regra de projeto.
+// Sem flows cadastrados a seção não existe e o Ember segue só com a regra de projeto.
 pub(super) fn maestro_teams_text(
     orchestration: Option<&OrchestrationSnapshot>,
     team: &Team,

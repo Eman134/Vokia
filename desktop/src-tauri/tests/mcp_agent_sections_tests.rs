@@ -3,8 +3,8 @@ use serde_json::{json, Value};
 use super::backlog_tests::{world, Caller, World};
 use super::support::{run, send, Request};
 
-const VOKIA_TEAM_ID: &str = "time-padrao";
-const VOKIA_TEAM_NAME: &str = "Vokia Team";
+const VOKIA_SECTION_ID: &str = "time-padrao";
+const VOKIA_SECTION_NAME: &str = "Vokia";
 const BUILTIN_AGENTS: [&str; 2] = ["ember", "advisor"];
 
 fn command(world: &World, who: &Caller, name: &str, arguments: Value) -> (bool, String) {
@@ -26,11 +26,11 @@ fn assert_builtins_in_vokia_team(state: &Value) {
         .as_array()
         .expect("sections")
         .iter()
-        .find(|section| section["id"] == VOKIA_TEAM_ID)
-        .expect("Vokia Team presente");
-    assert_eq!(team["name"], VOKIA_TEAM_NAME);
+        .find(|section| section["id"] == VOKIA_SECTION_ID)
+        .expect("Vokia presente");
+    assert_eq!(team["name"], VOKIA_SECTION_NAME);
     for agent in BUILTIN_AGENTS {
-        assert_eq!(state["assignments"][agent], VOKIA_TEAM_ID, "{state}");
+        assert_eq!(state["assignments"][agent], VOKIA_SECTION_ID, "{state}");
     }
 }
 
@@ -45,7 +45,7 @@ fn ember_e_advisor_ficam_no_vokia_team_por_qualquer_comando_de_secoes() {
     for builtin in BUILTIN_AGENTS {
         for section in [json!("Backend"), Value::Null] {
             let (is_error, text) = command(&world, &agent, "assign_agent_section", json!({ "agent": builtin, "section": section }));
-            assert!(is_error, "{builtin} não pode sair do Vokia Team: {text}");
+            assert!(is_error, "{builtin} não pode sair do Vokia: {text}");
         }
     }
 
@@ -54,7 +54,7 @@ fn ember_e_advisor_ficam_no_vokia_team_por_qualquer_comando_de_secoes() {
         &agent,
         "save_agent_sections",
         json!({
-            "sections": [{ "id": "backend", "name": "Backend", "collapsed": false }, { "id": VOKIA_TEAM_ID, "name": "Outro nome", "collapsed": true }],
+            "sections": [{ "id": "backend", "name": "Backend", "collapsed": false }, { "id": VOKIA_SECTION_ID, "name": "Outro nome", "collapsed": true }],
             "assignments": { "ember": "backend", "argo": "backend" },
         }),
     );

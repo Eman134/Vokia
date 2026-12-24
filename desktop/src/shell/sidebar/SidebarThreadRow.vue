@@ -11,7 +11,7 @@ import type { SidebarEntry } from '../../features/workHub/sidebar/useSidebarThre
 import UiIcon from '../../ui/UiIcon.vue'
 import UiSelectionMark from '../../ui/UiSelectionMark.vue'
 import { INK_FOCUS_CLASSES } from '../../ui/handDrawn'
-import { NEEDS_YOU_DOT_CLASSES, ROW_CLASSES, UNREAD_DOT_CLASSES } from './sidebarClasses'
+import { NEEDS_YOU_DOT_CLASSES, ROW_CLASSES } from './sidebarClasses'
 
 const STATUS_ICON_SIZE = 13
 
@@ -67,10 +67,20 @@ function onMoreClick(): void {
       />
       <span class="min-w-0 flex-1 truncate">{{ entry.title }}</span>
       <span v-if="entry.needsYou" role="img" :class="NEEDS_YOU_DOT_CLASSES" :aria-label="t('sidebar.needsYou')" :title="t('sidebar.needsYou')" />
-      <span v-else-if="entry.unread" role="img" :class="UNREAD_DOT_CLASSES" :aria-label="t('sidebar.unread')" :title="t('sidebar.unread')" />
       <span class="flex shrink-0 items-center gap-1.5 transition-opacity group-hover/entry:opacity-0 group-focus-within/entry:opacity-0 motion-reduce:transition-none" :class="menuOpen && 'opacity-0'">
         <span v-if="entry.status !== 'chat'" role="img" class="inline-flex" :class="look.colorClass" :aria-label="t(look.labelKey)" :title="t(look.labelKey)">
           <UiIcon :path="look.path" :size="STATUS_ICON_SIZE" />
+        </span>
+        <span
+          v-if="entry.unread && !entry.needsYou"
+          role="img"
+          data-testid="sidebar-thread-unread-ping"
+          class="relative inline-flex size-2 shrink-0 items-center justify-center"
+          :aria-label="t('sidebar.unread')"
+          :title="t('sidebar.unread')"
+        >
+          <span class="absolute inline-flex size-full rounded-full bg-accent/60 opacity-75 motion-safe:animate-ping" />
+          <span class="relative inline-flex size-1.5 rounded-full bg-accent" />
         </span>
         <span class="min-w-6 text-right text-tiny font-normal tabular-nums text-muted">{{ entry.lastActivityAt > 0 ? relativeTime(entry.lastActivityAt, now) : '' }}</span>
       </span>

@@ -4,14 +4,14 @@ import type { BacklogItem } from './backlogTypes'
 import type { Role } from '../agents/rolesApi'
 import { PLAN_PROTOCOL_HINT, userRequestParagraphs } from './planProposal'
 
-const NO_TEAM_LABEL = 'Sem time'
+const NO_FLOW_LABEL = 'Fora de flow'
 const EMPTY_TEAM_TEXT = 'nenhum agente posicionado'
 const ROLES_HEADING = 'Papéis dos agentes (descrição e instruções):'
-const FLOW_HEADING = 'Fluxo de cada time (referência de handoff entre camadas, não obrigatório):'
+const FLOW_HEADING = 'Desenho de cada flow (referência de handoff entre camadas, não obrigatório):'
 const NO_FLOW_TEXT = 'sem arestas definidas'
 const NO_LEADER_TEXT = 'sem líder'
 const STAGE_RULE =
-  'Ao propor o plano, inclua a priori apenas os agentes que compõem o time escolhido e crie as etapas de acordo com as instruções de cada um (pode criar várias etapas para o mesmo agente quando necessário, como várias etapas de backend). Se precisar usar algum agente fora do time, NÃO o inclua direto: abra uma decisão via request_decision antes. Divida o trabalho em um #lote por etapa; etapas independentes rodam em paralelo e uma que depende de outra declara apos:<n> no #roteiro.'
+  'Ao propor o plano, inclua a priori apenas os agentes que compõem o flow escolhido e crie as etapas de acordo com as instruções de cada um (pode criar várias etapas para o mesmo agente quando necessário, como várias etapas de backend). Se precisar usar algum agente fora do flow, NÃO o inclua direto: abra uma decisão via request_decision antes. Divida o trabalho em um #lote por etapa; etapas independentes rodam em paralelo e uma que depende de outra declara apos:<n> no #roteiro.'
 const DETAIL_INDENT = '    '
 
 function memberLabel(profile: AgentProfile | undefined, agentId: string, layer: OrchLayer | undefined): string {
@@ -56,7 +56,7 @@ export function buildTriagePrompt(
           ...instructionLines('instruções do posicionamento', placement.instructions),
         ]
       })
-    return [`- ${team.name}:`, ...instructionLines('instruções do time', team.instructions), ...(members.length ? members : [`  ${EMPTY_TEAM_TEXT}`])]
+    return [`- ${team.name}:`, ...instructionLines('instruções do flow', team.instructions), ...(members.length ? members : [`  ${EMPTY_TEAM_TEXT}`])]
   })
   const flowLines = snapshot.teams.flatMap((team) => {
     const layers = snapshot.layers
@@ -74,7 +74,7 @@ export function buildTriagePrompt(
   const placedIds = new Set(snapshot.placements.map((placement) => placement.agentId))
   const unplaced = agents.filter((agent) => !placedIds.has(agent.id))
   const unplacedLine = unplaced.length
-    ? [`- ${NO_TEAM_LABEL}: ${unplaced.map((agent) => `${agent.name} (${agent.id})`).join('; ')}`]
+    ? [`- ${NO_FLOW_LABEL}: ${unplaced.map((agent) => `${agent.name} (${agent.id})`).join('; ')}`]
     : []
   const roleSection = roleLines(agents, roles)
   const rolesBlock = roleSection.length ? ['', ROLES_HEADING, ...roleSection] : []
@@ -83,8 +83,8 @@ export function buildTriagePrompt(
     item.executionStyle === 'solo'
       ? '- Modo de execução definido pelo usuário: PONTA A PONTA (solo). Defina o responsável via backlog_set_responsible (execution_style: "solo") para executar tudo de ponta a ponta; os demais agentes participam apenas como observadores/revisores.'
       : item.executionStyle === 'team'
-        ? '- Modo de execução definido pelo usuário: TIME. Distribua as etapas entre os agentes do time.'
-        : '- Se houver dúvida se esta task deve ser executada com o time ou de ponta a ponta por um único agente (com os demais apenas como observadores/revisores), abra request_decision (kind: "escolha", options: ["Seguir com o time", "Executar de ponta a ponta (outros só observam/revisam)"]) e registre execution_style ("team"|"solo") via backlog_set_responsible ou update_card.'
+        ? '- Modo de execução definido pelo usuário: FLOW. Distribua as etapas entre os agentes do flow.'
+        : '- Se houver dúvida se esta task deve ser executada pelo flow ou de ponta a ponta por um único agente (com os demais apenas como observadores/revisores), abra request_decision (kind: "escolha", options: ["Seguir com o flow", "Executar de ponta a ponta (outros só observam/revisam)"]) e registre execution_style ("team"|"solo") via backlog_set_responsible ou update_card.'
   return [
     `Triagem do item ${item.id}: ${item.title}`,
     ...userRequestParagraphs(item),
@@ -92,14 +92,14 @@ export function buildTriagePrompt(
     '',
     'O item está sem responsável. Decida quem executa:',
     `- Para atribuir direto, chame a ferramenta backlog_set_responsible com item_id "${item.id}" e agent com o id entre parênteses abaixo.`,
-    '- Para delegar, use o fluxo de delegação do time. Você só delega: quem grava o responsável é a ferramenta.',
+    '- Para delegar, siga as ligações do flow. Você só delega: quem grava o responsável é a ferramenta.',
     executionStyleLine,
     '- Se identificar que o pedido é pontual e pode seguir pelo Fast Path (execução direta por um único agente sem breakdown formal), abra uma decisão via request_decision com kind: "fast_path" perguntando ao usuário se deseja Seguir como Fast Path ou Promover para card.',
     '- Ao gravar plano via save_item_plan, use ' + PLAN_PROTOCOL_HINT,
     '- Não abra request_decision por padrão para cada lote ou etapa; só abra decisão quando houver ambiguidade real de produto/requisito que não possa ser resolvida pelo código ou plano (nunca cole o plano completo em request_decision; planos vão apenas em save_item_plan).',
     '- Na triagem, defina também um public_id bem curto para o card (ex: FIL01 para filtros, ANIM01 para animações, máx. 8 caracteres) ao chamar save_item_plan ou backlog_set_responsible.',
     '',
-    'Times e camadas deste projeto:',
+    'Flows e camadas deste projeto:',
     ...teamLines,
     ...unplacedLine,
     ...rolesBlock,

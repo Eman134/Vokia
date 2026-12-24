@@ -69,7 +69,7 @@ fn release_after(app: &AppHandle, project_id: i64, stage: &BacklogItem) -> Resul
     };
     let from = stage_agent(&stage.who)?;
     let from_placement = placement_of(&snapshot, &from).ok_or_else(|| {
-        FlowError::PlanStage(format!("{} não está em nenhum time do fluxo.", stage.who))
+        FlowError::PlanStage(format!("{} não está em nenhum flow.", stage.who))
     })?;
     release_ready_stages(
         app,
@@ -183,7 +183,7 @@ fn member_placement<'a>(
         .placements
         .iter()
         .find(|placement| placement.team_id == team_id && placement.agent_id == agent)
-        .ok_or_else(|| FlowError::PlanStage(format!("{agent} não está no time do plano.")))
+        .ok_or_else(|| FlowError::PlanStage(format!("{agent} não está no flow do plano.")))
 }
 
 fn stage_agent(who: &str) -> Result<Agent, FlowError> {

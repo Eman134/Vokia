@@ -33,7 +33,7 @@ pub(crate) fn contains_plan_lot(text: &str) -> bool {
     })
 }
 
-// Front e backend leem a mesma regra: etapas pelo papel de cada agente do time, `apos:` marca paralelo ou sequência.
+// Front e backend leem a mesma regra: etapas pelo papel de cada agente do flow, `apos:` marca paralelo ou sequência.
 pub fn plan_protocol_hint(locale: crate::i18n::Locale) -> &'static str {
     crate::i18n::text(locale, "planProposal.protocolHint")
 }

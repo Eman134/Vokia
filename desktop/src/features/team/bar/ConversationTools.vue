@@ -3,42 +3,37 @@ import { computed } from 'vue'
 import { useI18n } from 'vue-i18n'
 import { useNavigation } from '../../../shell/useNavigation'
 import { GENERAL_CHANNEL_NAME } from '../../channels/channelRouting'
-import { useProjects } from '../../projects/useProjects'
+import { useEphemeral } from '../../workHub/ephemeral/useEphemeral'
+import { useSidebarThreads, type SidebarEntry } from '../../workHub/sidebar/useSidebarThreads'
 import { useWorkHub } from '../../workHub/useWorkHub'
-import type { ThreadStatus } from '../threadStatus'
 import { useFeed } from '../useFeed'
-import { useThreads } from '../useThreads'
 
 const QUICK_THREADS_LIMIT = 3
-const STATUS_PRIORITY: Partial<Record<ThreadStatus, number>> = { 'needs-you': 0, working: 1 }
-const LOWEST_PRIORITY = 2
-const STATUS_DOTS: Partial<Record<ThreadStatus, string>> = {
-  working: 'bg-accent motion-safe:animate-pulse',
-  'needs-you': 'bg-danger',
-  idle: 'bg-warn',
-}
 
 const emit = defineEmits<{ newRequest: [] }>()
 
 const { t } = useI18n()
 const navigation = useNavigation()
-const projects = useProjects()
 const feed = useFeed()
 const workHub = useWorkHub()
-const threads = useThreads()
+const ephemeral = useEphemeral()
+const sidebarThreads = useSidebarThreads()
 
-const priorityOf = (status: ThreadStatus) => STATUS_PRIORITY[status] ?? LOWEST_PRIORITY
-const quickThreads = computed(() =>
-  [...threads.threads].sort((a, b) => priorityOf(a.status) - priorityOf(b.status) || b.lastActivity - a.lastActivity).slice(0, QUICK_THREADS_LIMIT),
+// Mostra as 3 threads com atividade mais recente (seja do usuário ou do agente, card ou conversa livre).
+const quickEntries = computed<SidebarEntry[]>(() =>
+  sidebarThreads.entries
+    .filter((entry) => entry.status !== 'done')
+    .sort((a, b) => b.lastActivityAt - a.lastActivityAt)
+    .slice(0, QUICK_THREADS_LIMIT),
 )
-const generalOpen = computed(() => navigation.conversationOpen && feed.screen.kind === 'channel' && feed.screen.channel === GENERAL_CHANNEL_NAME)
 
-function isOpen(itemId: string): boolean {
-  return navigation.conversationOpen && feed.screen.kind === 'thread' && feed.screen.itemId === itemId
-}
+const generalOpen = computed(
+  () => navigation.conversationOpen && feed.screen.kind === 'channel' && feed.screen.channel === GENERAL_CHANNEL_NAME,
+)
 
-function openThread(itemId: string): void {
-  if (projects.selected) void workHub.openThread({ projectId: projects.selected.id, itemId })
+function isWorking(entry: SidebarEntry): boolean {
+  if (entry.kind === 'room') return ephemeral.isSending(entry.room.id)
+  return entry.status === 'in-progress'
 }
 </script>
 
@@ -54,20 +49,44 @@ function openThread(itemId: string): void {
     >
       {{ t('team.conversationBar.general') }}
     </button>
-    <template v-if="quickThreads.length > 0">
+    <template v-if="quickEntries.length > 0">
       <span class="mx-0.5 h-4 w-px shrink-0 bg-line max-md:hidden" aria-hidden="true" />
       <div class="hidden min-w-0 items-center gap-1 overflow-hidden md:flex">
         <button
-          v-for="thread in quickThreads"
-          :key="thread.itemId"
+          v-for="entry in quickEntries"
+          :key="entry.key"
           type="button"
           class="inline-flex h-7 max-w-36 min-w-14 shrink cursor-pointer items-center gap-1.5 rounded-full border px-2.5 text-tiny font-medium transition-colors"
-          :class="isOpen(thread.itemId) ? 'border-ink/25 bg-surface-2 text-ink shadow-seg' : 'border-line/70 bg-surface/70 text-muted hover:bg-hover hover:text-ink'"
-          :title="thread.title"
-          @click="openThread(thread.itemId)"
+          :class="
+            entry.current
+              ? 'border-ink/25 bg-surface-2 text-ink shadow-seg'
+              : entry.unread
+                ? 'border-accent/40 bg-surface text-ink font-semibold hover:bg-hover'
+                : 'border-line/70 bg-surface/70 text-muted hover:bg-hover hover:text-ink'
+          "
+          :title="entry.title"
+          @click="sidebarThreads.open(entry)"
         >
-          <span class="size-1.5 shrink-0 rounded-full" :class="STATUS_DOTS[thread.status] ?? 'bg-ok'" aria-hidden="true" />
-          <span class="truncate">{{ thread.title }}</span>
+          <span v-if="entry.unread" class="relative inline-flex size-2 shrink-0 items-center justify-center" aria-hidden="true">
+            <span class="absolute inline-flex size-full rounded-full bg-accent/60 opacity-75 motion-safe:animate-ping" />
+            <span class="relative inline-flex size-1.5 rounded-full bg-accent" />
+          </span>
+          <span
+            v-else-if="entry.needsYou"
+            class="size-1.5 shrink-0 rounded-full bg-danger"
+            aria-hidden="true"
+          />
+          <span
+            v-else-if="isWorking(entry)"
+            class="size-1.5 shrink-0 rounded-full bg-accent motion-safe:animate-pulse"
+            aria-hidden="true"
+          />
+          <span
+            v-else
+            class="size-1.5 shrink-0 rounded-full bg-warn"
+            aria-hidden="true"
+          />
+          <span class="truncate">{{ entry.title }}</span>
         </button>
       </div>
     </template>

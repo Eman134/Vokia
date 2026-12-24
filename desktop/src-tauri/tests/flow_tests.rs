@@ -533,6 +533,7 @@ mod waiting_reconcile {
                 detail: String::new(),
                 questions: Vec::new(),
                 channel_id: None,
+                room_id: None,
             },
         );
 
@@ -624,6 +625,7 @@ mod waiting_reconcile {
                 detail: String::new(),
                 questions: Vec::new(),
                 channel_id: None,
+                room_id: None,
             },
         );
         emit_state(world.app.handle(), project.id, argo, AgentState::Waiting, None).unwrap();
@@ -1294,6 +1296,7 @@ mod orchestration_continuity {
                     detail: String::new(),
                     questions: Vec::new(),
                     channel_id: None,
+                    room_id: None,
                 },
             );
         }

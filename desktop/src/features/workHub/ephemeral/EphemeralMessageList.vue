@@ -8,7 +8,9 @@ import DecisionCard from '../../decisions/DecisionCard.vue'
 import { useDecisions } from '../../decisions/useDecisions'
 import ActivityRun from '../../team/ActivityRun.vue'
 import AgentPortrait from '../../team/AgentPortrait.vue'
+import type { VokiaMessage } from '../../team/events'
 import MarkdownText from '../../team/MarkdownText.vue'
+import AgentExchangeMessage from '../../team/message/AgentExchangeMessage.vue'
 import { formatCostUsd, formatUsageModel } from '../../team/messageUsageFormat'
 import PermissionRow from '../../team/PermissionRow.vue'
 import TokenUsageChart from '../../team/TokenUsageChart.vue'
@@ -26,6 +28,7 @@ import {
 } from './ephemeralTurnState'
 
 const props = defineProps<{
+  roomId: string
   messages: DisplayEphemeralMessage[]
   pendingTurn?: PendingEphemeralTurn
   queuedMessages: QueuedEphemeralMessage[]
@@ -86,6 +89,25 @@ function userPartsOf(text: string) {
   return extractAttachments(text)
 }
 
+function isAgentExchange(msg: DisplayEphemeralMessage): boolean {
+  return msg.fromAgent !== 'user' && Boolean(msg.toAgent) && msg.toAgent !== 'user'
+}
+
+function toVokiaMessage(msg: DisplayEphemeralMessage): VokiaMessage {
+  const ts = msg.createdAt < 1e12 ? msg.createdAt * 1000 : msg.createdAt
+  return {
+    type: 'message',
+    id: msg.id,
+    from: msg.fromAgent,
+    to: msg.toAgent,
+    text: msg.text,
+    time: ts || Date.now(),
+    projectId: props.projectId,
+    activity: parsedActivities.value.get(msg.id) ?? undefined,
+    usage: parsedUsages.value.get(msg.id) ?? undefined,
+  }
+}
+
 function matchesSearch(msg: DisplayEphemeralMessage): boolean {
   const q = props.searchQuery?.trim().toLowerCase()
   if (!q) return false
@@ -117,10 +139,11 @@ const roomPermissions = computed(() =>
 )
 
 const roomDecisions = computed(() =>
-  decisions.cards.filter((card) =>
-    card.kind !== 'consentimento' &&
-    (props.projectId === null ? card.projectId === null : card.projectId === props.projectId),
-  ),
+  decisions.cards.filter((card) => {
+    if (card.kind === 'consentimento') return false
+    if (card.roomId) return card.roomId === props.roomId
+    return props.projectId !== null && card.projectId === props.projectId
+  }),
 )
 </script>
 
@@ -179,6 +202,13 @@ const roomDecisions = computed(() =>
           align="end"
         />
       </div>
+
+      <!-- Troca / delegação agente -> agente -->
+      <AgentExchangeMessage
+        v-else-if="isAgentExchange(msg)"
+        :message="toVokiaMessage(msg)"
+        @graph="emit('graph', msg)"
+      />
 
       <!-- Mensagem do agente -->
       <div

@@ -131,7 +131,7 @@ fn sorted<'a>(mut list: Vec<(&'a str, &'a str)>) -> Vec<(&'a str, &'a str)> {
 fn orphan() -> PlacementDraft {
     PlacementDraft {
         agent_id: "fantasma".to_string(),
-        team_id: "time".to_string(),
+        team_id: "flow".to_string(),
         layer_id: "implementacao".to_string(),
         instructions: String::new(),
         max_instances: 1,

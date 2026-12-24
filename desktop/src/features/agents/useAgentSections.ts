@@ -9,7 +9,7 @@ import {
   normalizeSectionName,
   readStoredSections,
   sanitizeSectionsState,
-  VOKIA_TEAM_ID,
+  VOKIA_SECTION_ID,
   writeStoredSections,
   type AgentSection,
   type AgentSectionsState,
@@ -70,7 +70,7 @@ export const useAgentSections = defineStore('agentSections', () => {
 
   function renameSection(id: string, rawName: string): boolean {
     const name = normalizeSectionName(rawName)
-    if (!name || id === VOKIA_TEAM_ID) return false
+    if (!name || id === VOKIA_SECTION_ID) return false
     let changed = false
     const nextSections = state.value.sections.map((section) => {
       if (section.id !== id) return section
@@ -84,7 +84,7 @@ export const useAgentSections = defineStore('agentSections', () => {
   }
 
   function deleteSection(id: string): void {
-    if (id === VOKIA_TEAM_ID) return
+    if (id === VOKIA_SECTION_ID) return
     const nextSections = state.value.sections.filter((section) => section.id !== id)
     if (nextSections.length === state.value.sections.length) return
     const nextAssignments: Record<string, string> = {}

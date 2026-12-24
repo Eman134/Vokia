@@ -45,7 +45,7 @@ const visibleTeams = computed<OrchTeam[]>(() => {
   return teams.value.filter((team) => normalizeName(team.name).includes(key))
 })
 
-// Os agentes do card são os nós do fluxo do time, não o elenco inteiro do time.
+// Os agentes do card são os nós do desenho do flow, não o elenco inteiro do flow.
 function flowAgentsOf(teamId: string): Agent[] {
   return peekFlowDraft(teamId)?.agents.value ?? []
 }
@@ -80,7 +80,7 @@ function openEdit(team: OrchTeam): void {
   dialog.value = { kind: 'edit', team }
 }
 
-// Só quem está posicionado no time pode liderá-lo (o Ember nunca é posicionado).
+// Só quem está posicionado no flow pode liderá-lo (o Ember nunca é posicionado).
 function membersOf(teamId: string): Agent[] {
   return (orchestration.snapshot?.placements ?? [])
     .filter((placement) => placement.teamId === teamId)

@@ -7,7 +7,7 @@ import type { AgentProfile } from '../team/teamApi'
 import { useRoster } from '../team/useRoster'
 import AgentSettingsSubpanel, { type AgentSubpanelId } from './AgentSettingsSubpanel.vue'
 import NewAgentDialog from './NewAgentDialog.vue'
-import { VOKIA_TEAM_ID } from './agentSections'
+import { VOKIA_SECTION_ID } from './agentSections'
 import AgentListPane from './panel/AgentListPane.vue'
 import AgentMiniCard from './panel/AgentMiniCard.vue'
 import { ROW_BASE_CLASSES } from './panel/agentPanelClasses'
@@ -65,7 +65,7 @@ function closeSubpanel(): void {
 }
 
 function onSaved(profile: AgentProfile): void {
-  if (!dialog.value?.agent) sections.assignAgent(profile.id, VOKIA_TEAM_ID)
+  if (!dialog.value?.agent) sections.assignAgent(profile.id, VOKIA_SECTION_ID)
   selectedId.value = profile.id
 }
 

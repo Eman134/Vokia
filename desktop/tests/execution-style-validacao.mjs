@@ -58,13 +58,13 @@ test('buildRunPrompt injeta instruções adequadas para solo, team e decisão do
   assert.match(soloPrompt, /observadores\/revisores/)
 
   const teamPrompt = buildRunPrompt(makeItem({ executionStyle: 'team' }), '')
-  assert.match(teamPrompt, /Modo de execução: Time/)
+  assert.match(teamPrompt, /Modo de execução: Flow/)
 
   const undecidedLeaderPrompt = buildRunPrompt(makeItem({ executionStyle: null }), '', {
     agentIsLeader: true,
   })
   assert.match(undecidedLeaderPrompt, /request_decision/)
-  assert.match(undecidedLeaderPrompt, /Seguir com o time/)
+  assert.match(undecidedLeaderPrompt, /Seguir com o flow/)
   assert.match(undecidedLeaderPrompt, /Executar de ponta a ponta/)
 })
 

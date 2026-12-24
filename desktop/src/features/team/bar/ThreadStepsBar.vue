@@ -1,7 +1,7 @@
 <script setup lang="ts">
 import { computed, ref } from 'vue'
 import { useI18n } from 'vue-i18n'
-import { Check, ListTodo, Plus, X } from 'lucide-vue-next'
+import { Check } from 'lucide-vue-next'
 import { useNavigation } from '../../../shell/useNavigation'
 import { INK_FOCUS_CLASSES } from '../../../ui/handDrawn'
 import { usePopoverMenu } from '../../../ui/usePopoverMenu'
@@ -15,21 +15,38 @@ import { useEphemeral } from '../../workHub/ephemeral/useEphemeral'
 import { ENDED_PHASES, type TaskCardSnapshot } from '../taskCard/taskCardApi'
 import { stageProgress, type StageProgress } from '../taskCard/taskRunView'
 import { useTurnPlans } from '../useTurnPlans'
-import { useThreadSteps, type ThreadStepItem } from './useThreadSteps'
+import ConversationTools from './ConversationTools.vue'
 
-const MAX_INLINE_DOTS = 8
-const DOT_CLASSES: Record<StageProgress, string> = {
+type PillState = 'done' | 'current' | 'pending'
+
+interface ThreadStep {
+  id: string
+  title: string
+  progress: StageProgress
+}
+
+const STEP_CLASSES: Record<PillState, string> = {
+  done: 'text-ink hover:bg-hover',
+  current: 'bg-ink text-bg font-semibold',
+  pending: 'text-muted hover:bg-hover hover:text-ink',
+}
+const DOT_CLASSES: Record<PillState, string> = {
+  done: 'bg-accent-soft text-accent',
+  current: 'bg-bg text-ink',
+  pending: 'border border-line text-muted',
+}
+const POPOVER_DOT_CLASSES: Record<PillState, string> = {
   done: 'border-ok bg-ok text-bg',
-  review: 'border-ok bg-ok-soft text-ok',
-  running: 'border-accent bg-accent motion-safe:animate-pulse',
-  waiting: 'border-warn bg-warn-soft',
+  current: 'border-accent bg-accent motion-safe:animate-pulse',
   pending: 'border-muted/60 bg-transparent',
 }
 
 const props = defineProps<{
   card?: TaskCardSnapshot | null
   roomId?: string | null
+  expanded?: boolean
 }>()
+const emit = defineEmits<{ newRequest: [] }>()
 
 const { t } = useI18n()
 const backlog = useBacklog()
@@ -37,36 +54,27 @@ const itemPlan = useItemPlan()
 const turnPlans = useTurnPlans()
 const ephemeral = useEphemeral()
 const navigation = useNavigation()
-const threadSteps = useThreadSteps()
 
 const root = ref<HTMLElement>()
-const trigger = ref<HTMLElement>()
-const menu = usePopoverMenu(root, trigger)
-const newStepTitle = ref('')
+const menu = usePopoverMenu(root, root)
+const inspectedStepId = ref<string | null>(null)
 
 const itemId = computed(() => props.card?.execution.itemId ?? null)
-const threadKey = computed(() => {
-  if (props.roomId) return `room:${props.roomId}`
-  if (itemId.value) return `card:${itemId.value}`
-  return 'conversation:default'
-})
-
 const cardItem = computed(() =>
   itemId.value ? (backlog.items.find((entry) => entry.id === itemId.value) ?? null) : null,
 )
 const criteria = computed(() => cardItem.value?.criteria ?? [])
 const criteriaDone = computed(() => criteria.value.filter((c) => c.done).length)
 
-const baseSteps = computed<ThreadStepItem[]>(() => {
+const steps = computed<ThreadStep[]>(() => {
   const card = props.card
   if (card && itemId.value) {
     const live = !ENDED_PHASES.has(card.phase)
     if (card.stages.length > 0) {
-      const mapped: ThreadStepItem[] = card.stages.map((stage) => ({
+      const mapped: ThreadStep[] = card.stages.map((stage) => ({
         id: stage.id,
         title: stage.title,
         progress: stageProgress(stage),
-        source: 'card',
       }))
       if (live && !mapped.some((s) => s.progress === 'running' || s.progress === 'waiting')) {
         const firstOpen = mapped.find((s) => s.progress === 'pending')
@@ -86,7 +94,6 @@ const baseSteps = computed<ThreadStepItem[]>(() => {
               : step.status === 'in_progress'
                 ? 'running'
                 : 'pending',
-          source: 'plan',
         }))
       }
     }
@@ -108,9 +115,20 @@ const baseSteps = computed<ThreadStepItem[]>(() => {
                   : step.status === 'em andamento'
                     ? 'running'
                     : 'pending',
-            source: 'card',
           }))
         }
+      }
+      if (criteria.value.length > 0) {
+        const mapped: ThreadStep[] = criteria.value.map((c) => ({
+          id: c.id,
+          title: c.text,
+          progress: c.done ? 'done' : 'pending',
+        }))
+        if (live) {
+          const firstOpen = mapped.find((s) => s.progress === 'pending')
+          if (firstOpen) firstOpen.progress = 'running'
+        }
+        return mapped
       }
     }
     return []
@@ -128,7 +146,6 @@ const baseSteps = computed<ThreadStepItem[]>(() => {
             : step.status === 'in_progress'
               ? 'running'
               : 'pending',
-        source: 'plan',
       }))
     }
     const roomMsgs = ephemeral.messagesByRoom[props.roomId] ?? []
@@ -138,8 +155,12 @@ const baseSteps = computed<ThreadStepItem[]>(() => {
         return parsed.plan.steps.map((step) => ({
           id: step.id,
           title: step.text,
-          progress: step.status === 'completed' ? 'done' : step.status === 'in_progress' ? 'running' : 'pending',
-          source: 'plan',
+          progress:
+            step.status === 'completed'
+              ? 'done'
+              : step.status === 'in_progress'
+                ? 'running'
+                : 'pending',
         }))
       }
     }
@@ -148,32 +169,44 @@ const baseSteps = computed<ThreadStepItem[]>(() => {
   return []
 })
 
-const steps = computed(() => threadSteps.mergedFor(threadKey.value, baseSteps.value))
-const totalCount = computed(() => steps.value.length)
 const doneCount = computed(
   () => steps.value.filter((s) => s.progress === 'done' || s.progress === 'review').length,
 )
-const activeStep = computed(
-  () =>
-    steps.value.find((s) => s.progress === 'running' || s.progress === 'waiting') ??
-    steps.value.find((s) => s.progress === 'pending') ??
-    null,
-)
-const visibleDots = computed(() => steps.value.slice(0, MAX_INLINE_DOTS))
 
-function isFinished(progress: StageProgress): boolean {
-  return progress === 'done' || progress === 'review'
+const activeIndex = computed(() => {
+  const runningIdx = steps.value.findIndex(
+    (s) => s.progress === 'running' || s.progress === 'waiting',
+  )
+  if (runningIdx >= 0) return runningIdx
+  const pendingIdx = steps.value.findIndex((s) => s.progress === 'pending')
+  if (pendingIdx >= 0) return pendingIdx
+  return steps.value.length - 1
+})
+
+function pillStateOf(step: ThreadStep, index: number): PillState {
+  if (step.progress === 'done' || step.progress === 'review') return 'done'
+  if (step.progress === 'running' || step.progress === 'waiting' || index === activeIndex.value) {
+    return 'current'
+  }
+  return 'pending'
 }
 
-function isRunning(progress: StageProgress): boolean {
-  return progress === 'running' || progress === 'waiting'
+function statusTextOf(step: ThreadStep): string {
+  if (step.progress === 'done') return t('team.turnPlan.stepCompleted')
+  if (step.progress === 'review') return t('backlog.columns.inReview')
+  if (step.progress === 'running') return t('team.turnPlan.stepInProgress')
+  if (step.progress === 'waiting') return t('taskCard.stageWaiting')
+  return t('team.turnPlan.stepPending')
 }
 
-function submitNewStep(): void {
-  const title = newStepTitle.value.trim()
-  if (!title) return
-  threadSteps.addStep(threadKey.value, title)
-  newStepTitle.value = ''
+function inspectStep(step: ThreadStep): void {
+  if (menu.open.value && inspectedStepId.value === step.id) {
+    menu.close()
+    inspectedStepId.value = null
+    return
+  }
+  inspectedStepId.value = step.id
+  if (!menu.open.value) menu.toggle()
 }
 
 function openCardModal(): void {
@@ -189,42 +222,47 @@ function toggleCriterion(criterionId: string): void {
 </script>
 
 <template>
-  <div ref="root" class="relative flex min-w-0 items-center" @keydown.esc="menu.onEscape">
-    <span class="mx-0.5 h-4 w-px shrink-0 bg-line" aria-hidden="true" />
-    <button
-      ref="trigger"
-      type="button"
-      data-testid="action-bar-thread-steps"
-      :aria-expanded="menu.open.value"
-      :title="activeStep ? `${doneCount}/${totalCount} · ${activeStep.title}` : t('team.threadSteps.title')"
-      :class="[
-        'inline-flex h-7 max-w-64 min-w-0 cursor-pointer items-center gap-1.5 rounded-full px-2 text-tiny transition-colors',
-        menu.open.value ? 'bg-surface-2 text-ink shadow-seg' : 'text-muted hover:bg-hover hover:text-ink',
-        INK_FOCUS_CLASSES,
-      ]"
-      @click="menu.toggle()"
-    >
-      <template v-if="totalCount > 0">
-        <span class="flex shrink-0 items-center gap-1" aria-hidden="true">
+  <div
+    v-if="steps.length > 0"
+    ref="root"
+    class="relative flex min-w-0 max-w-full items-center"
+    data-testid="action-bar-thread-steps"
+    @keydown.esc="menu.onEscape"
+  >
+    <ol class="flex min-w-0 max-w-full items-center gap-1 max-md:gap-0.5">
+      <li
+        v-for="(step, index) in steps"
+        :key="step.id"
+        :class="pillStateOf(step, index) === 'current' ? 'min-w-0 max-w-full' : 'shrink-0'"
+      >
+        <button
+          type="button"
+          class="flex h-7 max-w-full cursor-pointer items-center gap-1.5 rounded-full px-1 text-label transition-colors"
+          :class="[
+            STEP_CLASSES[pillStateOf(step, index)],
+            pillStateOf(step, index) === 'current' ? 'min-w-0 pr-3 max-lg:pr-1' : '',
+            INK_FOCUS_CLASSES,
+          ]"
+          :title="`${index + 1}. ${step.title} · ${statusTextOf(step)}`"
+          :aria-current="pillStateOf(step, index) === 'current' ? 'step' : undefined"
+          :aria-expanded="menu.open.value && inspectedStepId === step.id"
+          @click="inspectStep(step)"
+        >
           <span
-            v-for="step in visibleDots"
-            :key="step.id"
-            class="size-2 rounded-full border transition-colors"
-            :class="DOT_CLASSES[step.progress]"
-          />
-        </span>
-        <span class="shrink-0 font-mono text-tiny font-semibold tabular-nums text-ink">
-          {{ doneCount }}/{{ totalCount }}
-        </span>
-        <span v-if="activeStep" class="min-w-0 truncate text-tiny text-muted">
-          · {{ activeStep.title }}
-        </span>
-      </template>
-      <template v-else>
-        <ListTodo class="size-3.5 shrink-0" />
-        <span class="truncate font-medium">{{ t('team.threadSteps.emptyTrigger') }}</span>
-      </template>
-    </button>
+            class="grid size-5.5 shrink-0 place-items-center rounded-full text-small font-bold"
+            :class="DOT_CLASSES[pillStateOf(step, index)]"
+          >
+            {{ pillStateOf(step, index) === 'done' ? '✓' : index + 1 }}
+          </span>
+          <span
+            v-if="pillStateOf(step, index) === 'current'"
+            class="max-w-40 truncate pr-0.5 max-lg:hidden"
+          >
+            {{ step.title }}
+          </span>
+        </button>
+      </li>
+    </ol>
 
     <div
       v-if="menu.open.value"
@@ -235,8 +273,8 @@ function toggleCriterion(criterionId: string): void {
       <div class="flex items-center justify-between gap-2">
         <div class="flex items-center gap-1.5">
           <span class="text-caption font-semibold text-ink">{{ t('team.threadSteps.title') }}</span>
-          <span v-if="totalCount > 0" class="font-mono text-tiny tabular-nums text-muted">
-            {{ doneCount }}/{{ totalCount }}
+          <span class="font-mono text-tiny tabular-nums text-muted">
+            {{ doneCount }}/{{ steps.length }}
           </span>
         </div>
         <button
@@ -250,61 +288,43 @@ function toggleCriterion(criterionId: string): void {
         </button>
       </div>
 
-      <ul v-if="steps.length > 0" class="flex max-h-60 flex-col gap-1 overflow-y-auto">
+      <ul class="flex max-h-60 flex-col gap-1 overflow-y-auto">
         <li
-          v-for="step in steps"
+          v-for="(step, index) in steps"
           :key="step.id"
-          class="group/step flex items-center gap-2 rounded-sm px-1.5 py-1 text-caption transition-colors"
-          :class="isRunning(step.progress) ? 'bg-accent-soft/45 text-ink font-medium' : 'text-ink hover:bg-hover/60'"
+          class="flex items-start gap-2 rounded-sm px-1.5 py-1 text-caption transition-colors"
+          :class="
+            inspectedStepId === step.id
+              ? 'bg-surface-2 ring-1 ring-line font-medium text-ink'
+              : pillStateOf(step, index) === 'current'
+                ? 'bg-accent-soft/45 text-ink font-medium'
+                : 'text-ink'
+          "
         >
-          <button
-            type="button"
-            class="inline-flex size-4 shrink-0 cursor-pointer items-center justify-center rounded-full border transition-colors"
-            :class="DOT_CLASSES[step.progress]"
-            :title="t('team.threadSteps.toggleStatus')"
-            :aria-label="t('team.threadSteps.toggleStatus')"
-            @click="threadSteps.toggleStep(threadKey, step.id, step.progress)"
-          >
-            <Check v-if="isFinished(step.progress)" class="size-2.5" />
-          </button>
           <span
-            class="min-w-0 flex-1 wrap-break-word"
-            :class="isFinished(step.progress) ? 'line-through text-muted' : isRunning(step.progress) ? 'text-accent' : 'text-ink'"
+            class="mt-0.5 inline-flex size-4 shrink-0 items-center justify-center rounded-full border"
+            :class="POPOVER_DOT_CLASSES[pillStateOf(step, index)]"
+            aria-hidden="true"
           >
-            {{ step.title }}
+            <Check v-if="pillStateOf(step, index) === 'done'" class="size-2.5" />
           </span>
-          <button
-            type="button"
-            class="inline-flex size-4 shrink-0 cursor-pointer items-center justify-center rounded-sm text-muted opacity-0 transition-opacity hover:bg-hover hover:text-danger group-hover/step:opacity-100 focus-visible:opacity-100"
-            :title="t('team.threadSteps.removeStep')"
-            :aria-label="t('team.threadSteps.removeStep')"
-            @click="threadSteps.removeStep(threadKey, step.id)"
-          >
-            <X class="size-3" />
-          </button>
+          <div class="flex min-w-0 flex-1 flex-col">
+            <span
+              class="wrap-break-word"
+              :class="
+                pillStateOf(step, index) === 'done'
+                  ? 'line-through text-muted'
+                  : pillStateOf(step, index) === 'current'
+                    ? 'text-accent'
+                    : 'text-ink'
+              "
+            >
+              {{ step.title }}
+            </span>
+            <span class="text-tiny text-muted">{{ statusTextOf(step) }}</span>
+          </div>
         </li>
       </ul>
-      <p v-else class="text-tiny text-muted">
-        {{ t('team.threadSteps.emptyHint') }}
-      </p>
-
-      <form class="flex items-center gap-1.5 border-t border-line/60 pt-2" @submit.prevent="submitNewStep">
-        <input
-          v-model="newStepTitle"
-          type="text"
-          :placeholder="t('team.threadSteps.addPlaceholder')"
-          class="min-w-0 flex-1 rounded-sm border border-line bg-paper px-2 py-1 text-caption text-ink outline-none placeholder:text-faint focus:border-accent"
-        />
-        <button
-          type="submit"
-          :disabled="!newStepTitle.trim()"
-          :aria-label="t('team.threadSteps.addButton')"
-          :title="t('team.threadSteps.addButton')"
-          class="inline-flex size-7 shrink-0 cursor-pointer items-center justify-center rounded-sm bg-ink text-bg transition-opacity hover:opacity-90 disabled:cursor-not-allowed disabled:opacity-40"
-        >
-          <Plus class="size-3.5" />
-        </button>
-      </form>
 
       <div v-if="criteria.length > 0" class="flex flex-col gap-1 border-t border-line/60 pt-2">
         <span class="text-tiny font-semibold text-muted">
@@ -321,11 +341,15 @@ function toggleCriterion(criterionId: string): void {
             class="mt-0.5 size-3.5 shrink-0 accent-accent"
             @change="toggleCriterion(criterion.id)"
           />
-          <span class="min-w-0 flex-1 wrap-break-word" :class="criterion.done ? 'line-through text-muted' : 'text-ink'">
+          <span
+            class="min-w-0 flex-1 wrap-break-word"
+            :class="criterion.done ? 'line-through text-muted' : 'text-ink'"
+          >
             {{ criterion.text }}
           </span>
         </label>
       </div>
     </div>
   </div>
+  <ConversationTools v-else-if="props.expanded" @new-request="emit('newRequest')" />
 </template>

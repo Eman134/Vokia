@@ -1,12 +1,16 @@
 // Centraliza na janela, mas a borda esquerda nunca entra na coluna fixa do trilho (--rail-w vem de App.vue).
 // O invólucro deixa passar o ponteiro: só a pílula captura, para o resto da janela continuar clicável.
 export const BAR_MOTION_CLASSES = 'duration-180 ease-out motion-reduce:transition-none'
-const BAR_POSITION_BASE = `pointer-events-none fixed z-40 left-[max(--spacing(6),calc(50%-var(--container-bar)/2),var(--rail-w,0px))] right-[max(--spacing(6),calc(50%-var(--container-bar)/2))] flex justify-center transition-[left] ${BAR_MOTION_CLASSES}`
+const BAR_POSITION_BASE = `pointer-events-none fixed z-40 left-[max(--spacing(6),calc(50%-var(--container-bar)/2),var(--rail-w,0px))] right-[max(--spacing(6),calc(50%-var(--container-bar)/2))] flex justify-center transition-[left,bottom] duration-220 ease-out motion-reduce:transition-none`
 // Em janelas baixas a barra desce um pouco para devolver altura útil ao conteúdo.
 // Com colunas à direita, App.vue define --bar-lift para a barra passar por cima dos rodapés delas.
 const BAR_BOTTOM_CLASSES = 'bottom-[calc(--spacing(6)+var(--bar-lift,0px))] [@media(max-height:720px)]:bottom-[calc(--spacing(4)+var(--bar-lift,0px))]'
+// Altura padrão mais confortável quando não há SubActionsBar (suavizada na troca de páginas).
+const BAR_COMPOSER_OFFSET_BOTTOM_CLASSES =
+  'bottom-[calc(4rem+var(--bar-lift,0px))] [@media(max-height:720px)]:bottom-[calc(3rem+var(--bar-lift,0px))]'
 const BATCH_BAR_BOTTOM_CLASSES = 'bottom-[calc(--spacing(22)+var(--bar-lift,0px))] [@media(max-height:720px)]:bottom-[calc(--spacing(18)+var(--bar-lift,0px))]'
 export const BAR_WRAP_CLASSES = `${BAR_POSITION_BASE} ${BAR_BOTTOM_CLASSES}`
+export const BAR_ELEVATED_WRAP_CLASSES = `${BAR_POSITION_BASE} ${BAR_COMPOSER_OFFSET_BOTTOM_CLASSES}`
 export const BATCH_BAR_WRAP_CLASSES = `${BAR_POSITION_BASE} ${BATCH_BAR_BOTTOM_CLASSES}`
 // Largura e altura da pílula são animadas pelo `layout` do Motion (FLIP com mola), não por transição CSS.
 export const PILL_CLASSES =

@@ -59,7 +59,7 @@ pub(crate) fn plan_has_parallel_stages(dependencies: &[(u32, Vec<u32>)]) -> bool
     false
 }
 
-// Máximo de worktrees que o líder do time pode ter em uso (todos os projetos); None = sem limite próprio.
+// Máximo de worktrees que o líder do flow pode ter em uso (todos os projetos); None = sem limite próprio.
 // Só vale para quem lidera o time: o campo de um agente comum é ignorado.
 pub(crate) fn leader_limit(snapshot: &OrchestrationSnapshot, leader: &str) -> Option<i64> {
     let placement = snapshot

@@ -152,11 +152,9 @@ export const useExecutionMode = defineStore('execution-mode', () => {
     projectId?: number | null,
   ): void {
     modeByThread.value = { ...modeByThread.value, [threadKey]: mode }
-    // Threads de projeto (card/canal) usam o broker de permissão do backend por projeto;
-    // sincroniza o backend sem sobrescrever as demais threads que tenham modo próprio.
-    if (projectId != null && !threadKey.startsWith('room:')) {
-      void set(projectId, mode)
-    }
+    // Sincroniza o PermissionBroker do backend imediatamente (inclusive para threads `room:` e sem projeto `0`),
+    // permitindo que trocar para `bypass`/`auto` durante um turno já aprove permissões pendentes.
+    void set(projectId ?? 0, mode)
   }
 
   function transferThreadMode(fromKey: string, toKey: string): void {

@@ -54,7 +54,7 @@ function openTeam(teamId: string): void {
 
 defineExpose({ openCreateFlow, openTeam, hasSelectedTeam })
 
-// Sair do time com o fluxo alterado e não salvo pede confirmação; descartar volta o desenho ao que está gravado.
+// Sair do flow com o fluxo alterado e não salvo pede confirmação; descartar volta o desenho ao que está gravado.
 function backToTeams(): void {
   const teamId = selectedTeamId.value
   if (teamId !== null && peekFlowDraft(teamId)?.dirty.value) {

@@ -69,7 +69,7 @@ pub(super) fn backlog_tools(locale: Locale) -> Vec<Value> {
             json!({
                 "title": { "type": "string", "maxLength": MAX_TITLE_CHARS },
                 "description": { "type": "string" },
-                "team": { "type": "string", "description": param(locale, CREATE_CARD, "team") },
+                "flow": { "type": "string", "description": param(locale, CREATE_CARD, "flow") },
             }),
             &["title"],
         ),
@@ -194,7 +194,7 @@ pub(super) fn coordination_tools(locale: Locale) -> Vec<Value> {
             locale,
             DELEGATE,
             json!({
-                "agent": { "type": "string" },
+                "agent": { "type": "string", "description": param(locale, DELEGATE, "agent") },
                 "what": { "type": "string", "maxLength": WHAT_MAX_CHARS },
                 "why": { "type": "string", "maxLength": WHY_MAX_CHARS },
                 "where": { "type": "string", "maxLength": WHERE_MAX_CHARS },

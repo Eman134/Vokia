@@ -103,7 +103,7 @@ pub(super) const COORDINATION_TOOLS: [&str; 4] = [
 
 // Comandos do app que quem executa uma etapa alcança por app_command_call: conteúdo do projeto (protótipos
 // e documentos, anexos, busca), sem administração do Vokia. Ações destrutivas seguem pedindo decisão ao usuário.
-// Leitura avulsa que quem planeja precisa: o mapa do time fica fora de tools/list e vem por app_command_call.
+// Leitura avulsa que quem planeja precisa: o mapa do flow fica fora de tools/list e vem por app_command_call.
 pub(in crate::mcp) const WORKER_COMMANDS: [&str; 1] = [GET_ORCHESTRATION];
 
 pub(in crate::mcp) const WORKER_COMMAND_DOMAINS: [&str; 3] = ["artifacts", "attachments", "search"];

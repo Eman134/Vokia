@@ -46,9 +46,9 @@ export interface BuildRunPromptOptions {
 const SOLO_RUN_INSTRUCTION =
   'Modo de execução: Ponta a ponta (agente solo). Você é o único responsável por implementar, testar e concluir esta task de ponta a ponta — NÃO delegue etapas de implementação para outros agentes. Se quiser uma segunda opinião, discussão rápida ou revisão pontual de colegas, consulte-os explicitamente como observadores/revisores (via delegate com kind="revisar" ou kind="pesquisar", pedindo apenas parecer objetivo sem editar arquivos).'
 const TEAM_RUN_INSTRUCTION =
-  'Modo de execução: Time. Orquestre e delegue as etapas aos agentes do time conforme o plano e o mapa de orquestração.'
+  'Modo de execução: Flow. Orquestre e delegue as etapas aos agentes do flow conforme o plano e o mapa de orquestração.'
 const LEADER_DECISION_INSTRUCTION =
-  'Modo de execução ainda não definido pelo usuário. Como você é líder de um time, se houver dúvida entre orquestrar com o time ou executar de ponta a ponta sozinho (com os demais agentes atuando apenas como observadores/revisores para opiniões e revisão), abra uma decisão via request_decision (kind: "escolha", title: "Como deseja executar esta task?", options: ["Seguir com o time", "Executar de ponta a ponta (outros só observam/revisam)"]) antes de iniciar. Ao receber a resposta, registre a escolha no card via update_card (execution_style: "team" ou "solo") e siga no modo escolhido.'
+  'Modo de execução ainda não definido pelo usuário. Como você é líder de um flow, se houver dúvida entre orquestrar pelo flow ou executar de ponta a ponta sozinho (com os demais agentes atuando apenas como observadores/revisores para opiniões e revisão), abra uma decisão via request_decision (kind: "escolha", title: "Como deseja executar esta task?", options: ["Seguir com o flow", "Executar de ponta a ponta (outros só observam/revisam)"]) antes de iniciar. Ao receber a resposta, registre a escolha no card via update_card (execution_style: "team" ou "solo") e siga no modo escolhido.'
 
 export function buildRunPrompt(
   item: BacklogItem,

@@ -149,7 +149,7 @@ fn roteiro_recusa_agente_fora_do_time() {
     let refusal = plan_script_refusal(&snapshot, &team(), &[(1, Some("flint")), (2, Some("lumen"))]);
     assert_eq!(
         refusal.as_deref(),
-        Some("A etapa 2 é de lumen, que não está no time Core.")
+        Some("A etapa 2 é de lumen, que não está no flow Core.")
     );
 }
 

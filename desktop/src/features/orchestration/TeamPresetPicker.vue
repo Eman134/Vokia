@@ -3,6 +3,7 @@ import { ref } from 'vue'
 import { useI18n } from 'vue-i18n'
 import { PROJECT_TEAM_PRESETS, applyTeamPresetToProject, type ProjectPlaybook } from '../projects/projectTeamPresets'
 import { useProjects } from '../projects/useProjects'
+import { useRoles } from '../agents/useRoles'
 import AgentPortrait from '../team/AgentPortrait.vue'
 import { useRoster } from '../team/useRoster'
 import { useOrchestration } from './useOrchestration'
@@ -17,6 +18,7 @@ const emit = defineEmits<{ applied: [] }>()
 const { t } = useI18n()
 const orchestration = useOrchestration()
 const roster = useRoster()
+const roles = useRoles()
 const projects = useProjects()
 const applying = ref<ProjectPlaybook | null>(null)
 const error = ref<string | null>(null)
@@ -28,7 +30,7 @@ async function apply(playbook: ProjectPlaybook): Promise<void> {
   error.value = null
   try {
     await applyTeamPresetToProject(projectId, playbook)
-    await Promise.all([orchestration.load(), roster.load()])
+    await Promise.all([orchestration.load(), roster.load(), roles.load()])
     emit('applied')
   } catch (cause) {
     error.value = cause instanceof Error ? cause.message : String(cause)

@@ -10,6 +10,8 @@ import { useComposerAttachments } from '../../attachments/useComposerAttachments
 import type { ExecutionMode } from '../../permissions/executionModes'
 import { findAgentMentions } from '../../team/agentMentions'
 import { useComposerMenus } from '../../team/bar/useComposerMenus'
+import { quoteBlock } from '../../team/quote'
+import type { QuotedMessage } from '../../team/useRequests'
 import { draftInserter } from '../../team/composer/draftInsertion'
 import { useComposerVoice } from '../../team/composer/useComposerVoice'
 import { useHighlightSegments } from '../../team/composer/useHighlightSegments'
@@ -25,6 +27,8 @@ import type { EphemeralRoom } from './ephemeralApi'
 import type { PendingTurnTarget } from './ephemeralTurnState'
 import type { SelectedGitRef } from './GitRefPicker.vue'
 import { useEphemeral } from './useEphemeral'
+
+const QUOTE_MAX_LINES = 8
 
 function formatAttachmentsBlock(list: readonly SavedAttachment[]): string {
   if (list.length === 0) return ''
@@ -62,6 +66,11 @@ export function useEphemeralComposer(params: {
   })
   const confirmed = ref<Set<string>>(new Set())
   const caret = ref(0)
+  const pendingQuote = ref<QuotedMessage | null>(null)
+  watch(
+    () => room.value.id,
+    () => (pendingQuote.value = null),
+  )
   // Campo fica sempre destravado para digitar/enfileirar enquanto o agente responde.
   const locked = computed(() => false)
 
@@ -159,7 +168,8 @@ export function useEphemeralComposer(params: {
     const expandedCmd = expandCommand(expandedTokens)
     const body = expandedCmd?.text ?? expandedTokens
     const attachBlock = formatAttachmentsBlock(attachedList)
-    const text = attachBlock ? `${body}${body ? '\n\n' : ''}${attachBlock}` : body
+    const message = attachBlock ? `${body}${body ? '\n\n' : ''}${attachBlock}` : body
+    const text = pendingQuote.value ? `${quoteBlock(pendingQuote.value, QUOTE_MAX_LINES)}\n\n${message}` : message
 
     const initialRoomId = room.value.id
     const target = resolvePendingTarget(text)
@@ -170,6 +180,7 @@ export function useEphemeralComposer(params: {
 
     drafts.clear(draftKey.value)
     attachments.take()
+    pendingQuote.value = null
 
     // Se já houver um turno em andamento nesta thread, enfileira para rodar logo em seguida.
     if (ephemeral.isSending(initialRoomId)) {
@@ -205,6 +216,7 @@ export function useEphemeralComposer(params: {
 
   return {
     draft,
+    pendingQuote,
     attachments,
     voice,
     menus,

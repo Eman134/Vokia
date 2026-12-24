@@ -381,6 +381,8 @@ pub enum VokiaEvent {
         item_id: Option<String>,
         #[serde(default, skip_serializing_if = "Option::is_none")]
         channel_id: Option<i64>,
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        room_id: Option<String>,
     },
     #[serde(rename_all = "camelCase")]
     DecisionResolved {

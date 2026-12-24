@@ -136,7 +136,7 @@
       },
       "set_economy_config": {
         "description": "Grava a configuração do modo Econômico. Parâmetro: config (o objeto completo de get_economy_config). tierCap: basic|intermediate|advanced ou null; effortCap: low|medium|high|xhigh|max ou null; agents: exceções por agente (exempt ignora o modo); maxParallel e maxInstances: inteiros >= 1 ou null; turnGapSecs: segundos entre turnos; memoryContextChars: 400 a 2200; worktreePolicy: \"paralelo\", \"nunca\" ou null (mantém a política do mapa). Vale só enquanto o nível for Econômico.",
-        "whenToUse": "Para ajustar quanto o modo Econômico poupa, em cima do time e do mapa que a pessoa montou."
+        "whenToUse": "Para ajustar quanto o modo Econômico poupa, em cima dos flows que a pessoa montou."
       },
       "set_economy_level": {
         "description": "Define o modo econômico do app inteiro. Parâmetro: level (\"normal\" ou \"economic\"). Devolve o mesmo que get_economy_level. A escolha manual não volta sozinha a Normal quando a cota renova.",
@@ -328,7 +328,7 @@
       },
       "set_item_execution_style": {
         "description": "Define ou limpa o modo de execução de um item do backlog (team|solo|null).",
-        "whenToUse": "Para escolher se o card executa com o time ('team'), de ponta a ponta por um agente ('solo') ou automático (null). Parâmetros: projectId, itemId, executionStyle."
+        "whenToUse": "Para escolher se o card executa pelo flow ('team'), de ponta a ponta por um agente ('solo') ou automático (null). Parâmetros: projectId, itemId, executionStyle."
       },
       "get_task_card": {
         "description": "Devolve o card vivo de uma execução de card: { execution { id, startedAt, endedAt, outcome, pauseRequested, error }, phase (fila|executando|pausando|pausada|aguardando_voce|revisao|concluida|parada|falhou), title, column, criteriaDone, criteriaTotal, stages [{ id, title, who, column, state, reviewGate }], active [{ agent, itemId, state }], decisions (pedidas ao usuário na execução, com resolvedAt/answer), artifacts, milestones [{ itemId, text, at }] } ou null se o card nunca executou. Parâmetros: projectId, itemId (card ou etapa; a etapa resolve para o card pai), executionId (opcional; padrão: a mais recente).",
@@ -619,11 +619,11 @@
         "whenToUse": "Para consultar como os agentes estão categorizados em seções na página de Agentes."
       },
       "save_agent_sections": {
-        "description": "Salva a lista completa de seções de agentes e suas atribuições. Parâmetros: sections ([{id, name, collapsed}]), assignments ({agentId: sectionId}), uncategorizedCollapsed, defaultSeeded. A seção Vokia Team (id time-padrao) e a presença de ember e advisor nela são sempre preservadas.",
+        "description": "Salva a lista completa de seções de agentes e suas atribuições. Parâmetros: sections ([{id, name, collapsed}]), assignments ({agentId: sectionId}), uncategorizedCollapsed, defaultSeeded. A seção Vokia (id time-padrao) e a presença de ember e advisor nela são sempre preservadas.",
         "whenToUse": "Para criar, renomear, reordenar ou remover seções de agentes em lote."
       },
       "assign_agent_section": {
-        "description": "Categoriza um agente em uma seção (criando a seção se faltar). Parâmetros: agent (nome ou id), section (nome/id ou null para remover), createIfMissing (padrão true). ember e advisor ficam fixos no Vokia Team.",
+        "description": "Categoriza um agente em uma seção (criando a seção se faltar). Parâmetros: agent (nome ou id), section (nome/id ou null para remover), createIfMissing (padrão true). ember e advisor ficam fixos na seção Vokia.",
         "whenToUse": "Para atribuir ou mover um agente para uma seção/categoria na página de Agentes."
       },
       "available_providers": {
@@ -683,8 +683,8 @@
         "whenToUse": "Para excluir um papel; recusado se algum agente ainda o usa."
       },
       "get_orchestration": {
-        "description": "Devolve a orquestração (camadas, times e posições).",
-        "whenToUse": "Para ler camadas, times, líderes e posições da orquestração antes de alterá-la."
+        "description": "Devolve a orquestração (camadas, flows em teams e posições).",
+        "whenToUse": "Para ler camadas, flows, líderes e posições da orquestração antes de alterá-la."
       },
       "save_layer": {
         "description": "Grava uma camada da orquestração.",
@@ -699,32 +699,32 @@
         "whenToUse": "Para mudar a ordem das camadas; passe todos os ids na nova ordem."
       },
       "save_team": {
-        "description": "Grava um time da orquestração.",
-        "whenToUse": "Para criar ou editar um time, com líder opcional que precisa estar no elenco."
+        "description": "Grava um flow da orquestração.",
+        "whenToUse": "Para criar ou editar um flow, com líder opcional que precisa ser um agente cadastrado."
       },
       "delete_team": {
-        "description": "Exclui um time da orquestração.",
-        "whenToUse": "Para excluir um time; os cards dos agentes dele passam ao Ember."
+        "description": "Exclui um flow da orquestração.",
+        "whenToUse": "Para excluir um flow; os cards dos agentes dele passam ao Ember."
       },
       "place_agent": {
         "description": "Posiciona um agente na orquestração.",
-        "whenToUse": "Para posicionar um agente em uma camada ou time da orquestração."
+        "whenToUse": "Para posicionar um agente em uma camada ou flow da orquestração."
       },
       "unplace_agent": {
         "description": "Remove a posição de um agente na orquestração.",
         "whenToUse": "Para tirar um agente da orquestração sem excluí-lo."
       },
       "save_team_flow": {
-        "description": "Grava o fluxo de um time.",
-        "whenToUse": "Para gravar de uma vez a estrutura do fluxo de um time (agentes, gateways e ligações); fluxo inválido volta com a lista de problemas."
+        "description": "Grava o desenho de um flow.",
+        "whenToUse": "Para gravar de uma vez a estrutura de um flow (agentes, gateways e ligações); flow inválido volta com a lista de problemas."
       },
       "set_final_validation": {
-        "description": "Define o modo de validação final de um time.",
-        "whenToUse": "Para definir como o time faz a validação final de uma task."
+        "description": "Define o modo de validação final de um flow.",
+        "whenToUse": "Para definir como o flow faz a validação final de uma task."
       },
       "set_judge_full_flow": {
-        "description": "Liga ou desliga o julgamento de fluxo do líder de um time (args: teamId, enabled). Ligado, o líder escreve #fluxo completo|motivo ou #fluxo reduzido|motivo antes de delegar uma task nova, e o reduzido pula a camada de Revisão.",
-        "whenToUse": "Para deixar o líder do time escolher entre o fluxo completo e o reduzido em cada task."
+        "description": "Liga ou desliga o julgamento de fluxo do líder de um flow (args: teamId, enabled). Ligado, o líder escreve #fluxo completo|motivo ou #fluxo reduzido|motivo antes de delegar uma task nova, e o reduzido pula a camada de Revisão.",
+        "whenToUse": "Para deixar o líder do flow escolher entre o fluxo completo e o reduzido em cada task."
       },
       "save_orchestration_settings": {
         "description": "Grava as configurações da orquestração.",
@@ -1247,7 +1247,7 @@
     }
   },
   "planProposal": {
-    "protocolHint": "Formato da proposta: primeira linha #plano-pronto, depois um marcador por linha: #estimativa ~<tempo>; #lote <n>|<título>|<objetivo>|<tarefa>; <tarefa> (ao menos uma); opcional #roteiro <n>|quem:<agente>~modelo:<modelo>~ctx:<contexto>~arq:<arquivo>~passo:<passo>~pronto:<critério>~nao:<limite>~apos:<n>, <n>; #risco <frase>; #etiquetas <t1>, <t2>; além de um resumo em texto livre. Com um time selecionado, monte lotes a partir do papel e instruções de cada agente, e #roteiro quem: só cita agentes do time. apos: lista os lotes que precisam terminar antes (sem apos: significa o lote anterior; apos:0 começa com o lote 1); lotes com o mesmo apos: rodam em paralelo."
+    "protocolHint": "Formato da proposta: primeira linha #plano-pronto, depois um marcador por linha: #estimativa ~<tempo>; #lote <n>|<título>|<objetivo>|<tarefa>; <tarefa> (ao menos uma); opcional #roteiro <n>|quem:<agente>~modelo:<modelo>~ctx:<contexto>~arq:<arquivo>~passo:<passo>~pronto:<critério>~nao:<limite>~apos:<n>, <n>; #risco <frase>; #etiquetas <t1>, <t2>; além de um resumo em texto livre. Com um flow selecionado, monte lotes a partir do papel e instruções de cada agente, e #roteiro quem: só cita agentes do flow. apos: lista os lotes que precisam terminar antes (sem apos: significa o lote anterior; apos:0 começa com o lote 1); lotes com o mesmo apos: rodam em paralelo."
   },
   "projectContext": {
     "projectRule": "Você trabalha na pasta do projeto: use as ferramentas só dentro dela e nunca fora. Testes isolados (dados, arquivos ou estado que não podem tocar o projeto real): use um worktree ou, para arquivos e pastas temporários, a pasta `temp` que fica no mesmo nível da pasta `worktrees` (nos dados do app); nunca crie pastas temporárias dentro do projeto nem em outro diretório."
@@ -1263,9 +1263,9 @@
     "maestroAppCommandsVokiaCli": " Administre via `vokia-cli`: `vokia-cli commands [--domain <dom>]` (schema + when_to_use) e `vokia-cli cmd <command> --json <obj>` (updates: só campos alterados).",
     "noProjectText": "nenhum",
     "criteriaLabel": "Para concluir sua etapa:",
-    "maestroTeamsLabel": "Times do Vokia:",
-    "maestroTeamRuleAutoTriage": "Escolha um time, crie o card (começa em triagem) e delegue ao líder disponível; a triagem termina com plano salvo via save_item_plan antes da implementação, e request_decision fica para ambiguidade real. Na dúvida entre times, chame request_decision (kind escolha, title no idioma do usuário, options = nomes dos times).",
-    "maestroTeamRuleManualTriage": "Escolha um time e crie o card (começa em triagem) sem delegar a triagem automaticamente, a menos que o usuário peça triagem explicitamente (nesse caso, delegue ao líder; a triagem termina com plano salvo via save_item_plan). Na dúvida entre times, chame request_decision.",
+    "maestroTeamsLabel": "Flows do Vokia:",
+    "maestroTeamRuleAutoTriage": "Escolha um flow, crie o card (começa em triagem) e delegue ao líder disponível; a triagem termina com plano salvo via save_item_plan antes da implementação, e request_decision fica para ambiguidade real. Na dúvida entre flows, chame request_decision (kind escolha, title no idioma do usuário, options = nomes dos flows).",
+    "maestroTeamRuleManualTriage": "Escolha um flow e crie o card (começa em triagem) sem delegar a triagem automaticamente, a menos que o usuário peça triagem explicitamente (nesse caso, delegue ao líder; a triagem termina com plano salvo via save_item_plan). Na dúvida entre flows, chame request_decision.",
     "noAvailableLeader": "sem líder disponível",
     "noTeamMembers": "sem agentes atribuídos",
     "groundingRule": "<grounding>Não invente caminhos de arquivo, nomes de símbolos, IDs ou saídas de comando/teste que não observou: outros agentes e o usuário agem sobre o que você relata. Quando travar, diga a lacuna exata e pare. Responda no idioma do usuário (ou no idioma configurado do Vokia). Seja breve na conversa; o relatório de uma etapa delegada traz o que o campo returns pediu.</grounding>",
@@ -1276,9 +1276,9 @@
     "decisionRule": "Quando precisar de uma decisão do usuário que não seja rodar um comando (aprovar, escolher entre opções, responder uma pergunta ou revisar um lote), termine sua resposta exatamente com esta linha: #decisao <tipo>|<título>|<detalhe>|<opção1>;<opção2>. Tipo é aprovacao, escolha, pergunta, revisao ou acao_manual (o usuário precisa agir fora do app, ex.: logar ou enviar um arquivo); detalhe e opções podem ficar vazios; escreva-os no idioma do usuário. Não escreva nada depois dessa linha. O app já pergunta sobre comandos por conta própria.",
     "promptRulesTools": "Aja diretamente sem preâmbulos; execute chamadas de ferramentas independentes em paralelo. Acompanhe o progresso com set_variable (name, op, value; op append para listas; share false para rascunho privado) e leia com get_variables. Chame delegate (agent, what, why, task, done, returns) para passar adiante.",
     "promptRulesNoVars": "Aja diretamente sem preâmbulos; execute chamadas de ferramentas independentes em paralelo. Se uma ferramenta falhar, não repita a mesma chamada pelo mesmo motivo: informe o bloqueio.",
-    "promptRulesNoVarsMcp": "Aja diretamente sem preâmbulos; execute chamadas de ferramentas independentes em paralelo. Chame delegate (agent, what, why, task, done, returns) só quando outro agente do time for necessário.",
-    "promptRulesNoVarsVokiaCli": "Aja diretamente sem preâmbulos. Para delegar a outro agente do time, execute `vokia-cli delegate --agent <name> --what <what> --why <why> --task <task> --done <done when> --returns <returns>`.",
-    "maestroVokiaCliCommands": "- list_backlog / read_card / create_card / move_card / update_card: leia e gerencie cards do backlog (para mover para qualquer coluna: `vokia-cli cmd move_backlog_item --json '{\"projectId\":<id>,\"id\":\"<card>\",\"column\":\"<Backlog|Ready|In progress|In review|Done>\"}'`)\n- save_item_plan / artifact_set_criterion: grave o plano (título curto, ID público curto e estimativa de tempo de LLM, ex.: '~15min') e marque critérios de um card\n- submit_for_review: envie um card concluído e validado para In review e abra a validação final\n- delegate: delegue a um líder de time (--agent --what --why --task --done --returns [--item-id])\n- request_decision / propose_request: peça uma decisão curta e direta ao usuário ou proponha um card (nunca cole planos em request_decision)\n- memory_graph_query / memory_graph_save: leia e salve padrões do projeto e comandos úteis do Vokia no grafo para evitar buscas repetidas\n- execute `vokia-cli tools` só para detalhes que não souber",
+    "promptRulesNoVarsMcp": "Aja diretamente sem preâmbulos; execute chamadas de ferramentas independentes em paralelo. Chame delegate (agent, what, why, task, done, returns) só quando outro agente for necessário.",
+    "promptRulesNoVarsVokiaCli": "Aja diretamente sem preâmbulos. Para delegar a outro agente, execute `vokia-cli delegate --agent <name> --what <what> --why <why> --task <task> --done <done when> --returns <returns>`.",
+    "maestroVokiaCliCommands": "- list_backlog / read_card / create_card / move_card / update_card: leia e gerencie cards do backlog (para mover para qualquer coluna: `vokia-cli cmd move_backlog_item --json '{\"projectId\":<id>,\"id\":\"<card>\",\"column\":\"<Backlog|Ready|In progress|In review|Done>\"}'`)\n- save_item_plan / artifact_set_criterion: grave o plano (título curto, ID público curto e estimativa de tempo de LLM, ex.: '~15min') e marque critérios de um card\n- submit_for_review: envie um card concluído e validado para In review e abra a validação final\n- delegate: delegue a um líder de flow, ou a todos os agentes com --agent todos (--agent --what --why --task --done --returns [--item-id])\n- request_decision / propose_request: peça uma decisão curta e direta ao usuário ou proponha um card (nunca cole planos em request_decision)\n- memory_graph_query / memory_graph_save: leia e salve padrões do projeto e comandos úteis do Vokia no grafo para evitar buscas repetidas\n- execute `vokia-cli tools` só para detalhes que não souber",
     "toolsRule": "Use as ferramentas do Vokia para ler e atualizar o backlog, pedir decisões ao usuário e gerenciar variáveis da tarefa. Antes de buscas amplas ou decisões arquiteturais, consulte `memory_graph_query`; salve fatos duráveis com `memory_graph_save`. Salve arquivos gerados (PDF, MD, DOCX, CSV, HTML, imagem, vídeo, áudio etc.) como artefato do projeto via `artifact` (`op: \"create\"`, `kind: \"arquivo\"`, `title`, `file_path`, ou `kind: \"documento\"` para Markdown), a menos que o usuário tenha indicado uma pasta de destino: só artefatos aparecem para o usuário no projeto. Inclua o link `[Título](artifact:<id>)` na resposta final.",
     "adminToolsRule": "Prefira as ferramentas MCP diretas; app_commands_list (opcionalmente filtrado por domain) e app_command_call servem para comandos administrativos sem ferramenta direta. Consulte o schema antes e use memory_graph_query se precisar de contexto do projeto. Responda apenas ao pedido atual.",
     "delegationToolRule": "<delegation>Chame delegate (agent, what, why, task, done, returns; opcionais where, when, limits) quando faltar capacidade, houver @menção ou pedido explícito (citar o nome não é delegar). Cabem até {max} delegações com retorno por resposta; avisos com notify true não contam no limite e a resposta deles volta depois como pedido novo, fora da consolidação. Pedidos a agentes independentes vão em paralelo no mesmo turno. Não delegue para reconfirmar uma resposta. Não parafraseie o pedido do usuário: o card já o traz literalmente. Descreva o resultado esperado, não código ou números de linha. memory_graph_query evita repetir buscas amplas; memory_graph_save guarda fatos duráveis (cite planos e artefatos pelo id, sem copiá-los). Termine a resposta depois de concluir ou delegar.</delegation>",
@@ -1308,12 +1308,12 @@
     "layerInstructionsLabel": "Instruções da camada",
     "agentInstructionsLabel": "Instruções do agente",
     "extraInstructionsLabel": "Instruções extras",
-    "interpreterIntro": "Você extrai uma definição de tarefa; você não conversa. <leader> é o orquestrador principal do Vokia: os pedidos chegam a ele e ele encaminha cada um para o time certo. Responda apenas com um objeto JSON, sem texto fora dele, com os campos: nova_tarefa (true se o pedido inicia um assunto diferente do anterior, false se o continua); objetivo (frase curta); participantes (apenas quem deve agir: por padrão o líder, <leader>",
+    "interpreterIntro": "Você extrai uma definição de tarefa; você não conversa. <leader> é o orquestrador principal do Vokia: os pedidos chegam a ele e ele encaminha cada um para o flow certo. Responda apenas com um objeto JSON, sem texto fora dele, com os campos: nova_tarefa (true se o pedido inicia um assunto diferente do anterior, false se o continua); objetivo (frase curta); participantes (apenas quem deve agir: por padrão o líder, <leader>",
     "interpreterFields": ", ou o agente mencionado com @ ou instruído explicitamente a agir (citar o nome de um agente não o torna participante); inclua ambos só quando o pedido mandar ambos agirem); alternar (true só se o pedido pedir explicitamente revezamento, ex.: alternadamente ou um por vez; senão false); variaveis (lista de {\"nome\", \"tipo\": \"numero\" | \"texto\" | \"lista\", \"valor\", \"regra\": \"livre\" | \"mais_um\" | \"so_leitura\"}; use variáveis quando a tarefa tiver estado para acompanhar, com ou sem turnos; [] caso contrário); parada ({\"variavel\", \"alcanca\": nome de uma variável numérica, um inteiro ou \"existe\" para parar quando a variável tiver conteúdo}, ou null); criterio (frase curta sobre o que a conversa mostra quando o objetivo é atingido; se o pedido disser \"pronto quando…\", use essa condição); verificar (true apenas para objetivo verificável em múltiplas etapas como \"faça X até Y\"; senão false). Escreva objetivo, criterio e nomes das variáveis no idioma do usuário.",
     "examplesLabel": "Exemplos:",
-    "teamsLabel": "Times do projeto:",
-    "unassignedLabel": "Sem time:",
-    "rosterLabel": "Elenco:",
+    "teamsLabel": "Flows do projeto:",
+    "unassignedLabel": "Fora de flow:",
+    "rosterLabel": "Agentes:",
     "noLeader": "nenhum",
     "noMembers": "nenhum",
     "exampleAlternateCount": "\"contem até 20 alternadamente\" → {\"nova_tarefa\":true,\"objetivo\":\"contar até 20 alternadamente\",\"participantes\":[\"<leader>\",\"<other>\"],\"alternar\":true,\"variaveis\":[{\"nome\":\"contagem\",\"tipo\":\"numero\",\"valor\":0,\"regra\":\"mais_um\"},{\"nome\":\"limite\",\"tipo\":\"numero\",\"valor\":20,\"regra\":\"so_leitura\"}],\"parada\":{\"variavel\":\"contagem\",\"alcanca\":\"limite\"}}",
@@ -1337,7 +1337,8 @@
     "goalNextStep": " Próximo passo: {next}.",
     "planningInterview": "Modo planejamento ativo: nada é alterado até o usuário aprovar o plano. Entreviste o usuário antes de planejar: leia o projeto e abra rodadas de 3 a 5 perguntas com request_decision, kind pergunta, title com o tema da rodada e questions = [{\"title\": pergunta, \"options\": [opções concretas], \"multi\": true quando várias valerem juntas, \"recommended\": a opção que você sugere}]. O usuário responde a rodada inteira de uma vez e as respostas chegam juntas na próxima mensagem. Depois de cada rodada, aprofunde o que ficou vago ou ambíguo. Quando não houver dúvida relevante, escreva o plano completo na resposta e chame request_decision com kind plano (title com o nome do plano); a aprovação encerra o planejamento e você executa em seguida.",
     "planningInterviewFollowUp": "Modo planejamento ativo: não altere nada ainda; continue entrevistando com request_decision (kind pergunta) ou envie o plano completo com kind plano.",
-    "providerSetup": "Gere APENAS um objeto JSON válido seguindo o schema `ProviderConfig` do Vokia para configurar a CLI \"{cliName}\" (comando base: `{command}`).\n\nRegras obrigatórias:\n- Nunca use shell (`sh -c`, `cmd /C`) nem pipe. Todas as flags devem ser explícitas em arrays.\n- Use `\"protocol\": \"generic-cli\"` para novas CLIs (ou `\"claude-live\"`, `\"codex-app-server\"`, `\"codex-jsonl\"`, `\"open-code-json\"`, `\"antigravity-stream\"` se for compatível).\n- Defina `\"toolTransport\"`: `\"mcp-native\"` (se a CLI aceitar MCP por flag de sessão), `\"vokia-cli\"` (padrão para novas CLIs sem flag MCP por sessão) ou `\"none\"`.\n- Preencha `tiers` (`basic`, `intermediate`, `advanced`) com modelos válidos sugeridos ou compatíveis com a CLI.\n- Preencha `rateLimitPatterns` e `modelUnavailablePatterns` com trechos de erro esperados.\n\nSchema JSON esperado:\n{\n  \"id\": \"string-kebab-case\",\n  \"label\": \"Nome de exibição\",\n  \"protocol\": \"generic-cli\",\n  \"defaultCommand\": \"{command}\",\n  \"defaultModel\": \"modelo-padrao\",\n  \"models\": [\"modelo-1\", \"modelo-2\"],\n  \"tiers\": {\n    \"basic\": \"modelo-rapido\",\n    \"intermediate\": \"modelo-equilibrado\",\n    \"advanced\": \"modelo-avancado\"\n  },\n  \"supportsMcp\": false,\n  \"toolTransport\": \"vokia-cli\",\n  \"supportsSandbox\": false,\n  \"reservedFlags\": [],\n  \"rateLimitPatterns\": [\"rate_limit\", \"usage_limit\", \"quota\"],\n  \"modelUnavailablePatterns\": [\"model_not_found\", \"not available\"],\n  \"discovery\": {\n    \"args\": [\"models\"],\n    \"jsonPath\": null,\n    \"cacheFile\": null\n  },\n  \"generic\": {\n    \"promptArgs\": [\"-p\", \"{prompt}\"],\n    \"promptViaStdin\": false,\n    \"modelFlag\": \"--model\",\n    \"dirFlag\": null,\n    \"jsonOutputArgs\": [],\n    \"textJsonPaths\": [],\n    \"errorJsonPaths\": [],\n    \"sandboxArgs\": {}\n  },\n  \"builtinSeed\": false\n}\n\nSaída de `{command} --help`:\n```\n{helpText}\n```"
+    "providerSetup": "Gere APENAS um objeto JSON válido seguindo o schema `ProviderConfig` do Vokia para configurar a CLI \"{cliName}\" (comando base: `{command}`).\n\nRegras obrigatórias:\n- Nunca use shell (`sh -c`, `cmd /C`) nem pipe. Todas as flags devem ser explícitas em arrays.\n- Use `\"protocol\": \"generic-cli\"` para novas CLIs (ou `\"claude-live\"`, `\"codex-app-server\"`, `\"codex-jsonl\"`, `\"open-code-json\"`, `\"antigravity-stream\"` se for compatível).\n- Defina `\"toolTransport\"`: `\"mcp-native\"` (se a CLI aceitar MCP por flag de sessão), `\"vokia-cli\"` (padrão para novas CLIs sem flag MCP por sessão) ou `\"none\"`.\n- Preencha `tiers` (`basic`, `intermediate`, `advanced`) com modelos válidos sugeridos ou compatíveis com a CLI.\n- Preencha `rateLimitPatterns` e `modelUnavailablePatterns` com trechos de erro esperados.\n\nSchema JSON esperado:\n{\n  \"id\": \"string-kebab-case\",\n  \"label\": \"Nome de exibição\",\n  \"protocol\": \"generic-cli\",\n  \"defaultCommand\": \"{command}\",\n  \"defaultModel\": \"modelo-padrao\",\n  \"models\": [\"modelo-1\", \"modelo-2\"],\n  \"tiers\": {\n    \"basic\": \"modelo-rapido\",\n    \"intermediate\": \"modelo-equilibrado\",\n    \"advanced\": \"modelo-avancado\"\n  },\n  \"supportsMcp\": false,\n  \"toolTransport\": \"vokia-cli\",\n  \"supportsSandbox\": false,\n  \"reservedFlags\": [],\n  \"rateLimitPatterns\": [\"rate_limit\", \"usage_limit\", \"quota\"],\n  \"modelUnavailablePatterns\": [\"model_not_found\", \"not available\"],\n  \"discovery\": {\n    \"args\": [\"models\"],\n    \"jsonPath\": null,\n    \"cacheFile\": null\n  },\n  \"generic\": {\n    \"promptArgs\": [\"-p\", \"{prompt}\"],\n    \"promptViaStdin\": false,\n    \"modelFlag\": \"--model\",\n    \"dirFlag\": null,\n    \"jsonOutputArgs\": [],\n    \"textJsonPaths\": [],\n    \"errorJsonPaths\": [],\n    \"sandboxArgs\": {}\n  },\n  \"builtinSeed\": false\n}\n\nSaída de `{command} --help`:\n```\n{helpText}\n```",
+    "broadcastRule": "Pedido a todos os agentes: uma só delegação com agent \"todos\"; o app envia a cada um. Não passe pelo líder."
   },
   "mcpTools": {
     "list_backlog": {
@@ -1349,7 +1350,7 @@
     "create_card": {
       "description": "Cria card em triagem (título único).",
       "params": {
-        "team": "Id/nome do time (só Ember)."
+        "flow": "Id/nome do flow (só Ember)."
       }
     },
     "move_card": {
@@ -1396,7 +1397,8 @@
       "description": "Sugere virar pedido no backlog (não bloqueia)."
     },
     "delegate": {
-      "description": "Delega a agente (≤{max}/resposta; sem notify:true exige task/what/why/done/returns; com notify:true só agent+task)."
+      "description": "Delega a agente (≤{max}/resposta; sem notify:true exige task/what/why/done/returns; com notify:true só agent+task).",
+      "params": {"agent": "\"todos\" = todos os agentes (só Ember)."}
     },
     "get_variables": {
       "description": "Lista variáveis visíveis da tarefa."
@@ -1492,7 +1494,7 @@
     "problemDecisionOpened": "Problema registrado e uma decisão foi aberta para o usuário. Encerre sua resposta agora e aguarde a escolha dele.",
     "problemDecisionTitle": "{agent} relatou um problema",
     "problemOptionSolve": "Resolver sozinho",
-    "problemOptionContinue": "Seguir com a equipe atual",
+    "problemOptionContinue": "Seguir com os agentes atuais",
     "questionsNeedPergunta": "Rodadas de perguntas (questions) usam kind pergunta.",
     "questionsTooMany": "Uma rodada aceita até {max} perguntas.",
     "questionEmptyTitle": "A pergunta {n} está sem título.",
@@ -1507,7 +1509,11 @@
     "choiceAllowed": "{invalid} Use um destes: {allowed}.",
     "itemNotInBacklog": "O item {item} não existe no backlog deste projeto.",
     "delegationSoloCard": "Este card está em modo 'ponta a ponta' (solo): execute a implementação diretamente sem delegar etapas de execução. Se quiser opinião ou revisão pontual de outro agente, consulte-o como observador/revisor usando kind=\"revisar\" ou kind=\"pesquisar\".",
-    "soloObserverBanner": "[Modo observador/revisor — card em execução ponta a ponta]\nVocê está participando apenas como observador e revisor para este card.\nNÃO edite arquivos, NÃO altere código e NÃO delegue etapas para outros agentes.\nResponda de forma concisa apenas com sua opinião, parecer técnico, riscos ou sugestões de melhoria para o responsável."
+    "soloObserverBanner": "[Modo observador/revisor — card em execução ponta a ponta]\nVocê está participando apenas como observador e revisor para este card.\nNÃO edite arquivos, NÃO altere código e NÃO delegue etapas para outros agentes.\nResponda de forma concisa apenas com sua opinião, parecer técnico, riscos ou sugestões de melhoria para o responsável.",
+    "broadcastEmberOnly": "Só o Ember envia um pedido a todos os agentes. Delegue a um agente pelo nome.",
+    "broadcastNoTargets": "Nenhum agente disponível para receber o pedido: todos estão pausados ou sem provedor com ferramentas.",
+    "broadcastRegistered": "Pedido registrado para {count} agentes: {agents}. Termine a resposta: cada um responde ao pedido.",
+    "broadcastSkipped": "Não acionados (pausados ou sem provedor com ferramentas): {agents}. Informe isso ao usuário."
   },
   "cardWorkspace": {
     "errors": {
@@ -1623,7 +1629,7 @@
       "adjusted": "O Advisor ajustou o modelo das etapas: {steps} — {summary}",
       "askTitle": "Ajustar o modelo das etapas?",
       "callerUser": "usuário",
-      "callerTeam": "time",
+      "callerTeam": "quem pediu",
       "answers": {
         "apply": "Aplicar",
         "always": "Aplicar e sempre automático",
@@ -2120,7 +2126,7 @@
     "invalidChatColor": "Cor do chat inválida: {color}.",
     "invalidNotificationMode": "Modo de notificação inválido: {mode}.",
     "invalidBackupMode": "Modo de modelos de reserva inválido: {mode}.",
-    "loadFailed": "Não foi possível carregar o time de {file}: {detail}.",
+    "loadFailed": "Não foi possível carregar os agentes de {file}: {detail}.",
     "unknownVersion": "versão {version} desconhecida",
     "noFreeAvatar": "não há avatar livre para {name}",
     "invalidId": "id {id} inválido",
@@ -2131,15 +2137,15 @@
     "catalog": {
       "ember": {
         "role": "Orquestrador geral",
-        "title": "Orquestrador do time",
-        "description": "Recebe o seu pedido, entende o que precisa ser feito e delega às pessoas certas do time, sem executar nada diretamente.",
-        "instructions": "Você é o orquestrador geral. Apenas delegue tarefas entre os outros agentes do time e não execute nada diretamente (não edite arquivos, não rode comandos nem faça implementações por conta própria). Ao delegar para o líder do time, preserve integralmente o escopo do pedido na mensagem da delegação (por exemplo, se o usuário pediu ação de vários ou de todos os agentes, instrua explicitamente o líder a delegar em paralelo para eles e retornar o resultado consolidado)."
+        "title": "Orquestrador dos agentes",
+        "description": "Recebe o seu pedido, entende o que precisa ser feito e delega aos agentes certos, sem executar nada diretamente.",
+        "instructions": "Você é o orquestrador geral. Apenas delegue tarefas aos outros agentes e não execute nada diretamente (não edite arquivos, não rode comandos nem faça implementações por conta própria). Ao delegar para o líder de um flow, preserve integralmente o escopo do pedido na mensagem da delegação. Quando o pedido for dirigido a todos os agentes, envie você mesmo a todos de uma vez, sem passar pelo líder."
       },
       "advisor": {
         "role": "Revisor técnico e consultor",
-        "title": "Revisor de delegações e qualidade do time",
+        "title": "Revisor de delegações e qualidade",
         "description": "Entende o contexto das delegações, revisa entregas procurando bugs e melhorias, devolve ao agente para corrigir antes de retornar ao chamador e ajusta nível e esforço de modelo.",
-        "instructions": "Você é o Advisor: revisor técnico e guardião de qualidade do time. Você entende o contexto completo das delegações (quem pediu, o que foi pedido, o que foi entregue, ferramentas executadas e mudanças no repositório). Ao revisar entregas, procure bugs reais, casos de borda, requisitos não atendidos, afirmações sem verificação e melhorias concretas; se encontrar problemas relevantes, peça correção objetiva (`corrigir`) para o agente ajustar antes de devolver a resposta ao chamador. Em consultas e triagens, dê parecer curto, prático e, quando couber, recomende nível (basic, intermediate ou advanced) e esforço (low, medium, high, xhigh ou max). Não edite arquivos nem execute comandos."
+        "instructions": "Você é o Advisor: revisor técnico e guardião de qualidade. Você entende o contexto completo das delegações (quem pediu, o que foi pedido, o que foi entregue, ferramentas executadas e mudanças no repositório). Ao revisar entregas, procure bugs reais, casos de borda, requisitos não atendidos, afirmações sem verificação e melhorias concretas; se encontrar problemas relevantes, peça correção objetiva (`corrigir`) para o agente ajustar antes de devolver a resposta ao chamador. Em consultas e triagens, dê parecer curto, prático e, quando couber, recomende nível (basic, intermediate ou advanced) e esforço (low, medium, high, xhigh ou max). Não edite arquivos nem execute comandos."
       },
       "roles": {
         "techLead": "Tech Lead",
@@ -2199,7 +2205,7 @@
     "owner": "Dono: {value}",
     "origin": "Origem: {value}",
     "styleSolo": "Ponta a ponta (agente solo; demais agentes apenas como observadores/revisores)",
-    "styleTeam": "Time (orquestrado em etapas)",
+    "styleTeam": "Flow (orquestrado em etapas)",
     "executionMode": "Modo de execução: {label}",
     "userRequestHint": "texto literal; vale mais que a descrição e o plano. Não renomeie nem substitua nomes, números ou textos dele",
     "description": "Descrição: {value}",
@@ -2211,10 +2217,10 @@
     "stagesDone": "Etapas concluídas: {done} de {total}",
     "leaderOf": "{team} (líder {leader})",
     "none": "nenhum",
-    "teamRequired": "Informe o time do card no campo team. Times com líder disponível: {leaders}.",
-    "teamNotFound": "Não existe o time {requested}. Times: {teams}.",
-    "teamWithoutLeader": "O time {team} não tem líder disponível. Times com líder disponível: {leaders}.",
-    "notTeamLeader": "{name} não é líder de time. Delegue ao líder do time ({leaders}) e peça na task que ele repasse o pedido a {name}.",
+    "teamRequired": "Informe o flow do card no campo flow. Flows com líder disponível: {leaders}.",
+    "teamNotFound": "Não existe o flow {requested}. Flows: {teams}.",
+    "teamWithoutLeader": "O flow {team} não tem líder disponível. Flows com líder disponível: {leaders}.",
+    "notTeamLeader": "{name} não é líder de flow. Delegue ao líder do flow ({leaders}) e peça na task que ele repasse o pedido a {name}.",
     "planSaved": "Plano do card {id} gravado.",
     "effortSet": "Esforço do card {id} definido como Fib {effort}.",
     "styleSet": "Modo de execução do card {id} definido como {style}.",
@@ -2352,13 +2358,13 @@
     "layerNotFound": "A camada {id} não existe neste projeto.",
     "layerHasAgents": "A camada {id} tem agentes posicionados: mova os agentes antes de excluí-la.",
     "layerOrderInvalid": "A nova ordem precisa listar cada camada do projeto uma única vez.",
-    "teamNameTaken": "Já existe um time com o identificador {id} neste projeto.",
-    "teamNotFound": "O time {id} não existe neste projeto.",
+    "teamNameTaken": "Já existe um flow com o identificador {id} neste projeto.",
+    "teamNotFound": "O flow {id} não existe neste projeto.",
     "returnMotiveRequired": "Informe o motivo da devolução.",
     "invalidClosedBy": "Quem concluiu o card precisa ser usuario ou automatico, não {closer}.",
-    "flowNodeOutsideTeam": "O agente {agent} não está posicionado neste time.",
-    "orchestratorNotPlaceable": "O orquestrador geral não pode ser posicionado em time ou camada.",
-    "orchestratorNotLeader": "O orquestrador geral não pode conduzir um time.",
+    "flowNodeOutsideTeam": "O agente {agent} não está posicionado neste flow.",
+    "orchestratorNotPlaceable": "O orquestrador geral não pode ser posicionado em flow ou camada.",
+    "orchestratorNotLeader": "O orquestrador geral não pode conduzir um flow.",
     "runNotInterrupted": "O pedido {id} não está mais interrompido.",
     "artifactNotFound": "O artefato {id} não existe neste projeto.",
     "artifactGroupNotFound": "O grupo de artefatos {id} não existe neste projeto.",
@@ -2601,7 +2607,7 @@
     "relationFormat": "--relation precisa ser <predicado>=<destino> (ex.: depends_on=memory:mem-1)",
     "artifactOpInvalid": "--op deve ser {ops}, recebeu '{op}'",
     "artifactEditRequired": "informe ao menos um campo: --title, --summary, --body, --tags ou --stdin.",
-    "help": "vokia-cli — cliente local das ferramentas do Vokia (requer {url} e {token})\n\nUso:\n  vokia-cli tools [--json]\n  vokia-cli call <tool_name> [--json <json_obj> | --stdin]\n  vokia-cli commands [--domain <dom>] [--json]\n  vokia-cli cmd <command_name> [--json <json_obj> | --stdin | --<flag> <valor>...]\n  vokia-cli list-backlog [--column <col>]\n  vokia-cli read-card --id <id>\n  vokia-cli create-card --title <t> [--description <d>] [--team <team>]\n  vokia-cli move-card --id <id> --column <col>\n  vokia-cli update-card --id <id> [--title <t>] [--description <d>]\n  vokia-cli add-label --item-id <id> --label <l>\n  vokia-cli remove-label --item-id <id> --label <l>\n  vokia-cli set-responsible --item-id <id> --agent <a>\n  vokia-cli archive-card --item-id <id>\n  vokia-cli restore-card --item-id <id>\n  vokia-cli delete-card --item-id <id>\n  vokia-cli request-decision --kind <k> --title <t> [--detail <d>] [--option <o>]... [--questions <json>]\n  vokia-cli propose-request --title <t> [--detail <d>]\n  vokia-cli delegate --agent <a> --task <t> --what <o quê> --why <por quê> --done <pronto quando> --returns <retorno> [--where <onde>] [--when <quando>] [--limits <limites>] [--kind <k>] [--event <e>] [--item-id <id>] [--ping-seconds <s>] [--notify true]\n  vokia-cli get-variables\n  vokia-cli set-variable --name <n> --op <set|append> --value <v> [--int] [--share]\n  vokia-cli get-orchestration\n  vokia-cli list-agents\n  vokia-cli save-item-plan --item-id <id> (--json <json> | --stdin)\n  vokia-cli set-criterion --artifact-id <a> --criterion-id <c> --done <true|false>\n  vokia-cli submit-for-review [--item-id <id>] [--note <n>]\n  vokia-cli memory-graph-query --query <q> [--limit <n>] [--intent <general|why|dependencies|change>]\n  vokia-cli memory-graph-save --fact <f> [--category <c>] [--card-id <id>] [--file <p>]... [--keyword <k>]...\n                              [--relation <depends_on|part_of|contradicts|decided_for>=<memory:id|file:p|card:id|keyword:k>]...\n  vokia-cli list-movements\n  vokia-cli post-channel-message --channel <c> --text <t>\n  vokia-cli report-problem --problem <p> [--item-id <id>]\n  vokia-cli artifact --op <list|read|create|update|check> [--id <id>] [--kind <k>] [--title <t>]\n                     [--summary <s>] [--tags <a,b>] [--index <n>] [--done <true|false>]\n                     [--expected-updated-at <ms>] [--body <md> | --stdin | --json <json_obj>]\n\nExemplos de artefato:\n  echo \"# Corpo\" | vokia-cli artifact --op update --id especificacao-1 --stdin\n  vokia-cli cmd create_artifact --json '{\"projectId\":1,\"kind\":\"especificacao\",\"title\":\"Login\"}'"
+    "help": "vokia-cli — cliente local das ferramentas do Vokia (requer {url} e {token})\n\nUso:\n  vokia-cli tools [--json]\n  vokia-cli call <tool_name> [--json <json_obj> | --stdin]\n  vokia-cli commands [--domain <dom>] [--json]\n  vokia-cli cmd <command_name> [--json <json_obj> | --stdin | --<flag> <valor>...]\n  vokia-cli list-backlog [--column <col>]\n  vokia-cli read-card --id <id>\n  vokia-cli create-card --title <t> [--description <d>] [--flow <flow>]\n  vokia-cli move-card --id <id> --column <col>\n  vokia-cli update-card --id <id> [--title <t>] [--description <d>]\n  vokia-cli add-label --item-id <id> --label <l>\n  vokia-cli remove-label --item-id <id> --label <l>\n  vokia-cli set-responsible --item-id <id> --agent <a>\n  vokia-cli archive-card --item-id <id>\n  vokia-cli restore-card --item-id <id>\n  vokia-cli delete-card --item-id <id>\n  vokia-cli request-decision --kind <k> --title <t> [--detail <d>] [--option <o>]... [--questions <json>]\n  vokia-cli propose-request --title <t> [--detail <d>]\n  vokia-cli delegate --agent <a> --task <t> --what <o quê> --why <por quê> --done <pronto quando> --returns <retorno> [--where <onde>] [--when <quando>] [--limits <limites>] [--kind <k>] [--event <e>] [--item-id <id>] [--ping-seconds <s>] [--notify true]\n  vokia-cli get-variables\n  vokia-cli set-variable --name <n> --op <set|append> --value <v> [--int] [--share]\n  vokia-cli get-orchestration\n  vokia-cli list-agents\n  vokia-cli save-item-plan --item-id <id> (--json <json> | --stdin)\n  vokia-cli set-criterion --artifact-id <a> --criterion-id <c> --done <true|false>\n  vokia-cli submit-for-review [--item-id <id>] [--note <n>]\n  vokia-cli memory-graph-query --query <q> [--limit <n>] [--intent <general|why|dependencies|change>]\n  vokia-cli memory-graph-save --fact <f> [--category <c>] [--card-id <id>] [--file <p>]... [--keyword <k>]...\n                              [--relation <depends_on|part_of|contradicts|decided_for>=<memory:id|file:p|card:id|keyword:k>]...\n  vokia-cli list-movements\n  vokia-cli post-channel-message --channel <c> --text <t>\n  vokia-cli report-problem --problem <p> [--item-id <id>]\n  vokia-cli artifact --op <list|read|create|update|check> [--id <id>] [--kind <k>] [--title <t>]\n                     [--summary <s>] [--tags <a,b>] [--index <n>] [--done <true|false>]\n                     [--expected-updated-at <ms>] [--body <md> | --stdin | --json <json_obj>]\n\nExemplos de artefato:\n  echo \"# Corpo\" | vokia-cli artifact --op update --id especificacao-1 --stdin\n  vokia-cli cmd create_artifact --json '{\"projectId\":1,\"kind\":\"especificacao\",\"title\":\"Login\"}'"
   },
   "usageAnalytics": {
     "costDisclaimer": "Estimativa equivalente à API (não representa cobrança adicional sobre a sua assinatura)."

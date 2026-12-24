@@ -62,9 +62,9 @@ fn slugify_team_channel_name(raw: &str) -> String {
     }
     if slug.chars().count() < 2 || slug == "geral" {
         if slug.is_empty() || slug == "geral" {
-            return "time".to_string();
+            return "flow".to_string();
         }
-        slug.push_str("-time");
+        slug.push_str("-flow");
     }
     if slug.chars().count() > 32 {
         slug = slug.chars().take(32).collect();
@@ -73,7 +73,7 @@ fn slugify_team_channel_name(raw: &str) -> String {
         }
     }
     if slug.chars().count() < 2 {
-        "time".to_string()
+        "flow".to_string()
     } else {
         slug
     }

@@ -21,7 +21,7 @@ export interface BreakdownStep {
   flowState?: TaskStageState
 }
 
-// Camada e nome de cada etapa vêm do fluxo do time; o estado da etapa pesa mais que a coluna do card,
+// Camada e nome de cada etapa vêm do desenho do flow; o estado da etapa pesa mais que a coluna do card,
 // exceto quando a coluna já diz que a etapa terminou (In review ou Done), como no artefato e no card vivo.
 export interface StageFlow {
   stages: readonly OrchTaskStage[]

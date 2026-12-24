@@ -38,8 +38,12 @@ import { GENERAL_CHANNEL_ID } from '../../channels/channelRouting'
 import { prototypeBarRoute } from '../../prototype/prototypeAgentRequest'
 import { ensurePrototypeThread } from '../../prototype/prototypeThread'
 import { usePrototypeEditor } from '../../prototype/usePrototypeEditor'
+import { quoteBlock } from '../quote'
+
+const QUOTE_MAX_LINES = 12
 
 // Rascunho é persistido automaticamente por contexto (conversa/barra), sobrevivendo à troca de página sem modal.
+
 export function useComposerSubmit(scope: ComposerScope = 'bar') {
   const connection = useConnection()
   const requests = useRequests()
@@ -275,17 +279,7 @@ export function useComposerSubmit(scope: ComposerScope = 'bar') {
     const pendingConfirmed = confirmed.value
     const batch = composerAttachments.take()
     const rawBody = prototypeRoute?.body ?? expandedCommand?.text ?? text
-    const quotedLines = pendingQuote
-      ? pendingQuote.text
-          .trim()
-          .split('\n')
-          .slice(0, 12)
-          .map((line) => `> ${line}`)
-          .join('\n')
-      : ''
-    const finalBody = pendingQuote
-      ? `> **${pendingQuote.author}**${pendingQuote.itemId ? ` (\`${pendingQuote.itemId}\`)` : ''}:\n${quotedLines}\n\n${rawBody}`
-      : rawBody
+    const finalBody = pendingQuote ? `${quoteBlock(pendingQuote, QUOTE_MAX_LINES)}\n\n${rawBody}` : rawBody
     draft.value = ''
     requests.clearPendingQuote()
     // A rejeição do comando chega depois do envio: o usuário pode já ter digitado de novo, e isso não se sobrescreve.

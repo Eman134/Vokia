@@ -56,6 +56,7 @@ fn open(
             options,
             questions,
             channel_id: None,
+            room_id: None,
         },
     );
 }

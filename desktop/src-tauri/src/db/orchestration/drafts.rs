@@ -120,7 +120,12 @@ pub struct OrchestrationSeed {
     pub settings: OrchestrationSettings,
     pub layers: Vec<LayerDraft>,
     pub team: TeamDraft,
+    pub leader_agent: Option<String>,
+    pub start: Option<FlowPoint>,
+    pub end: Option<FlowPoint>,
     pub placements: Vec<PlacementDraft>,
+    pub gateways: Vec<FlowGatewayDraft>,
+    pub edges: Vec<FlowEdgeDraft>,
 }
 
 impl PlacementDraft {

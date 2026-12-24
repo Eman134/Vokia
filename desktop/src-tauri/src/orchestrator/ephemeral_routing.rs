@@ -1,6 +1,8 @@
 use crate::agents::{Agent, Team};
 use crate::db::{Db, EphemeralRoom};
 
+use super::markers::{find_delegation, without_delegation_lines};
+
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub(crate) struct ResolvedMember {
     pub agent_id: String,
@@ -64,58 +66,37 @@ pub(crate) fn resolve_member(
         .iter()
         .find(|m| m.agent_id.eq_ignore_ascii_case(&canonical_id));
 
-    let mut provider_id = room
-        .provider_id
-        .clone()
-        .filter(|s| !s.trim().is_empty());
-    let mut model = room.model.clone().filter(|s| !s.trim().is_empty());
-    let mut instructions = team_profile
-        .map(|p| p.extra_instructions.clone())
-        .unwrap_or_default();
-
-    // Para agentes delegados (ou quando a sala não fixou modelo), respeita o perfil do agente.
     let is_room_primary = room
         .members
         .first()
         .is_some_and(|m| m.agent_id.eq_ignore_ascii_case(&canonical_id));
-    if !is_room_primary {
-        if let Some(p) = team_profile {
-            if !p.cli.trim().is_empty() {
-                provider_id = Some(p.cli.clone());
-            }
-            if !p.model.trim().is_empty() {
-                model = Some(p.model.clone());
-            }
-        }
-    }
+    let project_profile = db.and_then(|db| {
+        let pid = room_member.and_then(|m| m.project_id).or(room.project_id)?;
+        db.read_project_agent(pid, &canonical_id).ok().flatten()
+    });
+    let instructions = project_profile
+        .as_ref()
+        .map(|p| p.extra_instructions.clone())
+        .filter(|s| !s.trim().is_empty())
+        .or_else(|| team_profile.map(|p| p.extra_instructions.clone()))
+        .unwrap_or_default();
 
-    if let Some(db) = db {
-        let pid = room_member.and_then(|m| m.project_id).or(room.project_id);
-        if let Some(pid) = pid {
-            if let Ok(Some(profile)) = db.read_project_agent(pid, &canonical_id) {
-                if (provider_id.is_none() || !is_room_primary) && !profile.cli.trim().is_empty() {
-                    provider_id = Some(profile.cli);
-                }
-                if (model.is_none() || !is_room_primary) && !profile.model.trim().is_empty() {
-                    model = Some(profile.model);
-                }
-                if !profile.extra_instructions.trim().is_empty() {
-                    instructions = profile.extra_instructions;
-                }
-            }
-        }
-    }
-
-    if provider_id.is_none() {
-        provider_id = team_profile
-            .map(|p| p.cli.clone())
-            .filter(|s| !s.trim().is_empty());
-    }
-    if model.is_none() {
-        model = team_profile
-            .map(|p| p.model.clone())
-            .filter(|s| !s.trim().is_empty());
-    }
+    // Provedor e modelo saem da mesma fonte: o modelo de um perfil não existe na CLI de outro.
+    // A sala só se impõe ao perfil quando fixou um modelo; o provedor sozinho é apenas o padrão dela.
+    let room_fixed_model = is_room_primary && non_blank(room.model.as_deref()).is_some();
+    let configured = project_profile
+        .as_ref()
+        .into_iter()
+        .chain(team_profile)
+        .find(|p| !p.cli.trim().is_empty())
+        .filter(|_| !room_fixed_model);
+    let (provider_id, model) = match configured {
+        Some(profile) => (Some(profile.cli.clone()), non_blank(Some(&profile.model))),
+        None => (
+            non_blank(room.provider_id.as_deref()),
+            non_blank(room.model.as_deref()),
+        ),
+    };
 
     let agent_name = room_member
         .and_then(|m| m.agent_name.clone())
@@ -134,7 +115,7 @@ pub(crate) fn resolve_member(
     }
 }
 
-/// Lista os colegas disponíveis para delegação contextual (outros membros da sala ou time completo se coordenador).
+/// Lista os colegas disponíveis para delegação contextual (outros membros da sala ou todos os agentes se coordenador).
 pub(crate) fn build_roster_summary(
     room: &EphemeralRoom,
     team: Option<&Team>,
@@ -187,6 +168,25 @@ pub(crate) fn build_roster_summary(
     Some(lines.join("\n"))
 }
 
+/// Extrai delegação em texto (`@Nome: pedido`) quando o provedor não chamou a tool MCP `delegate`,
+/// devolvendo o texto visível limpo e o alvo + pedido da delegação.
+pub(crate) fn extract_text_delegation(
+    reply: &str,
+    speaker_id: &str,
+    team: Option<&Team>,
+) -> (String, Option<(Agent, String)>) {
+    let Some(team) = team else {
+        return (reply.to_string(), None);
+    };
+    let speaker = Agent::from_stored(speaker_id).unwrap_or_else(Agent::ember);
+    let delegation = find_delegation(reply, &speaker, team);
+    if delegation.is_none() {
+        return (reply.to_string(), None);
+    }
+    let visible = without_delegation_lines(reply, &speaker, team);
+    (visible, delegation)
+}
+
 fn find_explicit_mention(
     text: &str,
     room: &EphemeralRoom,
@@ -215,11 +215,15 @@ fn find_explicit_mention(
     None
 }
 
+fn non_blank(value: Option<&str>) -> Option<String> {
+    value.filter(|s| !s.trim().is_empty()).map(str::to_string)
+}
+
 #[cfg(test)]
 mod tests {
     use super::{build_roster_summary, pick_initial_member};
     use crate::agents::{AgentRegistry, Team};
-    use crate::db::{EphemeralMember, EphemeralRoom};
+    use crate::db::{Db, EphemeralMember, EphemeralRoom, NewProject};
 
     fn sample_room(members: Vec<EphemeralMember>) -> EphemeralRoom {
         EphemeralRoom {
@@ -287,5 +291,71 @@ mod tests {
         let roster = build_roster_summary(&room, Some(&team), "ember").expect("roster");
         assert!(roster.contains("Argo"));
         assert!(!roster.contains("id: ember"));
+    }
+
+    #[test]
+    fn extracts_text_delegation_and_strips_line() {
+        let team = default_team();
+        let reply = "Vou pedir ao @Scout para levantar tudo.\n\n@Scout: Liste todos os comandos da CLI do Vokia.";
+        let (visible, delegation) = super::extract_text_delegation(reply, "ember", Some(&team));
+        let (target, req) = delegation.expect("should detect @Scout delegation");
+        assert_eq!(target.as_str(), "scout");
+        assert_eq!(req, "Liste todos os comandos da CLI do Vokia.");
+        assert_eq!(visible.trim(), "Vou pedir ao @Scout para levantar tudo.");
+    }
+
+    #[test]
+    fn never_pairs_the_room_default_provider_with_the_agent_model() {
+        let team = default_team();
+        let mut ember = team.named("ember").and_then(|a| team.profile(&a)).expect("ember").clone();
+        ember.cli = "antigravity".into();
+        ember.model = "gemini-project".into();
+        let dir = std::env::temp_dir().join(format!("vokia-ephemeral-routing-db-{}", std::process::id()));
+        let _ = std::fs::remove_dir_all(&dir);
+        std::fs::create_dir_all(&dir).expect("dir");
+        let db = Db::open(&dir).expect("db");
+        let project = db
+            .insert_project(&NewProject {
+                name: "Vokia",
+                symbol: "V",
+                description: "",
+                path: dir.to_str().expect("utf-8"),
+                origin_kind: "local",
+                origin_repo: None,
+            })
+            .expect("project");
+        db.seed_project_agents_if_empty(project.id, &[ember]).expect("agent");
+        let mut room = sample_room(vec![EphemeralMember {
+            project_id: None,
+            agent_id: "ember".into(),
+            agent_name: None,
+            avatar: None,
+        }]);
+        room.project_id = Some(project.id);
+
+        let resolved = pick_initial_member(&room, "oi", Some(&team), Some(&db));
+
+        assert_eq!(resolved.provider_id.as_deref(), Some("antigravity"));
+        assert_eq!(resolved.model.as_deref(), Some("gemini-project"));
+        drop(db);
+        let _ = std::fs::remove_dir_all(&dir);
+    }
+
+    #[test]
+    fn keeps_the_model_pinned_in_the_room() {
+        let team = default_team();
+        let mut room = sample_room(vec![EphemeralMember {
+            project_id: None,
+            agent_id: "ember".into(),
+            agent_name: None,
+            avatar: None,
+        }]);
+        room.provider_id = Some("antigravity".into());
+        room.model = Some("gemini-pinned".into());
+
+        let resolved = pick_initial_member(&room, "oi", Some(&team), None);
+
+        assert_eq!(resolved.provider_id.as_deref(), Some("antigravity"));
+        assert_eq!(resolved.model.as_deref(), Some("gemini-pinned"));
     }
 }

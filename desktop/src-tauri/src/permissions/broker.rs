@@ -450,6 +450,10 @@ fn store_answer(
     time: u64,
     answer: Option<&Answer>,
 ) -> Result<(), DbError> {
+    // Threads sem projeto usam project_id = 0 e não possuem linha em `projects` (evita FOREIGN KEY constraint failed).
+    if project_id <= 0 {
+        return Ok(());
+    }
     match answer {
         Some(Answer::Allow { always, root: by_root }) => {
             db.record_approval(project_id, tool, target, root, time)?;
@@ -470,6 +474,9 @@ fn store_answer(
 
 // Regra do projeto vale só para o projeto em que foi criada: o filtro é por project_id.
 fn rule_allows(app: &AppHandle, project_id: i64, tool: &str, target: &str) -> bool {
+    if project_id <= 0 {
+        return false;
+    }
     let db_state = app.state::<DbState>();
     // Falha ao ler a regra não aprova: o pedido segue para o usuário.
     db_state

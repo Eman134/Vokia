@@ -136,7 +136,7 @@ fn semente_do_elenco_padrao_cria_tres_camadas_um_time_e_uma_posicao_por_agente()
             ("Revisão", "testa e aprova", "revisar", ""),
         ]
     );
-    assert_eq!((seed.team.id, seed.team.name.as_str()), (None, "Time"));
+    assert_eq!((seed.team.id, seed.team.name.as_str()), (None, "Flow"));
     assert_eq!(seed.settings, OrchestrationSettings::default());
     let placed: Vec<(&str, &str, &str, i64)> = seed
         .placements
@@ -153,11 +153,11 @@ fn semente_do_elenco_padrao_cria_tres_camadas_um_time_e_uma_posicao_por_agente()
     assert_eq!(
         placed,
         vec![
-            (leader.as_str(), "time", "lideranca", 2),
-            ("lumen", "time", "implementacao", 3),
-            ("flint", "time", "implementacao", 3),
-            ("vigil", "time", "revisao", 2),
-            ("scout", "time", "implementacao", 3),
+            (leader.as_str(), "flow", "lideranca", 2),
+            ("lumen", "flow", "implementacao", 3),
+            ("flint", "flow", "implementacao", 3),
+            ("vigil", "flow", "revisao", 2),
+            ("scout", "flow", "implementacao", 3),
         ]
     );
 }
@@ -199,10 +199,77 @@ fn semente_gravada_duas_vezes_no_mesmo_projeto_nao_duplica_nada() {
             snapshot.layers.len(),
             snapshot.teams.len(),
             snapshot.placements.len(),
+            snapshot.gateways.len(),
             snapshot.edges.len()
         ),
-        (3, 1, 5, 0)
+        (3, 1, 5, 2, 10)
     );
+}
+
+#[test]
+fn semente_padrao_passa_em_todas_as_regras_de_validacao_v1_a_v7() {
+    use crate::db::{FlowEdgeDraft, FlowGatewayDraft, FlowNodeDraft, FlowPoint, TeamFlowDraft};
+    use crate::orchestration::flow_validation::validate_flow;
+
+    let check = |team: &Team| {
+        let dir = TempDir::new();
+        let db = open_db(&dir);
+        db.seed_orchestration(&build(team)).unwrap();
+        let snap = db.orchestration().unwrap();
+        let flow = snap.teams.first().expect("flow padrão deve existir");
+        assert!(flow.leader_agent.is_some(), "flow padrão deve ter líder");
+
+        let draft = TeamFlowDraft {
+            nodes: snap
+                .placements
+                .iter()
+                .map(|p| FlowNodeDraft {
+                    agent_id: p.agent_id.clone(),
+                    layer_id: p.layer_id.clone(),
+                    pos_x: p.pos_x,
+                    pos_y: p.pos_y,
+                })
+                .collect(),
+            gateways: snap
+                .gateways
+                .iter()
+                .map(|g| FlowGatewayDraft {
+                    id: g.id.clone(),
+                    kind: g.kind.clone(),
+                    pos_x: g.pos_x,
+                    pos_y: g.pos_y,
+                })
+                .collect(),
+            edges: snap
+                .edges
+                .iter()
+                .map(|e| FlowEdgeDraft {
+                    from_node: e.from_node.clone(),
+                    to_node: e.to_node.clone(),
+                    link: e.link.clone(),
+                    sync_mode: e.sync_mode.clone(),
+                    when_event: e.when_event.clone(),
+                    is_default: e.is_default,
+                    action: e.action.clone(),
+                    kind: e.kind.clone(),
+                    turn_limit: e.turn_limit,
+                    curve: e.curve,
+                    instructions: e.instructions.clone(),
+                })
+                .collect(),
+            start: flow.start_x.zip(flow.start_y).map(|(x, y)| FlowPoint { x, y }),
+            end: flow.end_x.zip(flow.end_y).map(|(x, y)| FlowPoint { x, y }),
+        };
+        let problems = validate_flow(&draft, &|id| id.to_string());
+        assert!(
+            problems.is_empty(),
+            "flow padrão não deveria ter problemas de validação: {problems:?}"
+        );
+    };
+
+    let dir = TempDir::new();
+    check(&full_team(&dir));
+    check(&team_without(&dir, "vigil"));
 }
 
 #[test]

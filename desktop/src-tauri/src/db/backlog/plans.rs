@@ -168,7 +168,7 @@ pub(super) fn validate_plan(plan: &ItemPlanInput) -> Result<(), DbError> {
 }
 
 // Ids derivados do plano tornam a criação idempotente: aceitar de novo não duplica nem altera etapas.
-// Plano de card com time: quem de cada etapa precisa ser do time e a ordem não pode pular camada obrigatória.
+// Plano de card com flow: quem de cada etapa precisa ser do flow e a ordem não pode pular camada obrigatória.
 // O roteiro fora da ordem do fluxo não impede de vincular: o plano fica gravado, só as etapas não são criadas.
 pub(super) fn roteiro_refusal(conn: &Connection, item: &BacklogItem, draft: &PlanDraft) -> Result<Option<String>, DbError> {
     if let Some(motive) = draft.dependency_refusal() {

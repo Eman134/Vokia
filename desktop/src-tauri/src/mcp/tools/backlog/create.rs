@@ -41,7 +41,7 @@ pub(in crate::mcp::tools) fn create_card(
     let locale = crate::i18n::locale_from_app(app);
     ensure_title_length(locale, &args.title)?;
     let responsible = if binding.agent == Agent::ember() {
-        ember_card_responsible(app, binding.project_id, args.team.as_deref())?
+        ember_card_responsible(app, binding.project_id, args.flow.as_deref())?
     } else {
         None
     };
@@ -82,7 +82,7 @@ pub(super) fn leaders_or_none(locale: Locale, context: &LeaderContext) -> String
     }
 }
 
-// Sem nenhum time com líder disponível o Ember cria o card para si, como antes dos times.
+// Sem nenhum flow com líder disponível o Ember cria o card para si, como antes dos flows.
 pub(super) fn ember_card_responsible(
     app: &AppHandle,
     project_id: i64,
@@ -97,7 +97,7 @@ pub(super) fn ember_card_responsible(
         let leaders = context.leaders();
         return match leaders.len() {
             0 => Ok(None),
-            // Quando só há um time com líder disponível, usa ele automaticamente em vez de falhar em lote.
+            // Quando só há um flow com líder disponível, usa ele automaticamente em vez de falhar em lote.
             1 => {
                 let entry = leaders.into_iter().next().unwrap();
                 Ok(Some(CardResponsible {
@@ -152,7 +152,7 @@ pub(super) struct LeaderContext {
 }
 
 impl LeaderContext {
-    // Sem banco ou sem times cadastrados não há líder a exigir.
+    // Sem banco ou sem flows cadastrados não há líder a exigir.
     fn load(app: &AppHandle, project_id: i64) -> Result<Option<Self>, String> {
         let locale = crate::i18n::locale_from_app(app);
         let Some(snapshot) = orchestration_snapshot(app)? else {

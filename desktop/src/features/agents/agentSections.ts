@@ -20,31 +20,31 @@ export interface GroupedAgentSection<T> {
 
 export const AGENT_SECTIONS_STORAGE_KEY = 'vokia.agents.sections.v1'
 export const SECTION_NAME_MAX_CHARS = 40
-export const VOKIA_TEAM_ID = 'time-padrao'
-export const VOKIA_TEAM_NAME = 'Vokia Team'
+export const VOKIA_SECTION_ID = 'time-padrao'
+export const VOKIA_SECTION_NAME = 'Vokia'
 const PINNED_AGENT_IDS: readonly string[] = ['ember', 'advisor']
 
 export function isPinnedAgent(agentId: string): boolean {
   return PINNED_AGENT_IDS.includes(agentId)
 }
 
-// Espelha o backend: o Vokia Team sempre existe e Ember e Advisor nunca saem dele.
-function pinVokiaTeam(state: AgentSectionsState): AgentSectionsState {
-  const team = state.sections.find((section) => section.id === VOKIA_TEAM_ID)
-  const pinned: AgentSection = { id: VOKIA_TEAM_ID, name: VOKIA_TEAM_NAME, collapsed: Boolean(team?.collapsed) }
+// Espelha o backend: a seção Vokia sempre existe e Ember e Advisor nunca saem dela.
+function pinVokiaSection(state: AgentSectionsState): AgentSectionsState {
+  const team = state.sections.find((section) => section.id === VOKIA_SECTION_ID)
+  const pinned: AgentSection = { id: VOKIA_SECTION_ID, name: VOKIA_SECTION_NAME, collapsed: Boolean(team?.collapsed) }
   return {
     ...state,
     sections: team ? state.sections.map((section) => (section === team ? pinned : section)) : [pinned, ...state.sections],
-    assignments: { ...state.assignments, ...Object.fromEntries(PINNED_AGENT_IDS.map((id) => [id, VOKIA_TEAM_ID])) },
+    assignments: { ...state.assignments, ...Object.fromEntries(PINNED_AGENT_IDS.map((id) => [id, VOKIA_SECTION_ID])) },
   }
 }
 
 export function hasUserSections(state: AgentSectionsState): boolean {
-  return state.sections.some((section) => section.id !== VOKIA_TEAM_ID) || Object.keys(state.assignments).some((id) => !isPinnedAgent(id))
+  return state.sections.some((section) => section.id !== VOKIA_SECTION_ID) || Object.keys(state.assignments).some((id) => !isPinnedAgent(id))
 }
 
 export function emptySectionsState(): AgentSectionsState {
-  return pinVokiaTeam({
+  return pinVokiaSection({
     sections: [],
     assignments: {},
     uncategorizedCollapsed: false,
@@ -100,7 +100,7 @@ export function sanitizeSectionsState(raw: unknown): AgentSectionsState {
       }
     }
   }
-  return pinVokiaTeam({
+  return pinVokiaSection({
     sections,
     assignments,
     uncategorizedCollapsed: Boolean(record.uncategorizedCollapsed),

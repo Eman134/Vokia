@@ -202,7 +202,7 @@ fn nomes_que_dao_o_mesmo_slug_nao_criam_dois_times() {
 
     assert_eq!(
         error,
-        "Já existe um time com o identificador qualidade-tecnica neste projeto."
+        "Já existe um flow com o identificador qualidade-tecnica neste projeto."
     );
 }
 
@@ -349,7 +349,7 @@ fn agente_so_e_posicionado_em_time_e_camada_que_existem() {
 
     assert_eq!(
         message_of(t.db.place_agent(&placement_draft("lumen", "fantasma", &layer.id))),
-        "O time fantasma não existe neste projeto."
+        "O flow fantasma não existe neste projeto."
     );
     assert_eq!(
         message_of(t.db.place_agent(&placement_draft("lumen", &team.id, "fantasma"))),
@@ -441,7 +441,7 @@ fn apagar_time_inexistente_e_recusado() {
 
     assert_eq!(
         message_of(t.db.delete_team("fantasma", &Agent::ember(), "Ember", |_| String::new(), 1)),
-        "O time fantasma não existe neste projeto."
+        "O flow fantasma não existe neste projeto."
     );
 }
 

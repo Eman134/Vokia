@@ -54,4 +54,4 @@ pub(super) const USER_REQUEST_EDIT_LABEL: &str = "o pedido do usuário";
 // Só pontuação de frase: `+` e `#` no fim mudam o sentido (C, C++, C#).
 pub(super) const SENTENCE_PUNCTUATION: &[char] = &['.', '!', '?', ':', ';', ',', '…'];
 
-pub(super) const TEAM_WORD: &str = "time";
+pub(super) const FLOW_WORD: &str = "flow";

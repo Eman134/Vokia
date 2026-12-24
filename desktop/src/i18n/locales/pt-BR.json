@@ -701,9 +701,9 @@
         "densityComfortable": "Confortável",
         "densityCompact": "Compacta",
         "autostart": "Abrir a Vokia ao iniciar o computador",
-        "autostartHint": "o time retoma de onde parou",
+        "autostartHint": "os agentes retomam de onde pararam",
         "shortcuts": "Atalhos",
-        "shortcutsHint": "procurar, mencionar um agente, pausar o time",
+        "shortcutsHint": "procurar, mencionar um agente, pausar os agentes",
         "spaceKey": "Espaço",
         "tour": "Tour e configuração inicial",
         "tourHint": "refaz as boas-vindas, o perfil e os provedores, e reinicia o tour pelas telas",
@@ -714,7 +714,7 @@
         "test": "Testar"
       },
       "execution": {
-        "description": "quanto o time roda ao mesmo tempo e quando para",
+        "description": "quantos agentes rodam ao mesmo tempo e quando param",
         "concurrentAgents": "Agentes ao mesmo tempo",
         "concurrentAgentsHint": "somando todos os projetos",
         "returnsBeforeAsking": "Devoluções antes de chamar você",
@@ -723,7 +723,7 @@
         "maxTaskTime": "Tempo máximo por tarefa",
         "maxTaskTimeHint": "o agente pausa e explica onde parou",
         "autoPauseOnLimit": "Pausar automaticamente ao atingir limite",
-        "autoPauseOnLimitHint": "pausa o time e agenda retomada automática; desligado, avisa na conversa",
+        "autoPauseOnLimitHint": "pausa os agentes e agenda retomada automática; desligado, avisa na conversa",
         "continuation": "Continuação automática de turnos",
         "continuationHint": "retoma turnos encerrados com etapas pendentes no plano, anúncio sem execução ou queda da CLI",
         "continuationMax": "Limite de continuações por pedido",
@@ -828,8 +828,8 @@
         "reindexSampleHint": "loja-online · 1.284 arquivos · há 3 min"
       },
       "usageLimits": {
-        "description": "o custo é dos seus planos; a Vokia mede e segura o time antes do limite",
-        "pauseAtQuota": "Pausar o time quando a cota passar de",
+        "description": "o custo é dos seus planos; a Vokia mede e segura os agentes antes do limite",
+        "pauseAtQuota": "Pausar os agentes quando a cota passar de",
         "pauseAtQuotaHint": "retoma sozinho quando a janela renova",
         "fullReport": "Relatório completo",
         "fullReportHint": "gasto por agente, projeto e camada",
@@ -843,7 +843,7 @@
         "autoCompact": "Compactar contexto automaticamente",
         "autoCompactHint": "ao passar dessa parte da janela de contexto, a sessão do agente recomeça com um pacote de passagem (plano, etapa atual, decisões, arquivos e mensagens recentes); ela também recomeça, independentemente do percentual, ao chegar a 150 mil tokens de contexto",
         "economyConfig": "Personalizar o modo econômico",
-        "economyConfigHint": "o que o modo Econômico limita, sobre o time e o mapa que você montou; só vale enquanto ele estiver ligado",
+        "economyConfigHint": "o que o modo Econômico limita, sobre os flows que você montou; só vale enquanto ele estiver ligado",
         "groupLimits": "Limites e economia",
         "groupModels": "Modelos e contexto"
       },
@@ -867,9 +867,9 @@
         "errorReports": "Relatórios de erro",
         "errorReportsHint": "só a pilha do erro e a versão",
         "appData": "Dados do app",
-        "appDataHint": "configurações, times e histórico das conversas",
+        "appDataHint": "configurações, flows e histórico das conversas",
         "configBackup": "Configurações",
-        "configBackupHint": "leve times, permissões e preferências para outro computador",
+        "configBackupHint": "leve flows, permissões e preferências para outro computador",
         "export": "Exportar",
         "import": "Importar",
         "eraseData": "Apagar dados do app",
@@ -958,7 +958,7 @@
       "newRequest": "Novo pedido"
     },
     "emptyFeedTitle": "Nenhuma mensagem ainda.",
-    "emptyFeedHint": "Comece com uma sugestão abaixo ou peça algo para o time:",
+    "emptyFeedHint": "Comece com uma sugestão abaixo ou peça algo aos agentes:",
     "flowGuide": {
       "cardStep": "1. Card",
       "cardDesc": "Pedido em Tasks",
@@ -972,8 +972,8 @@
       "createCardPrompt": "Crie um card para implementar ",
       "createAgentTitle": "Criar novo agente",
       "createAgentPrompt": "Quero criar um agente especialista em ",
-      "createTeamTitle": "Montar um time",
-      "createTeamPrompt": "Monte um time de agentes para ",
+      "createTeamTitle": "Montar um flow",
+      "createTeamPrompt": "Monte um flow de agentes para ",
       "analyzeProjectTitle": "Analisar o projeto",
       "analyzeProjectPrompt": "Analise a estrutura atual deste projeto e sugira próximos passos."
     },
@@ -992,7 +992,7 @@
     "loadingOlderMessages": "Carregando anteriores...",
     "emptyScreenTitle": "Nenhuma mensagem com {label} ainda.",
     "noProjectTitle": "Nenhum projeto ainda.",
-    "noProjectText": "Crie um projeto para começar a conversar com o time.",
+    "noProjectText": "Crie um projeto para começar a conversar com os agentes.",
     "triageNone": "Nenhum card em triagem",
     "triageCount": "{count} card em triagem | {count} cards em triagem",
     "clearConversation": "Limpar conversa",
@@ -1019,7 +1019,7 @@
     },
     "composer": {
       "artifactToken": "Artefato",
-      "fallbackPlaceholder": "Mensagem para o time",
+      "fallbackPlaceholder": "Mensagem para os agentes",
       "threadCompletedPlaceholder": "Thread concluída. Reabra o card para enviar novas mensagens.",
       "fieldLabel": "Mensagem rápida",
       "sendLabel": "Enviar",
@@ -1034,8 +1034,7 @@
       "inQueue": "{count} na fila",
       "triageStarted": "Triagem iniciada para {id} ({title}).",
       "runStarted": "Execução iniciada para {id} ({title}).",
-      "quoting": "Citando {author}:",
-      "quotingShort": "Citando {author}",
+      "replyingTo": "respondendo {author}",
       "removeQuote": "Remover citação",
       "triageLabel": "Triagem:",
       "selectTriage": "Selecionar triagem",
@@ -1236,8 +1235,8 @@
       "agentNotFound": "Agente \"{name}\" não encontrado.",
       "agentPaused": "{name} pausado.",
       "agentResumed": "{name} retomado.",
-      "teamPaused": "Time pausado neste projeto.",
-      "teamResumed": "Time retomado neste projeto.",
+      "teamPaused": "Agentes pausados neste projeto.",
+      "teamResumed": "Agentes retomados neste projeto.",
       "selectProjectMemory": "Selecione um projeto para salvar uma memória.",
       "rememberMissingArg": "Escreva o fato a guardar após /lembrar.",
       "memorySaved": "Memória salva: \"{fact}\""
@@ -1277,7 +1276,7 @@
         ],
         "novo-projeto": [
           "Origem",
-          "Time",
+          "Flow",
           "Primeiros passos"
         ]
       },
@@ -1400,7 +1399,7 @@
     },
     "pageActions": {
       "novo-projeto": "Novo projeto",
-      "pausar-time": "Pausar time",
+      "pausar-time": "Pausar agentes",
       "nova-feature": "Nova feature",
       "novo-pedido": "Novo pedido",
       "triar-pendentes": "Triar pendentes",
@@ -1422,8 +1421,8 @@
       "noProject": "Nenhum projeto ainda. Crie um projeto para enviar pedidos."
     },
     "screen": {
-      "generalPlaceholder": "Mensagem para o time · #geral",
-      "triagePlaceholder": "Mensagem para o time · #{triage} responde em #{general}",
+      "generalPlaceholder": "Mensagem para os agentes · #geral",
+      "triagePlaceholder": "Mensagem para os agentes · #{triage} responde em #{general}",
       "threadAgentTitle": "Mensagem para {agent} em {title}",
       "threadAgent": "Mensagem para {agent} na thread",
       "threadTitle": "Mensagem na thread de {title}",
@@ -1447,7 +1446,7 @@
         "prompt": "Faça agora a revisão do que foi feito até aqui. "
       },
       "pausar": {
-        "description": "pausar ou retomar um agente ou o time"
+        "description": "pausar ou retomar um ou todos os agentes"
       },
       "lembrar": {
         "description": "salvar um fato na memória do projeto"
@@ -1465,7 +1464,7 @@
     "status": {
       "errorPlaceholder": "Explique o que esperava",
       "paused": {
-        "status": "Time pausado",
+        "status": "Agentes pausados",
         "detail": "retome pela barra",
         "placeholder": "Peça algo ao projeto ou mencione {'@'}alguém"
       },
@@ -1636,7 +1635,7 @@
     "openThreadAfterCreate": "Abrir thread deste card após criar",
     "newRequestTitleLabel": "Título",
     "newRequestDescriptionLabel": "Descrição",
-    "newRequestTitlePlaceholder": "O que você quer que o time faça?",
+    "newRequestTitlePlaceholder": "O que você quer que os agentes façam?",
     "newRequestDescriptionPlaceholder": "Contexto, critérios, links (opcional)",
     "createRequest": "Criar pedido",
     "creatingRequest": "Criando…",
@@ -1659,7 +1658,7 @@
       "featureDraftTitle": "Implementar ",
       "featureDraftDesc": "Descreva o comportamento esperado e os arquivos ou módulos envolvidos.",
       "bugTitle": "Corrigir um bug",
-      "bugSummary": "Registre um problema para o time investigar e corrigir.",
+      "bugSummary": "Registre um problema para os agentes investigarem e corrigirem.",
       "bugDraftTitle": "Corrigir ",
       "bugDraftDesc": "Descreva o erro observado, onde acontece e como reproduzir.",
       "refactorTitle": "Melhorar ou refatorar código",
@@ -1751,7 +1750,7 @@
       "vazio": "O plano é opcional: inicie a task direto, mande para a triagem da líder ou vincule um plano que já existe.",
       "gerando": "Atualiza sozinho enquanto o agente escreve.",
       "proposto": "Aprove ou ajuste a proposta; o plano é opcional e você pode iniciar a task sem ele.",
-      "vinculado": "Os cards entram no kanban do time."
+      "vinculado": "Os cards entram no kanban do projeto."
     },
     "filters": {
       "timeAll": "Tempo: todos",
@@ -1843,9 +1842,9 @@
         "detailMedium": "Médio",
         "detailDetailed": "Muito detalhado",
         "basicTitle": "Básico",
-        "basicEffect": "Delega apenas ao agente Líder, sem incluir todo o time.",
+        "basicEffect": "Delega apenas ao agente Líder, sem incluir todo o flow.",
         "fullTitle": "Completo",
-        "fullEffect": "Inclui todo o time e quebra em lotes por etapa."
+        "fullEffect": "Inclui todos os agentes do flow e quebra em lotes por etapa."
       },
       "note": {
         "askAgent": "e diga a {agent}:",
@@ -2012,10 +2011,10 @@
       "shortcutOpen": "Abrir card focado",
       "shortcutQuickRun": "Quick Run / Fast Path",
       "shortcutHelp": "Mostrar ou fechar atalhos",
-      "executionStyleTeam": "Time",
+      "executionStyleTeam": "Flow",
       "executionStyleSolo": "Ponta a ponta",
-      "executionStyleHintAuto": "Se houver dúvida, o líder abre decisão perguntando se segue com o time ou ponta a ponta.",
-      "executionStyleHintTeam": "Líder orquestra e distribui etapas entre os agentes do time.",
+      "executionStyleHintAuto": "Se houver dúvida, o líder abre decisão perguntando se segue com o flow ou ponta a ponta.",
+      "executionStyleHintTeam": "Líder orquestra e distribui etapas entre os agentes do flow.",
       "executionStyleHintSolo": "Agente executa de ponta a ponta; outros participam só como observadores e revisores.",
       "changeOwnerLabel": "Alterar responsável do card",
       "sprintLabel": "Sprint",
@@ -2146,20 +2145,20 @@
     "scanningGraph": "Mapeando...",
     "steps": {
       "newProject": "Novo projeto",
-      "buildTeam": "Montar o time",
+      "buildTeam": "Montar o flow",
       "firstRequest": "Primeiro pedido",
       "gettingStarted": "Primeiros passos"
     },
     "wizard": {
       "previewHeading": "Prévia em Projetos",
-      "teamNextHeading": "Time no próximo passo",
+      "teamNextHeading": "Flow no próximo passo",
       "createsHeading": "O que a Vokia cria",
       "createsVokia": "memória, plano e camadas do projeto",
       "createsWorktrees": "um por feature, fora da sua branch",
       "createsNote": "Nada é enviado ao GitHub sem a sua aprovação.",
       "linkedRepo": "Vinculado ao GitHub",
       "cliNote": "Claude Code e Codex logados",
-      "teamFooterHint": "dá para mudar o time a qualquer momento",
+      "teamFooterHint": "dá para mudar o flow a qualquer momento",
       "continueToRequest": "Continuar para o pedido",
       "continueToGuide": "Continuar",
       "finish": "Finalizar",
@@ -2171,8 +2170,8 @@
       "guideStep2Desc": "Ajuste provedores, modelos por nível e a personalidade de cada agente.",
       "guideStep3Title": "Crie papéis",
       "guideStep3Desc": "Defina instruções e responsabilidades claras para cada função do elenco.",
-      "guideStep4Title": "Crie times para os agentes",
-      "guideStep4Desc": "Organize quem colabora, quem lidera e como o time interage nos canais.",
+      "guideStep4Title": "Crie flows para os agentes",
+      "guideStep4Desc": "Organize quem colabora, quem lidera e como os agentes interagem nos canais.",
       "guideStep5Title": "Crie a primeira task",
       "guideStep5Desc": "Peça diretamente para um agente no chat ou crie o card na página de Tarefas.",
       "guideStep6Title": "Execute e acompanhe",
@@ -2223,7 +2222,7 @@
       "step2AutoScanLabel": "Mapear grafo de memória automaticamente após criar",
       "step2AutoScanHint": "Indexa arquivos, decisões e módulos do repositório em segundo plano.",
       "step3AgentLabel": "Destinatário do primeiro pedido (opcional)",
-      "step3RequestLabel": "Primeiro pedido para o time (opcional)",
+      "step3RequestLabel": "Primeiro pedido para os agentes (opcional)",
       "step3RequestPlaceholder": "Ex.: Mapeie a arquitetura do projeto, identifique pontos de melhoria e crie um plano inicial.",
       "step3QuickPromptsLabel": "Sugestões rápidas",
       "step3Starter1": "Mapear a arquitetura do projeto e principais módulos",
@@ -2408,7 +2407,7 @@
   },
   "agents": {
     "pageTitle": "Agentes",
-    "pageSubtitle": "Quem trabalha no seu time e os papéis que eles assumem.",
+    "pageSubtitle": "Seus agentes e os papéis que eles assumem.",
     "tabFlows": "Flows",
     "tabAgents": "Agentes",
     "tabRoles": "Papéis",
@@ -2558,7 +2557,7 @@
         "shortPaused": "pausado"
       },
       "emptyText": "Nenhum agente disponível.",
-      "showAllMembers": "Exibir todos os membros do time"
+      "showAllMembers": "Exibir todos os agentes"
     },
     "panel": {
       "editAvatar": "Editar avatar",
@@ -2651,7 +2650,7 @@
       "currentRole": "Papel atual:",
       "memoriesSummary": "{memories} memória(s) salva(s) no projeto ativo · {pending} sugestão(ões) pendente(s).",
       "openMemory": "Abrir Memória",
-      "skillsHint": "Gerencie as habilidades (`SKILL.md`) disponíveis para o time e para este agente.",
+      "skillsHint": "Gerencie as habilidades (`SKILL.md`) disponíveis para todos os agentes e para este agente.",
       "openSkills": "Abrir Habilidades",
       "filesHint": "Nenhum arquivo de referência anexado diretamente a este agente. Anexos de conversa ficam na pasta do projeto ativo.",
       "artifactsSummary": "{count} artefato(s) no projeto ativo.",
@@ -2992,7 +2991,7 @@
       "filterAll": "Todas",
       "chipPinned": "fixada",
       "yourPreference": "sua preferência",
-      "teamAuthor": "Time",
+      "teamAuthor": "Agentes",
       "preferenceUsage": "sua preferência · vale para todos os agentes",
       "saving": "Guardando...",
       "filterCategoryAria": "Filtrar memórias por tipo",
@@ -3668,7 +3667,7 @@
       "entities": {
         "role": "o papel",
         "agent": "o agente",
-        "team": "o time",
+        "team": "o flow",
         "layer": "a camada",
         "channel": "o canal",
         "project": "o projeto",
@@ -3919,11 +3918,11 @@
       "warn75Text": "Claude em {percent}% da janela de 5 h. {renews}. Ativar o modo econômico até renovar?",
       "economyMode": "Ativar modo econômico",
       "notNow": "Agora não",
-      "pause90Title": "Time pausado pelo limite",
-      "pause90Text": "O Claude chegou a {percent}% da janela de 5 h. O time volta sozinho quando a janela renovar ({renews}).",
+      "pause90Title": "Agentes pausados pelo limite",
+      "pause90Text": "O Claude chegou a {percent}% da janela de 5 h. Os agentes voltam sozinhos quando a janela renovar ({renews}).",
       "configureFallback": "Configurar fallback",
       "wait": "Esperar",
-      "renewedTitle": "Janela renovada, o time voltou",
+      "renewedTitle": "Janela renovada, os agentes voltaram",
       "renewedText": "Claude em {fiveHour}% de 5 h e {sevenDay}% da semana."
     },
     "limit": {
@@ -4126,7 +4125,7 @@
         "canvas": "Planos, especificações, checklists e decisões",
         "projetos": "Lista e gerenciamento de projetos",
         "agentes": "Elenco de agentes e papéis",
-        "mapa": "Camadas, times e fluxo de orquestração",
+        "mapa": "Camadas e flows de orquestração",
         "estatisticas": "Consumo de tokens, custos e limites",
         "memoria": "Fatos aprendidos e grafo do projeto",
         "config": "Preferências gerais do Vokia"
@@ -4164,8 +4163,8 @@
     },
     "welcome": {
       "title": "Boas-vindas à Vokia",
-      "note": "seu time começa aqui",
-      "text": "Um time de agentes de IA trabalhando no seu código, no seu computador. Antes de começar, são três passos rápidos: seu nome, sua foto e seus provedores de IA."
+      "note": "seus agentes começam aqui",
+      "text": "Agentes de IA trabalhando no seu código, no seu computador. Antes de começar, são três passos rápidos: seu nome, sua foto e seus provedores de IA."
     },
     "ready": {
       "title": "Tudo pronto",
@@ -4177,7 +4176,7 @@
           "text": "Escreva o que precisa e escolha quem responde. Dá para conversar até sem projeto."
         },
         "project": {
-          "title": "O projeto dá contexto ao time",
+          "title": "O projeto dá contexto aos agentes",
           "text": "Conecte uma pasta ou repositório para os agentes lerem e alterarem o código."
         },
         "pages": {
@@ -4194,7 +4193,7 @@
       "checking": "Verificando…",
       "recheck": "Reverificar conexão",
       "addCustom": "+ Adicionar provedor customizado",
-      "teamPreference": "Preferência para o time",
+      "teamPreference": "Preferência para os agentes",
       "preferredProvider": "Provedor preferido",
       "effortLevel": "Nível de Esforço/Inteligência",
       "fallbackProvider": "Provedor Fallback",
@@ -4233,13 +4232,13 @@
         },
         "novo-projeto": {
           "title": "Crie seu primeiro projeto",
-          "description": "Escolha uma pasta do computador ou um repositório do GitHub, defina a permissão e o time inicial.",
+          "description": "Escolha uma pasta do computador ou um repositório do GitHub, defina a permissão e o flow inicial.",
           "firstActionHint": "Conclua a criação para continuar o tour dentro do projeto."
         },
         "pedido": {
           "title": "Faça o primeiro pedido",
-          "description": "Esta é a conversa do projeto. O orquestrador recebe o pedido e delega aos agentes do time; use {'@'} para chamar um agente específico.",
-          "firstActionHint": "Envie um pedido de leitura para ver o time respondendo. Ele usa o seu provedor de IA."
+          "description": "Esta é a conversa do projeto. O orquestrador recebe o pedido e delega aos agentes; use {'@'} para chamar um agente específico.",
+          "firstActionHint": "Envie um pedido de leitura para ver os agentes respondendo. Ele usa o seu provedor de IA."
         },
         "paginas": {
           "title": "As páginas do projeto",
@@ -4248,16 +4247,16 @@
         },
         "agentes": {
           "title": "Flows, agentes e papéis",
-          "description": "Em Flows você desenha como o time trabalha; em Agentes ajusta modelo, instruções e permissões; em Papéis define responsabilidades.",
+          "description": "Em Flows você desenha como os agentes trabalham; em Agentes ajusta modelo, instruções e permissões; em Papéis define responsabilidades.",
           "firstActionHint": "Experimente: abra um flow para ver quem faz cada etapa."
         },
         "backlog": {
           "title": "Acompanhe pelas Tasks",
-          "description": "Cada pedido maior vira um card no quadro, com plano, critérios e thread própria. O card anda pelas colunas enquanto o time trabalha.",
+          "description": "Cada pedido maior vira um card no quadro, com plano, critérios e thread própria. O card anda pelas colunas enquanto os agentes trabalham.",
           "firstActionHint": "Experimente: crie um card com \"Novo pedido\"."
         },
         "canvas": {
-          "title": "Artefatos do time",
+          "title": "Artefatos dos agentes",
           "description": "Planos, documentos e protótipos produzidos nas conversas ficam guardados aqui, com versões.",
           "firstActionHint": "Quando um agente entregar um plano, abra-o por aqui."
         },
@@ -4268,7 +4267,7 @@
         },
         "memoria": {
           "title": "Memória e grafo",
-          "description": "O que o time aprendeu sobre o projeto: decisões, preferências e o mapa do código. Este botão abre e fecha a página.",
+          "description": "O que os agentes aprenderam sobre o projeto: decisões, preferências e o mapa do código. Este botão abre e fecha a página.",
           "firstActionHint": "Revise as sugestões e remova o que não vale mais."
         },
         "painel": {
@@ -4293,7 +4292,7 @@
         },
         "estatisticas": {
           "title": "Estatísticas de uso",
-          "description": "Acompanhe o consumo dos provedores, as janelas de limite e o histórico do time.",
+          "description": "Acompanhe o consumo dos provedores, as janelas de limite e o histórico dos agentes.",
           "firstActionHint": "Primeira ação: confira o ritmo de uso do provedor principal."
         }
       }
@@ -5061,7 +5060,7 @@
     },
     "recursos": {
       "agente": "Agentes",
-      "equipe": "Equipes"
+      "equipe": "Grupos"
     },
     "estilos": {
       "personagem": "Personagem",
@@ -5097,7 +5096,7 @@
       "filterEstilo": "Estilo",
       "filterPaleta": "Paleta",
       "title": "Identidades visuais",
-      "subtitle": "Uma biblioteca de avatares, emblemas e símbolos para agentes, projetos, documentos, equipes, fluxos e recursos. Cada conceito tem uma família, variações e marcas de estado que não dependem só de cor.",
+      "subtitle": "Uma biblioteca de avatares, emblemas e símbolos para agentes, projetos, documentos, grupos, fluxos e recursos. Cada conceito tem uma família, variações e marcas de estado que não dependem só de cor.",
       "all": "Todos",
       "clear": "Limpar",
       "compare": "Comparar",
@@ -5460,6 +5459,9 @@
     "stop": "Encerrar chamada",
     "finishing": "Finalizando…",
     "listening": "Pode falar",
+    "muted": "Microfone mutado",
+    "mute": "Mutar chamada",
+    "unmute": "Ativar microfone",
     "working": "{agent} está trabalhando…",
     "retry": "Não enviado. Fale algo para tentar de novo.",
     "modeLabel": "Modo de intenção: {mode}",
@@ -5495,6 +5497,13 @@
       "captureFailed": "Não foi possível iniciar a captura de áudio.",
       "transcribeFailed": "Falha ao transcrever o áudio."
     },
+    "silence": {
+      "title": "Nenhum som do microfone",
+      "intro": "O Vokia está gravando, mas só recebe silêncio. Para verificar:",
+      "stepMute": "Veja se o microfone está mudo no botão, no cabo ou na haste do headset.",
+      "stepSystem": "Nas configurações de som do sistema, confira se o microfone certo é a entrada padrão e se a barra de volume se mexe quando você fala.",
+      "stepCable": "Se a barra não se mexer, reconecte o microfone ou troque de porta."
+    },
     "panel": {
       "transcribeButton": "Transcrever com Whisper",
       "copy": "Copiar",
@@ -5516,14 +5525,14 @@
     "starting": "Iniciando o Vokia…"
   },
   "teamPresets": {
-    "emptyHint": "Escolha um time pré-configurado com fluxo, agentes e papéis prontos, ou crie um fluxo em branco.",
-    "newFlowHint": "Comece por um time pronto ou em branco. Os fluxos que já existem não mudam: agentes em uso ganham uma cópia.",
+    "emptyHint": "Escolha um flow pré-configurado com agentes e papéis prontos, ou crie um flow em branco.",
+    "newFlowHint": "Comece por um flow pronto ou em branco. Os flows que já existem não mudam: agentes em uso ganham uma cópia.",
     "blank": "Fluxo em branco",
     "applying": "Aplicando...",
     "counts": "{agents} agentes · {roles} papéis",
     "steps": {
       "preset": "Preset",
-      "presetHint": "Escolher tipo de time",
+      "presetHint": "Escolher tipo de flow",
       "adjust": "Ajustar",
       "adjustHint": "Editar papéis e prompts",
       "run": "Executar",
@@ -5552,7 +5561,7 @@
       },
       "general": {
         "label": "Geral",
-        "hint": "Time enxuto com Coordenador, Especialista e Revisor."
+        "hint": "Flow enxuto com Coordenador, Especialista e Revisor."
       }
     }
   }

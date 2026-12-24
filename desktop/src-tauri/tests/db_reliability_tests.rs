@@ -67,7 +67,7 @@ fn versioned_migrations_record_latest_version_and_recover_runs_on_reopen() {
             .unwrap()
             .query_row("SELECT MAX(version) FROM schema_version", [], |r| r.get(0))
             .unwrap();
-        assert_eq!(version, 53);
+        assert_eq!(version, 54);
 
         let project = db
             .insert_project(&NewProject {
@@ -408,4 +408,44 @@ fn migracao_cria_o_registro_de_permissoes_em_banco_que_nasceu_sem_ele() {
     let db = Db::open(&dir).expect("reabrir banco");
 
     assert!(db.permission_results(project_id, 10).expect("ler permissões").is_empty());
+}
+
+#[test]
+fn migracao_solta_a_instrucao_antiga_do_ember_e_preserva_a_editada() {
+    const OLD: &str = "Você é o orquestrador geral. Apenas delegue tarefas entre os outros agentes do time e não execute nada diretamente (não edite arquivos, não rode comandos nem faça implementações por conta própria). Ao delegar para o líder do time, preserve integralmente o escopo do pedido na mensagem da delegação (por exemplo, se o usuário pediu ação de vários ou de todos os agentes, instrua explicitamente o líder a delegar em paralelo para eles e retornar o resultado consolidado).";
+    const EDITED: &str = "Fale do time como a pessoa escreveu.";
+    let dir = temp_dir("flow-wording");
+    let projects = {
+        let db = Db::open(&dir).expect("abrir banco 1");
+        let ids = ["Padrao", "Editado"].map(|name| {
+            db.insert_project(&NewProject {
+                name,
+                symbol: "F",
+                description: "",
+                path: &format!("/tmp/{name}"),
+                origin_kind: ORIGIN_FOLDER,
+                origin_repo: None,
+            })
+            .unwrap()
+            .id
+        });
+        let conn = db.conn().unwrap();
+        for (project, text) in ids.iter().zip([OLD, EDITED]) {
+            conn.execute(
+                "INSERT INTO project_agents(project_id, id, name, role, avatar, cli, model, command, builtin, title, extra_instructions) \
+                 VALUES (?1, 'ember', 'Ember', 'Orquestrador', 'ember', '', '', '', 1, 'Orquestrador do time', ?2)",
+                rusqlite::params![project, text],
+            )
+            .unwrap();
+        }
+        conn.execute("DELETE FROM schema_version WHERE version >= 54", []).unwrap();
+        ids
+    };
+
+    let db = Db::open(&dir).expect("reabrir banco");
+
+    let [untouched, edited] = projects.map(|project| db.read_project_agent(project, "ember").unwrap().expect("ember"));
+    assert_eq!(untouched.extra_instructions, "");
+    assert_eq!(edited.extra_instructions, EDITED);
+    assert_eq!(untouched.title.as_deref(), Some("Orquestrador dos agentes"));
 }

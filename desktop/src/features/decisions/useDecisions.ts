@@ -24,6 +24,7 @@ export interface PanelCard {
   itemId: string | null
   channelId: number | null
   projectId: number | null
+  roomId?: string | null
 }
 
 export interface ResolvedEntry {
@@ -82,6 +83,7 @@ export const useDecisions = defineStore('decisions', () => {
       itemId: decision.itemId ?? null,
       channelId: decision.channelId ?? null,
       projectId: decision.projectId,
+      roomId: decision.roomId ?? null,
     }
   }
 

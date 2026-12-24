@@ -18,6 +18,7 @@ import {
   type WhisperStatus,
 } from '../transcription/transcriptionApi'
 import DictationWordStream from '../transcription/DictationWordStream.vue'
+import MicrophoneSilenceHelp from '../transcription/MicrophoneSilenceHelp.vue'
 import { useVoiceRecorder } from '../transcription/useVoiceRecorder'
 import type { UnlistenFn } from '@tauri-apps/api/event'
 
@@ -289,6 +290,7 @@ async function toggleTestMic(): Promise<void> {
           <DictationWordStream v-if="voice.liveWords.value.length > 0" :words="voice.liveWords.value" />
           <span v-else>{{ testTranscript || t('settings.transcription.testEmpty') }}</span>
         </div>
+        <MicrophoneSilenceHelp v-if="voice.noSignal.value" />
         <p v-if="voice.error.value" class="text-small text-danger">{{ voice.error.value }}</p>
       </div>
     </div>

@@ -26,7 +26,7 @@ import HighlightSegments from './composer/HighlightSegments.vue'
 import RecipientPicker from './composer/RecipientPicker.vue'
 import DropPreview from './conversationComposer/DropPreview.vue'
 import FileMentionMenu from './conversationComposer/FileMentionMenu.vue'
-import QuotePreview from './conversationComposer/QuotePreview.vue'
+import PendingQuoteMention from './PendingQuoteMention.vue'
 import TaskCommandMenu from './conversationComposer/TaskCommandMenu.vue'
 import TriageTargetSelect from './conversationComposer/TriageTargetSelect.vue'
 import { useConversationField } from './conversationComposer/useConversationField'
@@ -142,7 +142,7 @@ const btwTargetHint = computed(() => {
     <p v-if="btwTargetHint" class="text-tiny text-muted" data-testid="btw-target-hint">
       {{ btwTargetHint }}
     </p>
-    <QuotePreview />
+    <PendingQuoteMention />
     <TriageTargetSelect
       v-if="feed.screen.kind === 'triage' && triage.items.value.length > 0"
       :items="triage.items.value"
@@ -269,6 +269,7 @@ const btwTargetHint = computed(() => {
           :state="voice.voice.state.value"
           :elapsed-seconds="voice.voice.elapsedSeconds.value"
           :needs-setup="voice.voice.needsSetup.value"
+          :no-signal="voice.voice.noSignal.value"
           :error="voice.voice.error.value"
           :disabled="threadDone"
           test-id="conversation-composer-mic"

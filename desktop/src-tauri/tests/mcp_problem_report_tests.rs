@@ -93,7 +93,7 @@ fn relato_com_card_fica_no_historico_no_card_e_abre_decisao_para_o_usuario() {
     assert_eq!(decision.kind, crate::events::DecisionKind::Escolha);
     assert_eq!(decision.title, "Argo relatou um problema");
     assert_eq!(decision.detail, PROBLEM);
-    assert_eq!(decision.options, ["Resolver sozinho", "Seguir com a equipe atual"]);
+    assert_eq!(decision.options, ["Resolver sozinho", "Seguir com os agentes atuais"]);
 }
 
 #[test]

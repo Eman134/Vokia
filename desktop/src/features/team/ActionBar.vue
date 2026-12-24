@@ -21,7 +21,10 @@ import Balloon from '../balloon/Balloon.vue'
 import BtwWindow from './bar/BtwWindow.vue'
 import { useErrorNotices } from '../balloon/useErrorNotices'
 import PanelShell from '../panel/PanelShell.vue'
-import { BAR_COLLAPSE_TOTAL_MS, BAR_FADE_CLASSES, BAR_SPRING, BAR_WRAP_CLASSES, PILL_CLASSES, PILL_ULTRA_CLASSES } from './bar/barClasses'
+import { BAR_COLLAPSE_TOTAL_MS, BAR_ELEVATED_WRAP_CLASSES, BAR_FADE_CLASSES, BAR_SPRING, BAR_WRAP_CLASSES, PILL_CLASSES, PILL_ULTRA_CLASSES } from './bar/barClasses'
+import { useProjectPages } from '../../shell/pagesIsland/useProjectPages'
+import { useShellLayout } from '../../shell/useShellLayout'
+import { usePrototypeEditor } from '../prototype/usePrototypeEditor'
 import ComposerField from './bar/ComposerField.vue'
 import type { FieldSelection } from './bar/composerFocus'
 import PromptEditorModal from './bar/PromptEditorModal.vue'
@@ -33,7 +36,7 @@ import ThreadStepsBar from './bar/ThreadStepsBar.vue'
 import type { TaskCardSnapshot } from './taskCard/taskCardApi'
 import DecisionsButton from './bar/DecisionsButton.vue'
 import GlobalStatus from './bar/GlobalStatus.vue'
-import QuoteChip from './bar/QuoteChip.vue'
+import PendingQuoteMention from './PendingQuoteMention.vue'
 import MemorySuggestionsButton from './bar/MemorySuggestionsButton.vue'
 import OfflineNotice from './bar/OfflineNotice.vue'
 import QueueButton from './bar/QueueButton.vue'
@@ -77,6 +80,12 @@ const globalStatusOpen = ref(false)
 const connection = useConnection()
 const feed = useFeed()
 const flow = useFlow()
+const shellLayout = useShellLayout()
+const projectPages = useProjectPages()
+const prototypeEditor = usePrototypeEditor()
+const hasSubActions = computed(
+  () => !flow.active && (prototypeEditor.active || (shellLayout.pagesPlacement === 'subbar' && projectPages.available)),
+)
 const pillRef = ref<ComponentPublicInstance | null>(null)
 const pillElement = computed(() => pillRef.value?.$el ?? null)
 const { draft, confirmed, deliveryMode, attachments, submit } = useComposerSubmit()
@@ -269,7 +278,7 @@ function onPointerLeave(): void {
     :class="
       docked
         ? 'relative z-20 flex w-full flex-col items-center gap-1.5'
-        : [BAR_WRAP_CLASSES, NARROW_WRAP_CLASS, STACK_CLASS]
+        : [hasSubActions ? BAR_WRAP_CLASSES : BAR_ELEVATED_WRAP_CLASSES, NARROW_WRAP_CLASS, STACK_CLASS]
     "
   >
     <BtwWindow />
@@ -335,7 +344,7 @@ function onPointerLeave(): void {
             <EconomyModeSelector />
             <PausedAgents />
             <UsageLimitNotice />
-            <QuoteChip />
+            <PendingQuoteMention />
           </div>
           <div class="flex shrink-0 items-center gap-1">
             <MemorySuggestionsButton v-model:open="memoryOpen" />
@@ -373,7 +382,7 @@ function onPointerLeave(): void {
           <ExecutionModeSelector v-if="canAsk && expanded && !flow.active && !inlinePermission" v-model:open="modeOpen" />
           <EconomyModeSelector v-if="canAsk && expanded && !flow.active && !inlinePermission" />
         </div>
-        <QuoteChip v-if="expanded" />
+        <PendingQuoteMention v-if="expanded" />
         <ComposerField
           v-if="!isConversationPage"
           v-model:draft="draft"
@@ -395,6 +404,8 @@ function onPointerLeave(): void {
           v-else-if="!flow.active && !inlinePermission"
           :card="props.stepsCard"
           :room-id="props.roomId"
+          :expanded="expanded"
+          @new-request="emit('compose', 'feature')"
         />
         <MemorySuggestionsButton v-model:open="memoryOpen" />
         <DecisionsButton :expanded="expanded" @crowded="decisionsCrowded = $event" />

@@ -94,7 +94,7 @@ fn delegation_request<'a>(line: &'a str, from: &Agent, team: &Team) -> Option<(A
     (agent != *from && !request.is_empty()).then_some((agent, request))
 }
 
-// A última linha `@Nome: pedido` de um agente real do time vale.
+// A última linha `@Nome: pedido` de um agente real do flow vale.
 pub(super) fn find_delegation(reply: &str, from: &Agent, team: &Team) -> Option<(Agent, String)> {
     reply
         .lines()

@@ -315,7 +315,7 @@ pub(crate) fn check_intent(
     Ok(())
 }
 
-// A ligação que o time do remetente desenhou entre os dois: de fluxo (do remetente ao destinatário) ou de
+// A ligação que o flow do remetente desenhou entre os dois: de fluxo (do remetente ao destinatário) ou de
 // comunicação, que não tem direção e vale nos dois sentidos.
 fn pair_edge<'a>(
     snapshot: &'a OrchestrationSnapshot,

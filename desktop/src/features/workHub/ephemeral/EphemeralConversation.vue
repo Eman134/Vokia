@@ -11,6 +11,8 @@ import {
   Search,
   X,
 } from 'lucide-vue-next'
+import { useProjectPages } from '../../../shell/pagesIsland/useProjectPages'
+import { useShellLayout } from '../../../shell/useShellLayout'
 import { INK_FOCUS_CLASSES, SELECTED_ROW_CLASSES } from '../../../ui/handDrawn'
 import { HIDDEN_SCROLLBAR_CLASSES } from '../../../ui/pageLayout'
 import UiIcon from '../../../ui/UiIcon.vue'
@@ -22,7 +24,9 @@ import { type ExecutionMode } from '../../permissions/executionModes'
 import { useExecutionMode } from '../../permissions/useExecutionMode'
 import ProjectContextPicker from '../../projects/ProjectContextPicker.vue'
 import { useProjects } from '../../projects/useProjects'
+import { usePrototypeEditor } from '../../prototype/usePrototypeEditor'
 import ActionBar from '../../team/ActionBar.vue'
+import { useFlow } from '../../team/useFlow'
 import ExpandEditorButton from '../../team/bar/ExpandEditorButton.vue'
 import { wantsExpandedComposer } from '../../team/bar/expandedDraft'
 import PromptEditorModal from '../../team/bar/PromptEditorModal.vue'
@@ -34,6 +38,7 @@ import EmptyFeedGuide from '../../team/conversation/EmptyFeedGuide.vue'
 import DropPreview from '../../team/conversationComposer/DropPreview.vue'
 import FileMentionMenu from '../../team/conversationComposer/FileMentionMenu.vue'
 import MentionMenu from '../../team/MentionMenu.vue'
+import QuoteMention from '../../team/QuoteMention.vue'
 import TaskMentionMenu from '../../team/TaskMentionMenu.vue'
 import { useRoster } from '../../team/useRoster'
 import MicrophoneButton from '../../transcription/MicrophoneButton.vue'
@@ -77,6 +82,13 @@ const projects = useProjects()
 const roster = useRoster()
 const ephemeral = useEphemeral()
 const executionModeStore = useExecutionMode()
+const shellLayout = useShellLayout()
+const projectPages = useProjectPages()
+const prototypeEditor = usePrototypeEditor()
+const flow = useFlow()
+const hasSubActions = computed(
+  () => !flow.active && (prototypeEditor.active || (shellLayout.pagesPlacement === 'subbar' && projectPages.available)),
+)
 
 const roomRef = computed(() => props.room)
 const emptyDraftInput = ref<HTMLTextAreaElement>()
@@ -151,7 +163,7 @@ const composer = useEphemeralComposer({
   activeMirror,
   onAfterSend: () => scrollToBottom('smooth', true),
 })
-const { draft, attachments, voice, menus, fileTrigger, inline, highlight, drop } = composer
+const { draft, pendingQuote, attachments, voice, menus, fileTrigger, inline, highlight, drop } = composer
 
 const PLACEHOLDER = computed(() => t('workHub.composerPlaceholder'))
 const expanded = computed(() => wantsExpandedComposer(draft.value))
@@ -227,14 +239,7 @@ async function stopActiveTurn(): Promise<void> {
 
 function quoteMessage(msg: EphemeralMessage): void {
   const author = msg.fromAgent === 'user' ? t('workHub.you') : (roster.nameOf(msg.fromAgent) || msg.fromAgent)
-  const quoted = msg.text
-    .trim()
-    .split('\n')
-    .slice(0, 8)
-    .map((line) => `> ${line}`)
-    .join('\n')
-  const block = `> **${author}:**\n${quoted}\n\n`
-  draft.value = draft.value ? `${draft.value}\n\n${block}` : block
+  composer.pendingQuote.value = { author, text: msg.text }
   void composer.placeCaret(draft.value.length)
 }
 
@@ -459,6 +464,7 @@ function applySuggestion(prompt: string): void {
               </template>
 
               <template #chips>
+                <QuoteMention v-if="pendingQuote" :author="pendingQuote.author" :text="pendingQuote.text" @remove="pendingQuote = null" />
                 <DropPreview
                   v-if="drop.showDropTarget.value"
                   :over="drop.isDragOver.value"
@@ -569,6 +575,7 @@ function applySuggestion(prompt: string): void {
                   :state="voice.voice.state.value"
                   :elapsed-seconds="voice.voice.elapsedSeconds.value"
                   :needs-setup="voice.voice.needsSetup.value"
+                  :no-signal="voice.voice.noSignal.value"
                   :error="voice.voice.error.value"
                   @toggle="void voice.toggleMicrophone()"
                   @setup-complete="void voice.toggleMicrophone()"
@@ -611,6 +618,7 @@ function applySuggestion(prompt: string): void {
 
         <EphemeralMessageList
           v-else
+          :room-id="room.id"
           :messages="messages"
           :pending-turn="pendingTurn"
           :queued-messages="queuedMessages"
@@ -640,9 +648,19 @@ function applySuggestion(prompt: string): void {
       </button>
     </div>
 
+    <div
+      v-if="!hasMessages && shellLayout.showActionBar"
+      :class="[
+        'flex shrink-0 flex-col items-center bg-paper px-4 pt-1.5 transition-[padding-bottom] duration-220 ease-out motion-reduce:transition-none',
+        hasSubActions ? 'pb-3' : 'pb-16 [@media(max-height:720px)]:pb-12',
+      ]"
+    >
+      <ActionBar docked :room-id="room.id" />
+    </div>
+
     <footer v-if="hasMessages" class="flex shrink-0 flex-col items-center gap-1.5 bg-paper px-4 pb-3 pt-1.5">
       <div class="flex w-full flex-col items-center gap-1.5">
-        <ActionBar docked :room-id="room.id" />
+        <ActionBar v-if="shellLayout.showActionBar" docked :room-id="room.id" />
         <ComposerCard
           :card-class="pillClasses"
           @dragover.prevent="drop.onDragOver"
@@ -685,6 +703,7 @@ function applySuggestion(prompt: string): void {
           </template>
 
           <template #chips>
+            <QuoteMention v-if="pendingQuote" :author="pendingQuote.author" :text="pendingQuote.text" @remove="pendingQuote = null" />
             <DropPreview
               v-if="drop.showDropTarget.value"
               :over="drop.isDragOver.value"
@@ -795,6 +814,7 @@ function applySuggestion(prompt: string): void {
               :state="voice.voice.state.value"
               :elapsed-seconds="voice.voice.elapsedSeconds.value"
               :needs-setup="voice.voice.needsSetup.value"
+              :no-signal="voice.voice.noSignal.value"
               :error="voice.voice.error.value"
               @toggle="void voice.toggleMicrophone()"
               @setup-complete="void voice.toggleMicrophone()"

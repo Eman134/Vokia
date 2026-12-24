@@ -62,10 +62,10 @@ const guidedTour = useGuidedTour()
 const interruptedRuns = useInterruptedRuns()
 const workspaceTree = useWorkspaceTree()
 const sidePanel = useSidePanel()
-const workHub = useWorkHub()
+useWorkHub()
 const pageViews = computed(() => PAGE_VIEWS[navigation.page] ?? null)
-// Conversas têm a barra embutida no campo de mensagem; a tela inicial usa a barra do app.
-const conversationHasOwnBar = computed(() => navigation.conversationOpen || (navigation.page === 'work-hub' && workHub.selectedRoom !== null))
+// Conversas e a tela Work têm a própria barra embutida (evita duplicar com a barra flutuante do app).
+const conversationHasOwnBar = computed(() => navigation.conversationOpen || navigation.page === 'work-hub')
 const workspaceReady = computed(
   () => connection.ready && !connection.startupError && navigation.page !== 'onboarding',
 )

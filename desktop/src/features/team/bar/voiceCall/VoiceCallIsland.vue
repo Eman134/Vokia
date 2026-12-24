@@ -4,6 +4,7 @@ import { useI18n } from 'vue-i18n'
 import { Mic, MicOff, PhoneOff } from 'lucide-vue-next'
 import { useBacklog } from '../../../backlog/useBacklog'
 import { formatClock } from '../../../transcription/clock'
+import MicrophoneSilencePopover from '../../../transcription/MicrophoneSilencePopover.vue'
 import WhisperSetupPopover from '../../../transcription/WhisperSetupPopover.vue'
 import { activeToolSummary } from '../../activitySummary'
 import { agentName } from '../../agents'
@@ -44,7 +45,8 @@ const working = computed(() => inFlight.value || feed.stateOf(props.target.agent
 const status = computed(() => {
   if (finishing.value) return t('voiceCall.finishing')
   if (recorder.error.value) return recorder.error.value
-  if (call.muted) return 'Microfone mutado'
+  if (call.muted) return t('voiceCall.muted')
+  if (recorder.noSignal.value) return t('transcription.silence.title')
   if (held.value) return t('voiceCall.retry')
   if (heard.value) return heard.value
   if (working.value) {
@@ -70,7 +72,7 @@ const status = computed(() => {
     <VoiceWaveform :level="call.muted ? 0 : recorder.audioLevel.value" />
     <p
       class="min-w-0 max-w-52 flex-1 truncate text-label sm:max-w-64"
-      :class="recorder.error.value || held ? 'text-danger' : call.muted ? 'text-warn' : 'text-muted'"
+      :class="recorder.error.value || recorder.noSignal.value || held ? 'text-danger' : call.muted ? 'text-warn' : 'text-muted'"
       :title="status"
       aria-live="polite"
       data-testid="voice-call-status"
@@ -83,8 +85,8 @@ const status = computed(() => {
       class="inline-flex size-6.5 shrink-0 cursor-pointer items-center justify-center rounded-full transition-colors disabled:cursor-not-allowed disabled:opacity-50"
       :class="call.muted ? 'bg-warn/20 text-warn hover:bg-warn/30' : 'bg-surface-2 text-muted hover:bg-hover hover:text-ink'"
       :aria-pressed="call.muted"
-      :aria-label="call.muted ? 'Ativar microfone' : 'Mutar chamada'"
-      :title="call.muted ? 'Ativar microfone' : 'Mutar chamada'"
+      :aria-label="call.muted ? t('voiceCall.unmute') : t('voiceCall.mute')"
+      :title="call.muted ? t('voiceCall.unmute') : t('voiceCall.mute')"
       :disabled="finishing"
       data-testid="voice-call-mute"
       @click="toggleMute"
@@ -103,6 +105,7 @@ const status = computed(() => {
     >
       <PhoneOff class="size-3.5" aria-hidden="true" />
     </button>
+    <MicrophoneSilencePopover v-if="recorder.noSignal.value" :anchor="root" />
     <WhisperSetupPopover
       v-if="recorder.needsSetup.value"
       :anchor="root"

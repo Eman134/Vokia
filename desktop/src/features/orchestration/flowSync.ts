@@ -47,7 +47,7 @@ function draftOf(edge: OrchFlowEdge): FlowEdgeDraft {
   }
 }
 
-// O fluxo de um time como o backend o guarda: agentes do time, ligações entre eles, início, fim e configurações.
+// O desenho de um flow como o backend o guarda: agentes do flow, ligações entre eles, início, fim e configurações.
 export function flowSourceFrom(snapshot: OrchestrationSnapshot, teamId: string): FlowSource {
   const team = snapshot.teams.find((candidate) => candidate.id === teamId)
   const placements = snapshot.placements.filter((placement) => placement.teamId === teamId)
@@ -234,7 +234,7 @@ export function configChanges(draft: FlowDraft, snapshot: OrchestrationSnapshot,
   return changes
 }
 
-// Traz o que o backend guarda para o rascunho de cada time (também os que ainda não foram abertos), sem
+// Traz o que o backend guarda para o rascunho de cada flow (também os que ainda não foram abertos), sem
 // sobrescrever quem tem mudança não salva; time que sumiu do snapshot perde o rascunho.
 export function syncFlowDrafts(snapshot: OrchestrationSnapshot, previousTeamIds: readonly string[]): void {
   const current = new Set(snapshot.teams.map((team) => team.id))

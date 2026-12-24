@@ -162,7 +162,7 @@ pub(in crate::orchestrator) fn record_passage(
     }
 }
 
-// Pulo de camada recusado pelo julgamento do líder. Só vale com o julgamento ligado no time de quem envia.
+// Pulo de camada recusado pelo julgamento do líder. Só vale com o julgamento ligado no flow de quem envia.
 pub(super) fn skip_refusal(
     exchange: &Exchange<'_>,
     from: &Agent,

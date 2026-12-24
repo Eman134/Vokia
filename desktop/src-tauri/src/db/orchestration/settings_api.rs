@@ -11,6 +11,7 @@ use super::model::{OrchestrationSettings, OrchestrationSnapshot};
 use super::queries::{active_project_id, fetch_settings, read_snapshot, read_snapshot_for_project};
 use super::super::connection::Db;
 use super::super::error::DbError;
+use super::sql::INSERT_EDGE_SQL;
 use super::writes::{insert_layer, insert_team, upsert_placement, upsert_settings};
 
 impl Db {
@@ -106,9 +107,56 @@ impl Db {
             insert_layer(&tx, project_id, layer)?;
         }
         check_instructions(seed.team.instructions.as_deref().unwrap_or_default())?;
-        insert_team(&tx, project_id, &seed.team)?;
+        let team_id = insert_team(&tx, project_id, &seed.team)?;
         for placement in &seed.placements {
             upsert_placement(&tx, project_id, placement)?;
+        }
+        tx.execute(
+            "UPDATE orch_teams SET leader_agent = ?3, start_x = ?4, start_y = ?5, end_x = ?6, end_y = ?7 \
+             WHERE project_id = ?1 AND id = ?2",
+            params![
+                project_id,
+                team_id,
+                seed.leader_agent,
+                seed.start.as_ref().map(|p| p.x),
+                seed.start.as_ref().map(|p| p.y),
+                seed.end.as_ref().map(|p| p.x),
+                seed.end.as_ref().map(|p| p.y),
+            ],
+        )?;
+        for gateway in &seed.gateways {
+            tx.execute(
+                "INSERT INTO orch_flow_gateways (project_id, id, team_id, kind, pos_x, pos_y) \
+                 VALUES (?1, ?2, ?3, ?4, ?5, ?6)",
+                params![
+                    project_id,
+                    gateway.id,
+                    team_id,
+                    gateway.kind,
+                    gateway.pos_x,
+                    gateway.pos_y,
+                ],
+            )?;
+        }
+        for edge in &seed.edges {
+            tx.execute(
+                INSERT_EDGE_SQL,
+                params![
+                    project_id,
+                    team_id,
+                    edge.from_node,
+                    edge.to_node,
+                    edge.link,
+                    edge.sync_mode,
+                    edge.when_event,
+                    edge.is_default,
+                    edge.action,
+                    edge.kind,
+                    edge.turn_limit,
+                    edge.curve,
+                    edge.instructions,
+                ],
+            )?;
         }
         tx.commit()?;
         Ok(true)

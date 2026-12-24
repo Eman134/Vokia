@@ -13,8 +13,8 @@ const {
   writeStoredSections,
 } = jiti('../src/features/agents/agentSections.ts')
 
-const VOKIA_TEAM = { id: 'time-padrao', name: 'Vokia Team', collapsed: false }
-const PINNED_ASSIGNMENTS = { ember: VOKIA_TEAM.id, advisor: VOKIA_TEAM.id }
+const VOKIA_SECTION = { id: 'time-padrao', name: 'Vokia', collapsed: false }
+const PINNED_ASSIGNMENTS = { ember: VOKIA_SECTION.id, advisor: VOKIA_SECTION.id }
 
 test('normalizeSectionName remove espaços extras e limita comprimento', () => {
   assert.equal(normalizeSectionName('  Engenharia   Core  '), 'Engenharia Core')
@@ -44,7 +44,7 @@ test('sanitizeSectionsState descarta seções inválidas e atribuições órfãs
     uncategorizedCollapsed: true,
   })
   assert.deepEqual(clean, {
-    sections: [VOKIA_TEAM, { id: 'eng', name: 'Engenharia', collapsed: true }],
+    sections: [VOKIA_SECTION, { id: 'eng', name: 'Engenharia', collapsed: true }],
     assignments: { ...PINNED_ASSIGNMENTS, axiom: 'eng' },
     uncategorizedCollapsed: true,
     defaultSeeded: false,
@@ -58,7 +58,7 @@ test('readStoredSections e writeStoredSections persistem e recuperam com seguran
     setItem: (key, value) => map.set(key, value),
   }
   const state = {
-    sections: [VOKIA_TEAM, { id: 'ops', name: 'Operações', collapsed: false }],
+    sections: [VOKIA_SECTION, { id: 'ops', name: 'Operações', collapsed: false }],
     assignments: { ...PINNED_ASSIGNMENTS, axiom: 'ops' },
     uncategorizedCollapsed: false,
     defaultSeeded: false,
@@ -70,7 +70,7 @@ test('readStoredSections e writeStoredSections persistem e recuperam com seguran
   // JSON corrompido cai no estado vazio sem lançar
   map.set(AGENT_SECTIONS_STORAGE_KEY, '{invalido')
   assert.deepEqual(readStoredSections(storage), {
-    sections: [VOKIA_TEAM],
+    sections: [VOKIA_SECTION],
     assignments: PINNED_ASSIGNMENTS,
     uncategorizedCollapsed: false,
     defaultSeeded: false,

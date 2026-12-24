@@ -15,6 +15,7 @@ mod runner;
 mod versions;
 mod project_scope_and_ephemeral;
 mod memory_hygiene;
+mod flow_wording;
 
 pub(super) use backfills::recover_interrupted_runs;
 pub(super) use runner::migrate;

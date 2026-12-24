@@ -92,7 +92,12 @@ fn preset_aplicado_antes_da_primeira_abertura_nao_e_desfeito_pelo_fluxo_padrao()
         settings: OrchestrationSettings::default(),
         layers: Vec::new(),
         team: TeamDraft { id: None, name: "Time".to_string(), instructions: None },
+        leader_agent: None,
+        start: None,
+        end: None,
         placements: Vec::new(),
+        gateways: Vec::new(),
+        edges: Vec::new(),
     };
 
     assert!(!db.seed_orchestration_for_project(project, &seed).unwrap(), "o projeto já tem um fluxo");
@@ -108,10 +113,15 @@ fn agente_posicionado_sem_registro_no_projeto_tambem_nao_e_movido() {
         settings: OrchestrationSettings::default(),
         layers: vec![LayerDraft { id: None, name: "Base".to_string(), description: String::new(), kind: "implementar".to_string(), instructions: String::new() }],
         team: TeamDraft { id: None, name: "Time".to_string(), instructions: None },
+        leader_agent: None,
+        start: None,
+        end: None,
         placements: vec![PlacementDraft {
             agent_id: "nina".to_string(), team_id: "time".to_string(), layer_id: "base".to_string(), instructions: String::new(),
             max_instances: 1, pos_x: None, pos_y: None, criteria: String::new(), max_worktrees: None,
         }],
+        gateways: Vec::new(),
+        edges: Vec::new(),
     };
     db.seed_orchestration_for_project(project, &seed).unwrap();
 

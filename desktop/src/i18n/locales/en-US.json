@@ -701,9 +701,9 @@
         "densityComfortable": "Comfortable",
         "densityCompact": "Compact",
         "autostart": "Launch Vokia on system startup",
-        "autostartHint": "the team resumes where it left off",
+        "autostartHint": "the agents resume where they left off",
         "shortcuts": "Shortcuts",
-        "shortcutsHint": "search, mention an agent, pause the team",
+        "shortcutsHint": "search, mention an agent, pause the agents",
         "spaceKey": "Space",
         "tour": "Tour & initial setup",
         "tourHint": "repeats the welcome, profile, and provider steps, and restarts the tour of the screens",
@@ -714,7 +714,7 @@
         "test": "Test"
       },
       "execution": {
-        "description": "how much the team runs in parallel and when it stops",
+        "description": "how many agents run in parallel and when they stop",
         "concurrentAgents": "Concurrent agents",
         "concurrentAgentsHint": "across all projects",
         "returnsBeforeAsking": "Retries before asking you",
@@ -723,7 +723,7 @@
         "maxTaskTime": "Max time per task",
         "maxTaskTimeHint": "the agent pauses and explains where it stopped",
         "autoPauseOnLimit": "Auto-pause when reaching limit",
-        "autoPauseOnLimitHint": "pauses the team and schedules auto-resume; when off, notifies in chat",
+        "autoPauseOnLimitHint": "pauses the agents and schedules auto-resume; when off, notifies in chat",
         "continuation": "Automatic turn continuation",
         "continuationHint": "resumes turns that ended with pending plan steps, unexecuted intent, or CLI drop",
         "continuationMax": "Continuation limit per request",
@@ -828,8 +828,8 @@
         "reindexSampleHint": "online-store · 1,284 files · 3 min ago"
       },
       "usageLimits": {
-        "description": "the cost belongs to your plans; Vokia tracks and pauses the team before the limit",
-        "pauseAtQuota": "Pause team when quota exceeds",
+        "description": "the cost belongs to your plans; Vokia tracks and pauses the agents before the limit",
+        "pauseAtQuota": "Pause agents when quota exceeds",
         "pauseAtQuotaHint": "resumes automatically when the window resets",
         "fullReport": "Full report",
         "fullReportHint": "spend by agent, project, and layer",
@@ -843,7 +843,7 @@
         "autoCompact": "Compact context automatically",
         "autoCompactHint": "past this share of the context window the agent's session restarts with a handoff packet (plan, current step, decisions, files and recent messages); it also restarts, whatever the percentage, when the context reaches 150k tokens",
         "economyConfig": "Customize economy mode",
-        "economyConfigHint": "what Economy mode limits, on top of the team and map you built; applies only while it is on",
+        "economyConfigHint": "what Economy mode limits, on top of the flows you built; applies only while it is on",
         "groupLimits": "Limits and economy",
         "groupModels": "Models and context"
       },
@@ -867,9 +867,9 @@
         "errorReports": "Error reports",
         "errorReportsHint": "stack trace and version only",
         "appData": "App data",
-        "appDataHint": "settings, teams, and conversation history",
+        "appDataHint": "settings, flows, and conversation history",
         "configBackup": "Settings",
-        "configBackupHint": "move teams, permissions, and preferences to another computer",
+        "configBackupHint": "move flows, permissions, and preferences to another computer",
         "export": "Export",
         "import": "Import",
         "eraseData": "Erase app data",
@@ -958,7 +958,7 @@
       "newRequest": "New request"
     },
     "emptyFeedTitle": "No messages yet.",
-    "emptyFeedHint": "Start with a suggestion below or ask the team:",
+    "emptyFeedHint": "Start with a suggestion below or ask the agents:",
     "flowGuide": {
       "cardStep": "1. Card",
       "cardDesc": "Task in Tasks",
@@ -972,8 +972,8 @@
       "createCardPrompt": "Create a card to implement ",
       "createAgentTitle": "Create new agent",
       "createAgentPrompt": "I want to create a specialist agent for ",
-      "createTeamTitle": "Assemble a team",
-      "createTeamPrompt": "Set up a team of agents for ",
+      "createTeamTitle": "Build a flow",
+      "createTeamPrompt": "Set up a flow of agents for ",
       "analyzeProjectTitle": "Analyze project",
       "analyzeProjectPrompt": "Analyze the current project structure and suggest next steps."
     },
@@ -992,7 +992,7 @@
     "loadingOlderMessages": "Loading older messages...",
     "emptyScreenTitle": "No messages with {label} yet.",
     "noProjectTitle": "No project yet.",
-    "noProjectText": "Create a project to start talking with the team.",
+    "noProjectText": "Create a project to start talking with the agents.",
     "triageNone": "No cards in triage",
     "triageCount": "{count} card in triage | {count} cards in triage",
     "clearConversation": "Clear conversation",
@@ -1019,7 +1019,7 @@
     },
     "composer": {
       "artifactToken": "Artifact",
-      "fallbackPlaceholder": "Message the team",
+      "fallbackPlaceholder": "Message the agents",
       "threadCompletedPlaceholder": "Thread completed. Reopen the card to send new messages.",
       "fieldLabel": "Quick message",
       "sendLabel": "Send",
@@ -1034,8 +1034,7 @@
       "inQueue": "{count} queued",
       "triageStarted": "Triage started for {id} ({title}).",
       "runStarted": "Execution started for {id} ({title}).",
-      "quoting": "Quoting {author}:",
-      "quotingShort": "Quoting {author}",
+      "replyingTo": "replying to {author}",
       "removeQuote": "Remove quote",
       "triageLabel": "Triage:",
       "selectTriage": "Select triage",
@@ -1236,8 +1235,8 @@
       "agentNotFound": "Agent \"{name}\" not found.",
       "agentPaused": "{name} paused.",
       "agentResumed": "{name} resumed.",
-      "teamPaused": "Team paused in this project.",
-      "teamResumed": "Team resumed in this project.",
+      "teamPaused": "Agents paused in this project.",
+      "teamResumed": "Agents resumed in this project.",
       "selectProjectMemory": "Select a project to save a memory.",
       "rememberMissingArg": "Write the fact to save after /lembrar.",
       "memorySaved": "Memory saved: \"{fact}\""
@@ -1277,7 +1276,7 @@
         ],
         "novo-projeto": [
           "Source",
-          "Team",
+          "Flow",
           "Getting started"
         ]
       },
@@ -1400,7 +1399,7 @@
     },
     "pageActions": {
       "novo-projeto": "New project",
-      "pausar-time": "Pause team",
+      "pausar-time": "Pause agents",
       "nova-feature": "New feature",
       "novo-pedido": "New request",
       "triar-pendentes": "Triage pending",
@@ -1422,8 +1421,8 @@
       "noProject": "No project yet. Create a project to send requests."
     },
     "screen": {
-      "generalPlaceholder": "Message the team · #geral",
-      "triagePlaceholder": "Message the team · #{triage} replies in #{general}",
+      "generalPlaceholder": "Message the agents · #geral",
+      "triagePlaceholder": "Message the agents · #{triage} replies in #{general}",
       "threadAgentTitle": "Message {agent} in {title}",
       "threadAgent": "Message {agent} in thread",
       "threadTitle": "Message in {title} thread",
@@ -1447,7 +1446,7 @@
         "prompt": "Review what has been done so far right now. "
       },
       "pausar": {
-        "description": "pause or resume an agent or the team"
+        "description": "pause or resume one or all agents"
       },
       "lembrar": {
         "description": "save a fact to project memory"
@@ -1465,7 +1464,7 @@
     "status": {
       "errorPlaceholder": "Explain what you expected",
       "paused": {
-        "status": "Team paused",
+        "status": "Agents paused",
         "detail": "resume from the bar",
         "placeholder": "Ask the project something or mention {'@'}someone"
       },
@@ -1636,7 +1635,7 @@
     "openThreadAfterCreate": "Open this card's thread after creating",
     "newRequestTitleLabel": "Title",
     "newRequestDescriptionLabel": "Description",
-    "newRequestTitlePlaceholder": "What do you want the team to do?",
+    "newRequestTitlePlaceholder": "What do you want the agents to do?",
     "newRequestDescriptionPlaceholder": "Context, criteria, links (optional)",
     "createRequest": "Create request",
     "creatingRequest": "Creating…",
@@ -1659,7 +1658,7 @@
       "featureDraftTitle": "Implement ",
       "featureDraftDesc": "Describe the expected behavior and the files or modules involved.",
       "bugTitle": "Fix a bug",
-      "bugSummary": "Log an issue for the team to investigate and fix.",
+      "bugSummary": "Log an issue for the agents to investigate and fix.",
       "bugDraftTitle": "Fix ",
       "bugDraftDesc": "Describe the observed error, where it happens, and how to reproduce.",
       "refactorTitle": "Refactor or improve code",
@@ -1751,7 +1750,7 @@
       "vazio": "The plan is optional: start the task directly, send it to the leader for triage, or link an existing plan.",
       "gerando": "Updates automatically while the agent writes.",
       "proposto": "Approve or adjust the proposal; the plan is optional and you can start the task without it.",
-      "vinculado": "Cards enter the team's kanban."
+      "vinculado": "Cards enter the project's kanban."
     },
     "filters": {
       "timeAll": "Time: all",
@@ -1843,9 +1842,9 @@
         "detailMedium": "Medium",
         "detailDetailed": "Very detailed",
         "basicTitle": "Basic",
-        "basicEffect": "Delegates only to the Leader agent, without including the whole team.",
+        "basicEffect": "Delegates only to the Leader agent, without including the whole flow.",
         "fullTitle": "Full",
-        "fullEffect": "Includes the whole team and splits into lots per stage."
+        "fullEffect": "Includes every agent in the flow and splits into lots per stage."
       },
       "note": {
         "askAgent": "and tell {agent}:",
@@ -2012,10 +2011,10 @@
       "shortcutOpen": "Open focused card",
       "shortcutQuickRun": "Quick Run / Fast Path",
       "shortcutHelp": "Toggle shortcuts help",
-      "executionStyleTeam": "Team",
+      "executionStyleTeam": "Flow",
       "executionStyleSolo": "End-to-end",
-      "executionStyleHintAuto": "If unsure, the leader opens a decision asking whether to use the team or run end-to-end.",
-      "executionStyleHintTeam": "Leader orchestrates and distributes stages across the team.",
+      "executionStyleHintAuto": "If unsure, the leader opens a decision asking whether to use the flow or run end-to-end.",
+      "executionStyleHintTeam": "Leader orchestrates and distributes stages across the agents in the flow.",
       "executionStyleHintSolo": "Assigned agent executes end-to-end; others participate only as observers and reviewers.",
       "changeOwnerLabel": "Change card assignee",
       "sprintLabel": "Sprint",
@@ -2146,20 +2145,20 @@
     "scanningGraph": "Scanning...",
     "steps": {
       "newProject": "New project",
-      "buildTeam": "Build the team",
+      "buildTeam": "Build the flow",
       "firstRequest": "First request",
       "gettingStarted": "Getting started"
     },
     "wizard": {
       "previewHeading": "Preview in Projects",
-      "teamNextHeading": "Team in next step",
+      "teamNextHeading": "Flow in next step",
       "createsHeading": "What Vokia creates",
       "createsVokia": "memory, plan, and project layers",
       "createsWorktrees": "one per feature, separate from your branch",
       "createsNote": "Nothing is pushed to GitHub without your approval.",
       "linkedRepo": "Linked to GitHub",
       "cliNote": "Claude Code and Codex logged in",
-      "teamFooterHint": "you can change the team anytime",
+      "teamFooterHint": "you can change the flow anytime",
       "continueToRequest": "Continue to request",
       "continueToGuide": "Continue",
       "finish": "Finish",
@@ -2171,8 +2170,8 @@
       "guideStep2Desc": "Configure providers, tier models, and each agent's personality.",
       "guideStep3Title": "Create roles",
       "guideStep3Desc": "Define clear instructions and responsibilities for every role.",
-      "guideStep4Title": "Create agent teams",
-      "guideStep4Desc": "Organize who collaborates, who leads, and how the team works in channels.",
+      "guideStep4Title": "Create agent flows",
+      "guideStep4Desc": "Organize who collaborates, who leads, and how the agents work in channels.",
       "guideStep5Title": "Create your first task",
       "guideStep5Desc": "Ask an agent directly in chat or create a card on the Tasks page.",
       "guideStep6Title": "Run and track",
@@ -2223,7 +2222,7 @@
       "step2AutoScanLabel": "Automatically scan memory graph after creation",
       "step2AutoScanHint": "Indexes repository files, decisions, and modules in the background.",
       "step3AgentLabel": "First request recipient (optional)",
-      "step3RequestLabel": "First request for the team (optional)",
+      "step3RequestLabel": "First request for the agents (optional)",
       "step3RequestPlaceholder": "e.g., Map the project architecture, identify improvement areas, and draft an initial plan.",
       "step3QuickPromptsLabel": "Quick starters",
       "step3Starter1": "Map the project architecture and core modules",
@@ -2408,7 +2407,7 @@
   },
   "agents": {
     "pageTitle": "Agents",
-    "pageSubtitle": "Who works on your team and the roles they take on.",
+    "pageSubtitle": "Your agents and the roles they take on.",
     "tabFlows": "Flows",
     "tabAgents": "Agents",
     "tabRoles": "Roles",
@@ -2558,7 +2557,7 @@
         "shortPaused": "paused"
       },
       "emptyText": "No agents available.",
-      "showAllMembers": "Show all team members"
+      "showAllMembers": "Show all agents"
     },
     "panel": {
       "editAvatar": "Edit avatar",
@@ -2651,7 +2650,7 @@
       "currentRole": "Current role:",
       "memoriesSummary": "{memories} memory(ies) saved in active project · {pending} pending suggestion(s).",
       "openMemory": "Open Memory",
-      "skillsHint": "Manage skills (`SKILL.md`) available to the team and this agent.",
+      "skillsHint": "Manage skills (`SKILL.md`) available to all agents and this agent.",
       "openSkills": "Open Skills",
       "filesHint": "No reference files attached directly to this agent. Conversation attachments are stored in the active project folder.",
       "artifactsSummary": "{count} artifact(s) in active project.",
@@ -2992,7 +2991,7 @@
       "filterAll": "All",
       "chipPinned": "pinned",
       "yourPreference": "your preference",
-      "teamAuthor": "Team",
+      "teamAuthor": "Agents",
       "preferenceUsage": "your preference · applies to all agents",
       "saving": "Saving...",
       "filterCategoryAria": "Filter memories by type",
@@ -3668,7 +3667,7 @@
       "entities": {
         "role": "role",
         "agent": "agent",
-        "team": "team",
+        "team": "flow",
         "layer": "layer",
         "channel": "channel",
         "project": "project",
@@ -3919,11 +3918,11 @@
       "warn75Text": "Claude at {percent}% of the 5 h window. {renews}. Turn on economy mode until it renews?",
       "economyMode": "Turn on economy mode",
       "notNow": "Not now",
-      "pause90Title": "Team paused by limit",
-      "pause90Text": "Claude reached {percent}% of the 5h window. The team will resume automatically when the window renews ({renews}).",
+      "pause90Title": "Agents paused by limit",
+      "pause90Text": "Claude reached {percent}% of the 5h window. The agents will resume automatically when the window renews ({renews}).",
       "configureFallback": "Set up fallback",
       "wait": "Wait",
-      "renewedTitle": "Window renewed, team is back",
+      "renewedTitle": "Window renewed, agents are back",
       "renewedText": "Claude at {fiveHour}% of 5h and {sevenDay}% of weekly."
     },
     "limit": {
@@ -4126,7 +4125,7 @@
         "canvas": "Plans, specs, checklists, and decisions",
         "projetos": "Project list and management",
         "agentes": "Agent roster and roles",
-        "mapa": "Layers, teams, and orchestration flow",
+        "mapa": "Layers and orchestration flows",
         "estatisticas": "Token usage, costs, and limits",
         "memoria": "Learned facts and project graph",
         "config": "General Vokia preferences"
@@ -4164,8 +4163,8 @@
     },
     "welcome": {
       "title": "Welcome to Vokia",
-      "note": "your team starts here",
-      "text": "A team of AI agents working on your code, right on your computer. Before getting started, there are three quick steps: your name, your photo, and your AI providers."
+      "note": "your agents start here",
+      "text": "AI agents working on your code, right on your computer. Before getting started, there are three quick steps: your name, your photo, and your AI providers."
     },
     "ready": {
       "title": "All set",
@@ -4177,7 +4176,7 @@
           "text": "Write what you need and choose who answers. You can chat even without a project."
         },
         "project": {
-          "title": "A project gives the team context",
+          "title": "A project gives the agents context",
           "text": "Connect a folder or repository so agents can read and change the code."
         },
         "pages": {
@@ -4194,7 +4193,7 @@
       "checking": "Checking…",
       "recheck": "Recheck connection",
       "addCustom": "+ Add custom provider",
-      "teamPreference": "Team preference",
+      "teamPreference": "Agent preference",
       "preferredProvider": "Preferred provider",
       "effortLevel": "Effort/Intelligence Level",
       "fallbackProvider": "Fallback Provider",
@@ -4233,13 +4232,13 @@
         },
         "novo-projeto": {
           "title": "Create your first project",
-          "description": "Choose a folder on your computer or a GitHub repository, then set the permission and the starting team.",
+          "description": "Choose a folder on your computer or a GitHub repository, then set the permission and the starting flow.",
           "firstActionHint": "Finish creating it to continue the tour inside the project."
         },
         "pedido": {
           "title": "Send your first request",
-          "description": "This is the project conversation. The orchestrator receives the request and delegates to the team's agents; use {'@'} to call a specific agent.",
-          "firstActionHint": "Send a read-only request to see the team answer. It uses your AI provider."
+          "description": "This is the project conversation. The orchestrator receives the request and delegates to the agents; use {'@'} to call a specific agent.",
+          "firstActionHint": "Send a read-only request to see the agents answer. It uses your AI provider."
         },
         "paginas": {
           "title": "The project pages",
@@ -4248,16 +4247,16 @@
         },
         "agentes": {
           "title": "Flows, agents, and roles",
-          "description": "In Flows you design how the team works; in Agents you adjust model, instructions, and permissions; in Roles you define responsibilities.",
+          "description": "In Flows you design how the agents work; in Agents you adjust model, instructions, and permissions; in Roles you define responsibilities.",
           "firstActionHint": "Try it: open a flow to see who does each step."
         },
         "backlog": {
           "title": "Follow along in Tasks",
-          "description": "Each larger request becomes a card on the board, with its own plan, criteria, and thread. The card moves across columns as the team works.",
+          "description": "Each larger request becomes a card on the board, with its own plan, criteria, and thread. The card moves across columns as the agents work.",
           "firstActionHint": "Try it: create a card with \"New request\"."
         },
         "canvas": {
-          "title": "Team artifacts",
+          "title": "Agent artifacts",
           "description": "Plans, documents, and prototypes produced in conversations are kept here, with versions.",
           "firstActionHint": "When an agent delivers a plan, open it from here."
         },
@@ -4268,7 +4267,7 @@
         },
         "memoria": {
           "title": "Memory and graph",
-          "description": "What the team learned about the project: decisions, preferences, and the code map. This button opens and closes the page.",
+          "description": "What the agents learned about the project: decisions, preferences, and the code map. This button opens and closes the page.",
           "firstActionHint": "Review the suggestions and remove what no longer applies."
         },
         "painel": {
@@ -4293,7 +4292,7 @@
         },
         "estatisticas": {
           "title": "Usage statistics",
-          "description": "Track provider consumption, limit windows, and the team's history.",
+          "description": "Track provider consumption, limit windows, and the agents' history.",
           "firstActionHint": "First action: check the usage pace of your primary provider."
         }
       }
@@ -5061,7 +5060,7 @@
     },
     "recursos": {
       "agente": "Agents",
-      "equipe": "Teams"
+      "equipe": "Groups"
     },
     "estilos": {
       "personagem": "Character",
@@ -5097,7 +5096,7 @@
       "filterEstilo": "Style",
       "filterPaleta": "Palette",
       "title": "Visual identities",
-      "subtitle": "A library of avatars, badges, and symbols for agents, projects, documents, teams, flows, and resources. Each concept has a family, variations, and state marks that do not rely on color alone.",
+      "subtitle": "A library of avatars, badges, and symbols for agents, projects, documents, groups, flows, and resources. Each concept has a family, variations, and state marks that do not rely on color alone.",
       "all": "All",
       "clear": "Clear",
       "compare": "Compare",
@@ -5460,6 +5459,9 @@
     "stop": "End call",
     "finishing": "Finishing…",
     "listening": "Go ahead",
+    "muted": "Microphone muted",
+    "mute": "Mute call",
+    "unmute": "Unmute microphone",
     "working": "{agent} is working…",
     "retry": "Not sent. Say something to try again.",
     "modeLabel": "Intent mode: {mode}",
@@ -5495,6 +5497,13 @@
       "captureFailed": "Could not start audio capture.",
       "transcribeFailed": "Failed to transcribe audio."
     },
+    "silence": {
+      "title": "No sound from the microphone",
+      "intro": "Vokia is recording but only receives silence. To check:",
+      "stepMute": "See if the microphone is muted on the headset button, cable or boom arm.",
+      "stepSystem": "In the system sound settings, check that the right microphone is the default input and that the volume bar moves when you speak.",
+      "stepCable": "If the bar does not move, reconnect the microphone or try another port."
+    },
     "panel": {
       "transcribeButton": "Transcribe with Whisper",
       "copy": "Copy",
@@ -5516,14 +5525,14 @@
     "starting": "Starting Vokia…"
   },
   "teamPresets": {
-    "emptyHint": "Pick a ready team with flow, agents and roles, or create a blank flow.",
-    "newFlowHint": "Start from a ready team or a blank flow. Existing flows stay as they are: agents already in use get a copy.",
+    "emptyHint": "Pick a ready flow with agents and roles, or create a blank flow.",
+    "newFlowHint": "Start from a ready flow or a blank one. Existing flows stay as they are: agents already in use get a copy.",
     "blank": "Blank flow",
     "applying": "Applying...",
     "counts": "{agents} agents · {roles} roles",
     "steps": {
       "preset": "Preset",
-      "presetHint": "Choose the team type",
+      "presetHint": "Choose the flow type",
       "adjust": "Adjust",
       "adjustHint": "Edit roles and prompts",
       "run": "Run",
@@ -5552,7 +5561,7 @@
       },
       "general": {
         "label": "General",
-        "hint": "Lean team with Coordinator, Specialist and Reviewer."
+        "hint": "Lean flow with Coordinator, Specialist and Reviewer."
       }
     }
   }

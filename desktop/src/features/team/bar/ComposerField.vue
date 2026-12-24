@@ -299,6 +299,7 @@ defineExpose({ isFocused, selectRecipient: recipientPicker.select })
       :state="voice.voice.state.value"
       :elapsed-seconds="voice.voice.elapsedSeconds.value"
       :needs-setup="voice.voice.needsSetup.value"
+      :no-signal="voice.voice.noSignal.value"
       :error="voice.voice.error.value"
       :disabled="locked"
       test-id="action-bar-mic"

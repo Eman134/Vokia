@@ -82,11 +82,13 @@ pub use connection::{Db, DbState};
 pub use conversation_reads::{ConversationKind, UnreadConversation};
 pub use error::{DbError, DbProblem};
 pub use orchestration::{
-    FlowEdge, FlowEdgeDraft, FlowGateway, FlowProblem,
+    FlowEdge, FlowEdgeDraft, FlowGateway, FlowGatewayDraft, FlowPoint, FlowProblem,
     Handoff, HandoffDraft, Layer, LayerDraft, OrchestrationSeed, RoutingOutcome, OrchestrationSettings,
     OrchestrationSnapshot, Placement, PlacementDraft, Team, TeamDraft,
     TaskStage, TeamFlowDraft,
 };
+#[cfg(test)]
+pub use orchestration::FlowNodeDraft;
 pub(crate) use orchestration::{
     FLOW_END, FLOW_START, GATEWAY_EXCLUSIVE, GATEWAY_PARALLEL, LINK_COMMUNICATION, LINK_FLOW,
     REQUEST_KIND_VALUES, START_EDGE_EVENT, WHEN_EVENT_VALUES,

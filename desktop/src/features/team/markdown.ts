@@ -6,6 +6,7 @@ import { fileUrlToPath } from '../attachments/attachmentBlock'
 import { findAgentMentions } from './agentMentions'
 import { CHIP_TONE_CLASSES, MESSAGE_CHIP_CLASSES } from './mentionChips'
 import { parseProposal, PLAN_READY_MARKER } from '../backlog/planProposal'
+import { quotedAuthor } from './quote'
 
 const HTML_ESCAPES: Record<string, string> = {
   '&': '&amp;',
@@ -162,6 +163,11 @@ function taskListItem(
 ): string {
   const checked = match[1] === ' ' ? '' : ' checked'
   return `<li class="list-none"><label class="inline-flex cursor-pointer items-start gap-2"><input type="checkbox" class="mt-1 cursor-pointer" data-check-index="${index}"${checked}><span>${formatInline(match[2].trim(), mentions, taskMentions, artifactMentions, artifactGroupMentions)}</span></label></li>`
+}
+
+function renderQuoteMention(author: string, quoted: readonly string[]): string {
+  const label = escapeHtml(t('team.composer.replyingTo', { author }))
+  return `<div><span class="${MESSAGE_CHIP_CLASSES} ${CHIP_TONE_CLASSES.quote}" title="${escapeHtml(quoted.join('\n'))}"><span class="truncate">↩ ${label}</span></span></div>`
 }
 
 function startsBlock(line: string, fences: FenceRules): boolean {
@@ -450,7 +456,12 @@ function renderBlocks(
         quoted.push(QUOTE.exec(lines[i])![1])
         i++
       }
-      html.push(`<blockquote>${renderBlocks(quoted, mentions, taskMentions, artifactMentions, artifactGroupMentions)}</blockquote>`)
+      const author = quotedAuthor(quoted[0])
+      html.push(
+        author === null
+          ? `<blockquote>${renderBlocks(quoted, mentions, taskMentions, artifactMentions, artifactGroupMentions)}</blockquote>`
+          : renderQuoteMention(author, quoted.slice(1)),
+      )
       continue
     }
 

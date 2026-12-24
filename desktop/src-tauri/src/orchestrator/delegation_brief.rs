@@ -288,7 +288,7 @@ fn task_attributes(kind: Option<&str>, item_id: Option<&str>) -> String {
     attributes
 }
 
-// Quem recebe já tem o papel completo no prompt de sistema; aqui vai só o lembrete curto de quem ele é no time.
+// Quem recebe já tem o papel completo no prompt de sistema; aqui vai só o lembrete curto de quem ele é no flow.
 pub(crate) fn role_summary(
     app: &AppHandle,
     team: &Team,

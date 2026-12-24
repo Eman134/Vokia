@@ -4,23 +4,23 @@ use crate::agents::Team;
 use crate::events::Agent;
 
 use super::cards::{activity_entry, appended_user_request, board_column, ensure_title_free, find_card, fresh_card, insert_card, next_card_id, normalized_description, normalized_title, title_key};
-use super::constants::{AGENT_CARD_TYPE, AGENT_FORBIDDEN_COLUMNS, DEFAULT_COLUMN, DONE_COLUMN, IN_PROGRESS_COLUMN, ORIGIN_AGENT, READY_COLUMN, TEAM_WORD, TRIAGE_CARD_STATE, USER_ACTOR_NAME, USER_REQUEST_EDIT_LABEL};
+use super::constants::{AGENT_CARD_TYPE, AGENT_FORBIDDEN_COLUMNS, DEFAULT_COLUMN, DONE_COLUMN, IN_PROGRESS_COLUMN, ORIGIN_AGENT, READY_COLUMN, FLOW_WORD, TRIAGE_CARD_STATE, USER_ACTOR_NAME, USER_REQUEST_EDIT_LABEL};
 use super::model::{AgentActor, BacklogItem, CardDraft, CardOutcome, CardResponsible, CardResult};
 use super::plans::validate_item;
 use super::rows::to_json;
 use super::super::error::DbError;
 
-// O time padrão se chama "Time": sem este cuidado o texto sai "para o time Time".
-pub(super) fn created_for_team(actor: &str, team_name: &str, leader: &str) -> String {
-    let name = team_name.trim();
+// O flow padrão se chama "Flow": sem este cuidado o texto sai "para o flow Flow".
+pub(super) fn created_for_flow(actor: &str, flow_name: &str, leader: &str) -> String {
+    let name = flow_name.trim();
     let mut words = name.split_whitespace();
-    let starts_with_team = words.next().is_some_and(|word| word.eq_ignore_ascii_case(TEAM_WORD));
-    let team = match (starts_with_team, words.next()) {
-        (true, None) => TEAM_WORD.to_string(),
+    let starts_with_word = words.next().is_some_and(|word| word.eq_ignore_ascii_case(FLOW_WORD));
+    let flow = match (starts_with_word, words.next()) {
+        (true, None) => FLOW_WORD.to_string(),
         (true, Some(_)) => name.to_string(),
-        (false, _) => format!("{TEAM_WORD} {name}"),
+        (false, _) => format!("{FLOW_WORD} {name}"),
     };
-    format!("{actor} criou o card para o {team} (líder {leader}).")
+    format!("{actor} criou o card para o {flow} (líder {leader}).")
 }
 
 pub(super) fn create_agent_card(
@@ -42,7 +42,7 @@ pub(super) fn create_agent_card(
     let (owner, created) = match responsible {
         Some(responsible) => (
             responsible.leader.as_str(),
-            created_for_team(&actor.name, &responsible.team_name, &responsible.leader_name),
+            created_for_flow(&actor.name, &responsible.team_name, &responsible.leader_name),
         ),
         None => (
             actor.id.as_str(),

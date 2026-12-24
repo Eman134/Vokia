@@ -11,7 +11,7 @@ pub(crate) const ACTION_DELEGATE: &str = "delegar";
 pub(crate) const ACTION_RETURN: &str = "devolver";
 pub(crate) const ACTION_ESCALATE: &str = "escalar";
 pub(crate) const ACTION_CONSULT: &str = "consultar";
-const NO_DESTINATION_ROSTER: &str = "Time desta sessão: nenhum agente para passar trabalho.";
+const NO_DESTINATION_ROSTER: &str = "Agentes disponíveis: nenhum para passar trabalho.";
 const NO_OUTGOING_RULES: &str =
     "Você não passa trabalho a ninguém: termine a resposta quando concluir.";
 const NO_OTHER_AGENT_CLAUSE: &str = "Não passe trabalho a nenhum outro agente.";
@@ -111,7 +111,7 @@ pub(crate) fn flow_target<'a>(team: &'a Team, node: &str) -> Option<&'a Agent> {
     team.ids().find(|id| id.as_str() == node)
 }
 
-// Ligações de fluxo que saem do agente, na ordem em que foram desenhadas, dentro do time dele.
+// Ligações de fluxo que saem do agente, na ordem em que foram desenhadas, dentro do flow dele.
 pub(crate) fn outgoing_edges<'a>(
     snapshot: &'a OrchestrationSnapshot,
     agent: &Agent,
@@ -273,7 +273,7 @@ fn map_rules_text(
     let role = team
         .profile(agent)
         .map_or("", |profile| profile.role.as_str());
-    let header = format!("Regras do fluxo do time {team_name}: você é {role}.");
+    let header = format!("Regras do flow {team_name}: você é {role}.");
     if sentences.is_empty() {
         format!("{header} {NO_OUTGOING_RULES}")
     } else {
@@ -397,7 +397,7 @@ pub(crate) struct TeamOutlines {
     pub(crate) unassigned: Vec<String>,
 }
 
-// Líder do time, nesta ordem: o destino da ligação de início (ou o líder gravado, sem ela) se está no elenco e não pausado; senão o primeiro membro, na ordem
+// Líder do flow, nesta ordem: o destino da ligação de início (ou o líder gravado, sem ela) se está no elenco e não pausado; senão o primeiro membro, na ordem
 // do elenco, numa camada de tipo planejar e não pausado. Ember orquestra e nunca lidera; pausado é indisponível.
 pub(crate) fn available_leader(
     snapshot: &OrchestrationSnapshot,
@@ -434,7 +434,7 @@ pub(crate) struct TeamLeader {
     pub(crate) leader: Agent,
 }
 
-// Id ou nome exato do time, sem diferença de maiúsculas.
+// Id ou nome exato do flow, sem diferença de maiúsculas.
 pub(crate) fn find_team<'a>(
     snapshot: &'a OrchestrationSnapshot,
     key: &str,
@@ -458,7 +458,7 @@ pub(crate) fn team_leader(
     })
 }
 
-// Só os times que têm líder disponível, na ordem do mapa.
+// Só os flows que têm líder disponível, na ordem do mapa.
 pub(crate) fn team_leaders(
     snapshot: &OrchestrationSnapshot,
     team: &Team,
@@ -529,7 +529,7 @@ pub(crate) fn placement_of<'a>(
     snapshot: &'a OrchestrationSnapshot,
     agent: &Agent,
 ) -> Option<&'a Placement> {
-    // Réplica herda a posição do agente base: mesma camada e time, sem posição gravada.
+    // Réplica herda a posição do agente base: mesma camada e flow, sem posição gravada.
     let id = agent.as_str();
     snapshot
         .placements

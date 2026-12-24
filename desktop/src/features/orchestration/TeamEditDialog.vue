@@ -26,7 +26,7 @@ const props = defineProps<{
   initialInstructions: string
   initialLeader: Agent | null
   initialGlobal?: boolean
-  // Agentes posicionados no time: só eles podem liderar. Vazio (time novo) esconde a escolha de líder.
+  // Agentes posicionados no flow: só eles podem liderar. Vazio (flow novo) esconde a escolha de líder.
   members: readonly Agent[]
 }>()
 const emit = defineEmits<{ save: [edit: TeamEdit]; cancel: [] }>()

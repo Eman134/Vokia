@@ -3,7 +3,7 @@ import { nextTick, type Directive } from 'vue'
 import { useI18n } from 'vue-i18n'
 import { INK_FOCUS_CLASSES } from '../../../ui/handDrawn'
 import type { AgentProfile } from '../../team/teamApi'
-import { SECTION_NAME_MAX_CHARS, VOKIA_TEAM_ID, type GroupedAgentSection } from '../agentSections'
+import { SECTION_NAME_MAX_CHARS, VOKIA_SECTION_ID, type GroupedAgentSection } from '../agentSections'
 import { useAgentSections } from '../useAgentSections'
 import type { SectionEditing } from './useSectionEditing'
 
@@ -81,7 +81,7 @@ const vFocusSelect: Directive<HTMLInputElement> = {
         </button>
       </template>
       <button
-        v-if="group.id !== VOKIA_TEAM_ID"
+        v-if="group.id !== VOKIA_SECTION_ID"
         type="button"
         :class="ACTION_BUTTON_CLASSES"
         :title="t('agents.sections.rename')"
@@ -91,7 +91,7 @@ const vFocusSelect: Directive<HTMLInputElement> = {
         {{ GLYPHS.rename }}
       </button>
       <button
-        v-if="group.id !== VOKIA_TEAM_ID"
+        v-if="group.id !== VOKIA_SECTION_ID"
         type="button"
         :class="ACTION_BUTTON_CLASSES"
         :title="t('agents.sections.delete')"

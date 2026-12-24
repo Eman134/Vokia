@@ -2,10 +2,13 @@ import { nextTick, ref, watch } from 'vue'
 import { defineStore } from 'pinia'
 import { t } from '../../i18n'
 import { useNavigation } from '../../shell/useNavigation'
+import { useRoles } from '../agents/useRoles'
 import { useGraphScan } from '../memory/useGraphScan'
 import { useGuidedTour } from '../onboarding/useGuidedTour'
+import { useOrchestration } from '../orchestration/useOrchestration'
 import type { Agent } from '../team/events'
 import { useRequests } from '../team/useRequests'
+import { useRoster } from '../team/useRoster'
 import { DEFAULT_PROJECT_COLOR } from './projectColors'
 import { DEFAULT_PROJECT_ICON } from './projectIcons'
 import {
@@ -72,6 +75,9 @@ export const useNovoProjeto = defineStore('newProject', () => {
   const navigation = useNavigation()
   const guidedTour = useGuidedTour()
   const projects = useProjects()
+  const orchestration = useOrchestration()
+  const roster = useRoster()
+  const roles = useRoles()
 
   const step = ref<WizardStep>(FIRST_STEP)
   const originKind = ref<OriginKind>('folder')
@@ -190,6 +196,7 @@ export const useNovoProjeto = defineStore('newProject', () => {
     color.value = DEFAULT_PROJECT_COLOR
     description.value = ''
     permissionLevel.value = 'edicao'
+    playbook.value = 'general'
     teamSetupMode.value = 'preset'
     copySourceProjectId.value = null
     importBundleJson.value = ''
@@ -264,12 +271,11 @@ export const useNovoProjeto = defineStore('newProject', () => {
         await cloneFromProject(copySourceProjectId.value, created.id, 'all', [])
       } else if (teamSetupMode.value === 'import' && importBundleJson.value.trim() !== '') {
         await applyImportBundle(created.id, importBundleJson.value, 'clone')
-      } else if (teamSetupMode.value === 'preset') {
-        await applyTeamPresetToProject(created.id, playbook.value).catch((err) => {
-          console.warn('[newProject] falha ao aplicar preset de time:', err)
-        })
+      } else {
+        await applyTeamPresetToProject(created.id, playbook.value, 'overwrite')
       }
       await projects.select(created.id)
+      await Promise.all([orchestration.load(true), roster.load(), roles.load()])
       reset()
       if (scanAfter) {
         void graphScan.startScan(created)

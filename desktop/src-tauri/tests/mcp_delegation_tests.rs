@@ -455,11 +455,123 @@ mod map_rules {
         assert!(refused.is_error);
         assert_eq!(
             refused.text,
-            "Lumen não é líder de time. Delegue ao líder do time (Time (líder Argo)) e peça na task que ele repasse o pedido a Lumen."
+            "Lumen não é líder de flow. Delegue ao líder do flow (Time (líder Argo)) e peça na task que ele repasse o pedido a Lumen."
         );
         assert!(!relayed.is_error, "{}", relayed.text);
         assert_eq!(collected.delegations.len(), 1);
         assert_eq!(collected.delegations[0].agent, agent("argo"));
+    }
+
+    #[test]
+    fn ember_envia_a_todos_os_agentes_numa_so_chamada_sem_passar_pelo_lider() {
+        for everyone in ["todos", " ALL "] {
+            let world = world();
+            let project = world.project("a");
+            enforced_map(&world, SEQUENTIAL);
+            for (name, avatar) in [("Orion", "onix"), ("Nova", "ambar")] {
+                create_agent(&world, name, avatar);
+            }
+            let ember = world.agent("ember", "Ember", project);
+            let expected: Vec<Agent> = team_of(&world)
+                .ids()
+                .filter(|id| **id != Agent::ember() && **id != Agent::advisor())
+                .cloned()
+                .collect();
+            assert!(expected.len() > MAX_PER_REPLY, "o envio precisa passar do teto por resposta");
+
+            ember.slot.begin(None, None, None);
+            let outcome = world.call(&ember, "delegate", work(everyone, "Mande um oi ao usuário"));
+            let collected = ember.slot.end();
+
+            assert!(!outcome.is_error, "{}", outcome.text);
+            assert!(
+                outcome.text.starts_with(&format!("Pedido registrado para {} agentes: ", expected.len())),
+                "{}",
+                outcome.text
+            );
+            let reached: Vec<Agent> = collected.delegations.iter().map(|sent| sent.agent.clone()).collect();
+            assert_eq!(reached, expected);
+            assert!(requests(&collected).iter().all(|task| *task == "Mande um oi ao usuário"));
+        }
+    }
+
+    #[test]
+    fn envio_a_todos_pula_agente_pausado_e_avisa_quem_ficou_de_fora() {
+        let world = world();
+        let project = world.project("a");
+        enforced_map(&world, SEQUENTIAL);
+        world.db().set_agent_paused(project, agent("lumen"), true).expect("pausa");
+        let ember = world.agent("ember", "Ember", project);
+
+        ember.slot.begin(None, None, None);
+        let outcome = world.call(&ember, "delegate", work("todos", "Mande um oi"));
+        let collected = ember.slot.end();
+
+        assert!(!outcome.is_error, "{}", outcome.text);
+        assert!(outcome.text.contains("Não acionados (pausados ou sem provedor com ferramentas): Lumen."), "{}", outcome.text);
+        assert!(collected.delegations.iter().all(|sent| sent.agent != agent("lumen")));
+        assert!(!collected.delegations.is_empty());
+    }
+
+    #[test]
+    fn so_o_ember_envia_a_todos_os_agentes() {
+        let world = world();
+        let project = world.project("a");
+        enforced_map(&world, SEQUENTIAL);
+        let argo = world.agent("argo", "Argo", project);
+
+        argo.slot.begin(None, None, None);
+        let refused = world.call(&argo, "delegate", work("todos", "Mande um oi"));
+        let collected = argo.slot.end();
+
+        assert!(refused.is_error);
+        assert_eq!(refused.text, "Só o Ember envia um pedido a todos os agentes. Delegue a um agente pelo nome.");
+        assert!(collected.delegations.is_empty());
+    }
+
+    #[test]
+    fn create_card_aceita_flow_e_o_nome_antigo_team() {
+        for field in ["flow", "team"] {
+            let world = world();
+            let project = world.project("a");
+            enforced_map(&world, SEQUENTIAL);
+            let ember = world.agent("ember", "Ember", project);
+
+            let refused = world.call(&ember, "create_card", json!({ "title": "Login", field: "Inexistente" }));
+            let created = world.call(&ember, "create_card", json!({ "title": "Login", field: "Time" }));
+
+            assert!(refused.is_error);
+            assert!(refused.text.starts_with("Não existe o flow Inexistente. Flows: "), "{}", refused.text);
+            assert!(!created.is_error, "{}", created.text);
+        }
+    }
+
+    fn team_of(world: &World) -> crate::agents::Team {
+        world
+            .app
+            .state::<crate::agents::AgentRegistry>()
+            .team()
+            .expect("agentes")
+    }
+
+    fn create_agent(world: &World, name: &str, avatar: &str) {
+        let providers = world.app.state::<crate::providers::ProviderRegistry>();
+        world
+            .app
+            .state::<crate::agents::AgentRegistry>()
+            .create(
+                &crate::agents::AgentDraft {
+                    name: name.to_string(),
+                    role: "Dev".to_string(),
+                    avatar: avatar.to_string(),
+                    cli: "claude".to_string(),
+                    model: "sonnet".to_string(),
+                    command: "claude".to_string(),
+                    ..Default::default()
+                },
+                &providers,
+            )
+            .expect("agente criado");
     }
 
     #[test]

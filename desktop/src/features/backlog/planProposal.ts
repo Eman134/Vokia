@@ -36,8 +36,8 @@ const RESEARCH_INSTRUCTION =
 // Vem no pedido, não no prompt de sistema: quem tria pode ser um executor, que não carrega as regras de coordenação.
 const TRIAGE_TOOLS_INSTRUCTION =
   'Antes de planejar, chame get_orchestration (se a ferramenta não aparecer, app_command_call com name get_orchestration) para ver camadas, arestas e quem faz cada etapa. Classifique o esforço do card na escala Fibonacci (1, 2, 3, 5, 8 ou 13) com update_card e grave o plano com save_item_plan.'
-const QUICK_INSTRUCTION = 'Triagem básica: delegue apenas ao agente Líder (sem incluir todo o time) e mantenha um plano enxuto.'
-const FULL_INSTRUCTION = 'Triagem completa: faça uma pesquisa completa e inclua todo o time necessário nas etapas.'
+const QUICK_INSTRUCTION = 'Triagem básica: delegue apenas ao agente Líder (sem incluir todo o flow) e mantenha um plano enxuto.'
+const FULL_INSTRUCTION = 'Triagem completa: faça uma pesquisa completa e inclua todos os agentes do flow necessários nas etapas.'
 const QUESTION_INSTRUCTION =
   'Naturalmente na triagem, sempre que precisar e houver dúvidas ou ambiguidades de acordo com o nível de detalhamento, abra uma decisão para o usuário (terminando a resposta com #decisao pergunta|<título>|<detalhe>|<opção1>;<opção2> ou via request_decision), a menos que seja solicitado explicitamente para não ter perguntas e seguir recomendações. Quando o usuário responder, continue a pesquisa.'
 const USER_NOTE_PREFIX = 'Instruções do usuário (têm prioridade sobre o resto):'
@@ -211,11 +211,11 @@ export function planForExecution(planText: string): string {
 }
 
 const EXECUTION_STYLE_INSTRUCTIONS: Record<TaskExecutionStyle, string> = {
-  team: 'Modo de execução escolhido: Time. Distribua as etapas entre os agentes do time conforme suas especialidades e fluxo de camadas.',
+  team: 'Modo de execução escolhido: Flow. Distribua as etapas entre os agentes do flow conforme suas especialidades e fluxo de camadas.',
   solo: 'Modo de execução escolhido: Ponta a ponta (agente solo). Estruture o plano para um único agente responsável executar a implementação de ponta a ponta sem delegar etapas de implementação; outros agentes podem participar apenas pontualmente como observadores/revisores (parecer e revisão, sem editar código).',
 }
 const EXECUTION_STYLE_AUTO_INSTRUCTION =
-  'Modo de execução não fixado: se houver dúvida se esta task deve ser executada pelo time ou de ponta a ponta por um único agente (com os demais apenas como observadores/revisores), abra uma decisão via request_decision (kind: "escolha", options: ["Seguir com o time", "Executar de ponta a ponta (outros só observam/revisam)"]) e registre a escolha no card via update_card (execution_style: "team" ou "solo").'
+  'Modo de execução não fixado: se houver dúvida se esta task deve ser executada pelo flow ou de ponta a ponta por um único agente (com os demais apenas como observadores/revisores), abra uma decisão via request_decision (kind: "escolha", options: ["Seguir com o flow", "Executar de ponta a ponta (outros só observam/revisam)"]) e registre a escolha no card via update_card (execution_style: "team" ou "solo").'
 
 export function buildPlanPrompt(
   item: BacklogItem,

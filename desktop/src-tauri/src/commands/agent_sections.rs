@@ -8,8 +8,8 @@ use crate::db::{DbState, SETTING_AGENT_SECTIONS};
 
 const EVENT_AGENT_SECTIONS_CHANGED: &str = "agent-sections-changed";
 const SECTION_NAME_MAX_CHARS: usize = 40;
-const VOKIA_TEAM_ID: &str = "time-padrao";
-const VOKIA_TEAM_NAME: &str = "Vokia Team";
+const VOKIA_SECTION_ID: &str = "time-padrao";
+const VOKIA_SECTION_NAME: &str = "Vokia";
 
 #[derive(Debug, Clone, Serialize, Deserialize, Default)]
 #[serde(rename_all = "camelCase", default)]
@@ -82,14 +82,14 @@ fn pinned_agents() -> [Agent; 2] {
     [Agent::ember(), Agent::advisor()]
 }
 
-fn pin_vokia_team(state: &mut AgentSectionsState) {
-    match state.sections.iter_mut().find(|s| s.id == VOKIA_TEAM_ID) {
-        Some(team) => team.name = VOKIA_TEAM_NAME.to_string(),
+fn pin_vokia_section(state: &mut AgentSectionsState) {
+    match state.sections.iter_mut().find(|s| s.id == VOKIA_SECTION_ID) {
+        Some(section) => section.name = VOKIA_SECTION_NAME.to_string(),
         None => state.sections.insert(
             0,
             AgentSection {
-                id: VOKIA_TEAM_ID.to_string(),
-                name: VOKIA_TEAM_NAME.to_string(),
+                id: VOKIA_SECTION_ID.to_string(),
+                name: VOKIA_SECTION_NAME.to_string(),
                 collapsed: false,
             },
         ),
@@ -97,7 +97,7 @@ fn pin_vokia_team(state: &mut AgentSectionsState) {
     for agent in pinned_agents() {
         state
             .assignments
-            .insert(agent.to_string(), VOKIA_TEAM_ID.to_string());
+            .insert(agent.to_string(), VOKIA_SECTION_ID.to_string());
     }
 }
 
@@ -120,7 +120,7 @@ fn sanitize_state(mut state: AgentSectionsState) -> AgentSectionsState {
     state
         .assignments
         .retain(|_, section_id| valid_ids.contains(section_id));
-    pin_vokia_team(&mut state);
+    pin_vokia_section(&mut state);
     state
 }
 
@@ -171,13 +171,13 @@ pub(crate) fn assign_agent_section_exec(
         .as_deref()
         .map(str::trim)
         .filter(|s| !s.is_empty());
-    let stays_in_team = target
-        .is_some_and(|raw| raw == VOKIA_TEAM_ID || raw.eq_ignore_ascii_case(VOKIA_TEAM_NAME));
-    if pinned_agents().contains(&agent) && !stays_in_team {
+    let stays_pinned = target
+        .is_some_and(|raw| raw == VOKIA_SECTION_ID || raw.eq_ignore_ascii_case(VOKIA_SECTION_NAME));
+    if pinned_agents().contains(&agent) && !stays_pinned {
         return Err(crate::i18n::format(
             crate::i18n::locale_from_app(app),
             "agents.sectionLocked",
-            &[("name", &args.agent), ("section", VOKIA_TEAM_NAME)],
+            &[("name", &args.agent), ("section", VOKIA_SECTION_NAME)],
         ));
     }
     match target {

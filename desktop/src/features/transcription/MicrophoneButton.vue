@@ -5,12 +5,14 @@ import UiButton from '../../ui/UiButton.vue'
 import { formatClock } from './clock'
 import { getWhisperStatus } from './transcriptionApi'
 import type { VoiceRecorderState } from './useVoiceRecorder'
+import MicrophoneSilencePopover from './MicrophoneSilencePopover.vue'
 import WhisperSetupPopover from './WhisperSetupPopover.vue'
 
 const props = defineProps<{
   state: VoiceRecorderState
   elapsedSeconds: number
   needsSetup: boolean
+  noSignal: boolean
   error: string | null
   disabled?: boolean
   testId?: string
@@ -108,6 +110,7 @@ const buttonLabel = computed(() => {
       </svg>
     </UiButton>
 
+    <MicrophoneSilencePopover v-if="noSignal" :anchor="containerRef" />
     <WhisperSetupPopover
       v-if="needsSetup"
       :anchor="containerRef"

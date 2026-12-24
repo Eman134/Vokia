@@ -54,6 +54,7 @@ pub struct PendingDecision {
     pub options: Vec<String>,
     pub questions: Vec<crate::events::DecisionQuestion>,
     pub channel_id: Option<i64>,
+    pub room_id: Option<String>,
 }
 
 pub struct PendingCommandConfirmation {
@@ -72,9 +73,10 @@ impl PendingDecision {
             detail: self.detail.clone(),
             options: self.options.clone(),
             questions: self.questions.clone(),
-            project_id: Some(self.project_id),
+            project_id: (self.project_id > 0).then_some(self.project_id),
             item_id: self.item_id.clone(),
             channel_id: self.channel_id,
+            room_id: self.room_id.clone(),
         }
     }
 }

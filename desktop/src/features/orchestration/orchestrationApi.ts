@@ -25,8 +25,8 @@ export function placeAgent(draft: OrchPlacementDraft): Promise<OrchPlacement> {
   return invoke<OrchPlacement>(PLACE_AGENT_COMMAND, { draft })
 }
 
-// Criar (id nulo) e renomear (id do time) usam o mesmo comando.
-// leaderAgent nulo é o líder "Automático": o backend limpa o líder gravado do time.
+// Criar (id nulo) e renomear (id do flow) usam o mesmo comando.
+// leaderAgent nulo é o líder "Automático": o backend limpa o líder gravado do flow.
 export function saveTeam(draft: OrchTeamDraft, leaderAgent: Agent | null): Promise<OrchTeam> {
   return invoke<OrchTeam>(SAVE_TEAM_COMMAND, { draft, leaderAgent })
 }

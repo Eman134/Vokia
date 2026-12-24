@@ -13,6 +13,7 @@ import {
   uint8ArrayToBase64,
 } from './wavEncoder'
 import { PcmWindow } from './pcmWindow'
+import { SignalWatch } from './signalWatch'
 
 export type VoiceRecorderState = 'idle' | 'recording' | 'transcribing'
 
@@ -64,6 +65,7 @@ export function useVoiceRecorder(options: VoiceRecorderOptions = {}) {
   const state = ref<VoiceRecorderState>('idle')
   const elapsedSeconds = ref(0)
   const audioLevel = ref(0)
+  const noSignal = ref(false)
   const error = ref<string | null>(null)
   const needsSetup = ref(false)
   const committedWords = ref<LiveDictationWord[]>([])
@@ -88,6 +90,7 @@ export function useVoiceRecorder(options: VoiceRecorderOptions = {}) {
   let streamTimer: ReturnType<typeof setInterval> | null = null
 
   const window16k = new PcmWindow()
+  const signal = new SignalWatch()
   let inFlightChunk = false
   let livePreviewEnabled = true
   // Identifica a gravação: a resposta de uma transcrição antiga não entra na nova.
@@ -141,6 +144,7 @@ export function useVoiceRecorder(options: VoiceRecorderOptions = {}) {
       stream = null
     }
     audioLevel.value = 0
+    noSignal.value = false
   }
 
   async function transcribeWindow(samples: Float32Array): Promise<string> {
@@ -270,6 +274,7 @@ export function useVoiceRecorder(options: VoiceRecorderOptions = {}) {
         const input = event.inputBuffer.getChannelData(0)
         const rms = computeRms(input)
         audioLevel.value = Math.min(1, rms * 10)
+        signal.observe(rms, Date.now())
         window16k.append(downsampleTo16k(input, inputRate), rms >= SPEECH_RMS_THRESHOLD, Date.now())
       }
 
@@ -278,8 +283,11 @@ export function useVoiceRecorder(options: VoiceRecorderOptions = {}) {
 
       state.value = 'recording'
       const startedAt = Date.now()
+      signal.restart(startedAt)
       elapsedTimer = setInterval(() => {
-        elapsedSeconds.value = Math.floor((Date.now() - startedAt) / 1000)
+        const now = Date.now()
+        elapsedSeconds.value = Math.floor((now - startedAt) / 1000)
+        noSignal.value = !isMuted && signal.isSilent(now)
       }, 250)
 
       if (livePreviewEnabled || options.onSegment) {
@@ -326,6 +334,8 @@ export function useVoiceRecorder(options: VoiceRecorderOptions = {}) {
 
   function setMuted(muted: boolean): void {
     isMuted = muted
+    signal.restart(Date.now())
+    noSignal.value = false
     if (stream) {
       for (const track of stream.getAudioTracks()) {
         track.enabled = !muted
@@ -355,6 +365,7 @@ export function useVoiceRecorder(options: VoiceRecorderOptions = {}) {
     state,
     elapsedSeconds,
     audioLevel,
+    noSignal,
     error,
     needsSetup,
     liveWords,

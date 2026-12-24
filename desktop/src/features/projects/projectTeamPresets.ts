@@ -183,12 +183,19 @@ export function presetById(id: ProjectPlaybook): ProjectTeamPreset {
   return PROJECT_TEAM_PRESETS.find((preset) => preset.id === id) ?? PROJECT_TEAM_PRESETS[0]
 }
 
+const CENTER_X = 800
+const START_Y = 60
+const FIRST_ROW_Y = 175
+const ROW_STEP_Y = 135
+const GATEWAY_STEP_Y = 115
+const COL_STEP_X = 224
+
 export function buildTeamPresetBundleJson(playbook: ProjectPlaybook): string {
   const preset = presetById(playbook)
-  const firstLayer = preset.layers[0]?.slug
-  const lastLayer = preset.layers[preset.layers.length - 1]?.slug
 
+  const gateways: Array<{ key: string; kind: 'paralelo'; posX: number; posY: number }> = []
   const edges: Array<Record<string, unknown>> = []
+  const positions = new Map<string, { x: number; y: number }>()
   let position = 0
 
   const byLayer = (slug: string) => preset.agents.filter((a) => a.layerSlug === slug)
@@ -208,23 +215,58 @@ export function buildTeamPresetBundleJson(playbook: ProjectPlaybook): string {
     })
   }
 
-  // Um time tem uma única entrada: a do líder.
-  const leader = preset.agents.find((a) => a.layerSlug === firstLayer)
-  if (leader) connect(FLOW_START, leader.slug, START_EVENT, 'planejar')
-
-  for (let i = 0; i < preset.layers.length - 1; i++) {
-    const currentAgents = byLayer(preset.layers[i].slug)
-    const nextAgents = byLayer(preset.layers[i + 1].slug)
-    for (const from of currentAgents) {
-      for (const to of nextAgents) {
-        connect(from.slug, to.slug, DONE_EVENT, preset.layers[i + 1].kind)
-      }
+  // Agrupa agentes por camada na ordem do fluxo; se a primeira camada tiver mais de um agente,
+  // o primeiro fica isolado como líder para o início ter saída única até o líder.
+  const stages: Array<{ agents: PresetAgentDef[]; kind: LayerKind }> = []
+  for (const layer of preset.layers) {
+    const members = byLayer(layer.slug)
+    if (members.length === 0) continue
+    if (stages.length === 0 && members.length > 1) {
+      stages.push({ agents: [members[0]], kind: layer.kind })
+      stages.push({ agents: members.slice(1), kind: layer.kind })
+    } else {
+      stages.push({ agents: members, kind: layer.kind })
     }
   }
 
-  const endAgents = lastLayer ? byLayer(lastLayer) : []
-  for (const agent of endAgents) {
-    connect(agent.slug, FLOW_END, DONE_EVENT, preset.layers[preset.layers.length - 1].kind)
+  const leaderSlug = stages[0]?.agents[0]?.slug ?? null
+  let y = FIRST_ROW_Y
+  let previousAnchor = FLOW_START
+  let previousKind: LayerKind = 'planejar'
+
+  stages.forEach((stage, stageIndex) => {
+    const event = stageIndex === 0 ? START_EVENT : DONE_EVENT
+    if (stage.agents.length === 1) {
+      const agent = stage.agents[0]
+      positions.set(agent.slug, { x: CENTER_X, y })
+      connect(previousAnchor, agent.slug, event, stage.kind)
+      previousAnchor = agent.slug
+      previousKind = stage.kind
+      y += ROW_STEP_Y
+    } else {
+      const splitKey = `gw-split-${stageIndex}`
+      const joinKey = `gw-join-${stageIndex}`
+      gateways.push({ key: splitKey, kind: 'paralelo', posX: CENTER_X, posY: y })
+      connect(previousAnchor, splitKey, event, stage.kind)
+      y += GATEWAY_STEP_Y
+
+      const startX = CENTER_X - ((stage.agents.length - 1) * COL_STEP_X) / 2
+      stage.agents.forEach((agent, colIndex) => {
+        positions.set(agent.slug, { x: startX + colIndex * COL_STEP_X, y })
+        connect(splitKey, agent.slug, DONE_EVENT, stage.kind)
+        connect(agent.slug, joinKey, DONE_EVENT, stage.kind)
+      })
+      y += GATEWAY_STEP_Y
+
+      gateways.push({ key: joinKey, kind: 'paralelo', posX: CENTER_X, posY: y })
+      previousAnchor = joinKey
+      previousKind = stage.kind
+      y += GATEWAY_STEP_Y
+    }
+  })
+
+  if (stages.length > 0) {
+    connect(previousAnchor, FLOW_END, DONE_EVENT, previousKind)
   }
 
   const bundle = {
@@ -234,13 +276,13 @@ export function buildTeamPresetBundleJson(playbook: ProjectPlaybook): string {
     payload: {
       slug: `preset-${preset.id}`,
       name: preset.flowName,
-      leaderAgentSlug: preset.agents[0]?.slug ?? null,
+      leaderAgentSlug: leaderSlug,
       instructions: preset.flowInstructions,
       finalValidation: 'manual',
-      startX: 20,
-      startY: 160,
-      endX: 780,
-      endY: 160,
+      startX: CENTER_X,
+      startY: START_Y,
+      endX: CENTER_X,
+      endY: y,
       judgeFullFlow: false,
       layers: preset.layers.map((layer) => ({
         slug: layer.slug,
@@ -269,16 +311,19 @@ export function buildTeamPresetBundleJson(playbook: ProjectPlaybook): string {
         extraInstructions: agent.extraInstructions,
         extraDirs: [],
       })),
-      placements: preset.agents.map((agent) => ({
-        agentSlug: agent.slug,
-        layerSlug: agent.layerSlug,
-        instructions: '',
-        maxInstances: 1,
-        posX: agent.posX,
-        posY: agent.posY,
-        criteria: '',
-      })),
-      gateways: [],
+      placements: preset.agents.map((agent) => {
+        const point = positions.get(agent.slug) ?? { x: agent.posX, y: agent.posY }
+        return {
+          agentSlug: agent.slug,
+          layerSlug: agent.layerSlug,
+          instructions: '',
+          maxInstances: 1,
+          posX: point.x,
+          posY: point.y,
+          criteria: '',
+        }
+      }),
+      gateways,
       edges,
     },
   }
@@ -286,6 +331,10 @@ export function buildTeamPresetBundleJson(playbook: ProjectPlaybook): string {
   return JSON.stringify(bundle)
 }
 
-export async function applyTeamPresetToProject(projectId: number, playbook: ProjectPlaybook): Promise<void> {
-  await applyImportBundle(projectId, buildTeamPresetBundleJson(playbook), 'reuse')
+export async function applyTeamPresetToProject(
+  projectId: number,
+  playbook: ProjectPlaybook,
+  strategy: 'reuse' | 'overwrite' | 'clone' = 'reuse',
+): Promise<void> {
+  await applyImportBundle(projectId, buildTeamPresetBundleJson(playbook), strategy)
 }

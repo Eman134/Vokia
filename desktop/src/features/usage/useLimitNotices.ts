@@ -67,7 +67,7 @@ export const useLimitNotices = defineStore('limitNotices', () => {
     }
     if (rankOf(next) > rankOf(previous) && next !== 'none') {
       if (next === 'pause90') {
-        // Com fallback configurado o time continua sozinho, então não há pausa a avisar.
+        // Com fallback configurado os agentes continuam sozinhos, então não há pausa a avisar.
         if (await hasFallbackChain()) {
           return
         }

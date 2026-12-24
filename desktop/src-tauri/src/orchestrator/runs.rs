@@ -27,7 +27,7 @@ const NOTHING_RECORDED: &str = "Nada foi registrado antes da interrupção: come
 const EMBER_COORDINATION: &str = "Coordene a continuação: confira o estado dos cards e das delegações acima e delegue de novo só o que ficou pela metade.";
 const PROGRESS_TEXT_MAX_CHARS: usize = 1500;
 
-// Réplica grava o registro no nome do agente base: é ele que existe no time e pode ser retomado.
+// Réplica grava o registro no nome do agente base: é ele que existe no flow e pode ser retomado.
 fn base_agent(agent: &Agent) -> &str {
     replica_of(agent.as_str()).map_or(agent.as_str(), |(base, _)| base)
 }
@@ -156,7 +156,7 @@ fn base_agent_obj(agent: &Agent) -> Agent {
         .unwrap_or_else(|| agent.clone())
 }
 
-// Pausa por limite de uso: o pedido fica interrompido (retomável) e todo o time do projeto entra em pausa real.
+// Pausa por limite de uso: o pedido fica interrompido (retomável) e todos os agentes do projeto entram em pausa real.
 pub(super) fn pause_run(
     app: &AppHandle,
     key: &SessionKey,

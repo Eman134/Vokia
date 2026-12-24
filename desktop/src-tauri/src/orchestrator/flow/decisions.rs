@@ -23,6 +23,7 @@ const DECISION_DISMISSED: &str = "decision_dismissed";
 
 // Cada tipo de decisão tem um destino próprio para a resposta; a ordem de `classify` decide quem reconhece primeiro.
 enum DecisionRoute {
+    Ephemeral(String),
     Checkpoint,
     Validation,
     Advisor,
@@ -41,7 +42,9 @@ impl DecisionRoute {
         decision: &PendingDecision,
         round_text: Option<String>,
     ) -> Result<Self, FlowError> {
-        let route = if checkpoint::is_checkpoint(&decision.request) {
+        let route = if let Some(room_id) = decision.room_id.clone() {
+            Self::Ephemeral(room_id)
+        } else if checkpoint::is_checkpoint(&decision.request) {
             Self::Checkpoint
         } else if decision.kind == DecisionKind::Validacao {
             Self::Validation
@@ -130,7 +133,7 @@ async fn apply_decision_answer(
     if let Some(item_id) = decision.item_id.as_deref() {
         task_card::schedule_publish(app, decision.project_id, item_id);
     }
-    let route = DecisionRoute::classify(state, id, &decision, round_text)?;
+    let route = DecisionRoute::classify(state, id, &decision, round_text.clone())?;
     let recorded = serde_json::json!({ "decisionId": id, "kind": route.recorded_kind(), "answer": answer });
     let project_id = decision.project_id;
     let settled = |result: Result<(), FlowError>| {
@@ -138,6 +141,21 @@ async fn apply_decision_answer(
         result
     };
     match route {
+        DecisionRoute::Ephemeral(room_id) => {
+            let reply_text = round_text.unwrap_or_else(|| answer.to_string());
+            let app_handle = app.clone();
+            let agent_name = decision.agent.as_str().to_string();
+            tauri::async_runtime::spawn(async move {
+                let _ = crate::commands::ephemeral::resume_ephemeral_from_decision(
+                    app_handle,
+                    room_id,
+                    agent_name,
+                    reply_text,
+                )
+                .await;
+            });
+            settled(Ok(()))
+        }
         DecisionRoute::Checkpoint => settled(checkpoint::apply_answer(app, &decision, answer)),
         DecisionRoute::Validation => settled(answer_validation(app, state, &decision, answer).await),
         DecisionRoute::Advisor => {
