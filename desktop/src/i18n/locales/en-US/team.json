@@ -722,7 +722,11 @@
       "flows": "Flows",
       "agents": "Single agents",
       "addProvider": "Add provider",
-      "search": "Search flows, agents or models..."
+      "search": "Search flows, agents or models...",
+      "agentCount": "{count} agents",
+      "showMore": "Show more",
+      "empty": "No items found.",
+      "manageProviders": "Manage providers"
     }
   },
   "balloon": {

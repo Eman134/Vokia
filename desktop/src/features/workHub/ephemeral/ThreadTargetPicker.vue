@@ -1,17 +1,19 @@
 <script setup lang="ts">
 import UiSelectionMark from '../../../ui/UiSelectionMark.vue'
 import { SELECTED_ROW_CLASSES } from '../../../ui/handDrawn'
+import { useAnchoredPopover } from '../../../ui/useAnchoredPopover'
 import { computed, nextTick, onBeforeUnmount, ref, watch } from 'vue'
 import { useI18n } from 'vue-i18n'
-import { Clock, Plus, Search, User, Users } from 'lucide-vue-next'
+import { Search } from 'lucide-vue-next'
 import ProviderIcon from '../../providers/ProviderIcon.vue'
-import EffortSlider from '../../providers/modelPicker/EffortSlider.vue'
 import { EFFORT_LABELS } from '../../providers/providerModelCatalog'
 import { useProviders } from '../../providers/useProviders'
 import AgentPortrait from '../../team/AgentPortrait.vue'
 import { COMPOSER_LABEL_CLASSES } from '../../team/composer/composerLabel'
 import type { ReasoningEffort } from '../../team/teamApi'
 import type { EphemeralMember } from './ephemeralApi'
+import ThreadModelRow from './ThreadModelRow.vue'
+import ThreadTargetRail from './ThreadTargetRail.vue'
 import {
   useThreadTargetCatalog,
   type ThreadAgentOption,
@@ -22,6 +24,8 @@ import {
 const MAX_DEFAULT_MODELS = 6
 const MAX_RECENT_TARGETS = 8
 const RECENT_STORAGE_KEY = 'vokia.recentTargets.v1'
+const POPOVER_WIDE_CLASSES = 'h-[380px] w-[460px]'
+const POPOVER_COMPACT_CLASSES = 'h-[340px] w-72'
 const EFFORT_ORDER: readonly ReasoningEffort[] = ['low', 'medium', 'high', 'xhigh', 'max']
 
 interface RecentTargetEntry {
@@ -107,7 +111,11 @@ function pickRecent(entry: RecentTargetEntry): void {
 }
 
 const rootEl = ref<HTMLElement>()
-const triggerEl = ref<HTMLButtonElement>()
+const triggerEl = ref<HTMLElement | null>(null)
+const labelEl = ref<HTMLElement>()
+const popoverEl = ref<HTMLElement | null>(null)
+const compact = ref(false)
+const { style: popoverStyle } = useAnchoredPopover(triggerEl, popoverEl, () => 'right')
 const searchEl = ref<HTMLInputElement>()
 
 const providerGroups = computed(() =>
@@ -175,8 +183,12 @@ const currentProviderLabel = computed(() => {
   return found?.label ?? (props.providerId ?? 'Claude')
 })
 
+function agentCountLabel(count: number): string {
+  return t('workHub.target.agentCount', { count })
+}
+
 const triggerLabel = computed(() => {
-  if (props.members.length > 1) return `${props.members.length} agentes`
+  if (props.members.length > 1) return agentCountLabel(props.members.length)
   if (props.members.length === 1) return props.members[0].agentName ?? props.members[0].agentId
   if (props.model) return props.model
   return currentProviderLabel.value
@@ -206,6 +218,8 @@ function isModelActive(providerId: string, modelId: string): boolean {
 }
 
 function toggle(): void {
+  // O rótulo some quando o compositor está estreito (container query): o mesmo sinal decide o modo da janela.
+  compact.value = labelEl.value?.offsetParent === null
   open.value = !open.value
 }
 
@@ -228,7 +242,7 @@ function pickTeam(team: ThreadTeamOption): void {
     key: `team:${team.key}`,
     kind: 'team',
     label: team.name,
-    subtitle: `${team.projectName} · ${team.agentCount} agentes`,
+    subtitle: `${team.projectName} · ${agentCountLabel(team.agentCount)}`,
     providerId: null,
     model: null,
     effort: null,
@@ -309,7 +323,7 @@ function switchRail(id: string): void {
 function onDocumentPointerDown(event: PointerEvent): void {
   if (!open.value) return
   const target = event.target as Node | null
-  if (rootEl.value && target && !rootEl.value.contains(target)) {
+  if (target && !rootEl.value?.contains(target) && !popoverEl.value?.contains(target)) {
     open.value = false
   }
 }
@@ -375,300 +389,207 @@ onBeforeUnmount(() => {
       <!-- Provider original icon -->
       <ProviderIcon v-else :provider-id="providerId ?? 'claude'" :size="14" />
 
-      <span :class="['max-w-44 truncate', COMPOSER_LABEL_CLASSES]">{{ triggerLabel }}</span>
+      <span ref="labelEl" :class="['max-w-44 truncate', COMPOSER_LABEL_CLASSES]">{{ triggerLabel }}</span>
       <span v-if="showsEffort" :class="['text-faint', COMPOSER_LABEL_CLASSES]">{{ EFFORT_LABELS[selectedEffort] }}</span>
     </button>
 
-    <!-- Anchored selector popover -->
-    <div
-      v-if="open"
-      data-testid="thread-target-popover"
-      role="dialog"
-      :aria-label="t('workHub.target.select')"
-      class="absolute right-0 bottom-full z-50 mb-2 flex h-[380px] w-[min(460px,92vw)] flex-col overflow-hidden rounded-md border border-line bg-surface shadow-paper"
-    >
-      <div class="flex min-h-0 flex-1 overflow-hidden">
-        <!-- Left vertical icon rail -->
-        <aside class="flex w-11 shrink-0 flex-col items-center justify-between border-r border-line bg-surface-2/40 py-2">
-          <div class="flex w-full flex-col items-center gap-1">
-            <!-- Recentes -->
-            <button
-              type="button"
-              :title="t('workHub.target.recent')"
-              class="relative flex size-8 cursor-pointer items-center justify-center rounded-sm transition-colors hover:bg-hover"
-              :class="activeRail === 'all' ? 'text-ink-pen' : 'text-muted'"
-              @click="switchRail('all')"
-            >
-              <Clock class="size-4" />
-              <UiSelectionMark v-if="activeRail === 'all'" class="left-1! w-6!" />
-            </button>
+    <Teleport to="body">
+      <div
+        v-if="open"
+        ref="popoverEl"
+        data-testid="thread-target-popover"
+        role="dialog"
+        :aria-label="t('workHub.target.select')"
+        :style="popoverStyle"
+        :class="[
+          'fixed z-50 flex max-w-[calc(100vw-2rem)] flex-col overflow-hidden rounded-md border border-line bg-surface shadow-paper',
+          compact ? POPOVER_COMPACT_CLASSES : POPOVER_WIDE_CLASSES,
+        ]"
+      >
+        <div :class="['flex min-h-0 flex-1 overflow-hidden', compact ? 'flex-col' : '']">
+          <ThreadTargetRail
+            :active="activeRail"
+            :providers="providerGroups"
+            :compact="compact"
+            @switch="switchRail"
+            @add-provider="() => { close(); providersStore.openAddProvider() }"
+          />
 
-            <div class="my-1 h-px w-6 bg-line" />
-
-            <!-- Teams filter -->
-            <button
-              type="button"
-              :title="t('workHub.target.flows')"
-              class="relative flex size-8 cursor-pointer items-center justify-center rounded-sm transition-colors hover:bg-hover"
-              :class="activeRail === 'teams' ? 'text-ink-pen' : 'text-muted'"
-              @click="switchRail('teams')"
-            >
-              <Users class="size-4" />
-              <UiSelectionMark v-if="activeRail === 'teams'" class="left-1! w-6!" />
-            </button>
-
-            <!-- Single agents filter -->
-            <button
-              type="button"
-              :title="t('workHub.target.agents')"
-              class="relative flex size-8 cursor-pointer items-center justify-center rounded-sm transition-colors hover:bg-hover"
-              :class="activeRail === 'agents' ? 'text-ink-pen' : 'text-muted'"
-              @click="switchRail('agents')"
-            >
-              <User class="size-4" />
-              <UiSelectionMark v-if="activeRail === 'agents'" class="left-1! w-6!" />
-            </button>
-
-            <div class="my-1 h-px w-6 bg-line" />
-
-            <!-- Provider icons -->
-            <button
-              v-for="group in providerGroups"
-              :key="group.id"
-              type="button"
-              :title="group.label"
-              class="relative flex size-8 cursor-pointer items-center justify-center rounded-sm transition-colors hover:bg-hover"
-              :class="activeRail === group.id ? 'text-ink-pen' : 'opacity-75 hover:opacity-100'"
-              @click="switchRail(group.id)"
-            >
-              <ProviderIcon :provider-id="group.id" :label="group.label" :size="17" />
-              <UiSelectionMark v-if="activeRail === group.id" class="left-1! w-6!" />
-            </button>
-          </div>
-
-          <button
-            type="button"
-            :title="t('workHub.target.addProvider')"
-            class="flex size-8 cursor-pointer items-center justify-center rounded-sm text-muted transition-colors hover:bg-hover hover:text-ink"
-            @click="() => { close(); providersStore.openAddProvider() }"
-          >
-            <Plus class="size-4" />
-          </button>
-        </aside>
-
-        <!-- Middle search & list column -->
-        <div class="flex min-w-0 flex-1 flex-col overflow-hidden">
-          <div class="px-3 pt-2 pb-1">
-            <div class="flex items-center gap-2 border-b border-line pb-2 transition-colors focus-within:border-feature-blue">
-              <Search class="size-3.5 shrink-0 text-muted" />
-              <input
-                ref="searchEl"
-                v-model="query"
-                type="search"
-                :placeholder="t('workHub.target.search')"
-                class="w-full border-0 bg-transparent text-caption text-ink outline-none placeholder:text-faint"
-              />
+          <!-- Middle search & list column -->
+          <div class="flex min-h-0 min-w-0 flex-1 flex-col overflow-hidden">
+            <div class="px-3 pt-2 pb-1">
+              <div class="flex items-center gap-2 border-b border-line pb-2 transition-colors focus-within:border-feature-blue">
+                <Search class="size-3.5 shrink-0 text-muted" />
+                <input
+                  ref="searchEl"
+                  v-model="query"
+                  type="search"
+                  :placeholder="t('workHub.target.search')"
+                  class="w-full border-0 bg-transparent text-caption text-ink outline-none placeholder:text-faint"
+                />
+              </div>
             </div>
-          </div>
 
-          <div class="flex min-h-0 flex-1 flex-col gap-2 overflow-y-auto px-2 py-1.5">
-            <!-- 0. RECENTES -->
-            <template v-if="activeRail === 'all' && !normalizedQuery && recentTargets.length > 0">
-              <p class="px-2 pt-0.5 text-micro font-semibold tracking-wider text-faint uppercase">{{ t('workHub.target.recent') }}</p>
-              <button
-                v-for="item in recentTargets"
-                :key="item.key"
-                type="button"
-                class="flex w-full cursor-pointer items-center justify-between gap-2 rounded-sm px-2 py-1.5 text-left transition-colors hover:bg-hover text-ink"
-                @click="pickRecent(item)"
-              >
-                <div class="flex min-w-0 items-center gap-2.5">
-                  <span v-if="item.kind === 'team' && item.members.length > 1" class="flex shrink-0 items-center -space-x-1.5">
-                    <span
-                      v-for="m in item.members.slice(0, 3)"
-                      :key="`${m.projectId}-${m.agentId}`"
-                      class="inline-flex shrink-0 overflow-hidden rounded-full border border-surface bg-surface-2"
-                    >
-                      <AgentPortrait :who="m.agentId" :size="18" />
-                    </span>
-                  </span>
-                  <AgentPortrait v-else-if="item.kind === 'agent' && item.members[0]" :who="item.members[0].agentId" :size="18" class="shrink-0" />
-                  <ProviderIcon v-else-if="item.providerId" :provider-id="item.providerId" :size="15" />
-                  <div class="flex min-w-0 flex-col">
-                    <span class="truncate text-caption font-medium text-ink">{{ item.label }}</span>
-                    <span v-if="item.subtitle" class="truncate text-micro text-faint">{{ item.subtitle }}</span>
-                  </div>
-                </div>
-              </button>
-            </template>
-
-            <!-- 1. TIMES -->
-            <template v-if="(activeRail === 'all' || activeRail === 'teams') && filteredTeams.length > 0">
-              <p class="px-2 pt-0.5 text-micro font-semibold tracking-wider text-faint uppercase">{{ t('workHub.target.flows') }}</p>
-              <button
-                v-for="team in filteredTeams"
-                :key="team.key"
-                type="button"
-                class="flex w-full cursor-pointer items-center justify-between gap-2 rounded-sm px-2 py-1.5 text-left transition-colors hover:bg-hover"
-                :class="isTeamActive(team) ? SELECTED_ROW_CLASSES : 'text-ink'"
-                @click="pickTeam(team)"
-              >
-                <div class="flex min-w-0 items-center gap-2.5">
-                  <!-- Grouped overlapping agent icons -->
-                  <span class="flex shrink-0 items-center -space-x-1.5">
-                    <span
-                      v-for="m in team.members.slice(0, 3)"
-                      :key="`${m.projectId}-${m.agentId}`"
-                      class="inline-flex shrink-0 overflow-hidden rounded-full border border-surface bg-surface-2"
-                    >
-                      <AgentPortrait :who="m.agentId" :size="20" />
-                    </span>
-                    <span
-                      v-if="team.members.length > 3"
-                      class="inline-flex size-5 items-center justify-center rounded-full border border-surface bg-surface-2 text-micro font-semibold text-muted"
-                    >
-                      +{{ team.members.length - 3 }}
-                    </span>
-                  </span>
-                  <div class="flex min-w-0 flex-col">
-                    <span class="truncate text-caption font-medium">{{ team.name }}</span>
-                    <span class="truncate text-micro text-faint">{{ team.projectName }} · {{ team.agentCount }} agentes</span>
-                  </div>
-                </div>
-                <UiSelectionMark v-if="isTeamActive(team)" />
-              </button>
-            </template>
-
-            <!-- 2. AGENTES ÚNICOS -->
-            <template v-if="(activeRail === 'all' || activeRail === 'agents') && filteredAgents.length > 0">
-              <p class="px-2 pt-1.5 text-micro font-semibold tracking-wider text-faint uppercase">{{ t('workHub.target.agents') }}</p>
-              <button
-                v-for="item in filteredAgents"
-                :key="item.key"
-                type="button"
-                class="flex w-full cursor-pointer items-center justify-between gap-2 rounded-sm px-2 py-1.5 text-left transition-colors hover:bg-hover"
-                :class="isAgentActive(item) ? SELECTED_ROW_CLASSES : 'text-ink'"
-                @click="pickAgent(item)"
-              >
-                <div class="flex min-w-0 items-center gap-2.5">
-                  <AgentPortrait :who="item.member.agentId" :size="20" class="shrink-0" />
-                  <div class="flex min-w-0 flex-col">
-                    <span class="truncate text-caption font-medium">{{ item.agent.name }}</span>
-                    <span class="truncate text-micro text-faint">{{ item.agent.role || item.projectName }}</span>
-                  </div>
-                </div>
-                <UiSelectionMark v-if="isAgentActive(item)" />
-              </button>
-            </template>
-
-            <!-- 3. MODELOS POR PROVEDOR -->
-            <template v-if="activeRail === 'all'">
-              <template v-for="group in visibleProviderGroups" :key="group.id">
-                <p class="px-2 pt-1.5 text-micro font-semibold tracking-wider text-faint uppercase">
-                  {{ group.label }}
-                </p>
+            <div class="flex min-h-0 flex-1 flex-col gap-2 overflow-y-auto px-2 py-1.5">
+              <!-- 0. RECENTES -->
+              <template v-if="activeRail === 'all' && !normalizedQuery && recentTargets.length > 0">
+                <p class="px-2 pt-0.5 text-micro font-semibold tracking-wider text-faint uppercase">{{ t('workHub.target.recent') }}</p>
                 <button
-                  v-for="m in group.models.slice(0, normalizedQuery ? 30 : 4)"
-                  :key="`${group.id}:${m.baseModelId}`"
+                  v-for="item in recentTargets"
+                  :key="item.key"
                   type="button"
-                  class="flex w-full cursor-pointer items-center justify-between gap-2 rounded-sm px-2 py-1.5 text-left transition-colors hover:bg-hover"
-                  :class="isModelActive(group.id, m.baseModelId) ? SELECTED_ROW_CLASSES : 'text-ink'"
-                  @click="pickModel(group.id, m.baseModelId, m.displayName)"
+                  class="flex w-full cursor-pointer items-center justify-between gap-2 rounded-sm px-2 py-1.5 text-left transition-colors hover:bg-hover text-ink"
+                  @click="pickRecent(item)"
                 >
                   <div class="flex min-w-0 items-center gap-2.5">
-                    <ProviderIcon :provider-id="group.id" :label="group.label" :size="15" />
-                    <span class="truncate text-caption font-medium">{{ m.displayName }}</span>
+                    <span v-if="item.kind === 'team' && item.members.length > 1" class="flex shrink-0 items-center -space-x-1.5">
+                      <span
+                        v-for="m in item.members.slice(0, 3)"
+                        :key="`${m.projectId}-${m.agentId}`"
+                        class="inline-flex shrink-0 overflow-hidden rounded-full border border-surface bg-surface-2"
+                      >
+                        <AgentPortrait :who="m.agentId" :size="18" />
+                      </span>
+                    </span>
+                    <AgentPortrait v-else-if="item.kind === 'agent' && item.members[0]" :who="item.members[0].agentId" :size="18" class="shrink-0" />
+                    <ProviderIcon v-else-if="item.providerId" :provider-id="item.providerId" :size="15" />
+                    <div class="flex min-w-0 flex-col">
+                      <span class="truncate text-caption font-medium text-ink">{{ item.label }}</span>
+                      <span v-if="item.subtitle" class="truncate text-micro text-faint">{{ item.subtitle }}</span>
+                    </div>
                   </div>
-                  <div class="flex shrink-0 items-center gap-2">
-                    <Transition
-                      enter-active-class="transition-all duration-150 ease-out"
-                      enter-from-class="opacity-0 scale-95"
-                      enter-to-class="opacity-100 scale-100"
-                      leave-active-class="transition-all duration-100 ease-in"
-                      leave-from-class="opacity-100 scale-100"
-                      leave-to-class="opacity-0 scale-95"
-                    >
-                      <EffortSlider
-                        v-if="isModelActive(group.id, m.baseModelId)"
-                        :model-value="selectedEffort"
-                        :levels="effortsFor(m.supportedEfforts)"
-                        inline
-                        @change="(val) => pickEffort(group.id, m.baseModelId, m.displayName, val)"
-                      />
-                    </Transition>
-                  </div>
-                  <UiSelectionMark v-if="isModelActive(group.id, m.baseModelId)" />
                 </button>
               </template>
-            </template>
 
-            <!-- Single provider tab -->
-            <template v-else-if="activeRail !== 'teams' && activeRail !== 'agents'">
-              <button
-                v-for="m in activeProviderModels"
-                :key="`${activeRail}:${m.baseModelId}`"
-                type="button"
-                class="flex w-full cursor-pointer items-center justify-between gap-2 rounded-sm px-2 py-1.5 text-left transition-colors hover:bg-hover"
-                :class="isModelActive(activeRail, m.baseModelId) ? SELECTED_ROW_CLASSES : 'text-ink'"
-                @click="pickModel(activeRail, m.baseModelId, m.displayName)"
-              >
-                <div class="flex min-w-0 items-center gap-2.5">
-                  <ProviderIcon :provider-id="activeRail" :size="15" />
-                  <span class="truncate text-caption font-medium">{{ m.displayName }}</span>
-                </div>
-                <div class="flex shrink-0 items-center gap-2">
-                  <Transition
-                    enter-active-class="transition-all duration-150 ease-out"
-                    enter-from-class="opacity-0 scale-95"
-                    enter-to-class="opacity-100 scale-100"
-                    leave-active-class="transition-all duration-100 ease-in"
-                    leave-from-class="opacity-100 scale-100"
-                    leave-to-class="opacity-0 scale-95"
-                  >
-                    <EffortSlider
-                      v-if="isModelActive(activeRail, m.baseModelId)"
-                      :model-value="selectedEffort"
-                      :levels="effortsFor(m.supportedEfforts)"
-                      inline
-                      @change="(val) => pickEffort(activeRail, m.baseModelId, m.displayName, val)"
-                    />
-                  </Transition>
-                </div>
-                <UiSelectionMark v-if="isModelActive(activeRail, m.baseModelId)" />
-              </button>
-              <button
-                v-if="hasMoreModels"
-                type="button"
-                class="cursor-pointer px-2 py-1.5 text-left text-caption text-muted hover:text-ink"
-                @click="showAllModels = true"
-              >
-                Mostrar mais
-              </button>
-            </template>
+              <!-- 1. TIMES -->
+              <template v-if="(activeRail === 'all' || activeRail === 'teams') && filteredTeams.length > 0">
+                <p class="px-2 pt-0.5 text-micro font-semibold tracking-wider text-faint uppercase">{{ t('workHub.target.flows') }}</p>
+                <button
+                  v-for="team in filteredTeams"
+                  :key="team.key"
+                  type="button"
+                  class="flex w-full cursor-pointer items-center justify-between gap-2 rounded-sm px-2 py-1.5 text-left transition-colors hover:bg-hover"
+                  :class="isTeamActive(team) ? SELECTED_ROW_CLASSES : 'text-ink'"
+                  @click="pickTeam(team)"
+                >
+                  <div class="flex min-w-0 items-center gap-2.5">
+                    <!-- Grouped overlapping agent icons -->
+                    <span class="flex shrink-0 items-center -space-x-1.5">
+                      <span
+                        v-for="m in team.members.slice(0, 3)"
+                        :key="`${m.projectId}-${m.agentId}`"
+                        class="inline-flex shrink-0 overflow-hidden rounded-full border border-surface bg-surface-2"
+                      >
+                        <AgentPortrait :who="m.agentId" :size="20" />
+                      </span>
+                      <span
+                        v-if="team.members.length > 3"
+                        class="inline-flex size-5 items-center justify-center rounded-full border border-surface bg-surface-2 text-micro font-semibold text-muted"
+                      >
+                        +{{ team.members.length - 3 }}
+                      </span>
+                    </span>
+                    <div class="flex min-w-0 flex-col">
+                      <span class="truncate text-caption font-medium">{{ team.name }}</span>
+                      <span class="truncate text-micro text-faint">{{ team.projectName }} · {{ agentCountLabel(team.agentCount) }}</span>
+                    </div>
+                  </div>
+                  <UiSelectionMark v-if="isTeamActive(team)" />
+                </button>
+              </template>
 
-            <p
-              v-if="
-                (activeRail === 'teams' && filteredTeams.length === 0) ||
-                (activeRail === 'agents' && filteredAgents.length === 0)
-              "
-              class="py-8 text-center text-tiny text-muted"
-            >
-              Nenhum item encontrado.
-            </p>
+              <!-- 2. AGENTES ÚNICOS -->
+              <template v-if="(activeRail === 'all' || activeRail === 'agents') && filteredAgents.length > 0">
+                <p class="px-2 pt-1.5 text-micro font-semibold tracking-wider text-faint uppercase">{{ t('workHub.target.agents') }}</p>
+                <button
+                  v-for="item in filteredAgents"
+                  :key="item.key"
+                  type="button"
+                  class="flex w-full cursor-pointer items-center justify-between gap-2 rounded-sm px-2 py-1.5 text-left transition-colors hover:bg-hover"
+                  :class="isAgentActive(item) ? SELECTED_ROW_CLASSES : 'text-ink'"
+                  @click="pickAgent(item)"
+                >
+                  <div class="flex min-w-0 items-center gap-2.5">
+                    <AgentPortrait :who="item.member.agentId" :size="20" class="shrink-0" />
+                    <div class="flex min-w-0 flex-col">
+                      <span class="truncate text-caption font-medium">{{ item.agent.name }}</span>
+                      <span class="truncate text-micro text-faint">{{ item.agent.role || item.projectName }}</span>
+                    </div>
+                  </div>
+                  <UiSelectionMark v-if="isAgentActive(item)" />
+                </button>
+              </template>
+
+              <!-- 3. MODELOS POR PROVEDOR -->
+              <template v-if="activeRail === 'all'">
+                <template v-for="group in visibleProviderGroups" :key="group.id">
+                  <p class="px-2 pt-1.5 text-micro font-semibold tracking-wider text-faint uppercase">
+                    {{ group.label }}
+                  </p>
+                  <ThreadModelRow
+                    v-for="m in group.models.slice(0, normalizedQuery ? 30 : 4)"
+                    :key="`${group.id}:${m.baseModelId}`"
+                    :provider-id="group.id"
+                    :provider-label="group.label"
+                    :name="m.displayName"
+                    :active="isModelActive(group.id, m.baseModelId)"
+                    :effort="selectedEffort"
+                    :levels="effortsFor(m.supportedEfforts)"
+                    :compact="compact"
+                    @pick="pickModel(group.id, m.baseModelId, m.displayName)"
+                    @effort="pickEffort(group.id, m.baseModelId, m.displayName, $event)"
+                  />
+                </template>
+              </template>
+
+              <!-- Single provider tab -->
+              <template v-else-if="activeRail !== 'teams' && activeRail !== 'agents'">
+                <ThreadModelRow
+                  v-for="m in activeProviderModels"
+                  :key="`${activeRail}:${m.baseModelId}`"
+                  :provider-id="activeRail"
+                  :name="m.displayName"
+                  :active="isModelActive(activeRail, m.baseModelId)"
+                  :effort="selectedEffort"
+                  :levels="effortsFor(m.supportedEfforts)"
+                  :compact="compact"
+                  @pick="pickModel(activeRail, m.baseModelId, m.displayName)"
+                  @effort="pickEffort(activeRail, m.baseModelId, m.displayName, $event)"
+                />
+                <button
+                  v-if="hasMoreModels"
+                  type="button"
+                  class="cursor-pointer px-2 py-1.5 text-left text-caption text-muted hover:text-ink"
+                  @click="showAllModels = true"
+                >
+                  {{ t('workHub.target.showMore') }}
+                </button>
+              </template>
+
+              <p
+                v-if="
+                  (activeRail === 'teams' && filteredTeams.length === 0) ||
+                  (activeRail === 'agents' && filteredAgents.length === 0)
+                "
+                class="py-8 text-center text-tiny text-muted"
+              >
+                {{ t('workHub.target.empty') }}
+              </p>
+            </div>
           </div>
         </div>
-      </div>
 
-      <!-- Compact bottom footer -->
-      <footer class="flex items-center justify-end gap-2 border-t border-line bg-surface-2/30 px-3 py-1.5 text-tiny">
-        <button
-          type="button"
-          class="cursor-pointer rounded-sm px-2 py-0.5 text-muted transition-colors hover:bg-hover hover:text-ink"
-          @click="() => { close(); providersStore.openSetup() }"
-        >
-          Gerenciar provedores
-        </button>
-      </footer>
-    </div>
+        <!-- Compact bottom footer -->
+        <footer class="flex items-center justify-end gap-2 border-t border-line bg-surface-2/30 px-3 py-1.5 text-tiny">
+          <button
+            type="button"
+            class="cursor-pointer rounded-sm px-2 py-0.5 text-muted transition-colors hover:bg-hover hover:text-ink"
+            @click="() => { close(); providersStore.openSetup() }"
+          >
+            {{ t('workHub.target.manageProviders') }}
+          </button>
+        </footer>
+      </div>
+    </Teleport>
   </div>
 </template>

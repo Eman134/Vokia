@@ -1,5 +1,6 @@
 import { defineStore } from 'pinia'
 import { computed, ref, shallowRef, watch } from 'vue'
+import { useNavigation } from '../../shell/useNavigation'
 import { useShellLayout } from '../../shell/useShellLayout'
 import { useProjects } from '../projects/useProjects'
 import { usePtyTerminals } from '../terminal/usePtyTerminals'
@@ -20,6 +21,7 @@ export const useSidePanel = defineStore('sidePanel', () => {
   const pty = usePtyTerminals()
   const projects = useProjects()
   const shellLayout = useShellLayout()
+  const navigation = useNavigation()
   const choosing = ref(false)
   const diffTarget = shallowRef<DiffTarget | null>(null)
   // Onde o terminal é desenhado quando a aba dele está à vista.
@@ -27,9 +29,12 @@ export const useSidePanel = defineStore('sidePanel', () => {
   let filesHidden = false
   let hiddenByFocusMode = false
 
-  const tabsShown = computed(() => tree.openFiles.length > 0 && (tree.editorLayout === 'split' || tree.editorLayout === 'full'))
-  const columnShown = computed(() => choosing.value || tabsShown.value)
-  const filesShown = computed(() => tree.visible)
+  // O onboarding ocupa a janela inteira: o panel só some da vista, e o que estava aberto volta ao sair dele.
+  const suspended = computed(() => navigation.page === 'onboarding')
+  const tabsOpen = computed(() => tree.openFiles.length > 0 && (tree.editorLayout === 'split' || tree.editorLayout === 'full'))
+  const tabsShown = computed(() => !suspended.value && tabsOpen.value)
+  const columnShown = computed(() => !suspended.value && (choosing.value || tabsOpen.value))
+  const filesShown = computed(() => !suspended.value && tree.visible)
   const shown = computed(() => columnShown.value || filesShown.value)
   const activeKind = computed(() => (tree.activeFilePath ? panelTabKind(tree.activeFilePath) : null))
 
@@ -124,7 +129,7 @@ export const useSidePanel = defineStore('sidePanel', () => {
       pinned: [...tree.pinnedFiles],
       active: tree.activeFilePath,
       roots: tree.tabRoots,
-      shown: tabsShown.value,
+      shown: tabsOpen.value,
     })
   }
   watch(

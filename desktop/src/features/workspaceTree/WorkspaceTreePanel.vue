@@ -3,6 +3,7 @@ import { computed, provide, ref } from 'vue'
 import { useI18n } from 'vue-i18n'
 import { moveFocusInContainer } from '../../ui/keyboardNav'
 import { HIDDEN_SCROLLBAR_CLASSES } from '../../ui/pageLayout'
+import { useSidePanel } from '../sidePanel/useSidePanel'
 import ChangedFilesList from './panel/ChangedFilesList.vue'
 import FileDragGhost from './panel/FileDragGhost.vue'
 import OpenEditorsList from './panel/OpenEditorsList.vue'
@@ -20,6 +21,7 @@ const COLUMN_CLASSES = 'relative flex h-full min-h-0 max-w-[45vw] shrink-0 flex-
 
 const { t } = useI18n()
 const tree = useWorkspaceTree()
+const sidePanel = useSidePanel()
 const treeContainer = ref<HTMLElement>()
 const contextMenu = ref<InstanceType<typeof TreeContextMenu>>()
 const artifactMenu = ref<InstanceType<typeof PanelArtifactMenu>>()
@@ -45,7 +47,7 @@ function onFilterKeydown(event: KeyboardEvent): void {
 </script>
 
 <template>
-  <aside v-if="tree.visible" data-testid="workspace-tree-panel" :style="widthStyle" :class="COLUMN_CLASSES">
+  <aside v-if="sidePanel.filesShown" data-testid="workspace-tree-panel" :style="widthStyle" :class="COLUMN_CLASSES">
     <div class="absolute top-0 bottom-0 left-0 z-10 w-1 cursor-col-resize hover:bg-accent/40" aria-hidden="true" @pointerdown="startResize" @dblclick="tree.resetWidth" />
 
     <!-- `w-0 min-w-full`: cabeçalho e trechos de busca não ditam a largura automática. -->
