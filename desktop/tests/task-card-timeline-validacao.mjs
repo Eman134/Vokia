@@ -5,6 +5,8 @@ import { createJiti } from 'jiti'
 
 const jiti = createJiti(import.meta.url)
 const { buildTimeline, executionExtras, partitionThread } = jiti('../src/features/team/timeline.ts')
+const { sentRunCards } = jiti('../src/features/team/conversation/useThreadRunCards.ts')
+const { updateSentence } = jiti('../src/features/team/taskCard/taskRunSentence.ts')
 
 const results = []
 
@@ -25,8 +27,8 @@ const runPrompt = (time) => message('user', 'lead', 'Execute o item "Vídeo".\n\
 const result = (time) => ({ type: 'task-result', projectId: 1, objective: 'Vídeo', concluded: true, turns: 3, agents: [], time })
 const artifact = (id, createdAt) => ({ id, kind: 'documento', title: id, summary: '', itemId: 'item-1', createdAt, updatedAt: createdAt })
 
-const first = { id: 1, startedAt: 10 * MINUTE, endedAt: 20 * MINUTE }
-const second = { id: 2, startedAt: 30 * MINUTE, endedAt: null }
+const first = { id: 1, startedAt: 10 * MINUTE, endedAt: 20 * MINUTE, sentAt: [10 * MINUTE] }
+const second = { id: 2, startedAt: 30 * MINUTE, endedAt: null, sentAt: [30 * MINUTE] }
 
 test('troca entre agentes, pedido de execução e resultado vão para o card da execução', () => {
   const entries = [
@@ -78,7 +80,7 @@ test('o card entra antes do pedido do usuário que abriu a execução e o artefa
     items.map((item) => item.type),
     ['entry', 'task-run', 'artifact', 'entry'],
   )
-  assert.equal(items[1].executionId, 1)
+  assert.equal(items[1].key, 'run-1-0')
 })
 
 test('extras depois da última mensagem ainda aparecem e as chaves não se repetem', () => {
@@ -89,6 +91,44 @@ test('extras depois da última mensagem ainda aparecem e as chaves não se repet
     ['entry', 'task-run', 'artifact'],
   )
   assert.equal(new Set(items.map((item) => item.key)).size, items.length)
+})
+
+test('cada update entra na conversa na hora em que foi enviado, depois do que veio antes dele', () => {
+  const run = { ...second, sentAt: [30 * MINUTE, 35 * MINUTE] }
+  const between = message('user', 'lead', 'Use tom informal', 32 * MINUTE)
+  const items = buildTimeline([between], false, executionExtras([run], []))
+  assert.deepEqual(items.map((item) => item.key.startsWith('run-') ? item.key : item.type), ['run-2-0', 'entry', 'run-2-1'])
+})
+
+const face = (done, phase = 'executando') => ({
+  phase,
+  title: 'Vídeo',
+  criteriaDone: done,
+  criteriaTotal: 2,
+  stages: [],
+  criteria: ['Roteiro', 'Edição'].map((text, index) => ({ id: `c${index}`, text, done: index < done, blocked: false })),
+})
+const sentUpdate = (id, moment, done, phase) => ({ id, sentAt: id * MINUTE, agent: 'lead', moment, face: face(done, phase) })
+const snapshot = (id, updates) => ({ ...updates.at(-1).face, execution: { id }, updates })
+
+test('só o último card enviado na thread fica vivo, mesmo havendo execuções anteriores', () => {
+  const sent = sentRunCards([
+    snapshot(1, [sentUpdate(1, 'andamento', 0), sentUpdate(2, 'parada', 0)]),
+    snapshot(2, [sentUpdate(3, 'andamento', 0)]),
+  ])
+  assert.deepEqual(sent.map((entry) => entry.next?.id), [2, 3, undefined])
+  assert.deepEqual(sent.map((entry) => entry.previous?.id), [undefined, 1, undefined], 'nova execução não compara com a anterior')
+})
+
+test('a fala do agente diz o que mudou desde o envio anterior', () => {
+  const started = sentUpdate(1, 'andamento', 0)
+  assert.match(updateSentence(started, undefined), /Comecei/)
+  assert.match(updateSentence(sentUpdate(1, 'andamento', 0, 'fila'), undefined), /Recebi/)
+  assert.match(updateSentence(sentUpdate(2, 'andamento', 1), started), /Roteiro/)
+  assert.match(updateSentence(sentUpdate(2, 'andamento', 2), started), /2 critérios/)
+  assert.match(updateSentence(sentUpdate(3, 'andamento', 0), sentUpdate(2, 'pergunta', 0)), /Resposta/)
+  assert.match(updateSentence(sentUpdate(3, 'andamento', 0), sentUpdate(2, 'andamento', 1)), /mudou/, 'critério desmarcado não vira critério pronto')
+  assert.match(updateSentence(sentUpdate(3, 'falhou', 1), started), /Não consegui/)
 })
 
 const decisionExtra = (decisionId, agent, time) => ({

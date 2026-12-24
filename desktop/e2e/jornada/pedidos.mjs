@@ -62,15 +62,19 @@ async function checkDeletion(ctx) {
   const { id } = state.guideCard
   const first = await requestDeletion(ctx)
   check('nada é apagado antes de o usuário confirmar', (await reader.card(id)) !== null)
+  check('a confirmação aparece no canal em que o usuário pediu', first.channelId === state.channel.id && !first.itemId, first)
   await user.answer(first, label('decisions.commandConfirmDeny'))
   await user.waitIdle('recusa da exclusão')
   check('cancelar mantém o card', (await reader.card(id)) !== null)
 
   const second = await requestDeletion(ctx)
+  const beforeAnswer = user.lastMessageId()
   await user.answer(second, label('decisions.commandConfirmAllow'))
   const removed = await user.waitFor('o card ser apagado', EFFECT_TIMEOUT_MS, async () => (await reader.card(id)) === null)
   await user.waitIdle('exclusão confirmada')
-  check('confirmar apaga o card', removed)
+  check('confirmar apaga o card e ele não volta', removed && (await reader.card(id)) === null)
+  const replies = user.messagesSince(beforeAnswer)
+  check('o resultado da exclusão chega no mesmo canal', replies.length > 0 && replies.every((message) => message.channel_id === state.channel.id), replies)
 }
 
 export const REQUEST_SCENARIOS = [

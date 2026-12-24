@@ -21,7 +21,7 @@ pub(super) async fn run(call: CommandCall<'_>) -> Result<Value, DispatchError> {
             parse_args(arguments)?,
         )),
         "move_backlog_item" => {
-            json_result(backlog::move_backlog_item_exec(app, parse_args(arguments)?))
+            json_result(backlog::move_backlog_item_exec(app, caller, parse_args(arguments)?))
         }
         "reorder_backlog_column" => json_result(backlog::reorder_backlog_column_exec(
             app,
@@ -43,7 +43,7 @@ pub(super) async fn run(call: CommandCall<'_>) -> Result<Value, DispatchError> {
         "stop_task_run" => {
             json_result(backlog::stop_task_run_exec(app, parse_args(arguments)?).await)
         }
-        "save_item_plan" => json_result(backlog::save_item_plan_exec(app, parse_args(arguments)?)),
+        "save_item_plan" => json_result(backlog::save_item_plan_exec(app, caller, parse_args(arguments)?)),
         "add_backlog_label" => {
             json_result(backlog::add_backlog_label_exec(app, parse_args(arguments)?))
         }

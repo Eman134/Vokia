@@ -25,7 +25,7 @@ import { useFeed } from '../team/useFeed'
 import { liveTimeline } from './liveTimeline'
 import { useConsole } from './useConsole'
 
-const props = defineProps<{ agent: AgentProfile; state: AgentState; since?: number; activity?: TurnActivity; itemId?: string }>()
+const props = defineProps<{ agent: AgentProfile; state: AgentState; since?: number; activity?: TurnActivity; itemId?: string; hideStop?: boolean }>()
 
 const SENDING_LABEL = 'Enviando…'
 const THINKING_LABEL = 'Pensando…'
@@ -162,6 +162,7 @@ const label = computed(() => {
         @restore="overrides.restore(agent.id)"
       />
       <button
+        v-if="!hideStop"
         type="button"
         class="inline-flex shrink-0 cursor-pointer items-center gap-1 rounded-sm border border-line bg-surface px-1.5 py-0.5 text-tiny font-medium text-danger opacity-0 transition-opacity duration-150 hover:bg-danger-soft focus-visible:opacity-100 group-hover:opacity-100 disabled:opacity-40 motion-reduce:transition-none"
         :disabled="stopping"

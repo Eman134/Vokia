@@ -25,7 +25,9 @@
       "channelNotFound": "O canal #{name} não existe neste projeto.",
       "notMember": "Você não é membro deste canal.",
       "invalidName": "Nome de canal inválido: use de 2 a 32 letras minúsculas, números ou hífen.",
-      "generalExists": "O canal #geral já existe."
+      "generalExists": "O canal #geral já existe.",
+      "posted": "Mensagem gravada no canal {name}.",
+      "mentionDoesNotCall": "A menção não aciona {names}: ninguém vai responder a ela. Se precisa do trabalho ou da resposta, use delegate."
     },
     "firecrawl": {
       "missingTool": "Informe a ferramenta em `tool`.",
@@ -254,6 +256,7 @@
     "agentOriginNotAllowed": "A origem agente só vale para card criado por agente.",
     "agentForbiddenColumn": "Agente não move card para {column}.",
     "cardClosed": "O card {id} já está em Done.",
+    "planNotApproved": "O plano do card {id} ainda espera a aprovação do usuário no próprio card: não comece a execução. Encerre o turno; aprovar o plano inicia o trabalho.",
     "cardNotOwned": "O card {id} não é seu nem do pedido atual.",
     "cardInReady": "O card {id} está em Ready: só o usuário altera.",
     "invalidOrchestrationField": "O campo {field} da orquestração não aceita o valor {value}.",

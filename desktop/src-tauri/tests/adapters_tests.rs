@@ -2169,3 +2169,67 @@ fn antigravity_sem_uso_por_passo_mantem_o_uso_do_resultado() {
 
     assert_eq!((usage.input_tokens, usage.output_tokens, usage.context_tokens), (Some(100), Some(5), None));
 }
+
+// Visto na jornada com o Claude real: com a cota alta o Econômico trocava o haiku escolhido pelo padrão da CLI, mais caro.
+#[test]
+fn economico_nao_troca_o_modelo_do_usuario_por_nivel_sem_modelo() {
+    use crate::orchestrator::economy::{apply_level, EconomyLevel, ModelPolicy};
+    use crate::orchestrator::fallback::{resolve_candidates_with, LlmTarget};
+    use crate::providers::ProviderRegistry;
+    use tauri::Manager;
+
+    let data_dir = std::env::temp_dir().join(format!("vokia-economy-model-{}", std::process::id()));
+    std::fs::create_dir_all(&data_dir).unwrap();
+    let app = crate::mcp::support::build_app(&data_dir);
+    apply_level(app.handle(), EconomyLevel::Economic, true).expect("modo econômico");
+    let state = app.state::<crate::state::AppState>();
+    let agent = crate::agents::Agent::ember();
+    let team = app.state::<crate::agents::AgentRegistry>().team().expect("time");
+    let mut profile = team.profile(&agent).expect("perfil").clone();
+    profile.follow_default_llm = true;
+    profile.model_tier = None;
+    let resolved = |providers: &ProviderRegistry, model: &str| {
+        let active = LlmTarget {
+            cli: "claude".to_string(),
+            model_tier: None,
+            model: Some(model.to_string()),
+            reasoning_effort: None,
+        };
+        let policy = ModelPolicy { agent: Some(agent.clone()), route: None };
+        let first = resolve_candidates_with(&agent, &profile, providers, &state, Some(&active), &[], None, &policy)
+            .into_iter()
+            .next()
+            .expect("candidato");
+        (first.model, first.reasoning_effort)
+    };
+    let providers = app.state::<ProviderRegistry>();
+    let medium = Some("medium".to_string());
+
+    assert_eq!(resolved(&providers, "haiku"), ("haiku".to_string(), medium.clone()));
+    assert_eq!(resolved(&providers, "opus"), ("opus".to_string(), medium.clone()), "sem nível cadastrado só o esforço baixa");
+
+    let mut claude = providers.get("claude").expect("preset claude");
+    claude.tiers.basic = "claude-haiku-5-5".to_string();
+    claude.tiers.intermediate = "claude-sonnet-5-6".to_string();
+    claude.tiers.advanced = "claude-opus-5-6".to_string();
+    providers.save_provider(claude).expect("níveis");
+    assert_eq!(resolved(&providers, "haiku").0, "haiku", "apelido barato não sobe para o teto");
+    assert_eq!(resolved(&providers, "opus").0, "claude-sonnet-5-6", "caro desce para o teto");
+    let _ = std::fs::remove_dir_all(&data_dir);
+}
+
+#[test]
+fn nivel_do_modelo_vem_da_palavra_inteira_do_nome() {
+    use crate::providers::{ModelTier, ModelTiers};
+    let tiers = ModelTiers { basic: String::new(), intermediate: String::new(), advanced: String::new() };
+    for (model, expected) in [
+        ("gemini-3-pro", Some(ModelTier::Intermediate)),
+        ("gemini-3-flash", Some(ModelTier::Basic)),
+        ("gpt-5-mini", Some(ModelTier::Basic)),
+        ("claude-opus-5-6", Some(ModelTier::Advanced)),
+        ("haiku", Some(ModelTier::Basic)),
+        ("minimax-m2", None),
+    ] {
+        assert_eq!(tiers.tier_of(model), expected, "{model}");
+    }
+}

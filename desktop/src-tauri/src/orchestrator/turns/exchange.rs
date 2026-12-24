@@ -31,6 +31,8 @@ pub(in crate::orchestrator) struct Exchange<'a> {
     pub(in crate::orchestrator) run_id: Option<u64>,
     // Orquestrador a quem a resposta final do fluxo é endereçada quando ninguém mais espera por ela.
     pub(in crate::orchestrator) reply_to: Option<&'a Agent>,
+    // Quem pediu ainda precisa do resultado para concluir o próprio trabalho no card.
+    pub(in crate::orchestrator) awaits_return: bool,
 }
 
 impl<'a> Exchange<'a> {
@@ -39,6 +41,17 @@ impl<'a> Exchange<'a> {
             channel_id: self.channel_id,
             item_id: self.item_id,
         }
+    }
+
+    // O plano proposto se aprova no próprio card: até lá não há o que cobrar do agente, e um segundo cartão "Aprovar"
+    // não aprovaria nada.
+    pub(in crate::orchestrator) fn awaits_plan_approval(&self) -> bool {
+        self.item_id.is_some_and(|item_id| {
+            self.app
+                .state::<DbState>()
+                .db()
+                .is_some_and(|db| db.has_proposed_plan(self.key.project_id, item_id).unwrap_or(false))
+        })
     }
 
     // O card no prompt poupa ao agente uma ida à API só para chamar read_card; sem banco ou card ilegível,

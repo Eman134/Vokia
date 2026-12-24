@@ -11,7 +11,7 @@
     "confirmation": {
       "executed": "O usuário confirmou o comando `{command}` e ele foi executado. Resultado: {result}\nContinue a tarefa de onde parou, sem chamar esse comando de novo.",
       "failed": "O usuário confirmou o comando `{command}`, mas a execução falhou: {error}\nContinue a tarefa levando essa falha em conta e explique ao usuário o que aconteceu.",
-      "denied": "O usuário recusou o comando `{command}`; ele não foi executado. Continue a tarefa sem essa ação ou pergunte ao usuário como prefere seguir."
+      "denied": "O usuário recusou o comando `{command}`; ele não foi executado e a confirmação está encerrada. Reconheça isso em uma frase, sem abrir outra pergunta nem gravar na memória, e siga só se restar trabalho do pedido. Se o usuário pedir a ação de novo, chame o comando outra vez."
     },
     "commands": {
       "send_request": {
@@ -299,7 +299,7 @@
         "whenToUse": "Para ver todos os cards de um projeto com as colunas; use projectId de list_projects."
       },
       "save_backlog_item": {
-        "description": "Grava um item do backlog; em card existente a coluna não muda (use move_backlog_item).",
+        "description": "Grava um item do backlog; em card existente a coluna não muda (use move_backlog_item). base (o card antes da edição) grava só o que mudou e recusa card que não existe mais.",
         "whenToUse": "Para gravar um card completo já existente; prefira create_backlog_item para criar."
       },
       "create_backlog_item": {
@@ -331,7 +331,7 @@
         "whenToUse": "Para escolher se o card executa pelo flow ('team'), de ponta a ponta por um agente ('solo') ou automático (null). Parâmetros: projectId, itemId, executionStyle."
       },
       "get_task_card": {
-        "description": "Devolve o card vivo de uma execução de card: { execution { id, startedAt, endedAt, outcome, pauseRequested, error }, phase (fila|executando|pausando|pausada|aguardando_voce|revisao|concluida|parada|falhou), title, column, criteriaDone, criteriaTotal, stages [{ id, title, who, column, state, reviewGate }], active [{ agent, itemId, state }], decisions (pedidas ao usuário na execução, com resolvedAt/answer), artifacts, milestones [{ itemId, text, at }] } ou null se o card nunca executou. Parâmetros: projectId, itemId (card ou etapa; a etapa resolve para o card pai), executionId (opcional; padrão: a mais recente).",
+        "description": "Devolve o card vivo de uma execução de card: { execution { id, startedAt, endedAt, outcome, pauseRequested, error }, phase (fila|executando|pausando|pausada|aguardando_voce|revisao|concluida|parada|falhou), title, column, criteriaDone, criteriaTotal, criteria [{ id, text, done, blocked, blockedReason }], stages [{ id, title, who, column, state, reviewGate }], active [{ agent, itemId, state }], decisions (pedidas ao usuário na execução, com resolvedAt/answer), artifacts, milestones [{ itemId, text, at }], updates [{ id, sentAt, agent, moment (andamento|pergunta|pausada|revisao|concluida|parada|falhou), face { phase, title, criteriaDone, criteriaTotal, criteria, stages } }] (envios do card na conversa, do mais antigo ao atual; os anteriores ao último estão congelados) } ou null se o card nunca executou. Parâmetros: projectId, itemId (card ou etapa; a etapa resolve para o card pai), executionId (opcional; padrão: a mais recente).",
         "whenToUse": "Para acompanhar em que pé está a execução de um card, o que espera o usuário e o que já foi entregue."
       },
       "list_task_cards": {
@@ -371,7 +371,7 @@
         "whenToUse": "Para parar imediatamente uma task em andamento (projectId, itemId) e devolvê-la para Ready."
       },
       "save_item_plan": {
-        "description": "Grava o plano de um item do backlog (proposal no protocolo #plano-pronto com #lote, que é o formato recomendado; qualquer texto é aceito).",
+        "description": "Grava o plano de um item do backlog (proposal no protocolo #plano-pronto com #lote, que é o formato recomendado; qualquer texto é aceito). Vindo de agente, vinculado num card do usuário ainda não iniciado fica como proposto até o usuário aprovar.",
         "whenToUse": "Para gravar o plano de execução de um card."
       },
       "add_backlog_label": {

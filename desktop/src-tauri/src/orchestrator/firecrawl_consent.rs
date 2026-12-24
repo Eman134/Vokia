@@ -5,6 +5,7 @@ use crate::events::{Agent, DecisionKind};
 use crate::firecrawl::{self, FirecrawlConsent};
 use crate::i18n::{self, locale_from_app};
 use crate::mcp::SlotDecision;
+use crate::session_key::SessionKey;
 use crate::state::AppState;
 
 use super::error::FlowError;
@@ -26,12 +27,16 @@ pub(crate) fn request_consent(
         return Ok(());
     }
     let locale = locale_from_app(app);
+    let origin_item = {
+        let flow = state.flow.lock().map_err(|_| FlowError::QueuePoisoned)?;
+        flow.running.get(&SessionKey { project_id, agent: agent.clone() }).cloned()
+    };
     open_decision(
         app,
         state,
         agent,
         project_id,
-        None,
+        origin_item.as_deref(),
         &format!("usar o Firecrawl ({tool})"),
         SlotDecision {
             kind: DecisionKind::Consentimento,

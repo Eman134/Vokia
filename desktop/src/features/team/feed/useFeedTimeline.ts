@@ -97,7 +97,7 @@ export function useFeedTimeline(feed: Ref<FeedEntry[]>, screen: Ref<Conversation
       const hasLiveRunCard = cards.some((card) => card.execution.endedAt === null)
       const extras = [
         ...executionExtras(
-          cards.map((card) => card.execution),
+          cards.map((card) => ({ ...card.execution, sentAt: card.updates.map((update) => update.sentAt) })),
           cards.flatMap((card) => card.artifacts).filter((artifact) => !presentedInMessages(partition.visible, artifact.id)),
         ),
         ...decisionExtras(screen.value, hasLiveRunCard),
@@ -108,7 +108,5 @@ export function useFeedTimeline(feed: Ref<FeedEntry[]>, screen: Ref<Conversation
     return buildTimeline(entriesOf(screen.value), screen.value.kind === 'logs', extras)
   })
 
-  const absorbedByExecution = computed(() => threadPartition.value?.absorbed ?? new Map<number, FeedEntry[]>())
-
-  return { timeline, absorbedByExecution, entriesOf }
+  return { timeline, entriesOf }
 }

@@ -45,7 +45,7 @@ test('termo vazio ou só com espaços não acha nada', () => {
 
 test('cards de execução, decisões e entradas sem texto de mensagem não entram', () => {
   const timeline = [
-    { type: 'task-run', key: 'r1', executionId: 1 },
+    { type: 'task-run', key: 'run-1-0' },
     { type: 'decision', key: 'd1', decisionId: 1 },
     entry({ type: 'notice', time: 5, text: 'deploy em notice' }),
     entry(message(6, 'ember', 'deploy real')),

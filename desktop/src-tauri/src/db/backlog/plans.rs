@@ -5,16 +5,16 @@ use crate::events::Agent;
 use crate::orchestration::stages::plan_script_refusal;
 use crate::plan_proposal::{parse_proposal, PlanDraft, PlanLot};
 
-use super::cards::{activity_entry, find_card, fresh_card, insert_card, next_card_id, normalize_public_id, normalized_title, push_card_activity};
+use super::cards::{activity_entry, board_column, find_card, fresh_card, insert_card, next_card_id, normalize_public_id, normalized_title, push_card_activity};
 use super::activity_texts::ActivityTexts;
-use super::constants::{BOARD_COLUMNS, DEFAULT_COLUMN, EMPTY_PLAN, ITEM_STATES, ITEM_TYPES, ITEM_WITH_ERROR, LINKED_PLAN, LINKED_PLAN_REQUIRED, MICRO_TASK_STATUSES, ORIGINS, ORIGIN_USER, PLAN_IMPORTED_TEXT, PROPOSAL_REQUIRED, PROPOSED_PLAN, READY_COLUMN, ROTEIRO_REFUSED_NOTE, USER_CARD_TYPE, USER_OWNER};
+use super::constants::{BOARD_COLUMNS, DEFAULT_COLUMN, EMPTY_PLAN, IN_PROGRESS_COLUMN, ITEM_STATES, ITEM_TYPES, ITEM_WITH_ERROR, LINKED_PLAN, LINKED_PLAN_REQUIRED, MICRO_TASK_STATUSES, ORIGINS, ORIGIN_AGENT, ORIGIN_USER, PLAN_IMPORTED_TEXT, PROPOSAL_REQUIRED, PROPOSED_PLAN, READY_COLUMN, ROTEIRO_REFUSED_NOTE, USER_CARD_TYPE, USER_OWNER};
 use super::model::{BacklogItem, CardDraft, ItemPlanInput, LinkedPlan};
 use super::plan_cards::{create_plan_cards, refresh_parent_of, sync_plan_cards};
-use super::plan_stages::plan_stage_number;
+use super::plan_stages::{is_unstarted, plan_stage_number};
 use super::rows::{ensure_project, read_item};
 use super::sql::{ITEM_COLUMNS, UPSERT_PLAN_SQL};
 use super::super::artifacts::{
-    artifact_exists, artifact_id, artifact_updated_at, delete_artifact, read_plan_artifact, replace_artifact, upsert_artifact_row, upsert_plan_criteria, Artifact, ArtifactCriterion,
+    artifact_id, artifact_updated_at, delete_artifact, read_plan_artifact, replace_artifact, upsert_artifact_row, upsert_plan_criteria, Artifact, ArtifactCriterion,
 };
 use super::super::connection::Db;
 use super::super::error::DbError;
@@ -27,14 +27,9 @@ pub(super) fn write_item_plan(
     plan: &ItemPlanInput,
 ) -> Result<(), DbError> {
     let item = find_card(conn, project_id, item_id)?;
+    let previous = saved_plan_state(conn, project_id, item_id)?;
+    let was_linked = previous.as_deref() == Some(LINKED_PLAN);
     if plan.state == EMPTY_PLAN {
-        let previous: Option<String> = conn
-            .query_row(
-                "SELECT state FROM item_plans WHERE project_id = ?1 AND item_id = ?2",
-                params![project_id, item_id],
-                |row| row.get(0),
-            )
-            .optional()?;
         conn.execute(
             "DELETE FROM item_plans WHERE project_id = ?1 AND item_id = ?2",
             params![project_id, item_id],
@@ -46,7 +41,10 @@ pub(super) fn write_item_plan(
         return Ok(());
     }
     let linked = plan.plan.as_ref();
-    let own_plan = linked.is_none_or(|linked| linked.id == item_id);
+    let own_plan = match linked {
+        Some(linked) => linked.id == item_id || !card_exists(conn, project_id, &linked.id)?,
+        None => true,
+    };
     let proposal = plan.proposal.as_deref().filter(|text| !is_blank(text));
     let draft = proposal.filter(|_| own_plan).map(parse_proposal);
     let refusal = match &draft {
@@ -60,7 +58,7 @@ pub(super) fn write_item_plan(
             item_id,
             plan.state,
             plan.proposal,
-            linked.map(|linked| linked.id.as_str()),
+            linked.map(|linked| if draft.is_some() { item_id } else { linked.id.as_str() }),
             linked.map(|linked| linked.name.as_str()),
             linked.map(|linked| linked.meta.as_str()),
             plan.agent.as_deref().map(canonical_agent_id),
@@ -87,11 +85,17 @@ pub(super) fn write_item_plan(
             replace_artifact(conn, project_id, item_id, &item.title, text, author, draft)?;
         } else {
             validate_item(&item)?;
-            if !artifact_exists(conn, project_id, item_id)? {
+            let saved = read_plan_artifact(conn, project_id, &artifact_id(item_id))?;
+            let rewritten = was_linked && saved.as_ref().is_some_and(|plan| plan.detail != text);
+            if saved.is_none() {
                 replace_artifact(conn, project_id, item_id, &item.title, text, author, draft)?;
+            } else if rewritten {
+                upsert_artifact_row(conn, project_id, item_id, &item.title, text, author, draft)?;
+                upsert_plan_criteria(conn, project_id, &artifact_id(item_id), draft, true)?;
             }
             match refusal {
                 Some(motive) => push_card_activity(conn, project_id, item_id, format!("{ROTEIRO_REFUSED_NOTE}: {motive}"))?,
+                None if rewritten => sync_plan_cards(conn, project_id, &item, author, draft)?,
                 None => create_plan_cards(conn, project_id, &item, author, draft)?,
             }
         }
@@ -102,6 +106,25 @@ pub(super) fn write_item_plan(
             params![project_id, item_id, READY_COLUMN],
         )?;
         refresh_parent_of(conn, project_id, item_id)?;
+    }
+    Ok(())
+}
+
+fn saved_plan_state(conn: &Connection, project_id: i64, item_id: &str) -> Result<Option<String>, DbError> {
+    Ok(conn
+        .query_row(
+            "SELECT state FROM item_plans WHERE project_id = ?1 AND item_id = ?2",
+            params![project_id, item_id],
+            |row| row.get(0),
+        )
+        .optional()?)
+}
+
+// Quem começa a execução de um plano proposto é a aprovação do usuário, não o agente movendo o card.
+pub(super) fn ensure_plan_accepted(conn: &Connection, project_id: i64, item_id: &str, column: &str) -> Result<(), DbError> {
+    let proposed = column == IN_PROGRESS_COLUMN && saved_plan_state(conn, project_id, item_id)?.as_deref() == Some(PROPOSED_PLAN);
+    if proposed {
+        return Err(DbError::PlanNotApproved(item_id.to_string()));
     }
     Ok(())
 }
@@ -190,7 +213,37 @@ pub(super) fn roteiro_refusal(conn: &Connection, item: &BacklogItem, draft: &Pla
         .collect();
     Ok(plan_script_refusal(&snapshot, team, &lots))
 }
+
+fn card_exists(conn: &Connection, project_id: i64, id: &str) -> Result<bool, DbError> {
+    Ok(conn.query_row(
+        "SELECT EXISTS(SELECT 1 FROM backlog_items WHERE project_id = ?1 AND id = ?2)",
+        params![project_id, id],
+        |row| row.get(0),
+    )?)
+}
+
 impl Db {
+    // Quem aprova o plano de um card do usuário é o usuário: antes de o card começar, o "vinculado" do agente vira proposta.
+    pub fn agent_plan(&self, project_id: i64, item_id: &str, mut plan: ItemPlanInput) -> Result<ItemPlanInput, DbError> {
+        if plan.state == EMPTY_PLAN {
+            return Ok(plan);
+        }
+        let item = self.read_card(project_id, item_id)?;
+        let unstarted = is_unstarted(item.column.as_deref().unwrap_or(DEFAULT_COLUMN));
+        let approved = self.item_plan_state(project_id, item_id)?.as_deref() == Some(LINKED_PLAN);
+        // Com o card em execução, regravar o plano aceito acrescenta etapas a ele: não volta a ser proposta.
+        if approved && !unstarted && plan.proposal.as_deref().is_some_and(|text| !is_blank(text)) {
+            plan.state = LINKED_PLAN.to_string();
+            plan.plan.get_or_insert_with(|| LinkedPlan { id: item.id, name: item.title, meta: String::new() });
+            return Ok(plan);
+        }
+        let rewritten = plan.proposal.is_some() && plan.proposal != self.plan_proposal_text(project_id, item_id)?;
+        if plan.state == LINKED_PLAN && item.origin != ORIGIN_AGENT && unstarted && (!approved || rewritten) {
+            plan.state = PROPOSED_PLAN.to_string();
+            plan.plan = None;
+        }
+        Ok(plan)
+    }
 
     // Devolve true quando este pedido aprova o plano (passa a vinculado); regravar um plano já aceito não aprova de novo.
     pub fn save_item_plan(
@@ -203,13 +256,7 @@ impl Db {
         let mut conn = self.conn()?;
         let tx = conn.transaction()?;
         ensure_project(&tx, project_id)?;
-        let previous: Option<String> = tx
-            .query_row(
-                "SELECT state FROM item_plans WHERE project_id = ?1 AND item_id = ?2",
-                params![project_id, item_id],
-                |row| row.get(0),
-            )
-            .optional()?;
+        let previous = saved_plan_state(&tx, project_id, item_id)?;
         write_item_plan(&tx, project_id, item_id, plan)?;
         tx.commit()?;
         Ok(plan.state == LINKED_PLAN && previous.as_deref() != Some(LINKED_PLAN))
@@ -224,16 +271,15 @@ impl Db {
         Ok(self.item_plan_state(project_id, item_id)?.as_deref() == Some(PROPOSED_PLAN))
     }
 
+    pub fn ensure_agent_can_move(&self, project_id: i64, item_id: &str, column: &str) -> Result<(), DbError> {
+        let card = self.read_card(project_id, item_id)?;
+        ensure_plan_accepted(&*self.conn()?, project_id, &card.id, board_column(column)?)
+    }
+
     fn item_plan_state(&self, project_id: i64, item_id: &str) -> Result<Option<String>, DbError> {
         let conn = self.conn()?;
         ensure_project(&conn, project_id)?;
-        Ok(conn
-            .query_row(
-                "SELECT state FROM item_plans WHERE project_id = ?1 AND item_id = ?2",
-                params![project_id, item_id],
-                |row| row.get(0),
-            )
-            .optional()?)
+        saved_plan_state(&conn, project_id, item_id)
     }
 
     pub fn plan_proposal_text(&self, project_id: i64, item_id: &str) -> Result<Option<String>, DbError> {

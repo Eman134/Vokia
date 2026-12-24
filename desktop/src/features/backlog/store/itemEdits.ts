@@ -20,19 +20,18 @@ import { DONE_COLUMN, type BacklogSync } from './backlogSync'
 const RUN_COLUMNS = ['Ready', 'In progress', 'In review'] as const
 export type RunColumn = (typeof RUN_COLUMNS)[number]
 
+const snapshot = (item: BacklogItem): BacklogItem => JSON.parse(JSON.stringify(item))
+
 // Edições locais do card: mudam o item na hora e enfileiram a gravação dele.
 export function createItemEdits(state: BacklogState, sync: BacklogSync) {
-  function saveItem(itemId: string): void {
-    sync.enqueue(itemId, async (projectId) => {
-      const item = state.editable(itemId)
-      if (item) await saveBacklogItem(projectId, JSON.parse(JSON.stringify(item)))
-    })
-  }
-
   // Aplica a mudança só em item editável e grava apenas se ela disser que mudou algo.
   function edit(itemId: string, change: (item: BacklogItem) => boolean): void {
     const item = state.editable(itemId)
-    if (item && change(item)) saveItem(itemId)
+    if (!item) return
+    const base = snapshot(item)
+    if (!change(item)) return
+    const edited = snapshot(item)
+    sync.enqueue(itemId, (projectId) => saveBacklogItem(projectId, base, edited))
   }
 
   function question(item: BacklogItem, questionId: string): TriageQuestion | undefined {

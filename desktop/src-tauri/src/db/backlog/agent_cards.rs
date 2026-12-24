@@ -6,6 +6,7 @@ use crate::events::Agent;
 use super::activity_texts::{ActivityTexts, EditedPart};
 use super::cards::{activity_entry, appended_user_request, board_column, ensure_title_free, find_card, fresh_card, insert_card, next_card_id, normalized_description, normalized_title, parse_priority, title_key};
 use super::constants::{AGENT_CARD_TYPE, AGENT_FORBIDDEN_COLUMNS, DEFAULT_COLUMN, DONE_COLUMN, IN_PROGRESS_COLUMN, ORIGIN_AGENT, READY_COLUMN, TRIAGE_CARD_STATE};
+use super::plans::ensure_plan_accepted;
 use super::model::{AgentActor, BacklogItem, CardDraft, CardOutcome, CardResponsible, CardResult};
 use super::plans::validate_item;
 use super::rows::to_json;
@@ -84,6 +85,7 @@ pub(super) fn move_agent_card(
         .clone()
         .unwrap_or_else(|| DEFAULT_COLUMN.to_string());
     ensure_agent_can_change(&card, &current, actor)?;
+    ensure_plan_accepted(conn, project_id, &card.id, column)?;
     if current == column {
         return Ok(CardResult {
             id: card.id,

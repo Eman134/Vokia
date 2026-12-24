@@ -36,6 +36,13 @@ export const useTaskCards = defineStore('taskCards', () => {
     }
   }
 
+  // Limpar a conversa apaga os envios antigos: as threads já abertas buscam os cards de novo.
+  async function reload(projectId: number): Promise<void> {
+    const prefix = keyOf(projectId, '')
+    const items = Object.keys(cards.value).filter((key) => key.startsWith(prefix)).map((key) => key.slice(prefix.length))
+    await Promise.all(items.map((itemId) => load(projectId, itemId)))
+  }
+
   function cardsOf(projectId: number | null, itemId: string): readonly TaskCardSnapshot[] {
     return projectId === null ? [] : (cards.value[keyOf(projectId, itemId)] ?? [])
   }
@@ -82,7 +89,7 @@ export const useTaskCards = defineStore('taskCards', () => {
     cards.value = {}
   }
 
-  return { cards, upsert, load, cardsOf, latestOf, needsUser, isBusy, pause, resume, setReviewGate, reset }
+  return { cards, upsert, load, reload, cardsOf, latestOf, needsUser, isBusy, pause, resume, setReviewGate, reset }
 })
 
 export function registerTaskCardEvents(): void {

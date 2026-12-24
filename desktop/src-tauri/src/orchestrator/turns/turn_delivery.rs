@@ -196,6 +196,7 @@ impl TurnLoop<'_, '_> {
             started: Vec::new(),
             returned: Vec::new(),
             counters: self.counters.task.clone(),
+            returns_to: exchange.reply_to.filter(|_| exchange.awaits_return).cloned(),
         }
     }
 

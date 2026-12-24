@@ -190,39 +190,6 @@ pub(super) fn build_handoff_prompts(
     }
 }
 
-// Abertura normal de sessão (sem troca de provedor nem rotação): injeta o resumo relevante da memória
-// do projeto para que o agente não dependa apenas de chamar `memory_graph_query` por iniciativa própria.
-pub(super) fn build_opening_memory_prompts(
-    exchange: &Exchange<'_>,
-    agent: &Agent,
-    prompts: &StepPrompts,
-) -> Option<StepPrompts> {
-    let db_state = exchange.app.state::<DbState>();
-    let db = db_state.db()?;
-    let query = (!exchange.request.trim().is_empty())
-        .then_some(exchange.request)
-        .or_else(|| {
-            (!exchange.definition.objetivo.trim().is_empty())
-                .then_some(exchange.definition.objetivo.as_str())
-        });
-    let memory_context = crate::commands::learning::build_compact_memory_context_for_query(
-        db,
-        exchange.key.project_id,
-        exchange.item_id,
-        Some(agent.as_str()),
-        query,
-        exchange.state.economy.memory_context_chars(),
-    );
-    if memory_context.is_empty() {
-        return None;
-    }
-    Some(StepPrompts {
-        opening: format!("{memory_context}\n\n{}", prompts.opening),
-        follow_up: prompts.follow_up.clone(),
-        minimal: format!("{memory_context}\n\n{}", prompts.minimal),
-    })
-}
-
 pub(super) fn compact_context_text(raw: &str, max_chars: usize) -> String {
     let raw = crate::task::summarize_terminal_output(raw);
     let raw = raw.as_str();

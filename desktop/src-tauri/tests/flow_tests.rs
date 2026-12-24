@@ -517,6 +517,7 @@ mod waiting_reconcile {
                     started: Vec::new(),
                     returned: Vec::new(),
                     counters: Default::default(),
+                    returns_to: None,
                 },
             );
         }
@@ -1344,6 +1345,7 @@ mod orchestration_continuity {
             started: Vec::new(),
             returned: Vec::new(),
             counters: Default::default(),
+            returns_to: None,
         }
     }
 
@@ -1358,6 +1360,7 @@ mod orchestration_continuity {
             parallel_result: None,
             reply_to,
             awaits_return: false,
+            planning: false,
             feedback: false,
             interrupted_by_user: false,
         }
@@ -1552,6 +1555,62 @@ mod orchestration_continuity {
         assert!(world.settled().is_empty(), "o pedido só encerra depois do turno de quem consultou");
     }
 
+    // Falha coberta: o consultado reparte a pergunta em lote e a junção abria uma revisão para o usuário; quem consultou
+    // nunca recebia a resposta.
+    #[tokio::test]
+    async fn lote_aberto_por_quem_foi_consultado_volta_para_quem_consultou() {
+        let world = world();
+        let project = world.project();
+        let item = world.card(project, "In progress");
+        let ember = Agent::ember();
+        let argo = Agent::from_stored("argo").expect("argo");
+        world.hold_leader_waiting(project, &ember);
+        let mut consulted = batch(project, &argo, Some(&item), 1);
+        consulted.returns_to = Some(ember.clone());
+        let id = open_batch(&world.state(), consulted).expect("lote");
+
+        finish_item(world.app.handle(), &world.state(), &world.team(), Some(id), &Agent::from_stored("flint").expect("flint"), "A rota usa cache.".to_string(), None, None);
+
+        let queued = world.wait_wake(project, &ember).await;
+        assert!(queued.iter().any(|request| request.contains("A rota usa cache.")), "{queued:?}");
+        assert!(world.state().decisions.lock().unwrap().is_empty(), "consulta não pede revisão ao usuário");
+    }
+
+    // Falhas cobertas: triagem que morre quando o Ember delega só a pesquisa do plano; Ember acordado à toa quando o
+    // líder já gravou o plano.
+    #[tokio::test]
+    async fn planejamento_delegado_so_volta_ao_ember_quando_nao_deixa_plano() {
+        for saved in [false, true] {
+            let world = world();
+            let project = world.project();
+            let card = NewCard { title: "Triagem".to_string(), description: None, origin: "usuario".to_string(), links: Vec::new() };
+            let item = world.db().create_card(project, &card).expect("card").id;
+            let ember = Agent::ember();
+            if saved {
+                let plan = serde_json::from_value(serde_json::json!({ "state": "proposto", "proposal": "#plano-pronto\n#lote 1|A|B|C" })).unwrap();
+                world.db().save_item_plan(project, &item, &plan).unwrap();
+            }
+            world.open_branches(project, &item, 1);
+            world.hold_leader_waiting(project, &ember);
+            world.defer(project, &ember, Some(&item), None, &[93], RequestOutcome::Finished);
+            let key = SessionKey { project_id: project, agent: Agent::argo() };
+            let mut outcome = branch(&item, Some(&ember));
+            outcome.parallel = false;
+            outcome.planning = true;
+
+            release_branch(world.app.handle(), &world.state(), &world.team(), &key, outcome).await;
+
+            if saved {
+                assert!(world.queue_after_settle(project, &ember).await.is_empty());
+                assert_eq!(world.settled(), [(93, "finished".to_string())]);
+            } else {
+                let queued = world.wait_wake(project, &ember).await;
+                assert!(queued.len() == 1 && queued[0].contains("save_item_plan"), "{queued:?}");
+                assert!(world.settled().is_empty(), "o pedido só encerra depois do turno do Ember");
+            }
+        }
+    }
+
     #[tokio::test]
     async fn demanda_repassada_pelo_ember_encerra_sem_acorda_lo() {
         let world = world();
@@ -1599,6 +1658,7 @@ mod orchestration_continuity {
             parallel_result: None,
             reply_to: Some(reply_to),
             awaits_return: false,
+            planning: false,
             feedback: true,
             interrupted_by_user: false,
         }

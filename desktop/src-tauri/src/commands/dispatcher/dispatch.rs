@@ -52,14 +52,16 @@ pub async fn dispatch(
     name: &str,
     arguments: Value,
 ) -> Option<Result<Value, String>> {
-    dispatch_for_project(app, caller, None, name, arguments).await
+    dispatch_for_project(app, caller, None, None, name, arguments).await
 }
 
 // Variante usada pelo servidor MCP para impor o `project_id` vinculado ao token do agente chamador.
+// `origin_item` é o card em que o agente conversa: a confirmação aparece ali, não no card que o comando altera.
 pub async fn dispatch_for_project(
     app: &AppHandle,
     caller: Option<&Agent>,
     bound_project_id: Option<i64>,
+    origin_item: Option<&str>,
     name: &str,
     mut arguments: Value,
 ) -> Option<Result<Value, String>> {
@@ -78,7 +80,7 @@ pub async fn dispatch_for_project(
                 .or_else(|| arguments.get("projectId").and_then(Value::as_i64))
                 .unwrap_or(0);
             if let Some(pending) =
-                command_consent::pending_confirmation(app, agent, project_id, canonical, &arguments)
+                command_consent::pending_confirmation(app, agent, project_id, origin_item, canonical, &arguments)
             {
                 return Some(pending);
             }

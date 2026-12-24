@@ -654,18 +654,10 @@
       "parada": "Stopped",
       "falhou": "Failed"
     },
-    "agentState": {
-      "sending": "sending",
-      "thinking": "working",
-      "waiting": "waiting",
-      "idle": "idle"
-    },
-    "criteria": "{done}/{total} criteria",
-    "stagesCount": "{done}/{total} stages",
-    "criteriaHeading": "Criteria",
+    "criteria": "{done} of {total} criteria",
+    "stagesCount": "{done} of {total} stages",
     "criterionBlocked": "Blocked",
     "turnsHeading": "Completed turns & events ({count})",
-    "startedAt": "since {time}",
     "tookTime": "took {hours}h{minutes}m",
     "stageWaiting": "review",
     "reviewGate": "Pause for review when {title} finishes",
@@ -674,9 +666,7 @@
     "pauseAfterStep": "Pause after current step",
     "resume": "Resume",
     "stop": "Stop",
-    "pausingHint": "Pauses once the current step finishes.",
     "deliverables": "Deliverables ({count})",
-    "details": "Details ({count})",
     "needsYou": "needs you",
     "artifact": {
       "document": "Document",
@@ -695,6 +685,28 @@
       "reveal": "Show in folder",
       "openExternal": "Open in default app",
       "viewInArtifacts": "View in Artifacts"
+    },
+    "frozenAt": "Frozen at {time}",
+    "showCurrent": "See current",
+    "pause": "Pause",
+    "reviewDelivery": "Review delivery",
+    "sent": {
+      "queued": "Got it. I'll start once I finish the current request.",
+      "started": "I've started. I'll keep you posted here.",
+      "stageDone": "Stage done: {title}.",
+      "stagesDone": "{count} more stages done.",
+      "criterionDone": "Criterion done: {text}",
+      "criteriaDone": "{count} more criteria done.",
+      "answered": "Got your answer. I'll carry on.",
+      "resumed": "I picked up where I left off.",
+      "reopened": "I'm back to working on the delivery.",
+      "changed": "The progress changed.",
+      "pergunta": "I need an answer from you to continue.",
+      "pausada": "I've paused. What I've done so far is saved.",
+      "revisao": "I'm done. It needs your review.",
+      "concluida": "Done.",
+      "parada": "I've stopped.",
+      "falhou": "I couldn't finish."
     }
   },
   "delivery": {

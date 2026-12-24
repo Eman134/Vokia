@@ -13,7 +13,7 @@ use crate::session_key::SessionKey;
 use crate::state::{AppState, FlowQueue};
 
 use super::batch_state::base_agent;
-use super::branch_wake::{card_still_in_progress_with_pending_stages, has_pending_plan_stages, sync_completed_branch_stage, wake_for_branch_completion, wake_for_branch_stop};
+use super::branch_wake::{card_in_progress, card_still_in_progress_with_pending_stages, has_pending_plan_stages, planning_left_no_plan, remind_pending_work, sync_completed_branch_stage, wake_for_branch_completion, wake_for_branch_stop};
 use super::leader_wake::{deliver_notice_feedback, has_open_decision_for, resolve_card_leader, wake_leader_if_needed};
 use super::settlements::flush_card_settlements_if_settled;
 use super::super::report_failure;
@@ -28,6 +28,13 @@ pub(in crate::orchestrator) fn mark_flow_end(
     let mut flow = state.flow.lock().map_err(|_| FlowError::QueuePoisoned)?;
     flow.ended
         .insert((project_id, item_id.to_string()), speaker.clone());
+    Ok(())
+}
+
+pub(in crate::orchestrator) fn mark_user_order(state: &AppState, project_id: i64, item_id: &str) -> Result<(), FlowError> {
+    let mut flow = state.flow.lock().map_err(|_| FlowError::QueuePoisoned)?;
+    flow.close_order(project_id, item_id);
+    flow.ordered.insert((project_id, item_id.to_string()));
     Ok(())
 }
 
@@ -74,6 +81,7 @@ pub(in crate::orchestrator) struct BranchOutcome<'a> {
     pub(in crate::orchestrator) parallel_result: Option<String>,
     pub(in crate::orchestrator) reply_to: Option<&'a Agent>,
     pub(in crate::orchestrator) awaits_return: bool,
+    pub(in crate::orchestrator) planning: bool,
     pub(in crate::orchestrator) feedback: bool,
     pub(in crate::orchestrator) interrupted_by_user: bool,
 }
@@ -91,7 +99,7 @@ pub(in crate::orchestrator) async fn release_branch(
     state: &AppState,
     team: &Team,
     key: &SessionKey,
-    outcome: BranchOutcome<'_>,
+    mut outcome: BranchOutcome<'_>,
 ) {
     if let Ok(mut flow) = state.flow.lock() {
         flow.active_delegations.remove(&(
@@ -148,6 +156,10 @@ pub(in crate::orchestrator) async fn release_branch(
         return;
     };
     let failed = outcome.stopped.is_some();
+    outcome.awaits_return |= outcome.planning
+        && !failed
+        && !outcome.paused
+        && planning_left_no_plan(app, state, key.project_id, item, &key.agent);
     let leader = resolve_card_leader(app, team, key.project_id, item, outcome.waiting_requester());
     let base = base_agent(&key.agent);
     let agent_name = team.name_of(&base);
@@ -226,16 +238,51 @@ pub(in crate::orchestrator) async fn release_branch(
         return;
     }
     let mut requester_resumes = false;
-    if branch_closed.is_some()
+    let leader_continues = branch_closed.is_some()
         && base_agent(&leader) != base
-        && (outcome.parallel || outcome.awaits_return || has_pending_plan_stages(app, key.project_id, item))
-    {
+        && (outcome.parallel || outcome.awaits_return || has_pending_plan_stages(app, key.project_id, item));
+    if leader_continues {
         let woken = wake_for_branch_completion(app, state, key, &leader, agent_name, item, &outcome);
         requester_resumes = woken && outcome.awaits_return;
     }
     // Quem consultou ainda vai concluir o pedido: o encerramento sai quando o turno dele fechar.
     if branch_closed.is_some() && !requester_resumes {
+        if !outcome.paused {
+            settle_user_order(app, state, team, key, item, leader_continues).await;
+        }
         flush_card_settlements_if_settled(app, state, key.project_id, item, None);
+    }
+}
+
+// Sem isto o card ficaria "In progress" sem ninguém nele quando o agente termina e esquece de chamar submit_for_review.
+async fn settle_user_order(app: &AppHandle, state: &AppState, team: &Team, key: &SessionKey, item: &str, leader_continues: bool) {
+    let speaker = base_agent(&key.agent);
+    if has_open_decision_for(state, key.project_id, &speaker, Some(item)) || !card_in_progress(app, key.project_id, item) {
+        return;
+    }
+    let pending = validation::pending_card_work(app, key.project_id, item);
+    if !pending.is_empty() && leader_continues {
+        return;
+    }
+    let remind = {
+        let Ok(mut flow) = state.flow.lock() else {
+            return;
+        };
+        if !flow.is_order_settled(key.project_id, item) {
+            return;
+        }
+        let remind = !pending.is_empty() && flow.reminded.insert((key.project_id, item.to_string()));
+        if !remind {
+            flow.close_order(key.project_id, item);
+        }
+        remind
+    };
+    if remind {
+        remind_pending_work(app, state, key.project_id, &speaker, item, &pending);
+        return;
+    }
+    if let Err(error) = validation::on_flow_end(app, state, team, key.project_id, item, &speaker, true).await {
+        let _ = report_failure(app, key.project_id, &error);
     }
 }
 

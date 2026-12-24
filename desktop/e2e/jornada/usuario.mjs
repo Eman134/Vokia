@@ -16,6 +16,8 @@ const FALLBACK_ANSWER = 'Pode seguir com o que você recomendar.'
 const PANEL = testId('decision-panel')
 // Confirmar uma ação destrutiva é o objeto de um cenário: nunca se responde no automático.
 const CONSENT_KIND = 'consentimento'
+// Espelha CONSENT_DENY_ANSWER de src/features/decisions/decisionCopy.ts.
+const CLOUD_CONSENT_DENY = 'Não ativar'
 const CHOICE_KINDS = ['escolha', 'pergunta']
 // Botão que o usuário aperta para seguir em frente em cada cartão sem opções de escolha.
 const GO_AHEAD_LABEL = {
@@ -89,8 +91,11 @@ export function createUser({ screen, evaluate, readDb, projectId }) {
 
   async function answerRoutineCards(reserved) {
     for (const card of await pendingCards()) {
-      if (card.kind === CONSENT_KIND || reserved(card)) continue
-      await answer(card)
+      if (reserved(card)) continue
+      // A nuvem é recusada; as outras confirmações (excluir um card) são respondidas pelo cenário que as pediu.
+      const refusal = card.options.includes(CLOUD_CONSENT_DENY) ? label('decisions.consentDeny') : undefined
+      if (card.kind === CONSENT_KIND && !refusal) continue
+      await answer(card, refusal)
     }
   }
 
@@ -142,10 +147,13 @@ export function createUser({ screen, evaluate, readDb, projectId }) {
   // Threads avulsas têm tabela própria de mensagens e não passam pela fila do time.
   const lastRoomMessageId = () => readDb('SELECT COALESCE(MAX(id), 0) AS id FROM ephemeral_messages')[0].id
 
+  const lastRoomReply = (since) => readDb(`SELECT room_id, text FROM ephemeral_messages WHERE id > ${since} AND from_agent <> '${USER}' ORDER BY id DESC LIMIT 1`)[0]
+
   async function waitRoomReply(since, what) {
-    const reply = await waitFor(`resposta na thread a "${what.slice(0, 60)}"`, REPLY_TIMEOUT_MS, () =>
-      readDb(`SELECT room_id, text FROM ephemeral_messages WHERE id > ${since} AND from_agent <> '${USER}' ORDER BY id DESC LIMIT 1`)[0])
+    await waitFor(`resposta na thread a "${what.slice(0, 60)}"`, REPLY_TIMEOUT_MS, () => lastRoomReply(since))
     await waitFor('a thread ficar livre', IDLE_TIMEOUT_MS, async () => !(await screen.sees(testId('ephemeral-stop-turn'))))
+    // Quem recebeu a pergunta pode delegar: a resposta é a última fala, não a primeira.
+    const reply = lastRoomReply(since)
     return { roomId: reply.room_id, text: reply.text }
   }
 

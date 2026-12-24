@@ -1,9 +1,10 @@
 use std::collections::HashSet;
 
-use rusqlite::{params, OptionalExtension};
+use rusqlite::{params, Connection, OptionalExtension};
 
 use super::cards::{board_column, find_card, normalize_execution_style, parse_priority};
 use super::constants::{BOARD_COLUMNS, CLOSED_BY_USER, DONE_COLUMN, IN_PROGRESS_COLUMN, MOVABLE_COLUMNS};
+use super::edit_merge::merge_edit;
 use super::model::{BacklogItem, BacklogSnapshot};
 use super::plan_cards::{refresh_children, refresh_parent_of};
 use super::plan_stages::sync_plan_stage_column;
@@ -12,6 +13,14 @@ use super::rows::{ensure_project, read_items, read_plans, upsert_item};
 use super::super::connection::Db;
 use super::super::error::DbError;
 use super::super::sprints::read_sprints;
+
+fn write_item(conn: &Connection, project_id: i64, item: &BacklogItem) -> Result<(), DbError> {
+    validate_item(item)?;
+    upsert_item(conn, project_id, item)?;
+    refresh_children(conn, project_id, &item.id)?;
+    refresh_parent_of(conn, project_id, &item.id)?;
+    Ok(())
+}
 
 impl Db {
     pub fn list_backlog(&self, project_id: i64) -> Result<BacklogSnapshot, DbError> {
@@ -34,13 +43,21 @@ impl Db {
     }
 
     pub fn save_backlog_item(&self, project_id: i64, item: &BacklogItem) -> Result<(), DbError> {
-        validate_item(item)?;
         let mut conn = self.conn()?;
         let tx = conn.transaction()?;
         ensure_project(&tx, project_id)?;
-        upsert_item(&tx, project_id, item)?;
-        refresh_children(&tx, project_id, &item.id)?;
-        refresh_parent_of(&tx, project_id, &item.id)?;
+        write_item(&tx, project_id, item)?;
+        tx.commit()?;
+        Ok(())
+    }
+
+    // Card que o agente apagou enquanto a tela o editava não renasce.
+    pub fn save_backlog_edit(&self, project_id: i64, base: &BacklogItem, edited: &BacklogItem) -> Result<(), DbError> {
+        let mut conn = self.conn()?;
+        let tx = conn.transaction()?;
+        ensure_project(&tx, project_id)?;
+        let current = find_card(&tx, project_id, &edited.id)?;
+        write_item(&tx, project_id, &merge_edit(&current, base, edited)?)?;
         tx.commit()?;
         Ok(())
     }

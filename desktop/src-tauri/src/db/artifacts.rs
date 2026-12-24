@@ -205,14 +205,6 @@ pub(crate) fn artifact_id(item_id: &str) -> String {
     format!("{ARTIFACT_ID_PREFIX}{item_id}")
 }
 
-pub(super) fn artifact_exists(conn: &Connection, project_id: i64, item_id: &str) -> rusqlite::Result<bool> {
-    conn.query_row(
-        "SELECT EXISTS(SELECT 1 FROM artifacts WHERE project_id = ?1 AND item_id = ?2)",
-        params![project_id, item_id],
-        |row| row.get(0),
-    )
-}
-
 // Grava o plano e recria os critérios (um por lote com meta): ajuste da proposta zera o que foi marcado.
 pub(super) fn replace_artifact(
     conn: &Connection,

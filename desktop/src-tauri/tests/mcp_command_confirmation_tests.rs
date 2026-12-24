@@ -1,5 +1,6 @@
 use std::path::{Path, PathBuf};
 use std::sync::atomic::{AtomicU32, Ordering};
+use std::sync::{Mutex, MutexGuard, PoisonError};
 
 use serde_json::{json, Value};
 use tauri::Manager;
@@ -8,9 +9,16 @@ use super::backlog_tests::{world, Caller, World};
 use crate::db::NewProject;
 use crate::orchestrator::command_consent::{COMMAND_CONFIRM_ALLOW, COMMAND_CONFIRM_DENY};
 use crate::permissions::ExecutionMode;
+use crate::session_key::SessionKey;
 use crate::state::AppState;
 
 static NEXT_DIR: AtomicU32 = AtomicU32::new(0);
+static PROJECT_CREATION: Mutex<()> = Mutex::new(());
+
+// O app cria um projeto por vez em todo o processo: dois testes em paralelo recusariam a criação um do outro.
+fn exclusive_creation() -> MutexGuard<'static, ()> {
+    PROJECT_CREATION.lock().unwrap_or_else(PoisonError::into_inner)
+}
 
 const AGENT_REPLY: &str = "Continuei depois da confirmação";
 const NEW_PROJECT: &str = "Projeto confirmado";
@@ -164,6 +172,7 @@ fn project_named(world: &World, name: &str) -> bool {
 
 #[test]
 fn aprovar_executa_o_comando_e_o_agente_continua_com_o_resultado() {
+    let _creation = exclusive_creation();
     let world = world();
     let sandbox = Sandbox::new();
     let (_, ember) = setup(&world, &sandbox);
@@ -174,7 +183,7 @@ fn aprovar_executa_o_comando_e_o_agente_continua_com_o_resultado() {
 
     answer(&world, id, COMMAND_CONFIRM_ALLOW);
 
-    assert!(project_named(&world, NEW_PROJECT), "a aprovação executa o comando");
+    assert!(project_named(&world, NEW_PROJECT), "a aprovação executa o comando: {}", sandbox.received());
     let received = sandbox.received();
     assert!(
         received.contains("create_project") && received.contains(NEW_PROJECT),
@@ -198,6 +207,26 @@ fn recusar_nao_executa_e_o_agente_continua_sabendo_da_recusa() {
         received.contains("create_project") && (received.contains("recusou") || received.contains("declined")),
         "o agente deve ser acordado com a recusa: {received}"
     );
+}
+
+// Falha coberta: com o Ember ainda no turno que pediu a confirmação, a recusa ia para uma réplica sem o histórico e o
+// Ember seguia achando que o cartão estava aberto.
+#[test]
+fn recusa_com_o_agente_ocupado_espera_na_fila_de_quem_pediu() {
+    let world = world();
+    let sandbox = Sandbox::new();
+    let (project, ember) = setup(&world, &sandbox);
+    let key = SessionKey { project_id: project, agent: crate::agents::Agent::ember() };
+    let id = request_confirmation(&world, &ember, "create_project", create_project_args(&sandbox.folder("ocupado")));
+    let state = world.app.state::<AppState>();
+    state.flow.lock().unwrap().pending.insert(key.clone(), Default::default());
+
+    answer(&world, id, COMMAND_CONFIRM_DENY);
+
+    let flow = state.flow.lock().unwrap();
+    let queued: Vec<&str> = flow.pending[&key].iter().map(|job| job.text.as_str()).collect();
+    assert!(queued.len() == 1 && queued[0].contains("create_project"), "{queued:?}");
+    assert_eq!(sandbox.received(), "", "nenhuma outra instância é acordada");
 }
 
 #[test]
@@ -227,6 +256,7 @@ fn answered_decisions(world: &World, who: &Caller, arguments: Value) -> Vec<Valu
 
 #[test]
 fn consentimento_respondido_fica_no_historico_e_o_pendente_nao() {
+    let _creation = exclusive_creation();
     let world = world();
     let sandbox = Sandbox::new();
     let (project, ember) = setup(&world, &sandbox);

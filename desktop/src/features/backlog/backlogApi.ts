@@ -1,7 +1,7 @@
 import { invoke } from '@tauri-apps/api/core'
 import type { Agent, RequestProposal } from '../team/events'
 import type { BacklogColumn, BacklogItem, NewRequestDraft, Sprint, SprintDraft, SprintPatch, TaskExecutionStyle } from './backlogTypes'
-import type { LinkedPlan } from './useItemPlan'
+import type { LinkedPlan } from './itemPlanState'
 import type { CardWorkspaceInput } from './cardWorkspaceApi'
 
 const LIST_BACKLOG_COMMAND = 'list_backlog'
@@ -57,8 +57,9 @@ export function fetchBacklog(projectId: number): Promise<BacklogSnapshot> {
   return invoke<BacklogSnapshot>(LIST_BACKLOG_COMMAND, { projectId })
 }
 
-export function saveBacklogItem(projectId: number, item: BacklogItem): Promise<void> {
-  return invoke<void>(SAVE_BACKLOG_ITEM_COMMAND, { projectId, item })
+// `base` é o card antes da edição: só a diferença é gravada, e um card que o agente já apagou não volta.
+export function saveBacklogItem(projectId: number, base: BacklogItem, item: BacklogItem): Promise<void> {
+  return invoke<void>(SAVE_BACKLOG_ITEM_COMMAND, { projectId, base, item })
 }
 
 export interface NewBacklogRequest {

@@ -242,7 +242,7 @@ pub fn fast_definition(origin: &Agent, request: &str, team: &Team, nova_tarefa: 
     definition
 }
 
-fn mentioned_agents(request: &str, team: &Team) -> Vec<Agent> {
+pub(crate) fn mentioned_agents(request: &str, team: &Team) -> Vec<Agent> {
     request
         .split_whitespace()
         .filter_map(|token| token.strip_prefix(MENTION_PREFIX))

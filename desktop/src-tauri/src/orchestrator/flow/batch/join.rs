@@ -63,9 +63,12 @@ pub(super) fn join_batch(
         .state::<AgentRegistry>()
         .team()
         .map_err(FlowError::Team)?;
-    let join = snapshot
-        .as_ref()
-        .and_then(|snapshot| join_target(snapshot, &team, &batch));
+    let join = match &batch.returns_to {
+        Some(requester) => Some(JoinExit::Agent(requester.clone())),
+        None => snapshot
+            .as_ref()
+            .and_then(|snapshot| join_target(snapshot, &team, &batch)),
+    };
     // A junção sai para o fim: os ramos paralelos não passam pelo laço de turnos (que marca o fim), então a junção
     // marca; a validação final abre em release_branch, quando o último ramo do card termina.
     if let (Some(JoinExit::End), Some(item)) = (&join, batch.item_id.as_deref()) {

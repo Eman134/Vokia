@@ -1,16 +1,40 @@
 import { computed, ref, watch, type Ref } from 'vue'
 import { useProjects } from '../../projects/useProjects'
-import { ENDED_PHASES } from '../taskCard/taskCardApi'
+import { ENDED_PHASES, type TaskCardSnapshot, type TaskCardUpdate } from '../taskCard/taskCardApi'
 import { useTaskCards } from '../taskCard/useTaskCards'
+import { runUpdateKey } from '../timeline'
 
-// Cards de execução da thread aberta; o vivo (última execução ainda não encerrada) ganha o mini-card que o segue.
+// Um envio do card na conversa. `previous` é o envio anterior da mesma execução; `next`, o que o congelou.
+export interface SentRunCard {
+  key: string
+  card: TaskCardSnapshot
+  update: TaskCardUpdate
+  previous?: TaskCardUpdate
+  next?: TaskCardUpdate
+}
+
+export function sentRunCards(cards: readonly TaskCardSnapshot[]): SentRunCard[] {
+  const sent: SentRunCard[] = cards.flatMap((card) =>
+    card.updates.map((update, index) => ({
+      key: runUpdateKey(card.execution.id, index),
+      card,
+      update,
+      previous: card.updates[index - 1],
+    })),
+  )
+  return sent.map((entry, index) => ({ ...entry, next: sent[index + 1]?.update }))
+}
+
+// Cards enviados na thread aberta; só o último acompanha a task, e o mini-card o segue enquanto ela não encerra.
 export function useThreadRunCards(threadRootId: Ref<string | undefined>) {
   const projects = useProjects()
   const taskCards = useTaskCards()
-  const liveElement = ref<HTMLElement | null>(null)
+  const currentElement = ref<HTMLElement | null>(null)
 
   const cards = computed(() => (threadRootId.value ? taskCards.cardsOf(projects.selected?.id ?? null, threadRootId.value) : []))
-  const byId = computed(() => new Map(cards.value.map((card) => [card.execution.id, card])))
+  const sent = computed(() => sentRunCards(cards.value))
+  const byKey = computed(() => new Map(sent.value.map((entry) => [entry.key, entry])))
+  const currentKey = computed(() => sent.value.at(-1)?.key)
   const latest = computed(() => cards.value.at(-1))
   const live = computed(() => (latest.value && !ENDED_PHASES.has(latest.value.phase) ? latest.value : undefined))
 
@@ -22,12 +46,17 @@ export function useThreadRunCards(threadRootId: Ref<string | undefined>) {
     { immediate: true },
   )
 
-  function bind(executionId: number, element: unknown): void {
-    if (executionId !== live.value?.execution.id) return
-    liveElement.value = element instanceof HTMLElement ? element : null
+  // O card novo pode nascer fora da lista virtualizada: sem isto, o atalho seguiria o card que acabou de congelar.
+  watch(currentKey, () => {
+    currentElement.value = null
+  })
+
+  function bind(key: string, element: unknown): void {
+    if (key !== currentKey.value) return
+    currentElement.value = element instanceof HTMLElement ? element : null
   }
 
-  return { byId, latest, live, liveElement, bind }
+  return { byKey, currentKey, latest, live, currentElement, bind }
 }
 
 export type ThreadRunCards = ReturnType<typeof useThreadRunCards>

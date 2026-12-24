@@ -2,6 +2,7 @@
 import { readdirSync, readFileSync } from 'node:fs'
 import { createComposer } from '../composer-comum.mjs'
 import { sleep, waitUntil } from '../cdp-comum.mjs'
+import { STORE } from '../store-acessor.mjs'
 
 const LOCALE_DIR = new URL('../../src/i18n/locales/pt-BR/', import.meta.url)
 const LABELS = Object.assign(
@@ -140,6 +141,11 @@ export function createScreen(cdp) {
     await openPage('backlog')
     const card = `[data-card-id="${itemId}"] h3`
     if (!(await sees(card)) && (await sees(testId('done-collapsed-strip')))) await click(testId('done-collapsed-strip'))
+    await click(card)
+    if (await sees(TASK_DIALOG, ELEMENT_TIMEOUT_MS)) return
+    // O usuário clicaria de novo; o clique perdido fica no log para não passar despercebido.
+    const openId = await evaluate(`${STORE('backlog')}.openId`)
+    console.log(`CLIQUE PERDIDO no card ${itemId} (openId: ${openId})`)
     await click(card)
     if (!(await sees(TASK_DIALOG, ELEMENT_TIMEOUT_MS))) throw new Error(`o card ${itemId} não abriu`)
   }

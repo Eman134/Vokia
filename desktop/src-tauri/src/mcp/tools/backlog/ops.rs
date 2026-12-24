@@ -137,10 +137,12 @@ pub(in crate::mcp::tools) fn delete_backlog_item(
         .and_then(|db| db.read_card(binding.project_id, &args.item_id))
         .map_err(|error| refusal_or_system(locale, &error))?;
     let arguments = json!({ "projectId": binding.project_id, "itemId": args.item_id });
+    let origin_item = binding.slot.lock().item_id.clone();
     if let Some(pending) = command_consent::pending_confirmation(
         app,
         &binding.agent,
         binding.project_id,
+        origin_item.as_deref(),
         DELETE_ITEM_COMMAND,
         &arguments,
     ) {

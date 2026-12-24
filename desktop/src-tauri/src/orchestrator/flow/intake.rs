@@ -208,7 +208,7 @@ pub(crate) async fn handle_request_from(
         None
     };
     let request_for_agent = enriched_request.as_deref().unwrap_or(request);
-    let agent = if context.resumed_run.is_none() {
+    let agent = if context.resumed_run.is_none() && !context.same_instance {
         request_instance(app, state, project_id, &recipient, context.item_id.as_deref())
     } else {
         recipient

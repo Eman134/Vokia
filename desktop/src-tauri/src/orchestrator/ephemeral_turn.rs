@@ -2,6 +2,7 @@ use std::collections::{HashMap, HashSet};
 use std::path::PathBuf;
 use std::sync::atomic::{AtomicU32, AtomicU64, Ordering};
 use std::sync::{Arc, Mutex as StdMutex, OnceLock};
+use std::time::Instant;
 
 use serde::{Deserialize, Serialize};
 use tauri::{AppHandle, Manager};
@@ -19,7 +20,8 @@ use super::adapters::{resolve_vokia_cli_path, ProviderAdapter};
 use super::agent_session::{offers_shell, AgentCall, McpLaunch};
 use super::console::ConsoleSink;
 use super::ephemeral_decision::{publish_ephemeral_decision, split_marked_decision};
-use super::fallback::resolve_program_for;
+use super::ephemeral_llm::{record_thread_usage, thread_model};
+use super::fallback::{load_global_active_llm, resolve_program_for};
 use super::project_context::{load_project, project_context_without_tree};
 use super::prompts::{shell_prompt_hint, ToolPromptMode};
 use super::session_pool::NO_PID;
@@ -256,10 +258,7 @@ pub(crate) async fn run_ephemeral_turn(
     let agent = Agent::from_stored(&req.agent_id).unwrap_or_else(Agent::ember);
     let (program, user_args) = resolve_program_for(locale, &agent, &provider.default_command)
         .map_err(|e| e.to_string())?;
-    let model = req
-        .model
-        .filter(|m| !m.trim().is_empty())
-        .unwrap_or_else(|| provider.default_model.clone());
+    let model = thread_model(&provider, req.model.as_deref(), load_global_active_llm(app).as_ref());
 
     let (exec_mode, perm_level) = parse_execution_mode(&req.execution_mode);
     let effective_project_id = req.project_id.unwrap_or(0);
@@ -354,6 +353,7 @@ pub(crate) async fn run_ephemeral_turn(
 
     let adapters = app_state.sessions.adapters();
     let stops = runtime.stops.load(Ordering::SeqCst);
+    let started = Instant::now();
     let mut reply_result = call
         .adapter
         .run_fresh(access, gate.clone(), &pid, &call, &req.prompt, &console, adapters)
@@ -368,7 +368,10 @@ pub(crate) async fn run_ephemeral_turn(
     }
 
     runtime.unregister_pid(&req.room_id, &pid);
-    let reply = reply_result.map_err(|e| e.to_string())?;
+    let mut reply = reply_result.map_err(|e| e.to_string())?;
+    if let Some(usage) = reply.usage.as_mut() {
+        record_thread_usage(app, req.project_id, &agent, usage, started.elapsed().as_millis() as u64);
+    }
 
     if let Some(sid) = reply.session_id.clone() {
         runtime.save_session(app, &req.room_id, agent.as_str(), sid);

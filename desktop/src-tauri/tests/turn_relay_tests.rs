@@ -186,6 +186,7 @@ fn cls1_settlement_ended_persiste_task_result_somente_para_demanda_ou_conversa_p
             orchestration: None,
             run_id: None,
             reply_to: None,
+            awaits_return: false,
         };
         let mut counters = Counters::default();
         counters.kind = definition.kind;
@@ -335,6 +336,7 @@ fn objetivo_incompleto_libera_quem_falava_ao_devolver_o_turno() {
         orchestration: None,
         run_id: None,
         reply_to: None,
+        awaits_return: false,
     };
     emit_state(app, project_id, lumen.clone(), AgentState::Thinking, None).expect("lumen pensando");
 

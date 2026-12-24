@@ -9,6 +9,7 @@ const props = defineProps<{
   target: HTMLElement | null
   root: HTMLElement | null
 }>()
+const emit = defineEmits<{ reveal: [] }>()
 const { t } = useI18n()
 
 const BAR_CLASSES =
@@ -25,26 +26,23 @@ watch(
   ([target, root]) => {
     observer?.disconnect()
     observer = null
-    offscreen.value = false
+    // Sem elemento, o card está longe o bastante para a lista virtualizada não o montar.
+    offscreen.value = root !== null && target === null
     if (!target || !root) return
     observer = new IntersectionObserver(([entry]) => {
       offscreen.value = entry !== undefined && !entry.isIntersecting
     }, { root })
     observer.observe(target)
   },
-  { immediate: true },
+  { immediate: true, flush: 'post' },
 )
 
 onBeforeUnmount(() => observer?.disconnect())
-
-function reveal(): void {
-  props.target?.scrollIntoView({ behavior: 'smooth', block: 'start' })
-}
 </script>
 
 <template>
   <div class="sticky top-0 z-20 h-0">
-    <button v-if="offscreen" type="button" :class="BAR_CLASSES" data-testid="task-run-mini" @click="reveal">
+    <button v-if="offscreen" type="button" :class="BAR_CLASSES" data-testid="task-run-mini" @click="emit('reveal')">
       <span class="size-2 shrink-0 rounded-full" :class="PHASE_DOT[card.phase]" aria-hidden="true" />
       <span class="shrink-0 font-semibold text-ink">{{ t(`taskCard.phase.${card.phase}`) }}</span>
       <span class="min-w-0 flex-1 truncate text-muted">{{ stage?.title ?? card.title }}</span>

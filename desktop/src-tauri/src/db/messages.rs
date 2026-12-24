@@ -4,6 +4,7 @@ use serde::{Deserialize, Serialize};
 use crate::claude::{TurnActivity, TurnUsage};
 use crate::events::{Agent, RequestProposal, Speaker, VokiaEvent};
 
+use super::task_card_updates::clear_old_updates;
 use super::answered_history::clear_answered_history;
 use super::connection::Db;
 use super::error::DbError;
@@ -146,6 +147,7 @@ impl Db {
                         "DELETE FROM turn_work_steps WHERE project_id = ?1 AND card_id = ?2",
                         params![project_id, item_id],
                     )?;
+                    clear_old_updates(&tx, project_id, Some(item_id))?;
                 }
             }
             "triage" => {
@@ -164,6 +166,7 @@ impl Db {
             }
             _ => {
                 tx.execute("DELETE FROM messages WHERE project_id = ?1", [project_id])?;
+                clear_old_updates(&tx, project_id, None)?;
                 tx.execute(
                     "DELETE FROM agent_sessions WHERE project_id = ?1",
                     [project_id],

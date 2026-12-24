@@ -1,4 +1,4 @@
-import type { TaskCardSnapshot, TaskCardStage, TaskPhase } from './taskCardApi'
+import { ENDED_PHASES, type TaskCardFace, type TaskCardMoment, type TaskCardSnapshot, type TaskCardStage, type TaskPhase } from './taskCardApi'
 
 export type StageProgress = 'done' | 'review' | 'running' | 'waiting' | 'pending'
 
@@ -25,20 +25,18 @@ export function currentStage(card: TaskCardSnapshot): TaskCardStage | undefined 
   return card.stages.find((stage) => !isStageFinished(stage))
 }
 
-export function doneStages(card: TaskCardSnapshot): number {
+export function doneStages(card: TaskCardFace): number {
   return card.stages.filter(isStageFinished).length
 }
 
-export const PHASE_TONE: Record<TaskPhase, string> = {
-  fila: 'bg-surface-2 text-muted',
-  executando: 'bg-accent-soft text-accent',
-  pausando: 'bg-warn-soft text-warn-text',
-  pausada: 'bg-warn-soft text-warn-text',
-  aguardando_voce: 'bg-warn-soft text-warn-text',
-  revisao: 'bg-accent-soft text-accent',
-  concluida: 'bg-ok-soft text-ok',
-  parada: 'bg-surface-2 text-muted',
-  falhou: 'bg-danger/10 text-danger',
+// "Trabalhando" num card entregue é só o agente respondendo na conversa: a task continua em revisão.
+export function shownPhase(phase: TaskPhase, moment: TaskCardMoment): TaskPhase {
+  return moment === 'revisao' && (phase === 'executando' || phase === 'fila') ? 'revisao' : phase
+}
+
+// Card em revisão já entregou: não há execução para pausar ou parar.
+export function hasRunControls(card: TaskCardSnapshot): boolean {
+  return !ENDED_PHASES.has(card.phase) && card.column !== 'In review'
 }
 
 export const PHASE_DOT: Record<TaskPhase, string> = {

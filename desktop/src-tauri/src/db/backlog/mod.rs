@@ -10,13 +10,14 @@ mod plan_stages;
 mod agent_cards;
 mod rows;
 mod board;
+mod edit_merge;
 mod lifecycle;
 mod archive;
 mod removal;
 mod duplicate;
 
 pub use constants::{BACKLOG_LABEL_MAX_CHARS, BACKLOG_PRIORITIES, BOARD_COLUMNS, AGENT_FORBIDDEN_COLUMNS, PLAN_STATES};
-pub use model::{Activity, Link, GitRefLinkInput, BacklogItem, ItemPlanInput, BacklogSnapshot, NewCard, AgentActor, CardResponsible, CardOperation, CardOutcome, CardResult};
+pub use model::{Activity, Criterion, Link, GitRefLinkInput, BacklogItem, ItemPlanInput, BacklogSnapshot, NewCard, AgentActor, CardResponsible, CardOperation, CardOutcome, CardResult};
 #[cfg(test)]
 pub use model::{Children, LinkedPlan, MicroTask, ScriptBlock};
 pub use cards::board_column;

@@ -8,6 +8,7 @@ mod failover;
 mod settings;
 mod provider_session;
 mod handoff;
+mod opening;
 mod session_store;
 mod session;
 mod tool_access;

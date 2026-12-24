@@ -11,6 +11,7 @@ use super::plan_stages::{is_numbered_child, is_unstarted, sync_parent_column};
 use super::rows::to_json;
 use super::sql::{INSERT_PLAN_CARD_SQL, REFRESH_CHILDREN_SQL};
 use super::super::artifacts::artifact_id;
+use super::super::connection::Db;
 use super::super::error::DbError;
 use super::super::orchestration::read_snapshot;
 
@@ -39,6 +40,15 @@ pub(super) fn stage_owner<'a>(item: &'a BacklogItem, lot: &'a PlanLot, leader: &
                 item.who.as_str()
             }
         })
+}
+
+impl Db {
+    pub fn responsible_of(&self, item: &BacklogItem) -> Result<String, DbError> {
+        if is_unallocated_owner(&item.who) {
+            return Ok(plan_leader_id(&*self.conn()?));
+        }
+        Ok(item.who.clone())
+    }
 }
 
 pub(super) fn ensure_stage_owners(

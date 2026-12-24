@@ -654,18 +654,10 @@
       "parada": "Parada",
       "falhou": "Falhou"
     },
-    "agentState": {
-      "sending": "enviando",
-      "thinking": "trabalhando",
-      "waiting": "aguardando",
-      "idle": "livre"
-    },
-    "criteria": "{done}/{total} critérios",
-    "stagesCount": "{done}/{total} etapas",
-    "criteriaHeading": "Critérios",
+    "criteria": "{done} de {total} critérios",
+    "stagesCount": "{done} de {total} etapas",
     "criterionBlocked": "Bloqueado",
     "turnsHeading": "Turnos e marcos ({count})",
-    "startedAt": "desde {time}",
     "tookTime": "levou {hours}h{minutes}min",
     "stageWaiting": "revisão",
     "reviewGate": "Pausar para revisar ao concluir {title}",
@@ -674,9 +666,7 @@
     "pauseAfterStep": "Pausar após o passo atual",
     "resume": "Retomar",
     "stop": "Parar",
-    "pausingHint": "Pausa assim que o passo atual terminar.",
     "deliverables": "Entregáveis ({count})",
-    "details": "Detalhes ({count})",
     "needsYou": "precisa de você",
     "artifact": {
       "document": "Documento",
@@ -695,6 +685,28 @@
       "reveal": "Mostrar na pasta",
       "openExternal": "Abrir no app padrão",
       "viewInArtifacts": "Ver em Artefatos"
+    },
+    "frozenAt": "Congelado às {time}",
+    "showCurrent": "Ver atual",
+    "pause": "Pausar",
+    "reviewDelivery": "Revisar entrega",
+    "sent": {
+      "queued": "Recebi. Começo assim que terminar o pedido atual.",
+      "started": "Comecei. Vou te mandando o andamento por aqui.",
+      "stageDone": "Etapa pronta: {title}.",
+      "stagesDone": "Mais {count} etapas prontas.",
+      "criterionDone": "Critério pronto: {text}",
+      "criteriaDone": "Mais {count} critérios prontos.",
+      "answered": "Resposta recebida. Vou continuar.",
+      "resumed": "Retomei de onde parei.",
+      "reopened": "Voltei a trabalhar na entrega.",
+      "changed": "O andamento mudou.",
+      "pergunta": "Preciso de uma resposta sua para seguir.",
+      "pausada": "Pausei. O que já fiz está salvo.",
+      "revisao": "Terminei. Falta a sua revisão.",
+      "concluida": "Concluído.",
+      "parada": "Parei.",
+      "falhou": "Não consegui terminar."
     }
   },
   "delivery": {

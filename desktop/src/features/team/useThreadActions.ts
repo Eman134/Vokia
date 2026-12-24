@@ -44,8 +44,8 @@ export function useThreadActions() {
       throw new Error(`Item not found: ${target.itemId}`)
     }
 
-    const updated = { ...JSON.parse(JSON.stringify(sourceItem)), title: trimmed }
-    await saveBacklogItem(target.projectId, updated)
+    const base = JSON.parse(JSON.stringify(sourceItem))
+    await saveBacklogItem(target.projectId, base, { ...base, title: trimmed })
 
     if (localItem) {
       localItem.title = trimmed

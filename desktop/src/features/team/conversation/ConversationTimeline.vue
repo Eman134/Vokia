@@ -8,8 +8,7 @@ import { agentName } from '../agents'
 import AutoPermissionGroup from '../AutoPermissionGroup.vue'
 import MessageEntry from '../MessageEntry.vue'
 import type { LinkedArtifact } from '../taskCard/taskCardApi'
-import TaskRunCard from '../taskCard/TaskRunCard.vue'
-import { useFeed } from '../useFeed'
+import TaskRunMessage from '../taskCard/TaskRunMessage.vue'
 import { messageKeyOf } from './messageKeys'
 import type { ConversationScroll } from './useConversationScroll'
 import type { ThreadRunCards } from './useThreadRunCards'
@@ -24,10 +23,9 @@ const props = defineProps<{
   searchMatches: ReadonlySet<string>
   searchCurrentKey: string | null
 }>()
-const emit = defineEmits<{ openArtifact: [artifact: LinkedArtifact] }>()
+const emit = defineEmits<{ openArtifact: [artifact: LinkedArtifact]; showCurrentRun: [] }>()
 
 const { t } = useI18n()
-const feed = useFeed()
 const projects = useProjects()
 const decisions = useDecisions()
 
@@ -79,15 +77,15 @@ function precedingAgentMessage(index: number, decisionId: number) {
     <li v-for="(item, itemIndex) in scroll.virtual.visibleItems.value" :key="item.key" :ref="(element) => scroll.virtual.observeItem(item.key, element)">
       <template v-if="item.type === 'task-run'">
         <div
-          v-if="runCards.byId.value.get(item.executionId) && projects.selected"
-          :ref="(element) => runCards.bind(item.executionId, element)"
+          v-if="runCards.byKey.value.get(item.key) && projects.selected"
+          :ref="(element) => runCards.bind(item.key, element)"
           class="my-1 scroll-mt-12"
         >
-          <TaskRunCard
-            :card="runCards.byId.value.get(item.executionId)!"
+          <TaskRunMessage
+            :sent="runCards.byKey.value.get(item.key)!"
             :project-id="projects.selected.id"
-            :absorbed="feed.absorbedByExecution.get(item.executionId) ?? []"
             @open-artifact="emit('openArtifact', $event)"
+            @show-current="emit('showCurrentRun')"
           />
         </div>
       </template>

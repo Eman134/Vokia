@@ -724,6 +724,7 @@ fn history_read_e_history_search_recusam_acesso_cross_project() {
         app.handle(),
         Some(&Agent::argo()),
         Some(proj_a),
+        None,
         "history_search",
         json!({ "projectId": proj_b, "query": "termo_comum" }),
     ))
@@ -735,6 +736,7 @@ fn history_read_e_history_search_recusam_acesso_cross_project() {
         app.handle(),
         Some(&Agent::argo()),
         Some(proj_a),
+        None,
         "history_read",
         json!({ "projectId": proj_b }),
     ))

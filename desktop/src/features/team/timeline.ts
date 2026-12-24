@@ -26,13 +26,13 @@ export type TimelineItem =
   | { type: 'entry'; key: string; entry: FeedEntry }
   | { type: 'group'; key: string; messages: VokiaMessage[] }
   | { type: 'permissions'; key: string; agent: Agent; results: FeedPermissionResult[] }
-  | { type: 'task-run'; key: string; executionId: number }
+  | { type: 'task-run'; key: string }
   | { type: 'artifact'; key: string; artifact: LinkedArtifact }
   | { type: 'decision'; key: string; decisionId: number }
 
 // Item que não vem do feed (card de execução, artefato gerado, decisão): entra na linha do tempo pela hora dele.
 export type TimelineExtra =
-  | { time: number; item: { type: 'task-run'; key: string; executionId: number } }
+  | { time: number; item: { type: 'task-run'; key: string } }
   | { time: number; item: { type: 'artifact'; key: string; artifact: LinkedArtifact } }
   | { time: number; item: { type: 'decision'; key: string; decisionId: number }; agent?: Agent }
 
@@ -40,6 +40,14 @@ export interface ExecutionWindow {
   id: number
   startedAt: number
   endedAt: number | null
+}
+
+export interface ExecutionRun extends ExecutionWindow {
+  sentAt: readonly number[]
+}
+
+export function runUpdateKey(executionId: number, index: number): string {
+  return `run-${executionId}-${index}`
 }
 
 // O pedido de execução sai logo depois de o card entrar em andamento, mas os relógios do app e do banco
@@ -229,11 +237,13 @@ export function partitionThread(entries: readonly FeedEntry[], windows: readonly
   return { visible, absorbed }
 }
 
-export function executionExtras(windows: readonly ExecutionWindow[], artifacts: readonly LinkedArtifact[]): TimelineExtra[] {
-  const runs: TimelineExtra[] = windows.map((window) => ({
-    time: window.startedAt - EXECUTION_START_GRACE_MS,
-    item: { type: 'task-run', key: `run-${window.id}`, executionId: window.id },
-  }))
+export function executionExtras(executions: readonly ExecutionRun[], artifacts: readonly LinkedArtifact[]): TimelineExtra[] {
+  const runs: TimelineExtra[] = executions.flatMap((execution) =>
+    execution.sentAt.map((sentAt, index) => ({
+      time: index === 0 ? execution.startedAt - EXECUTION_START_GRACE_MS : sentAt,
+      item: { type: 'task-run' as const, key: runUpdateKey(execution.id, index) },
+    })),
+  )
   const produced: TimelineExtra[] = artifacts.map((artifact) => ({
     time: artifact.createdAt,
     item: { type: 'artifact', key: `artifact-${artifact.id}`, artifact },

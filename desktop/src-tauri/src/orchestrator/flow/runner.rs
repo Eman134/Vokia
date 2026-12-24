@@ -9,12 +9,13 @@ use crate::session_key::SessionKey;
 use crate::state::{AppState, RequestContext};
 use crate::task::TaskOutcome;
 
+use super::super::delegation_brief::{is_brief_of_kind, PLANNING_KIND};
 use super::super::emit::{emit, emit_backlog_changed, reconcile_waiting};
 use super::super::error::{FlowError, RequestOutcome};
 use super::super::runs::{auto_pause_on_limit, begin_run, end_run, interrupt_paused_run, pause_run};
 use super::batch::{
     self, close_branch, finish_item, flush_card_settlements_if_settled, mark_deferred_failed,
-    register_main_branch, release_branch, seal_batch, settle_or_defer_runs, BranchOutcome,
+    mark_user_order, register_main_branch, release_branch, seal_batch, settle_or_defer_runs, BranchOutcome,
 };
 use super::exchange::{run_exchange, ExchangeRequest};
 use super::job_queue::{combine_queued_jobs, drain_next_jobs_with_db, set_running_item};
@@ -139,6 +140,7 @@ pub(super) async fn run_flow(
                 parallel_result: step.parallel_result,
                 reply_to: job.context.reply_to.as_ref(),
                 awaits_return: job.context.awaits_return,
+                planning: is_brief_of_kind(&job.request, PLANNING_KIND),
                 feedback: job.context.feedback,
                 interrupted_by_user: verdict.interrupted_by_user,
             },
@@ -171,6 +173,9 @@ fn prepare_job(
     parallel_run: Option<u64>,
 ) -> Result<Option<i64>, FlowError> {
     start_item_work(app, key.project_id, job.item_id(), &job.request)?;
+    if let Some(item_id) = job.item_id().filter(|_| is_explicit_run(&job.request)) {
+        mark_user_order(state, key.project_id, item_id)?;
+    }
     set_running_item(state, key, job.item_id())?;
     register_main_branch(state, key.project_id, job.item_id())?;
     let journal_run = if job.context.parallel {
@@ -236,6 +241,7 @@ async fn run_step(
                 channel_id: context.channel_id,
                 run_id: context.run_id,
                 reply_to: context.reply_to.as_ref(),
+                awaits_return: context.awaits_return,
                 user_authored: context.user_authored,
             },
         )

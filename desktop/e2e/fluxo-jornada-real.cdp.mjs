@@ -81,6 +81,7 @@ async function createContext() {
     evaluate,
     readDb: kit.readDb,
     outDir: OUT_DIR,
+    model: MODEL,
     projectId,
     projectName: PROJECT_NAME,
     screen,

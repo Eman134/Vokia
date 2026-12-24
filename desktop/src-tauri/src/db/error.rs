@@ -64,6 +64,7 @@ pub enum DbError {
     AgentForbiddenColumn(String),
     CardClosed(String),
     CardNotOwned(String),
+    PlanNotApproved(String),
     CardInReady(String),
     InvalidOrchestrationField {
         field: &'static str,
@@ -143,6 +144,7 @@ impl DbError {
                 | DbError::InvalidClosedBy(_)
                 | DbError::CardClosed(_)
                 | DbError::CardNotOwned(_)
+                | DbError::PlanNotApproved(_)
                 | DbError::CardInReady(_)
                 | DbError::BacklogItemNotFound(_)
                 | DbError::BacklogLabelLength
@@ -354,6 +356,7 @@ impl DbError {
             }
             DbError::CardClosed(id) => i18n::format(locale, "dbError.cardClosed", &[("id", id)]),
             DbError::CardNotOwned(id) => i18n::format(locale, "dbError.cardNotOwned", &[("id", id)]),
+            DbError::PlanNotApproved(id) => i18n::format(locale, "dbError.planNotApproved", &[("id", id)]),
             DbError::CardInReady(id) => i18n::format(locale, "dbError.cardInReady", &[("id", id)]),
             DbError::InvalidOrchestrationField { field, value } => i18n::format(
                 locale,

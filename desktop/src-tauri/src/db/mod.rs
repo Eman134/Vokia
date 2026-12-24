@@ -40,6 +40,7 @@ mod runs;
 pub mod search;
 mod settings;
 mod sprints;
+mod task_card_updates;
 mod task_executions;
 pub mod usage_analytics;
 pub mod usage_pricing;
@@ -64,7 +65,7 @@ pub use orch_events::OrchEventRecord;
 pub use permission_rules::{root_command, PermissionRule};
 pub use backlog::{
     board_column, is_stage_finished, is_unstarted, AgentActor, BacklogItem, BacklogSnapshot, CardOperation, CardOutcome, CardResponsible,
-    CardResult, GitRefLinkInput, ItemPlanInput, Link, NewCard, AGENT_FORBIDDEN_COLUMNS, BACKLOG_LABEL_MAX_CHARS,
+    CardResult, Criterion, GitRefLinkInput, ItemPlanInput, Link, NewCard, AGENT_FORBIDDEN_COLUMNS, BACKLOG_LABEL_MAX_CHARS,
     BACKLOG_PRIORITIES, BOARD_COLUMNS, PLAN_STATES,
 };
 pub use sprints::{NewSprint, Sprint, SprintPatch};
@@ -72,6 +73,7 @@ pub use decisions::{NewDecision, StoredDecision};
 pub use inbox_acks::{InboxAck, InboxKind};
 pub use prototype_body::{ensure_prototype_body_is_visual, looks_like_html, normalize_prototype_body, KIND_PROTOTYPE};
 pub use prototype_design::{design_tokens_css, DESIGN_FRAME_ID};
+pub use task_card_updates::TaskCardUpdate;
 pub use task_executions::{TaskExecution, OUTCOME_DONE, OUTCOME_FAILED};
 #[cfg(test)]
 pub use backlog::{MicroTask, ScriptBlock};

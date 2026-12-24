@@ -13,6 +13,7 @@ import { useConsole } from '../console/useConsole'
 import { useDecisions } from '../decisions/useDecisions'
 import { useBacklog } from '../backlog/useBacklog'
 import { useRequests } from './useRequests'
+import { useTaskCards } from './taskCard/useTaskCards'
 import { useTurnPlans } from './useTurnPlans'
 import { registerFeedEvents } from './feed/feedEvents'
 import { clearScopeFor, mergeHistoryPage } from './feed/historyScope'
@@ -133,6 +134,7 @@ export const useFeed = defineStore('feed', () => {
     const scope = clearScopeFor(current, current.kind === 'triage' ? useBacklog().triagingIds : new Set())
     await clearConversation(project.id, scope)
     history.reset()
+    await useTaskCards().reload(project.id)
     forgetClearedDecisions(project.id, current, scope)
     if (scope.kind === 'all') {
       feed.value = []
@@ -202,7 +204,6 @@ export const useFeed = defineStore('feed', () => {
     waitingFor: presence.waitingFor,
     waitingLabel: presence.waitingLabel,
     timeline: view.timeline,
-    absorbedByExecution: view.absorbedByExecution,
     screen,
     showScreen,
     permissions: permissions.permissions,

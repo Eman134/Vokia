@@ -94,12 +94,11 @@ impl Db {
             return Ok(false);
         }
         let item = find_card(&tx, project_id, item_id)?;
-        let plan_id = item.public_id.clone().unwrap_or_else(|| item_id.to_string());
         let plan = ItemPlanInput {
             state: LINKED_PLAN.to_string(),
             proposal,
             plan: Some(LinkedPlan {
-                id: plan_id,
+                id: item_id.to_string(),
                 name: item.title.clone(),
                 meta: item.estimate.clone().unwrap_or_default(),
             }),

@@ -154,10 +154,12 @@ async fn dispatch_as_agent(
         }
     }
     let requested = arguments.clone();
+    let origin_item = binding.slot.lock().item_id.clone();
     let outcome = dispatcher::dispatch_for_project(
         app,
         Some(&binding.agent),
         Some(binding.project_id),
+        origin_item.as_deref(),
         name,
         arguments,
     )

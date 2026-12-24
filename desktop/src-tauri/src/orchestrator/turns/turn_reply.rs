@@ -63,6 +63,7 @@ impl TurnLoop<'_, '_> {
         let speaker = self.turn.speaker.clone();
         self.record_telemetry(&speaker, started, activity.as_ref(), usage.as_mut());
         let end = TurnEndFacts::of(activity.as_ref(), usage.as_ref());
+        self.counters.goal.record_tools(speaker.as_str(), end.activity_summary.as_deref());
         if has_verification_evidence(activity.as_ref()) {
             self.chain_verified = true;
         }

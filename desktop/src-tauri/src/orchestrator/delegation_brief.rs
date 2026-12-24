@@ -213,6 +213,8 @@ fn filled(value: Option<&str>) -> Option<&str> {
     value.map(str::trim).filter(|value| !value.is_empty())
 }
 
+pub(crate) const PLANNING_KIND: &str = "planejar";
+
 pub(crate) fn is_brief_of_kind(request: &str, kind: &str) -> bool {
     request.contains(&format!("<tarefa{}", task_attributes(Some(kind), None)))
 }

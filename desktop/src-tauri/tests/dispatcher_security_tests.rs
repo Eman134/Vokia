@@ -69,6 +69,7 @@ fn sensitive_commands_require_user_confirmation_for_agents() {
             handle,
             Some(&agent),
             Some(project_id),
+            None,
             name,
             args,
         ))
@@ -98,6 +99,7 @@ fn bound_project_id_blocks_cross_project_access_and_injects_default() {
         handle,
         Some(&agent),
         Some(p1),
+        None,
         "list_backlog",
         json!({ "projectId": p2 }),
     ))
@@ -109,6 +111,7 @@ fn bound_project_id_blocks_cross_project_access_and_injects_default() {
         handle,
         Some(&agent),
         Some(p1),
+        None,
         "list_backlog",
         json!({}),
     ))
@@ -134,6 +137,7 @@ fn confirm_by_user_opens_decision_and_executes_only_after_approval() {
         handle,
         None,
         Some(project_id),
+        None,
         "create_backlog_item",
         json!({
             "projectId": project_id,
@@ -154,6 +158,7 @@ fn confirm_by_user_opens_decision_and_executes_only_after_approval() {
         handle,
         Some(&agent),
         Some(project_id),
+        None,
         "delete_backlog_item",
         json!({ "projectId": project_id, "itemId": item_id }),
     ))
@@ -186,6 +191,7 @@ fn confirm_by_user_opens_decision_and_executes_only_after_approval() {
         handle,
         Some(&agent),
         Some(project_id),
+        None,
         "delete_backlog_item",
         json!({ "projectId": project_id, "itemId": item_id }),
     ))
@@ -257,6 +263,7 @@ fn dispatcher_catalog_and_errors_respect_app_language() {
         handle,
         Some(&agent),
         Some(p1),
+        None,
         "pick_folder",
         json!({}),
     ))
@@ -269,6 +276,7 @@ fn dispatcher_catalog_and_errors_respect_app_language() {
         handle,
         Some(&agent),
         Some(p1),
+        None,
         "list_backlog",
         json!({ "projectId": p2 }),
     ))
@@ -281,6 +289,7 @@ fn dispatcher_catalog_and_errors_respect_app_language() {
         handle,
         None,
         Some(p1),
+        None,
         "create_sprint",
         json!({ "projectId": p1 }),
     ))
@@ -293,6 +302,7 @@ fn dispatcher_catalog_and_errors_respect_app_language() {
         handle,
         Some(&agent),
         Some(p1),
+        None,
         "delete_backlog_item",
         json!({ "projectId": p1, "itemId": "missing" }),
     ))
@@ -308,6 +318,7 @@ fn dispatcher_catalog_and_errors_respect_app_language() {
         handle,
         Some(&agent),
         Some(p1),
+        None,
         "pick_folder",
         json!({}),
     ))
@@ -348,6 +359,7 @@ fn agent_roster_commands_require_confirmation_unless_bypass_mode() {
         handle,
         None,
         Some(project_id),
+        None,
         "create_backlog_item",
         json!({
             "projectId": project_id,
@@ -374,6 +386,7 @@ fn agent_roster_commands_require_confirmation_unless_bypass_mode() {
         handle,
         Some(&agent),
         Some(project_id),
+        None,
         "delete_backlog_item",
         json!({ "projectId": project_id, "itemId": item_id }),
     ))
@@ -405,6 +418,7 @@ fn delete_workspace_file_asks_agents_and_deletes_only_files_inside_the_project()
             handle,
             agent,
             Some(project_id),
+            None,
             "delete_workspace_file",
             json!({ "projectId": project_id, "relativePath": path }),
         ))

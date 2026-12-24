@@ -12,7 +12,7 @@ use crate::state::AppState;
 
 use super::batch_state::base_agent;
 use super::branches::BranchOutcome;
-use super::leader_wake::{resolve_card_leader, wake_leader_if_needed};
+use super::leader_wake::{has_open_decision_for, resolve_card_leader, wake_leader_if_needed};
 use super::super::set_stage_state;
 
 pub(super) fn wake_for_branch_completion(
@@ -42,6 +42,11 @@ pub(super) fn wake_for_branch_completion(
         "orchestrator.wake.delegationDoneCard",
         &[("agent", agent_name), ("item", item), ("result", body)],
     );
+    let wake_text = if outcome.planning && outcome.awaits_return {
+        format!("{wake_text}\n\n{}", crate::i18n::text(locale, "orchestrator.wake.planMissing"))
+    } else {
+        wake_text
+    };
     wake_leader_if_needed(
         app,
         state,
@@ -69,15 +74,26 @@ pub(super) fn has_pending_plan_stages(app: &AppHandle, project_id: i64, item_id:
         .unwrap_or(false)
 }
 
+// Planejamento delegado que termina sem plano nem pergunta era só pesquisa: quem delegou ainda precisa montar o plano.
+pub(super) fn planning_left_no_plan(app: &AppHandle, state: &AppState, project_id: i64, item_id: &str, planner: &Agent) -> bool {
+    let has_plan = app
+        .state::<DbState>()
+        .db()
+        .is_none_or(|db| db.has_saved_plan(project_id, item_id).unwrap_or(true));
+    !has_plan
+        && !card_in_progress(app, project_id, item_id)
+        && !has_open_decision_for(state, project_id, planner, Some(item_id))
+}
+
+pub(super) fn card_in_progress(app: &AppHandle, project_id: i64, item_id: &str) -> bool {
+    app.state::<DbState>().db().is_some_and(|db| {
+        db.read_card(project_id, item_id)
+            .is_ok_and(|card| card.column.as_deref() == Some("In progress"))
+    })
+}
+
 pub(super) fn card_still_in_progress_with_pending_stages(app: &AppHandle, project_id: i64, item_id: &str) -> bool {
-    let db_state = app.state::<DbState>();
-    let Some(db) = db_state.db() else {
-        return false;
-    };
-    let in_progress = db
-        .read_card(project_id, item_id)
-        .is_ok_and(|card| card.column.as_deref() == Some("In progress"));
-    in_progress && has_pending_plan_stages(app, project_id, item_id)
+    card_in_progress(app, project_id, item_id) && has_pending_plan_stages(app, project_id, item_id)
 }
 
 pub(super) fn sync_completed_branch_stage(
@@ -130,6 +146,13 @@ pub(super) fn sync_completed_branch_stage(
             let _ = emit_artifacts_changed(app, project_id);
         }
     }
+}
+
+// Quem terminou o pedido do usuário deixando critério ou etapa em aberto volta uma vez, com a lista do que falta.
+pub(super) fn remind_pending_work(app: &AppHandle, state: &AppState, project_id: i64, agent: &Agent, item: &str, pending: &[String]) {
+    let list = pending.iter().map(|work| format!("- {work}")).collect::<Vec<_>>().join("\n");
+    let text = crate::i18n::format(locale_from_app(app), "orchestrator.wake.pendingWork", &[("item", item), ("pending", &list)]);
+    wake_leader_if_needed(app, state, project_id, agent, agent, Some(item), None, text, false);
 }
 
 #[allow(clippy::too_many_arguments)]

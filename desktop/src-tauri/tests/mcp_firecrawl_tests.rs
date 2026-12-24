@@ -97,6 +97,21 @@ fn primeiro_uso_abre_uma_unica_decisao_de_consentimento_para_todos_os_agentes() 
 }
 
 #[test]
+fn consentimento_aparece_na_conversa_do_card_em_que_o_agente_trabalha() {
+    let world = world();
+    let project = world.project("a");
+    let argo = world.agent("argo", "Argo", project);
+    let state = world.app.state::<AppState>();
+    let key = crate::session_key::SessionKey { project_id: project, agent: crate::agents::Agent::argo() };
+    state.flow.lock().unwrap().running.insert(key, "T1".to_string());
+
+    world.call(&argo, "firecrawl", search_args());
+
+    let (id, _) = open_consents(&world)[0].clone();
+    assert_eq!(state.decisions.lock().unwrap()[&id].item_id.as_deref(), Some("T1"));
+}
+
+#[test]
 fn agente_nao_consegue_conceder_o_proprio_consentimento() {
     let world = world();
     let project = world.project("a");

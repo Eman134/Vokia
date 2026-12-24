@@ -3,6 +3,7 @@ use serde::{Deserialize, Serialize};
 use crate::events::Agent;
 
 use super::cards::default_origin;
+use super::constants::PROPOSED_PLAN;
 use super::super::sprints::Sprint;
 
 #[derive(Clone, Debug, Serialize, Deserialize)]
@@ -195,6 +196,12 @@ pub struct ItemPlanInput {
     pub agent: Option<String>,
     #[serde(default, alias = "public_id")]
     pub public_id: Option<String>,
+}
+
+impl ItemPlanInput {
+    pub fn is_proposed(&self) -> bool {
+        self.state == PROPOSED_PLAN
+    }
 }
 
 #[derive(Serialize)]

@@ -120,6 +120,7 @@ impl<'a> CardSweep<'a> {
         flow.open_branches.remove(&card_key);
         flow.ended.remove(&card_key);
         flow.stopped.remove(&card_key);
+        flow.close_order(self.project_id, self.item_id);
         self.fail_deferred(flow.deferred_card_settlements.remove(&card_key));
     }
 }

@@ -49,9 +49,8 @@ async function checkTriage({ check, screen, reader, user, state }) {
     return lotsOf(plan).length > 0 && plan
   })
   await user.waitIdle('triagem')
-  check('a triagem devolveu um plano com etapas', first.state === 'proposto' || first.state === 'vinculado', first)
+  check('a triagem devolveu um plano que espera a aprovação do usuário', (await reader.plan(id)).state === 'proposto', await reader.plan(id))
 
-  if (first.state === 'vinculado') return
   await screen.openCard(id)
   await screen.click(testId('plan-adjust-toggle'))
   await screen.fill(`${testId('plan-summary-card')} textarea`, `Quero exatamente ${STAGE_COUNT} etapas: uma para ${FIRST.file} e outra para ${SECOND.file}.`)

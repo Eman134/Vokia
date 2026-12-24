@@ -116,6 +116,7 @@ pub(super) async fn run_parallel_item(
         orchestration: orchestration.as_ref(),
         run_id,
         reply_to,
+        awaits_return: false,
     };
     let mut sessions = ExchangeSessions::per_step(&state.sessions, key.project_id);
     let result = answer_with_review(&exchange, &mut sessions, batch, feedback).await;

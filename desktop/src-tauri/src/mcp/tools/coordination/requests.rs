@@ -5,6 +5,7 @@ use super::super::refusal_or_system;
 use super::super::ToolText;
 use super::super::DECISION_ALREADY_REGISTERED;
 use super::super::DECISION_REGISTERED;
+use super::super::PLAN_ALREADY_AWAITS_USER;
 use super::super::PROBLEM_ACTIVITY;
 use super::super::PROBLEM_DECISION_OPENED;
 use super::super::PROBLEM_DECISION_TITLE;
@@ -23,11 +24,13 @@ use super::delegate::check_item;
 use crate::agents::AgentRegistry;
 use crate::commands::channels::post_agent_message;
 use crate::db::DbState;
+use crate::events::DecisionKind;
 use crate::events::RequestProposal;
 use crate::events::VokiaEvent;
 use crate::i18n::format;
 use crate::i18n::locale_from_app;
 use crate::i18n::Locale;
+use crate::task::mentioned_agents;
 use tauri::AppHandle;
 use tauri::Manager;
 
@@ -46,11 +49,21 @@ pub(in crate::mcp::tools) fn request_decision(
     .with_questions(args.questions, locale)?
     .concise(locale)?;
     let mut slot = binding.slot.lock();
+    if decision.kind == DecisionKind::Aprovacao && has_proposed_plan(app, binding.project_id, slot.item_id.as_deref()) {
+        return Err(PLAN_ALREADY_AWAITS_USER.get(locale).to_string());
+    }
     if slot.decision.is_some() {
         return Err(DECISION_ALREADY_REGISTERED.get(locale).to_string());
     }
     slot.decision = Some(decision);
     Ok(DECISION_REGISTERED.get(locale).to_string())
+}
+
+fn has_proposed_plan(app: &AppHandle, project_id: i64, item_id: Option<&str>) -> bool {
+    let state = app.state::<DbState>();
+    item_id
+        .zip(state.db())
+        .is_some_and(|(item, db)| db.has_proposed_plan(project_id, item).unwrap_or(false))
 }
 
 pub(in crate::mcp::tools) fn propose_request(
@@ -171,8 +184,18 @@ pub(in crate::mcp::tools) fn post_channel_message(
         &args.channel,
         &args.text,
     )?;
-    Ok(format!(
-        "Mensagem gravada no canal {}.",
-        args.channel.trim()
-    ))
+    let locale = locale_from_app(app);
+    let posted = format(locale, "commands.channels.posted", &[("name", args.channel.trim())]);
+    let team = app.state::<AgentRegistry>().team().map_err(|error| error.to_string())?;
+    let mentioned: Vec<String> = mentioned_agents(&args.text, &team)
+        .iter()
+        .filter(|agent| **agent != binding.agent)
+        .map(|agent| team.name_of(agent).to_string())
+        .collect();
+    if mentioned.is_empty() {
+        return Ok(posted);
+    }
+    // Menção de agente não abre turno: sem o aviso ele promete ao usuário uma resposta que nunca chega.
+    let warning = format(locale, "commands.channels.mentionDoesNotCall", &[("names", &mentioned.join(", "))]);
+    Ok(format!("{posted} {warning}"))
 }

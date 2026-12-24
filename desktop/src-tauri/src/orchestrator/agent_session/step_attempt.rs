@@ -5,7 +5,8 @@ use crate::events::{CompactionScope, VokiaEvent};
 use crate::permissions::PermissionGate;
 
 use super::call::AgentCall;
-use super::handoff::{build_handoff_prompts, build_opening_memory_prompts, handoff_reason_label};
+use super::handoff::{build_handoff_prompts, handoff_reason_label};
+use super::opening::build_opening_prompts;
 use super::provider_session::fresh_reply;
 use super::settings::compact_percent;
 use super::step_runner::{CandidateRun, StepRunner};
@@ -36,8 +37,8 @@ impl StepRunner<'_> {
         let rotating = (held.guard.live.is_some() || has_stored_session) && held.guard.rotation_due();
         let handoff = if provider_switched || rotating {
             Some(self.handoff_prompts(held, run, reason, rotating)?)
-        } else if held.guard.live.is_none() && call.resume_session.is_none() {
-            build_opening_memory_prompts(self.exchange, self.agent, self.prompts)
+        } else if call.resume_session.is_none() && !held.guard.continues_conversation_of(self.exchange.item_id) {
+            build_opening_prompts(self.exchange, self.agent, self.prompts)
         } else {
             None
         };

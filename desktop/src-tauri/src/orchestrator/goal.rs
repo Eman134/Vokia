@@ -1,3 +1,5 @@
+use std::collections::VecDeque;
+
 use tauri::AppHandle;
 
 use crate::events::{GoalState, VokiaEvent};
@@ -14,6 +16,7 @@ const GOAL_CHECK_LIMIT: u32 = 4;
 const GOAL_HISTORY_LINES: usize = 12;
 const GOAL_LINE_MAX_CHARS: usize = 600;
 const GOAL_REASON_MAX_CHARS: usize = 200;
+const GOAL_TOOL_TURNS: usize = 3;
 const VERDICT_ACHIEVED: &str = "ATINGIDO";
 const VERDICT_INCOMPLETE: &str = "INCOMPLETO";
 const VERDICT_NO_PROGRESS: &str = "SEM_AVANCO";
@@ -30,9 +33,25 @@ pub(super) struct GoalTracker {
     last_advance_step: usize,
     checks: u32,
     advanced_since_check: bool,
+    // Ferramentas dos últimos turnos: o que foi gravado por elas não aparece no texto da conversa.
+    tools: VecDeque<String>,
 }
 
 impl GoalTracker {
+    pub(super) fn record_tools(&mut self, speaker: &str, summary: Option<&str>) {
+        let Some(summary) = summary else {
+            return;
+        };
+        if self.tools.len() == GOAL_TOOL_TURNS {
+            self.tools.pop_front();
+        }
+        self.tools.push_back(format!("{speaker}:\n{summary}"));
+    }
+
+    fn executed_tools(&self) -> String {
+        self.tools.iter().map(String::as_str).collect::<Vec<_>>().join("\n")
+    }
+
     pub(super) fn register_turn(&mut self, advanced: bool) {
         self.step += 1;
         if advanced {
@@ -108,10 +127,10 @@ pub(super) async fn settle(
     } = exchange;
     let project_id = key.project_id;
     let objective = definition.objetivo.as_str();
-    let judgement = if matches!(trigger, Trigger::Stall { .. }) || definition.verify {
+    let judgement = if matches!(trigger, Trigger::Stall { .. }) || (definition.verify && !exchange.awaits_plan_approval()) {
         match goal.take_check() {
             Some(advanced) => {
-                check_goal(exchange, transcript, passes, advanced, goal.checks()).await?
+                check_goal(exchange, transcript, passes, advanced, goal).await?
             }
             None => Some(Judgement {
                 verdict: Verdict::NoProgress,
@@ -226,8 +245,9 @@ async fn check_goal(
     transcript: &[String],
     passes: &PassCounter,
     advanced: bool,
-    checks: u32,
+    goal: &GoalTracker,
 ) -> Result<Option<Judgement>, FlowError> {
+    let checks = goal.checks();
     let Exchange {
         app,
         state,
@@ -245,6 +265,7 @@ async fn check_goal(
         &listing,
         advanced,
         &passes.history(team),
+        &goal.executed_tools(),
     );
     let locale = crate::i18n::locale_from_app(app);
     let profile = super::flow::profile_of(team, &key.agent)?;
@@ -321,6 +342,7 @@ fn verifier_message(
     listing: &str,
     advanced: bool,
     history: &str,
+    tools: &str,
 ) -> String {
     let skip = transcript.len().saturating_sub(GOAL_HISTORY_LINES);
     let lines: Vec<String> = transcript[skip..]
@@ -329,7 +351,7 @@ fn verifier_message(
         .collect();
     let advanced = if advanced { "sim" } else { "não" };
     format!(
-        "Objetivo: {}\nCritério: {}\nVariáveis:\n{listing}\nHouve avanço de estado desde a última verificação: {advanced}\nRepasses desde o último avanço: {history}\nConversa:\n{}",
+        "Objetivo: {}\nCritério: {}\nVariáveis:\n{listing}\nHouve avanço de estado desde a última verificação: {advanced}\nRepasses desde o último avanço: {history}\nFerramentas executadas:\n{tools}\nConversa:\n{}",
         definition.objetivo,
         definition.criterion,
         lines.join("\n"),
@@ -410,3 +432,7 @@ fn with_verifier_reason(message: String, reason: &str) -> String {
         format!("{message} Verificador: {reason}.")
     }
 }
+
+#[cfg(test)]
+#[path = "../../tests/goal_evidence_tests.rs"]
+mod evidence_tests;

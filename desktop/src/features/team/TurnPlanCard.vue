@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import { computed, ref, useId, watch } from 'vue'
 import { useI18n } from 'vue-i18n'
+import StepGlyph, { type StepGlyphKind } from './StepGlyph.vue'
 import type { Agent, TurnPlan, TurnPlanStep, TurnPlanStepStatus } from './events'
 import { useTurnPlans, type TurnPlanCardStatus } from './useTurnPlans'
 import { useRequests } from './useRequests'
@@ -36,6 +37,8 @@ const STEP_STATUS_SR = computed((): Record<TurnPlanStepStatus, string> => ({
   in_progress: t('team.turnPlan.stepInProgress'),
   completed: t('team.turnPlan.stepCompleted'),
 }))
+
+const STEP_GLYPH: Record<TurnPlanStepStatus, StepGlyphKind> = { pending: 'pending', in_progress: 'running', completed: 'done' }
 
 const CARD_CLASSES = 'flex min-w-0 flex-col rounded-md border border-line bg-surface'
 const CARD_REPLACED_CLASSES = 'flex min-w-0 flex-col rounded-md border border-line/70 bg-surface-2/50'
@@ -251,50 +254,8 @@ function stepRowClasses(status: TurnPlanStepStatus): string {
           :class="stepRowClasses(step.status)"
           :data-step-status="step.status"
         >
-          <!-- Formas distintas além da cor: concluída = círculo preenchido com ✓; em andamento = anel duplo com centro ativo; pendente = círculo vazado tracejado. -->
           <span class="mt-0.5 flex size-4 shrink-0 items-center justify-center" :aria-label="STEP_STATUS_SR[step.status]">
-            <svg
-              v-if="step.status === 'completed'"
-              class="size-3.5 text-ok"
-              viewBox="0 0 16 16"
-              fill="none"
-              aria-hidden="true"
-            >
-              <circle cx="8" cy="8" r="6.5" fill="currentColor" />
-              <path
-                d="M5.2 8.2 7.1 10.1 11 6"
-                stroke="var(--color-accent-ink)"
-                stroke-width="1.6"
-                stroke-linecap="round"
-                stroke-linejoin="round"
-              />
-            </svg>
-            <svg
-              v-else-if="step.status === 'in_progress'"
-              class="size-3.5 text-accent"
-              viewBox="0 0 16 16"
-              fill="none"
-              aria-hidden="true"
-            >
-              <circle cx="8" cy="8" r="6" stroke="currentColor" stroke-width="1.5" />
-              <circle cx="8" cy="8" r="2.7" fill="currentColor" class="animate-pulse motion-reduce:animate-none" />
-            </svg>
-            <svg
-              v-else
-              class="size-3.5 text-faint"
-              viewBox="0 0 16 16"
-              fill="none"
-              aria-hidden="true"
-            >
-              <circle
-                cx="8"
-                cy="8"
-                r="5.5"
-                stroke="currentColor"
-                stroke-width="1.4"
-                stroke-dasharray="2.4 2"
-              />
-            </svg>
+            <StepGlyph :kind="STEP_GLYPH[step.status]" />
           </span>
           <span
             class="wrap-break-word min-w-0 flex-1"

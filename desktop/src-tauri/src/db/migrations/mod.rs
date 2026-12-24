@@ -2,6 +2,7 @@
 
 mod legacy_agents;
 mod table_schemas;
+mod task_card_updates;
 mod learning_schema;
 mod artifact_search;
 mod link_artifacts;

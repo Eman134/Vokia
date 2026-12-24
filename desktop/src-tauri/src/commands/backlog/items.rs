@@ -23,6 +23,8 @@ pub(crate) struct ProjectIdArgs {
 pub(crate) struct SaveBacklogItemArgs {
     pub project_id: i64,
     pub item: BacklogItem,
+    // O card como a tela o tinha antes da edição: só o que mudou em relação a ele é gravado.
+    pub base: Option<BacklogItem>,
 }
 
 #[derive(Deserialize)]
@@ -82,8 +84,14 @@ pub(crate) fn save_backlog_item_exec(
 ) -> Result<(), String> {
     let state = app.state::<DbState>();
     let db = state.require().map_err(|error| error.to_string())?;
-    db.save_backlog_item(args.project_id, &args.item)
-        .map_err(|error| error.to_string())
+    match &args.base {
+        Some(base) => db.save_backlog_edit(args.project_id, base, &args.item),
+        None => db.save_backlog_item(args.project_id, &args.item),
+    }
+    .map_err(|error| error.to_string())?;
+    // A tela já tem o que gravou; só o card da execução precisa refletir critério, título ou coluna editados nela.
+    orchestrator::task_card::on_backlog_changed(app, args.project_id);
+    Ok(())
 }
 
 pub(crate) async fn create_backlog_item_exec(
@@ -226,12 +234,30 @@ pub(crate) fn notify_backlog_changed(app: &AppHandle, project_id: i64) {
     let _ = emit_backlog_changed(app, project_id);
 }
 
-pub(crate) fn save_item_plan_exec(app: &AppHandle, args: SaveItemPlanArgs) -> Result<(), String> {
+pub(crate) fn with_plan_agent_ids(app: &AppHandle, mut plan: ItemPlanInput) -> ItemPlanInput {
+    if let (Some(proposal), Ok(team)) = (plan.proposal.as_mut(), app.state::<AgentRegistry>().team()) {
+        *proposal = crate::plan_proposal::with_agent_ids(proposal, &team);
+    }
+    plan
+}
+
+pub(crate) fn save_item_plan_exec(
+    app: &AppHandle,
+    caller: Option<&Agent>,
+    args: SaveItemPlanArgs,
+) -> Result<(), String> {
     {
         let state = app.state::<DbState>();
         let db = state.require().map_err(|error| error.to_string())?;
+        let plan = with_plan_agent_ids(app, args.plan);
+        let plan = match caller {
+            Some(_) => db
+                .agent_plan(args.project_id, &args.item_id, plan)
+                .map_err(|error| error.to_string())?,
+            None => plan,
+        };
         let approved = db
-            .save_item_plan(args.project_id, &args.item_id, &args.plan)
+            .save_item_plan(args.project_id, &args.item_id, &plan)
             .map_err(|error| error.to_string())?;
         if approved {
             orchestrator::advisor::on_plan_approved(app, args.project_id, &args.item_id);
@@ -251,8 +277,13 @@ pub async fn list_backlog(app: AppHandle, project_id: i64) -> Result<BacklogSnap
 }
 
 #[tauri::command]
-pub fn save_backlog_item(app: AppHandle, project_id: i64, item: BacklogItem) -> Result<(), String> {
-    save_backlog_item_exec(&app, SaveBacklogItemArgs { project_id, item })
+pub fn save_backlog_item(
+    app: AppHandle,
+    project_id: i64,
+    item: BacklogItem,
+    base: Option<BacklogItem>,
+) -> Result<(), String> {
+    save_backlog_item_exec(&app, SaveBacklogItemArgs { project_id, item, base })
 }
 
 #[tauri::command]
@@ -373,6 +404,7 @@ pub fn save_item_plan(
 ) -> Result<(), String> {
     save_item_plan_exec(
         &app,
+        None,
         SaveItemPlanArgs {
             project_id,
             item_id,

@@ -80,21 +80,28 @@ fn evaluate_with_plan(
 }
 
 pub(super) fn has_pending_card_work(app: &AppHandle, project_id: i64, item_id: &str) -> bool {
+    !pending_card_work(app, project_id, item_id).is_empty()
+}
+
+// O que falta no card, para mostrar a quem o executa: critérios abertos com o id que a tool de marcar recebe.
+pub(super) fn pending_card_work(app: &AppHandle, project_id: i64, item_id: &str) -> Vec<String> {
     let db_state = app.state::<DbState>();
     let Some(db) = db_state.db() else {
-        return false;
+        return Vec::new();
     };
     let Ok(item) = db.read_card(project_id, item_id) else {
-        return false;
+        return Vec::new();
     };
     let plan_criteria = db.plan_criteria(project_id, &item.id).unwrap_or_default();
-    let has_open_card_criteria = item.criteria.iter().any(|criterion| !criterion.done);
-    let has_open_plan_criteria = plan_criteria.iter().any(|criterion| !criterion.done);
-    let has_open_children = item
-        .children
-        .as_ref()
-        .is_some_and(|children| children.total > children.done);
-    has_open_card_criteria || has_open_plan_criteria || has_open_children
+    let card = item.criteria.iter().filter(|criterion| !criterion.done).map(|criterion| (&criterion.id, &criterion.text));
+    let plan = plan_criteria.iter().filter(|criterion| !criterion.done).map(|criterion| (&criterion.id, &criterion.text));
+    let mut pending: Vec<String> = card.chain(plan).map(|(id, text)| format!("{id}: {text}")).collect();
+    let open = item.children.as_ref().map_or(0, |children| children.total.saturating_sub(children.done));
+    if open > 0 {
+        let count = open.to_string();
+        pending.push(crate::i18n::format(crate::i18n::locale_from_app(app), "orchestrator.wake.openStages", &[("count", &count)]));
+    }
+    pending
 }
 
 // O último ramo do card chegou ao fim: avalia critérios/etapas antes de mover para In review.
@@ -492,6 +499,7 @@ pub(crate) async fn return_task(
         .unwrap_or_else(|| leader_of(snapshot.as_ref()));
     let text = format!("Devolvi {item_id} · {}: {motive}", item.title);
     let context = RequestContext::new(None, Some(item_id.to_string()), None);
+    super::flow::mark_user_order(state, project_id, item_id)?;
     handle_request(app, state, &text, leader, project_id, context)
         .await
         .map(|_| ())

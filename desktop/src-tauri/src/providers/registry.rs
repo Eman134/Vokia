@@ -8,6 +8,7 @@ use serde::{Deserialize, Serialize};
 use crate::agents::{write_atomic, CliPreset};
 
 use super::config::{ProviderConfig, ProviderError};
+use super::model::{names_family, ADVANCED_MODEL_KEYWORDS, BASIC_MODEL_KEYWORDS, INTERMEDIATE_MODEL_KEYWORDS};
 use super::presets::{default_rate_limit_patterns, initial_providers};
 
 pub(super) const PROVIDERS_FILE: &str = "providers.json";
@@ -161,7 +162,7 @@ pub(super) fn load_failed(file: &Path, detail: impl Display) -> ProviderError {
 
 fn pick_tier_model(models: &[String], keywords: &[&str], fallback: &str) -> String {
     for kw in keywords {
-        if let Some(found) = models.iter().find(|m| m.to_ascii_lowercase().contains(kw)) {
+        if let Some(found) = models.iter().find(|m| names_family(&m.to_ascii_lowercase(), kw)) {
             return found.clone();
         }
     }
@@ -177,21 +178,21 @@ fn sync_model_defaults_from_discovered(target: &mut ProviderConfig, models: &[St
     if !has_model(&target.tiers.basic) {
         target.tiers.basic = pick_tier_model(
             models,
-            &["flash-lite", "flash", "haiku", "mini", "fast", "low"],
+            BASIC_MODEL_KEYWORDS,
             &target.default_model,
         );
     }
     if !has_model(&target.tiers.intermediate) {
         target.tiers.intermediate = pick_tier_model(
             models,
-            &["sonnet", "pro", "medium"],
+            INTERMEDIATE_MODEL_KEYWORDS,
             &target.default_model,
         );
     }
     if !has_model(&target.tiers.advanced) {
         target.tiers.advanced = pick_tier_model(
             models,
-            &["opus", "fable", "max", "high", "ultra"],
+            ADVANCED_MODEL_KEYWORDS,
             &models[0],
         );
     }

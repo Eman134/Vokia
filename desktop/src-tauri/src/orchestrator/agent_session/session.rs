@@ -316,6 +316,14 @@ impl AgentSession {
         self.live.is_some() && self.last_used.is_none()
     }
 
+    // Processo vivo que já conversou sobre o mesmo assunto. O pré-carregado ainda não ouviu nada, e o de outro card é
+    // fechado ao receber este pedido: os dois respondem com uma sessão nova.
+    pub(in crate::orchestrator) fn continues_conversation_of(&self, item_id: Option<&str>) -> bool {
+        self.live.is_some()
+            && !self.is_unused_preload()
+            && self.place.as_ref().is_some_and(|place| place.item_id.as_deref() == item_id)
+    }
+
     // A sessão usada conta desde a última resposta; a pré-carregada, desde a abertura.
     pub(in crate::orchestrator) fn is_idle(&self, limit: Duration) -> bool {
         self.live.is_some()

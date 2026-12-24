@@ -921,6 +921,20 @@ fn post_channel_message_no_geral_grava_no_canal_geral() {
     assert_eq!(general, vec![("Oi!".to_string(), Some(0))], "o #geral é o canal 0");
 }
 
+// Visto na jornada: o líder postava "@Flint, leia o arquivo" e dizia ao usuário que a resposta viria no canal.
+#[test]
+fn mencionar_agente_no_canal_avisa_que_isso_nao_o_aciona() {
+    let world = world();
+    let project = world.project("a");
+    let lumen = world.agent("lumen", "Lumen", project);
+    let post = |text: &str| world.call(&lumen, "post_channel_message", json!({ "channel": "geral", "text": text })).text;
+
+    let calling = post("@Flint, leia o arquivo e responda aqui.");
+    assert!(calling.contains("Flint") && calling.contains("delegate"), "{calling}");
+    assert!(!post("Terminei a tela. @Lumen").contains("delegate"), "citar a si mesmo não é chamar ninguém");
+    assert!(!post("Terminei a tela.").contains("delegate"));
+}
+
 #[test]
 fn delegate_com_tipo_invalido_ou_nao_objeto_detalha_o_campo_e_o_tipo_esperado() {
     let world = world();

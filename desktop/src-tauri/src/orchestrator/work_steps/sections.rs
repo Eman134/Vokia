@@ -122,7 +122,7 @@ pub(super) fn body_budget(locale: Locale, key: &str, budget: usize) -> Option<us
 }
 
 // Devolve a seção e quantas mensagens mais antigas ficaram de fora.
-pub(super) fn recent_section(locale: Locale, messages: &[HandoffMessage], budget: usize) -> (String, usize) {
+pub(in crate::orchestrator) fn recent_section(locale: Locale, messages: &[HandoffMessage], budget: usize) -> (String, usize) {
     const KEY: &str = "orchestrator.handoff.recentHeader";
     let Some(body_budget) = body_budget(locale, KEY, budget).filter(|_| !messages.is_empty()) else {
         return (String::new(), messages.len());

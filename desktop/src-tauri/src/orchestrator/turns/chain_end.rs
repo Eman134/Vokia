@@ -177,6 +177,8 @@ impl TurnLoop<'_, '_> {
         let waits = !has_pending_decision_for(self.exchange.state, self.project_id(), &self.turn.speaker)
             && !crate::plan_proposal::contains_plan_ready(visible)
             && is_waiting_for_human(visible);
-        waits.then(|| human_wait_decision(visible, self.locale))
+        waits
+            .then(|| human_wait_decision(visible, self.locale))
+            .filter(|decision| decision.kind != DecisionKind::Aprovacao || !self.exchange.awaits_plan_approval())
     }
 }

@@ -2,6 +2,7 @@ use serde_json::{json, Value};
 use tauri::{AppHandle, Manager};
 
 use crate::agents::AgentRegistry;
+use crate::db::DbState;
 use crate::events::{Agent, DecisionKind};
 use crate::i18n::{self, format, locale_from_app, Locale};
 use crate::mcp::SlotDecision;
@@ -19,6 +20,7 @@ pub(crate) fn pending_confirmation(
     app: &AppHandle,
     agent: &Agent,
     project_id: i64,
+    origin_item: Option<&str>,
     command: &str,
     arguments: &Value,
 ) -> Option<Result<Value, String>> {
@@ -28,7 +30,7 @@ pub(crate) fn pending_confirmation(
     {
         return None;
     }
-    let outcome = request_confirmation(app, &state, agent, project_id, command, arguments.clone())
+    let outcome = request_confirmation(app, &state, agent, project_id, origin_item, command, arguments.clone())
         .map(|decision_id| {
             json!({
                 "status": "awaiting_user_confirmation",
@@ -46,6 +48,7 @@ fn request_confirmation(
     state: &AppState,
     agent: &Agent,
     project_id: i64,
+    origin_item: Option<&str>,
     command: &str,
     arguments: Value,
 ) -> Result<u64, FlowError> {
@@ -64,14 +67,14 @@ fn request_confirmation(
     }
 
     let locale = locale_from_app(app);
-    let target = target_summary(app, command, &arguments);
+    let target = target_summary(app, project_id, command, &arguments);
     let (title, detail) = confirmation_copy(locale, command, target.as_deref());
     let decision_id = open_decision_returning_id(
         app,
         state,
         agent,
         project_id,
-        arguments.get("itemId").and_then(Value::as_str),
+        origin_item,
         &format!("confirmar comando destrutivo ({command})"),
         SlotDecision {
             kind: DecisionKind::Consentimento,
@@ -283,7 +286,7 @@ fn resolve_agent_display_name(app: &AppHandle, raw_id: &str) -> Option<String> {
     (!trimmed.is_empty()).then(|| trimmed.to_string())
 }
 
-fn target_summary(app: &AppHandle, command: &str, arguments: &Value) -> Option<String> {
+fn target_summary(app: &AppHandle, project_id: i64, command: &str, arguments: &Value) -> Option<String> {
     if AGENT_TARGET_COMMANDS.contains(&command) {
         if let Some(raw) = extract_target_value(arguments, &["id", "agent"]) {
             if let Some(name) = resolve_agent_display_name(app, &raw) {
@@ -296,7 +299,15 @@ fn target_summary(app: &AppHandle, command: &str, arguments: &Value) -> Option<S
             return Some(name);
         }
     }
-    raw_target_key(arguments)
+    let key = raw_target_key(arguments)?;
+    Some(card_title(app, project_id, arguments).map_or_else(|| key.clone(), |title| format!("{key} · {title}")))
+}
+
+fn card_title(app: &AppHandle, project_id: i64, arguments: &Value) -> Option<String> {
+    let item_id = arguments.get("itemId").and_then(Value::as_str)?;
+    let db_state = app.state::<DbState>();
+    let card = db_state.require().ok()?.read_card(project_id, item_id).ok()?;
+    Some(card.title)
 }
 
 fn confirmation_copy(

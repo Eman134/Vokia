@@ -11,7 +11,7 @@
     "confirmation": {
       "executed": "The user confirmed the `{command}` command and it was executed. Result: {result}\nContinue the task from where you stopped, without calling this command again.",
       "failed": "The user confirmed the `{command}` command, but it failed: {error}\nContinue the task taking this failure into account and explain to the user what happened.",
-      "denied": "The user declined the `{command}` command; it was not executed. Continue the task without this action or ask the user how they prefer to proceed."
+      "denied": "The user declined the `{command}` command; it was not executed and the confirmation is closed. Acknowledge that in one sentence, without opening another question or saving it to memory, and continue only if the request still has work left. If the user asks for the action again, call the command again."
     },
     "commands": {
       "send_request": {
@@ -299,7 +299,7 @@
         "whenToUse": "To see all cards in a project with their columns; use projectId from list_projects."
       },
       "save_backlog_item": {
-        "description": "Saves a backlog item; an existing card keeps its column (use move_backlog_item).",
+        "description": "Saves a backlog item; an existing card keeps its column (use move_backlog_item). base (the card before the edit) saves only what changed and refuses a card that no longer exists.",
         "whenToUse": "To save an existing full card; prefer create_backlog_item to create one."
       },
       "create_backlog_item": {
@@ -331,7 +331,7 @@
         "whenToUse": "To choose whether a card runs through the flow ('team'), end-to-end by one agent ('solo'), or auto (null). Parameters: projectId, itemId, executionStyle."
       },
       "get_task_card": {
-        "description": "Returns the live task card for a card run: { execution { id, startedAt, endedAt, outcome, pauseRequested, error }, phase (fila|executando|pausando|pausada|aguardando_voce|revisao|concluida|parada|falhou), title, column, criteriaDone, criteriaTotal, stages [{ id, title, who, column, state, reviewGate }], active [{ agent, itemId, state }], decisions (asked of the user during the run, with resolvedAt/answer), artifacts, milestones [{ itemId, text, at }] } or null if never run. Parameters: projectId, itemId (card or stage; stage resolves to parent card), executionId (optional; default: latest).",
+        "description": "Returns the live task card for a card run: { execution { id, startedAt, endedAt, outcome, pauseRequested, error }, phase (fila|executando|pausando|pausada|aguardando_voce|revisao|concluida|parada|falhou), title, column, criteriaDone, criteriaTotal, criteria [{ id, text, done, blocked, blockedReason }], stages [{ id, title, who, column, state, reviewGate }], active [{ agent, itemId, state }], decisions (asked of the user during the run, with resolvedAt/answer), artifacts, milestones [{ itemId, text, at }], updates [{ id, sentAt, agent, moment (andamento|pergunta|pausada|revisao|concluida|parada|falhou), face { phase, title, criteriaDone, criteriaTotal, criteria, stages } }] (times the card was sent in the conversation, oldest to current; all but the last are frozen) } or null if never run. Parameters: projectId, itemId (card or stage; stage resolves to parent card), executionId (optional; default: latest).",
         "whenToUse": "To track a card run's progress, what is waiting on the user, and what has already been delivered."
       },
       "list_task_cards": {
@@ -371,7 +371,7 @@
         "whenToUse": "To immediately stop an in-progress task (projectId, itemId) and move it back to Ready."
       },
       "save_item_plan": {
-        "description": "Saves the plan for a backlog item (proposal in the #plano-pronto protocol with #lote recommended; any text is accepted).",
+        "description": "Saves the plan for a backlog item (proposal in the #plano-pronto protocol with #lote recommended; any text is accepted). From an agent, vinculado on a user card that has not started stays proposto until the user approves it.",
         "whenToUse": "To save an execution plan for a card."
       },
       "add_backlog_label": {

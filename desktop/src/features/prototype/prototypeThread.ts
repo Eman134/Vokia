@@ -59,7 +59,7 @@ export async function ensurePrototypeThread(target: PrototypeThreadTarget): Prom
   }
 
   try {
-    await saveBacklogItem(target.projectId, { ...created, who: target.agent })
+    await saveBacklogItem(target.projectId, created, { ...created, who: target.agent })
     await moveBacklogItem(target.projectId, created.id, 'In progress')
   } catch {
     // Mesmo se a atribuição falhar, a thread já existe e o envio vai para o agente responsável.

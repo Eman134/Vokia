@@ -25,7 +25,9 @@
       "channelNotFound": "Channel #{name} does not exist in this project.",
       "notMember": "You are not a member of this channel.",
       "invalidName": "Invalid channel name: use 2 to 32 lowercase letters, numbers, or hyphens.",
-      "generalExists": "The #geral channel already exists."
+      "generalExists": "The #geral channel already exists.",
+      "posted": "Message saved in channel {name}.",
+      "mentionDoesNotCall": "The mention does not call {names}: nobody will answer it. If you need the work or the answer, use delegate."
     },
     "firecrawl": {
       "missingTool": "Provide the tool in `tool`.",
@@ -254,6 +256,7 @@
     "agentOriginNotAllowed": "Agent origin is only valid for agent-created cards.",
     "agentForbiddenColumn": "Agent cannot move card to {column}.",
     "cardClosed": "Card {id} is already in Done.",
+    "planNotApproved": "The plan of card {id} still awaits the user's approval on the card itself: do not start the work. End your turn; approving the plan starts it.",
     "cardNotOwned": "Card {id} does not belong to you or the current request.",
     "cardInReady": "Card {id} is in Ready: only the user can modify it.",
     "invalidOrchestrationField": "Orchestration field {field} does not accept value {value}.",

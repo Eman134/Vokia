@@ -41,6 +41,7 @@ pub(super) struct ExchangeRequest<'a> {
     pub(super) channel_id: Option<i64>,
     pub(super) run_id: Option<u64>,
     pub(super) reply_to: Option<&'a Agent>,
+    pub(super) awaits_return: bool,
     pub(super) user_authored: bool,
 }
 
@@ -76,6 +77,7 @@ async fn exchange_turns(
         channel_id,
         run_id,
         reply_to,
+        awaits_return,
         user_authored,
     } = request;
     set_agent_channel(app, key.project_id, &key.agent, item_id, channel_id);
@@ -141,6 +143,7 @@ async fn exchange_turns(
         orchestration: orchestration.as_ref(),
         run_id,
         reply_to,
+        awaits_return,
     };
     let result = run_turns(&exchange, sessions, &mut transcript).await;
     let outcome = match &result {

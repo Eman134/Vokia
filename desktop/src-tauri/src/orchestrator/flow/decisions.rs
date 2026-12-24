@@ -212,7 +212,7 @@ async fn apply_decision_answer(
             match answered {
                 Some(answered) => {
                     let text = command_consent::resume_text(locale_from_app(app), &answered);
-                    resume_agent(app, state, without_deleted_card(app, decision)?, &text).await
+                    resume_requester(app, state, without_deleted_card(app, decision)?, &text).await
                 }
                 None => settled(Ok(())),
             }
@@ -378,11 +378,24 @@ pub(super) fn resolve_from_user_reply(
 
 // A resposta volta ao agente que perguntou, sem aparecer no chat como mensagem do usuário.
 // O comando confirmado pode ter apagado o próprio projeto (delete_project, erase_all_data): aí não há turno a retomar.
-async fn resume_agent(
+async fn resume_agent(app: &AppHandle, state: &AppState, decision: PendingDecision, text: &str) -> Result<(), FlowError> {
+    let context = RequestContext::new(None, decision.item_id.clone(), decision.channel_id);
+    resume_with(app, state, decision, text, context).await
+}
+
+// Quem pediu a confirmação precisa saber o desfecho: sem ele, a mesma ação pedida de novo parece ainda pendente.
+async fn resume_requester(app: &AppHandle, state: &AppState, decision: PendingDecision, text: &str) -> Result<(), FlowError> {
+    let mut context = RequestContext::new(None, decision.item_id.clone(), decision.channel_id);
+    context.same_instance = true;
+    resume_with(app, state, decision, text, context).await
+}
+
+async fn resume_with(
     app: &AppHandle,
     state: &AppState,
     decision: PendingDecision,
     text: &str,
+    mut context: RequestContext,
 ) -> Result<(), FlowError> {
     let project_gone = matches!(
         app.state::<DbState>().require()?.project(decision.project_id),
@@ -392,7 +405,6 @@ async fn resume_agent(
         reconcile_waiting(app, state, decision.project_id);
         return Ok(());
     }
-    let mut context = RequestContext::new(None, decision.item_id, decision.channel_id);
     context.silent = true;
     let result = handle_request(app, state, text, decision.agent, decision.project_id, context).await;
     if !matches!(result, Ok(RequestOutcome::Finished)) {

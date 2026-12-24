@@ -113,6 +113,9 @@ pub struct RequestContext {
     // Texto digitado pelo usuário (não um prompt de protocolo do app): vira o pedido literal do card.
     #[serde(default)]
     pub user_authored: bool,
+    // Desfecho de algo que esta instância pediu: espera na fila dela em vez de ir para uma réplica sem o histórico.
+    #[serde(default)]
+    pub same_instance: bool,
 }
 
 impl RequestContext {
@@ -135,6 +138,7 @@ impl RequestContext {
             steer: false,
             silent: false,
             user_authored: false,
+            same_instance: false,
         }
     }
 }
@@ -236,6 +240,10 @@ pub struct FlowQueue {
     pub ended: HashMap<(i64, String), crate::events::Agent>,
     // Card com algum ramo que parou por erro: a validação final não abre enquanto o card não tiver todos os ramos concluídos.
     pub stopped: HashSet<(i64, String)>,
+    // Card que o usuário mandou executar ou devolveu: quando o trabalho nele acaba, vai para revisão mesmo que o agente não o envie.
+    pub ordered: HashSet<(i64, String)>,
+    // Card cujo agente já foi lembrado do que falta: o lembrete sai uma vez por ordem do usuário.
+    pub reminded: HashSet<(i64, String)>,
     // RequestSettled adiados por card até fecharem todos os ramos e lotes abertos.
     pub deferred_card_settlements: HashMap<(i64, String), Vec<DeferredSettlement>>,
     // RequestSettled adiados por lote quando o fluxo não pertence a um card.
@@ -341,6 +349,26 @@ impl FlowQueue {
             .collect()
     }
 
+    // Ordem do usuário em que ninguém mais tem trabalho a entregar no card.
+    pub fn is_order_settled(&self, project_id: i64, item_id: &str) -> bool {
+        let working = self.open_branch_count(project_id, item_id) > 0
+            || self
+                .batches
+                .values()
+                .any(|batch| batch.project_id == project_id && batch.item_id.as_deref() == Some(item_id))
+            || self
+                .active_delegations
+                .iter()
+                .any(|((pid, _, _), delegation)| *pid == project_id && delegation.item_id.as_deref() == Some(item_id));
+        !working && self.ordered.contains(&(project_id, item_id.to_string()))
+    }
+
+    pub fn close_order(&mut self, project_id: i64, item_id: &str) {
+        let card = (project_id, item_id.to_string());
+        self.ordered.remove(&card);
+        self.reminded.remove(&card);
+    }
+
     pub fn defer_wake(&mut self, project_id: i64, leader_base: Agent, wake: DeferredWake) {
         self.deferred_wakes
             .entry((project_id, leader_base))
@@ -392,4 +420,6 @@ pub struct Batch {
     pub returned: Vec<crate::events::Agent>,
     // Contadores da tarefa do líder: a réplica confere política e limites contra eles.
     pub counters: crate::orchestration::counters::TaskCounters,
+    // Quem consultou o líder deste lote e ainda espera a resposta: o resultado vai para ele, sem revisão no meio.
+    pub returns_to: Option<crate::events::Agent>,
 }

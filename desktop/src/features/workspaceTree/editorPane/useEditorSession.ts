@@ -65,7 +65,8 @@ export function useEditorSession() {
     () => tree.activeFilePath,
     () => {
       actionError.value = null
-      pendingDefaultTab = true
+      // Reabrir o panel encontra o arquivo já carregado: a próxima recarga não pode desfazer a aba escolhida.
+      pendingDefaultTab = tree.fileData?.relativePath !== tree.activeFilePath
       tab.value = defaultTab()
     },
     { immediate: true },
