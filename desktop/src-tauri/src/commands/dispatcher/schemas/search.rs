@@ -184,6 +184,10 @@ pub(in crate::commands::dispatcher) fn schema_history_read(locale: Locale) -> Va
                 "type": "integer",
                 "description": text(locale, "dispatcher.schemas.historyReadMessageId"),
             },
+            "messageRef": {
+                "type": "string",
+                "description": text(locale, "dispatcher.schemas.historyReadMessageRef"),
+            },
             "beforeMessageId": {
                 "type": "integer",
                 "description": text(locale, "dispatcher.schemas.historyReadBeforeMessageId"),

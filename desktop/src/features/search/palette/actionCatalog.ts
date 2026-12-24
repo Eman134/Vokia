@@ -1,7 +1,7 @@
 import { t } from '../../../i18n'
 import { PAGE_LABELS, type AppPage, type RailPage } from '../../../shell/railNav'
 import type { useProjects } from '../../projects/useProjects'
-import { SETTINGS_SECTIONS } from '../../settings/configuracoesSample'
+import { SETTINGS_SECTIONS, settingsSectionLabel } from '../../settings/configuracoesSample'
 import { PAGE_ACTIONS } from '../../team/pageActions'
 import type { PaletteItem } from './paletteTypes'
 
@@ -63,9 +63,9 @@ function settingsItems(): RankedItem[] {
       .join(' ')
     return action(
       `settings:${section.title}`,
-      t('search.actions.settingsTitle', { section: section.title }),
+      t('search.actions.settingsTitle', { section: settingsSectionLabel(section.title) }),
       section.description,
-      `configuracoes settings ${section.title} ${section.description} ${itemLabels}`,
+      `configuracoes settings ${settingsSectionLabel(section.title)} ${section.description} ${itemLabels}`,
       { kind: 'settings', section: section.title },
       PRIORITY.settingsBase + index,
       t('search.badges.settings'),

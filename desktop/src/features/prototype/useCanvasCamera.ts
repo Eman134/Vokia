@@ -78,7 +78,8 @@ export function useCanvasCamera(stage: Ref<HTMLElement | undefined>) {
   function fitView(content: StageBounds): void {
     const viewport = stage.value?.parentElement
     if (!viewport || content.width <= 0 || content.height <= 0) return
-    const { clientWidth, clientHeight } = viewport
+    const { clientHeight } = viewport
+    const clientWidth = viewport.clientWidth - editor.coveredRightPx
     const fit = Math.min(clientWidth / content.width, clientHeight / content.height, FIT_MAX_ZOOM)
     editor.zoom = clampZoom(Math.floor(fit * 100) / 100)
     panX.value = Math.max(0, (clientWidth - content.width * zoomScale.value) / 2) - content.x * zoomScale.value

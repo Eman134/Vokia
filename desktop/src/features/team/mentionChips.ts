@@ -1,4 +1,4 @@
-export type ChipTone = 'agent' | 'task' | 'file' | 'artifact' | 'group' | 'attachment' | 'quote'
+export type ChipTone = 'agent' | 'task' | 'file' | 'artifact' | 'group' | 'attachment' | 'message' | 'quote'
 
 // Uma cor por tipo, igual no compositor e na conversa. Os tokens project-* já têm par claro/escuro.
 export const CHIP_TONE_CLASSES: Record<ChipTone, string> = {
@@ -8,6 +8,7 @@ export const CHIP_TONE_CLASSES: Record<ChipTone, string> = {
   artifact: 'bg-project-peach/10 text-project-peach ring-project-peach/25',
   group: 'bg-project-pink/8 text-project-pink ring-project-pink/22',
   attachment: 'bg-project-slate/8 text-project-slate ring-project-slate/22',
+  message: 'bg-project-green/10 text-project-green ring-project-green/25',
   quote: 'bg-accent/8 text-accent ring-accent/22',
 }
 

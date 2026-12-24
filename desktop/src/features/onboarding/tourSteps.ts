@@ -29,18 +29,19 @@ const PAGES_TARGETS = ['project-pages-island', 'project-pages-dock', 'project-pa
 
 export const TOUR_STEPS: readonly TourStep[] = [
   { id: 'inicio', place: { page: 'work-hub', view: 'home' }, targets: [COMPOSER_TARGET], side: 'right' },
-  { id: 'sidebar', place: { page: 'work-hub', view: 'home' }, targets: [testId('app-sidebar')], side: 'right' },
   { id: 'novo-projeto', place: { page: 'novo-projeto' }, targets: [], side: 'left', needs: 'no-project' },
   { id: FIRST_PROJECT_STEP_ID, place: { page: 'work-hub', view: 'conversation' }, targets: [COMPOSER_TARGET], side: 'above', needs: 'project', trial: true },
-  { id: 'paginas', place: { page: 'work-hub', view: 'conversation' }, targets: PAGES_TARGETS, side: 'left', needs: 'project' },
-  { id: 'agentes', place: { page: 'agentes' }, targets: [testId('project-page-agentes')], side: 'left', needs: 'project' },
   { id: 'backlog', place: { page: 'backlog' }, targets: [testId('project-page-backlog')], side: 'left', needs: 'project' },
-  { id: 'canvas', place: { page: 'canvas' }, targets: [testId('project-page-canvas')], side: 'left', needs: 'project' },
-  { id: 'diff', place: { page: 'diff' }, targets: [testId('project-page-diff')], side: 'left', needs: 'project' },
-  { id: 'memoria', place: { page: 'memoria' }, targets: [testId('topbar-project-memory')], side: 'below', needs: 'project' },
-  { id: 'painel', place: { page: 'work-hub', view: 'conversation' }, targets: [testId('topbar-panel-button')], side: 'below', needs: 'project' },
-  { id: 'inbox', place: { page: 'inbox' }, targets: [testId('sidebar-inbox')], side: 'right', needs: 'project' },
-  { id: 'config', place: null, targets: [testId('sidebar-settings')], side: 'right', needs: 'project' },
+  // Dicas contextuais: só aparecem na primeira visita à tela, sem alongar o primeiro acesso.
+  { id: 'sidebar', place: { page: 'work-hub', view: 'home' }, targets: [testId('app-sidebar')], side: 'right', hintOnly: true },
+  { id: 'paginas', place: { page: 'work-hub', view: 'conversation' }, targets: PAGES_TARGETS, side: 'left', needs: 'project', hintOnly: true },
+  { id: 'agentes', place: { page: 'agentes' }, targets: [testId('project-page-agentes')], side: 'left', needs: 'project', hintOnly: true },
+  { id: 'canvas', place: { page: 'canvas' }, targets: [testId('project-page-canvas')], side: 'left', needs: 'project', hintOnly: true },
+  { id: 'diff', place: { page: 'diff' }, targets: [testId('project-page-diff')], side: 'left', needs: 'project', hintOnly: true },
+  { id: 'memoria', place: { page: 'memoria' }, targets: [testId('topbar-project-memory')], side: 'below', needs: 'project', hintOnly: true },
+  { id: 'painel', place: { page: 'work-hub', view: 'conversation' }, targets: [testId('topbar-panel-button')], side: 'below', needs: 'project', hintOnly: true },
+  { id: 'inbox', place: { page: 'inbox' }, targets: [testId('sidebar-inbox')], side: 'right', needs: 'project', hintOnly: true },
+  { id: 'config', place: null, targets: [testId('sidebar-settings')], side: 'right', needs: 'project', hintOnly: true },
   { id: 'skills', place: { page: 'skills' }, targets: [], side: 'right', hintOnly: true },
   { id: 'estatisticas', place: { page: 'estatisticas' }, targets: [], side: 'right', hintOnly: true },
 ]

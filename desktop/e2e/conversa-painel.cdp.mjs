@@ -107,6 +107,39 @@ async function checkMessageFocus(times) {
   await screenshot('conversa-mensagem-destacada')
 }
 
+// O ícone copia a referência curta; citada numa mensagem ou no compositor, ela vira um chip que leva à mensagem.
+async function checkMessageReference(times, projectId) {
+  const target = times[FOCUS_INDEX]
+  const ref = `msg-${target.toString(36)}`
+  const button = `document.querySelector('[data-message-key="${target}:${SEED_AGENT}"] [data-testid=message-copy-id-btn]')`
+  const look = await evaluate(`(() => { const b = ${button}; return { text: b.innerText.trim(), icon: Boolean(b.querySelector('svg')), title: b.title } })()`)
+  check('copiar o ID é só um ícone e a dica traz a referência curta', look.text === '' && look.icon && look.title.includes(ref), look)
+  await evaluate(`navigator.clipboard.writeText = async (text) => { window.__copied = text }`)
+  await evaluate(`${button}.click()`)
+  await sleep(SETTLE_MS)
+  check('o ícone copia a referência curta', (await evaluate('window.__copied')) === ref, await evaluate('window.__copied'))
+
+  const text = `Veja ${ref}, a antiga msg-${target}-7 e \`${ref}\`, mas não msg-received`
+  await evaluate(`${FEED_JS}.feed.push({ type: 'message', from: 'user', to: ${JSON.stringify(SEED_AGENT)}, text: ${JSON.stringify(text)}, time: Date.now(), projectId: ${projectId}, channelId: ${GENERAL_CHANNEL_ID} })`)
+  await sleep(SETTLE_MS)
+  await evaluate(`${SCROLLER}.scrollTop = ${SCROLLER}.scrollHeight`)
+  await sleep(SETTLE_MS * 2)
+  const chips = await evaluate(`[...document.querySelectorAll('[data-message-ref]')].map((chip) => ({ label: chip.innerText.trim(), time: Number(chip.dataset.messageRef), own: chip.className.includes('text-project-green') }))`)
+  check('a referência na mensagem vira chip curto com cor própria', chips.length === 3 && chips.every((chip) => chip.label === ref && chip.time === target && chip.own), chips)
+
+  await evaluate(`(() => { const field = document.querySelector('[data-testid=conversation-composer-field]'); field.value = 'sobre ${ref} aqui'; field.dispatchEvent(new Event('input', { bubbles: true })) })()`)
+  await sleep(SETTLE_MS)
+  const typed = await evaluate(`document.querySelector('[data-message-mention]')?.textContent ?? null`)
+  check('no compositor a referência também vira chip', typed === ref, typed)
+  await screenshot('conversa-referencia')
+  await evaluate(`(() => { const field = document.querySelector('[data-testid=conversation-composer-field]'); field.value = ''; field.dispatchEvent(new Event('input', { bubbles: true })) })()`)
+
+  await clickElement(`document.querySelector('[data-message-ref]')`)
+  await sleep(SETTLE_MS * 3)
+  const landed = await evaluate(`document.querySelector('[data-message-key="${target}:${SEED_AGENT}"]')?.className.includes('ring-accent') ?? false`)
+  check('clicar no chip leva à mensagem e a destaca', landed)
+}
+
 async function checkClearPopup() {
   const label = await translate('team.clearConversation')
   await clickElement(`document.querySelector('[data-testid=confirm-open]')`)
@@ -156,6 +189,7 @@ const times = await seedMessages(project.id)
 info('mensagens semeadas', times.length)
 await checkJumpToLatest()
 await checkMessageFocus(times)
+await checkMessageReference(times, project.id)
 await checkClearPopup()
 await checkLiveLanguage()
 const errors = await evaluate('window.__errs')

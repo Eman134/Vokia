@@ -7,6 +7,7 @@ import type { UpdateIntervalHours } from '../../updater/updaterSchedule'
 import { useUpdater } from '../../updater/useUpdater'
 import type { SettingsControl } from '../configuracoesSample'
 import ActionBarControl, { type ActionBarControlKind } from './ActionBarControl.vue'
+import AppDataFolderControl from './AppDataFolderControl.vue'
 import AppLanguageControl from './AppLanguageControl.vue'
 import AppVersionControl from './AppVersionControl.vue'
 import ChoiceSettingControl from './ChoiceSettingControl.vue'
@@ -52,6 +53,7 @@ const kind = computed(() => props.control.kind)
   <EconomyControl v-else-if="kind === 'economy-level'" field="level" />
   <EconomyControl v-else-if="kind === 'economy-auto'" field="auto" />
   <ContinuationMaxCountControl v-else-if="kind === 'continuation-max-count'" :label="label" />
+  <AppDataFolderControl v-else-if="kind === 'app-data-folder'" />
   <EraseDataControl v-else-if="kind === 'erase-data'" />
   <SettingActionsControl v-else-if="control.kind === 'actions'" :actions="control.actions" />
   <StaticSettingControl v-else-if="STATIC_KINDS.includes(kind)" :control="control as StaticControl" />

@@ -48,7 +48,7 @@ onUnmounted(() => window.removeEventListener('keydown', onKeydown))
 <template>
   <aside
     v-if="card || notice || reply"
-    class="pointer-events-auto absolute bottom-full left-1/2 z-40 mb-3 max-h-[50vh] w-[min(27rem,100%)] -translate-x-1/2 overflow-y-auto rounded-md border border-line bg-surface p-3 shadow-paper"
+    class="pointer-events-auto max-h-[50vh] w-[min(27rem,100%)] overflow-y-auto rounded-md border border-line bg-surface p-3 shadow-paper"
     aria-live="polite"
     data-testid="voice-call-card"
   >

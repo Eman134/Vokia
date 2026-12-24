@@ -5,18 +5,7 @@ const EXECUTION = 'settings.sections.execution'
 const PERMISSIONS = 'settings.sections.permissions'
 const MEMORY = 'settings.sections.memorySkills'
 const USAGE = 'settings.sections.usageLimits'
-const WORKTREES_FOLDER = '.vokia/worktrees/'
-const BRANCH_PREFIX = 'vokia/'
 const MEMORY_STORAGE = ['.vokia/memory/', '.vokia/artifacts/links.json'] as const
-
-export const EXECUTION_SECTION = section(SECTION_IDS.execution, `${EXECUTION}.description`, [
-  row(`${EXECUTION}.autoPauseOnLimit`, { kind: 'auto-pause-on-limit' }, `${EXECUTION}.autoPauseOnLimitHint`),
-  row(`${EXECUTION}.continuation`, { kind: 'continuation-enabled' }, `${EXECUTION}.continuationHint`),
-  row(`${EXECUTION}.continuationMax`, { kind: 'continuation-max-count' }, `${EXECUTION}.continuationMaxHint`),
-  group(`${EXECUTION}.worktreesGroup`),
-  row(`${EXECUTION}.worktreesFolder`, { kind: 'code', values: [WORKTREES_FOLDER] }, `${EXECUTION}.worktreesFolderHint`),
-  row(`${EXECUTION}.branchPrefix`, { kind: 'code', values: [BRANCH_PREFIX] }, `${EXECUTION}.branchPrefixHint`),
-])
 
 export const PERMISSIONS_SECTION = section(SECTION_IDS.permissions, `${PERMISSIONS}.description`, [
   group(`${PERMISSIONS}.executionModeGroup`),
@@ -25,6 +14,9 @@ export const PERMISSIONS_SECTION = section(SECTION_IDS.permissions, `${PERMISSIO
   row(`${PERMISSIONS}.commandApproval`, { kind: 'permission-grant' }, `${PERMISSIONS}.commandApprovalHint`),
   panel(`${PERMISSIONS}.allowlist`, `${PERMISSIONS}.allowlistHint`, 'command-allowlist'),
   note(`${PERMISSIONS}.note`),
+  group(`${EXECUTION}.continuationGroup`),
+  row(`${EXECUTION}.continuation`, { kind: 'continuation-enabled' }, `${EXECUTION}.continuationHint`),
+  row(`${EXECUTION}.continuationMax`, { kind: 'continuation-max-count' }, `${EXECUTION}.continuationMaxHint`),
 ])
 
 export const ADVISOR_SECTION = section(SECTION_IDS.advisor, 'settings.sections.advisor.description', [])
@@ -34,12 +26,13 @@ export const MEMORY_SKILLS_SECTION = section(SECTION_IDS.memorySkills, `${MEMORY
   row(`${MEMORY}.turnCadence`, { kind: 'learning-turn-cadence' }, `${MEMORY}.turnCadenceHint`),
   row(`${MEMORY}.graphDetail`, { kind: 'memory-graph-detail' }, `${MEMORY}.graphDetailHint`),
   row(`${MEMORY}.storageLocation`, { kind: 'code', values: MEMORY_STORAGE }, `${MEMORY}.storageLocationHint`),
-  row(`${MEMORY}.reindexGraph`, actionButton(`${MEMORY}.reindexNow`, 'reindexar-grafo'), `${MEMORY}.reindexSampleHint`),
+  row(`${MEMORY}.reindexGraph`, actionButton(`${MEMORY}.reindexNow`, 'reindexar-grafo'), `${MEMORY}.reindexHint`),
 ])
 
 export const USAGE_LIMITS_SECTION = section(SECTION_IDS.usageLimits, `${USAGE}.description`, [
   { kind: 'live-usage' },
   group(`${USAGE}.groupLimits`),
+  row(`${EXECUTION}.autoPauseOnLimit`, { kind: 'auto-pause-on-limit' }, `${EXECUTION}.autoPauseOnLimitHint`),
   row(`${USAGE}.pauseAtQuota`, { kind: 'usage-pause-threshold' }, `${USAGE}.pauseAtQuotaHint`),
   row(`${USAGE}.economyLevel`, { kind: 'economy-level' }, `${USAGE}.economyLevelHint`),
   row(`${USAGE}.economyAuto`, { kind: 'economy-auto' }, `${USAGE}.economyAutoHint`),
@@ -47,5 +40,4 @@ export const USAGE_LIMITS_SECTION = section(SECTION_IDS.usageLimits, `${USAGE}.d
   group(`${USAGE}.groupModels`),
   panel(`${USAGE}.routing`, `${USAGE}.routingHint`, 'routing-table'),
   row(`${USAGE}.autoCompact`, { kind: 'auto-compact-percent' }, `${USAGE}.autoCompactHint`),
-  row(`${USAGE}.fullReport`, actionButton(`${USAGE}.openStats`, 'abrir-estatisticas'), `${USAGE}.fullReportHint`),
 ])

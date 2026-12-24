@@ -9,7 +9,7 @@ const { t } = useI18n()
 const store = useProviderProblems()
 
 const CARD_CLASSES =
-  'fixed right-4 top-4 z-40 flex max-h-[calc(100vh-2rem)] w-96 max-w-[calc(100vw-2rem)] flex-col gap-3 overflow-y-auto rounded-md border border-line bg-surface p-4 text-ink shadow-paper'
+  'flex w-96 max-w-full flex-col gap-3 rounded-md border border-line bg-surface p-4 text-ink shadow-paper'
 const DETAILS_CLASSES =
   'max-h-40 overflow-auto whitespace-pre-wrap wrap-break-word font-mono text-tiny text-muted'
 

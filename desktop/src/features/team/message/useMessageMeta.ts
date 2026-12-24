@@ -37,7 +37,7 @@ export function useMessageMeta(message: Ref<VokiaMessage>) {
     usageModel: computed(() => formatUsageModel(usage.value)),
     usageCost: computed(() => formatCostUsd(usage.value?.costUsd)),
     usageSplit: computed(() => tokenSplit(usage.value)),
-    refId: computed(() => formatMessageRef(message.value)),
+    refId: computed(() => formatMessageRef(message.value.time)),
     role: computed(() => roster.profileOf(message.value.from)?.role),
     speakerName,
     author: computed(() => (isBetweenAgents(message.value) ? `${speakerName(message.value.from)} → ${speakerName(message.value.to)}` : speakerName(message.value.from))),

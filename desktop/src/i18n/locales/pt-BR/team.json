@@ -1,0 +1,940 @@
+{
+  "team": {
+    "pageTitle": "Conversas",
+    "conversationBar": {
+      "general": "#geral",
+      "triage": "Triagem",
+      "toggleSidebar": "Canais e agentes",
+      "newRequest": "Novo pedido"
+    },
+    "emptyFeedTitle": "Nenhuma mensagem ainda.",
+    "emptyFeedHint": "Comece com uma sugestão abaixo ou peça algo aos agentes:",
+    "flowGuide": {
+      "cardStep": "1. Card",
+      "cardDesc": "Pedido em Tasks",
+      "threadStep": "2. Thread",
+      "threadDesc": "Execução dos agentes",
+      "artifactStep": "3. Artefatos",
+      "artifactDesc": "Código e planos entregues"
+    },
+    "emptySuggestions": {
+      "createCardTitle": "Criar card de tarefa",
+      "createCardPrompt": "Crie um card para implementar ",
+      "createAgentTitle": "Criar novo agente",
+      "createAgentPrompt": "Quero criar um agente especialista em ",
+      "createTeamTitle": "Montar um flow",
+      "createTeamPrompt": "Monte um flow de agentes para ",
+      "analyzeProjectTitle": "Analisar o projeto",
+      "analyzeProjectPrompt": "Analise a estrutura atual deste projeto e sugira próximos passos."
+    },
+    "search": {
+      "label": "Buscar nesta conversa",
+      "placeholder": "Buscar nesta conversa",
+      "position": "{current} de {total}",
+      "none": "Nada",
+      "previous": "Resultado anterior",
+      "next": "Próximo resultado",
+      "searchOlder": "Buscar em mais antigas",
+      "searchingOlder": "Buscando…"
+    },
+    "loadOlderMessages": "Carregar mensagens anteriores",
+    "jumpToLatest": "Ir para mais recentes",
+    "loadingOlderMessages": "Carregando anteriores...",
+    "emptyScreenTitle": "Nenhuma mensagem com {label} ainda.",
+    "noProjectTitle": "Nenhum projeto ainda.",
+    "noProjectText": "Crie um projeto para começar a conversar com os agentes.",
+    "triageNone": "Nenhum card em triagem",
+    "triageCount": "{count} card em triagem | {count} cards em triagem",
+    "clearConversation": "Limpar conversa",
+    "recapLabel": "Resumo",
+    "triagingBadge": "Em triagem",
+    "clearConversationTitle": "Limpar conversa?",
+    "clearConversationMessage": "Apaga apenas as mensagens desta conversa e compacta o contexto.",
+    "clearAction": "Limpar",
+    "clearError": "Não foi possível limpar a conversa: {error}",
+    "logsSubtitle": "Erros, decisões e avisos do sistema",
+    "threadPanelAria": "Painel da thread",
+    "toggleThreadFilters": "Mostrar ou ocultar participantes e subthreads",
+    "allParticipants": "Todos ({count})",
+    "subthreads": "Subthreads:",
+    "taskProgressTitle": "Progresso da task",
+    "threadSteps": {
+      "title": "Etapas da thread",
+      "emptyTrigger": "Etapas",
+      "emptyHint": "Nenhuma etapa ainda. Adicione etapas abaixo conforme o andamento do pedido.",
+      "addPlaceholder": "Adicionar etapa...",
+      "addButton": "Adicionar etapa",
+      "removeStep": "Remover etapa",
+      "toggleStatus": "Alternar status da etapa"
+    },
+    "composer": {
+      "artifactToken": "Artefato",
+      "fallbackPlaceholder": "Mensagem para os agentes",
+      "threadCompletedPlaceholder": "Thread concluída. Reabra o card para enviar novas mensagens.",
+      "fieldLabel": "Mensagem rápida",
+      "sendLabel": "Enviar",
+      "attachLabel": "Anexar arquivo",
+      "dropToAttach": "Solte aqui para anexar",
+      "dropHint": "Arraste até aqui para anexar",
+      "fileMentionEmpty": "Nenhum arquivo encontrado na árvore.",
+      "fileMentionTitle": "Arquivos do projeto",
+      "commandsLabel": "Comandos",
+      "recipientChange": "Destinatário: {name} (trocar agente)",
+      "recipientChoose": "Escolher agente destinatário",
+      "inQueue": "{count} na fila",
+      "triageStarted": "Triagem iniciada para {id} ({title}).",
+      "runStarted": "Execução iniciada para {id} ({title}).",
+      "replyingTo": "respondendo {author}",
+      "removeQuote": "Remover citação",
+      "triageLabel": "Triagem:",
+      "selectTriage": "Selecionar triagem",
+      "selectTask": "Selecionar task",
+      "placeholderProjects": "Peça algo e escolha o projeto",
+      "placeholderChannel": "Mensagem para #{project}",
+      "queueSuffix": " · entra na fila dele",
+      "deliveryAuto": "Auto",
+      "deliveryNow": "Agora",
+      "deliveryQueue": "Fila",
+      "deliveryQueued": "Na fila",
+      "deliveryModeTitle": "Modo de envio: {mode} (clique para alternar entre Auto, Entrar agora e Na fila)",
+      "deliveryModeAria": "Modo de envio: {mode}",
+      "openExpandedEditor": "Abrir editor expandido",
+      "sendShortcutTitle": "Enviar (Enter)"
+    },
+    "sidebar": {
+      "threads": "Threads",
+      "channels": "Canais",
+      "openChannelRawAria": "Abrir canal {name}",
+      "openLogsAria": "Abrir canal #logs"
+    },
+    "queue": {
+      "pendingLabel": "Mensagens pendentes",
+      "pendingTag": "Pendente",
+      "position": "{position}º na fila de {name}",
+      "openCard": "Abrir o card {card}",
+      "to": "Para {name}",
+      "sendNow": "Enviar agora",
+      "sendNowHint": "Entrega já a {name}: corrige o turno em andamento ou entra como o próximo pedido",
+      "edit": "Editar",
+      "remove": "Remover",
+      "buttonLabel": "Na fila, {count} pedido | Na fila, {count} pedidos",
+      "popoverTitle": "Pedidos na fila",
+      "keep": "Manter",
+      "save": "Salvar",
+      "up": "Subir",
+      "down": "Descer",
+      "upAria": "Subir pedido para {name}",
+      "downAria": "Descer pedido para {name}",
+      "editAria": "Editar pedido para {name}",
+      "removeAria": "Remover pedido para {name}",
+      "editorLabel": "Editar pedido na fila"
+    },
+    "btw": {
+      "thinking": "pensando em segundo plano…",
+      "closeAria": "Fechar janela /btw",
+      "closeTitle": "Fechar (Esc)",
+      "noAnswer": "Sem resposta.",
+      "targetHint": "Pergunta /btw para {agent} · use {'@'}agente no início para escolher outro"
+    },
+    "promptEditor": {
+      "dialogAria": "Editor de prompt",
+      "title": "Editar prompt",
+      "placeholder": "Escreva ou edite seu prompt...",
+      "charCount": "{count} caracteres · Ctrl+Enter para enviar"
+    },
+    "menus": {
+      "hintNavigate": "navegar",
+      "hintClose": "fechar",
+      "hintInsert": "inserir",
+      "hintRun": "executar",
+      "hintLink": "vincular",
+      "commandsAria": "Comandos",
+      "noCommands": "Nenhum comando",
+      "agentsAria": "Agentes",
+      "noAgents": "Nenhum agente",
+      "mentionsAria": "Menções",
+      "noMentions": "Nenhuma menção encontrada",
+      "sectionAgents": "Agentes",
+      "sectionArtifacts": "Artefatos",
+      "sectionArtifactGroups": "Grupos de artefatos",
+      "sectionTasks": "Tasks",
+      "sectionFiles": "Arquivos do projeto",
+      "tasksAria": "Tasks",
+      "noTasks": "Nenhuma task encontrada"
+    },
+    "permissions": {
+      "alwaysTitle": "Permitir sempre este comando neste projeto",
+      "rootTitle": "Permitir comandos iniciados com '{cmd}'",
+      "allow": "Permitir",
+      "always": "Sempre",
+      "root": "Raiz",
+      "deny": "Negar",
+      "reasonLabel": "Motivo ao negar (opcional)",
+      "suggestAlways": "Você costuma permitir isto neste projeto. Quer permitir sempre neste projeto?",
+      "detailsLabel": "Detalhes do pedido de permissão",
+      "firstTime": "Primeira vez neste projeto",
+      "approvedBefore": "Permitido {count} vez neste projeto | Permitido {count} vezes neste projeto",
+      "asksPermission": "{name} pede permissão",
+      "oneOf": "1 de {count}",
+      "expiresIn": "Expira em",
+      "wants": "{name} quer: {detail}"
+    },
+    "logs": {
+      "filterAria": "Filtrar logs",
+      "filterAll": "Todos",
+      "filterUnread": "Não lidos",
+      "filterErrors": "Erros",
+      "filterDecisions": "Decisões",
+      "filterPopups": "Popups",
+      "kindError": "Erro",
+      "kindDecision": "Decisão",
+      "kindPopup": "Popup",
+      "markAllRead": "Marcar todos como lidos",
+      "markRead": "Marcar como lido",
+      "markUnread": "Marcar como não lido",
+      "read": "Lido",
+      "emptyFilter": "Nenhum log nesta visualização.",
+      "answered": "Respondida: {answer}",
+      "answerUndone": "Resposta desfeita (pendente)"
+    },
+    "triage": {
+      "aria": "Triagens em andamento",
+      "heading": "Triagens e pré-aprovações ({count})",
+      "talkingHere": "Falando aqui",
+      "talk": "Conversar",
+      "stepsCount": "{count} etapas",
+      "approvePlan": "Aprovar plano",
+      "approveAndRun": "Aprovar e implementar",
+      "requestChanges": "Pedir alterações",
+      "reject": "Recusar",
+      "changesPlaceholder": "Descreva as alterações desejadas no plano…",
+      "sendChanges": "Enviar alterações"
+    },
+    "turnPlan": {
+      "title": "Plano do turno",
+      "replacedTitle": "Plano anterior",
+      "statusActive": "Em andamento",
+      "statusCompleted": "Concluído",
+      "statusPartial": "Parcial",
+      "statusReplaced": "Substituído",
+      "stepPending": "Pendente",
+      "stepInProgress": "Em andamento",
+      "stepCompleted": "Concluída",
+      "progress": "{done}/{total} concluída | {done}/{total} concluídas",
+      "edit": "Editar plano",
+      "addStep": "Adicionar passo",
+      "newStepPlaceholder": "Descreva o próximo passo...",
+      "saveAndSteer": "Salvar e guiar agente",
+      "cancel": "Cancelar",
+      "openCardPlan": "Editar no card / artefato",
+      "steeredNote": "Plano do turno ajustado manualmente pelo usuário."
+    },
+    "usageLimit": {
+      "resume": "Retomar",
+      "retry": "Tentar de novo",
+      "retryFallback": "Continue de onde parou",
+      "resetHint": "O limite volta {when}.",
+      "continueWith": "Continuar com o {label}",
+      "hitBy": "Limite de uso atingido por {name}"
+    },
+    "decisionBadge": {
+      "thinking": "Vokia Decision pensando…",
+      "clearPrompt": "Prompt claro e acionável"
+    },
+    "offline": "Sem conexão",
+    "pendingStatus": "{names} está {state} | {names} estão {state}",
+    "activity": {
+      "openHint": "Clique para abrir o arquivo",
+      "occurrences": "{count} ocorrências"
+    },
+    "executionMode": {
+      "buttonLabel": "Modo de execução: {label}"
+    },
+    "memorySuggestions": {
+      "pendingTitle": "Sugestões de memória pendentes",
+      "title": "Sugestões de memória",
+      "heading": "Sugestões de memória ({count})",
+      "openMemory": "Abrir Memória",
+      "kindSkill": "Skill",
+      "kindMemory": "Memória",
+      "apply": "Aplicar",
+      "accept": "Aceitar",
+      "dismiss": "Descartar",
+      "ignoreForNow": "Ignorar por agora",
+      "suggestedMemory": "sugeriu uma memória",
+      "suggestedSkill": "sugeriu uma skill",
+      "systemAgent": "Vokia"
+    },
+    "statusRing": {
+      "flowStep": "Etapa {step} de {total} · {name}",
+      "paused": "pausado",
+      "waitingPermission": "aguardando permissão",
+      "waiting": "aguardando",
+      "working": "trabalhando",
+      "runningTasks": "Executando tarefas",
+      "openNowTab": "Abrir aba Acontecendo agora"
+    },
+    "commands": {
+      "btwMissingArg": "Escreva sua pergunta após /btw (ex.: /btw {'@'}agente sua pergunta).",
+      "selectProjectFirst": "Selecione um projeto antes de executar este comando.",
+      "noItemFound": "Nenhum item em {column} encontrado.",
+      "noItemFoundFor": "Nenhum item em {column} encontrado para \"{query}\".",
+      "alreadyAssigned": "{id} já possui responsável; ficha aberta.",
+      "cannotStartNow": "{id} não pode ser iniciado agora; ficha aberta.",
+      "selectProjectPause": "Selecione um projeto para pausar ou retomar agentes.",
+      "agentNotFound": "Agente \"{name}\" não encontrado.",
+      "agentPaused": "{name} pausado.",
+      "agentResumed": "{name} retomado.",
+      "teamPaused": "Agentes pausados neste projeto.",
+      "teamResumed": "Agentes retomados neste projeto.",
+      "selectProjectMemory": "Selecione um projeto para salvar uma memória.",
+      "rememberMissingArg": "Escreva o fato a guardar após /lembrar.",
+      "memorySaved": "Memória salva: \"{fact}\""
+    },
+    "graphScan": {
+      "scanningPrefix": "Mapeando grafo de memória de ",
+      "scanningSuffix": " — varredura somente leitura em andamento...",
+      "viewMemory": "Ver memória"
+    },
+    "childrenTree": {
+      "aria": "Árvore de processos e subagentes em execução",
+      "backgroundCount": "{count} em segundo plano",
+      "subagentsCount": "{count} subagente | {count} subagentes"
+    },
+    "liveTerminal": {
+      "aria": "Saída do terminal ao vivo",
+      "waiting": "Aguardando saída do terminal…",
+      "expand": "Expandir",
+      "collapse": "Recolher",
+      "copy": "Copiar",
+      "copied": "Copiado",
+      "exitCode": "saída {code}"
+    },
+    "backgroundMonitor": {
+      "aria": "Monitor de segundo plano",
+      "show": "Mostrar o que roda em segundo plano",
+      "hide": "Ocultar o que roda em segundo plano"
+    },
+    "flow": {
+      "steps": {
+        "onboarding": [
+          "Boas-vindas",
+          "Nome",
+          "Foto",
+          "Provedores",
+          "Pronto"
+        ],
+        "novo-projeto": [
+          "Origem",
+          "Flow",
+          "Primeiros passos"
+        ]
+      },
+      "placeholders": {
+        "onboarding": "Pergunte à Vokia sobre a configuração",
+        "novo-projeto": "Pergunte algo sobre a configuração do projeto"
+      },
+      "labels": {
+        "onboarding": "Onboarding",
+        "novo-projeto": "Novo projeto"
+      }
+    },
+    "goal": {
+      "verdict": "Verificador: {label}.",
+      "states": {
+        "atingido": "ATINGIDO",
+        "incompleto": "INCOMPLETO",
+        "sem-avanco": "SEM AVANÇO",
+        "repetindo": "REPETIÇÃO"
+      }
+    },
+    "inlineDecision": {
+      "replyPrompt": "Sobre \"{title}\": {answer}",
+      "detailOptionsHint": " Opções apresentadas: {options}.",
+      "detailPrompt": "Detalhe melhor o que você quer dizer com a decisão \"{title}\".{optionsHint} Explique o contexto, impactos e prós/contras de cada opção para que eu possa decidir.",
+      "detailTitle": "Pedir ao agente para explicar melhor esta decisão",
+      "detailRequested": "Detalhamento pedido",
+      "detailAction": "Detalhar melhor",
+      "answered": "Respondido: {answer}",
+      "otherPlaceholder": "Outro… digite sua resposta"
+    },
+    "markdown": {
+      "estimate": "Estimativa",
+      "risk": "Risco",
+      "tags": "Etiquetas",
+      "lotHeading": "Lote {n} — {title}",
+      "tasks": "Tarefas",
+      "agent": "Agente",
+      "model": "Modelo",
+      "after": "Após",
+      "afterLot": "lote {lots}",
+      "context": "Contexto",
+      "files": "Arquivos",
+      "steps": "Passos",
+      "doneCriteria": "Critérios de pronto",
+      "limits": "Limites"
+    },
+    "message": {
+      "turnIntoRequest": "Virar pedido",
+      "expandDelegation": "Expandir delegação",
+      "collapseDelegation": "Recolher delegação",
+      "turnsCount": "{count} turno | {count} turnos",
+      "badgeTriage": "Triagem",
+      "badgeStep": "Etapa",
+      "badgePlan": "Plano",
+      "badgeImplementation": "Implementação",
+      "badgeReview": "Revisão",
+      "badgeDelegation": "Delegação",
+      "quoteMessage": "Citar mensagem",
+      "copyId": "Copiar ID da mensagem ({id})",
+      "copiedId": "ID copiado!",
+      "quoteDelegation": "Citar delegação",
+      "viewGraph": "Ver grafo e contexto da mensagem",
+      "viewArtifact": "Ver artefato completo",
+      "collapse": "Recolher",
+      "expand": "Ver tudo",
+      "invalidModelFor": "Modelo inválido para {name}",
+      "viewTechnicalDetail": "Ver detalhe técnico",
+      "graphTitle": "Grafo e contexto da mensagem"
+    },
+    "delivery": {
+      "diff": {
+        "openButton": "Ver diff",
+        "noWorktreeReason": "Indisponível: o card não possui worktree ativo",
+        "title": "Diff · {id}",
+        "scopeLastTurn": "Último turno",
+        "scopeCard": "Card",
+        "scopeBranch": "Branch vs main",
+        "loading": "Carregando diff…",
+        "empty": "Nenhuma alteração encontrada neste escopo.",
+        "addComment": "Comentar nesta linha",
+        "commentPlaceholder": "Escreva o ajuste para esta linha…",
+        "saveDraft": "Adicionar comentário",
+        "draftComments": "{count} comentário(s) em rascunho",
+        "turnIntoCard": "Virar pedido",
+        "returnToAuthor": "Devolver ao autor",
+        "accept": "Aceitar"
+      },
+      "pr": {
+        "openButton": "Abrir PR",
+        "opening": "Abrindo PR…",
+        "merged": "mesclado",
+        "closed": "fechado",
+        "ciFailed": "CI falhou",
+        "ciPassed": "CI passou",
+        "ciRunning": "CI rodando"
+      }
+    },
+    "checkpoints": {
+      "revertBeforeTurn": "Voltar para antes deste turno",
+      "agentBusyReason": "Indisponível enquanto {agent} trabalha neste worktree",
+      "checkingFiles": "Calculando arquivos a restaurar…",
+      "confirmRestore": "Restaurar {count} arquivo(s) para o estado anterior a este turno? Mudanças posteriores serão descartadas.",
+      "confirmAction": "Restaurar",
+      "restoring": "Restaurando…",
+      "restored": "Restaurado"
+    },
+    "usage": {
+      "provider": "Provedor",
+      "model": "Modelo",
+      "input": "Entrada",
+      "output": "Saída",
+      "cache": "Cache",
+      "cacheRead": "Cache (leitura)",
+      "cacheWrite": "Cache (escrita)",
+      "thought": "Pensamento",
+      "total": "Total",
+      "cost": "Custo",
+      "tokensValue": "{count} tokens"
+    },
+    "pageActions": {
+      "novo-projeto": "Novo projeto",
+      "pausar-time": "Pausar agentes",
+      "nova-feature": "Nova feature",
+      "novo-pedido": "Novo pedido",
+      "triar-pendentes": "Triar pendentes",
+      "novo-artefato": "Novo artefato",
+      "gerar-cards": "Gerar cards",
+      "revisar-fatos": "Revisar fatos",
+      "buscar-na-memoria": "Buscar na memória",
+      "novo-agente": "Novo agente",
+      "enhance": "Enhance",
+      "exportar": "Exportar",
+      "nova-skill": "Nova skill",
+      "buscar-skill": "Buscar skill",
+      "pedir-correcao": "Pedir correção",
+      "abrir-pr": "Abrir PR",
+      "verificar-clis": "Verificar CLIs"
+    },
+    "projectResolution": {
+      "askProject": "Não sei a qual projeto este pedido se refere. Cite o nome do projeto na mensagem ou fixe um projeto na barra de ação para eu usar sempre ele.",
+      "noProject": "Nenhum projeto ainda. Crie um projeto para enviar pedidos."
+    },
+    "screen": {
+      "generalPlaceholder": "Mensagem para os agentes · #geral",
+      "triagePlaceholder": "Mensagem para os agentes · #{triage} responde em #{general}",
+      "threadAgentTitle": "Mensagem para {agent} em {title}",
+      "threadAgent": "Mensagem para {agent} na thread",
+      "threadTitle": "Mensagem na thread de {title}",
+      "thread": "Mensagem na thread",
+      "logsReadOnly": "Canal #logs (somente leitura)",
+      "channel": "Mensagem para #{channel}",
+      "channelTo": "Mensagem para #{channel} · vai para {agent}",
+      "triageLeader": "líder da triagem",
+      "triageWith": "Conversar com {agent} sobre {target}"
+    },
+    "slashCommands": {
+      "btw": {
+        "description": "[{'@'}agente] <pergunta> · pergunta rápida sem interromper nem entrar na fila"
+      },
+      "plano": {
+        "description": "quebrar o pedido em lotes",
+        "prompt": "Quebre este pedido em lotes, com tarefas curtas por lote: "
+      },
+      "revisar": {
+        "description": "chamar o revisor agora",
+        "prompt": "Faça agora a revisão do que foi feito até aqui. "
+      },
+      "pausar": {
+        "description": "pausar ou retomar um ou todos os agentes"
+      },
+      "lembrar": {
+        "description": "salvar um fato na memória do projeto"
+      },
+      "setup": {
+        "description": "configurar ou adicionar um provedor de LLM"
+      },
+      "triar": {
+        "description": "iniciar triagem de um item do backlog"
+      },
+      "iniciar": {
+        "description": "iniciar um item pronto do backlog"
+      }
+    },
+    "status": {
+      "errorPlaceholder": "Explique o que esperava",
+      "paused": {
+        "status": "Agentes pausados",
+        "detail": "retome pela barra",
+        "placeholder": "Peça algo ao projeto ou mencione {'@'}alguém"
+      },
+      "done": {
+        "status": "Pedido concluído",
+        "detail": "tudo certo",
+        "placeholder": "Peça a próxima feature"
+      },
+      "rest": {
+        "status": "Tudo em dia",
+        "detail": "nada rodando",
+        "placeholder": "Peça algo ao projeto ou mencione {'@'}alguém"
+      },
+      "needsYou": {
+        "status": "Precisa de você",
+        "placeholder": "Responda ou mencione {'@'}alguém"
+      },
+      "working": {
+        "runningTasks": "Executando tarefas",
+        "agentWorking": "{name} trabalhando",
+        "oneAgent": "um agente",
+        "messageTo": "Mensagem para {'@'}{name}"
+      }
+    },
+    "threads": {
+      "openTask": "Abrir task",
+      "resumeOrCheck": "Retomar / verificar",
+      "subthreadCount": "{count} subthread(s)",
+      "actionsAria": "Opções da thread {title}",
+      "modalTitle": "Opções da thread",
+      "viewCard": "Visualizar card",
+      "rename": "Renomear",
+      "renameLabel": "Novo título",
+      "renamePlaceholder": "Digite o título da thread",
+      "renameSave": "Salvar",
+      "stopAgents": "Parar agentes",
+      "stopAgentsSuccess": "Execução da thread interrompida.",
+      "delete": "Excluir thread",
+      "deleteConfirmTitle": "Excluir esta thread?",
+      "deleteConfirmMessage": "O card e a thread \"{title}\" serão removidos do projeto.",
+      "deleteActiveWarning": "Há agentes ou execuções em andamento nesta thread. Eles serão interrompidos antes da exclusão.",
+      "deleteStoppingAgents": "Parando agentes e excluindo...",
+      "deleteConfirmButton": "Excluir",
+      "deleteSuccess": "Thread \"{title}\" excluída.",
+      "actionError": "Não foi possível concluir a ação: {error}"
+    },
+    "connection": {
+      "startupError": "Não foi possível iniciar o Vokia: {error}"
+    },
+    "feed": {
+      "loadHistoryError": "Não foi possível carregar o histórico: {error}",
+      "loadPausesError": "Não foi possível carregar as pausas dos agentes: {error}"
+    },
+    "requests": {
+      "attachmentsOtherProject": "Os anexos são de outro projeto. Selecione o projeto deles para enviar.",
+      "updateError": "Não foi possível atualizar o pedido: {error}",
+      "removeError": "Não foi possível remover o pedido da fila: {error}",
+      "saveEditError": "Não foi possível salvar a edição da fila: {error}",
+      "reorderError": "Não foi possível reordenar a fila: {error}",
+      "removeQueueError": "Não foi possível remover o pedido da fila: {error}"
+    },
+    "workSteps": {
+      "stepCount": "{count} etapa | {count} etapas",
+      "omittedCount": "{count} passo anterior omitido | {count} passos anteriores omitidos",
+      "timelineAria": "Linha do tempo das etapas executadas",
+      "moreSteps": "Mais {count} etapa | Mais {count} etapas",
+      "provider": "Provedor: {provider}"
+    },
+    "agentState": {
+      "sending": "enviando",
+      "thinking": "pensando",
+      "waiting": "esperando",
+      "idle": "livre",
+      "paused": "pausado"
+    },
+    "channelInvite": {
+      "addAgent": "Adicionar {name} ao canal",
+      "dismiss": "Ignorar",
+      "added": "{name} adicionado ao canal #{channel}."
+    },
+    "allScreenLabel": "Todos",
+    "threadFallbackLabel": "Thread"
+  },
+  "teamPresets": {
+    "emptyHint": "Escolha um flow pré-configurado com agentes e papéis prontos, ou crie um flow em branco.",
+    "newFlowHint": "Comece por um flow pronto ou em branco. Os flows que já existem não mudam: agentes em uso ganham uma cópia.",
+    "blank": "Fluxo em branco",
+    "applying": "Aplicando...",
+    "counts": "{agents} agentes · {roles} papéis",
+    "steps": {
+      "preset": "Preset",
+      "presetHint": "Escolher tipo de flow",
+      "adjust": "Ajustar",
+      "adjustHint": "Editar papéis e prompts",
+      "run": "Executar",
+      "runHint": "Rodar tarefas no fluxo"
+    },
+    "items": {
+      "dev": {
+        "label": "Desenvolvimento",
+        "hint": "Tech Lead, Backend, Frontend e QA conectados em fluxo completo."
+      },
+      "design": {
+        "label": "Design & UI",
+        "hint": "Pesquisa UX, UI Designer, UX Writer e QA Visual."
+      },
+      "research": {
+        "label": "Pesquisa",
+        "hint": "Pesquisador líder, analista e revisor em modo leitura."
+      },
+      "ops": {
+        "label": "Operações & Infra",
+        "hint": "SRE Lead, Infraestrutura e Auditoria de segurança."
+      },
+      "content": {
+        "label": "Conteúdo & Marketing",
+        "hint": "Estrategista, Redator e Editor para campanhas e docs."
+      },
+      "general": {
+        "label": "Geral",
+        "hint": "Flow enxuto com Coordenador, Especialista e Revisor."
+      }
+    }
+  },
+  "teammap": {
+    "title": "Atividade",
+    "copies": "{count} cópias em execução",
+    "noTeam": "Sem flow",
+    "maxInstancesTitle": "Até {count} instâncias em paralelo"
+  },
+  "channels": {
+    "noProject": "Nenhum projeto selecionado.",
+    "editTitle": "Editar canal",
+    "newTitle": "Novo canal",
+    "editSubtitle": "Altere o nome ou quem participa deste canal.",
+    "newSubtitle": "Crie um espaço focado para discussões com agentes específicos.",
+    "membersSummary": "{count} agente selecionado · mínimo {min} | {count} agentes selecionados · mínimo {min}",
+    "nameLabel": "Nome do canal",
+    "namePlaceholder": "ex: squad-frontend",
+    "nameRules": "Letras minúsculas, números e hífens, sem espaços.",
+    "instructionsLabel": "Instruções do canal (opcional)",
+    "instructionsPlaceholder": "Regras, foco ou contexto que o líder e os agentes devem seguir neste canal…",
+    "membersLabel": "Agentes participantes",
+    "clearSelection": "Limpar seleção",
+    "selectAll": "Selecionar todos",
+    "saveChanges": "Salvar alterações",
+    "createChannel": "Criar canal",
+    "menuActionsAria": "Ações do canal #{name}",
+    "archiveChannel": "Arquivar canal",
+    "unarchiveChannel": "Desarquivar canal",
+    "archivedBadge": "Arquivado",
+    "deleteChannel": "Excluir canal",
+    "deleteMessage": "Apaga o canal e as mensagens dele. Não dá para desfazer."
+  },
+  "workHub": {
+    "makePermanent": "Promover para permanente",
+    "roomSettings": "Configurações",
+    "turnIntoCard": "Transformar em card",
+    "turnIntoChannel": "Converter em canal",
+    "settingsProject": "Projeto",
+    "settingsExpiry": "Expiração por inatividade",
+    "convertProject": "Projeto de destino",
+    "convertCardName": "Título do card",
+    "convertChannelName": "Nome do canal",
+    "convertCardHint": "Cria um card no Backlog com o histórico desta thread e remove a thread.",
+    "convertChannelHint": "Cria um canal no projeto com o histórico desta thread e remove a thread.",
+    "converting": "Convertendo...",
+    "cleanup": {
+      "permanent": "Permanente",
+      "h1": "1h inativo",
+      "h6": "6h inativo",
+      "h24": "24h inativo",
+      "d3": "3 dias inativo",
+      "d7": "7 dias inativo"
+    },
+    "searchPlaceholder": "Buscar...",
+    "newThread": "Nova thread",
+    "newChannel": "Novo canal",
+    "discard": "Descartar",
+    "tempBadge": "temp",
+    "noProject": "Sem projeto",
+    "projectContextAria": "Contexto de projeto",
+    "headingProject": "O que vamos construir em {project}?",
+    "headingGlobal": "O que vamos construir?",
+    "subtitleProject": "Converse livremente ou adicione um agente",
+    "subtitleGlobal": "ou comece sem projeto",
+    "composerPlaceholder": "Pergunte qualquer coisa. {'@'} arquivos, / comandos",
+    "searchRefs": "Buscar refs...",
+    "noRefsFound": "Nenhuma ref encontrada.",
+    "selectRefTitle": "Selecionar branch ou worktree",
+    "you": "Você",
+    "messageSending": "Enviando…",
+    "agentSending": "Enviando…",
+    "agentResponding": "Respondendo…",
+    "stop": "Parar",
+    "stopAgent": "Parar {name}",
+    "queuedLabel": "Na fila",
+    "clearContext": "Limpar contexto (/clear)",
+    "autoDeleteAfter": "Auto-exclusão após {time} inativo",
+    "makeTemporary": "Definir como temporária",
+    "autoDeleteLabel": "Auto-exclusão por inatividade",
+    "target": {
+      "select": "Selecionar flow, agente ou modelo",
+      "recent": "Recentes",
+      "flows": "Flows",
+      "agents": "Agentes únicos",
+      "addProvider": "Adicionar provedor",
+      "search": "Buscar flows, agentes ou modelos..."
+    }
+  },
+  "balloon": {
+    "dismiss": "Dispensar",
+    "dismissAll": "Fechar todos",
+    "worktreeFix": {
+      "sent": "Pedido de correção enviado",
+      "prompt": "A criação do worktree falhou: {message}\n\nO app cria a branch `{prefix}{name}` e uma pasta de worktree com o nome `{name}`. Alguma das duas já existe.\n\nInvestigue com git (`git worktree list` e `git branch --list '{prefix}{name}'`) se é resto de uma execução anterior do mesmo item ou se pertence a outro item.\n\nEscolha a solução mais segura: reaproveitar o worktree existente, remover a branch e a pasta órfãs que não tenham commits nem alterações não commitadas, ou usar um nome com sufixo único. Nunca apague trabalho não commitado sem me perguntar.\n\nDepois resolva para que o item possa ser iniciado de novo e me diga o que fez."
+    },
+    "invalidModel": {
+      "fixAction": "Corrigir para {model}",
+      "updated": "Modelo atualizado para {model}",
+      "openAgents": "Abrir Agentes",
+      "detailWithNext": "O modelo \"{model}\" não é reconhecido pelo provedor. Próximo modelo válido: {nextModel}.",
+      "detail": "O modelo \"{model}\" não é reconhecido pelo provedor.",
+      "detailFallback": "O modelo configurado é inválido para este provedor.",
+      "title": "Modelo inválido · {agent}"
+    },
+    "moments": {
+      "later": "Agora não",
+      "saveError": "Não foi possível salvar preferência de momento: {error}",
+      "done": "Feito",
+      "viewInBacklog": "Ver no Backlog",
+      "openedInBacklog": "Aberto no Backlog",
+      "memory": {
+        "label": "Memória",
+        "hint": "fato novo numa conversa"
+      },
+      "graph": {
+        "label": "Grafo",
+        "hint": "arquivos ou artefatos ligados"
+      },
+      "decision": {
+        "label": "Decisão",
+        "hint": "algo que vira ADR"
+      },
+      "skill": {
+        "label": "Skill",
+        "hint": "um jeito de trabalhar repetido"
+      },
+      "conflict": {
+        "label": "Conflito",
+        "hint": "dois agentes no mesmo arquivo",
+        "title": "Dois agentes podem colidir no mesmo arquivo",
+        "action": "Ordenar no plano"
+      },
+      "celebration": {
+        "label": "Festa",
+        "hint": "feature concluída",
+        "title": "Feature concluída!"
+      }
+    },
+    "request": {
+      "backendQueued": "Entrou na fila de {agent}, em {position}º. Já foi enviado e não dá para desfazer. Você vê o andamento nas Conversas.",
+      "paused": "Pausado para {agent}: o pedido sai da fila quando você retomar.",
+      "queued": "Entrou na fila, em {position}º. Você vê o andamento nas Conversas.",
+      "sentTitle": "Mandado para {agent}",
+      "sending": "Enviando…",
+      "working": "{agent} está trabalhando no pedido.",
+      "answeredTitle": "{agent} respondeu",
+      "failedTitle": "{agent} não conseguiu responder",
+      "viewConversation": "Ver conversa",
+      "alreadyStarted": "Já começou, não dá para desfazer",
+      "undone": "Pedido retirado da fila"
+    }
+  },
+  "decisions": {
+    "fastPathRun": "Seguir como Fast Path",
+    "fastPathPromote": "Promover para card",
+    "panelTitle": "Decisões",
+    "panelTitleSingular": "Decisão",
+    "resolvedTitle": "Resolvidas agora",
+    "undo": "Desfazer",
+    "emptyTitle": "Nada esperando você",
+    "emptyText": "Os agentes seguem sozinhos. Avisamos aqui quando alguém parar.",
+    "chooseHint": "escolha uma opção ou escreva a sua",
+    "choose": "Escolher",
+    "answer": "Responder",
+    "otherFieldLabel": "Ou escreva outra opção",
+    "kind": {
+      "aprovacao": "Aprovação",
+      "escolha": "Escolha",
+      "pergunta": "Pergunta",
+      "revisao": "Revisão",
+      "validacao": "Validação",
+      "permissao": "Permissão",
+      "consentimento": "Consentimento",
+      "acao_manual": "Ação manual",
+      "plano": "Plano",
+      "fast_path": "Fast Path"
+    },
+    "planApprove": "Aprovar plano e executar",
+    "planApprovedMessage": "Você aprovou o plano de {agent}: {subject}",
+    "planAdjust": "Pedir ajuste",
+    "planAdjustMessage": "Você pediu ajuste no plano de {agent}: {subject}",
+    "round": {
+      "progress": "Pergunta {current} de {total}",
+      "back": "Voltar",
+      "next": "Avançar",
+      "review": "Revisar respostas",
+      "reviewTitle": "Revise antes de enviar",
+      "send": "Enviar respostas",
+      "edit": "Editar",
+      "recommended": "Recomendada",
+      "singleHint": "Escolha uma",
+      "multiHint": "Escolha uma ou mais",
+      "openHint": "Responda com suas palavras",
+      "otherLabel": "Outro (soma à escolha)",
+      "skipped": "Sem resposta",
+      "keyboardHint": "1–9 escolhe · Enter avança · Esc volta",
+      "sentMessage": "Você respondeu a rodada de {agent}: {subject}"
+    },
+    "validationReturn": "Devolver",
+    "validationReturnPrefix": "Devolver: ",
+    "returnMotivePlaceholder": "Motivo da devolução",
+    "returnedTo": "Devolvido a {agent}",
+    "approve": "Aprovar",
+    "approvedAnswer": "Aprovado",
+    "approvedMessage": "{agent} pode seguir: {subject}",
+    "deny": "Negar",
+    "deniedAnswer": "Negado",
+    "deniedMessage": "{subject} negado · {agent} vai procurar outro caminho",
+    "alwaysInProject": "Sempre neste projeto",
+    "alwaysAnswer": "Aprovado, e vale sempre neste projeto",
+    "alwaysMessage": "{subject} liberado sempre neste projeto",
+    "choiceMessage": "{agent} segue com: {answer}",
+    "questionMessage": "{agent} vai usar: {answer}",
+    "criteriaCount": "{done}/{total} critérios",
+    "validationOpened": "Validação de {title} aberta no card",
+    "dismissedBy": "Decisão de {agent} ignorada",
+    "dismiss": "Ignorar",
+    "view": "Visualizar",
+    "pendingTitle": "Decisão pendente",
+    "dismissedDefault": "Decisão ignorada",
+    "sendingToAgent": "Enviando para o agente...",
+    "sentToAgent": "Enviado para o agente",
+    "sendNow": "Enviar agora",
+    "consentAllow": "Ativar Firecrawl",
+    "consentDeny": "Não ativar",
+    "consentAllowedMessage": "Firecrawl ativado · {agent} pode usar",
+    "consentDeniedMessage": "Firecrawl recusado · {agent} segue sem ele",
+    "commandConfirmAllow": "Confirmar ação",
+    "commandConfirmDeny": "Cancelar",
+    "commandConfirmedMessage": "Você confirmou para {agent}: {subject}",
+    "commandCancelledMessage": "Você cancelou para {agent}: {subject}",
+    "checkpointApprove": "Aprovar e seguir",
+    "checkpointApprovedMessage": "Você aprovou a etapa de {agent}: {subject}",
+    "checkpointAdjust": "Pedir ajuste",
+    "checkpointAdjustMessage": "Você pediu ajuste a {agent}: {subject}",
+    "manualDone": "Feito",
+    "manualDoneMessage": "Você avisou {agent} que concluiu: {subject}",
+    "manualBlocked": "Não consigo",
+    "manualBlockedMessage": "Você avisou {agent} que não conseguiu: {subject}",
+    "motiveLabel": "{action}: conte o motivo",
+    "motiveSend": "Enviar",
+    "restoreError": "Não deu para recuperar as decisões pendentes: {error}"
+  },
+  "permissions": {
+    "allowlist": {
+      "description": "Comandos exatos ou com prefixo e * no fim (cargo test *). Encadeamento, redirecionamento e expansão sempre pedem autorização. Cada projeto também pode liberar comandos em Projetos › Permissões.",
+      "empty": "Nenhum comando liberado: todo comando do shell pede autorização.",
+      "remove": "Remover",
+      "removeMessage": "Esse comando volta a pedir autorização.",
+      "removeConfirm": "Remover comando",
+      "addLabel": "Novo comando liberado",
+      "addPlaceholder": "cargo test *",
+      "add": "Adicionar",
+      "restore": "Restaurar padrão",
+      "restoreMessage": "A lista volta à que acompanha o Vokia e perde as suas mudanças.",
+      "restoreConfirm": "Restaurar"
+    },
+    "bypass": {
+      "title": "Ligar o bypass total?",
+      "text": "Com o bypass total, os agentes deste projeto passam a ter os pedidos de permissão aprovados automaticamente, sem perguntar. Nada pede a sua confirmação, nem apagar nem push forçado fora do projeto. Use só em projetos em que você confia nos agentes; o modo volta a manual ao fechar o app.",
+      "confirm": "Ligar bypass"
+    },
+    "executionMode": {
+      "planejamento": {
+        "label": "Planejamento",
+        "description": "Os agentes só leem e apresentam o plano; nada é alterado."
+      },
+      "manual": {
+        "label": "Manual",
+        "description": "Cada pedido de permissão espera a sua decisão."
+      },
+      "auto": {
+        "label": "Auto",
+        "description": "Aprova o que é seguro dentro do projeto e só pergunta nos pedidos mais exigentes."
+      },
+      "bypass": {
+        "label": "Bypass total",
+        "description": "Aprova tudo sozinho, sem pedir confirmação. Use só em projetos de confiança."
+      },
+      "readError": "Não foi possível ler o modo de execução: {error}",
+      "setError": "Não foi possível mudar para o modo {label}: {error}"
+    }
+  },
+  "quickRun": {
+    "title": "Quick Run · Fast Path",
+    "subtitle": "Dispare uma tarefa pontual em worktree isolada sem passar por triagem ou breakdown.",
+    "projectLabel": "Projeto",
+    "agentLabel": "Agente",
+    "promptLabel": "Pedido",
+    "promptPlaceholder": "Descreva a tarefa ou investigação rápida... (Ctrl+Enter para iniciar)",
+    "isolateWorktree": "Isolar em worktree temporária",
+    "cancel": "Cancelar",
+    "start": "Executar agora",
+    "starting": "Iniciando...",
+    "recentTitle": "Execuções rápidas ativas",
+    "openDiff": "Abrir diff",
+    "merge": "Aplicar / Merge",
+    "promote": "Promover para card",
+    "discard": "Descartar"
+  }
+}

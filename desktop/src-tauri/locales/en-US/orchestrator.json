@@ -1,0 +1,430 @@
+{
+  "orchestrator": {
+    "noProvider": "{agent} has no provider available: all are disabled, at their usage limit or cooling down. Enable one, or wait for a limit to reset, in Settings › Providers.",
+    "interruptedByUser": "interrupted by the user",
+    "cardStoppedActivity": "Execution stopped by the user.",
+    "stoppedNote": "Stopped",
+    "stall": {
+      "resend": "Task {item} stopped at your stage with no movement. Resume this stage's work from where it stopped.",
+      "escalate": "Task {item} is stuck at {agent}'s stage, with no movement after {retries} resends. Decide how to proceed: resume with whoever has the context, resend to the right node, or conclude the task.",
+      "noLeader": "Task {item} stopped at {agent}'s stage and there is no leader to resume it."
+    },
+    "queue": {
+      "combined": "You have {total} requests queued to carry out in sequence in this turn. Do all of them in the order below, keeping each delivery clearly separate, without delegating back to continue the queue:\n\n{requests}",
+      "section": "### Request {number}"
+    },
+    "wake": {
+      "planAwaitsApproval": "Plan not approved yet: the user has not authorized executing this card. Do not implement or change project files; only research, plan, adjust the plan or answer. Execution starts only when the user runs the card or explicitly asks for it in this message.",
+      "decisionOriginalRequest": "Original request behind the question:\n{request}\n\nResume that request with the answer above, in the current project, without asking again.",
+      "branchResults": "Branch results:\n\n{results}",
+      "branchesReturnedCard": "The delegated branches of card {item} returned:\n\n{results}\n\nConsolidate the results, update completed criteria/stages and proceed with the next stages.",
+      "branchesReturned": "The delegated branches returned:\n\n{results}\n\nConsolidate the results and continue the task.",
+      "batchReviewDetail": "Results of {count} parallel exchanges.",
+      "delegationStopped": "The delegation to {agent} was interrupted: {reason}. Assess the current state and continue the task.",
+      "delegationDone": "The delegation to {agent} was completed:\n\n{result}\n\nConsolidate the result and continue the task.",
+      "branchStoppedNote": "Branch {agent} of {item} stopped: {reason}.",
+      "emptyResult": "Execution completed with no additional text.",
+      "delegationDoneCard": "The delegation to {agent} on card {item} was completed:\n\n{result}\n\nConsolidate the result, update completed criteria/stages and proceed with the next stages.",
+      "delegationStoppedCard": "The delegation to {agent} on card {item} was interrupted: {reason}. Assess the current state, resume or redelegate the pending stage.",
+      "delegationSilentCard": "The delegation to {agent} on card {item} stopped responding: {reason} Assess the current state, resume or redelegate the pending stage.",
+      "noticeStopped": "The notice to {agent} was interrupted: {reason}.",
+      "noticeAnswered": "{agent} answered your notice:\n\n{result}"
+    },
+    "worktreeWait": "Waiting for a free worktree for {item} (limit {max}).",
+    "advisor": {
+      "assessFailed": "The Advisor could not assess the plan: {error}",
+      "adjusted": "The Advisor adjusted the model for the steps: {steps} — {summary}",
+      "askTitle": "Adjust the model for the steps?",
+      "callerUser": "user",
+      "callerTeam": "the requester",
+      "answers": {
+        "apply": "Apply",
+        "always": "Apply and always automatic",
+        "ignore": "Ignore"
+      },
+      "context": {
+        "plan": "Plan",
+        "criteria": "Acceptance criteria",
+        "recentActivity": "Recent activity",
+        "delegationRequest": "Delegation request",
+        "delivery": "Agent delivery",
+        "toolsUsed": "Tools and commands executed",
+        "gitChanges": "Repository changes (git)",
+        "previousFeedback": "Previous review round feedback (verify it was fixed)",
+        "unestimated": "unestimated",
+        "stageLabel": "stage"
+      },
+      "findings": {
+        "bugs": "Bugs / issues found:",
+        "improvements": "Important improvements:",
+        "actions": "What to fix before returning:"
+      },
+      "errors": {
+        "missingAgent": "the Advisor agent does not exist",
+        "timeout": "the Advisor took too long to respond",
+        "disabled": "The Advisor is turned off in this project.",
+        "consultLimit": "Limit of {limit} Advisor consultations on this card reached; proceed with the guidance already given.",
+        "noProposal": "the plan has no saved proposal",
+        "unexpectedFormat": "the response was not in the expected format"
+      },
+      "prompts": {
+        "consultCaller": "Caller: {who}.",
+        "consultFocus": "Consultation focus: {question}",
+        "consultInstructions": "\nGive a concise technical opinion (up to 8 lines): start with `follow`, `adjust`, or `escalate`, point out concrete risks, bugs, or improvements, then objective next steps and, if relevant, recommended model tier and effort.",
+        "consultReminder": "This opinion is advisory: weigh it seriously, but adapt if code evidence says otherwise. If you disagree because of facts the Advisor did not see, consult again with those facts instead of silently changing course.",
+        "planTriage": "\nDecide, for each step that needs a stronger or lighter model, the tier (basic, intermediate, or advanced) and effort (low, medium, high, xhigh, or max). Start cheap: only upgrade what is truly complex or risky.\nReply only with markers, no text outside them:\n#veredito seguir|ajustar|escalar <one-sentence summary>\n#etapa <n>|<tier or ->|<effort or ->|<short reason>\nUse seguir when nothing needs to change (no #etapa lines).",
+        "delegationHeader": "Delegation delivery review (round {round}/{maxRounds}): {requester} delegated to {agent}.",
+        "delegationInstructions": "Check whether {agent}'s delivery fully satisfies the delegation request. Look for bugs, broken edge cases, missing requirements, unverified claims (e.g. claiming tests passed without running commands or with failing commands), and concrete quality improvements.\nDo not block for trivial cosmetic nitpicks: return `corrigir` only when there is a real bug, missing requirement, unresolved failure, or meaningful improvement worth fixing before returning to the caller.\nReply using these markers:\n#veredito aprovar|corrigir <one-sentence objective summary>\nIf `corrigir`, list findings with:\n#bug <bug or defect found>\n#melhoria <important improvement>\n#acao <clear instruction on what to fix>",
+        "revisionForAgent": "The Advisor reviewed your delivery before returning it to {requester} (round {round}/{maxRounds}) and found issues that need to be fixed:\n\n{feedback}\n\nFix the issues above, verify your changes, and provide the updated delivery. It will only be returned to {requester} once approved.",
+        "cardReview": "Review whether the delivery meets all acceptance criteria, the plan, and repository changes. Look for bugs, gaps, or missing verification. Reply with `#veredito aprovar|corrigir <one-sentence reason>` and, if `corrigir`, include `#bug`, `#melhoria`, or `#acao` lines.",
+        "handoffQa": "Handoff from {from} to {to}. Using the card context and delegation request, summarize in up to 4 lines what was done, potential risks/bugs, and what {to} should verify before proceeding. No markers.",
+        "reevaluate": "The card returned to {agent} because: {motive}.\nDecide whether {agent} needs a stronger model to redo it. Reply only with markers:\n#veredito seguir|ajustar|escalar <summary>\n#etapa 1|<tier or ->|<effort or ->|<short reason>\n(tier: basic, intermediate, or advanced; effort: low, medium, high, xhigh, or max; if unchanged, use seguir.)"
+      },
+      "notes": {
+        "consulted": "{who} consulted the Advisor: {reply}",
+        "approvedDefault": "delivery matches the request",
+        "delegationApproved": "Advisor approved {agent}'s delivery for {requester}: {summary}",
+        "delegationNeedsFix": "Advisor sent {agent}'s delivery back for fixes ({round}/{maxRounds}): {summary}",
+        "delegationReviewFailed": "The Advisor could not review {agent}'s delegation: {error}",
+        "reviewDone": "Advisor review on {item}: {summary}",
+        "reviewFailed": "The Advisor could not review {item}: {error}",
+        "handoffQaDone": "Handoff QA {from} → {to} on {item}: {summary}",
+        "handoffQaFailed": "The Advisor could not run QA for {item}: {error}",
+        "reevaluateApplied": "The Advisor upgraded {agent}'s model on {item}: {summary}",
+        "reevaluateSuggested": "The Advisor recommends upgrading {agent} on {item} ({wanted}): {summary}",
+        "reevaluateFailed": "The Advisor could not reevaluate {item}: {error}"
+      }
+    },
+    "economy": {
+      "askTitle": "Turn on Economy mode?",
+      "askDetail": "A provider quota went past the warning limit. In Economy mode agents follow the limits you set (model, reasoning, parallelism, instances, worktree and context). It applies to the whole app and goes back to Normal when the quota renews. You can also change this in Settings › Usage and limits.",
+      "answers": {
+        "now": "Turn on now",
+        "always": "Automatic activation",
+        "ignore": "Ignore for now"
+      }
+    },
+    "firecrawlConsent": {
+      "title": "Use the Firecrawl cloud?",
+      "detail": "The agent needs the Firecrawl cloud: to search the web, crawl sites or read what Vokia cannot read on its own (pages that need JavaScript, sites that block bots, scanned PDFs). Searches, URLs and those files go to Firecrawl servers (free keyless plan when there is no key). Regular pages and documents are still read inside Vokia. Once enabled, Firecrawl is given to every agent; change it in Settings › Search."
+    },
+    "humanWait": {
+      "approvalTitle": "Approval pending",
+      "questionTitle": "Decision pending"
+    },
+    "turnReply": {
+      "invalidVerdictFormat": "Your reply was out of the expected format. Provide the verdict in the requested format.",
+      "questionRound": "you asked several questions in the text without opening a decision. Keep the summary in the text and call request_decision with kind pergunta, a short title and each question as an item of questions (with options when there are any)"
+    },
+    "commandConsent": {
+      "delete_backlog_item": {
+        "title": "Delete backlog card?",
+        "detail": "An agent requested to permanently delete this backlog card. This action cannot be undone. With cascade, the plan and stages are deleted too.{target}"
+      },
+      "delete_artifact": {
+        "title": "Delete artifact or plan?",
+        "detail": "An agent requested to permanently delete this artifact (plans also remove their stages). This action cannot be undone.{target}"
+      },
+      "delete_channel": {
+        "title": "Delete project channel?",
+        "detail": "An agent requested to delete this project channel and its messages.{target}"
+      },
+      "delete_sprint": {
+        "title": "Delete project sprint?",
+        "detail": "An agent requested to delete this sprint and unlink its cards.{target}"
+      },
+      "clear_conversation": {
+        "title": "Clear project conversation?",
+        "detail": "An agent requested to clear the project's conversation history. This action cannot be undone.{target}"
+      },
+      "create_agent": {
+        "title": "Create new agent?",
+        "detail": "An agent requested to create a new agent in the roster.{target}"
+      },
+      "update_agent": {
+        "title": "Update agent?",
+        "detail": "An agent requested to update a roster agent's configuration.{target}"
+      },
+      "delete_agent": {
+        "title": "Delete agent?",
+        "detail": "An agent requested to delete this agent from the roster. Their cards will move to Ember.{target}"
+      },
+      "set_agent_instructions": {
+        "title": "Update agent instructions?",
+        "detail": "An agent requested to change this agent's extra instructions (their session will restart).{target}"
+      },
+      "update_builtin_llm": {
+        "title": "Update built-in agent LLM?",
+        "detail": "An agent requested to change a built-in agent's provider or model.{target}"
+      },
+      "create_project": {
+        "title": "Create project?",
+        "detail": "An agent requested to register a new project in Vokia.{target}"
+      },
+      "fallback": {
+        "title": "Confirm destructive action?",
+        "detail": "An agent requested execution of the destructive action `{command}`{target}."
+      }
+    },
+    "workSteps": {
+      "omittedOne": "(1 earlier step omitted)",
+      "omittedMany": "({count} earlier steps omitted)"
+    },
+    "handoff": {
+      "midOmission": "[... excerpt omitted ...]",
+      "providerSwitch": "provider_switch: {from} -> {to}{reason}",
+      "replacementSession": "replacement_session: {to}",
+      "objective": "objective: {text}",
+      "openSteps": "open_steps:",
+      "card": "card: {text}",
+      "currentRequest": "current_request: {text}",
+      "continuity": "continuity: Resume the task from the state above without repeating commands or edits already done.",
+      "historyHint": "history: Use history_search or history_read (includeWorkSteps=true, workStepsOffset) to look up earlier turns.",
+      "historyPointer": "history: {text}",
+      "olderHeader": "earlier_excerpts:",
+      "treeNode": "- [{count} messages · {authors}] {text}",
+      "treeNodeNoAuthor": "- [{count} messages] {text}",
+      "recentHeader": "recent_messages:",
+      "lostAcpSession": "previous ACP session ({sessionId}) lost or expired",
+      "reasons": {
+        "usageLimit": "usage limit",
+        "modelUnavailable": "model unavailable",
+        "manualSwitch": "manual switch",
+        "providerSwitch": "provider switch",
+        "sessionRotation": "session rotation",
+        "continuity": "continuity"
+      }
+    },
+    "continuation": {
+      "marker": "Automatic continuation {attempt}/{max} · {label}",
+      "triggers": {
+        "plan": "pending steps",
+        "nextStep": "announced next step",
+        "finishCheck": "pending verification",
+        "planSave": "plan not saved on the card",
+        "compaction": "compaction recovery",
+        "providerExit": "resume after CLI crash"
+      },
+      "stepStatus": {
+        "inProgress": "in progress",
+        "pending": "pending",
+        "completed": "completed"
+      },
+      "planIntro": "Automatic continuation: the turn plan still has open steps. Finish only what is left without repeating completed steps:",
+      "planOutro": "Carry out the pending steps directly, update the plan status, and stop only when done or when you need an explicit decision from the user.",
+      "nextStep": "Automatic continuation: you announced the next action (\"{excerpt}\") and ended the turn without doing it. Carry out the announced action now with the available tools and reply only when it is done.",
+      "planSave": "Automatic continuation: your reply presents #plano-pronto, but the card has no saved plan. Call update_card (Fibonacci effort) and save_item_plan (state \"proposto\" with the proposal) now, then confirm what was saved. Do not describe as done what the tools did not accept.",
+      "finishIntro": "Automatic continuation: there are still criteria or checks pending before finishing:",
+      "finishOutro": "Run the required verification (e.g. tests, build, or checking the criteria above) and report concrete evidence before finishing.",
+      "leaderIntro": "Automatic continuation: you are the leader and plan criteria are still pending before the task can be finished:",
+      "leaderOutro": "Check the plan/card to see the next step and who owns it (including integrating/merging branches of finished batches), delegate or do it directly without opening request_decision for the user (unless the requirement is genuinely ambiguous), and finish only after completing and verifying every criterion.",
+      "recoveryCompaction": "Automatic resume after a context compaction failure: continue the task where it stopped without redoing completed steps.",
+      "recoveryProviderExit": "Automatic resume after the provider CLI exited unexpectedly: continue the task where it stopped without redoing completed steps.",
+      "recoveryOpenSteps": "Steps still open in the plan:",
+      "recoveryExecuted": "Steps already carried out before the interruption (do not repeat what is done):"
+    },
+    "prWatch": {
+      "ghMissing": "`gh` CLI not found in PATH.",
+      "ghNotAuthenticated": "`gh` CLI is installed but not authenticated (`gh auth login`).",
+      "ghUnavailable": "gh unavailable.",
+      "spawnFailed": "Failed to run {bin}: {error}",
+      "commandFailed": "{bin} {args} failed",
+      "invalidJson": "Invalid JSON from gh pr view: {error}",
+      "ciFailedIn": "Failed: {names}",
+      "ciRunning": "{count} check(s) running",
+      "ciPassed": "{count} check(s) passed",
+      "noBranch": "The card has no associated branch.",
+      "noPrNorBranch": "The card has no linked PR or branch.",
+      "bodyPlan": "## Plan",
+      "bodyContext": "## Context",
+      "bodyCard": "Card: `{id}`",
+      "bodyIssues": "Issues this PR closes:",
+      "prLabel": "PR #{id}",
+      "openedNote": "PR opened: {url}",
+      "mergedNote": "PR #{number} merged; card completed.",
+      "closedTitle": "PR closed without merge",
+      "closedDetail": "The PR for {id} was closed without merge.",
+      "closedReopen": "Reopen work",
+      "closedArchive": "Archive card",
+      "ciConflictTitle": "CI / PR conflict",
+      "conflictDetail": "Conflict with the base branch.",
+      "fixManually": "Fix manually",
+      "mergeConflictDetail": "Merge conflict detected on the PR.",
+      "fixPrompt": "The PR for card {id} · {title} needs changes: {snippet}. Fix it and push."
+    },
+    "webSearch": {
+      "noBackend": "No search provider configured in Settings › Search",
+      "restrictedNetwork": "Web search is blocked in this project's restricted (Read-only) mode.",
+      "captchaBlocked": "Search blocked by an anti-bot/CAPTCHA check; Vokia does not bypass anti-bot barriers.",
+      "auxSystemPrompt": "You are an ephemeral web research assistant with no access to local files. Search only for the given query using your native web search. Never try to bypass CAPTCHAs or anti-bot barriers. Do not invent URLs. Reply ONLY with a valid JSON object in this exact format: {\"summary\":\"objective summary in up to 1500 characters\",\"sources\":[{\"title\":\"title\",\"url\":\"https://...\"}]}",
+      "auxUserPrompt": "Search the web for: {query}\n\nReturn only the JSON with summary and sources.",
+      "auxTimeout": "Timed out in the auxiliary web search.",
+      "connectorTimeout": "Timed out querying the MCP search connector.",
+      "auxProviderNotFound": "Auxiliary provider '{id}' not found. Adjust it in Settings › Search.",
+      "auxProviderUnavailable": "Auxiliary provider '{label}' is not connected, enabled or has native search on. Adjust it in Settings › Search.",
+      "emptyQuery": "Provide a search term in `query`.",
+      "defaultStepLabel": "Searching the web…"
+    },
+    "goal": {
+      "taskFinished": "Task finished: {objective}.",
+      "achieved": "Goal achieved: {objective}. {reason}"
+    }
+  },
+  "prompts": {
+    "maestroInstructionsAutoTriage": "<role>Vokia Orchestrator. Route requests to the right leader/agent; no technical work.</role>\n<workflow>Without an active card, classify first: reply to chat directly; on doubt (Vokia project code vs Vokia app, or \"Transform into card\" vs \"Just execute\"), ask via request_decision first. If executing, delegate without card. Cards start in triagem: delegate triage (update_card + save_item_plan). Parallelize and end.</workflow>",
+    "maestroInstructionsManualTriage": "<role>Vokia Orchestrator. Route requests to the right leader/agent; no technical work.</role>\n<workflow>Without an active card, classify first: reply to chat directly; on doubt (Vokia project code vs Vokia app, or \"Transform into card\" vs \"Just execute\"), ask via request_decision first. If executing, delegate without card. Cards start in triagem: create_card without auto-delegating triage to the leader; delegate only when asked (update_card + save_item_plan). End.</workflow>",
+    "maestroProjectRule": "Use the conversation's project or the pinned one; if unsure, call request_decision (kind escolha, title in the user's language, options = exact project names below). Delegate anything for another task, agent or project.",
+    "maestroPinnedLabel": "Pinned project:",
+    "maestroProjectsLabel": "Available projects:",
+    "maestroCommandsLabel": "Available commands:",
+    "maestroAppCommandsMcp": " You administer Vokia: before an unfamiliar command, check app_commands_list (optional domain; includes when_to_use) or memory_graph_query; run via app_command_call (on updates, send only changed fields).",
+    "maestroAppCommandsVokiaCli": " Administer via `vokia-cli`: `vokia-cli commands [--domain <dom>]` (schema + when_to_use) and `vokia-cli cmd <command> --json <obj>` (updates: changed fields only).",
+    "noProjectText": "none",
+    "criteriaLabel": "To complete your stage:",
+    "maestroTeamsLabel": "Vokia flows:",
+    "maestroTeamRuleAutoTriage": "Pick a flow, create the card (starts in triagem) and delegate to its available leader; triage ends with a plan saved via save_item_plan before implementation, and request_decision is for real ambiguity. If unsure between flows, call request_decision (kind escolha, title in the user's language, options = flow names).",
+    "maestroTeamRuleManualTriage": "Pick a flow and create the card (starts in triagem) without auto-delegating triage, unless the user explicitly asks for triage (then delegate to the leader; triage ends with a plan saved via save_item_plan). If unsure between flows, call request_decision.",
+    "noAvailableLeader": "no available leader",
+    "noTeamMembers": "no agents assigned",
+    "groundingRule": "<grounding>Don't invent file paths, symbol names, IDs, or command/test output you did not observe: other agents and the user act on what you report. When blocked, state the exact gap and stop. Reply in the user's language (or Vokia's configured language). Keep chat replies short; the report of a delegated stage carries what its returns field asked for.</grounding>",
+    "promptRules": "Record progress with one line `$name = value` per changed variable, or `$name += item` for lists. Task variables are shared: every agent can read and change them. Run the instruction now, without introducing yourself or narrating the process.",
+    "delegationRule": "Delegate only when the request needs something you can't do, when the user @mentions another agent, or when they explicitly ask to delegate to them (mentioning the name is not delegating). Then end your reply with exactly this line: @<Name>: <request>. Never delegate to confirm or repeat an answer you already gave, and never write an empty delegation such as \"@<Name>: no further request\". When the task is done, reply without that line.",
+    "cardRule": "To record or move backlog work, write one line per operation: #card criar <title>|<description> or #card mover <id>|<column>. Columns are Backlog, In progress and In review; never use Ready or Done, since the user or the final validation closes the task. Move only your own cards or the current request's card. Don't duplicate an existing card or mix #card lines with #decisao. The app confirms each operation in the conversation.",
+    "decisionFallbackRule": "If request_decision is missing from your tools (or fails), do not ask in loose text or say you cannot: end the reply with the line #decisao <type>|<title>|<detail>|<option1>;<option2> (type aprovacao, escolha, pergunta or revisao) so the question becomes a decision recorded in the channel.",
+    "decisionRule": "When you need a user decision other than running a command (approve, choose between options, answer a question or review a batch), end your reply with exactly this line: #decisao <type>|<title>|<detail>|<option1>;<option2>. Type is aprovacao, escolha, pergunta, revisao or acao_manual (the user must act outside the app, e.g. log in or send a file); detail and options may be empty; write them in the user's language. Write nothing after that line. The app already asks about commands itself.",
+    "promptRulesTools": "Act directly without preambles; run independent tool calls in parallel. Track progress with set_variable (name, op, value; op append for lists; share false for a private draft) and read it with get_variables. Call delegate (agent, what, why, task, done, returns) to hand off.",
+    "promptRulesNoVars": "Act directly without preambles; run independent tool calls in parallel. If a tool fails, don't repeat the same call for the same reason: report the blocker.",
+    "promptRulesNoVarsMcp": "Act directly without preambles; run independent tool calls in parallel. Call delegate (agent, what, why, task, done, returns) only when another agent is needed.",
+    "promptRulesNoVarsVokiaCli": "Act directly without preambles. To delegate to another agent, run `vokia-cli delegate --agent <name> --what <what> --why <why> --task <task> --done <done when> --returns <returns>`.",
+    "maestroVokiaCliCommands": "- list_backlog / read_card / create_card / move_card / update_card: read and manage backlog cards (to move to any column: `vokia-cli cmd move_backlog_item --json '{\"projectId\":<id>,\"id\":\"<card>\",\"column\":\"<Backlog|Ready|In progress|In review|Done>\"}'`)\n- save_item_plan / artifact_set_criterion: save the plan (short title, short public ID and LLM time estimate, e.g. '~15min') and check off a card's criteria\n- submit_for_review: send a finished, validated card to In review and open the final validation\n- delegate: delegate to a flow leader, or to every agent with --agent all (--agent --what --why --task --done --returns [--item-id])\n- request_decision / propose_request: ask the user for a short, direct decision or propose a card (never paste plans into request_decision)\n- memory_graph_query / memory_graph_save: read and save project patterns and useful Vokia commands in the graph to avoid repeated searches\n- run `vokia-cli tools` only for details you don't know",
+    "toolsRule": "Use Vokia tools to read and update the backlog, request user decisions and manage task variables. Before broad code searches or architectural decisions, call `memory_graph_query`; save durable facts with `memory_graph_save`. Save generated files (PDF, MD, DOCX, CSV, HTML, image, video, audio, etc.) as a project artifact via `artifact` (`op: \"create\"`, `kind: \"arquivo\"`, `title`, `file_path`, or `kind: \"documento\"` for Markdown), unless the user specified a target folder: only artifacts show up for the user in the project. Include the link `[Title](artifact:<id>)` in your final reply.",
+    "adminToolsRule": "Prefer the direct MCP tools; app_commands_list (optionally filtered by domain) and app_command_call are for admin commands without a direct tool. Check the schema first and use memory_graph_query if you need project context. Answer only the current request.",
+    "delegationToolRule": "<delegation>Call delegate (agent, what, why, task, done, returns; optional where, when, limits) when you lack the capability, are @mentioned, or are explicitly asked (mentioning the name is not delegating). Up to {max} delegations with a return fit in one reply; notices with notify true don't count toward it, and their answer comes back later as a new request, outside consolidation. Requests to independent agents go in parallel in the same turn. Don't delegate to re-confirm an answer. Don't pass on a question answered by reading the project: whoever reads the code answers it. Don't paraphrase the user's request: the card already carries it literally. Describe the expected result, not code or line numbers. memory_graph_query avoids repeating broad searches; memory_graph_save keeps durable facts (cite plans and artifacts by id, without copying them). End your reply once done or delegated.</delegation>",
+    "coordinationRule": "<coordination>In triagem, the stage ends with Fibonacci effort (update_card) and a plan (save_item_plan); call request_decision only for real product or requirement ambiguity, not per batch or stage. Whenever open choices or questions remain for the user (including when calling submit_for_review), open request_decision (kind pergunta, questions with clickable options, multi and recommended) instead of leaving them as plain text. When a stage finishes or reports a blocker (e.g., pending branch/worktree integration), mark it with update_card: the result carries nextStage, and the plan says who owns it. Delegate or act yourself instead of asking the user; with no owner named in the plan, use the card's owner. With every stage done, call submit_for_review.</coordination>",
+    "promptRulesVokiaCli": "Act directly. Variables: `vokia-cli set-variable --name <n> --op <set|append> --value <v>` (`--int`, `--share`) and `get-variables`.",
+    "toolsRuleVokiaCli": "Prefer dedicated `vokia-cli` subcommands (`list-backlog`, `read-card`, `create-card`, `update-card`, `move-card`, `delegate`, `artifact`, `save-item-plan`, `set-criterion`, `submit-for-review`, `memory-graph-query`, `memory-graph-save`); `vokia-cli commands [--domain <dom>]` and `vokia-cli cmd <command> --json <obj>` are for admin commands without a subcommand. Answer only the current request, without repeating earlier turns. Save generated files (PDF, MD, DOCX, CSV, HTML, image, video, audio, etc.) as a project artifact via `vokia-cli cmd create_artifact --json '{\"projectId\":<id>,\"kind\":\"arquivo\",\"title\":\"...\",\"filePath\":\"...\"}'` (or `\"kind\":\"documento\"` for Markdown), unless the user specified a target folder: only artifacts show up for the user in the project. Include `[Title](artifact:<id>)` in your final reply.",
+    "delegationToolRuleVokiaCli": "<delegation>`vokia-cli delegate --agent <a> --what <what> --why <why> --task <task> --done <done when> --returns <returns>` (optional `--where`, `--when`, `--limits`, `--item-id <id>`) when you lack the capability, are @mentioned, or are explicitly asked (mentioning the name is not delegating). Up to {max} delegations with a return fit in one reply; independent requests go in the same turn. Don't paraphrase the user's request: the card already carries it literally. Describe the expected result, not code or line numbers. End your reply after delegating.</delegation>",
+    "coordinationRuleVokiaCli": "<coordination>In triagem, the stage ends with Fibonacci effort (`update_card`) and a plan (`save_item_plan`); run `vokia-cli request-decision` only for real product or requirement ambiguity, not per batch or stage. When a stage finishes or reports a blocker (e.g., pending branch/worktree integration), mark it with `update_card`: the result carries nextStage, and the plan says who owns it. Delegate or act yourself instead of asking the user; with no owner named in the plan, use the card's owner. All done: `vokia-cli cmd submit_for_review --json '{\"itemId\":\"<id>\"}'`.</coordination>",
+    "stageReportRule": "On stage completion, mark the criterion via artifact_set_criterion (artifact_id, criterion_id, done true) and update set_variable.",
+    "stageReportRuleVokiaCli": "On stage completion, run `vokia-cli set-criterion --artifact-id <id> --criterion-id <c> --done true` and `vokia-cli set-variable`.",
+    "webSearchHintMcp": " To search the web, call `web_search` (query).",
+    "shellToolHintMcp": " For terminal commands, use the Vokia `shell` tool instead of a shell of your own: it does not hang on processes left in the background, and independent commands should go together in `commands` in a single call. In Unrestricted projects you have full freedom to build, run tests, and launch isolated app/server/browser instances for E2E (use `VOKIA_TEMP_DIR` in Roaming or `.vokia/temp` for temporary profiles, binaries, and logs, with `timeoutMs` up to 600000). If a step or criterion is blocked, use `artifact_set_criterion` with `blocked: true` and `blocked_reason` to open a decision for the user instead of looping.",
+    "firecrawlHintVokiaCli": " To read a page as Markdown, run `vokia-cli cmd firecrawl --json '{\"tool\":\"firecrawl_scrape\",\"arguments\":{\"url\":\"...\"}}'`; for project PDF/Word/Excel/PowerPoint files, use firecrawl_parse with {\"filePath\":\"...\"}. Both run inside Vokia; firecrawl_search, map and crawl use the Firecrawl cloud and require user consent.",
+    "webSearchHintVokiaCli": " To search the web, run `vokia-cli cmd web_search --json '{\"query\":\"...\"}'`.",
+    "instructionFilesRule": "The root CLAUDE.md/AGENTS.md in context already applies; don't reread it. When editing a subfolder, read its instruction files up to the root (closest wins). On conflict, reply BLOCKED.",
+    "rejectionPrefix": "Your previous reply was rejected: ",
+    "alternateInstruction": "Your turn. Update the variables toward the goal.",
+    "noNames": "none",
+    "channelNotePrefix": "Message sent in channel #",
+    "globalInstructionsLabel": "User global instructions",
+    "roleInstructionsLabel": "Role instructions",
+    "roleSourceRule": "Follow only this prompt's instructions (don't look for roles in the repo or invent paths). If unsure whether a request targets the Vokia project (code) or the Vokia app (runtime), open a question via request_decision before acting. If a rule is missing, say so and check role_list.",
+    "deliverableLocationRule": "A prototype, mockup or screen requested without saying where it lives becomes a Vokia artifact (artifact tools), without asking. If the request mentions the project, a folder or a file, write it in the project. Only ask via a decision (artifact or file) when it is an HTML page or visual document and the request hints at both destinations.",
+    "publicNamesRule": "When writing to the user (replies, summaries, reports), refer to projects, agents, channels and cards by their public name (the displayed name, as in \"project Ccicj\"), never by the internal identifier such as projectId, itemId or numeric ids. Those ids are only for calling tools.",
+    "currentCardPointer": "Current card of this conversation: {card}. This conversation belongs to this card and it may have changed since your last turn (other agents, the user): call read_card if you need its current state. If the conversation carries another card, ignore it: the requests that follow apply to this one. Cards or artifacts that are only mentioned do not replace it.",
+    "prototypeCommandsRule": "Prototypes (kind \"prototipo\") are built through app_command_call (domain artifacts); create the artifact with create_artifact. Follow this order: 1) plan before drawing: screens, states (empty, error, loading), modals, the entry screen and the links between them; 2) tune the design frame (frame-design) — it is strictly for the Design System, never add data-go-to=\"frame-design\" links from app screens; 3) replace the sample frame-main with the entry screen and create one frame per screen, state or modal with prototype_put_frame, linked with data-go-to=\"<frameId>\"; 4) nothing loose: every button and link has a destination, every screen is reachable from the entry and has a way back; 5) check with prototype_read_layers (flowWarnings) and the warnings of each write. When unsure what to create or where, open request_decision first. To change an existing prototype, first read frame-design and the screens with prototype_read_layers, follow its visual pattern (--p-* variables and components) and use prototype_patch_frame with focus; prototype_put_frame only for a new screen or a full rewrite. A request that names elements (frame › path) changes only those.",
+    "layerInstructionsLabel": "Layer instructions",
+    "agentInstructionsLabel": "Agent instructions",
+    "extraInstructionsLabel": "Extra instructions",
+    "interpreterIntro": "You extract a task definition; you don't converse. <leader> is Vokia's top orchestrator: requests reach them and they route each one to the right flow. Reply with a JSON object only, no text outside it, with the fields: nova_tarefa (true if the request starts a different subject from the previous one, false if it continues it); objetivo (short sentence); participantes (only who must act: by default the leader, <leader>",
+    "interpreterFields": ", or the agent @mentioned or explicitly told to act (mentioning an agent's name doesn't make it a participant); include both only when the request tells both to act); alternar (true only if the request explicitly asks them to take turns, e.g. alternately or one at a time; otherwise false); variaveis (list of {\"nome\", \"tipo\": \"numero\" | \"texto\" | \"lista\", \"valor\", \"regra\": \"livre\" | \"mais_um\" | \"so_leitura\"}; use variables when the task has state to track, with or without turns; [] otherwise); parada ({\"variavel\", \"alcanca\": a numeric variable name, an integer, or \"existe\" to stop once the variable has content}, or null); criterio (short sentence on what the conversation shows once the goal is met; if the request says \"done when…\", use that condition); verificar (true only for a verifiable multi-step goal such as \"do X until Y\"; otherwise false). Write objetivo, criterio and variable names in the user's language.",
+    "examplesLabel": "Examples:",
+    "teamsLabel": "Project flows:",
+    "unassignedLabel": "Not in a flow:",
+    "rosterLabel": "Agents:",
+    "noLeader": "none",
+    "noMembers": "none",
+    "exampleAlternateCount": "\"count up to 20 taking turns\" → {\"nova_tarefa\":true,\"objetivo\":\"count up to 20 taking turns\",\"participantes\":[\"<leader>\",\"<other>\"],\"alternar\":true,\"variaveis\":[{\"nome\":\"count\",\"tipo\":\"numero\",\"valor\":0,\"regra\":\"mais_um\"},{\"nome\":\"limit\",\"tipo\":\"numero\",\"valor\":20,\"regra\":\"so_leitura\"}],\"parada\":{\"variavel\":\"count\",\"alcanca\":\"limit\"}}",
+    "exampleAlternateAnimal": "\"name an animal taking turns, you and <other>\" → {\"nova_tarefa\":true,\"objetivo\":\"alternate animals\",\"participantes\":[\"<other>\",\"<leader>\"],\"alternar\":true,\"variaveis\":[{\"nome\":\"animals\",\"tipo\":\"lista\",\"valor\":[],\"regra\":\"livre\"}],\"parada\":null}",
+    "exampleSingle": "\"what is 1+1?\" → {\"nova_tarefa\":true,\"objetivo\":\"answer 1+1\",\"participantes\":[\"<leader>\"],\"alternar\":false,\"variaveis\":[],\"parada\":null}",
+    "exampleTargetCount": "\"count to 20\" sent to <other>, no turn-taking asked → {\"nova_tarefa\":true,\"objetivo\":\"count to 20\",\"participantes\":[\"<other>\"],\"alternar\":false,\"variaveis\":[],\"parada\":null}",
+    "exampleTargetReport": "\"prepare the report and notify me when it exists\" sent to <other> → {\"nova_tarefa\":true,\"objetivo\":\"prepare the report\",\"participantes\":[\"<other>\"],\"alternar\":false,\"variaveis\":[{\"nome\":\"report\",\"tipo\":\"texto\",\"valor\":\"\",\"regra\":\"livre\"}],\"parada\":{\"variavel\":\"report\",\"alcanca\":\"existe\"},\"criterio\":\"the report appears in the conversation\",\"verificar\":true}",
+    "goalVerifierRole": "You check whether a goal was met. You don't converse or execute anything: judge only from the conversation and the criterion in the message. Reply exactly in this format: line 1, only ATINGIDO, INCOMPLETO or SEM_AVANCO; line 2, Motivo: <up to 200 characters>; only when line 1 is INCOMPLETO, line 3, Proximo: <short instruction, up to 200 characters>. ATINGIDO only when the criterion is observably met in the conversation. INCOMPLETO when something is missing and the task can continue. SEM_AVANCO when the conversation repeats itself without progress. Write Motivo and Proximo in the user's language.",
+    "roleIdentity": "<role>You are {name}, {role}.</role>",
+    "teamWithInstructions": "{name} (leader: {leader}; instructions: {instructions})",
+    "teamWithMembers": "{name} (leader: {leader}; agents: {members})",
+    "maestroTeamLine": "- {id} ({name}) | leader: {leader} | {description}",
+    "maestroTeamInstructions": "Instructions: {instructions}",
+    "maestroTeamMembers": "Members: {members}",
+    "maestroTeamMemberItem": "{name} ({role}; layer {layer}, {layerKind})",
+    "channelNoteOutside": " Outside the channel: {outside}.",
+    "channelNote": "{prefix}{name} (members: {members}).{outside} Shared Discord-style channel: join the discussion within your scope; if the topic is entirely outside your context, briefly say it doesn't apply; to bring in an agent from outside the channel, include `#convidar-canal <id>` in your reply.",
+    "userRequest": "User request: {request}",
+    "rejectionAttemptsLeft": "attempts left before the task stops for lack of progress: {left}",
+    "goalContinuation": "The verifier said the goal is not met yet: {reason}.{next} Checks left before the task stops: {left}. Continue the original request.",
+    "goalNextStep": " Next step: {next}.",
+    "planningInterview": "Planning mode is on: nothing changes until the user approves the plan. Interview the user before planning: read the project and open rounds of 3 to 5 questions with request_decision, kind pergunta, title naming the round and questions = [{\"title\": question, \"options\": [concrete options], \"multi\": true when several apply together, \"recommended\": the option you suggest}]. The user answers the whole round at once and the answers arrive together in the next message. After each round, dig into what stayed vague or ambiguous. When no relevant doubt is left, write the full plan in your reply and call request_decision with kind plano (title naming the plan); approval ends planning and you execute next.",
+    "planningInterviewFollowUp": "Planning mode is on: make no changes yet; continue interviewing with request_decision (kind pergunta) or submit the full plan with kind plano.",
+    "providerSetup": "Generate ONLY a valid JSON object following Vokia's `ProviderConfig` schema to configure the \"{cliName}\" CLI (base command: `{command}`).\n\nMandatory rules:\n- Never use a shell (`sh -c`, `cmd /C`) or pipes. Every flag must be explicit in arrays.\n- Use `\"protocol\": \"generic-cli\"` for new CLIs (or `\"claude-live\"`, `\"codex-app-server\"`, `\"codex-jsonl\"`, `\"open-code-json\"`, `\"antigravity-stream\"` when compatible).\n- Set `\"toolTransport\"`: `\"mcp-native\"` (if the CLI accepts MCP through a session flag), `\"vokia-cli\"` (default for new CLIs without a per-session MCP flag) or `\"none\"`.\n- Fill `tiers` (`basic`, `intermediate`, `advanced`) with valid models suggested by or compatible with the CLI.\n- Fill `rateLimitPatterns` and `modelUnavailablePatterns` with expected error snippets.\n\nExpected JSON schema:\n{\n  \"id\": \"string-kebab-case\",\n  \"label\": \"Display name\",\n  \"protocol\": \"generic-cli\",\n  \"defaultCommand\": \"{command}\",\n  \"defaultModel\": \"default-model\",\n  \"models\": [\"model-1\", \"model-2\"],\n  \"tiers\": {\n    \"basic\": \"fast-model\",\n    \"intermediate\": \"balanced-model\",\n    \"advanced\": \"advanced-model\"\n  },\n  \"supportsMcp\": false,\n  \"toolTransport\": \"vokia-cli\",\n  \"supportsSandbox\": false,\n  \"reservedFlags\": [],\n  \"rateLimitPatterns\": [\"rate_limit\", \"usage_limit\", \"quota\"],\n  \"modelUnavailablePatterns\": [\"model_not_found\", \"not available\"],\n  \"discovery\": {\n    \"args\": [\"models\"],\n    \"jsonPath\": null,\n    \"cacheFile\": null\n  },\n  \"generic\": {\n    \"promptArgs\": [\"-p\", \"{prompt}\"],\n    \"promptViaStdin\": false,\n    \"modelFlag\": \"--model\",\n    \"dirFlag\": null,\n    \"jsonOutputArgs\": [],\n    \"textJsonPaths\": [],\n    \"errorJsonPaths\": [],\n    \"sandboxArgs\": {}\n  },\n  \"builtinSeed\": false\n}\n\nOutput of `{command} --help`:\n```\n{helpText}\n```",
+    "broadcastRule": "Request to every agent: a single delegation with agent \"all\"; the app sends it to each one. Skip the leader."
+  },
+  "flowError": {
+    "emit": "Could not emit event: {error}",
+    "cachePoisoned": "The variables cache became inconsistent after a previous failure.",
+    "queuePoisoned": "The request queue became inconsistent after a previous failure.",
+    "archivePoisoned": "The tasks file became inconsistent after a previous failure.",
+    "archivePath": "Could not locate app data folder: {error}",
+    "attachmentsDir": "Could not prepare attachments folder: {error}",
+    "archiveIo": "Could not write tasks file: {error}",
+    "archiveJson": "Could not serialize tasks file: {error}",
+    "clock": "System clock is before 1970: {error}",
+    "history": "Could not save history: {error}",
+    "decisionsPoisoned": "Pending decisions became inconsistent after a previous failure.",
+    "unknownDecision": "This decision no longer exists.",
+    "sessionStore": "Could not store agent session: {error}",
+    "settings": "Could not read settings: {error}",
+    "orchestration": "Could not read orchestration: {error}",
+    "cardStart": "Could not start card {id}: {source}",
+    "runs": "Could not update interrupted requests: {error}",
+    "providerDisabled": "Provider {provider} disabled: {reason}"
+  },
+  "fallback": {
+    "invalidCommand": "Invalid command for {agent}: {command}.",
+    "emptyCommand": "Empty command for {agent}.",
+    "cliNotFound": "CLI {bin} not found (command: {command}).",
+    "authOrBillingFailed": "Authentication or subscription failure."
+  },
+  "btw": {
+    "emptyQuestion": "Enter a question after /btw.",
+    "noAgent": "No agent configured to answer.",
+    "role": "Answer the user's side question (/btw) directly and concisely, without running tools or changing files.\nRole of agent {name}: {role}",
+    "recentConversation": "[recent conversation]",
+    "taskConversation": "[task conversation]",
+    "question": "[/btw question]"
+  },
+  "planning": {
+    "denial": "Planning mode: nothing can be changed right now. Ask what is still missing with request_decision (questions) and present the plan with kind plano; it runs after approval.",
+    "modeManual": "Manual",
+    "modePlanning": "Planning",
+    "modeAuto": "Auto",
+    "modeBypass": "Bypass",
+    "approved": "The user approved the plan. Execute it now, from where you stopped.",
+    "approvedModeRestored": "The user approved the plan and the project left planning mode (now {mode}). Execute the plan now, from where you stopped.",
+    "adjust": "The user asked for changes to the plan: {motive}\nThe project is still in planning: revise the plan, ask what is missing and present it again with kind plano.",
+    "answerNotJson": "The question round answer is not valid JSON: {error}",
+    "answerCountMismatch": "The round has {expected} questions, but the answer has {got}.",
+    "answerUnknownOption": "Question {n} has no option \"{option}\".",
+    "answerSingleChoice": "Question {n} accepts only one option.",
+    "answersHeader": "User answers to the \"{title}\" round:",
+    "answerLine": "{n}. {question}\n   → {answer}",
+    "answerTyped": "other: {text}",
+    "answerSkipped": "(no answer)"
+  },
+  "ephemeral": {
+    "emptyMessage": "The message cannot be empty.",
+    "roomNotFound": "Room {id} not found.",
+    "roomInstructions": "Conversation instructions:",
+    "agentInstructions": "Agent instructions:",
+    "availableAgents": "Available agents for delegation (delegate only when it fits the context and pick the right specialist):",
+    "history": "Recent history:",
+    "userLabel": "User",
+    "cliExit": "CLI '{command}' exited with code {code}.",
+    "cliFailed": "Failed to run '{command}': {error}",
+    "delegatedPrompt": "{from} delegated to you:\n{request}\n\nOriginal user request:\n{userText}",
+    "synthesisPrompt": "Replies from the delegated agents:\n\n{replies}\n\nConsolidate the final answer to the user without delegating again."
+  },
+  "adapters": {
+    "unknownProvider": "Unknown CLI provider: {cli}.",
+    "vokiaCliSandboxHint": "{message} (In Read mode the sandbox may block vokia-cli's local connection; try Edit mode or a provider with native MCP.)"
+  }
+}

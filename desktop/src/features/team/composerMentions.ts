@@ -2,6 +2,7 @@ import { normalizeName, useRoster } from './useRoster'
 import type { Agent } from './events'
 import { escapeRegExp } from './agentMentions'
 import { findArtifactTokens, findFileTokens, findGroupTokens, TOKEN_PREFIX_LENGTH } from './draftTokens'
+import type { MessageRefSpan } from './messageRef'
 import type { BacklogItem } from '../backlog/backlogTypes'
 import type { Attachment } from '../attachments/attachmentsApi'
 
@@ -157,6 +158,7 @@ export type HighlightSegment =
   | { kind: 'file'; text: string; path: string; token: boolean }
   | { kind: 'artifact'; text: string; artifactId: string }
   | { kind: 'group'; text: string; groupId: string }
+  | { kind: 'message'; text: string; time: number }
 
 export function findFileMentions(text: string): FileMentionSpan[] {
   const spans: FileMentionSpan[] = findFileTokens(text).map(({ start, end, value }) => ({ start, end, path: value, token: true }))
@@ -216,6 +218,7 @@ export interface HighlightSpans {
   agents?: readonly MentionSpan[]
   tasks?: readonly TaskMentionSpan[]
   attachments?: readonly AttachmentMentionSpan[]
+  messages?: readonly MessageRefSpan[]
 }
 
 function combinedSpans(text: string, spans: HighlightSpans): CombinedSpan[] {
@@ -234,6 +237,11 @@ function combinedSpans(text: string, spans: HighlightSpans): CombinedSpan[] {
       start,
       end,
       segment: (part: string): HighlightSegment => ({ kind: 'attachment', text: part, attachmentId, name }),
+    })),
+    ...(spans.messages ?? []).map(({ start, end, time }) => ({
+      start,
+      end,
+      segment: (part: string): HighlightSegment => ({ kind: 'message', text: part, time }),
     })),
     ...findFileMentions(text).map(({ start, end, path, token }) => ({
       start,

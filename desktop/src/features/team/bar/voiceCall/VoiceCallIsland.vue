@@ -1,10 +1,9 @@
 <script setup lang="ts">
-import { computed, ref } from 'vue'
+import { computed, ref, watch } from 'vue'
 import { useI18n } from 'vue-i18n'
 import { Mic, MicOff, PhoneOff } from 'lucide-vue-next'
 import { useBacklog } from '../../../backlog/useBacklog'
 import { formatClock } from '../../../transcription/clock'
-import MicrophoneSilencePopover from '../../../transcription/MicrophoneSilencePopover.vue'
 import WhisperSetupPopover from '../../../transcription/WhisperSetupPopover.vue'
 import { activeToolSummary } from '../../activitySummary'
 import { agentName } from '../../agents'
@@ -24,6 +23,12 @@ const roster = useRoster()
 const backlog = useBacklog()
 const { recorder, inbox, heard, held, inFlight, finishing, begin, finish, toggleMute } = useVoiceCall(props.target)
 const root = ref<HTMLElement | null>(null)
+
+// Com o cartão da chamada aberto, a linha de status já diz que falta som.
+watch(
+  () => recorder.noSignal.value && !inbox.card.value,
+  (silent) => (call.noSignal = silent),
+)
 
 const working = computed(() => inFlight.value || feed.stateOf(props.target.agent) !== 'idle')
 
@@ -103,8 +108,6 @@ const showingMutedIdle = computed(
     >
       <PhoneOff class="size-3.5" aria-hidden="true" />
     </button>
-    <!-- Com o cartão da chamada aberto o aviso o cobriria; a linha de status já diz que falta som. -->
-    <MicrophoneSilencePopover v-if="recorder.noSignal.value && !inbox.card.value" :anchor="root" />
     <WhisperSetupPopover
       v-if="recorder.needsSetup.value"
       :anchor="root"

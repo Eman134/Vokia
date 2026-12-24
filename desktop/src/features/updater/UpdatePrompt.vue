@@ -45,7 +45,7 @@ const installLabel = computed<string>(() => {
     role="status"
     aria-live="polite"
     data-testid="update-toast-balloon"
-    class="fixed right-4 bottom-4 z-60 flex w-80 max-w-[calc(100vw-2rem)] flex-col gap-2.5 rounded-md border border-line bg-surface p-3.5 shadow-paper"
+    class="flex w-80 max-w-full flex-col gap-2.5 rounded-md border border-line bg-surface p-3.5 shadow-paper"
   >
     <div class="flex items-start justify-between gap-2">
       <div class="min-w-0">
@@ -136,7 +136,7 @@ const installLabel = computed<string>(() => {
 
   <div
     v-if="updater.checkError"
-    class="fixed top-6 right-6 z-60 flex max-w-sm items-start gap-3 rounded-md border border-line bg-surface px-3.5 py-3 shadow-paper"
+    class="flex max-w-sm items-start gap-3 rounded-md border border-line bg-surface px-3.5 py-3 shadow-paper"
   >
     <p class="text-caption text-muted">{{ updater.checkError }}</p>
     <UiButton variant="quiet" size="sm" class="shrink-0" @press="updater.dismissCheckError()">

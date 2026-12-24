@@ -18,11 +18,11 @@ interface TabEntry {
 
 const TOGGLE_KEY_CODE = 'KeyJ'
 const PANEL_BASE_CLASSES =
-  'pointer-events-auto absolute bottom-full w-96 rounded-md border border-line bg-surface p-3 shadow-paper'
-// No ícone, o painel nasce da borda esquerda do botão e abre para a direita; compacto, centraliza sobre a barra.
+  'pointer-events-auto w-96 rounded-md border border-line bg-surface p-3 shadow-paper'
+// No ícone, o painel nasce da borda esquerda do botão e abre para a direita; compacto, entra na coluna acima da barra.
 const PLACEMENT_CLASSES = {
-  icon: 'left-0 z-50 mb-2 max-w-[calc(100vw-2rem)]',
-  center: 'left-1/2 mb-3 max-w-full -translate-x-1/2',
+  icon: 'absolute bottom-full left-0 z-50 mb-2 max-w-[calc(100vw-2rem)]',
+  center: 'max-w-full',
 } as const
 
 withDefaults(defineProps<{ placement?: keyof typeof PLACEMENT_CLASSES }>(), { placement: 'center' })

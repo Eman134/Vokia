@@ -1,0 +1,1208 @@
+{
+  "dispatcher": {
+    "errors": {
+      "workerCommandDenied": "Command '{command}' is administrative and only the coordinator runs it. Your command scope: {domains}.",
+      "uiOnly": "UI-only command (exclusive to the graphical interface; unavailable via MCP/CLI).",
+      "confirmPending": "Awaiting user confirmation on the decision card. Do not repeat the call: once the user answers, the result reaches you in a new message and you continue from there.",
+      "crossProject": "Access denied: command '{command}' can only operate on the bound project ({bound}), not {pid}.",
+      "invalidArgs": "Invalid arguments: {error}",
+      "unknownCommand": "Command has no registered dispatch handler: {name}"
+    },
+    "confirmation": {
+      "executed": "The user confirmed the `{command}` command and it was executed. Result: {result}\nContinue the task from where you stopped, without calling this command again.",
+      "failed": "The user confirmed the `{command}` command, but it failed: {error}\nContinue the task taking this failure into account and explain to the user what happened.",
+      "denied": "The user declined the `{command}` command; it was not executed. Continue the task without this action or ask the user how they prefer to proceed."
+    },
+    "commands": {
+      "send_request": {
+        "description": "Sends a text request to an agent in a project. Parameters: projectId, to, text; optional: itemId, channelId, attachments, steer (boolean to steer an active turn without waiting for it to finish), userAuthored (boolean; true only for user-typed text, which becomes the literal request of the card created or updated in the turn).",
+        "whenToUse": "To send a request to an agent on behalf of the user. Requires the project and target agent; use after checking the project with list_projects."
+      },
+      "answer_permission": {
+        "description": "Answers a pending permission request. Parameters: id, allow, always, root (optional; with always saves the root command rule \"<root> *\" for any arguments), reason (optional, only on denial).",
+        "whenToUse": "To approve or deny a pending tool permission request; requires the request id."
+      },
+      "answer_decision": {
+        "description": "Answers a pending workflow decision.",
+        "whenToUse": "To answer a pending decision requested from the user; requires the decision id and answer text."
+      },
+      "dismiss_decision": {
+        "description": "Dismisses/discards a pending workflow decision without sending a response to the agent.",
+        "whenToUse": "To dismiss a pending decision that does not need an answer (id)."
+      },
+      "list_agent_pauses": {
+        "description": "Lists paused agents per project.",
+        "whenToUse": "To check which agents are paused in each project before delegating work."
+      },
+      "list_interrupted_runs": {
+        "description": "Lists interrupted runs.",
+        "whenToUse": "To inspect interrupted runs that can still be resumed or discarded."
+      },
+      "resume_interrupted_run": {
+        "description": "Resumes an interrupted run from where it stopped without re-sending the prompt: passes partial state with recorded delegations, messages, and tools to the original agent (or Ember if delegations already occurred). Parameter: id (from list_interrupted_runs). Returns RequestOutcome.",
+        "whenToUse": "To continue an interrupted run; list first with list_interrupted_runs and pass its id."
+      },
+      "discard_interrupted_run": {
+        "description": "Discards an interrupted run.",
+        "whenToUse": "To abandon an interrupted run that should no longer continue."
+      },
+      "set_agent_paused": {
+        "description": "Pauses or resumes an agent in a project.",
+        "whenToUse": "To pause or resume an agent in a project without deleting it."
+      },
+      "stop_agent_turn": {
+        "description": "Stops an agent's active turn without pausing it.",
+        "whenToUse": "To immediately stop an agent's current thinking/execution (projectId, agent, optional itemId)."
+      },
+      "request_target": {
+        "description": "Returns which agent instance would handle a request now and whether it is busy. Parameters: projectId, to; optional: itemId (the card stays on the instance already running it). Returns { agent, busy }; busy true means the request would queue on that instance.",
+        "whenToUse": "To decide between sending immediately, steering the active turn (send_request with steer), or leaving the request queued."
+      },
+      "list_queued_requests": {
+        "description": "Lists persisted requests in the incoming queue.",
+        "whenToUse": "To inspect requests waiting in the queue."
+      },
+      "enqueue_queued_request": {
+        "description": "Adds a request to the persisted queue. Parameters: projectId, to, text, channelId (optional), itemId (optional), attachments (optional), userAuthored (optional, true only for user-typed text).",
+        "whenToUse": "To enqueue a persisted request in the database."
+      },
+      "ask_btw": {
+        "description": "Asks a quick side question (/btw) without tools, without queueing, and without interrupting the active turn. Parameters: question, agent (optional), projectId (optional), itemId (optional: task card; uses its conversation as context and saves question and answer in its thread). Returns { agent, answer }.",
+        "whenToUse": "To answer quick questions in parallel during a task."
+      },
+      "update_queued_request": {
+        "description": "Updates the text of a queued request. Parameters: id, text.",
+        "whenToUse": "To edit a request still waiting in the queue."
+      },
+      "move_queued_request": {
+        "description": "Moves a queued request up or down. Parameters: id, direction ('up' or 'down').",
+        "whenToUse": "To reorder the request queue."
+      },
+      "remove_queued_request": {
+        "description": "Removes a request from the persisted queue. Parameter: id.",
+        "whenToUse": "To cancel or remove a request from the queue."
+      },
+      "check_connection": {
+        "description": "Checks whether the default provider is reachable.",
+        "whenToUse": "To verify that the default provider responds before blaming an agent for a failure."
+      },
+      "agent_console": {
+        "description": "Returns the recent console output of an agent in a project.",
+        "whenToUse": "To inspect the latest console lines of an agent in a project when investigating an error."
+      },
+      "list_projects": {
+        "description": "Lists all projects.",
+        "whenToUse": "To discover projects and their ids; use before any command requiring projectId."
+      },
+      "list_project_files": {
+        "description": "Lists files in a project's root directory. Parameters: projectId, query (optional), limit (optional). Returns path and name.",
+        "whenToUse": "To locate or mention project files."
+      },
+      "select_project": {
+        "description": "Selects the active project.",
+        "whenToUse": "To switch the user's active project; use only when requested by the user."
+      },
+      "pick_folder": {
+        "description": "Opens the system folder picker.",
+        "whenToUse": ""
+      },
+      "get_command_allowlist": {
+        "description": "Returns the list of commands the agents' shell runs without asking for approval: patterns (current), defaults (Vokia default) and customized. No parameters. Only the user changes the list.",
+        "whenToUse": "To know before running a command whether it needs approval or runs directly."
+      },
+      "set_command_allowlist": {
+        "description": "Replaces the list of commands allowed without approval (UI only).",
+        "whenToUse": ""
+      },
+      "reset_command_allowlist": {
+        "description": "Restores the allowed command list to the Vokia default (UI only).",
+        "whenToUse": ""
+      },
+      "add_project_command_rule": {
+        "description": "Allows a command or command root (cargo *) in a project (UI only).",
+        "whenToUse": ""
+      },
+      "set_execution_mode": {
+        "description": "Sets a project's execution mode: manual, planejamento, auto, or bypass (UI-only).",
+        "whenToUse": ""
+      },
+      "get_economy_level": {
+        "description": "Returns the app-wide economy mode: { level: \"normal\"|\"economic\", auto: \"ask\"|\"on\"|\"off\", engagedByAuto }. No parameters.",
+        "whenToUse": "To check whether the app is saving quota (model and effort caps, parallelism, instances, worktree, and context, configurable via get_economy_config) and whether it was engaged automatically."
+      },
+      "get_economy_config": {
+        "description": "Returns what Economy mode changes: { tierCap, effortCap, agents: { <agentId>: { exempt, tierCap, effortCap } }, maxParallel, maxInstances, turnGapSecs, memoryContextChars, worktreePolicy }. No parameters.",
+        "whenToUse": "To inspect Economy mode caps before changing them."
+      },
+      "set_economy_config": {
+        "description": "Saves Economy mode configuration. Parameter: config (the full object from get_economy_config). tierCap: basic|intermediate|advanced or null; effortCap: low|medium|high|xhigh|max or null; agents: per-agent overrides (exempt bypasses economy mode); maxParallel and maxInstances: integers >= 1 or null; turnGapSecs: seconds between turns; memoryContextChars: 400 to 2200; worktreePolicy: \"paralelo\", \"nunca\", or null (keeps map policy). Active only while level is economic.",
+        "whenToUse": "To tune how much quota Economy mode saves on top of the configured flows."
+      },
+      "set_economy_level": {
+        "description": "Sets the app-wide economy mode. Parameter: level (\"normal\" or \"economic\"). Returns the same payload as get_economy_level. A manual choice does not automatically revert to normal when quota resets.",
+        "whenToUse": "To save quota when a provider limit is close, or to return to normal performance."
+      },
+      "get_advisor_config": {
+        "description": "Returns the Advisor configuration: { defaults, projects } with { mode: \"off\"|\"ask\"|\"auto\", triage, delegationReview, review, reevaluate, handoffQa, lightTier, consultTier, maxConsultsPerStep, maxReviewRounds }; projects is keyed by project id and inherits defaults when absent. No parameters.",
+        "whenToUse": "To see if the Advisor is enabled in a project and what it handles (triage, delegation review with fix-before-return, final review, reevaluation, handoff QA)."
+      },
+      "list_mcp_catalog": {
+        "description": "Lists the built-in catalog of known MCP servers: id, name, category, transport (http|stdio), url or command+args, required secrets, extraArg, local (works offline), oauthOnly (not yet connectable), and docs. No parameters.",
+        "whenToUse": "To see which third-party MCP servers Vokia knows how to connect."
+      },
+      "list_mcp_connections": {
+        "description": "Lists connected third-party MCP servers: { servers: [{ id, name, transport, url|command+args, defaultEnabled, consentedAt, secretKeys, secretsSaved }], projects } where projects[projectId][id] is \"on\" or \"off\" (when absent, inherits defaultEnabled). Never returns secret values. No parameters.",
+        "whenToUse": "To check which third-party MCPs are connected and which projects enable them."
+      },
+      "configure_connector": {
+        "description": "Configures and enables an external connector (MCP) in Connectors from a name, command/args (stdio) or URL (http), optional secrets, and automatic connection test, emitting a custom card in the conversation.",
+        "whenToUse": "When the user asks to connect or configure an external MCP connector for agents to use."
+      },
+      "save_mcp_connection": {
+        "description": "Connects or edits a third-party MCP server with secrets and consent (UI-only).",
+        "whenToUse": ""
+      },
+      "remove_mcp_connection": {
+        "description": "Removes a third-party MCP server and its secrets (UI-only).",
+        "whenToUse": ""
+      },
+      "set_mcp_project_enabled": {
+        "description": "Enables or disables an MCP server in a project (UI-only).",
+        "whenToUse": ""
+      },
+      "test_mcp_connection": {
+        "description": "Connects to the MCP server and lists its tools (UI-only).",
+        "whenToUse": ""
+      },
+      "import_mcp_json": {
+        "description": "Reads a .mcp.json file and returns connection drafts (UI-only).",
+        "whenToUse": ""
+      },
+      "set_advisor_config": {
+        "description": "Updates the Advisor configuration. Parameters: projectId (omitted updates the app default) and settings (same shape as defaults; omitted with projectId resets the project to defaults). Returns the saved configuration.",
+        "whenToUse": "To enable, disable, or tune the Advisor (ask or auto) in a project, or change the app default."
+      },
+      "ask_advisor": {
+        "description": "Consults the Advisor (brief opinion from a stronger model). No need to restate the problem: Vokia sends the card, plan, criteria, and activity. Parameters: itemId (active card, recommended), question (optional focus), and projectId (optional for agents). Returns the verdict (seguir|ajustar|escalar + steps). It is advisory: weigh it, adapt if code evidence differs, and re-consult when new data changes the picture. Consult before big work, before declaring done, when stuck, or before switching approaches. Per-card consult limit applies; fails if Advisor is off in the project.",
+        "whenToUse": "To request guidance from the Advisor at task checkpoints."
+      },
+      "get_routing_table": {
+        "description": "Returns the model routing table per stage class: { enabled, research, simple, standard, complex }, each with { tier: \"basic\"|\"intermediate\"|\"advanced\"|null, effort: string|null }. No parameters.",
+        "whenToUse": "To inspect which model tier and effort each stage class uses (research and simple stages use the light tier; large stages use the advanced tier)."
+      },
+      "set_routing_table": {
+        "description": "Replaces the model routing table per stage class. Parameter: table (same format as get_routing_table; null tier keeps the agent's configured model). Returns the saved table.",
+        "whenToUse": "To adjust quota usage per stage class, or turn routing off with enabled=false."
+      },
+      "set_step_model": {
+        "description": "Overrides an agent's model tier and reasoning effort for a card until reset to automatic. Parameters: projectId, itemId, agent, tier (\"basic\"|\"intermediate\"|\"advanced\"), and effort (\"low\"|\"medium\"|\"high\"|\"xhigh\"|\"max\"); both are optional, and omitting or setting both to null restores automatic routing.",
+        "whenToUse": "To force a stronger or cheaper model, or more or less reasoning, for a specific stage without changing the agent config."
+      },
+      "get_execution_mode": {
+        "description": "Returns a project's execution mode: manual, planejamento, auto, or bypass. Parameter: projectId.",
+        "whenToUse": "To see how the project handles agent permission prompts (ask, read-only, approve safe, or approve all)."
+      },
+      "inspect_folder": {
+        "description": "Inspects a local folder for creating a project.",
+        "whenToUse": "To inspect what is inside a local folder before creating a project from it."
+      },
+      "inspect_github_repo": {
+        "description": "Inspects a GitHub repository for creating a project.",
+        "whenToUse": "To validate a GitHub repository before creating a project from it."
+      },
+      "create_project": {
+        "description": "Creates a project. Pass { input: { name, symbol, description, color?, origin: { kind: \"folder\", path } } }.",
+        "whenToUse": "To create a new project after inspecting the folder or repository."
+      },
+      "update_project": {
+        "description": "Updates a project.",
+        "whenToUse": "To update an existing project's details (name, color, icon, etc.); requires id."
+      },
+      "delete_project": {
+        "description": "Deletes a project.",
+        "whenToUse": "To delete a project and its data; destructive action, confirm with the user first."
+      },
+      "pin_project": {
+        "description": "Pins or unpins a project.",
+        "whenToUse": "To pin a project as the orchestrator default or unpin it."
+      },
+      "clear_conversation": {
+        "description": "Clears a project's conversation.",
+        "whenToUse": "To clear a project's conversation; destructive action, requires user confirmation."
+      },
+      "load_history": {
+        "description": "Loads a project's event history (messages include channelId and itemId when linked).",
+        "whenToUse": "To read a project's event history when rebuilding context."
+      },
+      "load_history_page": {
+        "description": "Loads a page of a project's history filtered by scope (all|general|channel|thread) with cursor beforeId and limit.",
+        "whenToUse": "To paginate older messages in a channel or thread without losing messages beyond the global cap."
+      },
+      "load_thread_summaries": {
+        "description": "Returns the activity summary for a project's threads (itemId, lastActivity, messageCount, exchangeCount, participants). Parameter: projectId.",
+        "whenToUse": "To list and sort recent threads without loading the full message history text."
+      },
+      "set_permission_level": {
+        "description": "Sets a project's permission level.",
+        "whenToUse": "To change the agent permission level in a project; rejected if a workflow is running."
+      },
+      "list_permission_rules": {
+        "description": "Lists a project's permission rules.",
+        "whenToUse": "To view permission rules already saved in a project."
+      },
+      "list_permission_results": {
+        "description": "Lists the history of permission requests the user already answered (allowed, denied or expired; up to 200): [{ agent, detail, outcome, time }]. The project is the agent's own.",
+        "whenToUse": "To see what the user already allowed or denied in this conversation."
+      },
+      "delete_permission_rule": {
+        "description": "Removes a permission rule from a project.",
+        "whenToUse": "To delete a saved permission rule; requires the exact tool and command."
+      },
+      "ack_inbox_item": {
+        "description": "Marks an inbox item (card in review or error) as OK so it stops showing in the inbox.",
+        "whenToUse": "Params: projectId, kind ('review' with the card id in reference, or 'error' with the message time in reference and its text in detail). Read errors are purged after 7 days; a review mark ends when the card leaves In review."
+      },
+      "list_inbox_acks": {
+        "description": "Lists the inbox items already marked OK, purging expired ones first.",
+        "whenToUse": "Optional projectId (omit for all projects). Returns projectId, kind, reference, detail and ackedAt."
+      },
+      "list_unread": {
+        "description": "Lists the conversations with agent messages the user has not read yet. Parameters: projectId (optional). Returns [{projectId, kind (channel|thread|room), reference, count, lastMessageAt}]; channel 0 is #general.",
+        "whenToUse": "To know which replies the user has not seen yet."
+      },
+      "mark_conversation_read": {
+        "description": "Marks a conversation as read by the user. Interface only.",
+        "whenToUse": "Never: only the interface knows what the user has read."
+      },
+      "list_global_active_threads": {
+        "description": "Lists card threads with status, last activity and agent. Parameters: projectId (optional). Returns [{projectId, projectName, itemId, publicId, title, column, statusGroup (in-progress|in-review|ready|backlog|done), activeAgent, lastActivityAt, messageCount}]; Backlog and Done cards are listed only when they have a conversation.",
+        "whenToUse": "To see what is under way without opening the board."
+      },
+      "list_channels": {
+        "description": "Lists a project's channels.",
+        "whenToUse": "To inspect a project's channels and their members."
+      },
+      "create_channel": {
+        "description": "Creates a channel in a project.",
+        "whenToUse": "To create a channel with at least 2 agents; the name uses 2 to 32 lowercase letters, digits, or hyphens."
+      },
+      "update_channel": {
+        "description": "Edits a channel's name and agents.",
+        "whenToUse": "To rename a channel or update its members; requires projectId and channel id."
+      },
+      "delete_channel": {
+        "description": "Deletes a channel and its messages from a project; card thread messages are kept.",
+        "whenToUse": "To delete a channel from a project; destructive action, requires user confirmation."
+      },
+      "list_backlog": {
+        "description": "Lists a project's backlog.",
+        "whenToUse": "To see all cards in a project with their columns; use projectId from list_projects."
+      },
+      "save_backlog_item": {
+        "description": "Saves a backlog item.",
+        "whenToUse": "To save an existing full card; prefer create_backlog_item to create one."
+      },
+      "create_backlog_item": {
+        "description": "Creates a backlog card. Parameters: projectId, request {title, description?, origin: usuario|conversa, links?: [{id, label, kind?, url?}]}, optional workspace {mode: auto|worktree|local, baseRef?, branch?, useExistingBranch?, pullRequest?, copyFrom?: {itemId?, includeChanges?}}. With mode=worktree the worktree and branch are created right away (baseRef: branch, remote branch, tag or commit; pullRequest: GitHub PR number; copyFrom without itemId copies from the main checkout, with itemId from that card's worktree; includeChanges carries uncommitted changes). Files listed in .worktreeinclude are copied. Returns the created card; if the workspace fails, no card is created.",
+        "whenToUse": "To create a backlog card, optionally with its own worktree and branch, from a branch, a PR or another worktree."
+      },
+      "create_request_from_proposal": {
+        "description": "Creates an agent-origin card from a proposal.",
+        "whenToUse": "To convert an agent proposal into an agent-origin card; duplicate titles are rejected."
+      },
+      "move_backlog_item": {
+        "description": "Moves a backlog item to another column.",
+        "whenToUse": "To move a card across columns; valid columns are the board columns, and only the user can complete Done."
+      },
+      "reorder_backlog_column": {
+        "description": "Reorders the cards in a backlog column.",
+        "whenToUse": "To set card order within a column (projectId, column, itemIds)."
+      },
+      "set_item_priority": {
+        "description": "Sets or clears a backlog item's priority.",
+        "whenToUse": "To set a card's priority (projectId, itemId, priority: Baixa|Média|Alta|Urgente or empty to clear)."
+      },
+      "set_item_effort": {
+        "description": "Sets or clears a backlog item's Fibonacci effort.",
+        "whenToUse": "To set a card's effort (projectId, itemId, effort: 1|2|3|5|8|13 or null to clear)."
+      },
+      "set_item_execution_style": {
+        "description": "Sets or clears a backlog item's execution style (team|solo|null).",
+        "whenToUse": "To choose whether a card runs through the flow ('team'), end-to-end by one agent ('solo'), or auto (null). Parameters: projectId, itemId, executionStyle."
+      },
+      "get_task_card": {
+        "description": "Returns the live task card for a card run: { execution { id, startedAt, endedAt, outcome, pauseRequested, error }, phase (fila|executando|pausando|pausada|aguardando_voce|revisao|concluida|parada|falhou), title, column, criteriaDone, criteriaTotal, stages [{ id, title, who, column, state, reviewGate }], active [{ agent, itemId, state }], decisions (asked of the user during the run, with resolvedAt/answer), artifacts, milestones [{ itemId, text, at }] } or null if never run. Parameters: projectId, itemId (card or stage; stage resolves to parent card), executionId (optional; default: latest).",
+        "whenToUse": "To track a card run's progress, what is waiting on the user, and what has already been delivered."
+      },
+      "list_task_cards": {
+        "description": "Lists live task cards for all runs of a card, from oldest to newest (same shape as get_task_card). Parameters: projectId, itemId.",
+        "whenToUse": "To inspect the run history of a card."
+      },
+      "pause_task_run": {
+        "description": "Requests a pause on an active card run: the current turn finishes, and the next stage, delegation, or join is held until resume_task_run. Parameters: projectId, itemId. Returns the run. Fails if the card is not running.",
+        "whenToUse": "To hold a card's execution after the current step without losing progress."
+      },
+      "resume_task_run": {
+        "description": "Resumes a paused card run, re-dispatching what was held. Parameters: projectId, itemId. Returns the run.",
+        "whenToUse": "To continue a card paused with pause_task_run."
+      },
+      "set_stage_review_gate": {
+        "description": "Toggles the review gate on a plan stage (id plano-<card>.<n>): upon completion, the stage waits for the user to approve (\"Aprovar\") or request changes (\"Ajustar: <motivo>\") via answer_decision before unlocking subsequent stages. Parameters: projectId, stageId, enabled. Returns the stage card.",
+        "whenToUse": "To let the user review an intermediate deliverable (script, layout) before the plan proceeds."
+      },
+      "list_answered_decisions": {
+        "description": "Lists the history of decisions (questions, choices, plans, reviews, consents...) the user already answered (most recent, up to 200): [{ id, agent, kind, title, detail, options, projectId, itemId, channelId, createdAt, resolvedAt, answer }]. Optional parameter: projectId.",
+        "whenToUse": "To see what the user already decided before asking again."
+      },
+      "list_pending_decisions": {
+        "description": "Lists pending decisions requested from the user (survives app restarts): [{ id, agent, kind, title, detail, options, projectId, itemId, channelId }]. Optional parameter: projectId. Reply using answer_decision.",
+        "whenToUse": "To see what is waiting for the user before replying with answer_decision."
+      },
+      "list_item_artifacts": {
+        "description": "Lists artifacts produced during a card's runs: [{ id, kind, title, summary, filePath, author, itemId, executionId, createdAt, updatedAt }]. Parameters: projectId, itemId, executionId (optional).",
+        "whenToUse": "To inspect what a card has already delivered (documents, videos, PDFs)."
+      },
+      "return_task": {
+        "description": "Returns a completed task to the leader with a reason.",
+        "whenToUse": "To return a completed task to the leader with a required reason; the card moves back to In progress."
+      },
+      "stop_task_run": {
+        "description": "Stops an active execution, queue, or delegation for a card.",
+        "whenToUse": "To immediately stop an in-progress task (projectId, itemId) and move it back to Ready."
+      },
+      "save_item_plan": {
+        "description": "Saves the plan for a backlog item (proposal in the #plano-pronto protocol with #lote recommended; any text is accepted).",
+        "whenToUse": "To save an execution plan for a card."
+      },
+      "add_backlog_label": {
+        "description": "Adds a label to a backlog item.",
+        "whenToUse": "To tag a card with a label."
+      },
+      "remove_backlog_label": {
+        "description": "Removes a label from a backlog item.",
+        "whenToUse": "To remove a label from a card."
+      },
+      "link_git_ref": {
+        "description": "Links a commit, branch, PR or issue to a backlog card. Parameters: projectId, itemId, kind (commit|branch|pr|issue), refId, label (optional), url (optional). Returns the created Link.",
+        "whenToUse": "To associate a commit, branch, PR or issue with a card without duplicate links."
+      },
+      "unlink_git_ref": {
+        "description": "Removes a Git link from a backlog card. Parameters: projectId, itemId, linkId.",
+        "whenToUse": "To unlink a commit, branch, or PR from a card by linkId (e.g. commit:abc1234)."
+      },
+      "list_git_refs": {
+        "description": "Lists recent branches and commits in the project's Git repository. Parameters: projectId, limit (optional, default 20, max 100).",
+        "whenToUse": "To inspect available Git references in the project before linking to a card."
+      },
+      "set_backlog_responsible": {
+        "description": "Sets or changes the responsible agent for a backlog item.",
+        "whenToUse": "To assign or reassign a card's owner (projectId, itemId, agent); the agent must exist in the roster. Reassigning an already-set owner belongs to Ember or the current owner; passing the same owner is a no-op."
+      },
+      "archive_backlog_item": {
+        "description": "Archives a backlog item.",
+        "whenToUse": "To archive an unused card without deleting it."
+      },
+      "duplicate_backlog_item": {
+        "description": "Duplicates a backlog card and returns the copy. Parameters: projectId, itemId.",
+        "whenToUse": "To create a new card from another one: copies the title (with a copy suffix), description, labels, unchecked criteria, effort and the plan as a proposal; it does not copy execution, worktree, conversation, git refs or sprint. The copy starts in Backlog."
+      },
+      "restore_backlog_item": {
+        "description": "Restores an archived backlog item.",
+        "whenToUse": "To bring back an archived card."
+      },
+      "list_archived_backlog_items": {
+        "description": "Lists archived items of a project.",
+        "whenToUse": "To query a project's archived cards; parameter projectId."
+      },
+      "delete_backlog_item": {
+        "description": "Deletes a card. Params: projectId, itemId, cascade (optional; true also deletes the plan and stages; default false keeps stages as standalone cards and the plan as a document). Returns nothing.",
+        "whenToUse": "To permanently delete a card; destructive action, requires user confirmation."
+      },
+      "list_sprints": {
+        "description": "Lists a project's sprints/milestones with totalItems and doneItems.",
+        "whenToUse": "To inspect planned, active, and closed sprints in a project; parameter projectId."
+      },
+      "create_sprint": {
+        "description": "Creates a sprint/milestone in the project. Parameters: projectId, name (1..120), goal (optional), startsAt/endsAt (optional epoch ms), status (planejada|ativa|encerrada, default planejada).",
+        "whenToUse": "To create a sprint or milestone in the project; only one sprint can be active per project."
+      },
+      "update_sprint": {
+        "description": "Updates an existing sprint/milestone. Parameters: projectId, id, and optional fields name, goal, startsAt, endsAt, status.",
+        "whenToUse": "To rename, adjust dates/goal, or activate a sprint."
+      },
+      "close_sprint": {
+        "description": "Closes a sprint/milestone and optionally migrates pending cards. Parameters: projectId, id, movePendingToSprintId (optional).",
+        "whenToUse": "To close a sprint; when movePendingToSprintId is provided, moves incomplete, unarchived top-level cards to another non-closed sprint."
+      },
+      "delete_sprint": {
+        "description": "Deletes a sprint/milestone and unlinks its cards. Parameters: projectId, id.",
+        "whenToUse": "To delete a project sprint while clearing sprintId from linked cards; requires user confirmation."
+      },
+      "set_item_sprint": {
+        "description": "Links or unlinks a backlog card to a sprint. Parameters: projectId, itemId, sprintId (empty or null unlinks).",
+        "whenToUse": "To assign a card to a planned/active sprint or remove it from a sprint."
+      },
+      "list_artifact_kinds": {
+        "description": "Lists free-form artifact kinds with label, description, and Markdown template.",
+        "whenToUse": "To discover valid artifact kinds and their templates before creating an artifact."
+      },
+      "list_artifacts": {
+        "description": "Lists a project's artifacts (plans, documents, and files). Parameter: projectId. Returns id, kind, title, summary, filePath, tags, author, itemId, and updatedAt.",
+        "whenToUse": "To see all artifacts in a project without their body; read a specific one with get_artifact."
+      },
+      "get_artifact": {
+        "description": "Reads an artifact by id. Parameters: projectId, id. Returns a plan with criteria (id plano-*) or a document/file with filePath and Markdown body.",
+        "whenToUse": "To read the full contents of an artifact before editing or using it as context."
+      },
+      "create_artifact": {
+        "description": "Creates a free-form artifact. kind: documento|especificacao|checklist|arquitetura|decisao|arquivo; body in Markdown; filePath to reference any local file (required when kind='arquivo'). Returns the artifact with id <kind>-<n>.",
+        "whenToUse": "To record a specification, decision, checklist, architecture, document, or generated file (video, image, audio, PDF, etc.) as a project artifact."
+      },
+      "update_artifact": {
+        "description": "Edits title, summary, body, filePath, or tags of a free-form artifact. Parameters: projectId, id, and at least one field; expectedUpdatedAt rejects the write if modified concurrently. Plans (plano-*) are read-only.",
+        "whenToUse": "To fix or extend an existing artifact; read it first with get_artifact and pass expectedUpdatedAt to avoid overwriting concurrent edits."
+      },
+      "delete_artifact": {
+        "description": "Deletes a free-form artifact or a plan. Parameters: projectId, id. A plan (plano-*) is cascade-deleted along with its stages (cards plano-*.n) and card-plan links.",
+        "whenToUse": "To remove an artifact or plan that is no longer needed; destructive and irreversible action, requires user confirmation."
+      },
+      "set_artifact_check": {
+        "description": "Checks or unchecks a checklist item in an artifact body. Parameters: projectId, id, index (0 is the first \"- [ ]\" outside code blocks), done. Returns the artifact.",
+        "whenToUse": "To track checklist completion item by item without rewriting the whole body."
+      },
+      "set_artifact_criterion": {
+        "description": "Checks or unchecks an acceptance criterion of a plan. Parameters: projectId, artifactId, criterionId, done.",
+        "whenToUse": "To mark a plan acceptance criterion (artifact plano-*) as done or pending."
+      },
+      "list_artifact_groups": {
+        "description": "Lists artifact groups in a project. Parameter: projectId. Returns id, name, description, color, sortOrder, createdAt, and updatedAt.",
+        "whenToUse": "To see existing artifact groups before organizing or mentioning a group."
+      },
+      "create_artifact_group": {
+        "description": "Creates an artifact group in a project. Parameters: projectId, name; optional: description, color, sortOrder. Returns the created group.",
+        "whenToUse": "To create a folder or collection to group related artifacts."
+      },
+      "update_artifact_group": {
+        "description": "Updates an artifact group. Parameters: projectId, id; optional: name, description, color, sortOrder. Returns the updated group.",
+        "whenToUse": "To rename, reorder, or edit the description/color of an artifact group."
+      },
+      "delete_artifact_group": {
+        "description": "Deletes an artifact group (artifacts become ungrouped). Parameters: projectId, id.",
+        "whenToUse": "When an artifact group is no longer needed."
+      },
+      "assign_artifacts_group": {
+        "description": "Assigns or removes multiple artifacts from a group. Parameters: projectId, artifactIds, groupId (optional or empty to ungroup). Returns the updated count.",
+        "whenToUse": "To move one or more artifacts into a group or remove them from their group."
+      },
+      "list_artifact_versions": {
+        "description": "Lists saved versions of an artifact. Parameters: projectId, id.",
+        "whenToUse": "To inspect the snapshot history of an artifact."
+      },
+      "save_artifact_version": {
+        "description": "Saves a snapshot of an artifact's current state. Parameters: projectId, id, optional label, optional author.",
+        "whenToUse": "To record a named milestone before or after significant edits."
+      },
+      "restore_artifact_version": {
+        "description": "Restores an artifact to a previously saved version. Parameters: projectId, id, versionId.",
+        "whenToUse": "To recover title, summary, body, and tabs from an earlier snapshot."
+      },
+      "duplicate_artifact": {
+        "description": "Duplicates an existing artifact including its tabs and content. Parameters: projectId, id.",
+        "whenToUse": "To create an editable copy of an artifact."
+      },
+      "prototype_read_layers": {
+        "description": "Reads the frame and layer tree of a prototype artifact with stable IDs. Parameters: projectId, id, optional frameId.",
+        "whenToUse": "To inspect layer IDs (#layerId) before editing and to check the flow: flowWarnings lists screens unreachable from the entry and screens with no way out."
+      },
+      "prototype_find_layers": {
+        "description": "Searches layers in a prototype artifact by text, name, or tag. Parameters: projectId, id, optional frameId/text/name/tag.",
+        "whenToUse": "To locate the exact layerId of a button, heading, or block inside a prototype."
+      },
+      "prototype_edit_layers": {
+        "description": "Applies an atomic batch of edits by layerId (set_text, set_styles, insert_layer, delete_layer, set_tokens) to a prototype, auto-saving a previous version. Parameters: projectId, id, frameId, operations, optional author/label.",
+        "whenToUse": "To update the exact layer selected by the user on the canvas without rewriting the entire prototype."
+      },
+      "prototype_put_frame": {
+        "description": "Creates or updates a frame (one screen) in a prototype artifact. Parameters: projectId, id, frameId, title, optional html (full HTML/CSS/JS document of the screen), device, width/height/x/y, focus (CSS selector you are working on, shown live as your cursor). Returns the artifact plus frameId, revision and lint warnings (unclosed tags, missing alt, external resources, broken data-go-to).",
+        "whenToUse": "To start a screen: send a small working skeleton first, then grow it with prototype_patch_frame. A simple ask still becomes a flow: plan the screens and links first (order in the prototype rule). Make it interactive (hover, active, empty and error states, tabs, modals, forms) with inline CSS/JS and the --p-* token variables. Reference images uploaded with prototype_put_asset as asset:<name>. Before creating or changing a screen, read frame-design and the existing screens (prototype_read_layers) and follow the same pattern: --p-* variables and .btn, .input, .card classes. Visual identity (color, font, radius) changes in the design frame."
+      },
+      "prototype_delete_frame": {
+        "description": "Removes a frame from a prototype artifact. Parameters: projectId, id, frameId. Returns the updated artifact.",
+        "whenToUse": "To discard a screen (Desktop, Mobile) that is no longer needed in the prototype."
+      },
+      "prototype_patch_frame": {
+        "description": "Applies incremental, atomic text edits to a frame's HTML without resending it. Parameters: projectId, id, frameId, operations [{op: replace|insert_before|insert_after|remove|append, find (exact unique snippet; all=true for every match), html}], optional focus (CSS selector you are touching). Each call is a new revision shown live on the canvas. Returns {revision, bytes, warnings}; nothing is saved if an anchor is missing or ambiguous.",
+        "whenToUse": "To build a screen section by section (append) and to refine details (replace). Prefer it over resending the whole HTML; fix the reported warnings in the next patch. Follow the pattern of frame-design and the existing screens."
+      },
+      "prototype_undo_turn": {
+        "description": "Restores the prototype to how it was before the latest turn of an agent (all its writes in that turn). Parameters: projectId, id, optional agent (defaults to the caller). Returns the restored version id and label.",
+        "whenToUse": "When the user asks to revert what an agent just did to the prototype."
+      },
+      "prototype_turns": {
+        "description": "Lists, for each version saved before an agent's turn, the request and the reply of that turn. Parameters: projectId, id. Returns [{ versionId, prompt, response }] (texts up to 6000 characters).",
+        "whenToUse": "To see what the agent received and answered in each turn that changed the prototype, as in the history panel."
+      },
+      "prototype_comment": {
+        "description": "Adds, resolves, reopens or deletes a comment pinned to an element of a frame. Parameters: projectId, id, action (add|resolve|reopen|delete), frameId and text (add), optional selector, commentId (other actions). Returns the comments list. Open comments also appear in prototype_read_layers.",
+        "whenToUse": "To answer or close the user's review notes on the prototype, or to leave a note on an element."
+      },
+      "prototype_put_asset": {
+        "description": "Uploads or removes an image/font asset of a prototype. Parameters: projectId, id, name ([A-Za-z0-9._-]), path (file in the project) or dataUri, optional remove. Use it in HTML as asset:<name>. Returns the asset names.",
+        "whenToUse": "To use a real image, logo or font in the prototype instead of placeholders."
+      },
+      "prototype_export": {
+        "description": "Exports every frame as a standalone HTML file (tokens and assets inlined, data-go-to navigation working) plus an index.html. Parameters: projectId, id, optional dir (relative to the project, default prototypes/<id>). Returns {dir, files}.",
+        "whenToUse": "To hand the prototype off for implementation or to open it outside Vokia."
+      },
+      "prototype_inspect_frame": {
+        "description": "Renders a frame in the open Vokia window and reports runtime errors, console errors, layout problems (overflow, elements off screen, tiny text, overlapping) and optionally a PNG screenshot path. Parameters: projectId, id, frameId, optional screenshot. Needs the app window open.",
+        "whenToUse": "After writing a frame, to verify it works and looks right before telling the user it is done."
+      },
+      "prototype_submit_inspection": {
+        "description": "Internal: the window answers a prototype inspection request.",
+        "whenToUse": ""
+      },
+      "update_item_plan": {
+        "description": "Rewrites the text of a proposed or accepted plan (#plano-pronto, #lote, #roteiro... protocol). Parameters: projectId, itemId, proposal, and optional expectedUpdatedAt. Preserves already-checked criteria and, on accepted plans, updates, creates, or archives stages. Returns the plan.",
+        "whenToUse": "To revise a plan without starting over: read it first with get_artifact (id plano-<card>), send the full text and the read updatedAt as expectedUpdatedAt. Refuses removing stages already started."
+      },
+      "import_plan": {
+        "description": "Imports a ready plan in Vokia's protocol as a new card with a proposed plan. Parameters: projectId, title, proposal (any text; with #lote creates stages), and optional author. Returns the created card.",
+        "whenToUse": "To bring an existing plan into Vokia (e.g. exported from another project). Free text is accepted as-is; to generate stages, format it with Vokia's protocol."
+      },
+      "save_plan_markdown": {
+        "description": "Saves the plan as Markdown to a user-chosen file.",
+        "whenToUse": ""
+      },
+      "pick_plan_file": {
+        "description": "Opens the file picker to import a plan in Markdown or plain text.",
+        "whenToUse": ""
+      },
+      "pick_artifact_file": {
+        "description": "Opens the file picker to link a local file to an artifact.",
+        "whenToUse": ""
+      },
+      "open_artifact_file": {
+        "description": "Opens the local file referenced by an artifact in the system default application.",
+        "whenToUse": ""
+      },
+      "reveal_artifact_file": {
+        "description": "Reveals the local file referenced by an artifact in the file manager.",
+        "whenToUse": ""
+      },
+      "pick_attachment_files": {
+        "description": "Opens the file picker for attachments.",
+        "whenToUse": ""
+      },
+      "save_attachment_files": {
+        "description": "Saves local files as project attachments.",
+        "whenToUse": "To attach local files to a project from disk paths."
+      },
+      "save_attachment_bytes": {
+        "description": "Saves an attachment uploaded as bytes from the UI.",
+        "whenToUse": ""
+      },
+      "discard_attachment": {
+        "description": "Discards a project attachment.",
+        "whenToUse": "To remove an attachment that will not be sent."
+      },
+      "read_attachment_preview": {
+        "description": "Reads an image from Vokia's attachments folder and returns it as a data URL (base64). Parameter: path.",
+        "whenToUse": "To load an attached image thumbnail while validating the path belongs to the attachments folder."
+      },
+      "list_agents": {
+        "description": "Short roster (id, name, role, title, cli, model). Optional parameter: agent (name or id), which returns its full profile and provider.",
+        "whenToUse": "Only to administer agents; to hand off work, use the roster in the prompt and the card's owner."
+      },
+      "get_agent_sections": {
+        "description": "Returns agent sections (categories) and current agent-to-section assignments.",
+        "whenToUse": "To inspect how agents are categorized into sections on the Agents page."
+      },
+      "save_agent_sections": {
+        "description": "Saves the full list of agent sections and assignments. Parameters: sections ([{id, name, collapsed}]), assignments ({agentId: sectionId}), uncategorizedCollapsed, defaultSeeded. The Vokia section (id time-padrao) and the membership of ember and advisor in it are always preserved.",
+        "whenToUse": "To create, rename, reorder, or remove agent sections in bulk."
+      },
+      "assign_agent_section": {
+        "description": "Categorizes an agent into a section (creating the section if missing). Parameters: agent (name or id), section (name/id or null to unassign), createIfMissing (default true). ember and advisor are fixed in the Vokia section.",
+        "whenToUse": "To assign or move an agent into a section/category on the Agents page."
+      },
+      "available_providers": {
+        "description": "Lists providers installed on the machine.",
+        "whenToUse": "To check which providers have their CLI installed locally before configuring an agent."
+      },
+      "create_agent": {
+        "description": "Creates an agent.",
+        "whenToUse": "To create a new agent (draft accepts cli, model, modelTier, reasoningEffort, followDefaultLlm, fallback, title, description, chatColor, extraDirs, notificationMode, backupMode); the role must exist: pass roleId (see role_list; it wins over role, the name) and the provider must be configured."
+      },
+      "update_agent": {
+        "description": "Updates an agent.",
+        "whenToUse": "To update name, role (roleId), provider, model, reasoningEffort, title, description, chatColor, extraDirs, notificationMode, or backupMode of an existing agent."
+      },
+      "delete_agent": {
+        "description": "Deletes an agent.",
+        "whenToUse": "To delete an agent; its cards transfer to Ember. Confirm with the user."
+      },
+      "set_agent_instructions": {
+        "description": "Sets an agent's instructions.",
+        "whenToUse": "To update an agent's extra instructions; resets its session."
+      },
+      "list_temporary_overrides": {
+        "description": "Lists temporary LLM overrides.",
+        "whenToUse": "To inspect active temporary LLM overrides."
+      },
+      "set_temporary_override": {
+        "description": "Applies a temporary LLM override to an agent.",
+        "whenToUse": "To temporarily switch an agent to another provider or model, for instance when hitting a usage limit."
+      },
+      "clear_temporary_override": {
+        "description": "Clears an agent's temporary LLM override.",
+        "whenToUse": "To restore an agent to its original provider and model."
+      },
+      "clear_all_temporary_overrides": {
+        "description": "Clears all temporary LLM overrides.",
+        "whenToUse": "To clear all temporary LLM overrides at once."
+      },
+      "update_builtin_llm": {
+        "description": "Updates the LLM of a built-in agent. Parameters: agent (\"ember\"|\"advisor\"), cli, modelTier, model, reasoningEffort, fallback, followDefaultLlm (true follows the primary provider).",
+        "whenToUse": "To change Ember's or Advisor's LLM and fallback list; Ember requires a provider with tools."
+      },
+      "role_list": {
+        "description": "Lists all roles.",
+        "whenToUse": "To inspect available roles before creating or editing an agent."
+      },
+      "role_create": {
+        "description": "Creates a role.",
+        "whenToUse": "To create a new role with name, description, and instructions."
+      },
+      "role_update": {
+        "description": "Updates a role.",
+        "whenToUse": "To edit an existing role; requires id. edit accepts description, instructions and name (renames the role; agents follow it by id)."
+      },
+      "role_delete": {
+        "description": "Deletes a role.",
+        "whenToUse": "To delete a role; rejected if any agent still uses it."
+      },
+      "get_orchestration": {
+        "description": "Returns the orchestration (layers, flows under teams, and placements).",
+        "whenToUse": "To read orchestration layers, flows, leaders, and placements before editing them."
+      },
+      "save_layer": {
+        "description": "Saves an orchestration layer.",
+        "whenToUse": "To create or edit an orchestration layer."
+      },
+      "delete_layer": {
+        "description": "Deletes an orchestration layer.",
+        "whenToUse": "To delete an orchestration layer."
+      },
+      "reorder_layers": {
+        "description": "Reorders orchestration layers.",
+        "whenToUse": "To change layer order; pass all layer ids in the new order."
+      },
+      "save_team": {
+        "description": "Saves an orchestration flow.",
+        "whenToUse": "To create or edit a flow, with an optional leader that must be a registered agent."
+      },
+      "delete_team": {
+        "description": "Deletes an orchestration flow.",
+        "whenToUse": "To delete a flow; its agents' cards transfer to Ember."
+      },
+      "place_agent": {
+        "description": "Places an agent in the orchestration.",
+        "whenToUse": "To place an agent in an orchestration layer or flow."
+      },
+      "unplace_agent": {
+        "description": "Removes an agent's placement from the orchestration.",
+        "whenToUse": "To unplace an agent from the orchestration without deleting it."
+      },
+      "save_team_flow": {
+        "description": "Saves a flow's graph.",
+        "whenToUse": "To save a flow graph (agents, gateways, and edges) in one call; an invalid flow returns a list of issues."
+      },
+      "set_final_validation": {
+        "description": "Sets a flow's final validation mode.",
+        "whenToUse": "To configure how a flow performs final task validation."
+      },
+      "set_judge_full_flow": {
+        "description": "Toggles flow judgement for a flow leader (args: teamId, enabled). When enabled, the leader writes #fluxo completo|reason or #fluxo reduzido|reason before delegating a new task, and reduced skips the Review layer.",
+        "whenToUse": "To let the flow leader choose between the full and reduced flow per task."
+      },
+      "save_orchestration_settings": {
+        "description": "Saves orchestration settings.",
+        "whenToUse": "To save general orchestration limits and options."
+      },
+      "list_agent_activity": {
+        "description": "Lists active runs per agent.",
+        "whenToUse": "To inspect what each agent is currently running across all projects."
+      },
+      "queue_metrics": {
+        "description": "Returns real-time metrics for active instances, per-agent queues, and delegations waiting on slots/worktrees/pauses.",
+        "whenToUse": "To diagnose orchestration bottlenecks, wait times (waitMs), and queues."
+      },
+      "list_agent_copies": {
+        "description": "Lists running agent replicas in a project.",
+        "whenToUse": "To see running agent replicas in a project and their cards."
+      },
+      "list_orch_events": {
+        "description": "Lists append-only orchestration events for a project (filterable by itemId, beforeId, and limit).",
+        "whenToUse": "To audit flow transitions, decisions, and completions recorded in the database."
+      },
+      "list_turn_checkpoints": {
+        "description": "Lists hidden Git checkpoints (refs/vokia/<card>/<turn>) saved in the project repository.",
+        "whenToUse": "To inspect restore points saved before agent turns."
+      },
+      "create_turn_checkpoint": {
+        "description": "Records a hidden Git checkpoint (refs/vokia/<card>/<turn>) with the current working tree state without moving HEAD.",
+        "whenToUse": "To create a restore point before risky changes on a card."
+      },
+      "restore_turn_checkpoint": {
+        "description": "Restores the project working tree to a refs/vokia/... checkpoint (saves a backup first); requires user confirmation.",
+        "whenToUse": "To revert a turn's changes back to a saved checkpoint."
+      },
+      "restore_checkpoint": {
+        "description": "Alias for restore_turn_checkpoint: restores the working tree to a refs/vokia/... checkpoint; requires user confirmation.",
+        "whenToUse": "To revert a turn's changes back to a saved checkpoint."
+      },
+      "preview_turn_checkpoint": {
+        "description": "Shows how many files will be changed when restoring a checkpoint and whether an agent is working on the card.",
+        "whenToUse": "Before restoring a checkpoint to check impact and busy state."
+      },
+      "diff_turn_checkpoints": {
+        "description": "Compares two consecutive checkpoints (or a checkpoint against the working tree) and returns the unified diff.",
+        "whenToUse": "To inspect what changed during a specific turn."
+      },
+      "run_project_checks": {
+        "description": "Runs the project's configured Verification Gate commands (in the card's worktree, if provided). Parameters: projectId, cardId (optional).",
+        "whenToUse": "To validate build, typecheck, tests, and lint before calling submit_for_review."
+      },
+      "get_card_diff": {
+        "description": "Returns the card's unified diff for scopes last_turn, card, or branch_vs_main. Parameters: projectId, itemId, scope.",
+        "whenToUse": "To review changed files and lines in a card worktree."
+      },
+      "return_card_with_comments": {
+        "description": "Returns the card to In progress sending line-level diff comments to the author agent. Parameters: projectId, itemId, comments, summary.",
+        "whenToUse": "To request changes pointing to specific files and lines."
+      },
+      "accept_card_review": {
+        "description": "Accepts the card review, closes it as Done, and schedules worktree cleanup. Parameters: projectId, itemId.",
+        "whenToUse": "When the card diff is approved in review."
+      },
+      "open_card_pr": {
+        "description": "Pushes the card branch and creates a GitHub PR via gh, linking it to the card. Parameters: projectId, itemId.",
+        "whenToUse": "To open a PR for an accepted card."
+      },
+      "check_card_pr": {
+        "description": "Checks PR state, CI status, merge conflicts, and review comments via gh. Parameters: projectId, itemId.",
+        "whenToUse": "To monitor CI and review activity on a linked PR."
+      },
+      "get_card_git_status": {
+        "description": "Returns branch, additions/deletions, and PR/CI status for a card. Parameters: projectId, itemId.",
+        "whenToUse": "To display summary git status on a card."
+      },
+      "get_turn_plan": {
+        "description": "Returns the live step plan for an agent's current (or latest) turn. Parameters: agent (required), projectId (optional), cardId (optional).",
+        "whenToUse": "To inspect an agent's active step checklist or the latest plan recorded for a card."
+      },
+      "list_providers": {
+        "description": "Lists configured providers.",
+        "whenToUse": "To view configured providers, effort capabilities, installation, and connection state."
+      },
+      "check_provider_status": {
+        "description": "Checks provider installation and authentication.",
+        "whenToUse": "To check the connection state (connected, signed-out, missing, error) of all providers or a specific id."
+      },
+      "get_active_llm": {
+        "description": "Reads the global active LLM.",
+        "whenToUse": "To query the globally active provider, model, tier, and reasoningEffort."
+      },
+      "set_active_llm": {
+        "description": "Sets the global active LLM.",
+        "whenToUse": "To change the globally active provider (cli), model, modelTier, and reasoningEffort."
+      },
+      "set_provider_enabled": {
+        "description": "Enables or disables a provider.",
+        "whenToUse": "To enable or disable a provider without removing it from the catalog."
+      },
+      "save_provider": {
+        "description": "Saves a provider configuration.",
+        "whenToUse": "To create or update a provider configuration; id uses letters, digits, hyphens, or underscores."
+      },
+      "delete_provider": {
+        "description": "Removes a provider.",
+        "whenToUse": "To remove a provider; rejected when in use by agents."
+      },
+      "discover_provider_models": {
+        "description": "Discovers available models for a provider.",
+        "whenToUse": "To discover a provider's models before choosing one for an agent."
+      },
+      "inspect_cli": {
+        "description": "Inspects a CLI and returns its help output.",
+        "whenToUse": "To read --help from a new CLI before configuring it as a provider."
+      },
+      "build_setup_prompt": {
+        "description": "Builds the prompt to configure a CLI as a provider.",
+        "whenToUse": "To build the prompt asking an agent for a CLI configuration JSON."
+      },
+      "test_provider_config": {
+        "description": "Tests a provider configuration.",
+        "whenToUse": "To test a provider configuration with a real call before saving it."
+      },
+      "auto_configure_provider": {
+        "description": "Automatically configures a provider using an agent.",
+        "whenToUse": "To automatically generate a provider configuration from the CLI's help text."
+      },
+      "start_provider_login": {
+        "description": "Starts a provider's native auth flow (browser, device-code, paste-code, api-key, free-no-login). Parameters: id, flowId (optional), apiKey (optional).",
+        "whenToUse": "To start guided login or save an API key for a provider."
+      },
+      "get_provider_login_state": {
+        "description": "Queries the current state of a provider's guided login flow (phase, URL, short code). Parameter: id.",
+        "whenToUse": "To track browser or device-code login progress."
+      },
+      "submit_provider_login_code": {
+        "description": "Sends the auth code via stdin to the provider login process without logging it. Parameters: id, code.",
+        "whenToUse": "To complete a paste-code login flow."
+      },
+      "cancel_provider_login": {
+        "description": "Cancels an in-progress login and stops the helper CLI process. Parameter: id.",
+        "whenToUse": "To abort authentication in progress."
+      },
+      "logout_provider": {
+        "description": "Signs out a provider by running its official logout command and clearing saved keys. Parameter: id.",
+        "whenToUse": "To end a provider session."
+      },
+      "list_provider_env": {
+        "description": "Lists configured environment variables of a provider without exposing secret values (returns stored: true). Parameter: id.",
+        "whenToUse": "To inspect configured environment variables and gateways of a provider."
+      },
+      "set_provider_env": {
+        "description": "Configures an environment variable or optional gateway for a provider (blocks reserved names and stores sensitive values in the OS vault). Parameters: id, key, value, sensitive.",
+        "whenToUse": "To configure BASE_URL, a gateway, or an optional key for a provider."
+      },
+      "delete_provider_env": {
+        "description": "Removes a configured environment variable from a provider. Parameters: id, key.",
+        "whenToUse": "To remove an environment variable or gateway from a provider."
+      },
+      "db_problem": {
+        "description": "Problem detected when opening the database, if any.",
+        "whenToUse": "To diagnose database startup failure: returns the problem, or null if healthy."
+      },
+      "erase_all_data": {
+        "description": "Erases all data; requires { \"confirm\": true }.",
+        "whenToUse": "To erase all Vokia data; irreversible action that only runs with confirm true, and only after the user asks."
+      },
+      "get_settings": {
+        "description": "Returns saved settings (including continuationEnabled and continuationMaxCount).",
+        "whenToUse": "To read saved settings before changing any (including automatic turn continuation)."
+      },
+      "set_setting": {
+        "description": "Saves a setting by key and value. Supported keys include active_llm, auto_pause_on_limit, permission_grant, provider_auto_update (\"true\"|\"false\", default \"true\"), continuationEnabled (\"true\"|\"false\", default \"true\"), and continuationMaxCount (integer 0..50, default \"5\").",
+        "whenToUse": "To save a setting by key and value; accepts continuationEnabled and continuationMaxCount for the automatic continuation engine."
+      },
+      "get_plan_usage": {
+        "description": "Returns the unified usage quota snapshot per provider (5h, daily, weekly, monthly windows, model groups, active limits, and pending resets). Optional parameter: providerId.",
+        "whenToUse": "To check current plan usage quotas, active per-model limits, and when each window resets."
+      },
+      "refresh_plan_usage": {
+        "description": "Refreshes and returns provider usage quotas respecting UsageReadGate (single-flight, 4-min cache, and exponential error backoff). Optional parameter: providerId.",
+        "whenToUse": "To refresh provider quota readings on demand without exceeding rate limits."
+      },
+      "get_usage_analytics": {
+        "description": "Queries decoupled token usage, API-equivalent USD cost, and duration analytics by period. Optional parameters: days (1..367; e.g. 7, 14, 30, 90), from/to (YYYY-MM-DD or RFC3339, max 367 days), timezone (IANA e.g. America/Sao_Paulo or ±HH:MM), projectId, agentId, providerId. Returns totals, daily series by (day, provider), breakdowns by provider, agent, and model, and estimated cache/light-tier savings.",
+        "whenToUse": "To inspect historical token consumption, API-equivalent cost, and usage by provider, agent, model, or period."
+      },
+      "global_search": {
+        "description": "Workspace-wide full-text search (FTS5) covering projects, agents, backlog cards, plans, artifacts, memories, and messages. Parameters: query, projectId (optional), kinds (optional: projects|agents|cards|plans|artifacts|memories|messages), limit (optional, default 20, max 100), cursor/offset (optional). Returns grouped results with highlighted snippet, BM25 + recency score, and nextCursor.",
+        "whenToUse": "To quickly locate cards, past messages, plans, artifacts, projects, or agents by keyword without listing everything."
+      },
+      "command_search": {
+        "description": "On-demand search in Vokia's command catalog by exact name or keywords. Parameters: query or queries (camelCase), domain (optional), limit (default 5, max 10). Returns up to 3 strong matches with inline inputSchema, parameters, and exampleCall.",
+        "whenToUse": "To find which command to call and its exact parameters without loading the entire catalog or spending an extra inspection turn."
+      },
+      "history_search": {
+        "description": "Searches the current project's local message history (FTS5 with LIKE fallback), respecting the latest context reset marker. Parameters: projectId (under MCP uses the bound project), query, agent (optional), channelId (optional), cardId/itemId (optional), limit (default 5, max 10). Snippets up to 400 chars and total response up to 8,000 chars with messageId and timestamp.",
+        "whenToUse": "To recover decisions or details discussed in earlier turns of the conversation or card after compaction or provider switching."
+      },
+      "history_read": {
+        "description": "Reads recent messages, a specific message by messageId, or a page prior to cursor/beforeMessageId within the current project. Parameters: projectId, messageId or messageRef (msg-…), beforeMessageId/cursor, limit (default 10, max 20), offset, agent, channelId, cardId/itemId, includeWorkSteps, workStepsOffset. Enforces a 16,000-char serialized cap and returns nextOffset, nextCursor, and nextWorkStepsOffset.",
+        "whenToUse": "To read an older message found via history_search in full, paginate previous turns, or inspect [work steps] blocks on demand."
+      },
+      "list_turn_work_steps": {
+        "description": "Lists recent [work steps] blocks of a project (filterable by agent and cardId/itemId) paginated with limit (default 10, max 50) and offset. Returns workSteps, hasMore, and nextOffset.",
+        "whenToUse": "To lightly inspect compact work steps executed by an agent or card without loading full messages."
+      },
+      "web_search": {
+        "description": "Searches the web via an auxiliary provider with native search or an MCP connector configured in Settings › Search. Parameters: query (required), projectId (optional). Returns a concise summary, list of verifiable sources with URLs, backend used, and stepLabel.",
+        "whenToUse": "To let providers without native web search (e.g. OpenCode or custom CLI) look up up-to-date docs and web references."
+      },
+      "firecrawl": {
+        "description": "Reads web pages and documents as Markdown. Runs locally in Vokia without consent: firecrawl_scrape {url, onlyMainContent} (HTML, PDF, or Office served at URL; no JavaScript) and firecrawl_parse {filePath} for PDF/Word/Excel/PowerPoint/ODT/RTF/EPUB/CSV/HTML in the project folder, attachments, or worktrees (up to 50 MB). Uses Firecrawl cloud: firecrawl_search {query, limit}, firecrawl_map {url}, firecrawl_crawl {url, limit}, firecrawl_check_crawl_status {id} (map and crawl require Local Firecrawl or API key), plus fallback scrape/parse when local reading is insufficient (JS-rendered pages, bot-blocked sites, scanned PDFs). Cloud usage opens a user consent decision and fails until answered. Parameters: tool, arguments (tool object), projectId (optional). Returns engine (vokia|firecrawl), backend (api_key|local|keyless, cloud only), tool, text (Markdown with source/title front matter), and truncated.",
+        "whenToUse": "To extract web page content, crawl sites, or convert project documents (PDF, Office) into Markdown; in read-only projects only parse works."
+      },
+      "get_firecrawl_status": {
+        "description": "Returns Firecrawl status: consent (pending|granted|declined), backend (api_key|local|keyless), hasApiKey, localAvailable (Local Firecrawl at localhost:3002), and npxAvailable.",
+        "whenToUse": "To check whether Firecrawl is enabled and which backend will be used before calling firecrawl."
+      },
+      "read_tweet": {
+        "description": "Reads the content of a tweet (author, @handle, text, timestamp, quoted tweet, and media) from an x.com or twitter.com URL.",
+        "whenToUse": "When there is an x.com or twitter.com tweet link whose full content needs to be read."
+      },
+      "save_firecrawl_settings": {
+        "description": "Saves Firecrawl consent and API key (UI-only).",
+        "whenToUse": ""
+      },
+      "whisper_status": {
+        "description": "Returns local OpenAI Whisper transcription status: whether whisper-cli binary is installed, downloaded models, active model, language, chosen microphone, and voice call mode.",
+        "whenToUse": "To check whether local Whisper transcription is ready before transcribing audio."
+      },
+      "transcribe_audio": {
+        "description": "Transcribes audio (WAV, MP3, OGG, FLAC, AAC, M4A, or OPUS/WEBM) using the local OpenAI Whisper model (whisper.cpp). Parameters: audioBase64, filePath, or attachmentId (one required), model (optional), language (optional: app, auto, pt, en, es). Returns text, durationMs, model, and language.",
+        "whenToUse": "To transcribe voice recordings, attached audio (attachmentId), or workspace audio files locally at zero API cost."
+      },
+      "whisper_download": {
+        "description": "Downloads the whisper-cli binary and specified GGML model (tiny, base, small, medium, large-v3-turbo).",
+        "whenToUse": "Triggered by the user in the UI to install a local Whisper model."
+      },
+      "whisper_delete_model": {
+        "description": "Removes a downloaded Whisper GGML model from local disk.",
+        "whenToUse": "Triggered by the user in the UI to free disk space by removing a Whisper model."
+      },
+      "run_memory_review": {
+        "description": "Triggers asynchronous memory review and skill suggestion for a project using ModelTier::Basic, respecting usage limits (75%) and configured mode. Parameters: projectId, agent (optional), cardId (optional), trigger (optional).",
+        "whenToUse": "To review durable learnings and suggest memories or SKILL.md after card delivery or on demand."
+      },
+      "list_learning_suggestions": {
+        "description": "Lists memory and SKILL.md suggestions generated by asynchronous review. Optional parameters: projectId, status (pending|applied|dismissed).",
+        "whenToUse": "To inspect pending suggestions or learning history."
+      },
+      "apply_learning_suggestion": {
+        "description": "Applies a pending memory suggestion (without overwriting manual/pinned memories) or writes/updates a valid SKILL.md in .vokia/skills/<slug>/SKILL.md or globally. Parameters: id, scope (optional: project|global).",
+        "whenToUse": "To approve and apply a memory or skill suggestion."
+      },
+      "dismiss_learning_suggestion": {
+        "description": "Dismisses a pending learning suggestion. Parameter: id.",
+        "whenToUse": "To reject a memory or skill suggestion."
+      },
+      "list_project_memories": {
+        "description": "Lists recorded memories for a project, including source (manual/pinned/review/auto), category and usage (sentCount: how many times it was sent to agents as context; lastSentAt). Parameter: projectId.",
+        "whenToUse": "To query persisted project memories."
+      },
+      "save_project_memory": {
+        "description": "Saves a pinned manual memory in the current project. Parameters: projectId, fact, source (optional), category (optional: decision, architecture, convention, domain, pitfall, preference; inferred if omitted). Returns the memory with its category.",
+        "whenToUse": "To record a permanent fact in project memory via /lembrar or an agent."
+      },
+      "get_context_graph": {
+        "description": "Builds the project context graph with active/recent files, in-progress/review cards, linked artifacts, conflict risks, and suggested optimizations. Parameter: projectId.",
+        "whenToUse": "To view the context graph and spot workflow conflicts or optimizations."
+      },
+      "memory_graph_query": {
+        "description": "Queries the project's memory graph: memories ranked by relevance (FTS), cards, files, and links up to 2 hops. Parameters: projectId, query, limit (optional), intent (optional: general|why|dependencies|change, filters which relations are followed), compact (optional). Returns memories, nodes, edges, compactContext, and evidence ({memoryId, path, status: current|changed|missing}) telling whether the file backing each fact has changed.",
+        "whenToUse": "To query macro context, decisions, and which files to touch before implementing."
+      },
+      "memory_graph_save": {
+        "description": "Saves a macro fact, decision, or file map into graph-linked memory. Parameters: projectId, fact, category (macro|mapa-arquivos|decisao), files (optional; each file's hash becomes evidence for the fact), cardId (optional), keywords (optional), relations (optional: [{to: memory:<id>|file:<path>|card:<id>|keyword:<k>, predicate: depends_on|part_of|contradicts|decided_for}]). Rejects facts that copy a plan (#plano-pronto/#lote) or artifact body: cite the id (plano-<card> or artifact id) and title instead. Returns the saved memory.",
+        "whenToUse": "To record macro learnings and links between files and cards."
+      },
+      "pty_spawn": {
+        "description": "Spawns a real terminal (PTY) subprocess running a provider/model interactive CLI or system shell. Parameters: providerId (e.g. claude|codex|opencode|antigravity|shell), model (optional), effort (optional), cwd (optional), cols (optional), rows (optional), title (optional). Returns PtySessionInfo.",
+        "whenToUse": "To open a real interactive terminal session for a model or shell."
+      },
+      "pty_list": {
+        "description": "Lists active or closed real terminals (PTY). Optional parameter: includeReplay (boolean).",
+        "whenToUse": "To list terminal sessions open in the split workspace."
+      },
+      "pty_load_workspace": {
+        "description": "Loads the persisted terminal workspace state (active sessions and sessions pending restoration). Optional parameter: includeReplay (boolean).",
+        "whenToUse": "To restore terminal workspace state on startup."
+      },
+      "pty_restore_workspace": {
+        "description": "Reopens and resumes (--resume when a session is saved) persisted workspace terminals not yet running.",
+        "whenToUse": "To resume previous sessions when reopening the terminal workspace."
+      },
+      "pty_resume": {
+        "description": "Resumes a closed terminal in the same pane using --resume when a saved session exists. Parameter: id.",
+        "whenToUse": "To resume a closed session inside its pane."
+      },
+      "pty_save_workspace_state": {
+        "description": "Persists terminal workspace visual state (workspaceOpen, dockMode, layoutMode, focusedId, zoomedId).",
+        "whenToUse": "To remember the terminal workspace layout and open state."
+      },
+      "pty_set_session_title": {
+        "description": "Updates and persists the dynamic (OSC) title of a workspace terminal. Parameters: id, title.",
+        "whenToUse": "To preserve the CLI-summarized title across restarts."
+      },
+      "pty_write": {
+        "description": "Sends text or keystrokes to an active real terminal (PTY). Parameters: id, data.",
+        "whenToUse": "To send interactive input to an open PTY terminal."
+      },
+      "pty_resize": {
+        "description": "Resizes an active real terminal (PTY). Parameters: id, cols, rows.",
+        "whenToUse": "To adjust columns and rows of a PTY terminal."
+      },
+      "pty_kill": {
+        "description": "Closes a real terminal (PTY), terminates its child process, and removes the saved pane. Parameter: id.",
+        "whenToUse": "To close and terminate an open PTY terminal."
+      },
+      "card_workspace_options": {
+        "description": "Workspace options for creating a card in the project. Parameters: projectId. Returns isGitRepo, canBranch, currentBranch, githubRepo, ghInstalled, branches [{name, remote, current}], worktrees [{path, branch, head, isMain, dirty, itemId}] and worktreeInclude (paths copied from .worktreeinclude).",
+        "whenToUse": "Before creating a card with a worktree, to pick the base branch or the worktree to copy from."
+      },
+      "list_github_items": {
+        "description": "Lists open issues or PRs of the project's GitHub repository via gh. Parameters: projectId, kind (issue|pr), search (optional, GitHub search syntax), limit (optional, default 30, max 100). Returns [{kind, number, title, url, state, labels, author, headBranch, isDraft, suggestedBranch}].",
+        "whenToUse": "To find the issue or PR that will become a card."
+      },
+      "fetch_github_item": {
+        "description": "Reads a GitHub issue or PR via gh. Parameters: projectId, reference (number, #number or issue/PR link). Returns {kind, number, title, body, url, state, labels, author, headBranch, isDraft, suggestedBranch}.",
+        "whenToUse": "To bring an issue's or PR's title, description and suggested branch into a new card."
+      },
+      "list_tracker_issues": {
+        "description": "Lists open issues from the project's GitHub (via gh) or Linear (key in LINEAR_API_KEY). Parameters: projectId, provider (github|linear), search (optional), limit (optional, GitHub only). Returns [{provider, key, title, url, state, labels, author, body, cardId}]; cardId is set when the issue already became a card.",
+        "whenToUse": "To see what is open in the tracker before importing it into the backlog."
+      },
+      "import_tracker_issues": {
+        "description": "Creates one card per issue, with the issue link on the card. Parameters: projectId, issues (items returned by list_tracker_issues: provider, key, title, url, body). An issue already imported is skipped. Returns {created:[{key,itemId}], skipped:[key], failed:[{key,error}]}.",
+        "whenToUse": "To bring chosen GitHub or Linear issues into the backlog."
+      },
+      "get_project_card_settings": {
+        "description": "Reads the project's card base settings. Parameters: projectId. Returns {defaultWorkspaceMode (worktree|local|null), defaultBaseRef, closeIssuesOnDone, linearTeamKey, githubRepo, ghInstalled, linearKeyConfigured, linearKeyEnv}.",
+        "whenToUse": "To know where cards run by default and whether issues are closed on completion."
+      },
+      "set_project_card_settings": {
+        "description": "Saves the project's card base settings. Parameters: projectId, defaultWorkspaceMode (worktree|local; omitted follows the map policy), defaultBaseRef (branch worktrees start from), closeIssuesOnDone (bool), linearTeamKey (e.g. ENG). Returns the saved settings.",
+        "whenToUse": "To set the default card workspace and the issue integration."
+      },
+      "prepare_item_workspace": {
+        "description": "Prepares the environment of a card that has no worktree yet. Parameters: projectId, itemId, workspace {mode, baseRef, branch, useExistingBranch, pullRequest, copyFrom}, as in create_backlog_item. Returns the updated card.",
+        "whenToUse": "To choose branch and worktree for an already created card."
+      },
+      "save_linear_api_key": {
+        "description": "Saves the Linear API key in the Vokia vault (UI-only); an empty key removes it.",
+        "whenToUse": ""
+      },
+      "set_item_workspace_mode": {
+        "description": "Sets where the card runs. Parameters: projectId, itemId, mode (auto follows the map's worktree policy; worktree always uses a worktree; local always uses the project folder).",
+        "whenToUse": "To pin whether a card runs in its own worktree or in the project folder."
+      },
+      "hide_main_window": {
+        "description": "Hides the app's main window (it stays in the tray)."
+      },
+      "quit_app": {
+        "description": "Quits the app."
+      },
+      "list_workspace_dir": {
+        "description": "Lists a folder of the project or of one of its worktrees. Parameters: projectId, rootPath (optional; project folder or a project worktree), relativePath (optional, defaults to the root), showHidden (optional). Returns [{name, relativePath, isDir}].",
+        "whenToUse": "To browse the files of the project or of a worktree."
+      },
+      "search_workspace_files": {
+        "description": "Compact text search in the names and contents of the project's files or of one of its worktrees. Parameters: projectId, rootPath (optional), query, maxResults (optional, default 60, cap 100). Returns {matches [\"path\" | \"path:line: snippet\"], truncated, scanLimitReached, scannedFiles, skippedFiles}. truncated: more results than returned; scanLimitReached: the 4000-file scan limit stopped the search; skippedFiles: binary, non-UTF-8 or >512 KB files whose content was not searched.",
+        "whenToUse": "To locate a function, symbol or caller before reading whole files; then read only the needed lines."
+      },
+      "workspace_git_status": {
+        "description": "Git status of the project folder or of one of its worktrees. Parameters: projectId, rootPath, baseRef, targetRef and includeTotals (optional). Returns {isGitRepo, branch, entries [{path, status}]} and, with includeTotals, totals {additions, deletions}.",
+        "whenToUse": "To see the current branch and changed files before reading or editing."
+      },
+      "git_checkout_branch": {
+        "description": "Switches the branch of the project folder or of one of its worktrees. Parameters: projectId, rootPath (optional), branch. Refused while an agent is working in the project.",
+        "whenToUse": "When the user asks to change branches; requires their confirmation."
+      },
+      "read_workspace_file": {
+        "description": "Reads a file of the project or of one of its worktrees. Parameters: projectId, rootPath (optional), relativePath. Returns content, preview, flags (binary, large, compacted), git status and diff lines.",
+        "whenToUse": "To read a project file along with its diff against git."
+      },
+      "find_symbol": {
+        "description": "Local symbol index (Rust, TS/JS/Vue, Python, Go), refreshed only for changed files. Parameters: projectId, symbol (exact name, case-sensitive), rootPath (optional), maxResults (optional, 1 to 100, default 30, applies to each list), maxFiles (optional, 1 to 20000, default 4000). Returns {symbol, definitions [{relativePath, lineNumber, kind, snippet}], callers [{relativePath, lineNumber, kind: null, snippet}], callersMatch: \"textual\", truncated, scanLimitReached, skippedFiles, indexedFiles, reindexedFiles}. Stable order by path and line. callers are occurrences of the name on other lines, with no semantic resolution (may include homonyms). truncated: a list exceeded the cap; scanLimitReached: stopped at maxFiles; skippedFiles: source files that were large, binary or unreadable.",
+        "whenToUse": "To find where a function, type or constant is defined and who uses it, without scanning the repository or reading whole files."
+      },
+      "write_workspace_file": {
+        "description": "Writes a text file of the project or of one of its worktrees. Parameters: projectId, rootPath (optional), relativePath, content.",
+        "whenToUse": "To save an edit to a project file."
+      },
+      "delete_workspace_file": {
+        "description": "Permanently deletes a file of the project or of one of its worktrees (not folders). Parameters: projectId, rootPath (optional), relativePath.",
+        "whenToUse": "To delete a project file; the user confirms first."
+      },
+      "open_workspace_file": {
+        "description": "Opens a project file in the system's default program."
+      },
+      "reveal_workspace_file": {
+        "description": "Shows a project file in the system file manager."
+      }
+    },
+    "schemas": {
+      "roleCreateDraft": "RoleDraft object (name, description, instructions)",
+      "reasoningEffort": "Reasoning effort (low, medium, high, max)",
+      "builtinAgent": "Built-in agent: ember or advisor",
+      "followDefaultLlm": "true follows the primary provider; false uses the selected provider and model",
+      "providerIdRequired": "Registered provider ID",
+      "modelTierOptional": "basic | intermediate | advanced (optional)",
+      "modelIdOptional": "Explicit model ID (optional)",
+      "providerId": "Provider ID",
+      "providerEnabled": "Sets whether the provider is enabled for agent use",
+      "providerDisabledReason": "Optional reason when disabled",
+      "artifactBody": "Markdown; if omitted, uses the kind template",
+      "artifactFilePath": "Local file path (absolute or relative to the project folder); required when kind='arquivo'",
+      "webSearchQuery": "Web search term or question",
+      "optionalBoundProjectId": "Project ID (optional; under MCP uses the bound project)",
+      "firecrawlTool": "Firecrawl tool: firecrawl_scrape, firecrawl_search, firecrawl_map, firecrawl_crawl, firecrawl_check_crawl_status, firecrawl_parse",
+      "firecrawlArguments": "Tool arguments, e.g. {\"url\":\"https://...\",\"formats\":[\"markdown\"]} or {\"query\":\"...\",\"limit\":5} or {\"filePath\":\"docs/report.pdf\"}",
+      "planState": "vazio | proposto | vinculado",
+      "planPublicId": "Short public card identifier (e.g. FIL01, ANIM01)",
+      "updatePlanProposal": "Full plan text in the #plano-pronto protocol",
+      "importPlanProposal": "Plan; the #lote protocol is the recommended format (creates stages and renders cleanly), though any text is accepted",
+      "optionalProjectId": "Optional project ID",
+      "optionalTargetAgentId": "Optional target agent ID",
+      "btwQuestion": "Quick parallel question (/btw)",
+      "planUsageProviderId": "Optional provider ID (e.g. claude, codex, opencode, gemini) to filter the snapshot.",
+      "turnPlanAgent": "Agent ID (e.g. hefesto, ember)",
+      "turnPlanProjectId": "Optional project ID; if omitted, uses the active project or the agent's latest recorded plan",
+      "optionalCardId": "Optional backlog card ID",
+      "analyticsDays": "Window in days (e.g. 7, 14, 30, 90; max 367)",
+      "analyticsFrom": "Start date YYYY-MM-DD or RFC3339 (max 367 days up to to)",
+      "analyticsTo": "End date YYYY-MM-DD or RFC3339",
+      "analyticsTimezone": "IANA timezone (e.g. America/Sao_Paulo), UTC, or offset (±HH:MM)",
+      "filterByProject": "Filter by project",
+      "filterByAgent": "Filter by agent",
+      "filterByProvider": "Filter by provider",
+      "globalSearchQuery": "Term or phrase for full-text search (FTS5)",
+      "globalSearchProjectId": "Filter results to a specific project",
+      "globalSearchKinds": "Entity kinds to include in the search",
+      "globalSearchLimit": "Result limit per group (default 20)",
+      "workspaceSearchQuery": "Text to look for (case-insensitive) in file names and file contents",
+      "workspaceSearchMaxResults": "Maximum results (default 60, hard cap 100)",
+      "paginationCursor": "Pagination cursor returned in nextCursor",
+      "optionalOffset": "Optional offset when cursor is not provided",
+      "commandSearchQuery": "Query by command name or keywords (e.g. \"create artifact\")",
+      "commandSearchQueries": "Optional list of alternative queries executed in a single call",
+      "commandSearchDomain": "Optional filter by catalog domain",
+      "commandSearchLimit": "Number of results (default 5, max 10)",
+      "mcpProjectId": "Project ID (required outside MCP sessions; under MCP uses the bound project and rejects others)",
+      "historySearchQuery": "Term or phrase to search in local conversation history",
+      "historySearchAgent": "Optional filter by sender or recipient agent",
+      "optionalChannelId": "Optional filter by project channel",
+      "optionalCardIdFilter": "Optional filter by backlog card (also accepts itemId)",
+      "historySearchLimit": "Result limit (default 5, max 10)",
+      "historyReadMessageId": "Specific message ID to read (supports offset/nextOffset for long texts)",
+      "historyReadMessageRef": "msg-… reference quoted in a conversation",
+      "historyReadBeforeMessageId": "Read the page before this messageId",
+      "historyReadCursor": "Cursor returned in nextCursor (equivalent to beforeMessageId)",
+      "historyReadLimit": "Messages per page (default 10, max 20)",
+      "historyReadOffset": "Character offset to continue reading a long message",
+      "historyReadAgent": "Optional filter by agent and [work steps] key",
+      "historyReadIncludeWorkSteps": "When true, attaches [work steps] blocks stored in the database",
+      "historyReadWorkStepsOffset": "Pagination offset for [work steps] returned in nextWorkStepsOffset",
+      "optionalAgentFilter": "Optional filter by agent",
+      "workStepsLimit": "Max blocks per page (default 10, max 50)",
+      "paginationOffset": "Pagination offset returned in nextOffset",
+      "projectId": "Project ID",
+      "memoryReviewAgent": "Optional agent associated with the review",
+      "memoryReviewCardId": "Optional card associated with the review",
+      "memoryReviewTrigger": "Optional trigger (manual, card-done, turn-cadence, idle, clear-conversation)",
+      "optionalProjectFilter": "Optional filter by project",
+      "optionalStatusFilter": "Optional filter by status",
+      "learningSuggestionId": "Learning suggestion ID",
+      "learningSuggestionScope": "Optional scope for writing SKILL.md (project or global)",
+      "activeTurnAgentId": "ID of the agent with an active turn",
+      "optionalTurnCardId": "Optional card ID associated with the turn",
+      "dismissDecisionId": "ID of the pending decision to dismiss"
+    }
+  }
+}

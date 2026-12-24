@@ -22,6 +22,8 @@ export const useVoiceCallStore = defineStore('voiceCall', () => {
   const target = shallowRef<VoiceCallTarget | null>(null)
   const intent = ref<CallIntent>('balanced')
   const muted = ref(false)
+  // Falta de som no microfone: o aviso mora na coluna acima da barra, longe dos controles.
+  const noSignal = ref(false)
   // Um objeto novo a cada envio: repetir o mesmo texto também precisa ser percebido por quem observa.
   const spokenAnswer = shallowRef<CallText | null>(null)
   const typedRequest = shallowRef<CallText | null>(null)
@@ -67,7 +69,8 @@ export const useVoiceCallStore = defineStore('voiceCall', () => {
   function end(): void {
     target.value = null
     muted.value = false
+    noSignal.value = false
   }
 
-  return { target, intent, muted, spokenAnswer, typedRequest, repliesAfter, start, loadIntent, chooseIntent, setMuted, dismissReply, end }
+  return { target, intent, muted, noSignal, spokenAnswer, typedRequest, repliesAfter, start, loadIntent, chooseIntent, setMuted, dismissReply, end }
 })

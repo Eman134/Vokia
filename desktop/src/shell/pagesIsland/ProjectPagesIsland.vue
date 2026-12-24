@@ -9,6 +9,11 @@ import ProjectPagesList from './ProjectPagesList.vue'
 import ProjectPicker from './ProjectPicker.vue'
 import { useProjectPages } from './useProjectPages'
 
+defineProps<{ overCanvas: boolean }>()
+
+// Sobre o canvas ela desce para livrar as abas do panel e o botão Voltar.
+const OVER_CANVAS_CLASSES = 'pointer-events-none pt-20'
+const COLUMN_CLASSES = 'pt-8'
 const PICKER_PANEL_CLASSES = 'top-0 right-full mr-3'
 
 const { t } = useI18n()
@@ -18,8 +23,8 @@ const pages = useProjectPages()
 
 <template>
   <Transition name="island" appear>
-    <nav v-if="pages.floating" class="relative z-20 shrink-0 pt-8" :aria-label="t('pages.aria')" data-testid="project-pages-island" :data-slim="!layout.islandExpanded">
-      <div class="island-surface relative border border-r-0 border-line bg-surface" :class="layout.islandExpanded ? 'flex w-56.5 flex-col px-2 py-2.5' : 'flex flex-col items-center gap-0.5 px-1.25 py-1.75'">
+    <nav v-if="pages.floating" class="relative z-20 shrink-0" :class="overCanvas ? OVER_CANVAS_CLASSES : COLUMN_CLASSES" :aria-label="t('pages.aria')" data-testid="project-pages-island" :data-slim="!layout.islandExpanded">
+      <div class="island-surface pointer-events-auto relative border border-r-0 border-line bg-surface" :class="layout.islandExpanded ? 'flex w-56.5 flex-col px-2 py-2.5' : 'flex flex-col items-center gap-0.5 px-1.25 py-1.75'">
         <ProjectPagesList v-if="layout.islandExpanded" :collapse-icon="ChevronRight" :picker-panel-class="PICKER_PANEL_CLASSES" @collapse="layout.patch({ islandExpanded: false })" />
         <template v-else>
           <ProjectPicker pinged :trigger-class="`relative ${SLIM_BUTTON_CLASSES} ${IDLE_CLASSES}`" :panel-class="PICKER_PANEL_CLASSES" />

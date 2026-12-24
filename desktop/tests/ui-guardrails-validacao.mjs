@@ -70,9 +70,18 @@ test('UiButton usa @press em vez de @click isolado para respeitar o guard de dis
   assert.deepEqual(violations, [], `UiButton com @click sem @press:\n${violations.join('\n')}`)
 })
 
-test('pt-BR.json e en-US.json mantêm paridade completa de chaves i18n', () => {
-  const pt = JSON.parse(fs.readFileSync(path.join(LOCALES_ROOT, 'pt-BR.json'), 'utf8'))
-  const en = JSON.parse(fs.readFileSync(path.join(LOCALES_ROOT, 'en-US.json'), 'utf8'))
+function loadLocaleCatalog(locale) {
+  const dir = path.join(LOCALES_ROOT, locale)
+  const merged = {}
+  for (const file of fs.readdirSync(dir).filter((name) => name.endsWith('.json')).sort()) {
+    Object.assign(merged, JSON.parse(fs.readFileSync(path.join(dir, file), 'utf8')))
+  }
+  return merged
+}
+
+test('pt-BR e en-US mantêm paridade completa de chaves i18n', () => {
+  const pt = loadLocaleCatalog('pt-BR')
+  const en = loadLocaleCatalog('en-US')
 
   const ptKeys = new Set(flattenKeys(pt))
   const enKeys = new Set(flattenKeys(en))

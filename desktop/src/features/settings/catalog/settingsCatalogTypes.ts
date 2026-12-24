@@ -1,4 +1,4 @@
-export type SettingsActionId = 'rever-onboarding' | 'abrir-estatisticas' | 'verificar-atualizacoes' | 'reindexar-grafo'
+export type SettingsActionId = 'rever-onboarding' | 'verificar-atualizacoes' | 'reindexar-grafo'
 
 export type SettingsAction = { readonly label: string; variant: 'quiet' | 'danger'; id?: SettingsActionId }
 
@@ -29,6 +29,7 @@ export type SettingsControl =
   | { kind: 'code'; values: readonly string[]; tone?: 'ok' | 'danger' }
   | { kind: 'keys'; readonly keys: readonly string[] }
   | { kind: 'actions'; readonly actions: readonly SettingsAction[] }
+  | { kind: 'app-data-folder' }
   | { kind: 'erase-data' }
 
 export type SettingsPanelEditor = 'routing-table' | 'economy-config' | 'command-allowlist'
@@ -54,13 +55,11 @@ export const SECTION_IDS = {
   general: 'Geral',
   projects: 'Projetos',
   actionBar: 'Barra de ação e avisos',
-  updates: 'Atualizações',
   privacy: 'Privacidade e dados',
   providers: 'Provedores',
   search: 'Pesquisa',
   mcp: 'Conectores',
   transcription: 'Voz e transcrição',
-  execution: 'Execução',
   permissions: 'Permissões',
   advisor: 'Advisor',
   memorySkills: 'Memória e Skills',

@@ -10,15 +10,13 @@ import { useFlow } from '../team/useFlow'
 import { useProjects } from '../projects/useProjects'
 import { useProfileDraft } from '../profile/useProfileDraft'
 import { useUserProfile } from '../profile/useUserProfile'
-import BoasVindasStep from './steps/BoasVindasStep.vue'
-import NomeStep from './steps/NomeStep.vue'
-import FotoStep from './steps/FotoStep.vue'
+import PerfilStep from './PerfilStep.vue'
 import ProvedoresStep from './steps/ProvedoresStep.vue'
 import ProntoStep from './steps/ProntoStep.vue'
 import { useGuidedTour } from './useGuidedTour'
 import { useOnboardingLlm } from './useOnboardingLlm'
 
-type StepId = 'boas-vindas' | 'nome' | 'foto' | 'provedores' | 'pronto'
+type StepId = 'perfil' | 'provedores' | 'pronto'
 
 interface OnboardingStep {
   id: StepId
@@ -27,14 +25,12 @@ interface OnboardingStep {
 }
 
 const STEPS: readonly OnboardingStep[] = [
-  { id: 'boas-vindas', view: BoasVindasStep, forwardLabelKey: 'onboarding.steps.start' },
-  { id: 'nome', view: NomeStep, forwardLabelKey: 'onboarding.steps.continue' },
-  { id: 'foto', view: FotoStep, forwardLabelKey: 'onboarding.steps.continue' },
+  { id: 'perfil', view: PerfilStep, forwardLabelKey: 'onboarding.steps.continue' },
   { id: 'provedores', view: ProvedoresStep, forwardLabelKey: 'onboarding.steps.continue' },
   { id: 'pronto', view: ProntoStep, forwardLabelKey: 'onboarding.steps.startTour' },
 ]
-// Último passo de perfil: é onde nome e foto são salvos juntos.
-const SAVE_STEP_ID: StepId = 'foto'
+// Primeiro passo de perfil: nome e foto são salvos juntos ao avançar.
+const SAVE_STEP_ID: StepId = 'perfil'
 const LAST_INDEX = STEPS.length - 1
 
 const ARROW_SIZE = 14
@@ -58,7 +54,6 @@ const hasProjects = computed(() => projects.projects.length > 0)
 const advancing = ref(false)
 const forwardDisabled = computed(() => {
   if (advancing.value) return true
-  if (current.value.id === 'nome') return !profileDraft.nameValid
   return current.value.id === SAVE_STEP_ID && !profileDraft.valid
 })
 
@@ -72,8 +67,7 @@ watch(
 onBeforeUnmount(() => flow.finish())
 
 function firstStepIndex(): number {
-  // Com o nome salvo e sem foto, o perfil parou no meio: retoma dali. No primeiro acesso começa pelas boas-vindas.
-  return profile.pendingStep === SAVE_STEP_ID ? STEPS.findIndex((step) => step.id === SAVE_STEP_ID) : 0
+  return profile.pendingStep === 'foto' ? STEPS.findIndex((step) => step.id === SAVE_STEP_ID) : 0
 }
 
 function back(): void {

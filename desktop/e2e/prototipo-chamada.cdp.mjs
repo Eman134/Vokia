@@ -171,6 +171,7 @@ async function checkSpeechBecomesRequests(docId) {
 async function checkStopFlushes() {
   await reopen()
   check('uma segunda chamada começa', await startCall())
+  check('o modo da chamada anterior foi lembrado', await waitUntil(() => evaluate(`${TESTID('voice-call-mode')}.innerText.includes('Direto')`), LOAD_TIMEOUT_MS))
   await press('voice-call-mode')
   await press('voice-call-mode-careful')
   const before = agentCalls().length
@@ -223,6 +224,7 @@ async function checkPanelPlacement(docId) {
   check('os controles do protótipo ficam dentro do panel', await inside('sub-actions-bar'))
   check('a barra com a chamada fica dentro do panel', await inside('voice-call-start'))
   check('só existe um conjunto de controles', (await evaluate(`document.querySelectorAll('[data-testid=sub-actions-bar]').length`)) === 1)
+  await checkCanvasFillsArea('no panel', ['editor-layout-collapse', 'panel-new-tab'])
   await screenshot('work-com-prototipo-no-panel')
   return inside
 }
@@ -254,6 +256,138 @@ async function checkQuestionCard(inside) {
   // A segunda fala do áudio cai enquanto o agente trabalha, antes da pergunta: ela espera e sai depois como pedido.
   const resumed = await waitUntil(() => agentMessages().slice(before + 1).some((message) => message.includes(CALL_PREFIX)), SPEECH_TIMEOUT_MS)
   check('o pedido dito antes da pergunta sai depois da resposta', resumed)
+}
+
+// Sem escolha salva, a transcrição segue o idioma do Vokia e muda junto com ele.
+async function checkLanguageFollowsApp() {
+  const audioBase64 = readFileSync(join(FAKE_DIR, '..', 'fala.wav')).toString('base64')
+  const transcribe = async (appLanguage) => {
+    await mustInvoke('set_setting', { key: 'app_language', value: appLanguage })
+    return mustInvoke('transcribe_audio', { audioBase64, hintExt: 'wav' })
+  }
+  const english = await transcribe('en-US')
+  check('com o Vokia em inglês a transcrição usa inglês', english.language === 'en', english)
+  const portuguese = await transcribe('pt-BR')
+  check('com o Vokia em português a transcrição usa português', portuguese.language === 'pt' && /bot[aã]o|azul/i.test(portuguese.text), portuguese)
+
+}
+
+const whisperStatus = () => mustInvoke('whisper_status', {})
+const openVoiceSettings = async () => {
+  await evaluate(`${STORE_JS('navigation')}.openSettingsSection('Voz e transcrição')`)
+  return appears('settings-call-mode')
+}
+const closeSettings = async () => {
+  await pressEscape()
+  await vanishes('settings-modal')
+}
+const pick = (selector, value) =>
+  evaluate(`(() => { const select = document.querySelector(${JSON.stringify(selector)}); select.value = ${JSON.stringify(value)}; select.dispatchEvent(new Event('change', { bubbles: true })) })()`)
+
+async function checkVoiceSettings() {
+  check('a tela de voz abre', await openVoiceSettings())
+  const language = '[data-testid=settings-spoken-language] select'
+  const label = await evaluate(`document.querySelector('${language}').selectedOptions[0].innerText`)
+  check('as configurações mostram o idioma do Vokia como padrão', label.includes('Português'), label)
+  const models = () => evaluate(`document.querySelectorAll('[data-testid=whisper-models] input[type=radio], [data-testid=whisper-models] .basis-full').length`)
+  check('só o modelo baixado aparece de início', (await models()) === 1 && !(await pageText()).includes('Large v3 Turbo'))
+  await press('whisper-models-toggle')
+  check('ver outros modelos mostra os que faltam baixar', await waitUntil(async () => (await pageText()).includes('Large v3 Turbo'), LOAD_TIMEOUT_MS))
+  await screenshot('configuracoes-voz-modelos')
+  await press('whisper-models-toggle')
+
+  await press('settings-microphone-test')
+  check('o teste transcreve o que foi falado', await waitUntil(() => evaluate(`/bot[aã]o|azul|t[ií]tulo|tamanho/i.test(${TESTID('settings-microphone-transcript')}?.innerText ?? '')`), SPEECH_TIMEOUT_MS))
+  await screenshot('configuracoes-voz')
+  await press('settings-microphone-test')
+  const microphone = '[data-testid=settings-microphone] select'
+  const ids = await evaluate(`[...document.querySelector('${microphone}').options].map((option) => option.value)`)
+  check('os microfones do computador são listados', ids.length > 1, ids.length)
+  await pick(microphone, ids.at(-1))
+  check('o microfone escolhido fica salvo', await waitUntil(async () => (await whisperStatus()).microphoneId === ids.at(-1), LOAD_TIMEOUT_MS))
+  await pick(language, 'es')
+  await evaluate(`${TESTID('settings-call-mode')}.querySelector('[data-segmented-value=direct]').click()`)
+  const saved = async () => {
+    const status = await whisperStatus()
+    return status.language === 'es' && status.callIntent === 'direct' && status.microphoneId === ids.at(-1)
+  }
+  check('trocar idioma e modo em seguida não perde nenhuma escolha', await waitUntil(saved, LOAD_TIMEOUT_MS), await whisperStatus())
+  await pick(language, 'app')
+  await evaluate(`${TESTID('settings-call-mode')}.querySelector('[data-segmented-value=balanced]').click()`)
+  await waitUntil(async () => (await whisperStatus()).callIntent === 'balanced', LOAD_TIMEOUT_MS)
+  await evaluate(`document.documentElement.style.colorScheme = 'light'`)
+  await screenshot('configuracoes-voz-claro')
+  await evaluate(`document.documentElement.style.colorScheme = 'dark'`)
+  await closeSettings()
+}
+
+// Aviso, /btw e atualização abertos ao mesmo tempo: cada um no seu espaço, sem cobrir outro nem a barra.
+// A ilha de páginas flutua sobre o canvas, que vai até a borda da janela, sem tocar em nada do topo nem da barra.
+async function checkCanvasFillsArea(where, topTestIds) {
+  const found = await evaluate(`(() => {
+    const canvas = ${TESTID('prototype-canvas-view')}.getBoundingClientRect()
+    const island = ${TESTID('project-pages-island')}.querySelector('.island-surface').getBoundingClientRect()
+    const corner = 22
+    const tops = ${JSON.stringify(topTestIds)}.map((id) => document.querySelector('[data-testid="' + id + '"]')?.getBoundingClientRect())
+    const strip = document.elementFromPoint(innerWidth - 10, island.bottom + 60)
+    const bar = ${TESTID('sub-actions-bar')}.getBoundingClientRect()
+    return {
+      reachesEdge: Math.abs(canvas.right - innerWidth) <= 1,
+      stripIsCanvas: Boolean(strip?.closest('[data-testid=prototype-canvas-view]')),
+      clearOfTop: tops.every((box) => box && box.bottom <= island.top - corner),
+      clearOfBar: island.bottom + corner <= bar.top || bar.right <= island.left,
+    }
+  })()`)
+  check(`o canvas ocupa toda a área e a ilha não cobre nada ${where}`, Object.values(found).every(Boolean), found)
+}
+
+async function checkNoOverlap() {
+  const field = `document.querySelector('form input[role=combobox]')`
+  await evaluate(`(() => { const field = ${field}; field.focus(); field.value = '/btw quanto é 17 + 25?'; field.dispatchEvent(new Event('input', { bubbles: true })) })()`)
+  await sleep(SETTLE_MS)
+  await send('Input.dispatchKeyEvent', { type: 'keyDown', key: 'Enter', code: 'Enter', windowsVirtualKeyCode: 13, text: '\r' })
+  check('o /btw abre', await appears('btw-window'))
+  await evaluate(`${STORE_JS('balloons')}.items.push({ id: 'e2e-limite', kind: 'limit', source: 'uso do plano', sticky: true, title: 'Agentes pausados pelo limite', text: 'Os agentes voltam sozinhos quando a janela renovar.', actions: [{ id: 'esperar', label: 'Esperar' }] })`)
+  await evaluate(`Object.assign(${STORE_JS('updater')}, { status: 'available', presentation: 'toast' })`)
+  await sleep(SETTLE_MS)
+  const overlaps = () => evaluate(`(() => {
+    const boxes = [
+      ['btw', ${TESTID('btw-window')}],
+      ['aviso', [...document.querySelectorAll('[data-testid=action-bar-popups] [role=status]')].find((one) => one.innerText.includes('pausados'))],
+      ['controles', ${TESTID('sub-actions-bar')}],
+      ['barra', ${TESTID('action-bar-popups')}.parentElement.querySelector(':scope > form')],
+    ].map(([name, element]) => [name, element?.getBoundingClientRect()])
+    const missing = boxes.filter(([, box]) => !box?.width).map(([name]) => 'ausente: ' + name)
+    const hits = boxes.flatMap(([a, x], index) => boxes.slice(index + 1)
+      .filter(([, y]) => x && y && x.left < y.right && y.left < x.right && x.top < y.bottom && y.top < x.bottom)
+      .map(([b]) => a + ' x ' + b))
+    const outside = boxes.filter(([, box]) => box && (box.top < 0 || box.left < 0 || box.right > innerWidth)).map(([name]) => 'fora da tela: ' + name)
+    return [...missing, ...hits, ...outside]
+  })()`)
+  for (const [width, height] of [[1400, 900], [1024, 720]]) {
+    await viewport(width, height)
+    await sleep(SETTLE_MS)
+    check(`as atualizações esperam o que está aberto em ${width}x${height}`, await evaluate(`${TESTID('update-notices')}.offsetHeight === 0`))
+    const found = await overlaps()
+    check(`avisos, /btw e barra não se cobrem em ${width}x${height}`, found.length === 0, found)
+    await screenshot(`sem-sobreposicao-${width}`)
+  }
+  await viewport(1400, 900)
+  await evaluate(`${STORE_JS('balloons')}.dismiss('e2e-limite')`)
+  await evaluate(`document.querySelector('[data-testid=btw-window] header button:last-of-type').click()`)
+  await vanishes('btw-window')
+  await sleep(SETTLE_MS)
+  const free = await evaluate(`(() => {
+    const notices = ${TESTID('update-notices')}.getBoundingClientRect()
+    const bar = ${TESTID('sub-actions-bar')}.getBoundingClientRect()
+    return notices.height > 0 && notices.bottom < bar.top
+  })()`)
+  check('sem nada aberto, as atualizações voltam longe da barra', free)
+  await openVoiceSettings()
+  check('nenhum aviso cobre as configurações', await evaluate(`(() => { const box = ${TESTID('update-toast-balloon')}.getBoundingClientRect(); return !document.elementFromPoint(box.left + box.width / 2, box.top + box.height / 2)?.closest('[data-testid=corner-notices]') })()`))
+  await screenshot('configuracoes-com-avisos')
+  await closeSettings()
+  await evaluate(`${STORE_JS('updater')}.status = 'idle'`)
 }
 
 async function checkTypedReply() {
@@ -292,6 +426,8 @@ async function main() {
 
   await checkMissingWhisper()
   await installWhisper()
+  await checkLanguageFollowsApp()
+  await checkVoiceSettings()
   // O botão de ditado consulta o Whisper ao ser montado: sair e voltar o faz ver a instalação feita por fora do app.
   await openConversation()
   await sleep(SETTLE_MS)
@@ -299,6 +435,9 @@ async function main() {
   await checkDictation()
   await evaluate(`(() => { const field = document.querySelector('form input[role=combobox]'); field.value = ''; field.dispatchEvent(new Event('input', { bubbles: true })) })()`)
 
+  await checkCanvasFillsArea('na página', ['artifacts-back'])
+  await checkNoOverlap()
+  rmSync(join(FAKE_DIR, 'fake-log.jsonl'), { force: true })
   check('a chamada começa', await startCall())
   check('o modo padrão é o equilibrado', await evaluate(`${TESTID('voice-call-mode')}.innerText.includes('Equilibrado')`))
   check('a onda da voz aparece na barra', await exists('voice-call-waveform'))
@@ -322,6 +461,15 @@ async function main() {
   await evaluate(`document.documentElement.style.colorScheme = 'dark'`)
   await startCall()
   await dismissCornerOverlays(evaluate)
+  await evaluate(`${STORE_JS('voiceCall')}.noSignal = true`)
+  await sleep(SETTLE_MS)
+  const silence = await evaluate(`(() => {
+    const notice = ${TESTID('mic-silence-popover')}?.getBoundingClientRect()
+    return Boolean(notice?.width) && notice.top >= 0 && notice.bottom <= ${TESTID('sub-actions-bar')}.getBoundingClientRect().top
+  })()`)
+  check('o aviso de microfone sem som não cobre os controles', silence)
+  await screenshot('chamada-sem-som')
+  await evaluate(`${STORE_JS('voiceCall')}.noSignal = false`)
   await sleep(SETTLE_MS)
   await screenshot('chamada-escuro')
   await evaluate(`document.documentElement.style.colorScheme = 'light'`)

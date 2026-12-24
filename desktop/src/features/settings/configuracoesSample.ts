@@ -1,7 +1,7 @@
 import { i18n } from '../../i18n'
-import { ACTION_BAR_SECTION, GENERAL_SECTION, PRIVACY_SECTION, UPDATES_SECTION } from './catalog/appSections'
-import { MCP_SECTION, PROVIDERS_SECTION, SEARCH_SECTION, TRANSCRIPTION_SECTION } from './catalog/aiSections'
-import { ADVISOR_SECTION, EXECUTION_SECTION, MEMORY_SKILLS_SECTION, PERMISSIONS_SECTION, USAGE_LIMITS_SECTION } from './catalog/flowSections'
+import { ACTION_BAR_SECTION, GENERAL_SECTION, PRIVACY_SECTION } from './catalog/appSections'
+import { MCP_SECTION, PROJECTS_SECTION, PROVIDERS_SECTION, SEARCH_SECTION, TRANSCRIPTION_SECTION } from './catalog/aiSections'
+import { ADVISOR_SECTION, MEMORY_SKILLS_SECTION, PERMISSIONS_SECTION, USAGE_LIMITS_SECTION } from './catalog/flowSections'
 import { SECTION_IDS, type SettingsSectionData } from './catalog/settingsCatalogTypes'
 
 export type { SettingsAction, SettingsActionId, SettingsControl, SettingsItem, SettingsPanelEditor } from './catalog/settingsCatalogTypes'
@@ -41,24 +41,23 @@ function navGroup(labelKey: string, sections: readonly string[]): SettingsNavGro
 }
 
 export const SETTINGS_NAV_GROUPS: readonly SettingsNavGroup[] = [
-  navGroup('settings.groups.app', [SECTION_IDS.general, SECTION_IDS.projects, SECTION_IDS.actionBar, SECTION_IDS.updates, SECTION_IDS.privacy]),
-  navGroup('settings.groups.aiProviders', [SECTION_IDS.providers, SECTION_IDS.search, SECTION_IDS.mcp, SECTION_IDS.transcription]),
-  navGroup('settings.groups.flowSecurity', [SECTION_IDS.execution, SECTION_IDS.permissions, SECTION_IDS.advisor, SECTION_IDS.memorySkills, SECTION_IDS.usageLimits]),
+  navGroup('settings.groups.app', [SECTION_IDS.general, SECTION_IDS.actionBar, SECTION_IDS.transcription, SECTION_IDS.projects, SECTION_IDS.privacy]),
+  navGroup('settings.groups.aiProviders', [SECTION_IDS.providers, SECTION_IDS.search, SECTION_IDS.mcp]),
+  navGroup('settings.groups.flowSecurity', [SECTION_IDS.permissions, SECTION_IDS.usageLimits, SECTION_IDS.memorySkills, SECTION_IDS.advisor]),
 ]
 
 // A ordem aqui é a da busca: seções mais procuradas primeiro.
 export const SETTINGS_SECTIONS: readonly SettingsSectionData[] = [
   GENERAL_SECTION,
   PROVIDERS_SECTION,
-  EXECUTION_SECTION,
   PERMISSIONS_SECTION,
   ACTION_BAR_SECTION,
   MEMORY_SKILLS_SECTION,
   USAGE_LIMITS_SECTION,
-  UPDATES_SECTION,
   ADVISOR_SECTION,
   SEARCH_SECTION,
   MCP_SECTION,
   TRANSCRIPTION_SECTION,
+  PROJECTS_SECTION,
   PRIVACY_SECTION,
 ]

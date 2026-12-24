@@ -9,6 +9,7 @@ const OUT_DIR = process.argv[2] ?? 'e2e/evidencias-configuracoes-modal'
 const SETTLE_MS = 150
 const DESKTOP = { width: 1440, height: 900 }
 const NARROW = { width: 700, height: 700 }
+const DATA_FOLDER = 'C:/dados/com.vokia.desktop'
 const ESCAPE = { key: 'Escape', code: 'Escape', windowsVirtualKeyCode: 27 }
 const kit = createKit({
   identifier: 'configuracoes-modal',
@@ -43,6 +44,8 @@ const TAURI_IPC = `(() => {
     get_economy_level: () => ({ level: 'off', auto: 'off', engagedByAuto: false }),
     get_firecrawl_status: () => ({ consent: 'undecided', backend: 'none', hasApiKey: false, localAvailable: false, npxAvailable: false }),
     get_plan_usage: () => ({ providers: [], activeLimits: [], pendingReturns: [], warnThreshold: 80, pauseThreshold: 95, fetchedAtMs: 0 }),
+    'plugin:path|resolve_directory': () => ${JSON.stringify(DATA_FOLDER)},
+    whisper_status: () => ({ binaryInstalled: true, activeModel: 'base', language: 'app', appLanguage: 'pt', livePreview: true, microphoneId: '', callIntent: 'balanced', ready: true, models: [{ id: 'base', label: 'Base', sizeMb: 142, downloaded: true, fileSizeBytes: 1 }, { id: 'large-v3-turbo', label: 'Large v3 Turbo', sizeMb: 1620, downloaded: false, fileSizeBytes: null }] }),
     get_agent_sections: () => ({ sections: [], assignments: {} }),
   }
   let nextCallback = 1
@@ -125,7 +128,38 @@ async function checkSections() {
     if (!state.filled || state.overflow > 1 || state.height !== height) broken.push({ label, ...state })
     await screenshot(`secao-${index}`)
   }
+  await checkSearch()
+  await checkContents()
   check(`as ${labels.length} seções aparecem inteiras, sem mudar a altura do modal`, labels.length > 0 && broken.length === 0, broken)
+}
+
+async function searchFor(text) {
+  await evaluate(`(() => { const input = ${byTestId('settings-search')}; input.focus(); input.value = ${JSON.stringify(text)}; input.dispatchEvent(new Event('input', { bubbles: true })) })()`)
+  await sleep(SETTLE_MS)
+  return evaluate(`${NAV_BUTTONS}.map((button) => button.innerText.replaceAll('\\n', ' | ').trim())`)
+}
+
+async function checkSearch() {
+  const all = await evaluate(`${NAV_BUTTONS}.length`)
+  const quota = await searchFor('cota')
+  check('buscar uma opção mostra a seção e a opção que casou', quota.length === 1 && quota[0].includes('Uso e limites') && quota[0].includes('cota'), quota)
+  await screenshot('busca')
+  const microphone = await searchFor('microfone')
+  check('a busca acha seções com tela própria', microphone.length === 1 && microphone[0].includes('Voz'), microphone)
+  await send('Input.dispatchKeyEvent', { type: 'keyDown', key: 'Enter', code: 'Enter', windowsVirtualKeyCode: 13 })
+  await sleep(SETTLE_MS)
+  check('Enter abre o primeiro resultado', (await activeSection())?.startsWith('Voz'), await activeSection())
+  check('busca sem resultado avisa', (await searchFor('xyzxyz')).length === 0 && (await evaluate(`${MODAL}.innerText.includes('Nada encontrado')`)))
+  await escape()
+  check('Escape limpa a busca e mantém o modal aberto', (await exists(MODAL)) && (await evaluate(`${NAV_BUTTONS}.length`)) === all)
+}
+
+async function checkContents() {
+  await openSection('Geral')
+  const labels = await evaluate(`${MODAL}.innerText.split('\\n').filter((line) => line.trim() === 'Idioma').length`)
+  check('o idioma aparece uma vez só', labels === 1, labels)
+  await openSection('Privacidade e dados')
+  check('a pasta de dados é a real', (await evaluate(`${byTestId('settings-app-data-folder')}?.innerText`)) === DATA_FOLDER)
 }
 
 async function checkDeepLinks() {

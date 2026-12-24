@@ -21,7 +21,7 @@ import Balloon from '../balloon/Balloon.vue'
 import BtwWindow from './bar/BtwWindow.vue'
 import { useErrorNotices } from '../balloon/useErrorNotices'
 import PanelShell from '../panel/PanelShell.vue'
-import { BAR_COLLAPSE_TOTAL_MS, BAR_ELEVATED_WRAP_CLASSES, BAR_FADE_CLASSES, BAR_PROTOTYPE_WRAP_CLASSES, BAR_SPRING, BAR_WRAP_CLASSES, PILL_CLASSES, PILL_ULTRA_CLASSES } from './bar/barClasses'
+import { BAR_COLLAPSE_TOTAL_MS, BAR_ELEVATED_WRAP_CLASSES, BAR_FADE_CLASSES, BAR_POPUPS_CLASSES, BAR_PROTOTYPE_WRAP_CLASSES, BAR_SPRING, BAR_WRAP_CLASSES, PILL_CLASSES, PILL_ULTRA_CLASSES } from './bar/barClasses'
 import { useProjectPages } from '../../shell/pagesIsland/useProjectPages'
 import { useNavigation } from '../../shell/useNavigation'
 import { useShellLayout } from '../../shell/useShellLayout'
@@ -52,6 +52,7 @@ import { useBarPopovers } from './bar/useBarPopovers'
 import { listenFileDrops } from '../attachments/attachmentsApi'
 import SubActionsBar from './bar/SubActionsBar.vue'
 import { useVoiceCallStore } from './bar/voiceCall/useVoiceCallStore'
+import MicrophoneSilencePopover from '../transcription/MicrophoneSilencePopover.vue'
 import VoiceCallCard from './bar/voiceCall/VoiceCallCard.vue'
 import VoiceCallIsland from './bar/voiceCall/VoiceCallIsland.vue'
 
@@ -291,12 +292,17 @@ function onPointerLeave(): void {
     v-if="connection.online"
     :class="wrapClasses"
   >
-    <VoiceCallCard v-if="voiceCall.target" :target="voiceCall.target" />
-    <template v-else>
-      <BtwWindow />
-      <Balloon />
-      <PanelShell v-if="!panelAnchoredToIcon" />
-    </template>
+    <div :class="BAR_POPUPS_CLASSES" data-testid="action-bar-popups">
+      <template v-if="voiceCall.target">
+        <MicrophoneSilencePopover v-if="voiceCall.noSignal" inline />
+        <VoiceCallCard :target="voiceCall.target" />
+      </template>
+      <template v-else>
+        <Balloon />
+        <BtwWindow />
+        <PanelShell v-if="!panelAnchoredToIcon" />
+      </template>
+    </div>
     <SubActionsBar />
     <motion.form
       ref="pillRef"

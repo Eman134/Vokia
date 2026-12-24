@@ -1,0 +1,253 @@
+{
+  "mcpTools": {
+    "list_backlog": {
+      "description": "Lists up to 50 backlog cards."
+    },
+    "read_card": {
+      "description": "Reads a card (column, owner, description, activity)."
+    },
+    "create_card": {
+      "description": "Creates a card in triage (unique title).",
+      "params": {
+        "flow": "Flow id/name (Ember only)."
+      }
+    },
+    "move_card": {
+      "description": "Moves a card to another column."
+    },
+    "update_card": {
+      "description": "Edits card, effort, style, or completed_stage_ids.",
+      "params": {
+        "effort": "Fibonacci: 1|2|3|5|8|13."
+      }
+    },
+    "backlog_add_label": {
+      "description": "Adds a label to a card."
+    },
+    "backlog_remove_label": {
+      "description": "Removes a label from a card."
+    },
+    "backlog_set_responsible": {
+      "description": "Sets card owner, public_id, or execution_style.",
+      "params": {
+        "public_id": "e.g. FIL01."
+      }
+    },
+    "submit_for_review": {
+      "description": "Moves card to In review for final validation.",
+      "params": {
+        "item_id": "Card ID (optional in turn).",
+        "note": "Short summary."
+      }
+    },
+    "backlog_archive_item": {
+      "description": "Archives a card."
+    },
+    "backlog_restore_item": {
+      "description": "Restores an archived card."
+    },
+    "backlog_delete_item": {
+      "description": "Deletes the card once the user confirms; stages and plan stay."
+    },
+    "request_decision": {
+      "description": "Asks decision (title≤120, detail≤600, questions?). Plans: save_item_plan."
+    },
+    "propose_request": {
+      "description": "Flags reply as backlog proposal (non-blocking)."
+    },
+    "delegate": {
+      "description": "Delegates to agent (≤{max}/reply; without notify:true needs task/what/why/done/returns; with notify:true only agent+task).",
+      "params": {
+        "agent": "\"all\" = every agent (Ember only)."
+      }
+    },
+    "get_variables": {
+      "description": "Lists visible task variables."
+    },
+    "set_variable": {
+      "description": "Writes variable (op: set|append, share:false private)."
+    },
+    "save_item_plan": {
+      "description": "Saves plan (vazio|proposto|vinculado). vinculado needs plan{id,name,meta}. {planHint}",
+      "params": {
+        "public_id": "e.g. FIL01.",
+        "proposal": "#plano-pronto format."
+      }
+    },
+    "artifact_set_criterion": {
+      "description": "Checks criterion c<n> on plano-<card>."
+    },
+    "artifact": {
+      "description": "Project artifacts. op: list|read|create|update|check."
+    },
+    "list_movements": {
+      "description": "Lists recent agent handoffs."
+    },
+    "post_channel_message": {
+      "description": "Posts to a member channel."
+    },
+    "memory_graph_query": {
+      "description": "Queries memory graph (2 hops) by query/task."
+    },
+    "memory_graph_save": {
+      "description": "Saves decision/map to graph (relations.to: memory:|file:|card:|keyword:<id>).",
+      "params": {
+        "category": "decisao|macro|mapa-arquivos|padrao",
+        "keywords": "Keywords."
+      }
+    },
+    "report_problem": {
+      "description": "Reports blocking env issue and awaits user."
+    },
+    "firecrawl": {
+      "description": "firecrawl_scrape{url}, firecrawl_parse{filePath}, firecrawl_search{query}."
+    },
+    "shell": {
+      "description": "Runs bash commands in project folder."
+    },
+    "app_commands_list": {
+      "description": "Lists app commands/schemas (worker: artifacts/attachments/search)."
+    },
+    "app_command_call": {
+      "description": "Calls command from app_commands_list."
+    }
+  },
+  "mcpResults": {
+    "titleTooLong": "The card title is longer than 200 characters.",
+    "systemFailure": "Could not access the backlog right now. Try again later.",
+    "emptyBacklog": "No cards.",
+    "noDescription": "no description",
+    "updateWithoutFields": "Provide the new title or the new description: with neither there is nothing to update.",
+    "variablesFailure": "Could not access the variables right now. Try again later.",
+    "noVariablesInExchange": "This task does not use variables: there is nothing to record. Answer with text only.",
+    "invalidOp": "Invalid operation. Use set or append.",
+    "emptyValue": "The value cannot be empty.",
+    "nonIntegerValue": "The numeric value must be an integer.",
+    "unsupportedValue": "The value must be a text or an integer.",
+    "decisionRegistered": "Decision registered. Finish the reply now.",
+    "decisionTooLong": "Decision too long: title up to {title} and detail up to {detail} characters. Keep the context in your reply text and call request_decision again with just the question.",
+    "decisionQuestionsInText": "The title/detail holds several questions. Call request_decision again with kind pergunta, a short title and each question as an item of questions (with options when there are any).",
+    "decisionAlreadyRegistered": "A decision is already registered in this reply. Finish the reply now.",
+    "proposalRegistered": "Proposal registered. Write the reply normally.",
+    "proposalAlreadyRegistered": "A request has already been proposed in this reply.",
+    "proposalEmptyTitle": "The request title cannot be empty.",
+    "criterionDone": "checked",
+    "criterionUndone": "unchecked",
+    "invalidArguments": "Invalid arguments for {tool} ({error}): check the tool schema.",
+    "invalidArgumentsHint": "Invalid arguments for {tool} ({error}; {hint}): check the tool schema.",
+    "hintExpectedObject": "expected a JSON object (required: {required})",
+    "hintFieldType": "field `{key}` received {got}, expected {expected}",
+    "none": "none",
+    "anyValidValue": "a valid value",
+    "delegationRegistered": "Delegation registered.",
+    "delegationReplaced": "Delegation to {agent} updated: the previous one, with the same kind and item in this reply, was replaced.",
+    "delegationsHeader": "Delegations in this reply ({used} of {max} with a return):",
+    "delegationContinue": "You can register another delegation; when there are no more requests, end your reply.",
+    "delegationLimit": "Limit of {max} delegations with a return per reply reached; notices with notify true still fit.",
+    "delegationGeneralKind": "general",
+    "delegationNoItem": "no item",
+    "delegationNoticeStatus": "notice, answer comes back to you",
+    "delegationPendingStatus": "pending",
+    "problemRecorded": "Problem recorded and shown to the user. Continue if you can; otherwise end your reply stating the blocker.",
+    "problemEmpty": "Describe the problem in problem.",
+    "problemNotice": "{agent} reported a problem: {problem}",
+    "problemActivity": "Problem reported by {agent}: {problem}",
+    "problemDecisionOpened": "Problem recorded and a decision was opened for the user. End your reply now and wait for their choice.",
+    "problemDecisionTitle": "{agent} reported a problem",
+    "problemOptionSolve": "Solve it yourself",
+    "problemOptionContinue": "Continue with the current agents",
+    "questionsNeedPergunta": "Question rounds (questions) use kind pergunta.",
+    "questionsTooMany": "A round accepts at most {max} questions.",
+    "questionEmptyTitle": "Question {n} has no title.",
+    "questionMultiWithoutOptions": "Question {n} is multi and needs at least 2 options.",
+    "questionUnknownRecommended": "The recommended option \"{recommended}\" of question {n} is not among its options.",
+    "delegationNoProvider": "{agent} has no provider configured: the user must choose a provider for the agent or a default LLM before it can receive card delegation.",
+    "delegationNoTools": "{agent} uses a provider without tool support (MCP or Vokia CLI) and cannot receive card delegation.",
+    "delegationToSelf": "You cannot delegate to yourself.",
+    "delegationUnknownAgent": "There is no agent named {name}. Colleagues: {colleagues}.",
+    "delegationKindInvalid": "Invalid request kind.",
+    "delegationEventInvalid": "Invalid event.",
+    "choiceAllowed": "{invalid} Use one of: {allowed}.",
+    "itemNotInBacklog": "Item {item} does not exist in this project's backlog.",
+    "delegationSoloCard": "This card is in end-to-end (solo) mode: carry out the implementation directly without delegating execution stages. If you want another agent's opinion or a one-off review, consult them as an observer/reviewer using kind=\"revisar\" or kind=\"pesquisar\".",
+    "soloObserverBanner": "[Observer/reviewer mode — card running end to end]\nYou are taking part only as an observer and reviewer for this card.\nDo NOT edit files, do NOT change code and do NOT delegate stages to other agents.\nAnswer concisely with only your opinion, technical assessment, risks or improvement suggestions for the owner.",
+    "broadcastEmberOnly": "Only Ember sends a request to every agent. Delegate to an agent by name.",
+    "broadcastNoTargets": "No agent available to receive the request: all are paused or lack a provider with tools.",
+    "broadcastRegistered": "Request registered for {count} agents: {agents}. End your reply: each one answers the request.",
+    "broadcastSkipped": "Not reached (paused or without a provider with tools): {agents}. Tell the user."
+  },
+  "mcpBacklog": {
+    "moreCards": "({skipped} more older cards not listed)",
+    "column": "Column: {value}",
+    "owner": "Owner: {value}",
+    "origin": "Origin: {value}",
+    "styleSolo": "End to end (solo agent; other agents only as observers/reviewers)",
+    "styleTeam": "Flow (orchestrated in stages)",
+    "executionMode": "Execution mode: {label}",
+    "userRequestHint": "literal text; it takes precedence over the description and the plan. Do not rename or replace its names, numbers or text",
+    "description": "Description: {value}",
+    "closedAt": "Completed at: {date} (closedAt: {ms})",
+    "closedAtUnknown": "Completed at: (closedAt: {ms})",
+    "plan": "Plan: {parent}",
+    "stageCriterion": "Criterion for this stage: {plan} c{number}",
+    "stageBriefHeading": "Delegation for this stage:",
+    "stagesDone": "Stages completed: {done} of {total}",
+    "leaderOf": "{team} (leader {leader})",
+    "none": "none",
+    "teamRequired": "Provide the card's flow in the flow field. Flows with an available leader: {leaders}.",
+    "teamNotFound": "There is no flow {requested}. Flows: {teams}.",
+    "teamWithoutLeader": "Flow {team} has no available leader. Flows with an available leader: {leaders}.",
+    "notTeamLeader": "{name} is not a flow leader. Delegate to the flow leader ({leaders}) and ask in the task that they pass the request on to {name}.",
+    "planSaved": "Plan of card {id} saved.",
+    "effortSet": "Effort of card {id} set to Fib {effort}.",
+    "styleSet": "Execution mode of card {id} set to {style}.",
+    "archived": "Card {id} archived.",
+    "restored": "Card {id} restored.",
+    "deleted": "Card {id} deleted.",
+    "stagesCompleted": "Stages completed in {id}: {stages}.",
+    "itemIdRequired": "Provide item_id to send the card to final validation.",
+    "submittedForReview": "Card {id} sent to In review with the final validation decision open.",
+    "cardCreated": "Card {id} created: {title}.",
+    "cardUpdated": "Card {id} updated: {title}.",
+    "cardMoved": "Card {id} moved to {column}.",
+    "cardUnchangedUpdate": "Card {id} is already like this: nothing changed.",
+    "cardUnchangedColumn": "Card {id} is already in {column}.",
+    "labelAdded": "Label {label} added to card {id}.",
+    "labelRemoved": "Label {label} removed from card {id}.",
+    "responsibleSet": "Responsible of card {id} set to {name}."
+  },
+  "mcpShell": {
+    "unrestrictedOnly": "The shell tool is only available in projects at the Unrestricted level.",
+    "commandCountRange": "Send from 1 to {max}.",
+    "emptyCommand": "Empty command in the batch.",
+    "commandTooLong": "Command exceeds the character limit: {max}.",
+    "captureFailed": "Failed to prepare output capture: {error}",
+    "spawnFailed": "Failed to start: {error}",
+    "waitFailed": "Failed to wait for the process: {error}",
+    "shellMissing": "The command needs a shell and Git Bash was not found.",
+    "deniedByUser": "[denied by the user]",
+    "killedBySignal": "killed by signal",
+    "timedOut": "timed out, process killed after {seconds} s",
+    "truncated": "output truncated in the middle: {bytes} bytes"
+  },
+  "mcpRelay": {
+    "spawnFailed": "failed to start stdio MCP server '{name}': {error}",
+    "stdinUnavailable": "stdin unavailable for MCP server '{name}'",
+    "stdoutUnavailable": "stdout unavailable for MCP server '{name}'",
+    "exitedUnexpectedly": "stdio MCP server exited unexpectedly",
+    "writeFailed": "failed to write to the stdio MCP server: {error}",
+    "channelClosed": "stdio MCP reply channel closed",
+    "replyTimeout": "timed out waiting for the stdio MCP server reply",
+    "invalidJson": "Invalid JSON",
+    "bridgeFailed": "Vokia MCP bridge failure: {error}"
+  },
+  "mcpArtifacts": {
+    "blockedReasonDefault": "Step/criterion blocked by the agent.",
+    "blockedTitle": "Blocked criterion: {id}",
+    "blockedOptions": {
+      "unblock": "Unblock and retry",
+      "skip": "Skip criterion and proceed",
+      "stop": "Stop execution"
+    }
+  }
+}

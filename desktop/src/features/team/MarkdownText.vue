@@ -9,6 +9,7 @@ import { composerDraftKey, useConversationDrafts } from './useConversationDrafts
 import { useFeed } from './useFeed'
 import { useRoster } from './useRoster'
 import { renderMarkdown } from './markdown'
+import { useMessageLookup } from './useMessageLookup'
 import { useMarkdownMentions } from './useMarkdownMentions'
 import { useRemovedArtifactMarks } from './useRemovedArtifactMarks'
 import { useRequests } from './useRequests'
@@ -18,6 +19,7 @@ const MENTION_SELECTOR = '[data-mention]'
 const TASK_MENTION_SELECTOR = '[data-task-mention]'
 const ARTIFACT_MENTION_SELECTOR = '[data-artifact-id]'
 const ARTIFACT_GROUP_MENTION_SELECTOR = '[data-artifact-group-id]'
+const MESSAGE_REF_SELECTOR = '[data-message-ref]'
 const COPY_CODE_SELECTOR = '[data-copy-code]'
 const CHECK_INDEX_ATTRIBUTE = 'checkIndex'
 const REMOVED_ATTRIBUTE = 'removed'
@@ -30,6 +32,7 @@ const openTarget = useOpenTarget()
 const projects = useProjects()
 const artifacts = useArtifacts()
 const mentions = useMarkdownMentions()
+const findMessage = useMessageLookup()
 const requests = useRequests()
 const backlog = useBacklog()
 const drafts = useConversationDrafts()
@@ -90,6 +93,12 @@ function insertMention(event: MouseEvent): void {
     if (artifactElement?.dataset[REMOVED_ATTRIBUTE] !== 'true') void openArtifactTarget(artifactId, event)
     return
   }
+  const messageTime = target?.closest<HTMLElement>(MESSAGE_REF_SELECTOR)?.dataset.messageRef
+  if (messageTime) {
+    const message = findMessage(Number(messageTime))
+    if (message) navigation.openMessage(message)
+    return
+  }
   const taskElement = target?.closest<HTMLElement>(TASK_MENTION_SELECTOR)
   const itemId = taskElement?.dataset.taskMention
   if (itemId) {
@@ -128,6 +137,7 @@ const html = computed(() =>
     taskMentions: mentions.taskMentions,
     artifactMentions: mentions.artifactMentions,
     artifactGroupMentions: mentions.artifactGroupMentions,
+    findMessage,
   }),
 )
 const root = ref<HTMLElement>()

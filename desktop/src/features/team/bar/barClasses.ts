@@ -14,6 +14,9 @@ export const BAR_ELEVATED_WRAP_CLASSES = `${BAR_POSITION_BASE} ${BAR_COMPOSER_OF
 export const BATCH_BAR_WRAP_CLASSES = `${BAR_POSITION_BASE} ${BATCH_BAR_BOTTOM_CLASSES}`
 // Protótipo no panel: a barra fica dentro das bordas dele (--bar-left e --bar-right vêm de App.vue).
 export const BAR_PROTOTYPE_WRAP_CLASSES = `pointer-events-none fixed z-40 left-[calc(var(--bar-left)+--spacing(4))] right-[calc(var(--bar-right)+--spacing(4))] flex justify-center ${BAR_BOTTOM_CLASSES}`
+// Avisos, /btw, painel e cartão da chamada dividem uma coluna acima da barra: cada um ocupa o seu espaço, sem cobrir o outro.
+export const BAR_POPUPS_CLASSES =
+  'pointer-events-none absolute bottom-full left-1/2 mb-3 flex max-h-[calc(100vh-14rem)] w-full -translate-x-1/2 flex-col items-center gap-3'
 // Largura e altura da pílula são animadas pelo `layout` do Motion (FLIP com mola), não por transição CSS.
 export const PILL_CLASSES =
   'pointer-events-auto relative flex h-12 items-center gap-3 rounded-full border border-line bg-surface pl-2.5 pr-1.5 shadow-bar'

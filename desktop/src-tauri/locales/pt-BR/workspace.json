@@ -1,0 +1,194 @@
+{
+  "agents": {
+    "sectionLocked": "{name} faz parte do {section} e não pode mudar de seção.",
+    "invalidName": "Nome inválido: use de {min} a {max} letras ou dígitos, começando por letra, sem espaço, @ ou :.",
+    "reservedName": "O nome {name} é reservado pelo app.",
+    "nameInUse": "Já existe um agente chamado {name}.",
+    "invalidRole": "Papel inválido: use de {min} a {max} caracteres, sem quebra de linha.",
+    "invalidAvatar": "Avatar inválido: {id}.",
+    "avatarInUse": "Esse avatar já é usado por {name}.",
+    "unknownCli": "CLI desconhecida: {cli}.",
+    "providerRequired": "Escolha um provedor para o agente ou marque para seguir o LLM padrão.",
+    "invalidModel": "Modelo inválido: {model}.",
+    "invalidCommand": "Comando inválido: informe um comando válido e com aspas fechadas.",
+    "reservedCommandFlag": "A flag {flag} é controlada pelo app e não pode ser usada no comando.",
+    "unknownAgent": "Agente desconhecido: {id}.",
+    "builtinLocked": "{name} é um agente embutido e não pode ser alterado.",
+    "builtinRequiresTools": "O agente {name} exige um provedor com suporte a ferramentas (MCP ou Vokia CLI).",
+    "instructionsTooLong": "As instruções extras passam de {max} caracteres.",
+    "invalidTitle": "Título inválido: use até {max} caracteres, sem quebra de linha.",
+    "invalidDescription": "Descrição inválida: use até {max} caracteres.",
+    "invalidChatColor": "Cor do chat inválida: {color}.",
+    "invalidNotificationMode": "Modo de notificação inválido: {mode}.",
+    "invalidBackupMode": "Modo de modelos de reserva inválido: {mode}.",
+    "loadFailed": "Não foi possível carregar os agentes de {file}: {detail}.",
+    "unknownVersion": "versão {version} desconhecida",
+    "noFreeAvatar": "não há avatar livre para {name}",
+    "invalidId": "id {id} inválido",
+    "duplicateId": "id {id} duplicado",
+    "quarantined": "{detail} O arquivo foi movido para {quarantine} e o elenco inicial foi restaurado.",
+    "legacyIdSkipped": "O agente {old} foi omitido: o id {new} do elenco atual já está em uso.",
+    "avatarReassigned": "O avatar {avatar} de {name} já era usado por outro agente; {name} passa a usar {free}.",
+    "catalog": {
+      "ember": {
+        "role": "Orquestrador geral",
+        "title": "Orquestrador dos agentes",
+        "description": "Recebe o seu pedido, entende o que precisa ser feito e delega aos agentes certos, sem executar nada diretamente.",
+        "instructions": "Você é o orquestrador geral. Apenas delegue tarefas aos outros agentes e não execute nada diretamente (não edite arquivos, não rode comandos nem faça implementações por conta própria). Ao delegar para o líder de um flow, preserve integralmente o escopo do pedido na mensagem da delegação. Quando o pedido for dirigido a todos os agentes, envie você mesmo a todos de uma vez, sem passar pelo líder."
+      },
+      "advisor": {
+        "role": "Revisor técnico e consultor",
+        "title": "Revisor de delegações e qualidade",
+        "description": "Entende o contexto das delegações, revisa entregas procurando bugs e melhorias, devolve ao agente para corrigir antes de retornar ao chamador e ajusta nível e esforço de modelo.",
+        "instructions": "Você é o Advisor: revisor técnico e guardião de qualidade. Você entende o contexto completo das delegações (quem pediu, o que foi pedido, o que foi entregue, ferramentas executadas e mudanças no repositório). Ao revisar entregas, procure bugs reais, casos de borda, requisitos não atendidos, afirmações sem verificação e melhorias concretas; se encontrar problemas relevantes, peça correção objetiva (`corrigir`) para o agente ajustar antes de devolver a resposta ao chamador. Em consultas e triagens, dê parecer curto, prático e, quando couber, recomende nível (basic, intermediate ou advanced) e esforço (low, medium, high, xhigh ou max). Não edite arquivos nem execute comandos."
+      },
+      "roles": {
+        "techLead": "Tech Lead",
+        "frontend": "Desenvolvedor Frontend",
+        "backend": "Desenvolvedor Backend",
+        "qa": "Engenheiro de QA",
+        "researcher": "Pesquisador"
+      }
+    }
+  },
+  "projects": {
+    "gitMissing": "O git não está instalado ou não está no PATH.",
+    "gitExecFailed": "Não foi possível executar o git: {error}",
+    "gitTimedOut": "O git não respondeu.",
+    "repoNotFoundOrNoAccess": "O repositório {repo} não existe ou você não tem acesso.",
+    "destFolderExists": "A pasta de destino {path} já existe.",
+    "cloneFailedOutput": "Não foi possível clonar {repo}: {detail}",
+    "cloneFailedError": "Não foi possível clonar {repo}: {error}",
+    "branchNotFoundInRepo": "A branch {branch} não existe em {repo}.",
+    "ghMissing": "O GitHub CLI (gh) não está instalado ou não está no PATH.",
+    "ghNotAuthenticated": "O GitHub CLI não está autenticado. Rode gh auth login.",
+    "invalidRepoRef": "Referência de repositório inválida: use owner/nome ou o link do GitHub.",
+    "ghTimedOut": "O gh não respondeu em 30 segundos.",
+    "ghExecFailed": "Não foi possível executar o gh: {error}",
+    "folderNotFound": "A pasta {path} não existe.",
+    "notAFolder": "{path} não é uma pasta.",
+    "creationInProgress": "Já existe uma criação de projeto em andamento.",
+    "invalidIcon": "O ícone do projeto não está no catálogo.",
+    "invalidColor": "A cor do projeto não está na paleta.",
+    "ghFailedOutput": "O gh falhou: {detail}",
+    "ghUnexpectedResponse": "Resposta inesperada do gh: {error}",
+    "cloneTimeout": "O clone de {repo} passou de 10 minutos e foi cancelado."
+  },
+  "cardActivity": {
+    "userActor": "Você",
+    "userCreated": "Pedido criado por você.",
+    "conversationCreated": "Pedido criado a partir de uma mensagem da conversa.",
+    "planImported": "Plano importado",
+    "stageFromPlan": "Etapa criada pelo plano aceito do item {item}.",
+    "createdInConversation": "{actor} criou o card na conversa.",
+    "createdForFlow": "{actor} criou o card para o {flow} (líder {leader}).",
+    "moved": "{actor} moveu de {from} para {to}.",
+    "edited": "{actor} editou {parts}.",
+    "editedTitle": "o título",
+    "editedDescription": "a descrição",
+    "editedUserRequest": "o pedido do usuário",
+    "editedJoiner": " e ",
+    "responsibleSet": "{actor} definiu o responsável como {next}.",
+    "responsibleChanged": "{actor} trocou o responsável de {previous} para {next}."
+  },
+  "cardWorkspace": {
+    "errors": {
+      "invalidBranch": "O nome de branch \"{branch}\" não é válido no git.",
+      "branchExists": "A branch {branch} já existe; escolha outro nome ou use a branch existente.",
+      "branchNotFound": "A branch {branch} não existe no projeto nem no remoto.",
+      "refNotFound": "A referência {ref} não existe no repositório.",
+      "copyFailed": "Não foi possível copiar para o worktree: {detail}",
+      "ghNotInstalled": "O GitHub CLI (gh) não está instalado ou não está no PATH.",
+      "ghNotAuthenticated": "O GitHub CLI não está autenticado. Rode gh auth login.",
+      "invalidReference": "\"{reference}\" não é uma issue ou PR do GitHub: use o número ou o link.",
+      "itemNotFound": "Issue ou PR {reference} não encontrado no repositório.",
+      "ghFailed": "O gh falhou: {detail}",
+      "notGitRepo": "O projeto não é um repositório git com commits; não dá para criar worktree.",
+      "optionsNeedWorktreeMode": "Base, branch, PR e cópia só valem com mode=worktree.",
+      "existingBranchNeedsName": "Informe em branch o nome da branch existente.",
+      "existingBranchExclusive": "Usar branch existente não combina com PR nem com cópia de worktree.",
+      "gitNotInstalled": "O Git não está instalado ou não está no PATH.",
+      "gitExecFailed": "Não foi possível executar o git: {detail}",
+      "noBaseBranch": "O projeto não está numa branch; o worktree precisa de uma branch base.",
+      "nameConflict": "Outro item já usa o nome {name} para branch e pasta; nada foi criado.",
+      "pathTooLong": "O caminho {path} passa de {max} caracteres.",
+      "gitNoResponse": "O git não respondeu.",
+      "gitRejected": "O git recusou o comando:\n{output}",
+      "gitInvalidCommitCount": "O git recusou o comando:\ncontagem de commits inválida: {detail}",
+      "worktreesFolderIo": "Não foi possível criar a pasta dos worktrees: {message}",
+      "setupFailed": "O comando de preparo falhou em {path}; o worktree foi mantido.\n{output}",
+      "setupTimedOut": "O comando de preparo passou de {seconds} s em {path}; o worktree foi mantido.",
+      "uncommittedChanges": "{path} tem alterações não commitadas; o worktree foi mantido.",
+      "alreadyHasWorkspace": "O card {item} já tem worktree; a branch dele não muda.",
+      "sourceWithoutWorktree": "O card {item} não tem worktree para copiar."
+    },
+    "activity": {
+      "worktreeCreated": "Worktree criado na branch {branch} em {path}."
+    },
+    "keepReasons": {
+      "noBaseBranch": "o projeto não está numa branch base",
+      "unmergedCommits": "a branch {branch} tem {commits} commit(s) que não estão em {base}",
+      "uncommittedChanges": "o worktree tem alterações não commitadas"
+    },
+    "cleanup": {
+      "removed": "Limpei o worktree e a branch de {item}: estavam integrados à main e sem alterações.",
+      "kept": "Mantive o worktree de {item}: {reason}.",
+      "failed": "Não consegui limpar o worktree de {item}: {error}."
+    }
+  },
+  "planProposal": {
+    "protocolHint": "Formato da proposta: primeira linha #plano-pronto, depois um marcador por linha: #estimativa ~<tempo>; #lote <n>|<título>|<objetivo>|<tarefa>; <tarefa> (ao menos uma); opcional #roteiro <n>|quem:<agente>~modelo:<modelo>~ctx:<contexto>~arq:<arquivo>~passo:<passo>~pronto:<critério>~nao:<limite>~apos:<n>, <n>; #risco <frase>; #etiquetas <t1>, <t2>; além de um resumo em texto livre. Com um flow selecionado, monte lotes a partir do papel e instruções de cada agente, e #roteiro quem: só cita agentes do flow. apos: lista os lotes que precisam terminar antes (sem apos: significa o lote anterior; apos:0 começa com o lote 1); lotes com o mesmo apos: rodam em paralelo."
+  },
+  "projectContext": {
+    "projectRule": "Você trabalha na pasta do projeto: use as ferramentas só dentro dela e nunca fora. Testes isolados (dados, arquivos ou estado que não podem tocar o projeto real): use um worktree ou, para arquivos e pastas temporários, a pasta `temp` que fica no mesmo nível da pasta `worktrees` (nos dados do app); nunca crie pastas temporárias dentro do projeto nem em outro diretório."
+  },
+  "artifacts": {
+    "duplicateSuffix": "(cópia)"
+  },
+  "attachments": {
+    "ioActions": {
+      "createAttachmentsDir": "criar a pasta de anexos",
+      "readFile": "ler o arquivo",
+      "copyFile": "copiar o arquivo",
+      "writeAttachment": "gravar o anexo",
+      "createAttachmentDir": "criar a pasta do anexo",
+      "deleteAttachmentDir": "apagar a pasta do anexo",
+      "readMetadata": "ler metadados do anexo",
+      "readAttachedImage": "ler a imagem anexada"
+    },
+    "errors": {
+      "tooLarge": "O arquivo \"{name}\" tem {size} e passa do limite de {maxMb} MB por anexo.",
+      "tooMany": "Só é possível enviar até {limit} anexos por mensagem.",
+      "empty": "O arquivo \"{name}\" está vazio.",
+      "notAFile": "\"{path}\" não existe ou não é um arquivo.",
+      "notFound": "O anexo {id} não existe neste projeto.",
+      "outsideAttachmentsDir": "O caminho \"{path}\" não pertence à pasta de anexos do Vokia.",
+      "unsupportedImage": "O arquivo \"{path}\" não é uma imagem suportada para pré-visualização.",
+      "ioFailed": "Falha ao {action} ({path}): {error}",
+      "binaryBodyExpected": "corpo binário esperado",
+      "headerMissingOrInvalid": "cabeçalho {name} ausente ou inválido"
+    }
+  },
+  "issueSync": {
+    "closeComment": "Concluído no Vokia (card {id}: {title}).",
+    "errors": {
+      "invalidIssue": "A issue {issue} não tem link do GitHub ou do Linear.",
+      "linearMissingKey": "Nenhuma chave de API do Linear configurada. Cole-a no diálogo de importar issues ou nas configurações do projeto (ou defina a variável de ambiente {env}).",
+      "linearHttp": "Não foi possível falar com o Linear: {detail}",
+      "linearApi": "O Linear recusou o pedido: {detail}",
+      "linearNotFound": "A issue {issue} não existe no Linear.",
+      "linearNoCompletedState": "O time da issue {issue} não tem estado de conclusão no Linear."
+    },
+    "activity": {
+      "closed": "Issue {issue} comentada e fechada ({url}).",
+      "alreadyClosed": "Issue {issue} já estava fechada; nada foi alterado.",
+      "closeFailed": "Não consegui fechar a issue {issue}: {error}"
+    }
+  },
+  "history": {
+    "taskResult": "[resultado da tarefa] {objective}"
+  },
+  "usageAnalytics": {
+    "costDisclaimer": "Estimativa equivalente à API (não representa cobrança adicional sobre a sua assinatura)."
+  }
+}

@@ -6,16 +6,14 @@ import TaskItemModal from '../features/backlog/TaskItemModal.vue'
 import CelebrationOverlay from '../features/balloon/CelebrationOverlay.vue'
 import GuidedTourOverlay from '../features/onboarding/GuidedTourOverlay.vue'
 import { useGuidedTour } from '../features/onboarding/useGuidedTour'
-import ProviderProblemsCard from '../features/providers/ProviderProblemsCard.vue'
 import ProviderSetupDialog from '../features/providers/ProviderSetupDialog.vue'
-import ProviderUpdatePrompt from '../features/providers/ProviderUpdatePrompt.vue'
 import QuickRunDialog from '../features/quickRun/QuickRunDialog.vue'
 import { useQuickRun } from '../features/quickRun/useQuickRun'
 import GlobalSearchDialog from '../features/search/GlobalSearchDialog.vue'
 import { useGlobalSearch } from '../features/search/useGlobalSearch'
 import SettingsModal from '../features/settings/SettingsModal.vue'
 import TerminalModelPalette from '../features/terminal/TerminalModelPalette.vue'
-import UpdatePrompt from '../features/updater/UpdatePrompt.vue'
+import CornerNotices from './CornerNotices.vue'
 import CloseConfirmDialog from './CloseConfirmDialog.vue'
 import { useNavigation } from './useNavigation'
 
@@ -56,9 +54,7 @@ watch(
   <TerminalModelPalette />
 
   <!-- Avisos de sistema e atualizações -->
-  <ProviderProblemsCard />
-  <ProviderUpdatePrompt v-if="!guiding" />
-  <UpdatePrompt />
+  <CornerNotices :guiding="guiding" />
 
   <!-- Onboarding, celebração e confirmação de encerramento -->
   <CelebrationOverlay />

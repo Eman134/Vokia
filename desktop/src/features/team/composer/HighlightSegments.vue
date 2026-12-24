@@ -46,6 +46,12 @@ function iconOf(segment: TokenSegment): string {
       :class="[COMPOSER_CHIP_CLASSES, CHIP_TONE_CLASSES.task]"
     >{{ segment.text }}</span>
 
+    <span
+      v-else-if="segment.kind === 'message'"
+      :data-message-mention="segment.time"
+      :class="[COMPOSER_CHIP_CLASSES, CHIP_TONE_CLASSES.message]"
+    >{{ segment.text }}</span>
+
     <InlineAttachmentChip
       v-else-if="segment.kind === 'attachment'"
       :attachment-id="segment.attachmentId"

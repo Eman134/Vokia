@@ -31,6 +31,7 @@ import SplashScreen from './features/system/SplashScreen.vue'
 import AppOverlays from './shell/AppOverlays.vue'
 import { useTrayActions } from './shell/useTrayActions'
 import { panelSpace } from './features/sidePanel/panelWidths'
+import { usePrototypeEditor } from './features/prototype/usePrototypeEditor'
 import SidePanel from './features/sidePanel/SidePanel.vue'
 import { useSidePanel } from './features/sidePanel/useSidePanel'
 import { useSplitResize } from './features/sidePanel/useSplitResize'
@@ -63,6 +64,7 @@ const guidedTour = useGuidedTour()
 const interruptedRuns = useInterruptedRuns()
 const workspaceTree = useWorkspaceTree()
 const sidePanel = useSidePanel()
+const prototypeEditor = usePrototypeEditor()
 useWorkHub()
 const pageViews = computed(() => PAGE_VIEWS[navigation.page] ?? null)
 // Conversas e a tela Work têm a própria barra embutida (evita duplicar com a barra flutuante do app).
@@ -93,7 +95,12 @@ const panelWidth = useElementWidth(panelColumn)
 const rowWidth = useElementWidth(rowRef)
 const treeWidth = useElementWidth(treeColumn)
 const isEditorFull = computed(() => sidePanel.tabsShown && workspaceTree.editorLayout === 'full')
-const space = computed(() => panelSpace(rowWidth.value - islandWidth.value, sidePanel.filesShown ? treeWidth.value : 0, sidePanel.columnShown))
+// Encostada num canvas de protótipo, a ilha flutua sobre ele em vez de reservar uma coluna vazia.
+const islandFloats = computed(
+  () => prototypeEditor.active && !terminalsVisible.value && prototypeEditor.inPanel === sidePanel.columnShown,
+)
+const islandSpace = computed(() => (islandFloats.value ? 0 : islandWidth.value))
+const space = computed(() => panelSpace(rowWidth.value - islandSpace.value, sidePanel.filesShown ? treeWidth.value : 0, sidePanel.columnShown))
 const pageHidden = computed(() => isEditorFull.value || space.value.hidePage)
 // O editor em tela cheia cobre o workspace de terminais: a barra de ação volta a ficar disponível sobre ele.
 const terminalsVisible = computed(() => ptyTerminals.workspaceOpen && !isEditorFull.value)
@@ -105,12 +112,14 @@ const { resizing, preview: resizePreview, start: startSplitResize } = useSplitRe
 // Os rodapés do panel e dos arquivos ficam sob a barra de ação: ela sobe e o degradê dela não os cobre.
 const SIDE_FOOTER_CLEARANCE = '1.75rem'
 watchEffect(() => {
-  const width = panelWidth.value + islandWidth.value + treeWidth.value
+  const width = panelWidth.value + islandSpace.value + treeWidth.value
   const root = document.documentElement.style
   root.setProperty('--side-w', `${width}px`)
-  const barRight = islandWidth.value + (space.value.floatFiles ? 0 : treeWidth.value)
+  const barRight = islandSpace.value + (space.value.floatFiles ? 0 : treeWidth.value)
   root.setProperty('--bar-right', `${barRight}px`)
   root.setProperty('--bar-left', `calc(100vw - ${barRight + panelWidth.value}px)`)
+  prototypeEditor.coveredRightPx = islandWidth.value - islandSpace.value
+  root.setProperty('--island-cover', islandFloats.value ? `calc(${islandWidth.value}px + ${prototypeEditor.sidePanelRem}rem)` : '0px')
   root.setProperty('--bar-lift', panelWidth.value + treeWidth.value > 0 ? SIDE_FOOTER_CLEARANCE : '0px')
 })
 
@@ -229,15 +238,20 @@ onUnmounted(() => window.removeEventListener('keydown', onGlobalKeydown))
             aria-hidden="true"
           />
         </div>
-        <div ref="islandColumn" class="flex min-h-0 shrink-0 items-start">
-          <ProjectPagesIsland />
+        <div
+          ref="islandColumn"
+          class="flex min-h-0 shrink-0 items-start"
+          :class="islandFloats ? 'pointer-events-none absolute top-0 z-20' : ''"
+          :style="islandFloats ? { right: `${prototypeEditor.sidePanelRem}rem` } : undefined"
+        >
+          <ProjectPagesIsland :over-canvas="islandFloats" />
         </div>
         <!-- Flutuando, os arquivos param antes da ilha: a navegação nunca fica coberta. -->
         <div
           ref="treeColumn"
           class="flex min-h-0 shrink-0"
           :class="space.floatFiles ? 'absolute inset-y-0 z-30 shadow-paper' : ''"
-          :style="space.floatFiles ? { right: `${islandWidth}px` } : undefined"
+          :style="space.floatFiles ? { right: `${islandSpace}px` } : undefined"
         >
           <WorkspaceTreePanel v-show="!terminalsVisible">
             <template #footer><ProjectPagesDock /></template>

@@ -57,7 +57,7 @@ impl Db {
         if let Some(msg_id) = id {
             return conn
                 .query_row(
-                    "SELECT id, from_agent, to_agent, text, time FROM messages WHERE project_id = ?1 AND id = ?2 LIMIT 1",
+                    "SELECT id, from_agent, to_agent, text, created_at FROM messages WHERE project_id = ?1 AND id = ?2 LIMIT 1",
                     params![project_id, msg_id],
                     |row| {
                         Ok(ReferencedMessage {
@@ -73,7 +73,7 @@ impl Db {
                 .map_err(Into::into);
         }
         conn.query_row(
-            "SELECT id, from_agent, to_agent, text, time FROM messages WHERE project_id = ?1 AND time = ?2 ORDER BY id DESC LIMIT 1",
+            "SELECT id, from_agent, to_agent, text, created_at FROM messages WHERE project_id = ?1 AND created_at = ?2 ORDER BY id DESC LIMIT 1",
             params![project_id, time],
             |row| {
                 Ok(ReferencedMessage {

@@ -1,0 +1,292 @@
+{
+  "providers": {
+    "invalidJson": "Invalid JSON: {error}",
+    "modelsCacheMissingArray": "models_cache.json format is missing a models array.",
+    "jsonPathNotFound": "JSON path '{path}' not found.",
+    "jsonMissingModelsArray": "JSON response does not contain a models array.",
+    "invalidReasoningEffort": "Invalid reasoning effort level: {value}.",
+    "loadFailed": "Could not load providers from {file}: {detail}.",
+    "unknownVersion": "unknown version {version}",
+    "disabledDefaultReason": "Provider disabled.",
+    "disabled": "{label} is disabled ({reason}).",
+    "inUseByAgent": "Cannot remove '{id}': currently in use by agent {agent}.",
+    "noAgentForAutoConfig": "No agent configured for auto-configuration.",
+    "autoConfigAgentFailed": "Failed to query agent for auto-configuration: {error}",
+    "autoConfigInvalidJsonResponse": "Agent response did not contain a valid JSON object.",
+    "autoConfigGeneratedJsonInvalid": "Invalid generated JSON: {error}",
+    "invalidProviderId": "Invalid provider ID: use only letters, numbers, '-' or '_'.",
+    "labelRequired": "Provider display name is required.",
+    "invalidCommandQuotes": "Invalid command: unclosed quotes.",
+    "emptyCommand": "Provider command cannot be empty.",
+    "readFileFailed": "Could not read {path}: {error}",
+    "homeDirUndefined": "User HOME directory is not defined.",
+    "cliIdRequired": "Provide the provider identifier in 'cli'.",
+    "processStartFailed": "Failed to start the process: {error}",
+    "processWaitFailed": "Failed while waiting for the process: {error}",
+    "timeoutExceeded": "Time limit ({seconds}s) exceeded.",
+    "claudeInitializeFailed": "claude initialize returned an error: {error}",
+    "discoveryCommandFailed": "command returned an error: {error}",
+    "discoveryEmpty": "Discovery returned no models; using the local cache.",
+    "discoveryFailed": "Failed to refresh models ({reason}); keeping the local cache.",
+    "usageLimitReached": "Usage limit reached.",
+    "cliRunFailed": "Failed to run the CLI: {error}",
+    "testPingPrompt": "Reply only OK."
+  },
+  "providerAuth": {
+    "freeNoLogin": "Free mode available without login.",
+    "flowWithoutKeyVar": "Flow '{flow}' of provider '{provider}' does not define a key variable.",
+    "enterKeyValue": "Enter the value for {name}.",
+    "keySaved": "{name} saved to the system secure vault.",
+    "loginSpawnFailed": "Failed to start login for {provider}: {error}",
+    "awaitDeviceCode": "Waiting for the CLI link and device code...",
+    "awaitPasteCode": "Finish the authorization at the link and paste the code below.",
+    "awaitBrowser": "Waiting for the login to finish in the browser...",
+    "loginDone": "Authentication completed successfully.",
+    "loginExited": "Login process exited with code {code}.",
+    "loginWaitFailed": "Error waiting for the login process: {error}",
+    "codeRequired": "Enter the authentication code.",
+    "noActiveLogin": "No active login for '{provider}'.",
+    "stdinClosed": "The login process is not accepting input via stdin.",
+    "codeSendFailed": "Failed to send the code to the CLI: {error}",
+    "noLoginRunning": "No login in progress.",
+    "loginCancelled": "Login cancelled.",
+    "noFlows": "Provider '{provider}' has no authentication flows declared.",
+    "flowNotFound": "Authentication flow '{flow}' not found for '{provider}'.",
+    "executableNotAtPath": "Executable '{program}' not found at the given path.",
+    "executableNotFound": "Executable '{program}' not found on PATH or in known folders.",
+    "incompatible": "CLI or local database incompatible: {detail}",
+    "checkInstalledVersion": "check the installed version.",
+    "forbidden": "Request refused (403): check the active plan, account permissions or network/VPN.",
+    "unauthorized": "Credential refused (401). Check that the key or session is still valid.",
+    "cliNotFound": "CLI not found on PATH or in known folders.",
+    "signedOut": "CLI installed, but no authentication detected.",
+    "loggedOut": "Session for '{provider}' disconnected."
+  },
+  "providerEnv": {
+    "nameEmpty": "The environment variable name cannot be empty.",
+    "nameReserved": "The variable '{key}' is reserved by Vokia/the system and cannot be configured.",
+    "nameBadFormat": "Invalid variable name '{key}': use only letters, digits and '_' (not starting with a digit).",
+    "providerRequired": "Provider ID is required.",
+    "valueEmpty": "The value of variable '{key}' cannot be empty.",
+    "sealFailed": "Failed to protect the credential with Windows DPAPI.",
+    "entropyFailed": "Failed to generate entropy: {error}"
+  },
+  "providerUpdates": {
+    "npmRegistryFailed": "Failed to query npm registry: {error}",
+    "npmRegistryHttp": "npm registry returned HTTP {status}",
+    "npmRegistryInvalid": "Invalid response from npm registry: {error}",
+    "npmRegistryMissingVersion": "Version missing in npm registry response.",
+    "noAutoUpdateCommand": "No automatic update command configured for {label}.",
+    "updateTimedOut": "Update for {label} timed out after {seconds}s.",
+    "commandExecFailed": "Failed to execute '{command}': {error}",
+    "manualUpdateRequired": "The automatic update of {label} failed and was turned off. Run '{command}' in a terminal; once updated, update notices resume as normal."
+  },
+  "decision": {
+    "prompt": {
+      "issues": {
+        "tooShort": "Prompt is too short or generic.",
+        "missingAction": "Missing a clear action verb.",
+        "missingScope": "Target scope or file is not specified.",
+        "missingCriteria": "No acceptance criteria or constraints."
+      },
+      "suggestions": {
+        "tooShort": "Describe the minimum context of what needs to be done.",
+        "missingAction": "Start with a direct action (e.g. fix, implement, optimize).",
+        "missingScope": "Mention the affected file, screen, component, or module.",
+        "missingCriteria": "State how to verify completion or what to avoid."
+      }
+    },
+    "plan": {
+      "issues": {
+        "missingGoal": "Plan lacks a clear goal section.",
+        "missingSteps": "Missing ordered stages or steps.",
+        "missingFiles": "Target files or modules are not listed.",
+        "missingCriteria": "No verification or completion criteria."
+      },
+      "suggestions": {
+        "missingGoal": "Add a goal summarizing the problem and expected outcome.",
+        "missingSteps": "Break execution into clear steps.",
+        "missingFiles": "List the files that will be created or modified.",
+        "missingCriteria": "Include test commands or objective completion criteria."
+      }
+    },
+    "delegation": {
+      "ok": "Delegation contains a goal and minimum context."
+    }
+  },
+  "memoryGraph": {
+    "compact": {
+      "decisions": "[decisions] {items}",
+      "keywords": "[keywords] {items}",
+      "memories": "[memories] {items}",
+      "files": "[files] {items}",
+      "staleEvidence": "⚠ evidence changed since recorded ({items}); verify in the code before relying on it"
+    },
+    "evidence": {
+      "changed": "changed",
+      "missing": "missing"
+    },
+    "relationTargetInvalid": "Relation rejected: target '{to}' must start with memory:, file:, card: or keyword:.",
+    "relationMemoryUnknown": "Relation rejected: memory '{id}' does not exist or is not active in this project.",
+    "reviewStaleTag": "[evidence changed: {items}]",
+    "compactContext": {
+      "header": "[project memory & graph — layers]",
+      "taskPriority": "[task priority] {card} ({priority}): {title}",
+      "triageItem": "- [triage context] {fact}",
+      "coreHeader": "[core] Macro overview and active facts:",
+      "keywords": "[keywords] {items}",
+      "activeFiles": "[palace/map] Active files: {items}",
+      "cardTouches": "[graph] {card} touches: {items}",
+      "compactedNote": "[compacted context: {count} lines summarized; memory_graph_query fetches full content]"
+    },
+    "save": {
+      "emptyFact": "Memory fact cannot be empty.",
+      "noiseRefusal": "Memory rejected by Write Gate: provide a durable decision, rule, or file map (not transient errors).",
+      "missingFile": "Fail-closed contract: file '{path}' does not exist in the project.",
+      "notFound": "Saved memory not found.",
+      "copiedPlanRefusal": "Memory rejected: the fact copies a plan's contents. Save only the reference ({plan}, with its title) and a short note pointing to read the original with {hint}.",
+      "copiedArtifactRefusal": "Memory rejected: the fact copies artifact {id} (\"{title}\"). Save only the reference (id and title) and a short note pointing to read the original with {hint}."
+    }
+  },
+  "memoryReview": {
+    "cleanup": {
+      "rationaleEvidence": "Sent to agents {count} times, but the files backing it changed or are gone; it may be outdated.",
+      "rationaleAge": "Sent to agents {count} times and not updated for {days} days; it may be outdated."
+    },
+    "prompt": {
+      "body": "You are Vokia's asynchronous learning reviewer. Analyze the context below and return ONLY strict JSON (no text outside the JSON).\nRules:\n1. \"memories\": list with AT MOST 3 operations {\"op\":\"add\"|\"update\"|\"forget\", \"id\":\"optional for update/forget\", \"fact\":\"short, durable text\", \"rationale\":\"reason\", \"category\":\"decision\"|\"architecture\"|\"convention\"|\"domain\"|\"pitfall\"|\"preference\"}. A memory is what changes how an agent acts in future tasks and that it would NOT find out on its own. Before proposing, answer yes to all three: (a) without it, would a future agent get it wrong, ask an already answered question or waste time? (b) is it absent from the code, the docs and the project instruction files (CLAUDE.md, AGENTS.md, README)? (c) does it apply to many tasks, not just this one? The best source is the user: decisions they made and why, corrections they gave, their preferences, and traps that took more than one attempt. Classify each fact in \"category\": decision (a decision made and why), architecture (why behind a structure the code does not explain), convention (a pattern to follow), domain (business rule), pitfall (recurring trap), preference (user preference). NEVER propose: what can be read in the code or in the instruction files (architecture, paths, constant names, where things live, how something was implemented, a bug fix already applied); an implementation detail or business rule that only matters for the current task; knowledge about Vokia, the harness or the tools instead of the project; generic engineering advice; project registration or location (name, folder, repository, branch), transient state (what is in progress, what was just created), absolute paths on the machine, one-off errors, temporary environment/worktree locks, obvious facts or any fact already covered by the existing memories. NEVER propose update or forget for memories marked (manual/pinned), and only propose forget when a memory is clearly contradicted by the current code. For plans or artifacts, the fact only references the original (id plano-<card> or the artifact id, with its title) and tells the reader to read it with get_artifact(id=...); NEVER copy the content (#plano-pronto, #lote, steps, artifact body).\n2. \"skill\": null OR at most 1 object {\"op\":\"create\"|\"update\", \"slug\":\"kebab-case\", \"title\":\"name\", \"description\":\"description\", \"content\":\"full SKILL.md content with YAML frontmatter (name, description)\", \"rationale\":\"reason\"} ONLY when there is a clear technical signal (recurring procedure fix, a non-obvious trap that worked, or an incorrect local skill). Never create a skill for one-off environment errors.\n3. When in doubt, or if there is no new and relevant learning, return {\"memories\":[],\"skill\":null}.\n\nContext: {context}\n\n=== Existing memories (<= 12,000 chars) ===\n{memories}\n\n=== Local skills ===\n{skills}\n\n=== Work steps (<= 80, failure->success prioritized) ===\n{workSteps}\n\n=== Recent messages (<= 24,000 chars) ===\n{messages}\n",
+      "noMemories": "(no memories registered)",
+      "noMessages": "(no recent messages)",
+      "noWorkSteps": "(no recent work steps)",
+      "noSkills": "(no local skills installed)",
+      "manualPinnedTag": "manual/pinned",
+      "cardTag": " (card: {card})"
+    },
+    "suggestionTitleAdd": "New suggested memory",
+    "suggestionTitleUpdate": "Memory update",
+    "suggestionTitleForget": "Remove obsolete memory",
+    "suggestionTitleCreate": "New memory",
+    "suggestionNotFound": "Suggestion not found: {id}",
+    "suggestionNotPendingWithStatus": "Suggestion '{id}' is not pending (current status: {status}).",
+    "suggestionNotPending": "Suggestion '{id}' is not pending.",
+    "updateMissingMemoryId": "Update suggestion is missing memory id.",
+    "forgetMissingMemoryId": "Forget suggestion is missing memory id.",
+    "memoryProtectedOrMissing": "Memory is manually protected by the user or does not exist.",
+    "skillMissingSlug": "Skill suggestion is missing slug.",
+    "suggestionNotFoundAfterApply": "Suggestion not found after applying: {id}",
+    "suggestionNotFoundAfterDismiss": "Suggestion not found after dismissing: {id}",
+    "autoAppliedNote": "Auto-learning recorded {count} memory/skill update(s) ({trigger}).",
+    "silentReviewerSystem": "You are a silent reviewer of memories and skills. Reply with valid JSON only.",
+    "invalidSkillSlug": "Invalid skill slug: {slug}",
+    "emptySkillContent": "SKILL.md content cannot be empty.",
+    "projectPathUnavailable": "Project path unavailable to save local skill.",
+    "appDataDirUnavailable": "App global directory unavailable to save skill."
+  },
+  "prototype": {
+    "errors": {
+      "notPrototype": "Artifact '{id}' is not a prototype.",
+      "wrongKind": "Artifact '{id}' is of kind '{kind}', expected 'prototipo'.",
+      "invalidJson": "Prototype '{id}' has invalid JSON: {error}",
+      "frameNotFound": "Frame '{frameId}' not found.",
+      "layerNotFound": "Layer '{layerId}' not found.",
+      "frameTooLarge": "Frame '{frameId}' has {bytes} bytes of HTML, above the {limit} limit. Split it into more frames.",
+      "tooManyFrames": "A prototype holds at most {limit} frames. Reuse or delete frames.",
+      "findNotFound": "Snippet not found in the frame HTML: {find}",
+      "findAmbiguous": "Snippet appears {count} times; include more context or pass all=true: {find}",
+      "opMissingField": "Operation '{op}' requires '{field}'.",
+      "unknownOp": "Unknown prototype operation: '{op}'.",
+      "commentNotFound": "Comment '{id}' not found.",
+      "noTurnToUndo": "No saved turn of '{agent}' to undo in this prototype.",
+      "assetInvalid": "Invalid asset '{name}': use letters, digits, '.', '-' or '_' and a png, jpg, gif, webp, svg, woff or woff2 file.",
+      "assetRead": "Could not read {path}: {error}",
+      "assetTooLarge": "Asset '{name}' is above the {limit} bytes limit.",
+      "assetsTotalTooLarge": "Prototype assets are above the {limit} bytes total.",
+      "exportFailed": "Could not export to {path}: {error}",
+      "inspectNeedsWindow": "Inspecting needs the Vokia window open. Ask the user to open Vokia and retry.",
+      "inspectTimeout": "The window did not answer the inspection within {seconds}s. Ask the user to keep Vokia open and retry."
+    },
+    "lint": {
+      "unclosed": "Unclosed tags: {tags}.",
+      "strayClose": "Closing tags without an opening one: {tags}.",
+      "imgAlt": "{count} <img> without alt.",
+      "externalResource": "External resource may not load in the sandbox or offline: {url}. Inline it or use prototype_put_asset.",
+      "missingGoTo": "data-go-to points to a frame that does not exist: {target}.",
+      "deadAnchor": "{count} <a> without a destination. Use data-go-to=\"<frameId>\" or a real href, never href=\"#\".",
+      "nearLimit": "HTML is {bytes} bytes, close to the {limit} limit; consider splitting into frames."
+    },
+    "flow": {
+      "unreachable": "Screens nobody reaches from the entry {entry}: {frames}. Link them with data-go-to or delete them.",
+      "deadEnd": "Screens with no outgoing data-go-to (no way forward or back): {frames}."
+    },
+    "history": {
+      "beforeTurn": "Before {agent}'s turn",
+      "beforeUserEdit": "Before your edit",
+      "beforeUndo": "Before undoing {agent}'s turn"
+    },
+    "tree": {
+      "comment": "Comment {id} on #{frameId} {selector} by {author}: {text}",
+      "assets": "Assets: {names}"
+    },
+    "design": {
+      "frameTitle": "Design",
+      "title": "Design system",
+      "intro": "The prototype's visual base: colors, typography and components every screen follows. Edit it here to change everything at once.",
+      "colors": "Colors",
+      "typography": "Typography",
+      "components": "Components",
+      "headline": "Main headline",
+      "subtitle": "Section subtitle",
+      "body": "Body text for descriptions and content.",
+      "caption": "Captions and supporting text",
+      "primary": "Primary action",
+      "secondary": "Secondary",
+      "inputPlaceholder": "Text field",
+      "cardTitle": "Card",
+      "cardText": "Surface that groups related content."
+    }
+  },
+  "pty": {
+    "providerMissing": "No provider given to open the terminal.",
+    "notFound": "Terminal not found: {id}",
+    "notRunning": "Terminal {id} is not running.",
+    "readerStartFailed": "Failed to start the PTY reader: {error}",
+    "titleSaveFailed": "Failed to save the title of terminal {id}: {error}",
+    "writeFailed": "Failed to write to terminal {id}: {error}",
+    "resizeFailed": "Failed to resize terminal {id}: {error}",
+    "invalidProvider": "Invalid provider ({provider}): {error}",
+    "openFailed": "Failed to open the PTY: {error}",
+    "startFailed": "Failed to start '{command}': {error}",
+    "readOpenFailed": "Failed to open the PTY for reading: {error}",
+    "writeOpenFailed": "Failed to open the PTY for writing: {error}",
+    "workspaceSaveFailed": "Failed to save the terminal workspace state: {error}"
+  },
+  "reader": {
+    "fileNotFound": "File not found {path}: {error}",
+    "outsideProject": "Only files in the project folder, its attachments or its worktrees can be read.",
+    "unsupportedFormat": "Format not supported. Use PDF, Word (doc, docx), Excel (xls, xlsx, xlsb, ods), PowerPoint (ppt, pptx, odp), ODT, RTF, EPUB, CSV or HTML.",
+    "exceedsLimit": "The file exceeds 50 MB, the read limit."
+  },
+  "readerExt": {
+    "readFailed": "Failed to read {path}: {error}",
+    "conversionFailed": "Document conversion failed: {error}",
+    "unrecognizedFormat": "Unrecognized document format.",
+    "needsOcr": "{error}: the document is scanned and requires OCR, which only Firecrawl supports.",
+    "encrypted": "The document is password-protected.",
+    "cannotConvert": "Could not convert document: {error}",
+    "invalidUrl": "Invalid URL ({url}): {error}",
+    "httpOnly": "Only http and https URLs can be read.",
+    "pageConversionFailed": "Page conversion failed: {error}",
+    "needsJsBrowser": "{url} has almost no text without JavaScript; only a browser (Firecrawl) can render it. Read without JavaScript:\n\n{preview}",
+    "unreadableContentType": "{url} has an unreadable content type: {mime}."
+  },
+  "whisper": {
+    "unknownModel": "Unknown Whisper model.",
+    "extractBinaryFailed": "Could not extract whisper-cli.exe from downloaded archive.",
+    "installOnPath": "Install `whisper-cli` (whisper.cpp) on your system PATH to use transcription on this OS.",
+    "unsupportedAudio": "Unsupported audio format or corrupted file. Supported formats: WAV, MP3, OGG, FLAC, AAC, M4A (or OPUS/WEBM with ffmpeg).",
+    "notInstalled": "Whisper is not installed. Download a model in Settings › Voice & transcription.",
+    "modelNotFound": "Whisper model not found. Download it in Settings › Voice & transcription.",
+    "runFailed": "Failed to run whisper-cli: {error}",
+    "transcribeFailed": "Error transcribing audio with Whisper."
+  }
+}

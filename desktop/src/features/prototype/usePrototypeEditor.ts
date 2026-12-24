@@ -53,6 +53,8 @@ export const usePrototypeEditor = defineStore('prototypeEditor', () => {
   const panel = ref<PrototypePanel | null>(null)
   // Largura do painel aberto à direita do canvas (0 sem painel); a página afasta o botão Voltar por ela.
   const sidePanelRem = ref(0)
+  // Faixa do canvas coberta pela ilha de páginas; App.vue a informa para o enquadramento desviar dela.
+  const coveredRightPx = ref(0)
   // Versão aberta para comparar lado a lado com o estado atual.
   const comparing = shallowRef<ArtifactVersion | null>(null)
 
@@ -125,6 +127,7 @@ export const usePrototypeEditor = defineStore('prototypeEditor', () => {
     projectId,
     panel,
     sidePanelRem,
+    coveredRightPx,
     comparing,
     assignee,
     active,

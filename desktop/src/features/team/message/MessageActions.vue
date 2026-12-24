@@ -1,7 +1,7 @@
 <script setup lang="ts">
 import { onUnmounted, ref, toRef } from 'vue'
 import { useI18n } from 'vue-i18n'
-import { Check, Copy } from 'lucide-vue-next'
+import { Check, Copy, Link2 } from 'lucide-vue-next'
 import type { VokiaMessage } from '../events'
 import { useRequests } from '../useRequests'
 import { HOVER_ACTION_CLASSES } from './messageStyle'
@@ -14,8 +14,6 @@ const props = withDefaults(defineProps<{ message: VokiaMessage; copyId?: boolean
 const emit = defineEmits<{ graph: [] }>()
 
 const COPIED_FEEDBACK_MS = 1500
-const COPY_ID_CLASSES =
-  'inline-flex cursor-pointer items-center gap-1 rounded-sm px-1 py-0.5 font-mono text-micro text-muted opacity-0 transition-opacity hover:text-accent focus-visible:opacity-100 group-hover:opacity-100'
 
 const { t } = useI18n()
 const requests = useRequests()
@@ -58,13 +56,14 @@ onUnmounted(() => {
   <button
     v-if="copyId"
     type="button"
-    :class="COPY_ID_CLASSES"
+    :class="HOVER_ACTION_CLASSES"
     :title="copied ? t('team.message.copiedId') : t('team.message.copyId', { id: meta.refId.value })"
     :aria-label="t('team.message.copyId', { id: meta.refId.value })"
     data-testid="message-copy-id-btn"
     @click.stop="void copyRef()"
   >
-    <span>{{ copied ? '✓' : meta.refId.value }}</span>
+    <Check v-if="copied" class="size-3.5 text-ok" aria-hidden="true" />
+    <Link2 v-else class="size-3.5" aria-hidden="true" />
   </button>
   <button
     type="button"

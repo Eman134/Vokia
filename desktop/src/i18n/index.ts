@@ -1,7 +1,7 @@
 import { createI18n } from 'vue-i18n'
 import { APP_LANGUAGE_SETTING_KEY, fetchSettings } from '../features/settings/settingsApi'
-import ptBR from './locales/pt-BR.json'
-import enUS from './locales/en-US.json'
+import ptBR from './locales/pt-BR'
+import enUS from './locales/en-US'
 
 export type AppLanguage = 'auto' | 'pt-BR' | 'en-US'
 export type ResolvedLocale = 'pt-BR' | 'en-US'

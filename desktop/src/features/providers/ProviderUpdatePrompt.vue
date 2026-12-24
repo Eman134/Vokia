@@ -3,19 +3,13 @@ import { computed } from 'vue'
 import { useI18n } from 'vue-i18n'
 import UiButton from '../../ui/UiButton.vue'
 import UiCloseButton from '../../ui/UiCloseButton.vue'
-import { useUpdater } from '../updater/useUpdater'
 import { useProviders } from './useProviders'
 
 const { t } = useI18n()
 const providers = useProviders()
-const appUpdater = useUpdater()
 
 const anyInstalling = computed(() =>
   Object.values(providers.installingUpdates).some(Boolean),
-)
-
-const appToastVisible = computed(
-  () => appUpdater.status !== 'idle' && appUpdater.presentation === 'toast',
 )
 </script>
 
@@ -25,10 +19,7 @@ const appToastVisible = computed(
     role="status"
     aria-live="polite"
     data-testid="provider-update-popup"
-    :class="[
-      'fixed right-4 z-50 flex w-88 max-w-[calc(100vw-2rem)] flex-col gap-2.5 rounded-md border border-line bg-surface p-3.5 shadow-paper',
-      appToastVisible ? 'bottom-36' : 'bottom-4',
-    ]"
+    class="flex w-88 max-w-full flex-col gap-2.5 rounded-md border border-line bg-surface p-3.5 shadow-paper"
   >
     <div class="flex items-start justify-between gap-2">
       <div class="min-w-0">

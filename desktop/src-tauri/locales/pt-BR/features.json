@@ -1,0 +1,292 @@
+{
+  "providers": {
+    "invalidJson": "JSON inválido: {error}",
+    "modelsCacheMissingArray": "Formato de models_cache.json sem array de modelos.",
+    "jsonPathNotFound": "Caminho JSON '{path}' não encontrado.",
+    "jsonMissingModelsArray": "Resposta JSON não contém um array de modelos.",
+    "invalidReasoningEffort": "Nível de esforço de raciocínio inválido: {value}.",
+    "loadFailed": "Não foi possível carregar os provedores de {file}: {detail}.",
+    "unknownVersion": "versão {version} desconhecida",
+    "disabledDefaultReason": "Provedor desativado.",
+    "disabled": "{label} está desativado ({reason}).",
+    "inUseByAgent": "Não é possível remover '{id}': está em uso pelo agente {agent}.",
+    "noAgentForAutoConfig": "Nenhum agente configurado para auto-configuração.",
+    "autoConfigAgentFailed": "Falha ao consultar agente para auto-configuração: {error}",
+    "autoConfigInvalidJsonResponse": "A resposta do agente não conteve um objeto JSON válido.",
+    "autoConfigGeneratedJsonInvalid": "JSON gerado inválido: {error}",
+    "invalidProviderId": "ID do provedor inválido: use apenas letras, números, '-' ou '_'.",
+    "labelRequired": "Nome de exibição do provedor é obrigatório.",
+    "invalidCommandQuotes": "Comando inválido: aspas não fechadas.",
+    "emptyCommand": "Comando do provedor não pode ficar vazio.",
+    "readFileFailed": "Não foi possível ler {path}: {error}",
+    "homeDirUndefined": "Diretório HOME do usuário não definido.",
+    "cliIdRequired": "Informe o identificador do provedor em 'cli'.",
+    "processStartFailed": "Falha ao iniciar processo: {error}",
+    "processWaitFailed": "Falha ao aguardar processo: {error}",
+    "timeoutExceeded": "Tempo limite ({seconds}s) excedido.",
+    "claudeInitializeFailed": "claude initialize retornou erro: {error}",
+    "discoveryCommandFailed": "comando retornou erro: {error}",
+    "discoveryEmpty": "Nenhum modelo retornado pela descoberta; usando cache local.",
+    "discoveryFailed": "Falha ao atualizar modelos ({reason}); mantendo cache local.",
+    "usageLimitReached": "Limite de uso atingido.",
+    "cliRunFailed": "Falha ao executar CLI: {error}",
+    "testPingPrompt": "Responda apenas OK."
+  },
+  "providerAuth": {
+    "freeNoLogin": "Modo gratuito disponível sem login.",
+    "flowWithoutKeyVar": "Fluxo '{flow}' do provedor '{provider}' não define variável de chave.",
+    "enterKeyValue": "Informe o valor para {name}.",
+    "keySaved": "{name} salva no cofre seguro do sistema.",
+    "loginSpawnFailed": "Falha ao iniciar login de {provider}: {error}",
+    "awaitDeviceCode": "Aguardando link e código de dispositivo da CLI...",
+    "awaitPasteCode": "Conclua a autorização no link e cole o código abaixo.",
+    "awaitBrowser": "Aguardando conclusão do login no navegador...",
+    "loginDone": "Autenticação concluída com sucesso.",
+    "loginExited": "Processo de login encerrou com código {code}.",
+    "loginWaitFailed": "Erro ao aguardar processo de login: {error}",
+    "codeRequired": "Informe o código de autenticação.",
+    "noActiveLogin": "Nenhum login ativo para '{provider}'.",
+    "stdinClosed": "O processo de login não está aceitando entrada via stdin.",
+    "codeSendFailed": "Falha ao enviar código para a CLI: {error}",
+    "noLoginRunning": "Nenhum login em andamento.",
+    "loginCancelled": "Login cancelado.",
+    "noFlows": "O provedor '{provider}' não possui fluxos de autenticação declarados.",
+    "flowNotFound": "Fluxo de autenticação '{flow}' não encontrado para '{provider}'.",
+    "executableNotAtPath": "Executável '{program}' não encontrado no caminho informado.",
+    "executableNotFound": "Executável '{program}' não encontrado no PATH nem em pastas conhecidas.",
+    "incompatible": "CLI ou banco local incompatível: {detail}",
+    "checkInstalledVersion": "verifique a versão instalada.",
+    "forbidden": "Requisição recusada (403): verifique plano ativo, permissões da conta ou rede/VPN.",
+    "unauthorized": "Credencial recusada (401). Verifique se a chave ou sessão ainda é válida.",
+    "cliNotFound": "CLI não encontrada no PATH nem em pastas conhecidas.",
+    "signedOut": "CLI instalada, mas sem autenticação detectada.",
+    "loggedOut": "Sessão de '{provider}' desconectada."
+  },
+  "providerEnv": {
+    "nameEmpty": "Nome da variável de ambiente não pode ficar vazio.",
+    "nameReserved": "A variável '{key}' é reservada pelo Vokia/sistema e não pode ser configurada.",
+    "nameBadFormat": "Nome de variável inválido '{key}': use apenas letras, números e '_' (sem começar por número).",
+    "providerRequired": "ID do provedor é obrigatório.",
+    "valueEmpty": "O valor da variável '{key}' não pode ficar vazio.",
+    "sealFailed": "Falha ao proteger credencial com DPAPI do Windows.",
+    "entropyFailed": "Falha ao gerar entropia: {error}"
+  },
+  "providerUpdates": {
+    "npmRegistryFailed": "Falha ao consultar registro npm: {error}",
+    "npmRegistryHttp": "Registro npm retornou HTTP {status}",
+    "npmRegistryInvalid": "Resposta inválida do registro npm: {error}",
+    "npmRegistryMissingVersion": "Versão ausente na resposta do registro npm.",
+    "noAutoUpdateCommand": "Não há comando de atualização automático configurado para {label}.",
+    "updateTimedOut": "Atualização de {label} excedeu o tempo limite de {seconds}s.",
+    "commandExecFailed": "Falha ao executar '{command}': {error}",
+    "manualUpdateRequired": "A atualização automática de {label} falhou e foi desativada. Rode '{command}' em um terminal; depois de atualizar, o aviso volta ao normal."
+  },
+  "decision": {
+    "prompt": {
+      "issues": {
+        "tooShort": "Prompt muito curto ou genérico.",
+        "missingAction": "Falta um verbo de ação claro.",
+        "missingScope": "Escopo ou arquivo-alvo não especificado.",
+        "missingCriteria": "Sem critério de aceite ou restrição."
+      },
+      "suggestions": {
+        "tooShort": "Descreva o contexto mínimo do que precisa ser feito.",
+        "missingAction": "Comece com uma ação direta (ex: corrigir, implementar, otimizar).",
+        "missingScope": "Cite o arquivo, tela, componente ou módulo afetado.",
+        "missingCriteria": "Indique como validar que ficou pronto ou o que evitar."
+      }
+    },
+    "plan": {
+      "issues": {
+        "missingGoal": "Plano sem seção de objetivo clara.",
+        "missingSteps": "Faltam etapas ou passos ordenados.",
+        "missingFiles": "Arquivos ou módulos-alvo não listados.",
+        "missingCriteria": "Sem critérios de verificação ou pronto."
+      },
+      "suggestions": {
+        "missingGoal": "Adicione um objetivo resumindo o problema e o resultado esperado.",
+        "missingSteps": "Divida a execução em etapas claras.",
+        "missingFiles": "Liste os arquivos que serão criados ou modificados.",
+        "missingCriteria": "Inclua comandos de teste ou critérios objetivos de conclusão."
+      }
+    },
+    "delegation": {
+      "ok": "Delegação contém objetivo e contexto mínimo."
+    }
+  },
+  "memoryGraph": {
+    "compact": {
+      "decisions": "[decisões] {items}",
+      "keywords": "[palavras-chave] {items}",
+      "memories": "[memórias] {items}",
+      "files": "[arquivos] {items}",
+      "staleEvidence": "⚠ evidência mudou desde o registro ({items}); confirme no código antes de confiar"
+    },
+    "evidence": {
+      "changed": "alterado",
+      "missing": "ausente"
+    },
+    "relationTargetInvalid": "Relação recusada: o destino '{to}' precisa começar com memory:, file:, card: ou keyword:.",
+    "relationMemoryUnknown": "Relação recusada: a memória '{id}' não existe ou não está ativa neste projeto.",
+    "reviewStaleTag": "[evidência mudou: {items}]",
+    "compactContext": {
+      "header": "[memória e grafo do projeto — camadas]",
+      "taskPriority": "[prioridade da task] {card} ({priority}): {title}",
+      "triageItem": "- [contexto triagem] {fact}",
+      "coreHeader": "[núcleo] Visão macro e fatos ativos:",
+      "keywords": "[palavras-chave] {items}",
+      "activeFiles": "[palácio/mapa] Arquivos ativos: {items}",
+      "cardTouches": "[grafo] {card} toca: {items}",
+      "compactedNote": "[contexto compactado: {count} linhas resumidas; memory_graph_query traz o conteúdo completo]"
+    },
+    "save": {
+      "emptyFact": "O fato da memória não pode ser vazio.",
+      "noiseRefusal": "Memória rejeitada pelo Write Gate: informe uma decisão durável, regra ou mapa de arquivos (não erros transitórios).",
+      "missingFile": "Contrato fail-closed: arquivo '{path}' não existe no projeto.",
+      "notFound": "Memória salva não encontrada.",
+      "copiedPlanRefusal": "Memória rejeitada: o fato copia o conteúdo de um plano. Salve só a referência ({plan}, com o título) e uma frase curta orientando a ler o original com {hint}.",
+      "copiedArtifactRefusal": "Memória rejeitada: o fato copia o conteúdo do artefato {id} (\"{title}\"). Salve só a referência (id e título) e uma frase curta orientando a ler o original com {hint}."
+    }
+  },
+  "memoryReview": {
+    "cleanup": {
+      "rationaleEvidence": "Enviada a agentes {count} vezes, mas os arquivos que a sustentam mudaram ou sumiram; pode estar defasada.",
+      "rationaleAge": "Enviada a agentes {count} vezes e sem atualização há {days} dias; pode estar defasada."
+    },
+    "prompt": {
+      "body": "Você é o revisor assíncrono de aprendizado do Vokia. Analise o contexto abaixo e retorne APENAS JSON estrito (sem texto fora do JSON).\nRegras:\n1. \"memories\": lista com NO MÁXIMO 3 operações {\"op\":\"add\"|\"update\"|\"forget\", \"id\":\"opcional para update/forget\", \"fact\":\"texto curto e durável\", \"rationale\":\"motivo\", \"category\":\"decision\"|\"architecture\"|\"convention\"|\"domain\"|\"pitfall\"|\"preference\"}. Memória é o que muda como um agente age em tarefas futuras e que ele NÃO descobriria sozinho. Antes de propor, responda sim às três: (a) sem isso, um agente futuro erraria, repetiria uma pergunta já respondida ou perderia tempo? (b) não está no código, na documentação nem nos arquivos de instrução do projeto (CLAUDE.md, AGENTS.md, README)? (c) vale para várias tarefas, não só para esta? A melhor fonte é o usuário: decisões que ele tomou e o porquê, correções que ele fez, preferências dele, e armadilhas que custaram mais de uma tentativa. Classifique cada fato em \"category\": decision (decisão tomada e o porquê), architecture (porquê de uma estrutura que o código não explica), convention (padrão a seguir), domain (regra de negócio), pitfall (armadilha recorrente), preference (preferência do usuário). NUNCA proponha: o que se lê no código ou nos arquivos de instrução (arquitetura, caminhos, nomes de constantes, onde fica cada coisa, como algo foi implementado, correção de bug já aplicada); detalhe de implementação ou regra de negócio que só vale para a tarefa atual; conhecimento sobre o Vokia, o harness ou as ferramentas em vez do projeto; conselho genérico de engenharia; cadastro ou localização do projeto (nome, pasta, repositório, branch), estado transitório (o que está em andamento, o que acabou de ser criado), caminhos absolutos da máquina, erros pontuais, travas temporárias de ambiente/worktree, fatos óbvios ou qualquer fato que já esteja coberto pelas memórias existentes. NUNCA proponha update ou forget para memórias marcadas como (manual/pinned), e só proponha forget quando uma memória estiver claramente contradita pelo código atual. Sobre planos ou artefatos, o fato só referencia o original (id plano-<card> ou id do artefato, com o título) e orienta a lê-lo com get_artifact(id=...); NUNCA copie o conteúdo (#plano-pronto, #lote, etapas, corpo do artefato).\n2. \"skill\": null OU no máximo 1 objeto {\"op\":\"create\"|\"update\", \"slug\":\"kebab-case\", \"title\":\"nome\", \"description\":\"descrição\", \"content\":\"conteúdo completo de SKILL.md com frontmatter YAML (name, description)\", \"rationale\":\"motivo\"} APENAS quando houver sinal técnico claro (correção recorrente de procedimento, armadilha não óbvia que funcionou, ou skill local incorreta). Nunca crie skill para erros pontuais de ambiente.\n3. Na dúvida ou se não houver aprendizado novo e relevante, retorne {\"memories\":[],\"skill\":null}.\n\nContexto: {context}\n\n=== Memórias existentes (<= 12.000 chars) ===\n{memories}\n\n=== Skills locais ===\n{skills}\n\n=== Work steps (<= 80, falha->sucesso priorizados) ===\n{workSteps}\n\n=== Mensagens recentes (<= 24.000 chars) ===\n{messages}\n",
+      "noMemories": "(nenhuma memória registrada)",
+      "noMessages": "(nenhuma mensagem recente)",
+      "noWorkSteps": "(nenhum work step recente)",
+      "noSkills": "(nenhuma skill local instalada)",
+      "manualPinnedTag": "manual/pinned",
+      "cardTag": " (card: {card})"
+    },
+    "suggestionTitleAdd": "Nova memória sugerida",
+    "suggestionTitleUpdate": "Atualização de memória",
+    "suggestionTitleForget": "Remover memória obsoleta",
+    "suggestionTitleCreate": "Nova memória",
+    "suggestionNotFound": "Sugestão não encontrada: {id}",
+    "suggestionNotPendingWithStatus": "Sugestão '{id}' não está pendente (estado atual: {status}).",
+    "suggestionNotPending": "Sugestão '{id}' não está pendente.",
+    "updateMissingMemoryId": "Sugestão de atualização sem id da memória.",
+    "forgetMissingMemoryId": "Sugestão de remoção sem id da memória.",
+    "memoryProtectedOrMissing": "Memória protegida manualmente pelo usuário ou inexistente.",
+    "skillMissingSlug": "Sugestão de skill sem slug.",
+    "suggestionNotFoundAfterApply": "Sugestão não encontrada após aplicar: {id}",
+    "suggestionNotFoundAfterDismiss": "Sugestão não encontrada após descartar: {id}",
+    "autoAppliedNote": "Aprendizado automático registrou {count} atualização(ões) de memória/skill ({trigger}).",
+    "silentReviewerSystem": "Você é um revisor silencioso de memórias e skills. Responda apenas JSON válido.",
+    "invalidSkillSlug": "Slug de skill inválido: {slug}",
+    "emptySkillContent": "Conteúdo de SKILL.md não pode ser vazio.",
+    "projectPathUnavailable": "Caminho do projeto indisponível para salvar skill local.",
+    "appDataDirUnavailable": "Diretório global do app indisponível para salvar skill."
+  },
+  "prototype": {
+    "errors": {
+      "notPrototype": "O artefato '{id}' não é um protótipo.",
+      "wrongKind": "O artefato '{id}' é do tipo '{kind}', esperado 'prototipo'.",
+      "invalidJson": "O protótipo '{id}' tem JSON inválido: {error}",
+      "frameNotFound": "Frame '{frameId}' não encontrado.",
+      "layerNotFound": "Camada '{layerId}' não encontrada.",
+      "frameTooLarge": "O frame '{frameId}' tem {bytes} bytes de HTML, acima do limite de {limit}. Divida em mais frames.",
+      "tooManyFrames": "Um protótipo comporta no máximo {limit} frames. Reaproveite ou exclua frames.",
+      "findNotFound": "Trecho não encontrado no HTML do frame: {find}",
+      "findAmbiguous": "O trecho aparece {count} vezes; inclua mais contexto ou passe all=true: {find}",
+      "opMissingField": "A operação '{op}' exige '{field}'.",
+      "unknownOp": "Operação de protótipo desconhecida: '{op}'.",
+      "commentNotFound": "Comentário '{id}' não encontrado.",
+      "noTurnToUndo": "Não há turno salvo de '{agent}' para desfazer neste protótipo.",
+      "assetInvalid": "Asset '{name}' inválido: use letras, dígitos, '.', '-' ou '_' e um arquivo png, jpg, gif, webp, svg, woff ou woff2.",
+      "assetRead": "Não foi possível ler {path}: {error}",
+      "assetTooLarge": "O asset '{name}' passa do limite de {limit} bytes.",
+      "assetsTotalTooLarge": "Os assets do protótipo passam do total de {limit} bytes.",
+      "exportFailed": "Não foi possível exportar para {path}: {error}",
+      "inspectNeedsWindow": "A inspeção precisa da janela do Vokia aberta. Peça ao usuário para abrir o Vokia e tente de novo.",
+      "inspectTimeout": "A janela não respondeu à inspeção em {seconds}s. Peça ao usuário para manter o Vokia aberto e tente de novo."
+    },
+    "lint": {
+      "unclosed": "Tags não fechadas: {tags}.",
+      "strayClose": "Tags de fechamento sem abertura: {tags}.",
+      "imgAlt": "{count} <img> sem alt.",
+      "externalResource": "Recurso externo pode não carregar no sandbox ou offline: {url}. Embuta ou use prototype_put_asset.",
+      "missingGoTo": "data-go-to aponta para um frame que não existe: {target}.",
+      "deadAnchor": "<a> sem destino: {count}. Use data-go-to=\"<frameId>\" ou um href real, nunca href=\"#\".",
+      "nearLimit": "O HTML tem {bytes} bytes, perto do limite de {limit}; considere dividir em frames."
+    },
+    "flow": {
+      "unreachable": "Telas que ninguém alcança a partir da entrada {entry}: {frames}. Ligue-as com data-go-to ou apague.",
+      "deadEnd": "Telas sem nenhum data-go-to de saída (sem caminho para seguir ou voltar): {frames}."
+    },
+    "history": {
+      "beforeTurn": "Antes do turno de {agent}",
+      "beforeUserEdit": "Antes da sua edição",
+      "beforeUndo": "Antes de desfazer o turno de {agent}"
+    },
+    "tree": {
+      "comment": "Comentário {id} em #{frameId} {selector} por {author}: {text}",
+      "assets": "Assets: {names}"
+    },
+    "design": {
+      "frameTitle": "Design",
+      "title": "Sistema de design",
+      "intro": "Base visual do protótipo: cores, tipografia e componentes que todas as telas seguem. Edite aqui para mudar tudo de uma vez.",
+      "colors": "Cores",
+      "typography": "Tipografia",
+      "components": "Componentes",
+      "headline": "Título principal",
+      "subtitle": "Subtítulo de seção",
+      "body": "Texto corrido para descrições e conteúdo.",
+      "caption": "Legenda e textos de apoio",
+      "primary": "Ação principal",
+      "secondary": "Secundária",
+      "inputPlaceholder": "Campo de texto",
+      "cardTitle": "Cartão",
+      "cardText": "Superfície para agrupar conteúdo relacionado."
+    }
+  },
+  "pty": {
+    "providerMissing": "Provedor não informado para abrir terminal.",
+    "notFound": "Terminal não encontrado: {id}",
+    "notRunning": "Terminal {id} não está em execução.",
+    "readerStartFailed": "Falha ao iniciar leitor do PTY: {error}",
+    "titleSaveFailed": "Falha ao salvar título do terminal {id}: {error}",
+    "writeFailed": "Falha ao escrever no terminal {id}: {error}",
+    "resizeFailed": "Falha ao redimensionar terminal {id}: {error}",
+    "invalidProvider": "Provedor inválido ({provider}): {error}",
+    "openFailed": "Falha ao abrir PTY: {error}",
+    "startFailed": "Falha ao iniciar '{command}': {error}",
+    "readOpenFailed": "Falha ao abrir leitura do PTY: {error}",
+    "writeOpenFailed": "Falha ao abrir escrita do PTY: {error}",
+    "workspaceSaveFailed": "Falha ao salvar estado do workspace de terminais: {error}"
+  },
+  "reader": {
+    "fileNotFound": "Arquivo não encontrado {path}: {error}",
+    "outsideProject": "Só arquivos da pasta do projeto, dos anexos ou dos worktrees dele podem ser lidos.",
+    "unsupportedFormat": "Formato não suportado. Use PDF, Word (doc, docx), Excel (xls, xlsx, xlsb, ods), PowerPoint (ppt, pptx, odp), ODT, RTF, EPUB, CSV ou HTML.",
+    "exceedsLimit": "O arquivo passa de 50 MB, o limite de leitura."
+  },
+  "readerExt": {
+    "readFailed": "Falha ao ler {path}: {error}",
+    "conversionFailed": "A conversão do documento falhou: {error}",
+    "unrecognizedFormat": "Formato de documento não reconhecido.",
+    "needsOcr": "{error}: o documento é escaneado e precisa de OCR, que só a Firecrawl faz.",
+    "encrypted": "O documento está protegido por senha.",
+    "cannotConvert": "Não foi possível converter o documento: {error}",
+    "invalidUrl": "URL inválida ({url}): {error}",
+    "httpOnly": "Só URLs http e https podem ser lidas.",
+    "pageConversionFailed": "A conversão da página falhou: {error}",
+    "needsJsBrowser": "{url} quase não tem texto sem JavaScript; só um navegador (a Firecrawl) consegue renderizá-la. Lido sem JavaScript:\n\n{preview}",
+    "unreadableContentType": "{url} tem um tipo de conteúdo que não dá para ler: {mime}."
+  },
+  "whisper": {
+    "unknownModel": "Modelo Whisper desconhecido.",
+    "extractBinaryFailed": "Não foi possível extrair whisper-cli.exe do pacote baixado.",
+    "installOnPath": "Instale o `whisper-cli` (whisper.cpp) no PATH do sistema para usar transcrição neste sistema operacional.",
+    "unsupportedAudio": "Formato de áudio não suportado ou arquivo corrompido. Formatos suportados: WAV, MP3, OGG, FLAC, AAC, M4A (ou OPUS/WEBM com ffmpeg).",
+    "notInstalled": "Whisper não instalado. Baixe um modelo em Configurações › Voz e transcrição.",
+    "modelNotFound": "Modelo Whisper não encontrado. Baixe-o em Configurações › Voz e transcrição.",
+    "runFailed": "Falha ao executar whisper-cli: {error}",
+    "transcribeFailed": "Erro ao transcrever áudio com Whisper."
+  }
+}
