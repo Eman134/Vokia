@@ -269,7 +269,7 @@ fn push_stream(
     captured: &shell_runner::Captured,
     locale: Locale,
 ) {
-    let cleaned = strip_ansi(&captured.text);
+    let cleaned = super::shell_distill::distill(&strip_ansi(&captured.text));
     if cleaned.trim().is_empty() {
         return;
     }

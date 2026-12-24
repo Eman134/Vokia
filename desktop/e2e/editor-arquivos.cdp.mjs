@@ -1,5 +1,5 @@
 // E2E do editor de arquivos do workspace. Uso (via editor-arquivos-rodar.sh): node e2e/editor-arquivos.cdp.mjs
-// App Tauri real num projeto git descartável: abas, status do git, diff, edição com Ctrl+S, prévia de markdown,
+// App Tauri real num projeto git descartável: abas, ordem de abertura (prévia, diff, texto), status do git, diff, edição com Ctrl+S, prévia de markdown,
 // menu da aba, trecho selecionado virando card e troca de idioma ao vivo. Teclado e mouse reais do CDP.
 import { readFileSync, rmSync } from 'node:fs'
 import { join } from 'node:path'
@@ -12,6 +12,11 @@ const SETTLE_MS = 500
 const PROJECT_NAME = 'Editor E2E'
 const CODE_FILE = 'src/app.ts'
 const MARKDOWN_FILE = 'notes.md'
+const HTML_FILE = 'page.html'
+const IMAGE_FILE = 'logo.svg'
+const DELETED_FILE = 'removed.html'
+const UNCHANGED_FILE = 'stable.ts'
+const svgOf = (color) => `<svg xmlns="http://www.w3.org/2000/svg" width="80" height="80"><rect width="80" height="80" fill="${color}"/></svg>\n`
 const COMMITTED_CODE = 'export const answer = 42\nexport function double(value: number) {\n  return value * 2\n}\n'
 const ADDED_LINE = 'export const extra = true'
 const TYPED_TEXT = '// editado no E2E\n'
@@ -40,11 +45,20 @@ const { evaluate, send, clickElement } = cdp
 const translate = (key, params = {}) => evaluate(`${T_JS}(${JSON.stringify(key)}, ${JSON.stringify(params)})`)
 const exists = (js) => evaluate(`Boolean(${js})`)
 function createRepo() {
-  return createGitRepo(
+  const folder = createGitRepo(
     'vokia-e2e-editor-',
-    { [CODE_FILE]: COMMITTED_CODE, [MARKDOWN_FILE]: `# ${MARKDOWN_HEADING}\n\nTexto de apoio.\n` },
-    { [CODE_FILE]: `${COMMITTED_CODE}${ADDED_LINE}\n` },
+    {
+      [CODE_FILE]: COMMITTED_CODE,
+      [MARKDOWN_FILE]: `# ${MARKDOWN_HEADING}\n\nTexto de apoio.\n`,
+      [HTML_FILE]: '<h1>Antes</h1>\n',
+      [IMAGE_FILE]: svgOf('red'),
+      [DELETED_FILE]: '<h1>Apagado</h1>\n',
+      [UNCHANGED_FILE]: COMMITTED_CODE,
+    },
+    { [CODE_FILE]: `${COMMITTED_CODE}${ADDED_LINE}\n`, [HTML_FILE]: '<h1>Depois</h1>\n', [IMAGE_FILE]: svgOf('blue') },
   )
+  rmSync(join(folder, DELETED_FILE))
+  return folder
 }
 
 async function openFile(path) {
@@ -81,6 +95,9 @@ async function checkCodeFile() {
   const pill = await evaluate(`document.querySelector('[data-testid=editor-git-status]')?.textContent.trim() ?? null`)
   const modified = await translate('workspaceTree.gitStatus.modified')
   check('o cabeçalho mostra o status do git traduzido', pill === modified, { pill, modified })
+  check('código alterado abre no diff', await exists(`document.querySelector('[data-testid=file-modal-diff]')`))
+  await clickElement(`document.querySelector('[data-testid=file-modal-tab-file]')`)
+  await sleep(SETTLE_MS)
   const lines = await evaluate(`document.querySelectorAll('[data-testid=file-modal-viewer] > div').length`)
   check('o texto do arquivo aparece numerado linha a linha', lines === `${COMMITTED_CODE}${ADDED_LINE}\n`.split('\n').length, lines)
   await clickElement(`document.querySelector('[data-testid=file-modal-tab-diff]')`)
@@ -181,6 +198,47 @@ async function checkLiveLanguage() {
   await sleep(SETTLE_MS)
 }
 
+async function clickChanged(path) {
+  await clickElement(`document.querySelector(${JSON.stringify(`[data-testid="tree-changed-${path}"]`)})`)
+  await waitUntil(() => evaluate(`${TREE_JS}.fileData?.relativePath === ${JSON.stringify(path)} && !${TREE_JS}.fileLoading`), 10000)
+  await sleep(SETTLE_MS)
+}
+
+async function checkOpeningOrder() {
+  if (!(await exists(`document.querySelector('[data-testid=workspace-tree-panel]')`))) {
+    await evaluate(`${TREE_JS}.toggleOpen()`)
+    await sleep(SETTLE_MS)
+  }
+  await clickElement(`document.querySelector('[data-testid=workspace-tree-only-changed]')`)
+  await sleep(SETTLE_MS)
+  const cases = [
+    [HTML_FILE, 'preview-html', 'HTML alterado abre na prévia, mesmo em "Só alterados"'],
+    [IMAGE_FILE, 'preview-image', 'imagem alterada abre na prévia, mesmo em "Só alterados"'],
+    [DELETED_FILE, 'diff', 'arquivo apagado abre no diff, sem prévia vazia'],
+    [CODE_FILE, 'diff', 'código alterado, sem prévia, abre no diff'],
+  ]
+  for (const [path, view, label] of cases) {
+    await clickChanged(path)
+    check(label, await exists(`document.querySelector('[data-testid=file-modal-${view}]')`), path)
+    await screenshot(`editor-ordem-${path.replace(/\W/g, '-')}`)
+  }
+  await openFile(UNCHANGED_FILE)
+  check('código sem alteração abre no texto', await exists(`document.querySelector('[data-testid=file-modal-viewer]')`))
+}
+
+async function checkDraftReopensEditor() {
+  await openFile(CODE_FILE)
+  await clickElement(`document.querySelector('[data-testid=file-modal-tab-file]')`)
+  await sleep(SETTLE_MS)
+  await clickElement(`document.querySelector('[data-testid=file-modal-edit]')`)
+  await sleep(SETTLE_MS)
+  await openFile(MARKDOWN_FILE)
+  await openFile(CODE_FILE)
+  check('voltar a um arquivo em edição reabre o editor, não o diff', await exists(`document.querySelector('[data-testid=file-modal-editor]')`))
+  await clickElement(`document.querySelector('[data-testid=file-modal-cancel-edit]')`)
+  await sleep(SETTLE_MS)
+}
+
 const folder = createRepo()
 info('repositório', folder)
 try {
@@ -198,6 +256,8 @@ try {
   await checkMarkdownPreview()
   await checkTabMenu()
   await checkLiveLanguage()
+  await checkOpeningOrder()
+  await checkDraftReopensEditor()
   const errors = await evaluate('window.__errs')
   check('sem exceções não tratadas no WebView', errors.length === 0, errors)
 } finally {

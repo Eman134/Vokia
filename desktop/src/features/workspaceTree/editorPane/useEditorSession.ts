@@ -47,19 +47,18 @@ export function useEditorSession() {
     timers.set(flag, setTimeout(() => (flag.value = false), ms))
   }
 
-  // Arquivo só alterado (ou apagado) abre no diff; com prévia, na prévia; senão, no texto.
+  // Ordem de abertura: prévia, diff, texto. Arquivo apagado não tem o que pré-visualizar, e rascunho aberto volta ao editor.
   function defaultTab(): EditorTabMode {
+    if (editing.value) return 'file'
     const deleted = tree.fileData?.gitStatus === 'deleted'
-    if ((tree.onlyChanged || deleted) && hasDiff.value) return 'diff'
-    return hasPreview.value ? 'preview' : 'file'
+    if (hasPreview.value && !(deleted && hasDiff.value)) return 'preview'
+    return hasDiff.value ? 'diff' : 'file'
   }
 
   // Quando o conteúdo recarrega, a aba atual pode ter deixado de existir para o arquivo.
   function fallbackTab(): EditorTabMode {
-    if (tab.value === 'file' && !hasTextView.value && hasPreview.value) return 'preview'
-    if (tab.value === 'preview' && !hasPreview.value) return 'file'
-    if (tab.value === 'diff' && !hasDiff.value) return hasPreview.value ? 'preview' : 'file'
-    return tab.value
+    const available: Record<EditorTabMode, boolean> = { preview: hasPreview.value, diff: hasDiff.value, file: hasTextView.value }
+    return available[tab.value] ? tab.value : defaultTab()
   }
 
   watch(

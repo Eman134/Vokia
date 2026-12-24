@@ -66,6 +66,11 @@ Comandos `UiOnly` respondem com erro explícito via MCP/CLI. Não os registre co
 
 ## Verificação
 
+- **Antes de iniciar qualquer teste, verifique portas e instâncias do Vokia em execução**, para evitar conflitos:
+  - Processos: `tasklist | grep -i vokia` (inclui binários de teste `vokia-<hash>.exe`) e, para saber de onde cada um veio, `Get-CimInstance Win32_Process -Filter "Name LIKE 'vokia%'" | Select-Object ProcessId, ExecutablePath`.
+  - Portas: `netstat -ano | grep LISTENING | grep -E ":(1420|<VITE_PORT>|<CDP_PORT>) "`, com as portas declaradas no `*-rodar.sh` do roteiro (1420 é o Vite do dev; a suíte usa 1699 no Vite).
+  - Porta ocupada, ou outro teste com o mesmo identificador ou o mesmo alvo do cargo: espere terminar ou use portas e identificador livres. Um Vokia do usuário aberto não impede E2E isolado.
+  - Nunca encerre processo que você não iniciou, muito menos por nome (`taskkill /IM vokia.exe`): pode ser o app em uso pelo usuário. Se ele bloquear o teste, pergunte antes.
 - Rust: `cd desktop/src-tauri && cargo check --bins` e `cargo test --quiet -- --skip live_session`.
 - Frontend: `cd desktop && npm run typecheck`.
 - E2E de app (`desktop/e2e/*-rodar.sh`): todo driver que sobe o app inclui `e2e/limpeza-comum.sh`, chama `e2e_isolar "$IDENTIFIER"` antes do build e registra `e2e_limpar` no `trap EXIT` depois da checagem de portas. Ao terminar ficam só as evidências (`evidencias-*`): o alvo isolado do cargo sai por `cargo clean`, e saem também os shims compilados e os dados do identificador `com.vokia.desktop.e2e*` em `%APPDATA%`/`%LOCALAPPDATA%`. Nunca rode `cargo clean` no `src-tauri/target` compartilhado. Use `E2E_KEEP_ARTIFACTS=1` só para inspecionar dados ou reaproveitar o build.
