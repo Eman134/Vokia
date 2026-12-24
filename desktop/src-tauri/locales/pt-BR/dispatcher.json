@@ -447,7 +447,7 @@
         "whenToUse": "Para descobrir os tipos válidos e o template de cada um antes de criar um artefato."
       },
       "list_artifacts": {
-        "description": "Lista os artefatos de um projeto (planos, documentos e arquivos). Parâmetro: projectId. Devolve id, kind, title, summary, filePath, tags, author, itemId e updatedAt.",
+        "description": "Lista os artefatos de um projeto (planos, documentos e arquivos). Parâmetro: projectId. Devolve id, kind, title, summary, filePath, sourceUrl, tags, author, itemId e updatedAt.",
         "whenToUse": "Para ver tudo o que existe de artefato num projeto, sem o corpo; leia um deles com get_artifact."
       },
       "get_artifact": {
@@ -455,12 +455,24 @@
         "whenToUse": "Para ler o conteúdo completo de um artefato antes de editá-lo ou de usá-lo como contexto."
       },
       "create_artifact": {
-        "description": "Cria um artefato livre. kind: documento|especificacao|checklist|arquitetura|decisao|arquivo; body em Markdown; filePath para referenciar qualquer arquivo local (obrigatório em kind='arquivo'). Devolve o artefato com id <kind>-<n>.",
+        "description": "Cria um artefato livre. kind: documento|especificacao|checklist|arquitetura|decisao|arquivo|prototipo|link; body em Markdown; filePath para referenciar qualquer arquivo local (obrigatório em kind='arquivo'); sourceUrl obrigatório em kind='link'. Devolve o artefato com id <kind>-<n>.",
         "whenToUse": "Para registrar uma especificação, decisão, checklist, arquitetura, documento ou arquivo gerado (vídeo, imagem, áudio, PDF, etc.) como artefato do projeto."
       },
       "update_artifact": {
         "description": "Edita título, resumo, corpo, filePath ou tags de um artefato livre. Parâmetros: projectId, id e ao menos um campo; expectedUpdatedAt recusa a gravação se outro alterou antes. Planos (plano-*) são só leitura.",
         "whenToUse": "Para corrigir ou completar um artefato existente; leia antes com get_artifact e envie expectedUpdatedAt para não sobrescrever uma edição alheia."
+      },
+      "import_artifact_link": {
+        "description": "Transforma uma URL em artefato do tipo link e extrai o conteúdo da página em Markdown. Parâmetros: projectId, url; opcionais: title, groupId, author. Devolve o artefato com sourceUrl. Se a URL já estiver no projeto, devolve o link existente (relido, se estava sem conteúdo). Se a página não puder ser lida ou for cortada, extractionError traz o motivo.",
+        "whenToUse": "Para guardar uma referência, pesquisa ou página da web no projeto já com o conteúdo."
+      },
+      "refresh_artifact_link": {
+        "description": "Lê de novo a página de um artefato link e atualiza o conteúdo; o anterior fica nas versões. Parâmetros: projectId, id. Devolve o artefato; se a leitura falhar, o conteúdo atual é mantido e extractionError traz o motivo.",
+        "whenToUse": "Quando a extração falhou ou a página mudou."
+      },
+      "triage_artifact": {
+        "description": "Pede ao agente coordenador que trie o conteúdo de um artefato (link, documento ou arquivo legível) e grava a resposta na aba \"Complemento do agente\", sem alterar o original. Parâmetros: projectId, id; opcional: instructions. Devolve o artefato com tabs. Consome um turno do Claude, sem ferramentas.",
+        "whenToUse": "Para resumir e destacar o que importa num link, pesquisa ou arquivo recém-importado."
       },
       "delete_artifact": {
         "description": "Exclui um artefato livre ou um plano. Parâmetros: projectId, id. Plano (plano-*) é excluído com cascade: apaga também as etapas (cards plano-*.n) e os vínculos do card com o plano.",
@@ -580,6 +592,10 @@
       },
       "pick_artifact_file": {
         "description": "Abre o seletor de arquivo para vincular um arquivo local a um artefato.",
+        "whenToUse": ""
+      },
+      "import_artifact_file": {
+        "description": "Copia para o Vokia um arquivo solto na página de artefatos e cria o artefato.",
         "whenToUse": ""
       },
       "open_artifact_file": {
@@ -1140,6 +1156,8 @@
       "providerDisabledReason": "Motivo opcional quando desativado",
       "artifactBody": "Markdown; sem body usa o template do tipo",
       "artifactFilePath": "Caminho do arquivo local (absoluto ou relativo à pasta do projeto); obrigatório quando kind='arquivo'",
+      "artifactSourceUrl": "Endereço http(s) de origem; obrigatório quando kind='link'",
+      "triageInstructions": "O que o agente deve procurar ou produzir; sem isto ele resume e destaca os pontos úteis ao projeto",
       "webSearchQuery": "Termo ou pergunta de pesquisa na web",
       "optionalBoundProjectId": "ID do projeto (opcional; no MCP usa o projeto vinculado)",
       "firecrawlTool": "Ferramenta do Firecrawl: firecrawl_scrape, firecrawl_search, firecrawl_map, firecrawl_crawl, firecrawl_check_crawl_status, firecrawl_parse",

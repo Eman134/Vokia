@@ -6,7 +6,7 @@ use super::candidates::{no_provider_error, resolve_candidates};
 use super::cooldown::{
     emit_overrides_changed, mark_cooldown, now_millis_u64, schedule_limit_return,
 };
-use super::model::LlmTarget;
+use super::model::{LlmTarget, ResolvedCandidate};
 use super::settings::{load_global_active_llm, load_global_fallback};
 use crate::agents::Agent;
 use crate::agents::AgentProfile;
@@ -112,38 +112,36 @@ pub fn handle_provider_auth_or_billing(
     let _ = emit(app, VokiaEvent::ProvidersChanged);
 }
 
-pub(crate) async fn ask_with_fallback(
-    app: &AppHandle,
-    state: &AppState,
-    agent: &Agent,
-    profile: &AgentProfile,
-    message: &str,
-    role: &str,
-) -> Result<Reply, FlowError> {
-    ask_with_fallback_in_access(
-        app,
-        state,
-        agent,
-        profile,
-        message,
-        role,
-        Access::TextOnly,
-        0,
-    )
-    .await
+// Só o Claude aceita um turno com todas as ferramentas desligadas. Nos outros, "só texto" é um sandbox de
+// leitura, que ainda deixa o modelo abrir arquivos do computador.
+fn runs_without_tools(candidate: &ResolvedCandidate) -> bool {
+    candidate.provider.protocol == ProviderProtocol::ClaudeLive
 }
 
-#[allow(clippy::too_many_arguments)]
-pub(super) async fn ask_with_fallback_in_access(
+// Para conteúdo de terceiros, que pode trazer instruções escondidas para o modelo.
+pub(crate) async fn ask_without_tools(
     app: &AppHandle,
     state: &AppState,
     agent: &Agent,
     profile: &AgentProfile,
     message: &str,
     role: &str,
-    access: Access<'_>,
-    project_id: i64,
 ) -> Result<Reply, FlowError> {
+    let candidates = text_candidates(app, state, agent, profile)?;
+    let isolated: Vec<_> = candidates.into_iter().filter(runs_without_tools).collect();
+    if isolated.is_empty() {
+        let locale = i18n::locale_from_app(app);
+        return Err(FlowError::CliUnavailable(i18n::text(locale, "orchestrator.noIsolatedProvider").to_string()));
+    }
+    ask_candidates(app, state, agent, isolated, message, role, Access::TextOnly, 0).await
+}
+
+fn text_candidates(
+    app: &AppHandle,
+    state: &AppState,
+    agent: &Agent,
+    profile: &AgentProfile,
+) -> Result<Vec<ResolvedCandidate>, FlowError> {
     let providers = app.state::<ProviderRegistry>();
     let global_active = load_global_active_llm(app);
     let global_fallback = load_global_fallback(app);
@@ -159,7 +157,42 @@ pub(super) async fn ask_with_fallback_in_access(
     if candidates.is_empty() {
         return Err(no_provider_error(app, &profile.name));
     }
+    Ok(candidates)
+}
 
+pub(crate) async fn ask_with_fallback(
+    app: &AppHandle,
+    state: &AppState,
+    agent: &Agent,
+    profile: &AgentProfile,
+    message: &str,
+    role: &str,
+) -> Result<Reply, FlowError> {
+    let candidates = text_candidates(app, state, agent, profile)?;
+    ask_candidates(
+        app,
+        state,
+        agent,
+        candidates,
+        message,
+        role,
+        Access::TextOnly,
+        0,
+    )
+    .await
+}
+
+#[allow(clippy::too_many_arguments)]
+async fn ask_candidates(
+    app: &AppHandle,
+    state: &AppState,
+    agent: &Agent,
+    candidates: Vec<ResolvedCandidate>,
+    message: &str,
+    role: &str,
+    access: Access<'_>,
+    project_id: i64,
+) -> Result<Reply, FlowError> {
     let mut last_error: Option<FlowError> = None;
     for candidate in candidates {
         let res: Result<Reply, FlowError> =
@@ -256,5 +289,5 @@ pub(super) async fn ask_with_fallback_in_access(
         }
     }
 
-    Err(last_error.unwrap_or_else(|| no_provider_error(app, &profile.name)))
+    Err(last_error.unwrap_or_else(|| no_provider_error(app, agent.as_str())))
 }

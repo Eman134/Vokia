@@ -6,7 +6,7 @@ use tauri::{AppHandle, Manager};
 use tauri_plugin_dialog::DialogExt;
 
 use super::os_open::spawn_os_open;
-use super::shared::{absolutize_in_project, notify_artifacts_changed, ArtifactRefArgs};
+use super::shared::{absolutize_in_project, artifact_files_dir, notify_artifacts_changed, ArtifactRefArgs};
 use crate::db::{ArtifactDetail, ArtifactDocument, ArtifactDocumentPatch, DbError, DbState};
 use crate::i18n::{self, locale_from_db};
 
@@ -144,11 +144,7 @@ pub fn persist_artifact_file(
             id: id.clone(),
         },
     )?;
-    let data_dir = app
-        .path()
-        .app_data_dir()
-        .map_err(|error| error.to_string())?;
-    let dest_dir = data_dir.join("artifacts").join(project_id.to_string());
+    let dest_dir = artifact_files_dir(&app, project_id)?;
     fs::create_dir_all(&dest_dir).map_err(|error| error.to_string())?;
 
     let original_name = source

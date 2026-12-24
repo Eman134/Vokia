@@ -11,7 +11,7 @@ use super::texts::{
     MAX_DELEGATIONS_PER_REPLY, MAX_TITLE_CHARS, PROBLEM_MAX_CHARS, TOOL_TEXT_PREFIX,
 };
 use crate::db::AGENT_FORBIDDEN_COLUMNS;
-use crate::db::ARTIFACT_KINDS;
+use crate::db::{ARTIFACT_KINDS, KIND_LINK};
 use crate::db::BACKLOG_LABEL_MAX_CHARS;
 use crate::db::BACKLOG_PRIORITIES;
 use crate::db::BOARD_COLUMNS;
@@ -229,7 +229,9 @@ pub(super) fn coordination_tools(locale: Locale) -> Vec<Value> {
 }
 
 pub(super) fn artifact_tools(locale: Locale) -> Vec<Value> {
-    let artifact_kinds: Vec<&str> = ARTIFACT_KINDS.iter().map(|kind| kind.kind).collect();
+    // Link nasce de import_artifact_link, que extrai a página; esta ferramenta não recebe URL.
+    let artifact_kinds: Vec<&str> =
+        ARTIFACT_KINDS.iter().map(|kind| kind.kind).filter(|kind| *kind != KIND_LINK).collect();
     vec![
         tool(
             locale,

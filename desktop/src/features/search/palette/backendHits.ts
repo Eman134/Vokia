@@ -10,6 +10,7 @@ const ARTIFACT_KIND_KEYS: Record<string, string> = {
   checklist: 'search.artifactKinds.checklist',
   arquitetura: 'search.artifactKinds.architecture',
   decisao: 'search.artifactKinds.decision',
+  link: 'search.artifactKinds.link',
 }
 const PLAN_ARTIFACT_KIND = 'plano'
 

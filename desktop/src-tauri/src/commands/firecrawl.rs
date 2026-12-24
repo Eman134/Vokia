@@ -10,6 +10,7 @@ use crate::db::DbState;
 use crate::events::Agent;
 use crate::firecrawl::{self, FirecrawlBackend, FirecrawlConsent, FirecrawlStatus};
 use crate::attachments;
+use crate::commands::artifacts::artifact_files_dir;
 use crate::i18n::{self, locale_from_app, Locale};
 use crate::projects::worktree;
 use crate::reader::{self, ReadError};
@@ -69,6 +70,17 @@ pub(crate) async fn firecrawl_exec(
     bound_project_id: Option<i64>,
     args: FirecrawlArgs,
 ) -> Result<FirecrawlResponse, String> {
+    firecrawl_read(app, caller, bound_project_id, args, MAX_RESPONSE_CHARS).await
+}
+
+// O teto da resposta protege o contexto do agente; quem grava o texto no banco pede um maior.
+pub(crate) async fn firecrawl_read(
+    app: &AppHandle,
+    caller: Option<&Agent>,
+    bound_project_id: Option<i64>,
+    args: FirecrawlArgs,
+    max_chars: usize,
+) -> Result<FirecrawlResponse, String> {
     let locale = locale_from_app(app);
     let tool = args.tool.trim().to_string();
     if tool.is_empty() {
@@ -87,7 +99,7 @@ pub(crate) async fn firecrawl_exec(
 
     let native_shortfall = match native_read(app, &tool, &arguments, project_id, restricted, locale).await? {
         None => None,
-        Some(Ok(text)) => return Ok(respond(ReadEngine::Vokia, None, tool, &text)),
+        Some(Ok(text)) => return Ok(respond(ReadEngine::Vokia, None, tool, &text, max_chars)),
         Some(Err(ReadError::Failed(message))) => return Err(message),
         Some(Err(ReadError::NeedsCloud(reason))) => Some(reason),
     };
@@ -121,7 +133,7 @@ pub(crate) async fn firecrawl_exec(
     let raw = timeout(CALL_TIMEOUT, call)
         .await
         .map_err(|_| timeout_error(locale))??;
-    Ok(respond(ReadEngine::Firecrawl, Some(backend), tool, &raw))
+    Ok(respond(ReadEngine::Firecrawl, Some(backend), tool, &raw, max_chars))
 }
 
 // `None` quando a ferramenta não tem versão local e vai direto à Firecrawl.
@@ -145,10 +157,11 @@ async fn native_read(
             .get(ONLY_MAIN_CONTENT_ARG)
             .and_then(Value::as_bool)
             .unwrap_or(true);
-        timeout(CALL_TIMEOUT, reader::scrape(url, only_main_content)).await
+        timeout(CALL_TIMEOUT, reader::scrape(url, only_main_content, locale)).await
     } else if let Some(raw_path) = firecrawl::file_path_argument(arguments).filter(|_| tool == firecrawl::PARSE_TOOL) {
         let file = project_file(app, project_id, raw_path, locale)?;
-        timeout(CALL_TIMEOUT, reader::document_to_markdown(file)).await
+        reader::ensure_supported(&file, locale)?;
+        timeout(CALL_TIMEOUT, reader::document_to_markdown(file, locale)).await
     } else {
         return Ok(None);
     };
@@ -179,8 +192,8 @@ fn ensure_consent(
     }
 }
 
-fn respond(engine: ReadEngine, backend: Option<FirecrawlBackend>, tool: String, raw: &str) -> FirecrawlResponse {
-    let text = truncate_chars(raw, MAX_RESPONSE_CHARS);
+fn respond(engine: ReadEngine, backend: Option<FirecrawlBackend>, tool: String, raw: &str, max_chars: usize) -> FirecrawlResponse {
+    let text = truncate_chars(raw, max_chars);
     FirecrawlResponse {
         engine,
         backend,
@@ -216,7 +229,7 @@ pub(crate) fn save_firecrawl_settings_exec(
     Ok(firecrawl::status(&settings))
 }
 
-fn project_file(
+pub(crate) fn project_file(
     app: &AppHandle,
     project_id: Option<i64>,
     raw_path: &str,
@@ -234,8 +247,9 @@ fn project_file(
         project_dir.clone(),
         attachments,
         worktree::project_worktrees_dir(&data_dir, project_id),
+        artifact_files_dir(app, project_id)?,
     ];
-    reader::resolve_project_file(raw_path, &project_dir, &roots, locale)
+    reader::locate_project_file(raw_path, &project_dir, &roots, locale)
 }
 
 async fn call_tool(server: &ExternalMcpServer, tool: &str, arguments: Value) -> Result<String, String> {

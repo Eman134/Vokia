@@ -16,6 +16,13 @@ pub(super) async fn run(call: CommandCall<'_>) -> Result<Value, DispatchError> {
         "get_artifact" => json_result(artifacts::get_artifact_exec(app, parse_args(arguments)?)),
         "create_artifact" => json_result(artifacts::create_artifact_exec(app, parse_args(arguments)?)),
         "update_artifact" => json_result(artifacts::update_artifact_exec(app, parse_args(arguments)?)),
+        "import_artifact_link" => {
+            json_result(artifacts::import_artifact_link_exec(app, parse_args(with_author(arguments, caller))?).await)
+        }
+        "refresh_artifact_link" => {
+            json_result(artifacts::refresh_artifact_link_exec(app, parse_args(arguments)?).await)
+        }
+        "triage_artifact" => json_result(artifacts::triage_artifact_exec(app, parse_args(arguments)?).await),
         "delete_artifact" => json_result(artifacts::delete_artifact_exec(app, parse_args(arguments)?)),
         "set_artifact_check" => {
             json_result(artifacts::set_artifact_check_exec(app, parse_args(arguments)?))

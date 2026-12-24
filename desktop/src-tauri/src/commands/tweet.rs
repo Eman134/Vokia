@@ -277,6 +277,16 @@ pub(crate) async fn read_tweet_exec(args: ReadTweetArgs) -> Result<TweetContent,
     fetch_tweet_ref(&tref).await
 }
 
+pub(crate) fn is_tweet_url(url: &str) -> bool {
+    parse_tweet_ref(url).is_some()
+}
+
+// Título e corpo de um tweet: a página do x.com não tem texto sem JavaScript.
+pub(crate) async fn tweet_document(url: &str) -> Option<(String, String)> {
+    let tweet = fetch_tweet_ref(&parse_tweet_ref(url)?).await.ok()?;
+    Some((format!("{} (@{})", tweet.author_name, tweet.author_handle), format_tweet_context(&tweet)))
+}
+
 pub(crate) async fn enrich_request_with_tweets(request: &str) -> Option<String> {
     let refs = extract_tweet_refs(request);
     if refs.is_empty() {

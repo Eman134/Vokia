@@ -67,7 +67,7 @@ fn versioned_migrations_record_latest_version_and_recover_runs_on_reopen() {
             .unwrap()
             .query_row("SELECT MAX(version) FROM schema_version", [], |r| r.get(0))
             .unwrap();
-        assert_eq!(version, 54);
+        assert_eq!(version, 56);
 
         let project = db
             .insert_project(&NewProject {
@@ -448,4 +448,73 @@ fn migracao_solta_a_instrucao_antiga_do_ember_e_preserva_a_editada() {
     assert_eq!(untouched.extra_instructions, "");
     assert_eq!(edited.extra_instructions, EDITED);
     assert_eq!(untouched.title.as_deref(), Some("Orquestrador dos agentes"));
+}
+
+#[test]
+fn migracao_v55_aceita_links_e_preserva_os_artefatos_e_a_busca() {
+    let dir = temp_dir("v55-links");
+    let project = {
+        let db = Db::open(&dir).expect("abrir banco");
+        let project = db
+            .insert_project(&NewProject {
+                name: "Links",
+                symbol: "L",
+                description: "",
+                path: "/tmp/links",
+                origin_kind: ORIGIN_FOLDER,
+                origin_repo: None,
+            })
+            .unwrap()
+            .id;
+        let document = |title: &str| crate::db::NewArtifactDocument {
+            kind: "documento".to_string(),
+            title: title.to_string(),
+            body: Some("conteudoantigo".to_string()),
+            ..Default::default()
+        };
+        db.create_artifact_document(project, document("Antes da migração")).unwrap();
+        let conn = db.conn().unwrap();
+        let old_schema: String = conn
+            .query_row("SELECT sql FROM sqlite_master WHERE type = 'table' AND name = 'artifact_documents'", [], |row| row.get(0))
+            .unwrap();
+        let old_schema = old_schema.replace(",'link'", "");
+        conn.execute_batch(&format!(
+            "DROP TRIGGER search_artifacts_ai;
+             DROP TRIGGER search_artifacts_au;
+             ALTER TABLE artifact_documents DROP COLUMN source_url;
+             ALTER TABLE artifact_documents DROP COLUMN extraction_error;
+             CREATE TEMP TABLE saved AS SELECT * FROM artifact_documents;
+             DROP TABLE artifact_documents;
+             {};
+             INSERT INTO artifact_documents SELECT * FROM saved;
+             DROP TABLE saved;
+             DELETE FROM schema_version WHERE version >= 55;",
+            old_schema.replace(", source_url TEXT", "").replace(", extraction_error TEXT", "")
+        ))
+        .unwrap();
+        project
+    };
+
+    let db = Db::open(&dir).expect("reabrir banco");
+
+    let kept = db.list_artifact_summaries(project).unwrap();
+    assert_eq!(kept.iter().map(|summary| summary.title.as_str()).collect::<Vec<_>>(), ["Antes da migração"]);
+    let link = db
+        .create_artifact_document(
+            project,
+            crate::db::NewArtifactDocument {
+                kind: "link".to_string(),
+                title: "Depois".to_string(),
+                source_url: Some("https://example.com/".to_string()),
+                ..Default::default()
+            },
+        )
+        .unwrap();
+    assert_eq!(link.source_url.as_deref(), Some("https://example.com/"));
+    let found: i64 = db
+        .conn()
+        .unwrap()
+        .query_row("SELECT COUNT(*) FROM search_artifacts_fts WHERE search_artifacts_fts MATCH 'conteudoantigo'", [], |row| row.get(0))
+        .unwrap();
+    assert_eq!(found, 1);
 }

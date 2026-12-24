@@ -5,6 +5,7 @@ pub(crate) mod adapters;
 mod adapters;
 mod agent_session;
 mod archive;
+pub(crate) mod artifact_triage;
 mod checkpoint;
 pub(crate) mod command_consent;
 mod console;

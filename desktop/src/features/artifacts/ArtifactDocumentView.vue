@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import { MessageSquare, PanelRight, Share2 } from 'lucide-vue-next'
-import { computed, ref, toRef } from 'vue'
+import { computed, ref, toRef, watch } from 'vue'
 import { useI18n } from 'vue-i18n'
 import UiButton from '../../ui/UiButton.vue'
 import UiHandLine from '../../ui/UiHandLine.vue'
@@ -19,6 +19,8 @@ import { openArtifactFile, persistArtifactFile, revealArtifactFile, type Artifac
 import { WRAP_CLASSES } from './artifactCardClasses'
 import ArtifactDocumentOptionsMenu from './document/ArtifactDocumentOptionsMenu.vue'
 import ArtifactDocumentTabs from './document/ArtifactDocumentTabs.vue'
+import ArtifactLinkSource from './document/ArtifactLinkSource.vue'
+import ArtifactTriageButton from './document/ArtifactTriageButton.vue'
 import ArtifactFormatToolbar from './document/ArtifactFormatToolbar.vue'
 import ArtifactVersionsPanel from './document/ArtifactVersionsPanel.vue'
 import { useArtifactDocumentState } from './document/useArtifactDocumentState'
@@ -39,7 +41,7 @@ const HEADER_ICON_BUTTON_CLASSES = `grid size-7 shrink-0 cursor-pointer place-it
 const TITLE_CLASSES = `text-card-title text-ink ${WRAP_CLASSES}`
 
 const props = defineProps<{ document: ArtifactDocument; kindLabel: string }>()
-const emit = defineEmits<{ edit: []; removed: []; back: []; openDocument: [id: string] }>()
+const emit = defineEmits<{ edit: []; removed: []; back: []; openDocument: [id: string]; editing: [active: boolean] }>()
 
 const { t, locale } = useI18n()
 const artifacts = useArtifacts()
@@ -48,6 +50,7 @@ const projects = useProjects()
 const feed = useFeed()
 const docRef = toRef(props, 'document')
 const state = useArtifactDocumentState(docRef, (id) => emit('openDocument', id))
+watch(state.inlineEditing, (active) => emit('editing', active))
 // Uma leitura recusada deixa o checkbox marcado no navegador; trocar a chave refaz o HTML a partir do documento.
 const renderKey = ref(0)
 const confirmDelete = ref(false)
@@ -261,6 +264,8 @@ async function remove(): Promise<void> {
       </div>
     </header>
 
+    <ArtifactLinkSource v-if="document.sourceUrl" :document="document" />
+
     <ArtifactVersionsPanel
       v-if="state.versionsOpen.value"
       :versions="state.versions.value"
@@ -293,9 +298,12 @@ async function remove(): Promise<void> {
             {{ t('common.save') }}
           </UiButton>
         </template>
-        <UiButton v-else-if="editable" variant="quiet" size="sm" :disabled="artifacts.saving" data-testid="artifact-inline-edit" @press="state.startInlineEdit">
-          {{ t('artifacts.document.editTabContent') }}
-        </UiButton>
+        <template v-else>
+          <ArtifactTriageButton :document="document" />
+          <UiButton v-if="editable" variant="quiet" size="sm" :disabled="artifacts.saving" data-testid="artifact-inline-edit" @press="state.startInlineEdit">
+            {{ t('artifacts.document.editTabContent') }}
+          </UiButton>
+        </template>
       </div>
     </div>
 

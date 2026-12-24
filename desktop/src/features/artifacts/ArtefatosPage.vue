@@ -1,7 +1,6 @@
 <script setup lang="ts">
-import { ArrowLeft, FileText, FolderPlus, LayoutTemplate, MessageSquare, Upload } from 'lucide-vue-next'
-import VokiaMascot from '../brand/VokiaMascot.vue'
-import { computed, ref } from 'vue'
+import { ArrowLeft, FolderPlus, Upload } from 'lucide-vue-next'
+import { computed, ref, watch } from 'vue'
 import { useI18n } from 'vue-i18n'
 import { useNavigation } from '../../shell/useNavigation'
 import { usePrototypeEditor } from '../prototype/usePrototypeEditor'
@@ -21,6 +20,8 @@ import type { ArtifactDocument } from './artifactApi'
 import ArtifactContextMenu from './ArtifactContextMenu.vue'
 import ArtifactDocumentView from './ArtifactDocumentView.vue'
 import PrototypeCanvasView from '../prototype/PrototypeCanvasView.vue'
+import ArtifactDropZone from './drop/ArtifactDropZone.vue'
+import type { DropMode } from './drop/useArtifactDrop'
 import ArtifactEditorDialog from './ArtifactEditorDialog.vue'
 import type { ArtifactGroupId } from './artifactBrowse'
 import { groupLabel, kindTabLabel } from './artifactsCopy'
@@ -28,6 +29,7 @@ import { documentKindOf, FILES_SECTION } from './page/documentSection'
 import ArtifactGroupSection from './page/ArtifactGroupSection.vue'
 import ArtifactGroupsBar from './page/ArtifactGroupsBar.vue'
 import { ALL_GROUPS_FILTER } from './page/artifactGroupFilter'
+import ArtifactsEmptyState from './page/ArtifactsEmptyState.vue'
 import ArtifactsToolbar from './page/ArtifactsToolbar.vue'
 import { useArtifactBrowse } from './page/useArtifactBrowse'
 import { useArtifactCatalog } from './page/useArtifactCatalog'
@@ -66,6 +68,13 @@ const fullBleedPrototype = computed(() => viewingDocument.value && openedDocumen
 const showGroupsBar = computed(() => artifacts.groups.length > 0 || creatingGroup.value)
 const editor = ref<{ document?: ArtifactDocument } | null>(null)
 const importing = ref(false)
+const draftOpen = ref(false)
+watch(opened.opened, () => (draftOpen.value = false))
+// Um rascunho aberto e o canvas de protótipo ficam de fora: abrir o artefato novo descartaria o que está em edição.
+const dropMode = computed<DropMode>(() => {
+  if (artifacts.loadedProjectId === null || editor.value || importing.value || draftOpen.value || fullBleedPrototype.value) return 'off'
+  return openedPlan.value || viewingDocument.value ? 'links' : 'all'
+})
 const actions = useArtifactContextActions({
   openEntry: opened.openEntry,
   closeIfOpen: (...ids) => {
@@ -79,6 +88,18 @@ function goBack(): void {
   const origin = navigation.takeArtifactReturnPage()
   opened.back()
   if (origin !== null) navigation.goTo(origin)
+}
+
+function chooseEmptyAction(action: 'document' | 'import' | 'prototype' | 'conversation'): void {
+  if (action === 'document') editor.value = {}
+  else if (action === 'import') importing.value = true
+  else {
+    const projectId = projects.selected?.id
+    if (action === 'prototype' && projectId !== undefined) {
+      drafts.setText(composerDraftKey('conversation', projectId, feed.screen), t('artifacts.prototypeDraft'))
+    }
+    navigation.openConversation()
+  }
 }
 
 function sectionLabel(id: string): string {
@@ -96,6 +117,10 @@ function imported(itemId: string): void {
 function importedDocument(documentId: string): void {
   importing.value = false
   opened.openDocument(documentId)
+}
+
+function dropped(documents: ArtifactDocument[]): void {
+  if (documents.length === 1) opened.openDocument(documents[0].id)
 }
 
 function openEdit(): void {
@@ -141,7 +166,7 @@ function saved(document: ArtifactDocument): void {
 
     <div :class="fullBleedPrototype ? 'flex min-h-0 flex-1' : 'flex min-h-0 flex-1 flex-col gap-3 overflow-y-auto'">
       <template v-if="openedPlan">
-        <PlanArtifact :key="openedPlan.item.id" :item="openedPlan.item" :proposal="openedPlan.proposal" :state="openedPlan.state" :stages="openedPlan.stages" @removed="opened.back" />
+        <PlanArtifact :key="openedPlan.item.id" :item="openedPlan.item" :proposal="openedPlan.proposal" :state="openedPlan.state" :stages="openedPlan.stages" @removed="opened.back" @editing="draftOpen = $event" />
       </template>
 
       <template v-else-if="viewingDocument">
@@ -153,6 +178,7 @@ function saved(document: ArtifactDocument): void {
           :document="openedDocument"
           :kind-label="kindLabelOf(openedDocument.kind)"
           @edit="openEdit"
+          @editing="draftOpen = $event"
           @removed="opened.back"
           @back="goBack"
           @open-document="opened.openDocument"
@@ -228,66 +254,7 @@ function saved(document: ArtifactDocument): void {
         </div>
         <div v-else class="relative flex flex-1 items-center justify-center">
           <UiSkeleton v-if="artifacts.loading && total === 0" type="list-item-two-line" :count="4" class="w-full max-w-2xl" />
-          <UiEmpty
-            v-else-if="total === 0"
-            :title="t('artifacts.emptyTitle')"
-            text="Crie especificações, protótipos ou importe planos — ou peça para um agente gerar direto no Work."
-          >
-            <template #mascot>
-              <VokiaMascot look="tudo-em-dia" />
-            </template>
-            <template #action>
-              <div class="mt-2 grid w-full max-w-[540px] grid-cols-1 gap-2 sm:grid-cols-2">
-                <button
-                  type="button"
-                  :disabled="!projects.selected"
-                  class="group flex cursor-pointer flex-col items-start gap-1 rounded-md border border-dashed border-line bg-surface/80 p-3 text-left transition-colors hover:border-ink hover:bg-hover disabled:opacity-50"
-                  @click="editor = {}"
-                >
-                  <span class="flex items-center gap-1.5 text-small font-semibold text-ink">
-                    <FileText class="size-3.5 text-muted group-hover:text-ink" />
-                    <span>Novo documento</span>
-                  </span>
-                  <span class="text-tiny text-muted">Escreva uma especificação, RFC ou documentação.</span>
-                </button>
-                <button
-                  type="button"
-                  :disabled="!projects.selected"
-                  class="group flex cursor-pointer flex-col items-start gap-1 rounded-md border border-dashed border-line bg-surface/80 p-3 text-left transition-colors hover:border-ink hover:bg-hover disabled:opacity-50"
-                  @click="importing = true"
-                >
-                  <span class="flex items-center gap-1.5 text-small font-semibold text-ink">
-                    <Upload class="size-3.5 text-muted group-hover:text-ink" />
-                    <span>Importar plano</span>
-                  </span>
-                  <span class="text-tiny text-muted">Traga um plano ou documento existente para o projeto.</span>
-                </button>
-                <button
-                  type="button"
-                  :disabled="!projects.selected"
-                  class="group flex cursor-pointer flex-col items-start gap-1 rounded-md border border-dashed border-line bg-surface/80 p-3 text-left transition-colors hover:border-ink hover:bg-hover disabled:opacity-50"
-                  @click="() => { if (projects.selected) { drafts.setText(composerDraftKey('conversation', projects.selected.id, feed.screen), t('artifacts.prototypeDraft')); navigation.openConversation() } }"
-                >
-                  <span class="flex items-center gap-1.5 text-small font-semibold text-ink">
-                    <LayoutTemplate class="size-3.5 text-muted group-hover:text-ink" />
-                    <span>Gerar protótipo</span>
-                  </span>
-                  <span class="text-tiny text-muted">Peça para um agente montar frames interativos.</span>
-                </button>
-                <button
-                  type="button"
-                  class="group flex cursor-pointer flex-col items-start gap-1 rounded-md border border-dashed border-line bg-surface/80 p-3 text-left transition-colors hover:border-ink hover:bg-hover"
-                  @click="navigation.openConversation()"
-                >
-                  <span class="flex items-center gap-1.5 text-small font-semibold text-ink">
-                    <MessageSquare class="size-3.5 text-muted group-hover:text-ink" />
-                    <span>Pedir no Work</span>
-                  </span>
-                  <span class="text-tiny text-muted">Peça uma análise ou plano direto para um agente.</span>
-                </button>
-              </div>
-            </template>
-          </UiEmpty>
+          <ArtifactsEmptyState v-else-if="total === 0" :has-project="projects.selected !== null" @choose="chooseEmptyAction" />
           <UiEmpty v-else :title="t('artifacts.nothingFound')">
             <template #action>
               <UiButton variant="quiet" size="sm" data-testid="artifacts-clear-filters" @press="browse.clearFilters">{{ t('artifacts.clearFilters') }}</UiButton>
@@ -298,6 +265,7 @@ function saved(document: ArtifactDocument): void {
       </template>
     </div>
 
+    <ArtifactDropZone :mode="dropMode" @imported="dropped" />
     <ArtifactEditorDialog v-if="editor" :document="editor.document" @close="editor = null" @saved="saved" />
     <PlanImportDialog v-if="importing" @close="importing = false" @done="imported" @done-document="importedDocument" />
     <ArtifactContextMenu

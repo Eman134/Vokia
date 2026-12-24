@@ -9,7 +9,8 @@
       "decisao": "Decision",
       "arquivo": "File",
       "prototipo": "Prototype",
-      "plano": "Plan"
+      "plano": "Plan",
+      "link": "Link"
     },
     "openArtifactAria": "Open artifact {title}",
     "prototypePreview": "Preview of prototype {title}",
@@ -26,7 +27,8 @@
       "checklist": "Checklists",
       "arquitetura": "Architectures",
       "decisao": "Decisions",
-      "prototipo": "Prototypes"
+      "prototipo": "Prototypes",
+      "link": "Links"
     },
     "groups": {
       "label": "Groups:",
@@ -297,6 +299,56 @@
       "accept": "Accept and create stages",
       "saveAsIs": "Save as is",
       "triageWith": "Triage with {agent}"
+    },
+    "drop": {
+      "title": "Drop to create an artifact",
+      "hint": "Files, links or text from anywhere.",
+      "reviewTitle": "Create {count} artifact | Create {count} artifacts",
+      "source": {
+        "file": "File",
+        "link": "Link",
+        "text": "Text"
+      },
+      "triageHint": "The agent reads the content and writes notes in a separate tab of the artifact.",
+      "instructionsLabel": "What the agent should look for",
+      "instructionsPlaceholder": "What to look for? E.g. compare the prices (optional)",
+      "confirm": "Create",
+      "importing": "Importing…",
+      "tooLarge": "The file \"{name}\" is {size}, over the {limit} limit.",
+      "unreadable": "\"{name}\" is a folder or could not be read. Drop the files inside it instead.",
+      "known": "Already saved"
+    },
+    "link": {
+      "sourceAria": "Source address",
+      "extractionFailed": "Could not extract data from this page. Only the link was saved.",
+      "extractionPartial": "The saved content is incomplete or outdated.",
+      "retry": "Try again",
+      "retrying": "Reading the page…"
+    },
+    "triage": {
+      "action": "Triage with the agent",
+      "running": "Agent triaging…",
+      "done": "The agent finished triaging \"{title}\". See the \"Agent notes\" tab.",
+      "failed": "Triage of \"{title}\" failed: {reason}"
+    },
+    "empty": {
+      "text": "Drag a file, link or text here, create a document, or ask an agent to generate one in Work.",
+      "document": {
+        "title": "New document",
+        "hint": "Write a specification, RFC or documentation."
+      },
+      "import": {
+        "title": "Import plan",
+        "hint": "Bring an existing plan or document into the project."
+      },
+      "prototype": {
+        "title": "Generate prototype",
+        "hint": "Ask an agent to build interactive frames."
+      },
+      "conversation": {
+        "title": "Ask in Work",
+        "hint": "Ask an agent directly for an analysis or plan."
+      }
     }
   },
   "memory": {
@@ -500,7 +552,8 @@
       "checklist": "Checklist",
       "architecture": "Architecture",
       "decision": "Decision",
-      "default": "Artifact"
+      "default": "Artifact",
+      "link": "Link"
     },
     "badges": {
       "action": "Action",

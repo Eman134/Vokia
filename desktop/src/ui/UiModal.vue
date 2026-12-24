@@ -36,6 +36,7 @@ const props = withDefaults(
     initialFocus?: 'dialog' | 'first-input'
     bodyClass?: string
     dialogClass?: string
+    blurred?: boolean
   }>(),
   {
     subtitle: undefined,
@@ -49,6 +50,7 @@ const props = withDefaults(
     initialFocus: 'dialog',
     bodyClass: undefined,
     dialogClass: undefined,
+    blurred: false,
   },
 )
 
@@ -119,6 +121,7 @@ onBeforeUnmount(() => {
       :class="[
         'fixed inset-0 flex items-center justify-center bg-overlay p-4',
         Z_INDEX_CLASSES[zIndex],
+        blurred && 'backdrop-blur-md',
       ]"
       @mousedown.self="onBackdropMouseDown"
       @pointerdown.stop

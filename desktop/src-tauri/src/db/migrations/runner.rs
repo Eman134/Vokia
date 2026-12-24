@@ -6,6 +6,8 @@ use super::backfills::{
     migrate_v52_performance_indexes,
 };
 use super::flow_wording::migrate_v54_flow_wording;
+use super::artifact_search::migrate_v56_artifact_search_tabs;
+use super::link_artifacts::migrate_v55_link_artifacts;
 use super::memory_hygiene::migrate_v53_memory_graph_and_message_scope_hygiene;
 use super::project_scope_and_ephemeral::{
     migrate_v44_project_scoped_agents_flows, migrate_v45_ephemeral_work,
@@ -56,6 +58,8 @@ pub(super) const MIGRATIONS: &[(i64, MigrationFn)] = &[
     (52, migrate_v52_performance_indexes),
     (53, migrate_v53_memory_graph_and_message_scope_hygiene),
     (54, migrate_v54_flow_wording),
+    (55, migrate_v55_link_artifacts),
+    (56, migrate_v56_artifact_search_tabs),
 ];
 
 pub(in crate::db) fn migrate(conn: &mut Connection) -> rusqlite::Result<()> {

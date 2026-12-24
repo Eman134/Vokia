@@ -3,6 +3,8 @@
 mod legacy_agents;
 mod table_schemas;
 mod learning_schema;
+mod artifact_search;
+mod link_artifacts;
 mod plan_artifacts;
 mod flow_schema;
 mod flow_migration;

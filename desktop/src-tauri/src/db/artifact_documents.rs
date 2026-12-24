@@ -2,7 +2,8 @@ use rusqlite::{params, Connection, OptionalExtension, Row};
 use serde::{Deserialize, Serialize};
 
 use super::artifact_groups::normalize_group_ref;
-use super::artifact_kinds::{find_kind, KIND_PLAN};
+use super::artifact_kinds::{find_kind, KIND_LINK, KIND_PLAN};
+use super::artifact_links::normalize_source_url;
 use super::artifact_document_insert::{insert_document, DocumentInsert};
 use super::artifacts::{json_list, json_text, read_plan_artifact, Artifact, ARTIFACT_ID_PREFIX};
 use super::backlog::ensure_project;
@@ -26,7 +27,7 @@ const CHECK_MARK_OFFSET: usize = 3;
 const NOW_MS: &str = "CAST(unixepoch('subsec') * 1000 AS INTEGER)";
 
 const DOCUMENT_COLUMNS: &str =
-    "id, kind, title, summary, body, file_path, tags, tabs, author, group_id, archived_at, created_at, updated_at";
+    "id, kind, title, summary, body, file_path, source_url, extraction_error, tags, tabs, author, group_id, archived_at, created_at, updated_at";
 
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase")]
@@ -46,6 +47,11 @@ pub struct ArtifactDocument {
     pub body: String,
     #[serde(skip_serializing_if = "Option::is_none")]
     pub file_path: Option<String>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub source_url: Option<String>,
+    // Por que o conteúdo do link não pôde ser extraído; ausente quando deu certo.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub extraction_error: Option<String>,
     pub tags: Vec<String>,
     #[serde(default)]
     pub tabs: Vec<ArtifactTab>,
@@ -68,6 +74,8 @@ pub struct ArtifactSummary {
     pub summary: String,
     #[serde(skip_serializing_if = "Option::is_none")]
     pub file_path: Option<String>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub source_url: Option<String>,
     pub tags: Vec<String>,
     #[serde(skip_serializing_if = "Option::is_none")]
     pub author: Option<String>,
@@ -118,6 +126,11 @@ pub struct NewArtifactDocument {
     #[serde(default)]
     pub file_path: Option<String>,
     #[serde(default)]
+    pub source_url: Option<String>,
+    // Só a importação de link preenche; não faz parte do contrato de create_artifact.
+    #[serde(skip)]
+    pub extraction_error: Option<String>,
+    #[serde(default)]
     pub tags: Vec<String>,
     #[serde(default)]
     pub tabs: Option<Vec<ArtifactTab>>,
@@ -166,6 +179,10 @@ impl Db {
         if kind.kind == KIND_FILE && file_path.is_none() {
             return Err(DbError::MissingArtifactFilePath);
         }
+        let source_url = normalize_source_url(new.source_url.as_deref())?;
+        if kind.kind == KIND_LINK && source_url.is_none() {
+            return Err(DbError::MissingArtifactSourceUrl);
+        }
         check_length("resumo", &summary, SUMMARY_MAX_CHARS)?;
         if kind.kind != KIND_PROTOTYPE {
             check_length("corpo", &body, BODY_MAX_CHARS)?;
@@ -185,6 +202,8 @@ impl Db {
                 summary: &summary,
                 body: &body,
                 file_path: file_path.as_deref(),
+                source_url: source_url.as_deref(),
+                extraction_error: new.extraction_error.as_deref(),
                 tags: &new.tags,
                 tabs_json: Some(&tabs_json),
                 author: new.author.as_deref(),
@@ -227,6 +246,7 @@ impl Db {
             None => current.title,
         };
         let summary = patch.summary.unwrap_or(current.summary);
+        let previous_body = current.body.clone();
         let body = match patch.body {
             Some(body) if current.kind == KIND_PROTOTYPE => normalize_prototype_body(&title, &body),
             Some(body) => body,
@@ -253,12 +273,14 @@ impl Db {
         if current.kind != KIND_PROTOTYPE {
             check_length("corpo", &body, BODY_MAX_CHARS)?;
         }
+        // Conteúdo novo resolve a falha de extração: o aviso não pode sobreviver ao que a pessoa colou.
+        let extraction_error = current.extraction_error.filter(|_| body == previous_body);
         tx.execute(
             &format!(
-                "UPDATE artifact_documents SET title = ?3, summary = ?4, body = ?5, file_path = ?6, tags = ?7, tabs = ?8, group_id = ?9, \
+                "UPDATE artifact_documents SET title = ?3, summary = ?4, body = ?5, file_path = ?6, tags = ?7, tabs = ?8, group_id = ?9, extraction_error = ?10, \
                  updated_at = MAX({NOW_MS}, updated_at + 1) WHERE project_id = ?1 AND id = ?2"
             ),
-            params![project_id, id, title, summary, body, file_path, json_text(&tags)?, tabs_json, group_id],
+            params![project_id, id, title, summary, body, file_path, json_text(&tags)?, tabs_json, group_id, extraction_error],
         )?;
         let document = read_document(&tx, project_id, id)?
             .ok_or_else(|| DbError::ArtifactNotFound(id.to_string()))?;
@@ -345,10 +367,10 @@ impl Db {
         let conn = self.read_conn()?;
         ensure_project(&conn, project_id)?;
         let mut statement = conn.prepare(&format!(
-            "SELECT id, '{KIND_PLAN}' AS kind, title, summary, NULL AS file_path, tags, author, item_id, NULL AS group_id, archived_at, updated_at \
+            "SELECT id, '{KIND_PLAN}' AS kind, title, summary, NULL AS file_path, NULL AS source_url, tags, author, item_id, NULL AS group_id, archived_at, updated_at \
              FROM artifacts WHERE project_id = ?1 \
              UNION ALL \
-             SELECT id, kind, title, summary, file_path, tags, author, item_id, group_id, archived_at, updated_at \
+             SELECT id, kind, title, summary, file_path, source_url, tags, author, item_id, group_id, archived_at, updated_at \
              FROM artifact_documents WHERE project_id = ?1 \
              ORDER BY updated_at DESC"
         ))?;
@@ -417,7 +439,7 @@ impl Db {
     }
 }
 
-fn reject_plan(id: &str) -> Result<(), DbError> {
+pub(super) fn reject_plan(id: &str) -> Result<(), DbError> {
     if id.starts_with(ARTIFACT_ID_PREFIX) {
         return Err(DbError::ArtifactReadOnly(id.to_string()));
     }
@@ -441,7 +463,7 @@ fn normalize_file_path(raw: Option<&str>) -> Result<Option<String>, DbError> {
     Ok(Some(trimmed.to_string()))
 }
 
-fn check_length(field: &'static str, text: &str, max: usize) -> Result<(), DbError> {
+pub(super) fn check_length(field: &'static str, text: &str, max: usize) -> Result<(), DbError> {
     if text.chars().count() > max {
         return Err(DbError::ArtifactFieldTooLong { field, max });
     }
@@ -475,6 +497,8 @@ fn document_from_row(row: &Row<'_>) -> Result<ArtifactDocument, DbError> {
         summary: row.get("summary")?,
         body: row.get("body")?,
         file_path: row.get("file_path")?,
+        source_url: row.get("source_url")?,
+        extraction_error: row.get("extraction_error")?,
         tags: json_list(row, "tags", &id)?,
         tabs: parse_tabs_json(row.get("tabs").ok()),
         author: row.get("author")?,
@@ -493,6 +517,7 @@ fn summary_from_row(row: &Row<'_>) -> Result<ArtifactSummary, DbError> {
         title: row.get("title")?,
         summary: row.get("summary")?,
         file_path: row.get("file_path")?,
+        source_url: row.get("source_url")?,
         tags: json_list(row, "tags", &id)?,
         author: row.get("author")?,
         item_id: row.get("item_id")?,

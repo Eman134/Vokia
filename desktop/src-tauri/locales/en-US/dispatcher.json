@@ -447,7 +447,7 @@
         "whenToUse": "To discover valid artifact kinds and their templates before creating an artifact."
       },
       "list_artifacts": {
-        "description": "Lists a project's artifacts (plans, documents, and files). Parameter: projectId. Returns id, kind, title, summary, filePath, tags, author, itemId, and updatedAt.",
+        "description": "Lists a project's artifacts (plans, documents, and files). Parameter: projectId. Returns id, kind, title, summary, filePath, sourceUrl, tags, author, itemId, and updatedAt.",
         "whenToUse": "To see all artifacts in a project without their body; read a specific one with get_artifact."
       },
       "get_artifact": {
@@ -455,12 +455,24 @@
         "whenToUse": "To read the full contents of an artifact before editing or using it as context."
       },
       "create_artifact": {
-        "description": "Creates a free-form artifact. kind: documento|especificacao|checklist|arquitetura|decisao|arquivo; body in Markdown; filePath to reference any local file (required when kind='arquivo'). Returns the artifact with id <kind>-<n>.",
+        "description": "Creates a free-form artifact. kind: documento|especificacao|checklist|arquitetura|decisao|arquivo|prototipo|link; body in Markdown; filePath to reference any local file (required when kind='arquivo'); sourceUrl required when kind='link'. Returns the artifact with id <kind>-<n>.",
         "whenToUse": "To record a specification, decision, checklist, architecture, document, or generated file (video, image, audio, PDF, etc.) as a project artifact."
       },
       "update_artifact": {
         "description": "Edits title, summary, body, filePath, or tags of a free-form artifact. Parameters: projectId, id, and at least one field; expectedUpdatedAt rejects the write if modified concurrently. Plans (plano-*) are read-only.",
         "whenToUse": "To fix or extend an existing artifact; read it first with get_artifact and pass expectedUpdatedAt to avoid overwriting concurrent edits."
+      },
+      "import_artifact_link": {
+        "description": "Turns a URL into a link artifact and extracts the page content as Markdown. Parameters: projectId, url; optional: title, groupId, author. Returns the artifact with sourceUrl. If the URL is already in the project, returns the existing link (read again if it had no content). If the page cannot be read or is cut short, extractionError carries the reason.",
+        "whenToUse": "To keep a reference, research or web page in the project along with its content."
+      },
+      "refresh_artifact_link": {
+        "description": "Reads the page of a link artifact again and updates the content; the previous one stays in the versions. Parameters: projectId, id. Returns the artifact; if the read fails, the current content is kept and extractionError carries the reason.",
+        "whenToUse": "When the extraction failed or the page changed."
+      },
+      "triage_artifact": {
+        "description": "Asks the coordinator agent to triage the content of an artifact (link, document or readable file) and stores the answer in the \"Agent notes\" tab, leaving the original untouched. Parameters: projectId, id; optional: instructions. Returns the artifact with tabs. Uses one Claude turn, without tools.",
+        "whenToUse": "To summarize and highlight what matters in a newly imported link, research or file."
       },
       "delete_artifact": {
         "description": "Deletes a free-form artifact or a plan. Parameters: projectId, id. A plan (plano-*) is cascade-deleted along with its stages (cards plano-*.n) and card-plan links.",
@@ -580,6 +592,10 @@
       },
       "pick_artifact_file": {
         "description": "Opens the file picker to link a local file to an artifact.",
+        "whenToUse": ""
+      },
+      "import_artifact_file": {
+        "description": "Copies a file dropped on the artifacts page into Vokia and creates the artifact.",
         "whenToUse": ""
       },
       "open_artifact_file": {
@@ -1140,6 +1156,8 @@
       "providerDisabledReason": "Optional reason when disabled",
       "artifactBody": "Markdown; if omitted, uses the kind template",
       "artifactFilePath": "Local file path (absolute or relative to the project folder); required when kind='arquivo'",
+      "artifactSourceUrl": "Source http(s) address; required when kind='link'",
+      "triageInstructions": "What the agent should look for or produce; without it, it summarizes and highlights what is useful to the project",
       "webSearchQuery": "Web search term or question",
       "optionalBoundProjectId": "Project ID (optional; under MCP uses the bound project)",
       "firecrawlTool": "Firecrawl tool: firecrawl_scrape, firecrawl_search, firecrawl_map, firecrawl_crawl, firecrawl_check_crawl_status, firecrawl_parse",

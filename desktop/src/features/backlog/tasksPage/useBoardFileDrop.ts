@@ -15,6 +15,7 @@ export function useBoardFileDrop() {
 
   function onDragOver(event: DragEvent): void {
     if (!event.dataTransfer?.types.includes(VOKIA_FILE_MIME)) return
+    event.preventDefault()
     event.dataTransfer.dropEffect = 'copy'
     over.value = true
   }
@@ -39,7 +40,10 @@ export function useBoardFileDrop() {
     over.value = false
     workspaceTree.setDraggingFile(null)
     const raw = event.dataTransfer?.getData(VOKIA_FILE_MIME)
-    const path = raw ? relativePathOf(raw) : null
+    // Arquivo vindo do sistema segue para a barra, que o anexa ao pedido.
+    if (!raw) return
+    event.preventDefault()
+    const path = relativePathOf(raw)
     if (!path) return
     backlog.startRequest({ title: fileBasename(path), description: t('backlog.relatedFileDescription', { path }) })
   }

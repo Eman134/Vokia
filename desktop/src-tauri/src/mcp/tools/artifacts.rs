@@ -298,6 +298,7 @@ pub(super) fn artifact(app: &AppHandle, binding: &Binding, args: ArtifactArgs) -
                         tabs: args.tabs,
                         author: Some(binding.agent.as_str().to_string()),
                         group_id: args.group_id,
+                        ..NewArtifactDocument::default()
                     },
                 )
                 .map_err(|error| refusal_or_system(locale, &error))?;

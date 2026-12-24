@@ -257,7 +257,7 @@ fn is_reserved_device(stem: &str) -> bool {
         })
 }
 
-fn sanitize_name(raw: &str) -> String {
+pub(crate) fn sanitize_name(raw: &str) -> String {
     let last_segment = raw.rsplit(['/', '\\']).next().unwrap_or("");
     let cleaned: String = last_segment
         .chars()

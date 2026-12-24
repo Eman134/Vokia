@@ -1,4 +1,5 @@
 import { invoke } from '@tauri-apps/api/core'
+import { invokeUpload } from '../attachments/attachmentsApi'
 import type { BacklogItem } from '../backlog/backlogTypes'
 
 const LIST_ARTIFACT_KINDS_COMMAND = 'list_artifact_kinds'
@@ -26,6 +27,10 @@ const LIST_ARTIFACT_VERSIONS_COMMAND = 'list_artifact_versions'
 const SAVE_ARTIFACT_VERSION_COMMAND = 'save_artifact_version'
 const RESTORE_ARTIFACT_VERSION_COMMAND = 'restore_artifact_version'
 const DUPLICATE_ARTIFACT_COMMAND = 'duplicate_artifact'
+const IMPORT_ARTIFACT_FILE_COMMAND = 'import_artifact_file'
+const IMPORT_ARTIFACT_LINK_COMMAND = 'import_artifact_link'
+const REFRESH_ARTIFACT_LINK_COMMAND = 'refresh_artifact_link'
+const TRIAGE_ARTIFACT_COMMAND = 'triage_artifact'
 const PLAN_ARTIFACT_PREFIX = 'plano-'
 
 // O backend só devolve texto; o conflito de edição é reconhecido por este trecho da mensagem (DbError::ArtifactConflict).
@@ -34,8 +39,9 @@ const CONFLICT_MESSAGE_MARKER = 'foi alterado depois da sua leitura'
 const STAGE_STARTED_PATTERN = /A etapa (\S+) já foi iniciada/
 
 export const PLAN_KIND = 'plano'
+export const LINK_KIND = 'link'
 
-export type ArtifactKindId = 'documento' | 'especificacao' | 'checklist' | 'arquitetura' | 'decisao' | 'arquivo' | 'prototipo'
+export type ArtifactKindId = 'documento' | 'especificacao' | 'checklist' | 'arquitetura' | 'decisao' | 'arquivo' | 'prototipo' | typeof LINK_KIND
 
 export interface ArtifactKindInfo {
   kind: ArtifactKindId
@@ -50,6 +56,7 @@ export interface ArtifactSummary {
   title: string
   summary: string
   filePath?: string
+  sourceUrl?: string
   tags: string[]
   author?: string
   itemId?: string
@@ -83,6 +90,8 @@ export interface ArtifactDocument {
   summary: string
   body: string
   filePath?: string
+  sourceUrl?: string
+  extractionError?: string
   tags: string[]
   tabs?: ArtifactTab[]
   author?: string
@@ -311,6 +320,22 @@ export function restoreArtifactVersion(
 
 export function duplicateArtifact(projectId: number, id: string): Promise<ArtifactDocument> {
   return invoke<ArtifactDocument>(DUPLICATE_ARTIFACT_COMMAND, { projectId, id })
+}
+
+export function importArtifactFile(projectId: number, file: File): Promise<ArtifactDocument> {
+  return invokeUpload<ArtifactDocument>(IMPORT_ARTIFACT_FILE_COMMAND, projectId, file.name, file)
+}
+
+export function importArtifactLink(projectId: number, url: string): Promise<ArtifactDocument> {
+  return invoke<ArtifactDocument>(IMPORT_ARTIFACT_LINK_COMMAND, { projectId, url })
+}
+
+export function refreshArtifactLink(projectId: number, id: string): Promise<ArtifactDocument> {
+  return invoke<ArtifactDocument>(REFRESH_ARTIFACT_LINK_COMMAND, { projectId, id })
+}
+
+export function triageArtifact(projectId: number, id: string, instructions?: string): Promise<ArtifactDocument> {
+  return invoke<ArtifactDocument>(TRIAGE_ARTIFACT_COMMAND, { projectId, id, instructions })
 }
 
 export function startedStageOf(message: string): string | undefined {

@@ -277,7 +277,22 @@
     "httpOnly": "Only http and https URLs can be read.",
     "pageConversionFailed": "Page conversion failed: {error}",
     "needsJsBrowser": "{url} has almost no text without JavaScript; only a browser (Firecrawl) can render it. Read without JavaScript:\n\n{preview}",
-    "unreadableContentType": "{url} has an unreadable content type: {mime}."
+    "unreadableContentType": "{url} has an unreadable content type: {mime}.",
+    "noReadableText": "The file has no readable text.",
+    "httpClientFailed": "Failed to start the HTTP client: {error}",
+    "accessFailed": "Failed to access {url}: {error}",
+    "invalidRedirect": "Invalid redirect from {url}: {error}",
+    "tooManyRedirects": "Too many redirects while accessing {url}.",
+    "badStatus": "{url} responded {status}.",
+    "accessBlocked": "{url} responded {status}. The site seems to block automated access.",
+    "downloadFailed": "Failed to download {url}: {error}",
+    "pageTooLarge": "{url} exceeds 25 MB, the read limit.",
+    "missingHost": "URL without a host: {url}",
+    "localHostBlocked": "Local host blocked for security: {host}",
+    "privateAddressBlocked": "Private/local address blocked for security: {ip}",
+    "resolveFailed": "Failed to resolve {host}: {error}",
+    "hostResolvedPrivate": "Host {host} resolved to a blocked private/local address: {ip}",
+    "unsupportedBrowser": "{url} only shows its content in a browser with JavaScript."
   },
   "whisper": {
     "unknownModel": "Unknown Whisper model.",

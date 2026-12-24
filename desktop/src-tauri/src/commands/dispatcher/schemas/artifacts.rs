@@ -31,6 +31,10 @@ pub(in crate::commands::dispatcher) fn schema_artifact_create(locale: Locale) ->
                 "type": "string",
                 "description": text(locale, "dispatcher.schemas.artifactFilePath"),
             },
+            "sourceUrl": {
+                "type": "string",
+                "description": text(locale, "dispatcher.schemas.artifactSourceUrl"),
+            },
             "tags": { "type": "array", "items": { "type": "string" } },
             "tabs": {
                 "type": "array",
@@ -48,6 +52,33 @@ pub(in crate::commands::dispatcher) fn schema_artifact_create(locale: Locale) ->
             "groupId": { "type": "string" },
         }),
         &["projectId", "kind", "title"],
+    )
+}
+
+pub(in crate::commands::dispatcher) fn schema_import_artifact_link(_locale: Locale) -> Value {
+    obj_schema(
+        json!({
+            "projectId": { "type": "integer" },
+            "url": { "type": "string" },
+            "title": { "type": "string" },
+            "groupId": { "type": "string" },
+            "author": { "type": "string" },
+        }),
+        &["projectId", "url"],
+    )
+}
+
+pub(in crate::commands::dispatcher) fn schema_triage_artifact(locale: Locale) -> Value {
+    obj_schema(
+        json!({
+            "projectId": { "type": "integer" },
+            "id": { "type": "string" },
+            "instructions": {
+                "type": "string",
+                "description": text(locale, "dispatcher.schemas.triageInstructions"),
+            },
+        }),
+        &["projectId", "id"],
     )
 }
 

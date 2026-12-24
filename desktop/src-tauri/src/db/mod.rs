@@ -4,6 +4,7 @@ mod answered_history;
 mod approvals;
 mod artifact_document_insert;
 mod artifact_documents;
+mod artifact_links;
 mod artifact_groups;
 mod artifact_kinds;
 mod artifact_versions;
@@ -52,11 +53,12 @@ pub(crate) use artifacts::artifact_id;
 pub(crate) use backlog::{parse_activity_timestamp_ms, plan_stage_number};
 pub use artifact_documents::{
     ArtifactDetail, ArtifactDocument, ArtifactDocumentPatch, ArtifactSummary, ArtifactTab, LinkedArtifact,
-    NewArtifactDocument,
+    NewArtifactDocument, BODY_MAX_CHARS as ARTIFACT_BODY_MAX_CHARS, KIND_FILE,
 };
+pub use artifact_links::{required_source_url, AgentComplement, LinkExtraction};
 pub use artifact_versions::ArtifactVersion;
 pub use artifact_groups::{ArtifactGroup, ArtifactGroupPatch, NewArtifactGroup};
-pub use artifact_kinds::{ArtifactKind, ARTIFACT_KINDS, KIND_PLAN};
+pub use artifact_kinds::{ArtifactKind, ARTIFACT_KINDS, KIND_LINK, KIND_PLAN};
 pub use messages::{ClearConversationScope, HistoryPage, HistoryScope, StoredTaskResult, ThreadSummary, anchored_channel, GENERAL_CHANNEL_ID};
 pub use orch_events::OrchEventRecord;
 pub use permission_rules::{root_command, PermissionRule};

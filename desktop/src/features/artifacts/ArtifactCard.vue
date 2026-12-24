@@ -7,6 +7,7 @@ import { tagLabel, tagMarkerTone } from '../backlog/tags'
 import type { ArtifactSummary } from './artifactApi'
 import type { ChecklistProgress } from './artifactChecks'
 import { CARD_CLASSES, CARD_FOOTER_CLASSES, SUMMARY_LINES_CLASSES, WRAP_CLASSES, sheetTilt } from './artifactCardClasses'
+import { fileNameOf } from './preview/artifactMedia'
 import { plainSummary, updatedAgo } from './artifactsCopy'
 
 defineProps<{
@@ -25,7 +26,8 @@ const PROTOTYPE_KIND = 'prototipo'
     <PrototypePreview v-if="summary.kind === PROTOTYPE_KIND" :id="summary.id" :title="summary.title" :updated-at="summary.updatedAt" />
     <span :class="['min-w-0 text-control font-semibold text-ink', WRAP_CLASSES]">{{ summary.title }}</span>
     <span v-if="summary.summary && summary.kind !== PROTOTYPE_KIND" :class="['text-tiny leading-snug text-muted', SUMMARY_LINES_CLASSES, WRAP_CLASSES]">{{ plainSummary(summary.summary) }}</span>
-    <span v-else-if="summary.filePath && summary.kind !== PROTOTYPE_KIND" class="truncate font-mono text-tiny text-muted" :title="summary.filePath">{{ summary.filePath.split(/[\\/]/).filter(Boolean).pop() }}</span>
+    <span v-else-if="summary.filePath && summary.kind !== PROTOTYPE_KIND && fileNameOf(summary.filePath) !== summary.title" class="truncate font-mono text-tiny text-muted" :title="summary.filePath">{{ fileNameOf(summary.filePath) }}</span>
+    <span v-else-if="summary.sourceUrl && summary.sourceUrl !== summary.title" class="truncate font-mono text-tiny text-muted" :title="summary.sourceUrl">{{ summary.sourceUrl }}</span>
     <span v-if="summary.tags.length" class="flex flex-wrap gap-1">
       <UiMarker v-for="tag in summary.tags" :key="tag" :tone="tagMarkerTone(tag)" class="text-tiny">{{ tagLabel(tag) }}</UiMarker>
     </span>

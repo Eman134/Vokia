@@ -9,7 +9,8 @@
       "decisao": "Decisão",
       "arquivo": "Arquivo",
       "prototipo": "Protótipo",
-      "plano": "Plano"
+      "plano": "Plano",
+      "link": "Link"
     },
     "openArtifactAria": "Abrir artefato {title}",
     "prototypePreview": "Prévia do protótipo {title}",
@@ -26,7 +27,8 @@
       "checklist": "Checklists",
       "arquitetura": "Arquiteturas",
       "decisao": "Decisões",
-      "prototipo": "Protótipos"
+      "prototipo": "Protótipos",
+      "link": "Links"
     },
     "groups": {
       "label": "Grupos:",
@@ -297,6 +299,56 @@
       "accept": "Aceitar e criar etapas",
       "saveAsIs": "Salvar como está",
       "triageWith": "Triar com {agent}"
+    },
+    "drop": {
+      "title": "Solte para criar um artefato",
+      "hint": "Arquivos, links ou texto de qualquer lugar.",
+      "reviewTitle": "Criar {count} artefato | Criar {count} artefatos",
+      "source": {
+        "file": "Arquivo",
+        "link": "Link",
+        "text": "Texto"
+      },
+      "triageHint": "O agente lê o conteúdo e escreve um complemento numa aba própria do artefato.",
+      "instructionsLabel": "O que o agente deve procurar",
+      "instructionsPlaceholder": "O que procurar? Ex.: compare os preços (opcional)",
+      "confirm": "Criar",
+      "importing": "Importando…",
+      "tooLarge": "O arquivo \"{name}\" tem {size} e passa do limite de {limit}.",
+      "unreadable": "\"{name}\" é uma pasta ou não pôde ser lido. Solte os arquivos de dentro dela.",
+      "known": "Já salvo"
+    },
+    "link": {
+      "sourceAria": "Endereço de origem",
+      "extractionFailed": "Não foi possível extrair os dados desta página. Só o link foi guardado.",
+      "extractionPartial": "O conteúdo guardado está incompleto ou desatualizado.",
+      "retry": "Tentar de novo",
+      "retrying": "Lendo a página…"
+    },
+    "triage": {
+      "action": "Triar com o agente",
+      "running": "Agente triando…",
+      "done": "O agente terminou a triagem de \"{title}\". Veja a aba \"Complemento do agente\".",
+      "failed": "A triagem de \"{title}\" falhou: {reason}"
+    },
+    "empty": {
+      "text": "Arraste um arquivo, link ou texto para cá, crie um documento ou peça para um agente gerar no Work.",
+      "document": {
+        "title": "Novo documento",
+        "hint": "Escreva uma especificação, RFC ou documentação."
+      },
+      "import": {
+        "title": "Importar plano",
+        "hint": "Traga um plano ou documento existente para o projeto."
+      },
+      "prototype": {
+        "title": "Gerar protótipo",
+        "hint": "Peça para um agente montar frames interativos."
+      },
+      "conversation": {
+        "title": "Pedir no Work",
+        "hint": "Peça uma análise ou plano direto para um agente."
+      }
     }
   },
   "memory": {
@@ -500,7 +552,8 @@
       "checklist": "Checklist",
       "architecture": "Arquitetura",
       "decision": "Decisão",
-      "default": "Artefato"
+      "default": "Artefato",
+      "link": "Link"
     },
     "badges": {
       "action": "Ação",

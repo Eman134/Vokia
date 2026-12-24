@@ -277,7 +277,22 @@
     "httpOnly": "Só URLs http e https podem ser lidas.",
     "pageConversionFailed": "A conversão da página falhou: {error}",
     "needsJsBrowser": "{url} quase não tem texto sem JavaScript; só um navegador (a Firecrawl) consegue renderizá-la. Lido sem JavaScript:\n\n{preview}",
-    "unreadableContentType": "{url} tem um tipo de conteúdo que não dá para ler: {mime}."
+    "unreadableContentType": "{url} tem um tipo de conteúdo que não dá para ler: {mime}.",
+    "noReadableText": "O arquivo não tem texto que dê para ler.",
+    "httpClientFailed": "Falha ao inicializar cliente HTTP: {error}",
+    "accessFailed": "Falha ao acessar {url}: {error}",
+    "invalidRedirect": "Redirect inválido de {url}: {error}",
+    "tooManyRedirects": "Redirecionamentos demais ao acessar {url}.",
+    "badStatus": "{url} respondeu {status}.",
+    "accessBlocked": "{url} respondeu {status}. O site parece barrar acesso automatizado.",
+    "downloadFailed": "Falha ao baixar {url}: {error}",
+    "pageTooLarge": "{url} passa de 25 MB, o limite de leitura.",
+    "missingHost": "URL sem host: {url}",
+    "localHostBlocked": "Host local bloqueado por segurança: {host}",
+    "privateAddressBlocked": "Endereço privado/local bloqueado por segurança: {ip}",
+    "resolveFailed": "Falha ao resolver {host}: {error}",
+    "hostResolvedPrivate": "Host {host} resolveu para endereço privado/local bloqueado: {ip}",
+    "unsupportedBrowser": "{url} só mostra o conteúdo num navegador com JavaScript."
   },
   "whisper": {
     "unknownModel": "Modelo Whisper desconhecido.",

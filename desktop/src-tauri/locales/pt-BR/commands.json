@@ -137,7 +137,13 @@
       "listFailed": "Falha interna ao listar artefatos: {error}",
       "readFailed": "Falha interna ao ler artefato: {error}",
       "notLocalFile": "Este artefato não referencia um arquivo local.",
-      "fileNotFound": "Arquivo não encontrado: {path}"
+      "fileNotFound": "Arquivo não encontrado: {path}",
+      "importEmpty": "O arquivo \"{name}\" está vazio ou é uma pasta.",
+      "importTooLarge": "O arquivo \"{name}\" passa de 100 MB. Use \"Novo artefato\" e escolha o arquivo para apenas referenciá-lo.",
+      "triageNoContent": "Este artefato não tem conteúdo de texto para o agente triar.",
+      "mainTab": "Principal",
+      "agentTab": "Complemento do agente",
+      "linkTruncated": "A página passa de {limit} caracteres; o restante não foi guardado."
     },
     "history": {
       "accessDenied": "Acesso negado: o projeto {req} não pertence ao projeto atual ({bound}).",
@@ -278,6 +284,9 @@
     "emptyArtifactTitle": "O título do artefato não pode ficar vazio.",
     "emptyArtifactGroupName": "O nome do grupo de artefatos não pode ficar vazio.",
     "missingArtifactFilePath": "Artefatos do tipo 'arquivo' exigem o caminho do arquivo local (filePath).",
+    "missingArtifactSourceUrl": "Artefatos do tipo 'link' exigem a URL da página (sourceUrl); prefira import_artifact_link, que também extrai o conteúdo.",
+    "invalidArtifactSourceUrl": "Link inválido: {url}. Use um endereço http ou https.",
+    "artifactIsNotLink": "O artefato {id} não é um link.",
     "emptyArtifactPatch": "Informe ao menos um campo para atualizar o artefato.",
     "emptyArtifactGroupPatch": "Informe ao menos um campo para atualizar o grupo de artefatos.",
     "planNotFound": "Este item não tem um plano próprio para editar.",

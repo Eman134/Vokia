@@ -137,7 +137,13 @@
       "listFailed": "Internal failure listing artifacts: {error}",
       "readFailed": "Internal failure reading artifact: {error}",
       "notLocalFile": "This artifact does not reference a local file.",
-      "fileNotFound": "File not found: {path}"
+      "fileNotFound": "File not found: {path}",
+      "importEmpty": "The file \"{name}\" is empty or is a folder.",
+      "importTooLarge": "The file \"{name}\" exceeds 100 MB. Use \"New artifact\" and pick the file to just reference it.",
+      "triageNoContent": "This artifact has no text content for the agent to triage.",
+      "mainTab": "Main",
+      "agentTab": "Agent notes",
+      "linkTruncated": "The page exceeds {limit} characters; the rest was not saved."
     },
     "history": {
       "accessDenied": "Access denied: project {req} does not belong to the current project ({bound}).",
@@ -278,6 +284,9 @@
     "emptyArtifactTitle": "Artifact title cannot be empty.",
     "emptyArtifactGroupName": "Artifact group name cannot be empty.",
     "missingArtifactFilePath": "Artifacts of type 'arquivo' require the local file path (filePath).",
+    "missingArtifactSourceUrl": "Artifacts of type 'link' require the page URL (sourceUrl); prefer import_artifact_link, which also extracts the content.",
+    "invalidArtifactSourceUrl": "Invalid link: {url}. Use an http or https address.",
+    "artifactIsNotLink": "Artifact {id} is not a link.",
     "emptyArtifactPatch": "Provide at least one field to update the artifact.",
     "emptyArtifactGroupPatch": "Provide at least one field to update the artifact group.",
     "planNotFound": "This item does not have its own plan to edit.",

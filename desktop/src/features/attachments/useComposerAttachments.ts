@@ -183,5 +183,5 @@ export function useComposerAttachments() {
     projectId.value = batch.projectId
   }
 
-  return { attachments, projectId, saving, pickFiles, addFiles, addPaths, remove, take, restore }
+  return { attachments, projectId, saving, pickFiles, addFiles, remove, take, restore }
 }

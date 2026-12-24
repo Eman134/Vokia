@@ -176,13 +176,10 @@ pub(crate) fn save_attachments_as_artifacts(
             NewArtifactDocument {
                 kind: "arquivo".to_string(),
                 title: attachment.name.clone(),
-                summary: None,
                 body,
                 file_path: Some(attachment.path.clone()),
-                tags: Vec::new(),
-                tabs: None,
                 author: Some("user".to_string()),
-                group_id: None,
+                ..NewArtifactDocument::default()
             },
         );
         if let Ok(document) = created {

@@ -179,9 +179,9 @@ watch(
     </div>
     <div
       :class="BOARD_AREA_CLASSES"
-      @dragover.prevent="fileDrop.onDragOver"
+      @dragover="fileDrop.onDragOver"
       @dragleave="fileDrop.onDragLeave"
-      @drop.prevent="fileDrop.onDrop"
+      @drop="fileDrop.onDrop"
     >
       <div :class="GRID_SCROLL_CLASSES">
         <div

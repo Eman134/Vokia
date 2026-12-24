@@ -4,7 +4,7 @@ use serde::Deserialize;
 use tauri::{AppHandle, Manager};
 
 use super::shared::{
-    absolutize_in_project, notify_artifacts_changed, ArtifactRefArgs, ListArtifactsArgs,
+    absolutize_in_project, notify_artifacts_changed, remove_unused_copy, ArtifactRefArgs, ListArtifactsArgs,
 };
 use crate::commands::blocking::run_blocking;
 use crate::commands::prototype::mirror_prototype_body;
@@ -133,12 +133,19 @@ pub(crate) fn delete_artifact_exec(app: &AppHandle, args: ArtifactRefArgs) -> Re
     let state = app.state::<DbState>();
     let db = state.require().map_err(|error| error.to_string())?;
     let is_plan = args.id.starts_with(PLAN_ID_PREFIX);
+    let file_path = match db.get_artifact(args.project_id, &args.id) {
+        Ok(ArtifactDetail::Document(document)) => document.file_path,
+        _ => None,
+    };
     let deleted = if is_plan {
         db.delete_plan_cascade(args.project_id, &args.id)
     } else {
         db.delete_artifact_document(args.project_id, &args.id)
     };
     deleted.map_err(|error| error.to_string())?;
+    if let Some(path) = file_path {
+        remove_unused_copy(app, db, args.project_id, &path);
+    }
     notify_artifacts_changed(app, args.project_id);
     if is_plan {
         let _ = crate::orchestrator::emit_backlog_changed(app, args.project_id);

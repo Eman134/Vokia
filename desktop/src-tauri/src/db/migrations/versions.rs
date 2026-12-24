@@ -6,6 +6,7 @@ use super::flow_migration::migrate_flow;
 use super::global_orchestration::make_orchestration_global;
 use super::learning_schema::{LEARNING_SCHEMA, MEMORY_EVIDENCE_SCHEMA};
 use super::legacy_agents::legacy_agent_sql;
+use super::link_artifacts::rebuild_artifact_documents;
 use super::plan_artifacts::{migrate_artifact_documents, migrate_micro_tasks, migrate_plan_artifacts};
 use super::search_fts::migrate_search_fts;
 use super::table_schemas::{AGENT_CARD_SESSIONS_SCHEMA, ARTIFACTS_SCHEMA, ARTIFACT_DOCUMENTS_SCHEMA, ATTACHMENTS_SCHEMA, DECISIONS_SCHEMA, INBOX_ACKS_SCHEMA, PERMISSION_SCHEMA, PROJECT_CARD_SETTINGS_SCHEMA, QUEUED_REQUESTS_SCHEMA, RUNS_SCHEMA, SPRINTS_SCHEMA, TASK_EXECUTIONS_SCHEMA, TURN_WORK_STEPS_SCHEMA, USAGE_RECORDS_SCHEMA};
@@ -269,29 +270,7 @@ pub(super) fn migrate_v35_prototype_artifact_kind(tx: &Transaction) -> rusqlite:
     if sql.contains("'prototipo'") {
         return Ok(());
     }
-    tx.execute_batch("ALTER TABLE artifact_documents RENAME TO artifact_documents_v35_legacy;")?;
-    tx.execute_batch(ARTIFACT_DOCUMENTS_SCHEMA)?;
-    ensure_column(tx, "artifact_documents", "file_path", "TEXT")?;
-    ensure_column(tx, "artifact_documents", "item_id", "TEXT")?;
-    ensure_column(tx, "artifact_documents", "execution_id", "INTEGER")?;
-    ensure_column(tx, "artifact_documents", "group_id", "TEXT")?;
-    ensure_column(tx, "artifact_documents", "archived_at", "INTEGER")?;
-    ensure_column(tx, "artifact_documents", "tabs", "TEXT NOT NULL DEFAULT '[]'")?;
-    tx.execute_batch(
-        "INSERT INTO artifact_documents
-         (project_id, id, kind, seq, title, summary, body, file_path, tags, tabs, author, item_id, execution_id, group_id, archived_at, created_at, updated_at)
-         SELECT project_id, id, kind, seq, title, summary, body, file_path, tags, tabs, author, item_id, execution_id, group_id, archived_at, created_at, updated_at
-         FROM artifact_documents_v35_legacy;
-         DROP TABLE artifact_documents_v35_legacy;
-         CREATE INDEX IF NOT EXISTS artifact_documents_by_item ON artifact_documents(project_id, item_id);
-         DROP TABLE IF EXISTS search_artifacts_fts;",
-    )?;
-    super::search_fts::ensure_fts_index(
-        tx,
-        "search_artifacts_fts",
-        super::search_sql::SEARCH_ARTIFACTS_FTS_SQL,
-        super::search_sql::SEARCH_ARTIFACTS_BACKFILL_SQL,
-    )
+    rebuild_artifact_documents(tx)
 }
 
 pub(super) fn migrate_v36_inbox_acks(tx: &Transaction) -> rusqlite::Result<()> {
@@ -331,29 +310,7 @@ pub(super) fn migrate_v42_unlimited_prototype_body(tx: &Transaction) -> rusqlite
     if sql.contains("kind = 'prototipo' OR length(body)") {
         return Ok(());
     }
-    tx.execute_batch("ALTER TABLE artifact_documents RENAME TO artifact_documents_v42_legacy;")?;
-    tx.execute_batch(ARTIFACT_DOCUMENTS_SCHEMA)?;
-    ensure_column(tx, "artifact_documents", "file_path", "TEXT")?;
-    ensure_column(tx, "artifact_documents", "item_id", "TEXT")?;
-    ensure_column(tx, "artifact_documents", "execution_id", "INTEGER")?;
-    ensure_column(tx, "artifact_documents", "group_id", "TEXT")?;
-    ensure_column(tx, "artifact_documents", "archived_at", "INTEGER")?;
-    ensure_column(tx, "artifact_documents", "tabs", "TEXT NOT NULL DEFAULT '[]'")?;
-    tx.execute_batch(
-        "INSERT INTO artifact_documents
-         (project_id, id, kind, seq, title, summary, body, file_path, tags, tabs, author, item_id, execution_id, group_id, archived_at, created_at, updated_at)
-         SELECT project_id, id, kind, seq, title, summary, body, file_path, tags, tabs, author, item_id, execution_id, group_id, archived_at, created_at, updated_at
-         FROM artifact_documents_v42_legacy;
-         DROP TABLE artifact_documents_v42_legacy;
-         CREATE INDEX IF NOT EXISTS artifact_documents_by_item ON artifact_documents(project_id, item_id);
-         DROP TABLE IF EXISTS search_artifacts_fts;",
-    )?;
-    super::search_fts::ensure_fts_index(
-        tx,
-        "search_artifacts_fts",
-        super::search_sql::SEARCH_ARTIFACTS_FTS_SQL,
-        super::search_sql::SEARCH_ARTIFACTS_BACKFILL_SQL,
-    )
+    rebuild_artifact_documents(tx)
 }
 
 pub(super) fn migrate_v39_memory_category(tx: &Transaction) -> rusqlite::Result<()> {

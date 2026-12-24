@@ -49,7 +49,7 @@ import { useInlinePermissions } from './bar/useInlinePermissions'
 import { usePageActions } from './bar/usePageActions'
 import { useBarPlacement } from './bar/useBarPlacement'
 import { useBarPopovers } from './bar/useBarPopovers'
-import { listenFileDrops } from '../attachments/attachmentsApi'
+import { listenFileDrops } from '../attachments/windowFileDrops'
 import SubActionsBar from './bar/SubActionsBar.vue'
 import { useVoiceCallStore } from './bar/voiceCall/useVoiceCallStore'
 import MicrophoneSilencePopover from '../transcription/MicrophoneSilencePopover.vue'
@@ -235,23 +235,18 @@ watch(hovered, (isHovered, _previous, onCleanup) => {
 
 // O ouvinte vive o tempo do componente: a barra é desmontada offline e remontada, e um ouvinte esquecido duplicaria anexos.
 let stopFileDrops: (() => void) | undefined
-let unmounted = false
 
-onMounted(async () => {
-  const stop = await listenFileDrops((paths) => {
-    if (!conversationTakesDrops.value && canAsk.value && connection.online) {
-      void attachments.addPaths(paths)
-    }
+onMounted(() => {
+  stopFileDrops = listenFileDrops({
+    onDrop(files) {
+      if (!conversationTakesDrops.value && canAsk.value && connection.online) {
+        void attachments.addFiles(files)
+      }
+    },
   })
-  if (unmounted) {
-    stop()
-  } else {
-    stopFileDrops = stop
-  }
 })
 
 onUnmounted(() => {
-  unmounted = true
   stopFileDrops?.()
   clearTimeout(collapseTimer)
   clearTimeout(hoverLingerTimer)
