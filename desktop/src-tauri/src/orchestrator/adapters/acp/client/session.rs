@@ -226,7 +226,7 @@ pub(super) fn drain_incoming(transport: &AcpTransport) {
 pub(super) fn resolve_cwd(access: Access<'_>) -> PathBuf {
     match access {
         Access::Project(p) => p.dir.to_path_buf(),
-        Access::TextOnly => std::env::temp_dir(),
+        Access::TextOnly | Access::Isolated => std::env::temp_dir(),
     }
 }
 

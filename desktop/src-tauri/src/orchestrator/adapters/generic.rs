@@ -9,6 +9,7 @@ use crate::claude::{
     TurnUsage,
 };
 use crate::mcp::McpSession;
+use crate::orchestrator::adapters::isolation::ISOLATED_SANDBOX_KEY;
 use crate::permissions::PermissionLevel;
 use crate::providers::ProviderConfig;
 
@@ -39,6 +40,7 @@ pub(crate) fn build_command(
     let prompt = format!("{role}\n\n{message}");
     let (dir_str, attachments_str, sandbox_key) = match access {
         Access::TextOnly => ("", "", "text-only"),
+        Access::Isolated => ("", "", ISOLATED_SANDBOX_KEY),
         Access::Project(project) => {
             (
                 project.dir.to_str().unwrap_or(""),

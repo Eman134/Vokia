@@ -114,6 +114,10 @@ mod firecrawl_tests;
 mod artifact_link_tests;
 
 #[cfg(test)]
+#[path = "../../tests/mcp_artifact_triage_tests.rs"]
+mod artifact_triage_tests;
+
+#[cfg(test)]
 #[path = "../../tests/mcp_code_search_tests.rs"]
 mod code_search_tests;
 

@@ -339,7 +339,8 @@
     "providerAuthOrBilling": "Provedor {provider} desativado: {reason}",
     "sessionClosedSummary": "A sessão da CLI {cli} foi encerrada.",
     "sessionClosed": "A sessão da CLI {cli} foi encerrada: {reason}",
-    "mcp": "Não foi possível preparar o MCP do Vokia: {reason}"
+    "mcp": "Não foi possível preparar o MCP do Vokia: {reason}",
+    "unexpectedTool": "A CLI {cli} usou a ferramenta \"{tool}\" num turno que deveria ser só texto. O Vokia encerrou o turno e descartou a resposta."
   },
   "shell": {
     "trayIconFailed": "Não foi possível criar o ícone da bandeja: {detail}",

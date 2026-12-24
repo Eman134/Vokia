@@ -31,6 +31,7 @@ const IMPORT_ARTIFACT_FILE_COMMAND = 'import_artifact_file'
 const IMPORT_ARTIFACT_LINK_COMMAND = 'import_artifact_link'
 const REFRESH_ARTIFACT_LINK_COMMAND = 'refresh_artifact_link'
 const TRIAGE_ARTIFACT_COMMAND = 'triage_artifact'
+const GET_ARTIFACT_TRIAGE_ACCESS_COMMAND = 'get_artifact_triage_access'
 const PLAN_ARTIFACT_PREFIX = 'plano-'
 
 // O backend só devolve texto; o conflito de edição é reconhecido por este trecho da mensagem (DbError::ArtifactConflict).
@@ -334,8 +335,18 @@ export function refreshArtifactLink(projectId: number, id: string): Promise<Arti
   return invoke<ArtifactDocument>(REFRESH_ARTIFACT_LINK_COMMAND, { projectId, id })
 }
 
-export function triageArtifact(projectId: number, id: string, instructions?: string): Promise<ArtifactDocument> {
-  return invoke<ArtifactDocument>(TRIAGE_ARTIFACT_COMMAND, { projectId, id, instructions })
+export interface ArtifactTriageAccess {
+  isolated: boolean
+  allowed: boolean
+  provider: string | null
+}
+
+export function fetchArtifactTriageAccess(): Promise<ArtifactTriageAccess> {
+  return invoke<ArtifactTriageAccess>(GET_ARTIFACT_TRIAGE_ACCESS_COMMAND)
+}
+
+export function triageArtifact(projectId: number, id: string, instructions?: string, allowOpen = false): Promise<ArtifactDocument> {
+  return invoke<ArtifactDocument>(TRIAGE_ARTIFACT_COMMAND, { projectId, id, instructions, allowOpen })
 }
 
 export function startedStageOf(message: string): string | undefined {

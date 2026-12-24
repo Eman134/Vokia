@@ -1,5 +1,6 @@
 import { i18n } from '../../../i18n'
 import {
+  ARTIFACT_TRIAGE_OPEN_SETTING_KEY,
   AUTO_COMPACT_PERCENT_SETTING_KEY,
   AUTO_PAUSE_ON_LIMIT_SETTING_KEY,
   CONTINUATION_ENABLED_SETTING_KEY,
@@ -66,6 +67,7 @@ export const CHOICE_SETTINGS = {
   'auto-pause-on-limit': switchSpec(AUTO_PAUSE_ON_LIMIT_SETTING_KEY, false, 'AutoPause', 'settings.autoPauseOnLimitLabel', 'auto-pause-on-limit-switch'),
   'continuation-enabled': switchSpec(CONTINUATION_ENABLED_SETTING_KEY, true, 'Continuation', 'settings.continuationEnabledLabel', 'continuation-enabled-switch'),
   'provider-auto-update': switchSpec(PROVIDER_AUTO_UPDATE_SETTING_KEY, true, 'ProviderAutoUpdate', 'settings.providerAutoUpdateLabel', 'provider-auto-update-switch'),
+  'artifact-triage-open': switchSpec(ARTIFACT_TRIAGE_OPEN_SETTING_KEY, false, 'ArtifactTriageOpen', 'settings.artifactTriageOpenLabel', 'artifact-triage-open-switch'),
   'permission-grant': {
     widget: 'segmented',
     key: PERMISSION_GRANT_KEY,

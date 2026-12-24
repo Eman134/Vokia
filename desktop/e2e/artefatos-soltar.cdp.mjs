@@ -211,6 +211,73 @@ async function checkText() {
   await backToList()
 }
 
+async function dropTextWithTriage(title) {
+  await dropContent(textData(`${title}\nconteudo de terceiros`))
+  await appears('artifact-drop-review')
+  if (!(await triageIsOn())) await clickElement(TESTID('artifact-drop-triage'))
+  await confirmDrop()
+  await appears('artifacts-back')
+}
+
+const hasAgentTab = () => waitUntil(async () => (await current())?.tabs?.length === 2, TRIAGE_TIMEOUT_MS)
+
+async function accepted(command, args) {
+  const { ok, err } = await cdp.invoke(command, args)
+  if (err !== undefined) throw new Error(`${command}: ${JSON.stringify(err)}`)
+  return ok
+}
+
+async function checkOpenProvider(folder) {
+  const script = join(folder, 'cli-propria.mjs')
+  const label = 'CLI sem trava'
+  writeFileSync(script, `process.stdin.resume(); process.stdin.on('end', () => console.log('Resumo da CLI própria.'))`)
+  const base = (await accepted('list_providers')).find((provider) => provider.id === 'claude')
+  const generic = { promptArgs: [], promptViaStdin: true, modelFlag: null, dirFlag: null, jsonOutputArgs: [], textJsonPaths: [], errorJsonPaths: [], sandboxArgs: {} }
+  const config = { ...base, id: 'cli-propria', label, protocol: 'generic-cli', defaultCommand: `node '${script}'`, generic, builtinSeed: false }
+  await accepted('save_provider', { config })
+  await accepted('set_active_llm', { cli: config.id, model: ACTIVE_MODEL })
+
+  await dropTextWithTriage('Primeira recusa')
+  check('provedor sem trava pede confirmação antes de triar', (await appears('artifact-triage-consent')) && (await evaluate(`${TESTID('artifact-triage-consent')}.innerText.includes(${JSON.stringify(label)})`)))
+  await screenshot('08-aviso-de-risco')
+  await clickElement(TESTID('artifact-triage-consent-cancel'))
+  await vanishes('artifact-triage-consent')
+  await sleep(1500)
+  check('recusar não tria', (await current())?.tabs?.length !== 2)
+  await backToList()
+
+  await dropTextWithTriage('Aceito uma vez')
+  await appears('artifact-triage-consent')
+  await clickElement(TESTID('artifact-triage-consent-remember'))
+  await clickElement(TESTID('artifact-triage-consent-accept'))
+  check('aceitar tria com o provedor escolhido', (await hasAgentTab()) && (await current()).tabs[1].body.includes('CLI própria'), await current())
+  await backToList()
+
+  await dropTextWithTriage('Lembrado')
+  check('escolha lembrada não pergunta de novo', (await hasAgentTab()) && !(await exists('artifact-triage-consent')))
+  await backToList()
+
+  await accepted('set_setting', { key: 'artifact_triage_open', value: 'false' })
+  await evaluate(`${STORE_JS('navigation')}.openSettingsSection('Permissões')`)
+  check('Configurações mostra a permissão e ela volta a perguntar', (await appears('artifact-triage-open-switch')) && (await evaluate(`${TESTID('artifact-triage-open-switch')}.getAttribute('aria-checked') === 'false'`)))
+  await evaluate(`${TESTID('artifact-triage-open-switch')}.scrollIntoView({ block: 'center' })`)
+  await screenshot('09-permissao')
+  await evaluate(`${STORE_JS('navigation')}.closeSettings()`)
+
+  await evaluate(`${STORE_JS('providers')}.openSetup(${JSON.stringify(config.id)})`)
+  await appears('provider-isolated-args')
+  await evaluate(`(() => { const input = ${TESTID('provider-isolated-args')}; const field = input.querySelector('input') ?? input; field.value = '--sem-ferramentas --pasta "a b"'; field.dispatchEvent(new Event('input', { bubbles: true })) })()`)
+  await sleep(300)
+  await screenshot('10-argumentos')
+  await clickElement(TESTID('provider-edit-save'))
+  await vanishes('provider-edit-dialog')
+  const saved = (await accepted('list_providers')).find((provider) => provider.id === config.id)
+  check('a edição do provedor guarda os argumentos que desligam as ferramentas', JSON.stringify(saved.generic.sandboxArgs.isolated) === JSON.stringify(['--sem-ferramentas', '--pasta', 'a b']), saved.generic)
+  await dropTextWithTriage('Com trava')
+  check('CLI com a trava configurada tria sem perguntar', (await hasAgentTab()) && !(await exists('artifact-triage-consent')))
+  await backToList()
+}
+
 async function checkOtherPages(folder) {
   const name = 'anexo-da-conversa.txt'
   writeFileSync(join(folder, name), 'anexo')
@@ -236,7 +303,7 @@ try {
   await appears('artifacts-new')
   await screenshot('00-vazio')
   check('textos traduzidos', (await translate('artifacts.drop.title')) !== 'artifacts.drop.title')
-  for (const scenario of [checkOverlay, checkEscape, checkReadableLink, checkUnreadableLink, () => checkFiles(folder), () => checkRefusedFiles(folder), checkText, () => checkKnownLinkFromOpenArtifact(folder), () => checkOtherPages(folder)]) await scenario()
+  for (const scenario of [checkOverlay, checkEscape, checkReadableLink, checkUnreadableLink, () => checkFiles(folder), () => checkRefusedFiles(folder), checkText, () => checkKnownLinkFromOpenArtifact(folder), () => checkOpenProvider(folder), () => checkOtherPages(folder)]) await scenario()
 } catch (error) {
   check('roteiro sem exceção', false, String(error))
   await screenshot('99-erro').catch(() => {})

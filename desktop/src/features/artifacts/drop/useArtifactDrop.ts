@@ -94,7 +94,7 @@ export function useArtifactDrop({ mode, onImported }: ArtifactDropInput) {
     importing.value = false
     if (withTriage.value) {
       const request = instructions.value.trim() || undefined
-      for (const document of created.filter(hasTriageContent)) triage.enqueue(projectId, document, request)
+      void triage.enqueue(projectId, created.filter(hasTriageContent), request)
     }
     if (failed.length === 0) onImported(created)
   }

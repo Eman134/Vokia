@@ -18,6 +18,7 @@ mod opencode;
 mod provider;
 mod runtime_pool;
 mod vokia_cli;
+pub(super) mod isolation;
 
 use super::console::ConsoleSink;
 

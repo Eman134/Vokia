@@ -6,6 +6,7 @@ use tokio::io::{AsyncBufReadExt, AsyncReadExt, AsyncWriteExt, BufReader};
 use tokio::process::{Child, ChildStderr, ChildStdout, Command};
 use tokio::time::timeout;
 
+use super::isolation::executed_tool;
 use crate::claude::{
     classify_provider_error, cli_message, kill_process_tree, timeout_for, Access, ClaudeError,
 };
@@ -33,7 +34,11 @@ where
     pid.store(child_pid.unwrap_or(NO_PID), Ordering::SeqCst);
 
     let limit = timeout_for(access);
-    let outcome = collect_output(&mut child, stdin_input, limit, &mut on_line).await;
+    let outcome = collect_output(&mut child, stdin_input, limit, |line| {
+        on_line(line);
+        reject_tool_use(access, line)
+    })
+    .await;
     pid.store(NO_PID, Ordering::SeqCst);
     let output = match outcome {
         Ok(output) => output,
@@ -53,11 +58,22 @@ where
 const MAX_STDERR_BYTES: usize = 256 * 1024;
 const STDERR_DRAIN_GRACE: Duration = Duration::from_secs(5);
 
-async fn collect_output<F: FnMut(&str)>(
+// Num turno isolado a primeira ferramenta que rodar encerra o processo: a resposta já não é confiável.
+fn reject_tool_use(access: Access<'_>, line: &str) -> Result<(), ClaudeError> {
+    match access {
+        Access::Isolated => match executed_tool(line) {
+            Some(tool) => Err(ClaudeError::UnexpectedTool(tool)),
+            None => Ok(()),
+        },
+        Access::TextOnly | Access::Project(_) => Ok(()),
+    }
+}
+
+async fn collect_output<F: FnMut(&str) -> Result<(), ClaudeError>>(
     child: &mut Child,
     stdin_input: Option<String>,
     limit: Duration,
-    on_line: &mut F,
+    on_line: F,
 ) -> Result<Output, ClaudeError> {
     let stdin = child.stdin.take();
     let (stdout, stderr) = (child.stdout.take(), child.stderr.take());
@@ -95,10 +111,10 @@ async fn feed_stdin(
         .map_err(ClaudeError::Spawn)
 }
 
-async fn read_stdout<F: FnMut(&str)>(
+async fn read_stdout<F: FnMut(&str) -> Result<(), ClaudeError>>(
     stdout: Option<ChildStdout>,
     limit: Duration,
-    on_line: &mut F,
+    mut on_line: F,
 ) -> Result<Vec<u8>, ClaudeError> {
     let mut buf = Vec::new();
     let Some(out) = stdout else {
@@ -108,7 +124,7 @@ async fn read_stdout<F: FnMut(&str)>(
     loop {
         match timeout(limit, lines.next_line()).await {
             Ok(Ok(Some(line))) => {
-                on_line(&line);
+                on_line(&line)?;
                 buf.extend_from_slice(line.as_bytes());
                 buf.push(b'\n');
             }

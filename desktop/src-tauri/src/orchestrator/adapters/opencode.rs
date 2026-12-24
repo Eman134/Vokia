@@ -57,6 +57,9 @@ pub(crate) fn build_command_with_resume(
         }
         command.arg("--dir").arg(project.dir);
     }
+    if matches!(access, Access::Isolated) {
+        super::isolation::lock_opencode(&mut command);
+    }
     command.current_dir(access.working_dir());
     Ok(command)
 }

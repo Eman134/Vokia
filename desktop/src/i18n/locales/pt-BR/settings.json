@@ -54,7 +54,9 @@
       "readGraphDetail": "Não foi possível ler o detalhe do grafo: {error}",
       "saveGraphDetail": "Não foi possível salvar o detalhe do grafo: {error}",
       "readLanguage": "Não foi possível ler o idioma: {error}",
-      "saveLanguage": "Não foi possível salvar o idioma: {error}"
+      "saveLanguage": "Não foi possível salvar o idioma: {error}",
+      "readArtifactTriageOpen": "Não foi possível ler a permissão de triagem: {error}",
+      "saveArtifactTriageOpen": "Não foi possível salvar a permissão de triagem: {error}"
     },
     "webSearch": {
       "aria": "Pesquisa web unificada",
@@ -150,7 +152,9 @@
         "commandApprovalHint": "Vale pela sessão do agente ou só para aquela vez.",
         "allowlist": "Comandos liberados sem perguntar",
         "allowlistHint": "O que os agentes rodam no shell do nível Liberado sem pedir autorização.",
-        "note": "Cada agente pode ter regras próprias em Agentes › Permissões. As aprovações chegam na barra de ação como decisões."
+        "note": "Cada agente pode ter regras próprias em Agentes › Permissões. As aprovações chegam na barra de ação como decisões.",
+        "artifactTriageOpen": "Triar com provedor sem proteção",
+        "artifactTriageOpenHint": "Permite triar artefatos sem perguntar quando o provedor não garante um turno sem ferramentas."
       },
       "actionBar": {
         "description": "Como a barra de baixo, a chama e as notificações se comportam.",
@@ -350,7 +354,8 @@
     "search": {
       "placeholder": "Buscar configuração",
       "empty": "Nada encontrado."
-    }
+    },
+    "artifactTriageOpenLabel": "Triar com provedor sem proteção"
   },
   "providers": {
     "updates": {
@@ -555,7 +560,9 @@
       "errorTestFailed": "Falha ao testar provedor.",
       "copyError": "Não foi possível copiar: {error}",
       "invalidJsonMissing": "JSON inválido: informe ao menos \"id\" e \"defaultCommand\".",
-      "invalidJsonParse": "JSON inválido: {error}"
+      "invalidJsonParse": "JSON inválido: {error}",
+      "isolatedArgs": "Argumentos para desligar as ferramentas",
+      "isolatedArgsHint": "Usados ao triar conteúdo de terceiros. Só preencha se eles bloquearem arquivos, terminal, rede e MCP; o Vokia não consegue conferir."
     }
   },
   "usage": {

@@ -25,7 +25,6 @@ pub use model_lists::{
     parse_models_lines,
 };
 pub use model::{ProviderAuthProbe, ProviderLogoutSpec};
-#[cfg(test)]
 pub use model::GenericCliSpec;
 #[cfg(test)]
 pub(crate) use presets::initial_providers;

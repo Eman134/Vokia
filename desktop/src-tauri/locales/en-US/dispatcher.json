@@ -471,8 +471,12 @@
         "whenToUse": "When the extraction failed or the page changed."
       },
       "triage_artifact": {
-        "description": "Asks the coordinator agent to triage the content of an artifact (link, document or readable file) and stores the answer in the \"Agent notes\" tab, leaving the original untouched. Parameters: projectId, id; optional: instructions. Returns the artifact with tabs. Uses one Claude turn, without tools.",
+        "description": "Asks the coordinator agent to triage the content of an artifact (link, document or readable file) and stores the answer in the \"Agent notes\" tab, leaving the original untouched. Parameters: projectId, id; optional: instructions. Returns the artifact with tabs. Uses one model turn without tools; fails if no active provider guarantees that and the user has not accepted the risk.",
         "whenToUse": "To summarize and highlight what matters in a newly imported link, research or file."
+      },
+      "get_artifact_triage_access": {
+        "description": "Tells whether artifact triage runs on a provider without tools. No parameters. Returns isolated, allowed (the user accepted a provider without that guarantee) and provider (who would answer without the guarantee, or null).",
+        "whenToUse": "Before triage_artifact, to know whether it will run."
       },
       "delete_artifact": {
         "description": "Deletes a free-form artifact or a plan. Parameters: projectId, id. A plan (plano-*) is cascade-deleted along with its stages (cards plano-*.n) and card-plan links.",

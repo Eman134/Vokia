@@ -25,12 +25,15 @@ pub(crate) fn build_command(
     command.kill_on_drop(true);
     command.args(user_args);
     command.args(["exec", "--json", "--skip-git-repo-check"]);
-    command.args(["-m", model]);
+    if !model.trim().is_empty() {
+        command.args(["-m", model]);
+    }
     command.current_dir(access.working_dir());
     match access {
         Access::TextOnly => {
             command.args(["-s", "read-only"]);
         }
+        Access::Isolated => super::isolation::lock_codex(&mut command),
         Access::Project(project) => {
             command.arg("-C").arg(project.dir);
             command.arg("--add-dir").arg(project.attachments);

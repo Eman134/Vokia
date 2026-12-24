@@ -329,7 +329,12 @@
       "action": "Triar com o agente",
       "running": "Agente triando…",
       "done": "O agente terminou a triagem de \"{title}\". Veja a aba \"Complemento do agente\".",
-      "failed": "A triagem de \"{title}\" falhou: {reason}"
+      "failed": "A triagem de \"{title}\" falhou: {reason}",
+      "consentTitle": "Triar sem proteção?",
+      "consentConfirm": "Triar mesmo assim",
+      "consentRisk": "O Vokia não consegue desligar as ferramentas de {provider}. Se o conteúdo trouxer uma instrução escondida, o modelo pode obedecer e ler arquivos do seu computador.",
+      "consentAlternative": "Com Claude, Codex, OpenCode ou Gemini ativo, a triagem roda sem ferramentas.",
+      "consentRemember": "Não perguntar de novo"
     },
     "empty": {
       "text": "Arraste um arquivo, link ou texto para cá, crie um documento ou peça para um agente gerar no Work.",

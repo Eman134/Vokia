@@ -1,3 +1,4 @@
+use super::super::adapters::isolation::without_bypass;
 use super::super::adapters::ProviderAdapter;
 use super::super::console::ConsoleSink;
 use super::super::emit::emit;
@@ -112,31 +113,7 @@ pub fn handle_provider_auth_or_billing(
     let _ = emit(app, VokiaEvent::ProvidersChanged);
 }
 
-// Só o Claude aceita um turno com todas as ferramentas desligadas. Nos outros, "só texto" é um sandbox de
-// leitura, que ainda deixa o modelo abrir arquivos do computador.
-fn runs_without_tools(candidate: &ResolvedCandidate) -> bool {
-    candidate.provider.protocol == ProviderProtocol::ClaudeLive
-}
-
-// Para conteúdo de terceiros, que pode trazer instruções escondidas para o modelo.
-pub(crate) async fn ask_without_tools(
-    app: &AppHandle,
-    state: &AppState,
-    agent: &Agent,
-    profile: &AgentProfile,
-    message: &str,
-    role: &str,
-) -> Result<Reply, FlowError> {
-    let candidates = text_candidates(app, state, agent, profile)?;
-    let isolated: Vec<_> = candidates.into_iter().filter(runs_without_tools).collect();
-    if isolated.is_empty() {
-        let locale = i18n::locale_from_app(app);
-        return Err(FlowError::CliUnavailable(i18n::text(locale, "orchestrator.noIsolatedProvider").to_string()));
-    }
-    ask_candidates(app, state, agent, isolated, message, role, Access::TextOnly, 0).await
-}
-
-fn text_candidates(
+pub(super) fn text_candidates(
     app: &AppHandle,
     state: &AppState,
     agent: &Agent,
@@ -183,7 +160,7 @@ pub(crate) async fn ask_with_fallback(
 }
 
 #[allow(clippy::too_many_arguments)]
-async fn ask_candidates(
+pub(super) async fn ask_candidates(
     app: &AppHandle,
     state: &AppState,
     agent: &Agent,
@@ -197,7 +174,7 @@ async fn ask_candidates(
     for candidate in candidates {
         let res: Result<Reply, FlowError> =
             match (candidate.provider.protocol, access) {
-                (ProviderProtocol::ClaudeLive, Access::TextOnly) => {
+                (ProviderProtocol::ClaudeLive, Access::TextOnly | Access::Isolated) => {
                     let (program, _) =
                         resolve_program_for(i18n::locale_from_app(app), agent, &candidate.command)?;
                     claude::ask(&program, message, role, &candidate.model)
@@ -207,6 +184,9 @@ async fn ask_candidates(
                 _ => {
                     let (program, mut user_args) =
                         resolve_program_for(i18n::locale_from_app(app), agent, &candidate.command)?;
+                    if matches!(access, Access::Isolated) {
+                        user_args = without_bypass(user_args);
+                    }
                     user_args.extend(candidate.provider.resolve_effort_args(
                         &candidate.model,
                         candidate.reasoning_effort.as_deref(),

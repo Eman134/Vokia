@@ -88,7 +88,7 @@ impl CodexIdleSessions {
 
         let cwd = match access {
             Access::Project(project) => Some(project.dir.to_path_buf()),
-            Access::TextOnly => None,
+            Access::TextOnly | Access::Isolated => None,
         };
 
         let existing_entry = self

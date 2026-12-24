@@ -31,6 +31,8 @@ pub enum ClaudeError {
         reason: String,
     },
     Timeout(Duration),
+    // Um turno isolado usou uma ferramenta que deveria estar desligada.
+    UnexpectedTool(String),
     SessionClosed(String),
     Mcp(String),
     ForCli {
@@ -277,6 +279,9 @@ impl ClaudeError {
             ),
             ClaudeError::MissingResult => {
                 i18n::format(locale, "claudeError.missingResult", &[("cli", cli)])
+            }
+            ClaudeError::UnexpectedTool(tool) => {
+                i18n::format(locale, "claudeError.unexpectedTool", &[("cli", cli), ("tool", tool)])
             }
             ClaudeError::Timeout(limit) => i18n::format(
                 locale,

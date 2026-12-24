@@ -228,13 +228,22 @@ pub fn build_app(data_dir: &std::path::Path) -> tauri::App {
 
 // O app não tem provedor padrão: o teste escolhe o "claude" como LLM padrão, apontando para a CLI falsa.
 pub fn use_fake_claude(app: &tauri::App, program: &std::path::Path) {
+    use_fake_provider(app, "claude", program);
+}
+
+pub fn use_fake_provider(app: &tauri::App, id: &str, program: &std::path::Path) {
     use tauri::Manager;
     let providers = app.state::<crate::providers::ProviderRegistry>();
-    let mut claude = providers.get("claude").expect("preset claude");
-    claude.default_command = format!("'{}'", program.display());
-    providers.save_provider(claude).expect("provedor falso");
+    let mut provider = providers.get(id).expect("preset do provedor");
+    provider.default_command = format!("'{}'", program.display());
+    providers.save_provider(provider).expect("provedor falso");
+    use_provider(app, id);
+}
+
+pub fn use_provider(app: &tauri::App, id: &str) {
+    use tauri::Manager;
     let target = crate::orchestrator::fallback::LlmTarget {
-        cli: "claude".to_string(),
+        cli: id.to_string(),
         model_tier: None,
         model: None,
         reasoning_effort: None,
@@ -257,22 +266,41 @@ pub struct FakeCli {
 }
 
 impl FakeCli {
+    // Imprime `stdout` como está e guarda os argumentos e a configuração do OpenCode que recebeu.
+    pub fn recording(name: &str, stdout: &str) -> FakeCli {
+        FakeCli::compile(
+            name,
+            &format!(
+                "use std::io::Read; fn main() {{ let args: Vec<String> = std::env::args().skip(1).collect(); \
+                 let config = std::env::var(\"OPENCODE_CONFIG_CONTENT\").unwrap_or_default(); \
+                 let log = std::env::current_exe().unwrap().with_file_name(\"args.txt\"); \
+                 std::fs::write(log, format!(\"{{}}\\n{{}}\", args.join(\"\\n\"), config)).unwrap(); \
+                 let mut input = String::new(); let _ = std::io::stdin().read_to_string(&mut input); \
+                 println!(\"{{}}\", {stdout:?}); }}"
+            ),
+        )
+    }
+
+    pub fn received(&self) -> String {
+        std::fs::read_to_string(self.dir.join("args.txt")).unwrap_or_default()
+    }
+
     // Um executável real: no Windows um .cmd não recebe a mensagem (com quebras de linha) como argumento.
     pub fn new(answer: &str) -> FakeCli {
+        let line = json!({ "type": "result", "subtype": "success", "result": answer, "is_error": false });
+        FakeCli::compile("claude", &format!("fn main() {{ println!(\"{{}}\", {:?}); }}", line.to_string()))
+    }
+
+    fn compile(name: &str, code: &str) -> FakeCli {
         let dir = std::env::temp_dir().join(format!(
             "vokia-fake-cli-{}-{}",
             std::process::id(),
             NEXT_CLI_DIR.fetch_add(1, std::sync::atomic::Ordering::SeqCst)
         ));
         std::fs::create_dir_all(&dir).expect("pasta do CLI falso");
-        let line = json!({ "type": "result", "subtype": "success", "result": answer, "is_error": false });
         let source = dir.join("fake_cli.rs");
-        std::fs::write(
-            &source,
-            format!("fn main() {{ println!(\"{{}}\", {:?}); }}", line.to_string()),
-        )
-        .expect("fonte do CLI falso");
-        let program = dir.join(format!("claude{}", std::env::consts::EXE_SUFFIX));
+        std::fs::write(&source, code).expect("fonte do CLI falso");
+        let program = dir.join(format!("{name}{}", std::env::consts::EXE_SUFFIX));
         let status = std::process::Command::new("rustc")
             .arg(&source)
             .arg("-o")

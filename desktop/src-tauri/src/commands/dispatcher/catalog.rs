@@ -131,6 +131,7 @@ pub(super) const COMMANDS: &[CommandMeta] = &[
     exposed("artifacts", "import_artifact_link", schema_import_artifact_link),
     exposed("artifacts", "refresh_artifact_link", schema_artifact_ref),
     exposed("artifacts", "triage_artifact", schema_triage_artifact),
+    exposed("artifacts", "get_artifact_triage_access", empty_object_schema),
     confirm_by_user("artifacts", "delete_artifact", schema_artifact_ref),
     exposed("artifacts", "set_artifact_check", schema_artifact_check),
     exposed("artifacts", "set_artifact_criterion", schema_set_artifact_criterion),

@@ -13,6 +13,7 @@ export const PERMISSIONS_SECTION = section(SECTION_IDS.permissions, `${PERMISSIO
   group(`${PERMISSIONS}.commandsGroup`),
   row(`${PERMISSIONS}.commandApproval`, { kind: 'permission-grant' }, `${PERMISSIONS}.commandApprovalHint`),
   panel(`${PERMISSIONS}.allowlist`, `${PERMISSIONS}.allowlistHint`, 'command-allowlist'),
+  row(`${PERMISSIONS}.artifactTriageOpen`, { kind: 'artifact-triage-open' }, `${PERMISSIONS}.artifactTriageOpenHint`),
   note(`${PERMISSIONS}.note`),
   group(`${EXECUTION}.continuationGroup`),
   row(`${EXECUTION}.continuation`, { kind: 'continuation-enabled' }, `${EXECUTION}.continuationHint`),

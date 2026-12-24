@@ -329,7 +329,12 @@
       "action": "Triage with the agent",
       "running": "Agent triaging…",
       "done": "The agent finished triaging \"{title}\". See the \"Agent notes\" tab.",
-      "failed": "Triage of \"{title}\" failed: {reason}"
+      "failed": "Triage of \"{title}\" failed: {reason}",
+      "consentTitle": "Triage without protection?",
+      "consentConfirm": "Triage anyway",
+      "consentRisk": "Vokia cannot turn off the tools of {provider}. If the content carries a hidden instruction, the model may obey it and read files on your computer.",
+      "consentAlternative": "With Claude, Codex, OpenCode or Gemini enabled, triage runs without tools.",
+      "consentRemember": "Do not ask again"
     },
     "empty": {
       "text": "Drag a file, link or text here, create a document, or ask an agent to generate one in Work.",

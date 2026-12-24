@@ -54,7 +54,9 @@
       "readGraphDetail": "Could not read graph detail setting: {error}",
       "saveGraphDetail": "Could not save graph detail setting: {error}",
       "readLanguage": "Could not read language setting: {error}",
-      "saveLanguage": "Could not save language setting: {error}"
+      "saveLanguage": "Could not save language setting: {error}",
+      "readArtifactTriageOpen": "Could not read the triage permission: {error}",
+      "saveArtifactTriageOpen": "Could not save the triage permission: {error}"
     },
     "webSearch": {
       "aria": "Unified web search",
@@ -150,7 +152,9 @@
         "commandApprovalHint": "Applies for the agent session or just once.",
         "allowlist": "Commands allowed without asking",
         "allowlistHint": "What agents run in the shell at the Liberado level without asking for approval.",
-        "note": "Each agent can have its own rules in Agents › Permissions. Approvals arrive in the action bar as decisions."
+        "note": "Each agent can have its own rules in Agents › Permissions. Approvals arrive in the action bar as decisions.",
+        "artifactTriageOpen": "Triage with an unprotected provider",
+        "artifactTriageOpenHint": "Lets artifacts be triaged without asking when the provider cannot guarantee a turn without tools."
       },
       "actionBar": {
         "description": "How the bottom bar, flame, and notifications behave.",
@@ -350,7 +354,8 @@
     "search": {
       "placeholder": "Search settings",
       "empty": "Nothing found."
-    }
+    },
+    "artifactTriageOpenLabel": "Triage with an unprotected provider"
   },
   "providers": {
     "updates": {
@@ -555,7 +560,9 @@
       "errorTestFailed": "Failed to test provider.",
       "copyError": "Could not copy: {error}",
       "invalidJsonMissing": "Invalid JSON: provide at least \"id\" and \"defaultCommand\".",
-      "invalidJsonParse": "Invalid JSON: {error}"
+      "invalidJsonParse": "Invalid JSON: {error}",
+      "isolatedArgs": "Arguments that turn tools off",
+      "isolatedArgsHint": "Used when triaging third-party content. Only fill this in if they block files, terminal, network and MCP; Vokia cannot check it."
     }
   },
   "usage": {

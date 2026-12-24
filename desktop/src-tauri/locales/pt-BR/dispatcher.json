@@ -471,8 +471,12 @@
         "whenToUse": "Quando a extração falhou ou a página mudou."
       },
       "triage_artifact": {
-        "description": "Pede ao agente coordenador que trie o conteúdo de um artefato (link, documento ou arquivo legível) e grava a resposta na aba \"Complemento do agente\", sem alterar o original. Parâmetros: projectId, id; opcional: instructions. Devolve o artefato com tabs. Consome um turno do Claude, sem ferramentas.",
+        "description": "Pede ao agente coordenador que trie o conteúdo de um artefato (link, documento ou arquivo legível) e grava a resposta na aba \"Complemento do agente\", sem alterar o original. Parâmetros: projectId, id; opcional: instructions. Devolve o artefato com tabs. Consome um turno de modelo sem ferramentas; falha se nenhum provedor ativo garantir isso e o usuário não tiver aceitado o risco.",
         "whenToUse": "Para resumir e destacar o que importa num link, pesquisa ou arquivo recém-importado."
+      },
+      "get_artifact_triage_access": {
+        "description": "Diz se a triagem de artefatos roda num provedor sem ferramentas. Sem parâmetros. Devolve isolated, allowed (o usuário aceitou um provedor sem essa garantia) e provider (quem responderia sem a garantia, ou null).",
+        "whenToUse": "Antes de triage_artifact, para saber se ela vai rodar."
       },
       "delete_artifact": {
         "description": "Exclui um artefato livre ou um plano. Parâmetros: projectId, id. Plano (plano-*) é excluído com cascade: apaga também as etapas (cards plano-*.n) e os vínculos do card com o plano.",

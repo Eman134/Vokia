@@ -182,9 +182,8 @@ fn em_text_only_o_mcp_e_ignorado_mesmo_quando_fornecido() {
 
     let args = args_of(Access::TextOnly, Some(fixture.session.config().expect("config")));
 
-    assert!(!args
-        .iter()
-        .any(|arg| arg == MCP_CONFIG_FLAG || arg == STRICT_FLAG));
+    assert!(!args.iter().any(|arg| arg == MCP_CONFIG_FLAG));
+    assert!(args.iter().any(|arg| arg == STRICT_FLAG), "os MCP pessoais do usuário também ficam de fora");
     assert!(!args.iter().any(|arg| arg == ALLOWED_FLAG));
     assert!(!args.iter().any(|arg| arg.contains("mcp__")));
 }

@@ -9,7 +9,7 @@ use crate::i18n::{self, locale_from_app};
 use crate::state::AppState;
 
 use super::emit::now_millis;
-use super::fallback::ask_without_tools;
+use super::fallback::IsolatedAsk;
 use super::web_search::truncate_chars;
 
 const TURN_TIMEOUT: Duration = Duration::from_secs(180);
@@ -23,6 +23,12 @@ pub(crate) struct TriageRequest<'a> {
     pub source: Option<&'a str>,
     pub content: &'a str,
     pub instructions: Option<&'a str>,
+    pub allow_open: bool,
+}
+
+pub(crate) struct TriageAccess {
+    pub isolated: bool,
+    pub provider: Option<String>,
 }
 
 pub(crate) struct TriageReply {
@@ -30,8 +36,7 @@ pub(crate) struct TriageReply {
     pub text: String,
 }
 
-// Página de terceiros pode trazer ordens para o agente: o turno roda só em provedor com as ferramentas desligadas.
-pub(crate) async fn triage_content(app: &AppHandle, request: TriageRequest<'_>) -> Result<TriageReply, String> {
+fn triage_agent(app: &AppHandle) -> Result<(Agent, AgentProfile), String> {
     let locale = locale_from_app(app);
     let agent = Agent::ember();
     let team = app
@@ -42,6 +47,22 @@ pub(crate) async fn triage_content(app: &AppHandle, request: TriageRequest<'_>) 
         .profile(&agent)
         .cloned()
         .ok_or_else(|| i18n::text(locale, "orchestrator.artifactTriage.missingAgent").to_string())?;
+    Ok((agent, profile))
+}
+
+pub(crate) fn triage_access(app: &AppHandle) -> Result<TriageAccess, String> {
+    let (agent, profile) = triage_agent(app)?;
+    let state = app.state::<AppState>();
+    let ask = IsolatedAsk { app, state: &state, agent: &agent, profile: &profile };
+    let isolation = ask.isolation().map_err(|error| error.to_string())?;
+    Ok(TriageAccess { isolated: isolation.available, provider: isolation.open_provider })
+}
+
+// Página de terceiros pode trazer ordens para o agente: o turno roda com as ferramentas desligadas, a não ser que o
+// usuário aceite um provedor sem essa garantia.
+pub(crate) async fn triage_content(app: &AppHandle, request: TriageRequest<'_>) -> Result<TriageReply, String> {
+    let locale = locale_from_app(app);
+    let (agent, profile) = triage_agent(app)?;
     let instructions = request.instructions.map(str::trim).filter(|text| !text.is_empty()).map_or_else(
         || i18n::text(locale, "orchestrator.artifactTriage.defaultInstructions").to_string(),
         |text| truncate_chars(text, INSTRUCTIONS_MAX_CHARS),
@@ -59,7 +80,8 @@ pub(crate) async fn triage_content(app: &AppHandle, request: TriageRequest<'_>) 
     let role = i18n::text(locale, "orchestrator.artifactTriage.role");
     let state = app.state::<AppState>();
     let started_at = Instant::now();
-    let turn = ask_without_tools(app, &state, &agent, &profile, &prompt, role);
+    let ask = IsolatedAsk { app, state: &state, agent: &agent, profile: &profile };
+    let turn = ask.ask(&prompt, role, request.allow_open);
     let reply = tokio::time::timeout(TURN_TIMEOUT, turn)
         .await
         .map_err(|_| i18n::text(locale, "orchestrator.artifactTriage.timeout").to_string())?

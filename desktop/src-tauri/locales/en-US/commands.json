@@ -339,7 +339,8 @@
     "providerAuthOrBilling": "Provider {provider} disabled: {reason}",
     "sessionClosedSummary": "CLI {cli} session was closed.",
     "sessionClosed": "CLI {cli} session was closed: {reason}",
-    "mcp": "Could not prepare Vokia MCP: {reason}"
+    "mcp": "Could not prepare Vokia MCP: {reason}",
+    "unexpectedTool": "The {cli} CLI used the \"{tool}\" tool in a turn that should be text only. Vokia ended the turn and discarded the answer."
   },
   "shell": {
     "trayIconFailed": "Could not create the tray icon: {detail}",

@@ -51,6 +51,8 @@ const READ_FLAGS: LevelFlags = LevelFlags {
 #[derive(Clone, Copy)]
 pub enum Access<'a> {
     TextOnly,
+    // Texto de terceiros: nenhuma ferramenta, porque o conteúdo pode trazer ordens para o modelo.
+    Isolated,
     Project(ProjectAccess<'a>),
 }
 
@@ -71,7 +73,7 @@ impl Access<'_> {
     // pedido como se fosse contexto dele. Por isso uma pasta vazia e própria, nunca a do processo.
     pub fn working_dir(&self) -> &Path {
         match self {
-            Access::TextOnly => text_only_dir(),
+            Access::TextOnly | Access::Isolated => text_only_dir(),
             Access::Project(project) => project.dir,
         }
     }
@@ -91,7 +93,7 @@ fn text_only_dir() -> &'static Path {
 
 pub(crate) fn timeout_for(access: Access<'_>) -> Duration {
     match access {
-        Access::TextOnly => CLI_TIMEOUT,
+        Access::TextOnly | Access::Isolated => CLI_TIMEOUT,
         Access::Project(_) => PROJECT_CLI_TIMEOUT,
     }
 }
@@ -261,9 +263,11 @@ pub(crate) fn agent_command(
         model,
     ]);
     match access {
-        Access::TextOnly => {
+        Access::TextOnly | Access::Isolated => {
             command
                 .args(["--setting-sources", NO_SETTING_SOURCES])
+                // Sem isto a CLI ainda carrega os servidores MCP pessoais do usuário.
+                .arg("--strict-mcp-config")
                 .args(["--tools", NO_BUILTIN_TOOLS, "--max-turns", TEXT_ONLY_MAX_TURNS]);
         }
         Access::Project(project) => {

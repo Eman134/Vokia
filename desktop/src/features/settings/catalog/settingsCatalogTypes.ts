@@ -11,6 +11,7 @@ export type SettingsControl =
   | { kind: 'balloon-duration' }
   | { kind: 'prototype-assemble' }
   | { kind: 'permission-grant' }
+  | { kind: 'artifact-triage-open' }
   | { kind: 'execution-mode' }
   | { kind: 'auto-pause-on-limit' }
   | { kind: 'usage-pause-threshold' }

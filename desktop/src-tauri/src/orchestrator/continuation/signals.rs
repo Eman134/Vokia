@@ -40,6 +40,7 @@ fn classify_claude_error(error: &ClaudeError) -> TurnFailureKind {
         ClaudeError::Spawn(_)
         | ClaudeError::InvalidJson(_)
         | ClaudeError::Timeout(_)
+        | ClaudeError::UnexpectedTool(_)
         | ClaudeError::Mcp(_) => TurnFailureKind::Other,
     }
 }

@@ -15,7 +15,7 @@ const pending = computed(() => artifacts.loadedProjectId !== null && triage.isPe
 const failure = computed(() => (artifacts.loadedProjectId === null ? undefined : triage.failureOf(artifacts.loadedProjectId, props.document.id)))
 
 function start(): void {
-  if (artifacts.loadedProjectId !== null) triage.enqueue(artifacts.loadedProjectId, props.document)
+  if (artifacts.loadedProjectId !== null) void triage.enqueue(artifacts.loadedProjectId, [props.document])
 }
 </script>
 

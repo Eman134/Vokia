@@ -30,6 +30,7 @@ import ArtifactGroupSection from './page/ArtifactGroupSection.vue'
 import ArtifactGroupsBar from './page/ArtifactGroupsBar.vue'
 import { ALL_GROUPS_FILTER } from './page/artifactGroupFilter'
 import ArtifactsEmptyState from './page/ArtifactsEmptyState.vue'
+import ArtifactTriageConsent from './page/ArtifactTriageConsent.vue'
 import ArtifactsToolbar from './page/ArtifactsToolbar.vue'
 import { useArtifactBrowse } from './page/useArtifactBrowse'
 import { useArtifactCatalog } from './page/useArtifactCatalog'
@@ -266,6 +267,7 @@ function saved(document: ArtifactDocument): void {
     </div>
 
     <ArtifactDropZone :mode="dropMode" @imported="dropped" />
+    <ArtifactTriageConsent />
     <ArtifactEditorDialog v-if="editor" :document="editor.document" @close="editor = null" @saved="saved" />
     <PlanImportDialog v-if="importing" @close="importing = false" @done="imported" @done-document="importedDocument" />
     <ArtifactContextMenu

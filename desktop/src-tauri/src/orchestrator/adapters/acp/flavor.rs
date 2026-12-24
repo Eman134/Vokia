@@ -10,6 +10,10 @@ use crate::claude::{base_command, Access, ClaudeError};
 use crate::mcp::{ExternalMcpServer, RelayEndpoint};
 use crate::providers::ProviderConfig;
 
+pub const FLAVOR_OPENCODE: &str = "opencode";
+pub const FLAVOR_ANTIGRAVITY: &str = "gemini";
+pub const FLAVOR_GEMINI_CLI: &str = "gemini-cli";
+
 pub const OPENCODE_DISABLED_TOOLS: [&str; 3] = [
     "question",
     "opencode_list_mcp_resources",
@@ -34,7 +38,6 @@ pub struct AcpSpawnSpec {
 }
 
 pub trait AcpFlavor: Send + Sync {
-    #[cfg_attr(not(test), allow(dead_code))]
     fn flavor_id(&self) -> &'static str;
 
     fn build_spawn_spec(
@@ -113,7 +116,7 @@ pub struct OpenCodeFlavor;
 
 impl AcpFlavor for OpenCodeFlavor {
     fn flavor_id(&self) -> &'static str {
-        "opencode"
+        FLAVOR_OPENCODE
     }
 
     fn build_spawn_spec(
@@ -262,9 +265,9 @@ pub struct GeminiFlavor {
 impl AcpFlavor for GeminiFlavor {
     fn flavor_id(&self) -> &'static str {
         if self.is_gemini_cli {
-            "gemini-cli"
+            FLAVOR_GEMINI_CLI
         } else {
-            "gemini"
+            FLAVOR_ANTIGRAVITY
         }
     }
 
@@ -286,7 +289,7 @@ impl AcpFlavor for GeminiFlavor {
                 command.arg("acp");
             }
             match access {
-                Access::TextOnly => {
+                Access::TextOnly | Access::Isolated => {
                     if !has_flag(user_args, "--sandbox") {
                         command.arg("--sandbox");
                     }

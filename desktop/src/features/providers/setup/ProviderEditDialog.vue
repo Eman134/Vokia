@@ -4,13 +4,14 @@ import { useI18n } from 'vue-i18n'
 import UiButton from '../../../ui/UiButton.vue'
 import UiCloseButton from '../../../ui/UiCloseButton.vue'
 import UiCombobox from '../../../ui/UiCombobox.vue'
+import UiField from '../../../ui/UiField.vue'
 import UiNotice from '../../../ui/UiNotice.vue'
 import type { ModelTier } from '../../team/teamApi'
 import { useRoster } from '../../team/useRoster'
 import type { ProviderWithStatus, TestProviderResult } from '../providersApi'
 import { useProviders } from '../useProviders'
 import { applyTiersToAgents } from './applyTiersToAgents'
-import { changedTiers, cloneConfig, effectiveTransport, MODEL_TIERS, testModelOf } from './providerConfigDraft'
+import { changedTiers, cloneConfig, effectiveTransport, isolatedArgsText, MODEL_TIERS, setIsolatedArgs, testModelOf } from './providerConfigDraft'
 import SetupDialogShell from './SetupDialogShell.vue'
 import TestResultLine from './TestResultLine.vue'
 
@@ -30,6 +31,7 @@ const providers = useProviders()
 const roster = useRoster()
 const draft = ref({ ...cloneConfig(props.provider), toolTransport: effectiveTransport(props.provider) })
 const originalTiers = { ...draft.value.tiers }
+const isolatedArgs = ref(isolatedArgsText(props.provider))
 const pendingTiers = ref<ModelTier[] | null>(null)
 const discoverWarning = ref<string | null>(null)
 const testResult = ref<TestProviderResult | null>(null)
@@ -68,6 +70,7 @@ async function test(): Promise<void> {
 async function commit(applyToAgents: boolean): Promise<void> {
   const changed = pendingTiers.value ?? []
   pendingTiers.value = null
+  if (draft.value.protocol === 'generic-cli') setIsolatedArgs(draft.value, isolatedArgs.value)
   saving.value = true
   error.value = null
   try {
@@ -109,6 +112,14 @@ function save(): void {
         />
       </label>
     </div>
+    <UiField
+      v-if="draft.protocol === 'generic-cli'"
+      v-model="isolatedArgs"
+      mono
+      :label="t('providers.setup.isolatedArgs')"
+      :description="t('providers.setup.isolatedArgsHint')"
+      data-testid="provider-isolated-args"
+    />
     <p v-if="discoverWarning" class="text-small text-warn-text">{{ discoverWarning }}</p>
     <TestResultLine v-if="testResult" :result="testResult" />
     <UiNotice v-if="error" :text="error" @close="error = null" />

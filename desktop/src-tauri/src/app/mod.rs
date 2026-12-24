@@ -186,6 +186,7 @@ pub(crate) fn run() {
             commands::artifacts::import_artifact_link,
             commands::artifacts::refresh_artifact_link,
             commands::artifacts::triage_artifact,
+            commands::artifacts::get_artifact_triage_access,
             commands::artifacts::set_artifact_criterion,
             commands::artifacts::list_artifact_groups,
             commands::artifacts::create_artifact_group,
