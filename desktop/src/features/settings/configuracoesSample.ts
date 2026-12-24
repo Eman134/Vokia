@@ -1,6 +1,6 @@
 import { i18n } from '../../i18n'
 import { ACTION_BAR_SECTION, GENERAL_SECTION, PRIVACY_SECTION, UPDATES_SECTION } from './catalog/appSections'
-import { MCP_SECTION, PROVIDERS_SECTION, SEARCH_SECTION } from './catalog/aiSections'
+import { MCP_SECTION, PROVIDERS_SECTION, SEARCH_SECTION, TRANSCRIPTION_SECTION } from './catalog/aiSections'
 import { ADVISOR_SECTION, EXECUTION_SECTION, MEMORY_SKILLS_SECTION, PERMISSIONS_SECTION, USAGE_LIMITS_SECTION } from './catalog/flowSections'
 import { SECTION_IDS, type SettingsSectionData } from './catalog/settingsCatalogTypes'
 
@@ -59,5 +59,6 @@ export const SETTINGS_SECTIONS: readonly SettingsSectionData[] = [
   ADVISOR_SECTION,
   SEARCH_SECTION,
   MCP_SECTION,
+  TRANSCRIPTION_SECTION,
   PRIVACY_SECTION,
 ]

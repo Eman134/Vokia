@@ -97,7 +97,14 @@
     "convertCardHint": "Cria um card no Backlog com o histórico desta thread e remove a thread.",
     "convertChannelHint": "Cria um canal no projeto com o histórico desta thread e remove a thread.",
     "converting": "Convertendo...",
-    "cleanup": {"permanent": "Permanente", "h1": "1h inativo", "h6": "6h inativo", "h24": "24h inativo", "d3": "3 dias inativo", "d7": "7 dias inativo"},
+    "cleanup": {
+      "permanent": "Permanente",
+      "h1": "1h inativo",
+      "h6": "6h inativo",
+      "h24": "24h inativo",
+      "d3": "3 dias inativo",
+      "d7": "7 dias inativo"
+    },
     "searchPlaceholder": "Buscar...",
     "newThread": "Nova thread",
     "newChannel": "Novo canal",
@@ -493,9 +500,7 @@
     "commitFilesHeading": "Arquivos do commit ({count})",
     "noProjectText": "Selecione ou crie um projeto para revisar alterações de código.",
     "newProject": "Novo projeto",
-    "notGitRepoText": "Este projeto ainda não é um repositório Git. Você ainda pode usar Tasks, Agents e Work normalmente.",
-    "goToTasks": "Ir para Tasks",
-    "goToWork": "Ir para Work"
+    "notGitRepoText": "Este projeto ainda não é um repositório Git. Você ainda pode usar Tasks, Agents e Work normalmente."
   },
   "quickRun": {
     "title": "Quick Run · Fast Path",
@@ -690,6 +695,9 @@
       "transcription": "Voz e transcrição"
     },
     "sections": {
+      "transcription": {
+        "description": "Idioma falado, microfone, modelo do Whisper, ditado e chamada de voz."
+      },
       "general": {
         "description": "aparência e o básico do app",
         "theme": "Tema",
@@ -884,29 +892,43 @@
     },
     "checking": "Verificando…",
     "transcription": {
-      "title": "Transcrição por voz (OpenAI Whisper)",
-      "description": "Transcrição gratuita e 100% local usando o modelo open-source Whisper (whisper.cpp). Nenhum áudio sai do seu computador.",
-      "statusReady": "Pronto",
-      "statusSetupNeeded": "Download necessário",
-      "languageLabel": "Idioma do ditado",
-      "languageHint": "Detectar automaticamente ou fixar o idioma melhora a precisão e velocidade.",
-      "langAuto": "Detectar automaticamente",
-      "langPt": "Português",
-      "langEn": "Inglês",
-      "langEs": "Espanhol",
-      "livePreviewLabel": "Prévia palavra por palavra ao vivo",
-      "livePreviewHint": "Exibe e anima as palavras no campo enquanto você fala.",
-      "modelsLabel": "Modelos Whisper (GGML)",
-      "modelsHint": "Modelos maiores são mais precisos em termos técnicos, porém usam mais memória.",
-      "downloaded": "Baixado",
+      "description": "A sua fala é transcrita neste computador: nenhum áudio sai dele.",
+      "modelsLabel": "Modelo de transcrição",
+      "modelNeeded": "Baixe um modelo para usar o ditado e a chamada de voz.",
+      "modelHints": {
+        "tiny": "O mais leve. Erra mais.",
+        "base": "Leve. Serve para frases curtas.",
+        "small": "Equilíbrio entre acerto e velocidade.",
+        "medium": "Preciso, mas o mais lento.",
+        "large-v3-turbo": "O mais preciso. Usa mais memória."
+      },
+      "moreModels": "Ver outros modelos ({count})",
+      "fewerModels": "Mostrar só os baixados",
       "download": "Baixar",
       "downloading": "Baixando...",
-      "useModel": "Usar este",
-      "delete": "Remover",
-      "testTitle": "Testar microfone",
-      "testHint": "Grave uma frase curta para testar a captura e a animação ao vivo.",
+      "deleteModel": "Remover o modelo {model}",
+      "deleteConfirm": "Libera {size} no disco. Dá para baixar de novo quando quiser.",
+      "microphoneGroup": "Microfone",
+      "microphoneLabel": "Dispositivo",
+      "microphoneHint": "Usado no ditado e na chamada de voz.",
+      "microphoneDefault": "Padrão do sistema",
+      "microphoneMissing": "Microfone desconectado",
+      "microphoneMissingHint": "O microfone escolhido não está conectado. O Vokia usa o padrão do sistema até ele voltar.",
+      "microphoneUnlistedHint": "Para listar os microfones, faça um teste e permita o acesso.",
+      "testTitle": "Testar",
+      "testHint": "Fale uma frase e veja o som e o texto.",
+      "testNeedsModel": "Baixe um modelo para testar.",
       "testButton": "Gravar teste",
-      "testEmpty": "Nenhuma fala detectada."
+      "testEmpty": "Nenhuma fala detectada.",
+      "dictationGroup": "Fala",
+      "languageLabel": "Idioma falado",
+      "languageHint": "Fale no idioma escolhido: em outro, a fala sai traduzida.",
+      "langApp": "Mesmo do Vokia ({language})",
+      "langAuto": "Detectar automaticamente",
+      "livePreviewLabel": "Mostrar as palavras enquanto falo",
+      "livePreviewHint": "Desligado, o texto só aparece no fim.",
+      "callGroup": "Chamada de voz",
+      "callModeLabel": "Quando enviar o pedido"
     },
     "firecrawl": {
       "title": "Firecrawl",
@@ -4434,7 +4456,10 @@
     }
   },
   "attachments": {
-    "inline": { "expand": "Ampliar {name}", "remove": "Remover {name}" },
+    "inline": {
+      "expand": "Ampliar {name}",
+      "remove": "Remover {name}"
+    },
     "pendingFromOtherProject": "Os anexos pendentes são de #{project}. Envie ou remova antes de anexar em outro projeto.",
     "maxPerMessage": "Máximo de {max} anexos por mensagem."
   },
@@ -5459,6 +5484,14 @@
     "stop": "Encerrar chamada",
     "finishing": "Finalizando…",
     "listening": "Pode falar",
+    "waiting": "Esperando sua resposta",
+    "unsentOnEnd": "Havia uma decisão aberta, então este pedido não foi enviado: \"{speech}\"",
+    "card": {
+      "voiceHint": "Responda por voz ou por aqui.",
+      "touchHint": "Esta precisa do seu toque: a voz não aprova nem libera nada.",
+      "mutedHint": "Microfone mutado: responda por aqui.",
+      "replyLabel": "Responder por escrito"
+    },
     "muted": "Microfone mutado",
     "mute": "Mutar chamada",
     "unmute": "Ativar microfone",

@@ -37,7 +37,23 @@ pub fn set_execution_mode(app: AppHandle, project_id: i64, mode: ExecutionMode) 
     set_execution_mode_exec(&app, SetExecutionModeArgs { project_id, mode })
 }
 
+#[derive(Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub(crate) struct SetPrototypeModeArgs {
+    pub project_id: i64,
+    pub active: bool,
+}
+
 #[tauri::command]
 pub fn get_execution_mode(app: AppHandle, project_id: i64) -> Result<ExecutionMode, String> {
     get_execution_mode_exec(&app, ExecutionModeProjectArgs { project_id })
+}
+
+#[tauri::command]
+pub fn set_prototype_mode(app: AppHandle, project_id: i64, active: bool) -> Result<(), String> {
+    let args = SetPrototypeModeArgs { project_id, active };
+    app.state::<AppState>()
+        .permissions
+        .set_prototype_mode(args.project_id, args.active)
+        .map_err(|error| error.to_string())
 }

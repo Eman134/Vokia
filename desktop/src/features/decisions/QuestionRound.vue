@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { computed, nextTick, ref } from 'vue'
+import { computed, nextTick, ref, watch } from 'vue'
 import { useI18n } from 'vue-i18n'
 import UiButton from '../../ui/UiButton.vue'
 import UiChip from '../../ui/UiChip.vue'
@@ -12,9 +12,10 @@ import {
   toggleRoundOption,
   type RoundAnswer,
 } from './decisionCopy'
+import { matchSpokenOption } from '../team/bar/voiceCall/spokenOption'
 import { useDecisions, type PanelCard } from './useDecisions'
 
-const props = defineProps<{ card: PanelCard }>()
+const props = defineProps<{ card: PanelCard; spoken?: { text: string } | null }>()
 
 const { t } = useI18n()
 const decisions = useDecisions()
@@ -78,6 +79,23 @@ function advance(): void {
   if (reviewing.value) send()
   else void goTo(step.value + 1)
 }
+
+// Resposta falada preenche a pergunta da vez e avança; na última, envia sem parar na revisão.
+watch(
+  () => props.spoken,
+  (spoken) => {
+    if (!spoken) return
+    const index = Math.min(step.value, total.value - 1)
+    const current = props.card.questions[index]
+    const previous = answers.value[index]
+    if (!current || !previous) return
+    const option = matchSpokenOption(current.options, spoken.text)
+    if (option === null) answers.value[index] = { ...previous, text: [previous.text.trim(), spoken.text].filter(Boolean).join(' ') }
+    else if (!previous.selected.includes(option)) answers.value[index] = toggleRoundOption(current, previous, option)
+    if (index === total.value - 1) send()
+    else void goTo(index + 1)
+  },
+)
 
 function onKeydown(event: KeyboardEvent): void {
   const typing = event.target instanceof HTMLInputElement

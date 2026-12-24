@@ -39,6 +39,13 @@ export function currentLocale(): ResolvedLocale {
   return i18n.global.locale.value as ResolvedLocale
 }
 
+/** Nome de um idioma pelo código, escrito no idioma da interface: idioma novo não pede tradução nova. */
+export function languageName(code: string): string {
+  const locale = currentLocale()
+  const name = new Intl.DisplayNames([locale], { type: 'language' }).of(code) ?? code
+  return name.charAt(0).toLocaleUpperCase(locale) + name.slice(1)
+}
+
 export function t(key: string, params?: Record<string, unknown>): string {
   return params ? i18n.global.t(key, params) : i18n.global.t(key)
 }

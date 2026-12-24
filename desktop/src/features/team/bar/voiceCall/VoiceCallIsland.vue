@@ -22,33 +22,19 @@ const call = useVoiceCallStore()
 const feed = useFeed()
 const roster = useRoster()
 const backlog = useBacklog()
-const { recorder, heard, held, inFlight, finishing, begin, finish, toggleMute } = useVoiceCall(props.target)
-const startedAt = Date.now()
+const { recorder, inbox, heard, held, inFlight, finishing, begin, finish, toggleMute } = useVoiceCall(props.target)
 const root = ref<HTMLElement | null>(null)
-
-const reply = computed(() => {
-  const last = [...feed.feed]
-    .reverse()
-    .find(
-      (entry) =>
-        entry.type === 'message' &&
-        entry.from === props.target.agent &&
-        entry.time >= startedAt &&
-        (!props.target.itemId || entry.itemId === props.target.itemId),
-    )
-  return last?.type === 'message' ? last.text : null
-})
 
 const working = computed(() => inFlight.value || feed.stateOf(props.target.agent) !== 'idle')
 
-// Ordem de prioridade: o que impede a chamada, o que o usuário está dizendo, o que o agente faz, a resposta dele.
+// Ordem de prioridade: o que impede a chamada, o que o usuário está dizendo, o que o agente espera/faz, e por fim mutado ou ouvindo.
 const status = computed(() => {
   if (finishing.value) return t('voiceCall.finishing')
   if (recorder.error.value) return recorder.error.value
-  if (call.muted) return t('voiceCall.muted')
   if (recorder.noSignal.value) return t('transcription.silence.title')
   if (held.value) return t('voiceCall.retry')
   if (heard.value) return heard.value
+  if (inbox.card.value) return t('voiceCall.waiting')
   if (working.value) {
     const tool = activeToolSummary(
       feed.liveActivityOf(props.target.agent),
@@ -57,8 +43,20 @@ const status = computed(() => {
     )
     return tool?.label ?? t('voiceCall.working', { agent: agentName(props.target.agent) })
   }
-  return reply.value ?? t('voiceCall.listening')
+  if (call.muted) return t('voiceCall.muted')
+  return t('voiceCall.listening')
 })
+
+const showingMutedIdle = computed(
+  () =>
+    call.muted &&
+    !finishing.value &&
+    !recorder.error.value &&
+    !held.value &&
+    !heard.value &&
+    !inbox.card.value &&
+    !working.value,
+)
 </script>
 
 <template>
@@ -72,14 +70,14 @@ const status = computed(() => {
     <VoiceWaveform :level="call.muted ? 0 : recorder.audioLevel.value" />
     <p
       class="min-w-0 max-w-52 flex-1 truncate text-label sm:max-w-64"
-      :class="recorder.error.value || recorder.noSignal.value || held ? 'text-danger' : call.muted ? 'text-warn' : 'text-muted'"
+      :class="recorder.error.value || recorder.noSignal.value || held ? 'text-danger' : showingMutedIdle ? 'text-warn' : 'text-muted'"
       :title="status"
       aria-live="polite"
       data-testid="voice-call-status"
     >
       {{ status }}
     </p>
-    <CallIntentMenu v-model="call.intent" />
+    <CallIntentMenu :model-value="call.intent" @update:model-value="void call.chooseIntent($event)" />
     <button
       type="button"
       class="inline-flex size-6.5 shrink-0 cursor-pointer items-center justify-center rounded-full transition-colors disabled:cursor-not-allowed disabled:opacity-50"
@@ -105,7 +103,8 @@ const status = computed(() => {
     >
       <PhoneOff class="size-3.5" aria-hidden="true" />
     </button>
-    <MicrophoneSilencePopover v-if="recorder.noSignal.value" :anchor="root" />
+    <!-- Com o cartão da chamada aberto o aviso o cobriria; a linha de status já diz que falta som. -->
+    <MicrophoneSilencePopover v-if="recorder.noSignal.value && !inbox.card.value" :anchor="root" />
     <WhisperSetupPopover
       v-if="recorder.needsSetup.value"
       :anchor="root"

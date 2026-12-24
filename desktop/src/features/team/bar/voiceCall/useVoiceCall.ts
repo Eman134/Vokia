@@ -1,17 +1,32 @@
 import { computed, onMounted, onUnmounted, ref, watch } from 'vue'
+import { t } from '../../../../i18n'
 import { prototypeCallRequest } from '../../../prototype/prototypeAgentRequest'
 import { ensurePrototypeThread } from '../../../prototype/prototypeThread'
 import { usePrototypeEditor } from '../../../prototype/usePrototypeEditor'
 import { useProjects } from '../../../projects/useProjects'
 import { useVoiceRecorder } from '../../../transcription/useVoiceRecorder'
+import { useDecisions } from '../../../decisions/useDecisions'
 import { useFeed } from '../../useFeed'
 import { useRequests, type RunResult } from '../../useRequests'
 import { cleanSegment, INTENT_SILENCE_MS } from './callIntent'
+import { useCallInbox } from './useCallInbox'
 import { useVoiceCallStore, type VoiceCallTarget } from './useVoiceCallStore'
 
 const TICK_MS = 100
 // Ruído contínuo nunca vira silêncio: passado este prazo o que já foi ouvido sai assim mesmo.
 const MAX_HOLD_MS = 5_000
+
+interface HeardSegment {
+  text: string
+  // Início da fala: decide se ela veio depois da pergunta.
+  spokenAt: number
+  // Chegada da transcrição: conta a espera antes do envio.
+  heardAt: number
+}
+
+function joinSegments(segments: readonly HeardSegment[]): string {
+  return segments.map((segment) => segment.text).join(' ')
+}
 
 export function useVoiceCall(target: VoiceCallTarget) {
   const call = useVoiceCallStore()
@@ -19,51 +34,57 @@ export function useVoiceCall(target: VoiceCallTarget) {
   const feed = useFeed()
   const editor = usePrototypeEditor()
   const projects = useProjects()
+  const decisions = useDecisions()
+  const inbox = useCallInbox()
 
-  const pending = ref<string[]>([])
+  const pending = ref<HeardSegment[]>([])
   const inFlight = ref(false)
   // Envio recusado: o texto fica guardado até o usuário falar de novo, sem repetir sozinho em laço.
   const held = ref(false)
   const finishing = ref(false)
-  let pendingSince = 0
   let ticker: ReturnType<typeof setInterval> | null = null
   let resolvedItemId: string | null | undefined = target.itemId
 
   const recorder = useVoiceRecorder({
-    onSegment: (segment) => {
-      if (call.muted) return
+    onSegment: (segment, spokenAt) => {
       const text = cleanSegment(segment)
       if (text === null) return
-      if (pending.value.length === 0) pendingSince = Date.now()
-      pending.value.push(text)
+      pending.value.push({ text, spokenAt, heardAt: Date.now() })
       held.value = false
       sendWhenReady()
     },
   })
 
-  function toggleMute(): void {
+  async function toggleMute(): Promise<void> {
     const next = !call.muted
     call.setMuted(next)
     recorder.setMuted(next)
     if (next) {
-      pending.value = []
-      held.value = false
+      // Ao mutar logo após falar, finaliza o trecho capturado e envia imediatamente o que ficou pendente.
+      await recorder.flush()
+      sendWhenReady()
     }
   }
 
   const heard = computed(() => {
     const partial = recorder.liveWords.value.filter((word) => !word.committed).map((word) => word.text)
-    return [...pending.value, ...partial].join(' ')
+    return [joinSegments(pending.value), ...partial].filter(Boolean).join(' ')
   })
 
   function keep(speech: string): void {
-    pending.value.unshift(speech)
+    // Pedido recusado nunca vira resposta de uma pergunta feita depois.
+    pending.value.unshift({ text: speech, spokenAt: 0, heardAt: 0 })
     held.value = true
   }
 
   async function send(): Promise<void> {
-    const speech = pending.value.join(' ')
+    const speech = joinSegments(pending.value)
     pending.value = []
+    await deliver(speech)
+  }
+
+  async function deliver(speech: string): Promise<void> {
+    call.dismissReply()
     inFlight.value = true
     const release = (): void => {
       inFlight.value = false
@@ -102,15 +123,32 @@ export function useVoiceCall(target: VoiceCallTarget) {
     }
   }
 
-  function silenceElapsed(): boolean {
+  // Só o que foi dito depois da pergunta a responde; o que veio antes continua sendo um pedido.
+  function answerSegments(): HeardSegment[] {
+    const askedAt = inbox.askedAt.value
+    return askedAt === null ? [] : pending.value.filter((segment) => segment.spokenAt >= askedAt)
+  }
+
+  function answerPending(segments: readonly HeardSegment[]): void {
+    pending.value = pending.value.filter((segment) => !segments.includes(segment))
+    inbox.answer(joinSegments(segments))
+  }
+
+  function silenceElapsed(since: number): boolean {
     const silence = INTENT_SILENCE_MS[call.intent]
-    if (silence === 0 || Date.now() - pendingSince >= MAX_HOLD_MS) return true
+    if (silence === 0 || Date.now() - since >= MAX_HOLD_MS) return true
     return !recorder.hasPendingSpeech() && Date.now() - recorder.lastSpeechAt() >= silence
   }
 
   function sendWhenReady(): void {
-    if (finishing.value || call.muted || inFlight.value || held.value || pending.value.length === 0) return
-    if (silenceElapsed()) void send()
+    if (finishing.value || held.value) return
+    const answers = answerSegments()
+    if (answers[0]) {
+      if (call.muted || silenceElapsed(answers[0].heardAt)) answerPending(answers)
+      return
+    }
+    const [first] = pending.value
+    if (first && !inFlight.value && !inbox.holdsRequests.value && (call.muted || silenceElapsed(first.heardAt))) void send()
   }
 
   function stopTicker(): void {
@@ -132,7 +170,13 @@ export function useVoiceCall(target: VoiceCallTarget) {
     stopTicker()
     if (recorder.state.value === 'recording') await recorder.stop()
     else recorder.cancel()
-    if (pending.value.length > 0) await send()
+    const answers = answerSegments()
+    if (answers.length > 0) answerPending(answers)
+    if (inbox.holdsRequests.value && pending.value.length > 0) {
+      feed.notify(t('voiceCall.unsentOnEnd', { speech: joinSegments(pending.value) }))
+    } else if (pending.value.length > 0) {
+      await send()
+    }
     call.end()
   }
 
@@ -143,11 +187,23 @@ export function useVoiceCall(target: VoiceCallTarget) {
     },
   )
 
-  onMounted(() => void begin())
+  watch(
+    () => call.typedRequest,
+    (request) => {
+      if (request) void deliver(request.text)
+    },
+  )
+  watch(inbox.unsentIds, (ids) => ids.forEach((id) => decisions.flush(id)))
+
+  onMounted(() => {
+    decisions.setOpen(false)
+    void call.loadIntent()
+    void begin()
+  })
   onUnmounted(() => {
     stopTicker()
     call.end()
   })
 
-  return { recorder, heard, held, inFlight, finishing, begin, finish, toggleMute }
+  return { recorder, inbox, heard, held, inFlight, finishing, begin, finish, toggleMute }
 }

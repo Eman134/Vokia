@@ -41,6 +41,7 @@ import { useThreads } from './useThreads'
 import { useShellLayout } from '../../shell/useShellLayout'
 import type { TaskCardSnapshot } from './taskCard/taskCardApi'
 import ActionBar from './ActionBar.vue'
+import { useBarPlacement } from './bar/useBarPlacement'
 import VokiaDecisionBadge from './VokiaDecisionBadge.vue'
 
 const props = defineProps<{
@@ -66,6 +67,7 @@ const channels = useChannels()
 const threads = useThreads()
 const navigation = useNavigation()
 const shellLayout = useShellLayout()
+const { overPrototype } = useBarPlacement()
 const projects = useProjects()
 const composer = useConversationField()
 const { draft, menus, recipient, voice, inline, fileTrigger, taskCommand, drop } = composer
@@ -137,7 +139,7 @@ const btwTargetHint = computed(() => {
 <template>
   <div :class="FOOTER_CLASSES" data-testid="conversation-composer">
     <slot name="top" />
-    <ActionBar v-if="shellLayout.showActionBar" docked :steps-card="props.stepsCard" />
+    <ActionBar v-if="shellLayout.showActionBar && !overPrototype" docked :steps-card="props.stepsCard" />
     <VokiaDecisionBadge :text="draft" />
     <p v-if="btwTargetHint" class="text-tiny text-muted" data-testid="btw-target-hint">
       {{ btwTargetHint }}

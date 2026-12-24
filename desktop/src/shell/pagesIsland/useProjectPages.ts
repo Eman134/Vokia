@@ -1,6 +1,7 @@
 import { computed, ref, watch } from 'vue'
 import { defineStore } from 'pinia'
 import { useBacklog } from '../../features/backlog/useBacklog'
+import { usePrototypeEditor } from '../../features/prototype/usePrototypeEditor'
 import { useProjects } from '../../features/projects/useProjects'
 import { usePtyTerminals } from '../../features/terminal/usePtyTerminals'
 import { useSidebarScope } from '../../features/workHub/sidebar/useSidebarScope'
@@ -28,6 +29,7 @@ export const useProjectPages = defineStore('projectPages', () => {
   const backlog = useBacklog()
   const terminals = usePtyTerminals()
   const workspaceTree = useWorkspaceTree()
+  const prototypeEditor = usePrototypeEditor()
   // Página pedida sem projeto definido: abre assim que o usuário escolher um.
   const pendingPage = ref<AppPage | null>(null)
   // Projeto escolhido na ilha enquanto a tela é global ou sem projeto, sem sair da aba atual nem de All projects.
@@ -56,7 +58,15 @@ export const useProjectPages = defineStore('projectPages', () => {
       if (draftProject) return draftProject
     }
     const isGlobal = GLOBAL_PAGES.has(navigation.page) || (navigation.page === 'work-hub' && navigation.workView.kind === 'home')
-    return scope.allProjects && isGlobal ? null : projects.selected
+    if (scope.allProjects && isGlobal) {
+      // Sem thread com projeto, o protótipo aberto no panel define o projeto do trilho.
+      const prototypeProject =
+        navigation.page === 'work-hub' && prototypeEditor.active && prototypeEditor.projectId !== null
+          ? projects.projects.find((candidate) => candidate.id === prototypeEditor.projectId)
+          : undefined
+      return prototypeProject ?? null
+    }
+    return projects.selected
   })
   const git = useProjectGit(project)
 

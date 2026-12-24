@@ -22,7 +22,7 @@ import FirecrawlSettingsSection from './FirecrawlSettingsSection.vue'
 import ProjectsSettingsSection from './ProjectsSettingsSection.vue'
 import McpConnectionsSection from '../mcp/McpConnectionsSection.vue'
 import AdvisorConfigEditor from '../advisor/AdvisorConfigEditor.vue'
-import TranscriptionSettingsSection from './TranscriptionSettingsSection.vue'
+import TranscriptionSettingsSection from './transcription/TranscriptionSettingsSection.vue'
 import { APP_LANGUAGE_SETTING_KEY, fetchSettings, saveSetting } from './settingsApi'
 import { applyAppLanguage, LANGUAGE_OPTIONS, normalizeAppLanguage, type AppLanguage } from '../../i18n'
 import {

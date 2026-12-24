@@ -1,7 +1,9 @@
 use std::path::Path;
 
+use crate::i18n::Locale;
+
 use super::audio::{decode_with_symphonia_to_wav16k, encode_wav_pcm16, is_wav_16k_mono_pcm16};
-use super::config::find_model_spec;
+use super::config::{find_model_spec, normalize_language, resolve_language, CallIntent, WhisperConfig};
 use super::transcribe::{build_whisper_args, clean_whisper_transcript};
 
 #[test]
@@ -38,6 +40,32 @@ fn build_whisper_args_includes_model_wav_and_language() {
     assert!(args.contains(&"-l".to_string()));
     assert!(args.contains(&"pt".to_string()));
     assert!(args.contains(&"-nt".to_string()));
+}
+
+#[test]
+fn default_language_follows_the_app() {
+    let language = WhisperConfig::default().language;
+    assert_eq!(resolve_language(&language, Locale::PtBr), "pt");
+    assert_eq!(resolve_language(&language, Locale::EnUs), "en");
+}
+
+#[test]
+fn explicit_language_ignores_the_app() {
+    for saved in ["auto", "pt", "en", "es"] {
+        let language = normalize_language(Some(saved));
+        assert_eq!(resolve_language(&language, Locale::EnUs), saved);
+    }
+}
+
+#[test]
+fn config_saved_before_new_fields_keeps_its_choices() {
+    let saved = r#"{"model":"large-v3-turbo","language":"pt","livePreview":false}"#;
+    let config: WhisperConfig = serde_json::from_str(saved).unwrap();
+    assert_eq!(config.model, "large-v3-turbo");
+    assert_eq!(config.language, "pt");
+    assert!(!config.live_preview);
+    assert_eq!(config.microphone_id, "");
+    assert_eq!(config.call_intent, CallIntent::Balanced);
 }
 
 #[test]

@@ -8,7 +8,7 @@ use tauri::{AppHandle, Emitter};
 
 use crate::i18n::{self, locale_from_app};
 
-use super::config::{find_model_spec, load_config, WHISPER_MODELS};
+use super::config::{app_whisper_language, find_model_spec, load_config, CallIntent, WHISPER_MODELS};
 use super::paths::{
     bin_dir, locate_binary, model_file_path, models_dir, whisper_root_dir, WHISPER_CLI_BIN_NAME,
 };
@@ -38,7 +38,10 @@ pub struct WhisperStatus {
     pub binary_installed: bool,
     pub active_model: String,
     pub language: String,
+    pub app_language: String,
     pub live_preview: bool,
+    pub microphone_id: String,
+    pub call_intent: CallIntent,
     pub ready: bool,
     pub models: Vec<WhisperModelInfo>,
 }
@@ -80,7 +83,10 @@ pub fn status(app: &AppHandle) -> Result<WhisperStatus, String> {
         binary_installed,
         active_model: cfg.model,
         language: cfg.language,
+        app_language: app_whisper_language(locale_from_app(app)).to_string(),
         live_preview: cfg.live_preview,
+        microphone_id: cfg.microphone_id,
+        call_intent: cfg.call_intent,
         ready: binary_installed && active_downloaded,
         models,
     })

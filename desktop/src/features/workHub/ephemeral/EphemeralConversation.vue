@@ -26,6 +26,7 @@ import ProjectContextPicker from '../../projects/ProjectContextPicker.vue'
 import { useProjects } from '../../projects/useProjects'
 import { usePrototypeEditor } from '../../prototype/usePrototypeEditor'
 import ActionBar from '../../team/ActionBar.vue'
+import { useBarPlacement } from '../../team/bar/useBarPlacement'
 import { useFlow } from '../../team/useFlow'
 import ExpandEditorButton from '../../team/bar/ExpandEditorButton.vue'
 import { wantsExpandedComposer } from '../../team/bar/expandedDraft'
@@ -85,6 +86,7 @@ const executionModeStore = useExecutionMode()
 const shellLayout = useShellLayout()
 const projectPages = useProjectPages()
 const prototypeEditor = usePrototypeEditor()
+const { overPrototype } = useBarPlacement()
 const flow = useFlow()
 const hasSubActions = computed(
   () => !flow.active && (prototypeEditor.active || (shellLayout.pagesPlacement === 'subbar' && projectPages.available)),
@@ -649,7 +651,7 @@ function applySuggestion(prompt: string): void {
     </div>
 
     <div
-      v-if="!hasMessages && shellLayout.showActionBar"
+      v-if="!hasMessages && shellLayout.showActionBar && !overPrototype"
       :class="[
         'flex shrink-0 flex-col items-center bg-paper px-4 pt-1.5 transition-[padding-bottom] duration-220 ease-out motion-reduce:transition-none',
         hasSubActions ? 'pb-3' : 'pb-16 [@media(max-height:720px)]:pb-12',
@@ -660,7 +662,7 @@ function applySuggestion(prompt: string): void {
 
     <footer v-if="hasMessages" class="flex shrink-0 flex-col items-center gap-1.5 bg-paper px-4 pb-3 pt-1.5">
       <div class="flex w-full flex-col items-center gap-1.5">
-        <ActionBar v-if="shellLayout.showActionBar" docked :room-id="room.id" />
+        <ActionBar v-if="shellLayout.showActionBar && !overPrototype" docked :room-id="room.id" />
         <ComposerCard
           :card-class="pillClasses"
           @dragover.prevent="drop.onDragOver"

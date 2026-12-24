@@ -2,10 +2,13 @@ use serde::{Deserialize, Serialize};
 use tauri::{AppHandle, Manager};
 
 use crate::db::{DbState, SETTING_WHISPER_CONFIG};
+use crate::i18n::Locale;
 
 const DEFAULT_MODEL_ID: &str = "base";
-const DEFAULT_LANGUAGE: &str = "auto";
-const VALID_LANGUAGES: &[&str] = &["auto", "pt", "en", "es"];
+/// Acompanha o idioma do Vokia, resolvido a cada transcrição.
+const APP_LANGUAGE: &str = "app";
+const DEFAULT_LANGUAGE: &str = APP_LANGUAGE;
+const VALID_LANGUAGES: &[&str] = &[APP_LANGUAGE, "auto", "pt", "en", "es"];
 
 #[derive(Debug, Clone, Copy)]
 pub struct WhisperModelSpec {
@@ -48,17 +51,25 @@ pub const WHISPER_MODELS: &[WhisperModelSpec] = &[
     },
 ];
 
+/// Quanto a chamada de voz espera antes de enviar o que ouviu.
+#[derive(Debug, Clone, Copy, Default, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "lowercase")]
+pub enum CallIntent {
+    Direct,
+    #[default]
+    Balanced,
+    Careful,
+}
+
 #[derive(Debug, Clone, Serialize, Deserialize)]
-#[serde(rename_all = "camelCase")]
+#[serde(rename_all = "camelCase", default)]
 pub struct WhisperConfig {
     pub model: String,
     pub language: String,
-    #[serde(default = "default_true")]
     pub live_preview: bool,
-}
-
-fn default_true() -> bool {
-    true
+    /// Id do dispositivo no WebView; vazio usa o padrão do sistema.
+    pub microphone_id: String,
+    pub call_intent: CallIntent,
 }
 
 impl Default for WhisperConfig {
@@ -67,6 +78,8 @@ impl Default for WhisperConfig {
             model: DEFAULT_MODEL_ID.to_string(),
             language: DEFAULT_LANGUAGE.to_string(),
             live_preview: true,
+            microphone_id: String::new(),
+            call_intent: CallIntent::default(),
         }
     }
 }
@@ -81,6 +94,20 @@ pub fn normalize_language(lang: Option<&str>) -> String {
         candidate
     } else {
         DEFAULT_LANGUAGE.to_string()
+    }
+}
+
+pub fn app_whisper_language(locale: Locale) -> &'static str {
+    let tag = locale.tag();
+    tag.split_once('-').map_or(tag, |(language, _region)| language)
+}
+
+/// Idioma que vai para o whisper-cli, que não conhece a opção `app`.
+pub fn resolve_language(language: &str, locale: Locale) -> &str {
+    if language == APP_LANGUAGE {
+        app_whisper_language(locale)
+    } else {
+        language
     }
 }
 

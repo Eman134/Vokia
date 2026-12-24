@@ -21,8 +21,9 @@ import Balloon from '../balloon/Balloon.vue'
 import BtwWindow from './bar/BtwWindow.vue'
 import { useErrorNotices } from '../balloon/useErrorNotices'
 import PanelShell from '../panel/PanelShell.vue'
-import { BAR_COLLAPSE_TOTAL_MS, BAR_ELEVATED_WRAP_CLASSES, BAR_FADE_CLASSES, BAR_SPRING, BAR_WRAP_CLASSES, PILL_CLASSES, PILL_ULTRA_CLASSES } from './bar/barClasses'
+import { BAR_COLLAPSE_TOTAL_MS, BAR_ELEVATED_WRAP_CLASSES, BAR_FADE_CLASSES, BAR_PROTOTYPE_WRAP_CLASSES, BAR_SPRING, BAR_WRAP_CLASSES, PILL_CLASSES, PILL_ULTRA_CLASSES } from './bar/barClasses'
 import { useProjectPages } from '../../shell/pagesIsland/useProjectPages'
+import { useNavigation } from '../../shell/useNavigation'
 import { useShellLayout } from '../../shell/useShellLayout'
 import { usePrototypeEditor } from '../prototype/usePrototypeEditor'
 import ComposerField from './bar/ComposerField.vue'
@@ -46,17 +47,19 @@ import { useComposerSubmit } from './bar/useComposerSubmit'
 import { hasComposerContent, showsInlinePermission } from './bar/inlinePermission'
 import { useInlinePermissions } from './bar/useInlinePermissions'
 import { usePageActions } from './bar/usePageActions'
+import { useBarPlacement } from './bar/useBarPlacement'
 import { useBarPopovers } from './bar/useBarPopovers'
 import { listenFileDrops } from '../attachments/attachmentsApi'
 import SubActionsBar from './bar/SubActionsBar.vue'
 import { useVoiceCallStore } from './bar/voiceCall/useVoiceCallStore'
+import VoiceCallCard from './bar/voiceCall/VoiceCallCard.vue'
 import VoiceCallIsland from './bar/voiceCall/VoiceCallIsland.vue'
 
 const COMPACT_WIDTH_CLASS = 'w-fit max-w-[min(32rem,100%)]'
 const COLLAPSE_MS = BAR_COLLAPSE_TOTAL_MS
 const HOVER_LINGER_MS = 1400
-const EXPANDED_WIDTH_CLASS = 'w-full max-w-full'
-const ULTRA_EXPANDED_WIDTH_CLASS = 'w-full max-w-3xl'
+const EXPANDED_WIDTH_CLASS = 'w-full max-w-[min(var(--container-bar),100%)]'
+const ULTRA_EXPANDED_WIDTH_CLASS = 'w-full max-w-[min(var(--container-bar),100%)]'
 // Em janelas estreitas os controles ao redor do campo tomam a largura toda; menos espaço entre eles devolve o mínimo ao campo.
 const NARROW_GAP_CLASS = 'max-sm:gap-1.5'
 // Abaixo de sm a coluna do trilho deixaria a pílula estreita demais para os controles: ela passa a ocupar a janela com 16 px de margem.
@@ -78,6 +81,7 @@ const emit = defineEmits<{
 const { t } = useI18n()
 const globalStatusOpen = ref(false)
 const connection = useConnection()
+const navigation = useNavigation()
 const feed = useFeed()
 const flow = useFlow()
 const shellLayout = useShellLayout()
@@ -102,7 +106,17 @@ const dictating = ref(false)
 const voiceCall = useVoiceCallStore()
 const { railPage } = usePageActions((size) => emit('compose', size))
 
-const isConversationPage = computed(() => props.docked || railPage.value === 'work-hub')
+const { overPrototype } = useBarPlacement()
+const isConversationPage = computed(() => props.docked || (railPage.value === 'work-hub' && !overPrototype.value))
+// A conversa ao lado do protótipo já recebe os arquivos soltos na janela; a barra não os anexa de novo.
+const conversationTakesDrops = computed(() => props.docked || railPage.value === 'work-hub' || navigation.conversationOpen)
+// A faixa atravessa a página inteira: com a barra no panel, ela cobriria o compositor da conversa.
+const showsFade = computed(() => connection.online && !props.docked && !isConversationPage.value && !overPrototype.value)
+const wrapClasses = computed(() => {
+  if (props.docked) return 'relative z-20 flex w-full flex-col items-center gap-1.5'
+  if (overPrototype.value) return [BAR_PROTOTYPE_WRAP_CLASSES, STACK_CLASS]
+  return [hasSubActions.value ? BAR_WRAP_CLASSES : BAR_ELEVATED_WRAP_CLASSES, NARROW_WRAP_CLASS, STACK_CLASS]
+})
 const hasDraft = computed(() => hasComposerContent(draft.value, attachments.attachments.value.length, confirmed.value.size))
 const activeDraft = computed(() => !isConversationPage.value && hasDraft.value)
 const interacting = computed(
@@ -182,7 +196,7 @@ const layoutKey = computed(() =>
 )
 const pillWidthClass = computed(() => {
   if (voiceCall.target) {
-    return 'w-fit min-w-[min(22rem,92vw)] max-w-[min(34rem,92vw)]'
+    return 'w-fit min-w-[min(22rem,100%)] max-w-[min(34rem,100%)]'
   }
   if (ultraExpanded.value) {
     return ULTRA_EXPANDED_WIDTH_CLASS
@@ -224,7 +238,7 @@ let unmounted = false
 
 onMounted(async () => {
   const stop = await listenFileDrops((paths) => {
-    if (!isConversationPage.value && canAsk.value && connection.online) {
+    if (!conversationTakesDrops.value && canAsk.value && connection.online) {
       void attachments.addPaths(paths)
     }
   })
@@ -272,18 +286,17 @@ function onPointerLeave(): void {
 </script>
 
 <template>
-  <div v-if="connection.online && !docked && !isConversationPage" :class="BAR_FADE_CLASSES" aria-hidden="true" data-testid="action-bar-fade" />
+  <div v-if="showsFade" :class="BAR_FADE_CLASSES" aria-hidden="true" data-testid="action-bar-fade" />
   <div
     v-if="connection.online"
-    :class="
-      docked
-        ? 'relative z-20 flex w-full flex-col items-center gap-1.5'
-        : [hasSubActions ? BAR_WRAP_CLASSES : BAR_ELEVATED_WRAP_CLASSES, NARROW_WRAP_CLASS, STACK_CLASS]
-    "
+    :class="wrapClasses"
   >
-    <BtwWindow />
-    <Balloon />
-    <PanelShell v-if="!panelAnchoredToIcon" />
+    <VoiceCallCard v-if="voiceCall.target" :target="voiceCall.target" />
+    <template v-else>
+      <BtwWindow />
+      <Balloon />
+      <PanelShell v-if="!panelAnchoredToIcon" />
+    </template>
     <SubActionsBar />
     <motion.form
       ref="pillRef"
@@ -303,10 +316,7 @@ function onPointerLeave(): void {
         aria-hidden="true"
         data-testid="action-bar-safe-hover-zone"
       />
-      <template v-if="voiceCall.target">
-        <VoiceCallIsland :target="voiceCall.target" />
-        <DecisionsButton :expanded="expanded" @crowded="decisionsCrowded = $event" />
-      </template>
+      <VoiceCallIsland v-if="voiceCall.target" :target="voiceCall.target" />
       <template v-else-if="ultraExpanded">
         <ComposerField
           v-if="!isConversationPage"

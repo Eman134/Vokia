@@ -54,6 +54,7 @@ pub(crate) fn run() {
             commands::projects::delete_permission_rule,
             commands::execution_mode::set_execution_mode,
             commands::execution_mode::get_execution_mode,
+            commands::execution_mode::set_prototype_mode,
             commands::economy::get_economy_level,
             commands::economy::set_economy_level,
             commands::awake::set_awake_assertion,

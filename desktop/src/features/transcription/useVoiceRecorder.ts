@@ -56,7 +56,7 @@ function splitWords(text: string): string[] {
 
 export interface VoiceRecorderOptions {
   // Recebe cada trecho confirmado numa pausa; liga a segmentação mesmo sem prévia ao vivo.
-  onSegment?: (text: string) => void
+  onSegment?: (text: string, spokenAt: number) => void
 }
 
 export function useVoiceRecorder(options: VoiceRecorderOptions = {}) {
@@ -92,8 +92,9 @@ export function useVoiceRecorder(options: VoiceRecorderOptions = {}) {
   const window16k = new PcmWindow()
   const signal = new SignalWatch()
   let inFlightChunk = false
+  let activeFlush: Promise<void> | null = null
   let livePreviewEnabled = true
-  // Identifica a gravação: a resposta de uma transcrição antiga não entra na nova.
+  // Identifica a gravação, renovada ao descarregar ou cancelar: a resposta de uma transcrição antiga não sobrescreve a atual.
   let session = 0
 
   function allocWords(words: string[], committed: boolean, reuseFrom?: LiveDictationWord[]): LiveDictationWord[] {
@@ -154,7 +155,7 @@ export function useVoiceRecorder(options: VoiceRecorderOptions = {}) {
     return res.text.trim()
   }
 
-  function commitCurrentPartial(): void {
+  function commitCurrentPartial(spokenAt: number): void {
     if (partialWords.value.length === 0) return
     const segment = partialWords.value.map((w) => w.text).join(' ')
     committedWords.value = [
@@ -162,7 +163,7 @@ export function useVoiceRecorder(options: VoiceRecorderOptions = {}) {
       ...partialWords.value.map((w) => ({ ...w, committed: true })),
     ]
     partialWords.value = []
-    options.onSegment?.(segment)
+    options.onSegment?.(segment, spokenAt)
   }
 
   async function pollLiveChunk(): Promise<void> {
@@ -181,6 +182,7 @@ export function useVoiceRecorder(options: VoiceRecorderOptions = {}) {
     if (!shouldCommit && !livePreviewEnabled) return
 
     inFlightChunk = true
+    const spokenAt = window16k.speechStartedAt
     const snapshot = window16k.snapshot()
     const owner = session
     try {
@@ -193,7 +195,7 @@ export function useVoiceRecorder(options: VoiceRecorderOptions = {}) {
       }
       if (shouldCommit) {
         window16k.drop(snapshot.length, takenAt)
-        commitCurrentPartial()
+        commitCurrentPartial(spokenAt)
       }
     } catch (err) {
       // Falha de um trecho não interrompe a gravação: o áudio fica na janela e a próxima passada tenta de novo.
@@ -232,6 +234,8 @@ export function useVoiceRecorder(options: VoiceRecorderOptions = {}) {
     try {
       stream = await navigator.mediaDevices.getUserMedia({
         audio: {
+          // Preferência, não exigência: com o microfone escolhido desligado, grava pelo padrão do sistema.
+          deviceId: status.microphoneId ? { ideal: status.microphoneId } : undefined,
           channelCount: 1,
           echoCancellation: true,
           noiseSuppression: true,
@@ -305,7 +309,10 @@ export function useVoiceRecorder(options: VoiceRecorderOptions = {}) {
 
   async function stop(): Promise<string> {
     if (state.value !== 'recording') return ''
+    if (activeFlush) await activeFlush
+    if (state.value !== 'recording') return ''
 
+    const spokenAt = window16k.speechStartedAt
     // Só silêncio não vai ao Whisper, que inventa frases nele.
     const remainingSamples =
       window16k.hasSpeech && window16k.length >= MIN_FINAL_SAMPLES ? window16k.snapshot() : null
@@ -321,7 +328,7 @@ export function useVoiceRecorder(options: VoiceRecorderOptions = {}) {
           partialWords.value = allocWords(tokens, true, partialWords.value)
         }
       }
-      commitCurrentPartial()
+      commitCurrentPartial(spokenAt)
       return committedWords.value.map((w) => w.text).join(' ').trim()
     } catch (err) {
       error.value = err instanceof Error ? err.message : t('transcription.errors.transcribeFailed')
@@ -343,8 +350,49 @@ export function useVoiceRecorder(options: VoiceRecorderOptions = {}) {
     }
     if (muted) {
       audioLevel.value = 0
+    }
+  }
+
+  // Finaliza e transcreve o áudio já capturado antes de mutar, sem descartar o que o usuário acabou de falar.
+  async function flush(): Promise<void> {
+    if (state.value !== 'recording') return
+    if (activeFlush) return activeFlush
+    const run = (async () => {
+      const spokenAt = window16k.speechStartedAt
+      const remainingSamples =
+        window16k.hasSpeech && window16k.length >= MIN_FINAL_SAMPLES
+          ? window16k.snapshot()
+          : null
+      session++
+      inFlightChunk = false
       window16k.clear()
-      partialWords.value = []
+      if (!remainingSamples) {
+        commitCurrentPartial(spokenAt)
+        return
+      }
+      const owner = session
+      inFlightChunk = true
+      try {
+        const finalChunkText = await transcribeWindow(remainingSamples)
+        if (owner !== session || state.value !== 'recording') return
+        const tokens = splitWords(finalChunkText)
+        if (tokens.length > 0) {
+          partialWords.value = allocWords(tokens, true, partialWords.value)
+        }
+        commitCurrentPartial(spokenAt)
+      } catch (err) {
+        if (owner === session) {
+          error.value = err instanceof Error ? err.message : t('transcription.errors.transcribeFailed')
+        }
+      } finally {
+        if (owner === session) inFlightChunk = false
+      }
+    })()
+    activeFlush = run
+    try {
+      await run
+    } finally {
+      if (activeFlush === run) activeFlush = null
     }
   }
 
@@ -373,6 +421,7 @@ export function useVoiceRecorder(options: VoiceRecorderOptions = {}) {
     hasPendingSpeech: () => !isMuted && window16k.hasSpeech,
     lastSpeechAt: () => window16k.lastSpeechAt,
     setMuted,
+    flush,
     start,
     stop,
     cancel,

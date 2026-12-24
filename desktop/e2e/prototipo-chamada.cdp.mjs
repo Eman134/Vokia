@@ -22,6 +22,10 @@ const AGENT = 'argo'
 const SECOND_AGENT = 'lumen'
 const CALL_PREFIX = 'Chamada de voz no protótipo'
 const OTHER_CHANNEL = 'outro'
+const MARKER = '#decisao'
+const QUESTION = 'Qual tom de azul você prefere'
+const REPLY = 'Pronto, tom aplicado no protótipo.'
+const TYPED = 'deixe o cabeçalho maior'
 const GLOBALS_JS = `document.querySelector('#app').__vue_app__.config.globalProperties`
 const STORE_JS = (id) => `${GLOBALS_JS}.$pinia._s.get('${id}')`
 const TESTID = (id) => `document.querySelector('[data-testid=${id}]')`
@@ -52,15 +56,22 @@ async function mustInvoke(cmd, args) {
   return result.ok
 }
 
-// Pedidos de chamada que chegaram ao agente, na ordem.
-function agentCalls() {
+// Tudo que chegou ao agente, na ordem.
+function agentMessages() {
   const path = join(FAKE_DIR, 'fake-log.jsonl')
   if (!existsSync(path)) return []
   return readFileSync(path, 'utf8')
     .split('\n')
     .filter(Boolean)
     .map((line) => JSON.parse(line).message ?? '')
-    .filter((message) => message.includes(CALL_PREFIX))
+}
+
+const agentCalls = () => agentMessages().filter((message) => message.includes(CALL_PREFIX))
+
+// Roteiro do agente a partir da próxima chamada; o que já aconteceu fica como nulo.
+function scriptNextReplies(replies) {
+  const script = [...agentMessages().map(() => null), ...replies]
+  writeFileSync(join(FAKE_DIR, 'fake-config.json'), JSON.stringify({ delayMs: AGENT_DELAY_MS, script }))
 }
 
 async function installWhisper() {
@@ -182,14 +193,88 @@ async function checkChannelScope() {
     await evaluate(`${STORE_JS('feed')}.showScreen(${JSON.stringify({ kind: 'channel', channel })})`)
     await sleep(SETTLE_MS)
   }
+  const threadId = await evaluate(`${STORE_JS('backlog')}.items.find((item) => item.title === ${JSON.stringify(TITLE)})?.id`)
+  await evaluate(`${STORE_JS('feed')}.showScreen(${JSON.stringify({ kind: 'thread', itemId: threadId })})`)
+  check('o pedido da chamada aparece na thread do protótipo', await waitUntil(async () => (await pageText()).includes(CALL_PREFIX), LOAD_TIMEOUT_MS), { threadId })
+  await screenshot('thread-do-prototipo')
   await show('geral')
-  check('o pedido da chamada aparece no canal onde ela começou', (await pageText()).includes(CALL_PREFIX))
+  check('o pedido da chamada não vaza para o #geral', !(await pageText()).includes(CALL_PREFIX))
   await screenshot('canal-geral')
   await show(other.id)
   check('o outro canal está aberto', (await pageText()).includes(`#${OTHER_CHANNEL}`) && !(await evaluate(`${STORE_JS('feed')}.screen.channel === 'geral'`)))
   check('o pedido da chamada não vaza para outro canal', !(await pageText()).includes(CALL_PREFIX))
   await screenshot('canal-outro')
   await show('geral')
+}
+
+// Com o protótipo no panel ao lado do Work, a barra e os controles ficam dentro das bordas do panel.
+async function checkPanelPlacement(docId) {
+  await evaluate(`${STORE_JS('navigation')}.goTo('work-hub')`)
+  await evaluate(`${STORE_JS('sidePanel')}.openArtifact(${JSON.stringify(docId)})`)
+  await waitUntil(() => evaluate(`Boolean(${STORE_JS('prototypeEditor')}.barTarget?.assignee)`), LOAD_TIMEOUT_MS)
+  await evaluate(HOVER_BAR_JS)
+  await sleep(SETTLE_MS)
+  const inside = (testId) =>
+    evaluate(`(() => {
+      const panel = document.querySelector('[data-testid=artifact-pane-view]')?.getBoundingClientRect()
+      const box = ${TESTID(testId)}?.getBoundingClientRect()
+      return Boolean(panel && box && box.width > 0 && box.left >= panel.left && box.right <= panel.right + 1)
+    })()`)
+  check('os controles do protótipo ficam dentro do panel', await inside('sub-actions-bar'))
+  check('a barra com a chamada fica dentro do panel', await inside('voice-call-start'))
+  check('só existe um conjunto de controles', (await evaluate(`document.querySelectorAll('[data-testid=sub-actions-bar]').length`)) === 1)
+  await screenshot('work-com-prototipo-no-panel')
+  return inside
+}
+
+// A pergunta do agente aparece no cartão da chamada, sem balão nem caixa de decisões, e a fala a responde.
+async function checkQuestionCard(inside) {
+  // Sem nada em andamento, a primeira fala desta chamada é o pedido que o agente responde com a pergunta.
+  const idle = () => evaluate(`${STORE_JS('feed')}.activeAgents.length === 0 && ${STORE_JS('requests')}.projectQueue.length === 0`)
+  await waitUntil(async () => (await idle()) && (await sleep(SETTLE_MS), await idle()), SPEECH_TIMEOUT_MS)
+  await dismissCornerOverlays(evaluate)
+  scriptNextReplies([`Uma dúvida.\n${MARKER} pergunta|${QUESTION}|Preciso disso para continuar|`, REPLY])
+  check('a chamada começa com o protótipo no panel', await startCall())
+  await press('voice-call-mode')
+  await press('voice-call-mode-direct')
+  const asked = await waitUntil(() => evaluate(`(${TESTID('voice-call-card')}?.innerText ?? '').includes(${JSON.stringify(QUESTION)})`), SPEECH_TIMEOUT_MS)
+  check('a pergunta do agente abre o cartão da chamada', asked)
+  check('o cartão fica dentro do panel', await inside('voice-call-card'))
+  check('a caixa de decisões não aparece na chamada', !(await exists('decisions-button')))
+  check('o balão de decisão pendente não aparece', !(await pageText()).includes('Decisão pendente'))
+  await screenshot('chamada-pergunta')
+  const before = agentMessages().length
+  const answered = await waitUntil(() => agentMessages().length > before, SPEECH_TIMEOUT_MS)
+  const answer = agentMessages()[before] ?? ''
+  check('a fala dita depois responde à pergunta', answered && answer.includes(`"${QUESTION}": `) && !answer.includes(CALL_PREFIX) && /bot[aã]o|azul|t[ií]tulo|tamanho|cor/i.test(answer), answer.slice(-500))
+  check('a decisão deixa de estar pendente', (await evaluate(`${STORE_JS('decisions')}.pendingCount`)) === 0)
+  const replied = await waitUntil(() => evaluate(`(${TESTID('voice-call-card')}?.innerText ?? '').includes(${JSON.stringify(REPLY)})`), SPEECH_TIMEOUT_MS)
+  check('a resposta do agente aparece no cartão', replied)
+  await screenshot('chamada-resposta')
+  // A segunda fala do áudio cai enquanto o agente trabalha, antes da pergunta: ela espera e sai depois como pedido.
+  const resumed = await waitUntil(() => agentMessages().slice(before + 1).some((message) => message.includes(CALL_PREFIX)), SPEECH_TIMEOUT_MS)
+  check('o pedido dito antes da pergunta sai depois da resposta', resumed)
+}
+
+async function checkTypedReply() {
+  await press('voice-call-mute')
+  // Pausa para o pedido falado que já estava em andamento terminar e a resposta dele chegar.
+  await waitUntil(() => exists('voice-call-card-reply'), SPEECH_TIMEOUT_MS)
+  await evaluate(`(() => {
+    const root = ${TESTID('voice-call-card-reply')}
+    const field = root.matches('input') ? root : root.querySelector('input')
+    field.value = ${JSON.stringify(TYPED)}
+    field.dispatchEvent(new Event('input', { bubbles: true }))
+  })()`)
+  await evaluate(`(() => {
+    const root = ${TESTID('voice-call-card-reply')}
+    const field = root.matches('input') ? root : root.querySelector('input')
+    field.dispatchEvent(new KeyboardEvent('keydown', { key: 'Enter', bubbles: true, cancelable: true }))
+  })()`)
+  const sent = await waitUntil(() => agentCalls().some((message) => message.includes(TYPED)), SPEECH_TIMEOUT_MS)
+  check('escrever no cartão envia o pedido mesmo com o microfone mutado', sent)
+  await press('voice-call-stop')
+  check('encerrar no panel devolve a barra normal', await vanishes('voice-call-island', SPEECH_TIMEOUT_MS))
 }
 
 async function main() {
@@ -207,6 +292,10 @@ async function main() {
 
   await checkMissingWhisper()
   await installWhisper()
+  // O botão de ditado consulta o Whisper ao ser montado: sair e voltar o faz ver a instalação feita por fora do app.
+  await openConversation()
+  await sleep(SETTLE_MS)
+  await reopen()
   await checkDictation()
   await evaluate(`(() => { const field = document.querySelector('form input[role=combobox]'); field.value = ''; field.dispatchEvent(new Event('input', { bubbles: true })) })()`)
 
@@ -225,6 +314,9 @@ async function main() {
   check('uma terceira chamada começa', await startCall())
   await openConversation()
   check('sair do protótipo encerra a chamada', await vanishes('voice-call-island', SPEECH_TIMEOUT_MS))
+
+  await checkQuestionCard(await checkPanelPlacement(docId))
+  await checkTypedReply()
 
   await reopen()
   await evaluate(`document.documentElement.style.colorScheme = 'dark'`)

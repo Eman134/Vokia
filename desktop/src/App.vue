@@ -13,6 +13,7 @@ import { useShellLayout } from './shell/useShellLayout'
 import { useAppPreferences } from './features/settings/useAppPreferences'
 import { PAGE_VIEWS } from './shell/pages'
 import ActionBar from './features/team/ActionBar.vue'
+import { useBarPlacement } from './features/team/bar/useBarPlacement'
 import { useProviderProblems } from './features/providers/useProviderProblems'
 import { useGlobalSearch } from './features/search/useGlobalSearch'
 import { useQuickRun } from './features/quickRun/useQuickRun'
@@ -65,7 +66,10 @@ const sidePanel = useSidePanel()
 useWorkHub()
 const pageViews = computed(() => PAGE_VIEWS[navigation.page] ?? null)
 // Conversas e a tela Work têm a própria barra embutida (evita duplicar com a barra flutuante do app).
-const conversationHasOwnBar = computed(() => navigation.conversationOpen || navigation.page === 'work-hub')
+const { overPrototype } = useBarPlacement()
+const conversationHasOwnBar = computed(
+  () => !overPrototype.value && (navigation.conversationOpen || navigation.page === 'work-hub'),
+)
 const workspaceReady = computed(
   () => connection.ready && !connection.startupError && navigation.page !== 'onboarding',
 )
@@ -104,6 +108,9 @@ watchEffect(() => {
   const width = panelWidth.value + islandWidth.value + treeWidth.value
   const root = document.documentElement.style
   root.setProperty('--side-w', `${width}px`)
+  const barRight = islandWidth.value + (space.value.floatFiles ? 0 : treeWidth.value)
+  root.setProperty('--bar-right', `${barRight}px`)
+  root.setProperty('--bar-left', `calc(100vw - ${barRight + panelWidth.value}px)`)
   root.setProperty('--bar-lift', panelWidth.value + treeWidth.value > 0 ? SIDE_FOOTER_CLEARANCE : '0px')
 })
 

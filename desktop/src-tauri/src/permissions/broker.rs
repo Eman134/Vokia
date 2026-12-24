@@ -15,7 +15,7 @@ use crate::orchestrator::now_millis;
 use crate::projects::worktree::project_worktrees_dir;
 use super::mode::ExecutionMode;
 use super::planning::{planning_outcome, PlanningOutcome, PLANNING_DENIAL};
-use super::risk::is_demanding;
+use super::risk::{is_demanding, is_prototype_allowed};
 
 pub const PERMISSION_WAIT_LIMIT: Duration = Duration::from_secs(300);
 pub(super) const COMMAND_FIELD: &str = "command";
@@ -57,6 +57,8 @@ pub struct PermissionBroker {
     modes: Mutex<HashMap<i64, ExecutionMode>>,
     // Modo que o projeto tinha ao entrar no planejamento: aprovar o plano volta a ele.
     before_planning: Mutex<HashMap<i64, ExecutionMode>>,
+    // Projetos com o editor de protótipo aberto: libera alterações em protótipos e pastas temporárias.
+    prototype_mode: Mutex<HashSet<i64>>,
 }
 
 struct PendingPermission {
@@ -84,6 +86,24 @@ impl PermissionGate<'_> {
             self.announce_by_rule(detail(&request), None);
             return PermissionVerdict::Allow;
         }
+        let proj_root = project_root(self.app, self.project_id);
+        let wt_root = worktrees_root(self.app, self.project_id);
+        let always_proto_roots = prototype_always_roots(self.app, self.project_id, proj_root.as_deref());
+        let mode_proto_roots = prototype_temp_roots();
+        let in_prototype_mode = self.broker.is_prototype_mode(self.project_id)
+            || is_prototype_thread(self.app, self.project_id, self.item_id.as_deref());
+        let project_roots: Vec<String> = proj_root.iter().cloned().chain(wt_root.iter().cloned()).collect();
+        if is_prototype_allowed(
+            &request.tool,
+            &request.input,
+            in_prototype_mode,
+            &always_proto_roots,
+            &mode_proto_roots,
+            &project_roots,
+        ) {
+            self.announce_by_rule(detail(&request), None);
+            return PermissionVerdict::Allow;
+        }
         let mode = self.broker.mode(self.project_id);
         match mode {
             ExecutionMode::Bypass => return self.approve_by_mode(&request, mode),
@@ -100,8 +120,9 @@ impl PermissionGate<'_> {
         let demanding = is_demanding(
             &request.tool,
             &request.input,
-            project_root(self.app, self.project_id).as_deref(),
-            worktrees_root(self.app, self.project_id).as_deref(),
+            proj_root.as_deref(),
+            wt_root.as_deref(),
+            &always_proto_roots,
         );
         if mode == ExecutionMode::Auto && !demanding {
             return self.approve_by_mode(&request, mode);
@@ -335,6 +356,26 @@ impl PermissionBroker {
             .unwrap_or_default()
     }
 
+    pub fn set_prototype_mode(&self, project_id: i64, active: bool) -> Result<(), PermissionError> {
+        let mut set = self
+            .prototype_mode
+            .lock()
+            .map_err(|_: PoisonError<_>| PermissionError::Poisoned)?;
+        if active {
+            set.insert(project_id);
+        } else {
+            set.remove(&project_id);
+        }
+        Ok(())
+    }
+
+    pub fn is_prototype_mode(&self, project_id: i64) -> bool {
+        self.prototype_mode
+            .lock()
+            .map(|set| set.contains(&project_id))
+            .unwrap_or(false)
+    }
+
     // Bypass resolve como permitidos todos os pendentes do projeto e auto só os que ele aprovaria sozinho; sair do modo não mexe neles.
     pub fn set_mode(&self, app: &AppHandle, project_id: i64, mode: ExecutionMode) -> Result<(), PermissionError> {
         {
@@ -497,6 +538,86 @@ fn project_root(app: &AppHandle, project_id: i64) -> Option<String> {
 fn worktrees_root(app: &AppHandle, project_id: i64) -> Option<String> {
     let data_dir = app.path().app_data_dir().ok()?;
     Some(project_worktrees_dir(&data_dir, project_id).to_string_lossy().into_owned())
+}
+
+// Pastas de artefatos/protótipos do projeto e pasta temporária do Vokia.
+fn prototype_always_roots(app: &AppHandle, project_id: i64, project_dir: Option<&str>) -> Vec<String> {
+    let mut roots = Vec::new();
+    if let Ok(data_dir) = app.path().app_data_dir() {
+        if project_id > 0 {
+            roots.push(
+                data_dir
+                    .join("artifacts")
+                    .join(project_id.to_string())
+                    .to_string_lossy()
+                    .into_owned(),
+            );
+        }
+        roots.push(data_dir.join("temp").to_string_lossy().into_owned());
+    }
+    if let Some(project) = project_dir {
+        roots.push(
+            std::path::Path::new(project)
+                .join("prototypes")
+                .to_string_lossy()
+                .into_owned(),
+        );
+    }
+    roots
+}
+
+fn prototype_temp_roots() -> Vec<String> {
+    vec![std::env::temp_dir().to_string_lossy().into_owned()]
+}
+
+// Detecta se a thread do card atual é vinculada a um artefato de protótipo (`artifact://...` ou `item_artifacts`).
+fn is_prototype_thread(app: &AppHandle, project_id: i64, item_id: Option<&str>) -> bool {
+    let Some(item_id) = item_id.filter(|id| !id.trim().is_empty()) else {
+        return false;
+    };
+    if project_id <= 0 {
+        return false;
+    }
+    let db_state = app.state::<DbState>();
+    let Some(db) = db_state.db() else {
+        return false;
+    };
+    if db
+        .item_artifacts(project_id, item_id, None)
+        .is_ok_and(|list| list.iter().any(|art| art.kind == crate::db::KIND_PROTOTYPE))
+    {
+        return true;
+    }
+    let Ok(snapshot) = db.list_backlog(project_id) else {
+        return false;
+    };
+    let Some(item) = snapshot.items.into_iter().find(|it| it.id == item_id) else {
+        return false;
+    };
+    let mut doc_ids: Vec<String> = item
+        .links
+        .iter()
+        .filter_map(|link| link.url.as_deref()?.strip_prefix("artifact://"))
+        .map(|s| s.trim().to_string())
+        .filter(|s| !s.is_empty())
+        .collect();
+    if let Some(description) = item.description.as_deref() {
+        for part in description.split("artifact://").skip(1) {
+            let id: String = part
+                .chars()
+                .take_while(|c| c.is_ascii_alphanumeric() || *c == '-' || *c == '_')
+                .collect();
+            if !id.is_empty() && !doc_ids.contains(&id) {
+                doc_ids.push(id);
+            }
+        }
+    }
+    doc_ids.iter().any(|doc_id| {
+        matches!(
+            db.get_artifact(project_id, doc_id),
+            Ok(crate::db::ArtifactDetail::Document(doc)) if doc.kind == crate::db::KIND_PROTOTYPE
+        )
+    })
 }
 
 // Só o que o usuário costuma aceitar e não recusou na janela recente recebe a sugestão.

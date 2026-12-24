@@ -639,3 +639,57 @@ fn resposta_do_usuario_a_permissao_fica_no_historico_ate_limpar_a_conversa() {
     world.db().clear_messages_scoped(world.project_id, None).unwrap();
     assert!(permission_results(&world).is_empty());
 }
+
+#[test]
+fn modo_prototipo_libera_tools_artefatos_e_pastas_temporarias_sem_perguntar() {
+    let world = world();
+    set_mode(&world, ExecutionMode::Manual);
+    let broker = &world.app.state::<AppState>().permissions;
+
+    let data_dir = world.app.path().app_data_dir().unwrap();
+    let proto_file = data_dir
+        .join("artifacts")
+        .join(world.project_id.to_string())
+        .join("art-1")
+        .join("frames")
+        .join("home.html");
+    let vokia_temp_file = data_dir.join("temp").join("proto-snippet.html");
+    let sys_temp_file = std::env::temp_dir().join("vokia-proto-tmp.html");
+
+    // Ferramentas de protótipo e pastas de artefatos/temp do Vokia são liberadas mesmo em modo manual.
+    for (tool, input) in [
+        ("mcp__vokia__prototype_put_frame", json!({ "id": "art-1", "frameId": "home" })),
+        ("prototype_patch_frame", json!({ "id": "art-1", "frameId": "home" })),
+        (EDIT, json!({ "file_path": proto_file.to_string_lossy() })),
+        ("Write", json!({ "file_path": vokia_temp_file.to_string_lossy() })),
+    ] {
+        let (verdict, prompt) = world.ask(false, tool, input, Reply::NoPromptExpected);
+        assert!(prompt.is_none(), "não deveria perguntar para {tool}");
+        assert_eq!(verdict, PermissionVerdict::Allow);
+    }
+
+    // Fora do modo protótipo, temp do sistema ainda pede permissão em modo manual.
+    let (_, prompt_before) = world.ask(
+        false,
+        "Write",
+        json!({ "file_path": sys_temp_file.to_string_lossy() }),
+        ALLOW_ONCE,
+    );
+    assert!(prompt_before.is_some());
+
+    // Com modo protótipo ativo, temp do sistema e comandos sobre pasta de protótipo/temp passam sem perguntar.
+    broker.set_prototype_mode(world.project_id, true).unwrap();
+    let (verdict_tmp, prompt_tmp) = world.ask(
+        false,
+        "Write",
+        json!({ "file_path": sys_temp_file.to_string_lossy() }),
+        Reply::NoPromptExpected,
+    );
+    assert!(prompt_tmp.is_none());
+    assert_eq!(verdict_tmp, PermissionVerdict::Allow);
+
+    let cmd = format!("cat \"{}\"", proto_file.to_string_lossy());
+    let (verdict_cmd, prompt_cmd) = world.ask(false, BASH, json!({ "command": cmd }), Reply::NoPromptExpected);
+    assert!(prompt_cmd.is_none());
+    assert_eq!(verdict_cmd, PermissionVerdict::Allow);
+}

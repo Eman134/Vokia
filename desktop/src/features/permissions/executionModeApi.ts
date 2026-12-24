@@ -8,3 +8,7 @@ export function fetchExecutionMode(projectId: number): Promise<ExecutionMode> {
 export function saveExecutionMode(projectId: number, mode: ExecutionMode): Promise<void> {
   return invoke<void>('set_execution_mode', { projectId, mode })
 }
+
+export function savePrototypeMode(projectId: number, active: boolean): Promise<void> {
+  return invoke<void>('set_prototype_mode', { projectId, active })
+}

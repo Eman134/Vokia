@@ -12,7 +12,7 @@ use crate::silent_process::resolve_direct_executable;
 use crate::silent_process::CREATE_NO_WINDOW;
 
 use super::audio::{ensure_wav_16k_mono, TempWavGuard};
-use super::config::{find_model_spec, load_config, normalize_language};
+use super::config::{find_model_spec, load_config, normalize_language, resolve_language};
 use super::paths::{locate_binary, model_file_path, whisper_root_dir};
 
 #[derive(Debug, Clone, Serialize)]
@@ -65,6 +65,7 @@ pub async fn transcribe_audio_bytes(
     let language = language_override
         .map(|l| normalize_language(Some(l)))
         .unwrap_or(cfg.language);
+    let language = resolve_language(&language, locale);
 
     let model_path = model_file_path(&root, &model_id);
     if !model_path.is_file() {
@@ -81,7 +82,7 @@ pub async fn transcribe_audio_bytes(
         .map_err(|e| e.to_string())?;
     let _guard = TempWavGuard(temp_wav.clone());
 
-    run_whisper_cli(app, &bin_path, &model_path, &temp_wav, &model_id, &language).await
+    run_whisper_cli(app, &bin_path, &model_path, &temp_wav, &model_id, language).await
 }
 
 const MAX_AUDIO_FILE_BYTES: u64 = 50 * 1024 * 1024;

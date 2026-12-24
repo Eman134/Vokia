@@ -37,6 +37,7 @@ const props = defineProps<{
   attached?: boolean
   previousText?: string
   resolved?: ResolvedEntry
+  spoken?: { text: string } | null
 }>()
 
 const { t } = useI18n()
@@ -299,7 +300,7 @@ function dismissChoice(): void {
         </div>
       </template>
     </template>
-    <QuestionRound v-else-if="isRound" :card="card" />
+    <QuestionRound v-else-if="isRound" :card="card" :spoken="spoken" />
     <template v-else-if="isChoice">
       <div v-if="card.options.length > 0" class="mt-2.5 flex flex-wrap gap-1.5">
         <UiChip

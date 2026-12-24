@@ -951,11 +951,11 @@
         "whenToUse": ""
       },
       "whisper_status": {
-        "description": "Returns local OpenAI Whisper transcription status: whether whisper-cli binary is installed, downloaded models, active model, and configured language.",
+        "description": "Returns local OpenAI Whisper transcription status: whether whisper-cli binary is installed, downloaded models, active model, language, chosen microphone, and voice call mode.",
         "whenToUse": "To check whether local Whisper transcription is ready before transcribing audio."
       },
       "transcribe_audio": {
-        "description": "Transcribes audio (WAV, MP3, OGG, FLAC, AAC, M4A, or OPUS/WEBM) using the local OpenAI Whisper model (whisper.cpp). Parameters: audioBase64, filePath, or attachmentId (one required), model (optional), language (optional: auto, pt, en, es). Returns text, durationMs, model, and language.",
+        "description": "Transcribes audio (WAV, MP3, OGG, FLAC, AAC, M4A, or OPUS/WEBM) using the local OpenAI Whisper model (whisper.cpp). Parameters: audioBase64, filePath, or attachmentId (one required), model (optional), language (optional: app, auto, pt, en, es). Returns text, durationMs, model, and language.",
         "whenToUse": "To transcribe voice recordings, attached audio (attachmentId), or workspace audio files locally at zero API cost."
       },
       "whisper_download": {

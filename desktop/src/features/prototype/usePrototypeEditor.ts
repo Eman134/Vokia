@@ -1,6 +1,8 @@
-import { computed, ref, shallowRef } from 'vue'
+import { computed, ref, shallowRef, watch } from 'vue'
 import { defineStore } from 'pinia'
 import type { ArtifactVersion } from '../artifacts/artifactApi'
+import { savePrototypeMode } from '../permissions/executionModeApi'
+import { useProjects } from '../projects/useProjects'
 import type { Agent } from '../team/events'
 import type { DEVICE_PRESETS } from './prototypeTypes'
 
@@ -43,6 +45,8 @@ export const usePrototypeEditor = defineStore('prototypeEditor', () => {
   const attachedPlacement = ref<PrototypePlacement | null>(null)
   const documentId = ref<string | null>(null)
   const documentTitle = ref('')
+  // Projeto a que o protótipo aberto pertence (o selecionado ao abri-lo); serve de fallback para o trilho de páginas.
+  const projectId = ref<number | null>(null)
   // Quem criou ou alterou por último; o canvas mantém isto em dia.
   const assignee = ref<Agent | null>(null)
   const actions = shallowRef<PrototypeEditorActions | null>(null)
@@ -52,9 +56,24 @@ export const usePrototypeEditor = defineStore('prototypeEditor', () => {
   // Versão aberta para comparar lado a lado com o estado atual.
   const comparing = shallowRef<ArtifactVersion | null>(null)
 
+  const projects = useProjects()
   const active = computed(() => actions.value !== null)
+  watch(
+    () => [projects.selected?.id ?? null, active.value] as const,
+    ([projectId, isActive], prev) => {
+      const prevProjectId = prev?.[0] ?? null
+      if (prevProjectId !== null && prevProjectId !== projectId && prev?.[1]) {
+        void savePrototypeMode(prevProjectId, false).catch(() => undefined)
+      }
+      if (projectId !== null) {
+        void savePrototypeMode(projectId, isActive).catch(() => undefined)
+      }
+    },
+    { immediate: true },
+  )
   // A aba principal manda: com um protótipo nela, o painel não abre nenhum.
   const mainDocumentId = computed(() => (attachedPlacement.value === 'main' ? documentId.value : null))
+  const inPanel = computed(() => attachedPlacement.value === 'panel')
   const barTarget = computed<PrototypeBarTarget | null>(() =>
     active.value && documentId.value ? { documentId: documentId.value, title: documentTitle.value, assignee: assignee.value } : null,
   )
@@ -68,6 +87,7 @@ export const usePrototypeEditor = defineStore('prototypeEditor', () => {
     attachedPlacement.value = target.placement
     documentId.value = target.documentId
     documentTitle.value = target.title
+    projectId.value = projects.selected?.id ?? null
     actions.value = handlers
   }
 
@@ -78,6 +98,7 @@ export const usePrototypeEditor = defineStore('prototypeEditor', () => {
     attachedPlacement.value = null
     documentId.value = null
     documentTitle.value = ''
+    projectId.value = null
     assignee.value = null
     actions.value = null
     panel.value = null
@@ -101,12 +122,14 @@ export const usePrototypeEditor = defineStore('prototypeEditor', () => {
   return {
     tool,
     zoom,
+    projectId,
     panel,
     sidePanelRem,
     comparing,
     assignee,
     active,
     mainDocumentId,
+    inPanel,
     barTarget,
     actions,
     attach,
