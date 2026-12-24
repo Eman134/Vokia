@@ -1,5 +1,6 @@
 import { computed, onUnmounted, ref } from 'vue'
 import { useI18n } from 'vue-i18n'
+import { holdWebviewAwake } from '../../shell/webviewRest'
 import {
   getWhisperStatus,
   transcribeAudio,
@@ -88,6 +89,7 @@ export function useVoiceRecorder(options: VoiceRecorderOptions = {}) {
   let processorNode: ScriptProcessorNode | null = null
   let elapsedTimer: ReturnType<typeof setInterval> | null = null
   let streamTimer: ReturnType<typeof setInterval> | null = null
+  let releaseWebview: (() => void) | null = null
 
   const window16k = new PcmWindow()
   const signal = new SignalWatch()
@@ -117,6 +119,8 @@ export function useVoiceRecorder(options: VoiceRecorderOptions = {}) {
   }
 
   function teardownAudio(): void {
+    releaseWebview?.()
+    releaseWebview = null
     if (elapsedTimer) {
       clearInterval(elapsedTimer)
       elapsedTimer = null
@@ -286,6 +290,7 @@ export function useVoiceRecorder(options: VoiceRecorderOptions = {}) {
       processorNode.connect(audioCtx.destination)
 
       state.value = 'recording'
+      releaseWebview = holdWebviewAwake()
       const startedAt = Date.now()
       signal.restart(startedAt)
       elapsedTimer = setInterval(() => {

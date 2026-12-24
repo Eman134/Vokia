@@ -59,7 +59,7 @@ impl PtyManager {
 
         let Some(persisted) = with_app_db(app, |db| db.load_pty_workspace().ok()).flatten() else {
             return PtyRestoreWorkspaceResult {
-                sessions: self.list_raw(true),
+                sessions: self.list_raw(false),
                 errors: Vec::new(),
             };
         };
@@ -87,7 +87,7 @@ impl PtyManager {
             }
         }
 
-        let sessions = self.list_raw(true);
+        let sessions = self.list_raw(false);
         let mut ws_state = persisted.state;
         if !sessions.is_empty() {
             ws_state.workspace_open = true;

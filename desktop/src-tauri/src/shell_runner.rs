@@ -11,6 +11,7 @@ use tokio::time::timeout;
 use crate::claude::{base_command, kill_process_tree};
 use crate::mcp::random_hex;
 use crate::permissions::shell_policy::needs_shell;
+use crate::silent_process::share_build_quota;
 
 pub const DEFAULT_TIMEOUT: Duration = Duration::from_secs(120);
 pub const MAX_TIMEOUT: Duration = Duration::from_secs(600);
@@ -133,9 +134,10 @@ fn spawn(
         .envs(extra_env.iter().map(|(k, v)| (k.as_str(), v.as_str())))
         .stdout(Stdio::from(stdout))
         .stderr(Stdio::from(stderr))
-        .kill_on_drop(true)
-        .spawn()
-        .map_err(RunError::Spawn)
+        .kill_on_drop(true);
+    // Prioridade normal: estes comandos têm prazo, e abaixo do normal ficam sem CPU com a máquina cheia.
+    share_build_quota(&mut command);
+    command.spawn().map_err(RunError::Spawn)
 }
 
 #[cfg(windows)]

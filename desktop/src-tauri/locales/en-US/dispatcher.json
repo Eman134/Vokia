@@ -915,7 +915,7 @@
         "whenToUse": "To read saved settings before changing any (including automatic turn continuation)."
       },
       "set_setting": {
-        "description": "Saves a setting by key and value. Supported keys include active_llm, auto_pause_on_limit, permission_grant, provider_auto_update (\"true\"|\"false\", default \"true\"), continuationEnabled (\"true\"|\"false\", default \"true\"), and continuationMaxCount (integer 0..50, default \"5\").",
+        "description": "Saves a setting by key and value. Supported keys include active_llm, auto_pause_on_limit, permission_grant, provider_auto_update (\"true\"|\"false\", default \"true\"), terminal_hibernation_minutes (\"15\"|\"30\"|\"60\"|\"off\", default \"30\"), continuationEnabled (\"true\"|\"false\", default \"true\"), and continuationMaxCount (integer 0..50, default \"5\").",
         "whenToUse": "To save a setting by key and value; accepts continuationEnabled and continuationMaxCount for the automatic continuation engine."
       },
       "get_plan_usage": {
@@ -1051,7 +1051,7 @@
         "whenToUse": "To preserve the CLI-summarized title across restarts."
       },
       "pty_write": {
-        "description": "Sends text or keystrokes to an active real terminal (PTY). Parameters: id, data.",
+        "description": "Sends text or keystrokes to an active real terminal (PTY); a hibernated terminal is reopened first. Parameters: id, data.",
         "whenToUse": "To send interactive input to an open PTY terminal."
       },
       "pty_resize": {
@@ -1061,6 +1061,26 @@
       "pty_kill": {
         "description": "Closes a real terminal (PTY), terminates its child process, and removes the saved pane. Parameter: id.",
         "whenToUse": "To close and terminate an open PTY terminal."
+      },
+      "pty_set_keep_awake": {
+        "description": "Keeps a real terminal (PTY) always open (keepAwake true) or lets it hibernate when idle (false). Parameters: id, keepAwake. Returns the terminal with hibernated and keepAwake.",
+        "whenToUse": "To prevent an idle terminal from having its process closed."
+      },
+      "pty_attach_output": {
+        "description": "Connects an interface pane to the output of a real terminal (PTY).",
+        "whenToUse": ""
+      },
+      "pty_detach_output": {
+        "description": "Disconnects an interface pane from the output of a real terminal (PTY).",
+        "whenToUse": ""
+      },
+      "pty_set_output_visible": {
+        "description": "Reports whether the pane of a real terminal (PTY) is in view.",
+        "whenToUse": ""
+      },
+      "pty_ack_output": {
+        "description": "Acknowledges terminal output already drawn by the pane.",
+        "whenToUse": ""
       },
       "card_workspace_options": {
         "description": "Workspace options for creating a card in the project. Parameters: projectId. Returns isGitRepo, canBranch, currentBranch, githubRepo, ghInstalled, branches [{name, remote, current}], worktrees [{path, branch, head, isMain, dirty, itemId}] and worktreeInclude (paths copied from .worktreeinclude).",

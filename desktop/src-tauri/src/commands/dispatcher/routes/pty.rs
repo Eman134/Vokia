@@ -22,6 +22,7 @@ pub(super) async fn run(call: CommandCall<'_>) -> Result<Value, DispatchError> {
         }
         "pty_write" => json_result(pty::pty_write_exec(app, parse_args(arguments)?)),
         "pty_resize" => json_result(pty::pty_resize_exec(app, parse_args(arguments)?)),
+        "pty_set_keep_awake" => json_result(pty::pty_set_keep_awake_exec(app, parse_args(arguments)?)),
         "pty_kill" => json_result(pty::pty_kill_exec(app, parse_args(arguments)?)),
         _ => Err(DispatchError::UnknownCommand(name.to_string())),
     }

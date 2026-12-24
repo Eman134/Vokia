@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { computed, onMounted, onUnmounted, ref } from 'vue'
+import { computed, ref } from 'vue'
 import { useI18n } from 'vue-i18n'
 import type { AgentProfile } from '../team/teamApi'
 import type { AgentState, ToolActivity, TurnActivity } from '../team/events'
@@ -17,6 +17,7 @@ import { useAgentRunningOn } from '../providers/useAgentRunningOn'
 import { useTemporaryOverrides } from '../providers/useTemporaryOverrides'
 import UiHandLine from '../../ui/UiHandLine.vue'
 import UiIcon from '../../ui/UiIcon.vue'
+import { useVisibleInterval } from '../../ui/pageVisibility'
 import { useProjects } from '../projects/useProjects'
 import { stopAgentTurn } from '../team/teamApi'
 import { GENERAL_CHANNEL_ID, GENERAL_CHANNEL_NAME } from '../channels/channelRouting'
@@ -68,14 +69,7 @@ async function stopAgent(): Promise<void> {
     stopping.value = false
   }
 }
-let timer: number | undefined
-
-onMounted(() => {
-  timer = window.setInterval(() => {
-    now.value = Date.now()
-  }, TICK_MS)
-})
-onUnmounted(() => clearInterval(timer))
+useVisibleInterval(() => (now.value = Date.now()), TICK_MS)
 
 type LiveSegment = { kind: 'text'; text: string } | { kind: 'tools'; tools: ToolActivity[]; rows: ActivityRowModel[] }
 

@@ -128,7 +128,7 @@ pub struct ProcessChildInfo {
     pub name: String,
 }
 
-const MAX_DESCENDANT_PROCESSES: usize = 24;
+pub const MAX_DESCENDANT_PROCESSES: usize = 24;
 
 /// Lista processos filhos (e descendentes) ativos a partir de `root_pid` em ordem BFS.
 pub fn list_descendant_processes(root_pid: u32) -> Vec<ProcessChildInfo> {
@@ -160,6 +160,57 @@ pub fn list_descendant_processes(root_pid: u32) -> Vec<ProcessChildInfo> {
 /// Usado para não encerrar por ociosidade quando a CLI está aguardando testes ou builds longos.
 pub fn has_active_child_process(pid: u32) -> bool {
     !list_descendant_processes(pid).is_empty()
+}
+
+/// Instante de criação do processo, em ms desde a época Unix.
+#[cfg(windows)]
+pub fn process_started_at_ms(pid: u32) -> Option<u64> {
+    use windows_sys::Win32::Foundation::{CloseHandle, FILETIME};
+    use windows_sys::Win32::System::Threading::{
+        GetProcessTimes, OpenProcess, PROCESS_QUERY_LIMITED_INFORMATION,
+    };
+    // FILETIME conta intervalos de 100 ns desde 1601.
+    const TICKS_PER_MS: u64 = 10_000;
+    const UNIX_EPOCH_MS: u64 = 11_644_473_600_000;
+
+    let mut created = FILETIME { dwLowDateTime: 0, dwHighDateTime: 0 };
+    let (mut exited, mut kernel, mut user) = (created, created, created);
+    // SAFETY: os ponteiros são de variáveis locais vivas; o handle só é usado quando não nulo e fechado uma vez.
+    let read = unsafe {
+        let process = OpenProcess(PROCESS_QUERY_LIMITED_INFORMATION, 0, pid);
+        if process.is_null() {
+            return None;
+        }
+        let read = GetProcessTimes(process, &mut created, &mut exited, &mut kernel, &mut user);
+        CloseHandle(process);
+        read
+    };
+    let ticks = (u64::from(created.dwHighDateTime) << 32) | u64::from(created.dwLowDateTime);
+    (read != 0).then(|| (ticks / TICKS_PER_MS).saturating_sub(UNIX_EPOCH_MS))
+}
+
+/// Instante de criação do processo, em ms desde a época Unix (precisão de segundos do `ps`).
+#[cfg(not(windows))]
+pub fn process_started_at_ms(pid: u32) -> Option<u64> {
+    let output = std::process::Command::new("ps")
+        .args(["-o", "lstart=", "-p", &pid.to_string()])
+        .env("LC_ALL", "C")
+        .stdin(Stdio::null())
+        .stderr(Stdio::null())
+        .output()
+        .ok()?;
+    let started = String::from_utf8_lossy(&output.stdout).split_whitespace().collect::<Vec<_>>().join(" ");
+    let local = chrono::NaiveDateTime::parse_from_str(&started, "%a %b %d %H:%M:%S %Y").ok()?;
+    let started = local.and_local_timezone(chrono::Local).earliest()?;
+    u64::try_from(started.timestamp_millis()).ok()
+}
+
+/// Algum processo da máquina tem um destes nomes de executável.
+#[cfg(windows)]
+pub fn is_any_process_running(names: &[&str]) -> bool {
+    snapshot_processes()
+        .iter()
+        .any(|process| names.iter().any(|name| process.name.eq_ignore_ascii_case(name)))
 }
 
 fn snapshot_processes() -> Vec<ProcessChildInfo> {

@@ -797,6 +797,9 @@
       "restoring": "Retomando sessões do workspace…"
     },
     "pane": {
+      "hibernated": "hibernado · use para retomar",
+      "keepAwake": "Manter sempre aberto",
+      "allowHibernation": "Deixar hibernar quando parado",
       "openExternal": "Abrir em janela externa",
       "running": "Em execução",
       "exited": "Encerrado",

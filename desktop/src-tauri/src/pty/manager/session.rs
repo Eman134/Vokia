@@ -1,13 +1,13 @@
-use std::collections::{HashSet, VecDeque};
+use std::collections::HashSet;
 use std::io::Write;
 use std::path::PathBuf;
-use std::sync::atomic::{AtomicBool, Ordering};
+use std::sync::atomic::{AtomicBool, AtomicU64, Ordering};
 use std::sync::{Arc, Mutex, PoisonError};
 use std::time::{Duration, SystemTime, UNIX_EPOCH};
 
 use base64::Engine;
 use base64::engine::general_purpose::STANDARD as BASE64;
-use portable_pty::{Child, MasterPty};
+use portable_pty::{ChildKiller, MasterPty};
 use serde::{Deserialize, Serialize};
 use tauri::{AppHandle, Manager};
 
@@ -15,6 +15,7 @@ use crate::db::{
     Db, DbState, PersistedPtySession, PersistedPtyWorkspaceState,
 };
 
+use super::output_stream::OutputStream;
 use super::super::session_resume::PtySessionDriver;
 
 pub(super) const DEFAULT_COLS: u16 = 120;
@@ -23,6 +24,10 @@ pub(super) const READ_CHUNK_SIZE: usize = 8192;
 pub(super) const MAX_REPLAY_BYTES: usize = 65_536;
 pub(super) const FAST_RESUME_FAILURE_MS: u64 = 6_000;
 pub(super) const SESSION_TRACKER_INTERVAL: Duration = Duration::from_secs(3);
+const ESCAPE: char = '\x1b';
+const BRACKETED_PASTE_START: &str = "\x1b[200~";
+// Enter envia o texto e Ctrl+C o descarta.
+const DRAFT_ENDINGS: [char; 2] = ['\r', '\x03'];
 const MIN_COLS: u16 = 20;
 const MAX_COLS: u16 = 400;
 const MIN_ROWS: u16 = 5;
@@ -74,15 +79,13 @@ pub struct PtySessionInfo {
     pub cli_session_id: Option<String>,
     pub resumed: bool,
     pub resumable: bool,
+    /// Processo fechado por ociosidade; volta sozinho ao ser usado.
+    pub hibernated: bool,
+    /// A CLI permite saber quando o turno terminou; sem isso o terminal nunca hiberna.
+    pub can_hibernate: bool,
+    pub keep_awake: bool,
     #[serde(skip_serializing_if = "Option::is_none")]
     pub replay_base64: Option<String>,
-}
-
-#[derive(Clone, Debug, Serialize)]
-#[serde(rename_all = "camelCase")]
-pub struct PtyOutputEvent {
-    pub id: String,
-    pub data_base64: String,
 }
 
 #[derive(Clone, Debug, Serialize)]
@@ -125,15 +128,34 @@ pub struct PtyRestoreWorkspaceResult {
 }
 
 pub(super) struct PtyRuntime {
-    pub(super) master: Mutex<Box<dyn MasterPty + Send>>,
+    // `None` depois de `close`: soltar o console é o que encerra a leitura e libera a thread e o conhost.
+    pub(super) master: Mutex<Option<Box<dyn MasterPty + Send>>>,
     pub(super) writer: Mutex<Box<dyn Write + Send>>,
-    pub(super) child: Arc<Mutex<Box<dyn Child + Send + Sync>>>,
+    pub(super) killer: Mutex<Box<dyn ChildKiller + Send + Sync>>,
     pub(super) alive: Arc<AtomicBool>,
     pub(super) exit_code: Arc<Mutex<Option<u32>>>,
     pub(super) spawned_at_ms: u64,
     pub(super) generation: u64,
     pub(super) fallback_attempted: bool,
     pub(super) pre_existing_ids: HashSet<String>,
+}
+
+impl PtyRuntime {
+    /// Encerra o processo e fecha o console. Pode esperar o sistema: não chame na thread da interface.
+    pub(super) fn close(&self) {
+        self.kill();
+        self.close_console();
+    }
+
+    pub(super) fn kill(&self) {
+        self.alive.store(false, Ordering::SeqCst);
+        let _ = self.killer.lock().unwrap_or_else(PoisonError::into_inner).kill();
+    }
+
+    pub(super) fn close_console(&self) {
+        let console = self.master.lock().unwrap_or_else(PoisonError::into_inner).take();
+        drop(console);
+    }
 }
 
 pub(super) struct PtySessionMeta {
@@ -148,7 +170,17 @@ pub(super) struct PtySession {
     pub(super) id: String,
     pub(super) meta: Mutex<PtySessionMeta>,
     pub(super) runtime: Mutex<Option<Arc<PtyRuntime>>>,
-    pub(super) replay: Arc<Mutex<VecDeque<u8>>>,
+    pub(super) output: OutputStream,
+    pub(super) hibernated: AtomicBool,
+    pub(super) keep_awake: AtomicBool,
+    pub(super) last_input_ms: AtomicU64,
+    // Texto digitado e ainda não enviado: vive só no processo da CLI.
+    pub(super) has_draft: AtomicBool,
+}
+
+/// Setas, foco e respostas automáticas do xterm são sequências de escape; só a colagem delimitada traz texto do usuário.
+pub(super) fn is_typed_input(data: &str) -> bool {
+    !data.starts_with(ESCAPE) || data.starts_with(BRACKETED_PASTE_START)
 }
 
 /// Evita iniciar o replay no meio de um caractere UTF-8 multi-byte ou sequência ANSI cortada.
@@ -184,12 +216,12 @@ impl PtySession {
         } else {
             info.alive = false;
         }
+        info.hibernated = self.hibernated.load(Ordering::SeqCst);
+        info.keep_awake = self.keep_awake.load(Ordering::SeqCst);
         if include_replay {
-            let guard = self.replay.lock().unwrap_or_else(PoisonError::into_inner);
-            if !guard.is_empty() {
-                let bytes: Vec<u8> = guard.iter().copied().collect();
-                let start = replay_safe_start(&bytes);
-                info.replay_base64 = Some(BASE64.encode(&bytes[start..]));
+            let replay = self.output.replay();
+            if !replay.is_empty() {
+                info.replay_base64 = Some(BASE64.encode(&replay));
             }
         }
         info
@@ -215,9 +247,15 @@ impl PtySession {
     }
 
     pub(super) fn replay_utf8(&self) -> String {
-        let guard = self.replay.lock().unwrap_or_else(PoisonError::into_inner);
-        let bytes: Vec<u8> = guard.iter().copied().collect();
-        String::from_utf8_lossy(&bytes).into_owned()
+        String::from_utf8_lossy(&self.output.replay()).into_owned()
+    }
+
+    pub(super) fn note_input(&self, data: &str) {
+        if !is_typed_input(data) {
+            return;
+        }
+        self.last_input_ms.store(now_ms(), Ordering::SeqCst);
+        self.has_draft.store(!data.ends_with(DRAFT_ENDINGS), Ordering::SeqCst);
     }
 }
 

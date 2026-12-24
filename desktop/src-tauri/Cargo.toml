@@ -48,6 +48,9 @@ symphonia = { version = "0.5", default-features = false, features = ["mp3", "wav
 zip = { version = "9", default-features = false, features = ["deflate"] }
 
 [target.'cfg(windows)'.dependencies]
+jobserver = "0.1"
+webview2-com = "0.39"
+windows-core = "0.62"
 windows-sys = { version = "0.61", features = [
     "Win32_Foundation",
     "Win32_Security",

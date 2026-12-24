@@ -15,6 +15,13 @@ use super::super::session_resume::{
     PtySessionDriver,
 };
 
+/// Painel que recebe a saída de um terminal.
+pub struct OutputScreen {
+    pub window: String,
+    pub channel_id: u32,
+    pub visible: bool,
+}
+
 pub struct PtyManager {
     pub(super) sessions: Mutex<HashMap<String, Arc<PtySession>>>,
     pub(super) next_id: AtomicU64,
@@ -81,6 +88,7 @@ impl PtyManager {
             .unwrap_or_else(PoisonError::into_inner)
             .clone()
             .ok_or_else(|| i18n::format(locale, "pty.notRunning", &[("id", id)]))?;
+        session.note_input(data);
         let mut writer = runtime.writer.lock().unwrap_or_else(PoisonError::into_inner);
         writer
             .write_all(data.as_bytes())
@@ -105,8 +113,11 @@ impl PtyManager {
             .clone();
         if let Some(rt) = runtime {
             if rt.alive.load(Ordering::SeqCst) {
-                let master = rt.master.lock().unwrap_or_else(PoisonError::into_inner);
-                master
+                let console = rt.master.lock().unwrap_or_else(PoisonError::into_inner);
+                let Some(console) = console.as_ref() else {
+                    return Ok(());
+                };
+                console
                     .resize(PtySize {
                         rows,
                         cols,
@@ -135,6 +146,7 @@ impl PtyManager {
                 .ok()
                 .is_some_and(|ws| ws.sessions.iter().any(|s| s.id == id));
             let _ = db.delete_pty_session(id);
+            let _ = db.set_terminal_keep_awake(id, false);
             had
         })
         .unwrap_or(false);
@@ -151,11 +163,7 @@ impl PtyManager {
             .unwrap_or_else(PoisonError::into_inner)
             .take()
         {
-            rt.alive.store(false, Ordering::SeqCst);
-            std::thread::spawn(move || {
-                let _ = rt.child.lock().unwrap_or_else(PoisonError::into_inner).kill();
-                drop(rt);
-            });
+            std::thread::spawn(move || rt.close());
         }
         Ok(())
     }
@@ -194,9 +202,39 @@ impl PtyManager {
                 .unwrap_or_else(PoisonError::into_inner)
                 .take()
             {
-                rt.alive.store(false, Ordering::SeqCst);
-                let _ = rt.child.lock().unwrap_or_else(PoisonError::into_inner).kill();
+                rt.kill();
             }
+        }
+    }
+
+    pub fn attach_output(
+        &self,
+        locale: Locale,
+        id: &str,
+        screen: OutputScreen,
+        sink: impl Fn(Vec<u8>) -> bool + Send + 'static,
+    ) -> Result<(), String> {
+        let session = self.get(id).ok_or_else(|| terminal_not_found(locale, id))?;
+        session.output.attach(&screen.window, screen.channel_id, screen.visible, Box::new(sink));
+        Ok(())
+    }
+
+    // Terminal já fechado não tem mais telas: soltar, mostrar ou confirmar nele não é erro.
+    pub fn detach_output(&self, id: &str, channel_id: u32) {
+        if let Some(session) = self.get(id) {
+            session.output.detach(channel_id);
+        }
+    }
+
+    pub fn set_output_visible(&self, id: &str, channel_id: u32, visible: bool) {
+        if let Some(session) = self.get(id) {
+            session.output.set_visible(channel_id, visible);
+        }
+    }
+
+    pub fn ack_output(&self, id: &str, channel_id: u32, bytes: usize) {
+        if let Some(session) = self.get(id) {
+            session.output.ack(channel_id, bytes);
         }
     }
 

@@ -3,6 +3,7 @@ use serde::{Deserialize, Serialize};
 
 use super::connection::Db;
 use super::error::DbError;
+use super::settings::{SETTING_TERMINALS_KEPT_AWAKE, SETTING_TERMINAL_HIBERNATION};
 
 pub const LAYOUT_AUTO: &str = "auto";
 pub const LAYOUT_COLUMNS: &str = "columns";
@@ -75,6 +76,35 @@ fn normalize_optional(value: Option<&str>) -> Option<String> {
 }
 
 impl Db {
+    // Minutos parado até o terminal hibernar; None = desligado.
+    pub fn terminal_hibernation_minutes(&self) -> Result<Option<u64>, DbError> {
+        Ok(self
+            .load_settings()?
+            .get(SETTING_TERMINAL_HIBERNATION)
+            .and_then(|value| value.parse().ok()))
+    }
+
+    pub fn terminals_kept_awake(&self) -> Result<Vec<String>, DbError> {
+        Ok(self
+            .load_settings()?
+            .get(SETTING_TERMINALS_KEPT_AWAKE)
+            .and_then(|raw| serde_json::from_str(raw).ok())
+            .unwrap_or_default())
+    }
+
+    pub fn set_terminal_keep_awake(&self, id: &str, keep_awake: bool) -> Result<(), DbError> {
+        let mut kept = self.terminals_kept_awake()?;
+        if kept.iter().any(|known| known == id) == keep_awake {
+            return Ok(());
+        }
+        if keep_awake {
+            kept.push(id.to_string());
+        } else {
+            kept.retain(|known| known != id);
+        }
+        self.save_setting(SETTING_TERMINALS_KEPT_AWAKE, &serde_json::json!(kept).to_string())
+    }
+
     pub fn load_pty_workspace(&self) -> Result<PersistedPtyWorkspace, DbError> {
         let conn = self.read_conn()?;
         let state = conn

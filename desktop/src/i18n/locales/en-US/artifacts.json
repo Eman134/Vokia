@@ -797,6 +797,9 @@
       "restoring": "Resuming workspace sessions…"
     },
     "pane": {
+      "hibernated": "hibernated · use it to resume",
+      "keepAwake": "Keep always open",
+      "allowHibernation": "Let it hibernate when idle",
       "openExternal": "Open in external window",
       "running": "Running",
       "exited": "Exited",

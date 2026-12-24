@@ -2,6 +2,7 @@ import { listen, type UnlistenFn } from '@tauri-apps/api/event'
 import { defineStore } from 'pinia'
 import { computed, onScopeDispose, ref, watch } from 'vue'
 import { useNavigation } from '../../shell/useNavigation'
+import { startVisibleInterval } from '../../ui/pageVisibility'
 import { useArtifacts } from '../artifacts/useArtifacts'
 import { useBacklog } from '../backlog/useBacklog'
 import { usePrototypeEditor } from '../prototype/usePrototypeEditor'
@@ -149,7 +150,7 @@ export const useWorkspaceTree = defineStore('workspaceTree', () => {
   }
 
   let refreshTimer: ReturnType<typeof setTimeout> | null = null
-  let pollTimer: ReturnType<typeof setInterval> | null = null
+  let stopPolling: (() => void) | null = null
   const unlisteners: UnlistenFn[] = []
 
   function scheduleRefresh(): void {
@@ -228,11 +229,11 @@ export const useWorkspaceTree = defineStore('workspaceTree', () => {
   watch(
     watching,
     (isWatching) => {
-      if (pollTimer !== null) clearInterval(pollTimer)
-      pollTimer = null
+      stopPolling?.()
+      stopPolling = null
       if (!isWatching) return
       void refreshAll()
-      pollTimer = setInterval(() => void refreshAll(), POLL_INTERVAL_MS)
+      stopPolling = startVisibleInterval(() => void refreshAll(), POLL_INTERVAL_MS)
     },
     { immediate: true },
   )
@@ -274,7 +275,7 @@ export const useWorkspaceTree = defineStore('workspaceTree', () => {
     disposed = true
     drag.stop()
     if (refreshTimer !== null) clearTimeout(refreshTimer)
-    if (pollTimer !== null) clearInterval(pollTimer)
+    stopPolling?.()
     for (const unlisten of unlisteners) unlisten()
     unlisteners.length = 0
   })

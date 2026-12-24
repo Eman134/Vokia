@@ -107,6 +107,13 @@ const RESUME_NOT_FOUND = 'No conversation found with session ID:'
 
 const args = process.argv.slice(2)
 
+// Aberta num terminal, a CLI real espera o usuário até ser encerrada; sem isto o painel fecharia na hora.
+if (process.stdin.isTTY) {
+  process.stdout.write(`claude falso ${args.join(' ')}\r\n> `)
+  await new Promise((resolve) => process.stdin.resume().once('end', resolve))
+  process.exit(0)
+}
+
 function option(name) {
   const index = args.indexOf(name)
   return index === -1 ? null : args[index + 1]

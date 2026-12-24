@@ -2587,6 +2587,16 @@ dependencies = [
 ]
 
 [[package]]
+name = "jobserver"
+version = "0.1.36"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "a1cd2b3c7d559deea925c21c9ec750b70fccb124d77d9d66bdaad54796a61be2"
+dependencies = [
+ "getrandom 0.4.3",
+ "libc",
+]
+
+[[package]]
 name = "js-sys"
 version = "0.3.106"
 source = "registry+https://github.com/rust-lang/crates.io-index"
@@ -5815,6 +5825,7 @@ dependencies = [
  "encoding_rs",
  "getrandom 0.4.3",
  "htmd",
+ "jobserver",
  "portable-pty",
  "reqwest",
  "rusqlite",
@@ -5833,7 +5844,9 @@ dependencies = [
  "tauri-plugin-updater",
  "tokio",
  "url",
+ "webview2-com",
  "which",
+ "windows-core",
  "windows-sys 0.61.2",
  "zip 9.9.0",
 ]

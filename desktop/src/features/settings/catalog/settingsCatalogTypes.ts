@@ -25,6 +25,7 @@ export type SettingsControl =
   | { kind: 'memory-graph-detail' }
   | { kind: 'notifications-enabled' }
   | { kind: 'provider-auto-update' }
+  | { kind: 'terminal-hibernation' }
   | { kind: 'update-check-interval' }
   | { kind: 'app-version' }
   | { kind: 'code'; values: readonly string[]; tone?: 'ok' | 'danger' }

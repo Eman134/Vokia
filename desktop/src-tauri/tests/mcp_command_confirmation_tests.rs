@@ -313,3 +313,23 @@ fn delete_backlog_item_com_cascade_apaga_plano_e_etapas_apos_aprovacao() {
     assert!(world.db().list_backlog(project).unwrap().items.is_empty());
     assert!(world.db().list_artifacts(project).unwrap().is_empty());
 }
+
+#[test]
+fn agente_fixa_um_terminal_aberto_so_depois_da_aprovacao() {
+    let world = world();
+    let sandbox = Sandbox::new();
+    let (_, ember) = setup(&world, &sandbox);
+    let handle = world.app.handle();
+    let request = serde_json::from_value(json!({ "providerId": "shell" })).expect("pedido de terminal");
+    let terminal = crate::commands::pty::pty_spawn_exec(handle, request).expect("terminal");
+    let kept = || world.app.state::<AppState>().pty.list_raw(false)[0].keep_awake;
+
+    let id = request_confirmation(&world, &ember, "pty_set_keep_awake", json!({ "id": terminal.id, "keepAwake": true }));
+    assert!(!kept(), "nada muda antes da confirmação");
+    answer(&world, id, COMMAND_CONFIRM_ALLOW);
+
+    assert!(kept());
+    assert_eq!(world.db().terminals_kept_awake().unwrap(), vec![terminal.id.clone()]);
+    world.app.state::<AppState>().pty.kill(handle, &terminal.id).expect("fechar");
+    assert!(world.db().terminals_kept_awake().unwrap().is_empty(), "terminal fechado não deixa rastro");
+}

@@ -5,6 +5,7 @@ use std::path::Path;
 use portable_pty::CommandBuilder;
 
 use super::session_resume::PtySessionDriver;
+use crate::silent_process::build_quota_env;
 use crate::provider_env;
 use crate::providers::{pty_driver_for, ProviderConfig};
 
@@ -223,6 +224,9 @@ pub fn build_pty_command(resolved: &ResolvedPtyCommand, cwd: Option<&Path>) -> C
     cmd.env("TERM", "xterm-256color");
     cmd.env("COLORTERM", "truecolor");
     cmd.env("CLICOLOR", "1");
+    if let Some((key, value)) = build_quota_env() {
+        cmd.env(key, value);
+    }
     for (key, value) in &resolved.env {
         cmd.env(key, value);
     }

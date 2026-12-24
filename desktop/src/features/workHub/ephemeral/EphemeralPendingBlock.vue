@@ -3,6 +3,7 @@ import { computed, onUnmounted, ref, watch } from 'vue'
 import { useI18n } from 'vue-i18n'
 import UiHandLine from '../../../ui/UiHandLine.vue'
 import UiIcon from '../../../ui/UiIcon.vue'
+import { startVisibleInterval } from '../../../ui/pageVisibility'
 import { useBacklog } from '../../backlog/useBacklog'
 import AgentLiveTerminalCard from '../../console/AgentLiveTerminalCard.vue'
 import {
@@ -41,13 +42,11 @@ const { t } = useI18n()
 const backlog = useBacklog()
 const roster = useRoster()
 const now = ref(Date.now())
-let timer: number | undefined
+let stopTimer: (() => void) | null = null
 
 function stopClock(): void {
-  if (timer !== undefined) {
-    window.clearInterval(timer)
-    timer = undefined
-  }
+  stopTimer?.()
+  stopTimer = null
 }
 
 watch(
@@ -55,9 +54,7 @@ watch(
   () => {
     stopClock()
     now.value = Date.now()
-    timer = window.setInterval(() => {
-      now.value = Date.now()
-    }, TICK_MS)
+    stopTimer = startVisibleInterval(() => (now.value = Date.now()), TICK_MS)
   },
   { immediate: true },
 )

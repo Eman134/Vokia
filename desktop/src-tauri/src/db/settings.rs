@@ -58,6 +58,10 @@ const LEARNING_MODE_VALUES: &[&str] = &[LEARNING_MODE_ASK, LEARNING_MODE_OFF, LE
 const LEARNING_CADENCE_VALUES: &[&str] = &["10", "20", "40", "0"];
 const CONTINUATION_MAX_COUNT_MIN: u32 = 0;
 const CONTINUATION_MAX_COUNT_MAX: u32 = 50;
+pub const SETTING_TERMINAL_HIBERNATION: &str = "terminal_hibernation_minutes";
+pub const TERMINAL_HIBERNATION_OFF: &str = "off";
+const TERMINAL_HIBERNATION_VALUES: &[&str] = &["15", "30", "60", TERMINAL_HIBERNATION_OFF];
+pub const SETTING_TERMINALS_KEPT_AWAKE: &str = "terminals_kept_awake";
 const BOOL_VALUES: &[&str] = &["true", "false"];
 const USAGE_PAUSE_THRESHOLD_VALUES: &[&str] = &["85", "90", "95", "off"];
 pub const GRANT_SESSION: &str = "session";
@@ -152,6 +156,8 @@ const SETTINGS_SCHEMA: &[(&str, SettingRule)] = &[
     (SETTING_ARTIFACT_TRIAGE_OPEN, SettingRule::OneOf(BOOL_VALUES)),
     (SETTING_PROVIDER_AUTO_UPDATE, SettingRule::OneOf(BOOL_VALUES)),
     (SETTING_PROVIDER_AUTO_UPDATE_BLOCKED, SettingRule::Json),
+    (SETTING_TERMINAL_HIBERNATION, SettingRule::OneOf(TERMINAL_HIBERNATION_VALUES)),
+    (SETTING_TERMINALS_KEPT_AWAKE, SettingRule::Json),
     (SETTING_ROUTING_TABLE, SettingRule::Json),
     (SETTING_ECONOMY_CONFIG, SettingRule::Json),
     (SETTING_STEP_OVERRIDES, SettingRule::Json),
@@ -187,6 +193,7 @@ const SETTING_DEFAULTS: &[(&str, &str)] = &[
     (SETTING_LEARNING_TURN_CADENCE, "20"),
     (SETTING_NOTIFICATIONS_ENABLED, "true"),
     (SETTING_PROVIDER_AUTO_UPDATE, "true"),
+    (SETTING_TERMINAL_HIBERNATION, "30"),
     (SETTING_ECONOMY_LEVEL, ECONOMY_LEVEL_NORMAL),
     (SETTING_AUTO_COMPACT_PERCENT, "70"),
     (SETTING_ECONOMY_AUTO, ECONOMY_AUTO_ASK),

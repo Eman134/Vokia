@@ -2,6 +2,7 @@
 import { computed, onUnmounted, ref, useId, watch } from 'vue'
 import { useI18n } from 'vue-i18n'
 import { INK_FOCUS_CLASSES } from '../../ui/handDrawn'
+import { startVisibleInterval } from '../../ui/pageVisibility'
 import { formatDurationMs } from '../usage/useUsageAnalytics'
 import AgentPortrait from './AgentPortrait.vue'
 import { agentName } from './agents'
@@ -24,7 +25,7 @@ const listId = useId()
 const now = ref(Date.now())
 // O evento de ferramenta não traz a hora de início: conta-se desde que o monitor viu o comando.
 const startedAt = new Map<string, number>()
-let timer: ReturnType<typeof setInterval> | null = null
+let stopTimer: (() => void) | null = null
 
 const jobs = computed(() =>
   buildBackgroundJobs(
@@ -38,9 +39,8 @@ const headerAgents = computed(() => jobs.value.slice(0, MAX_HEADER_PORTRAITS).ma
 const firstCommand = computed(() => jobs.value.find((job) => job.commands.length > 0)?.commands[0]?.text)
 
 function stopTicking(): void {
-  if (timer === null) return
-  clearInterval(timer)
-  timer = null
+  stopTimer?.()
+  stopTimer = null
 }
 
 watch(
@@ -53,9 +53,9 @@ watch(
     for (const callId of live) {
       if (!startedAt.has(callId)) startedAt.set(callId, Date.now())
     }
-    if (live.size > 0 && timer === null) {
+    if (live.size > 0 && stopTimer === null) {
       now.value = Date.now()
-      timer = setInterval(() => (now.value = Date.now()), TICK_MS)
+      stopTimer = startVisibleInterval(() => (now.value = Date.now()), TICK_MS)
     } else if (live.size === 0) {
       stopTicking()
     }

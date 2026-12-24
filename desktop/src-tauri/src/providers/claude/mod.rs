@@ -1,6 +1,8 @@
+mod transcript;
+
 use std::collections::BTreeMap;
 use std::fs;
-use std::path::PathBuf;
+use std::path::{Path, PathBuf};
 
 use crate::providers::ProviderProtocol;
 use crate::pty::session_resume::{
@@ -25,6 +27,26 @@ pub fn encode_project_dir(cwd: &str) -> String {
             }
         })
         .collect()
+}
+
+// Procura primeiro na pasta do cwd; a sessão pode ter sido gravada em outra (worktree, pasta renomeada).
+fn session_file(roots: &[PathBuf], session_id: &str, cwd: &str) -> Option<PathBuf> {
+    let filename = format!("{session_id}.jsonl");
+    let has_content = |path: &Path| path.metadata().is_ok_and(|m| m.is_file() && m.len() > 0);
+    let encoded_cwd = (!cwd.trim().is_empty()).then(|| encode_project_dir(cwd));
+    roots.iter().find_map(|projects_dir| {
+        encoded_cwd
+            .iter()
+            .map(|encoded| projects_dir.join(encoded).join(&filename))
+            .find(|path| has_content(path))
+            .or_else(|| {
+                fs::read_dir(projects_dir)
+                    .ok()?
+                    .flatten()
+                    .map(|entry| entry.path().join(&filename))
+                    .find(|path| has_content(path))
+            })
+    })
 }
 
 impl PtySessionDriver for ClaudePtyDriver {
@@ -104,32 +126,16 @@ impl PtySessionDriver for ClaudePtyDriver {
     }
 
     fn session_exists(&self, roots: &[PathBuf], session_id: &str, cwd: &str) -> bool {
-        let filename = format!("{session_id}.jsonl");
-        let encoded_cwd = (!cwd.trim().is_empty()).then(|| encode_project_dir(cwd));
+        session_file(roots, session_id, cwd).is_some()
+    }
 
-        for projects_dir in roots {
-            if let Some(ref encoded) = encoded_cwd {
-                let candidate = projects_dir.join(encoded).join(&filename);
-                if candidate
-                    .metadata()
-                    .is_ok_and(|m| m.is_file() && m.len() > 0)
-                {
-                    return true;
-                }
-            }
-            if let Ok(entries) = fs::read_dir(projects_dir) {
-                for entry in entries.flatten() {
-                    let candidate = entry.path().join(&filename);
-                    if candidate
-                        .metadata()
-                        .is_ok_and(|m| m.is_file() && m.len() > 0)
-                    {
-                        return true;
-                    }
-                }
-            }
-        }
-        false
+    fn supports_hibernation(&self) -> bool {
+        true
+    }
+
+    fn settled_since_ms(&self, roots: &[PathBuf], session_id: &str, cwd: &str) -> Option<u64> {
+        let path = session_file(roots, session_id, cwd)?;
+        transcript::is_settled(&path).then(|| modified_ms(&path))
     }
 
     fn list_session_candidates(

@@ -1,4 +1,5 @@
 import { computed, onScopeDispose, ref, watch, type ComputedRef } from 'vue'
+import { startVisibleInterval } from '../../ui/pageVisibility'
 import { useProjects } from '../projects/useProjects'
 import {
   activeThinkingMsForItem,
@@ -14,21 +15,19 @@ import { useFeed } from './useFeed'
 const CLOCK_TICK_MS = 1_000
 const nowTick = ref(Date.now())
 const activeTokens = new Set<symbol>()
-let clockTimer: ReturnType<typeof setInterval> | null = null
+let stopClock: (() => void) | null = null
 
 function retainClock(token: symbol): void {
   activeTokens.add(token)
-  if (clockTimer !== null) return
+  if (stopClock !== null) return
   nowTick.value = Date.now()
-  clockTimer = setInterval(() => {
-    nowTick.value = Date.now()
-  }, CLOCK_TICK_MS)
+  stopClock = startVisibleInterval(() => (nowTick.value = Date.now()), CLOCK_TICK_MS)
 }
 
 function releaseClock(token: symbol): void {
-  if (!activeTokens.delete(token) || activeTokens.size > 0 || clockTimer === null) return
-  clearInterval(clockTimer)
-  clockTimer = null
+  if (!activeTokens.delete(token) || activeTokens.size > 0) return
+  stopClock?.()
+  stopClock = null
 }
 
 // Reativo: soma turnos concluídos do feed e o tempo pensando ao vivo no card usando um único relógio compartilhado sob demanda.

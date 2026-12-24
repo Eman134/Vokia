@@ -345,9 +345,15 @@ pub(crate) fn run() {
             commands::pty::pty_write,
             commands::pty::pty_resize,
             commands::pty::pty_kill,
+            commands::pty::pty_set_keep_awake,
+            commands::pty_output::pty_attach_output,
+            commands::pty_output::pty_detach_output,
+            commands::pty_output::pty_set_output_visible,
+            commands::pty_output::pty_ack_output,
             // window
             commands::window::hide_main_window,
             commands::window::quit_app,
+            commands::window::set_webview_rest_held,
             // workspace_tree
             commands::workspace_tree::list_workspace_dir,
             commands::workspace_tree::search_workspace_files,

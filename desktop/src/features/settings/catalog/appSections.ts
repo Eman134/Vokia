@@ -14,6 +14,7 @@ export const GENERAL_SECTION = section(SECTION_IDS.general, `${GENERAL}.descript
   row(`${GENERAL}.language`, { kind: 'app-language' }, `${GENERAL}.languageHint`),
   row(`${GENERAL}.theme`, { kind: 'theme' }),
   row(`${GENERAL}.prototypeAssemble`, { kind: 'prototype-assemble' }, `${GENERAL}.prototypeAssembleHint`),
+  row(`${GENERAL}.terminalHibernation`, { kind: 'terminal-hibernation' }, `${GENERAL}.terminalHibernationHint`),
   row(`${GENERAL}.shortcuts`, { kind: 'keys', keys: [SEARCH_KEY, QUICK_RUN_KEY, MENTION_KEY] }, `${GENERAL}.shortcutsHint`),
   row(`${GENERAL}.tour`, actionButton(`${GENERAL}.reviewOnboarding`, 'rever-onboarding'), `${GENERAL}.tourHint`),
 ])

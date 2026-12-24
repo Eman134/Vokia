@@ -150,12 +150,7 @@ impl AcpTerminalManager {
             .stdout(Stdio::piped())
             .stderr(Stdio::piped());
 
-        #[cfg(windows)]
-        {
-            cmd.creation_flags(crate::silent_process::CREATE_NO_WINDOW);
-        }
-
-        let mut child = cmd.spawn().map_err(|e| {
+        let mut child = crate::silent_process::spawn_for_agent(&mut cmd).map_err(|e| {
             (
                 -32000,
                 format!("falha ao iniciar terminal '{command}': {e}"),

@@ -32,6 +32,7 @@ pub(crate) mod prototype;
 pub(crate) mod provider_updates;
 pub(crate) mod providers;
 pub(crate) mod pty;
+pub(crate) mod pty_output;
 pub(crate) mod quick_run;
 pub(crate) mod roles;
 pub(crate) mod routing;

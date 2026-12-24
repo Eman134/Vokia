@@ -1,12 +1,12 @@
 use serde::Deserialize;
-use tauri::{AppHandle, Manager};
+use tauri::{AppHandle, Emitter, Manager};
 
 use super::projects::list_projects_exec;
 use crate::providers::ProviderRegistry;
 use crate::pty::initial_context::projects_context;
 use crate::pty::{
     PtyRestoreWorkspaceResult, PtySessionInfo, PtySpawnRequest, PtyWorkspaceSnapshot,
-    PtyWorkspaceState, PtyWorkspaceStateUpdate,
+    PtyWorkspaceState, PtyWorkspaceStateUpdate, PTY_SESSION_UPDATED_EVENT,
 };
 use crate::state::AppState;
 
@@ -43,6 +43,13 @@ pub struct PtyIdArgs {
 pub struct PtySetTitleArgs {
     pub id: String,
     pub title: String,
+}
+
+#[derive(Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct PtyKeepAwakeArgs {
+    pub id: String,
+    pub keep_awake: bool,
 }
 
 fn build_projects_context(app: &AppHandle) -> Result<Option<String>, String> {
@@ -99,7 +106,19 @@ pub fn pty_set_session_title_exec(app: &AppHandle, args: PtySetTitleArgs) -> Res
         .set_session_title(app, &args.id, &args.title)
 }
 
+pub fn pty_set_keep_awake_exec(app: &AppHandle, args: PtyKeepAwakeArgs) -> Result<PtySessionInfo, String> {
+    app.state::<AppState>().pty.set_keep_awake(app, &args.id, args.keep_awake)
+}
+
 pub fn pty_write_exec(app: &AppHandle, args: PtyWriteArgs) -> Result<(), String> {
+    match app.state::<AppState>().pty.hibernated_input_wakes(&args.id, &args.data) {
+        Some(true) => {
+            let awake = pty_resume_exec(app, PtyIdArgs { id: args.id.clone() })?;
+            let _ = app.emit(PTY_SESSION_UPDATED_EVENT, awake);
+        }
+        Some(false) => return Ok(()),
+        None => {}
+    }
     app.state::<AppState>().pty.write(crate::i18n::locale_from_app(app), &args.id, &args.data)
 }
 
@@ -162,6 +181,11 @@ pub fn pty_save_workspace_state(
 #[tauri::command]
 pub fn pty_set_session_title(app: AppHandle, id: String, title: String) -> Result<(), String> {
     pty_set_session_title_exec(&app, PtySetTitleArgs { id, title })
+}
+
+#[tauri::command]
+pub fn pty_set_keep_awake(app: AppHandle, id: String, keep_awake: bool) -> Result<PtySessionInfo, String> {
+    pty_set_keep_awake_exec(&app, PtyKeepAwakeArgs { id, keep_awake })
 }
 
 #[tauri::command]

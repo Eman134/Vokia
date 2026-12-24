@@ -77,6 +77,8 @@ pub(crate) fn setup(app: &mut App) -> Result<(), Box<dyn Error>> {
     crate::orchestrator::pr_watch::spawn_watcher(app.handle().clone());
     spawn_ephemeral_cleanup(app.handle().clone());
     crate::pty::manager::spawn_session_tracker(app.handle().clone());
+    crate::pty::manager::spawn_hibernation(app.handle().clone());
+    crate::silent_process::spawn_quota_recovery();
     tolerate("setup_tray", shell::setup_tray(app));
     shell::sync_user_attention(app.handle(), false);
     Ok(())

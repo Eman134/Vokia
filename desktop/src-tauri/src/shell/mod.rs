@@ -1,5 +1,6 @@
 mod attention;
 mod notify;
+mod rest;
 mod tray;
 mod tray_action;
 mod tray_menu;
@@ -7,6 +8,7 @@ mod window;
 
 pub(crate) use attention::sync_user_attention;
 pub(crate) use notify::notify_decision;
+pub(crate) use rest::set_rest_held;
 pub(crate) use tray::setup_tray;
 #[cfg(target_os = "macos")]
 pub(crate) use window::show_main_window;

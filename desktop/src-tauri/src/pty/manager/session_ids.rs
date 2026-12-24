@@ -97,7 +97,7 @@ impl PtyManager {
             }
         }
 
-        for session in sessions {
+        for session in sessions.into_iter().filter(|session| !session.hibernated.load(Ordering::SeqCst)) {
             self.refresh_single_session_id(app, &session, &mut claimed);
         }
     }

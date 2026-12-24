@@ -66,8 +66,11 @@ export const useConsole = defineStore('console', () => {
       return
     }
     const list = pendingLines.get(key)
-    if (list) list.push(entry)
-    else pendingLines.set(key, [entry])
+    if (list) {
+      list.push(entry)
+      // Com a janela escondida nenhum quadro roda para descarregar: guarda só o que o buffer mostraria na volta.
+      if (list.length > CONSOLE_BUFFER_LINES * 2) list.splice(0, list.length - CONSOLE_BUFFER_LINES)
+    } else pendingLines.set(key, [entry])
     if (flushFrame === null) {
       flushFrame = requestAnimationFrame(flushPending)
     }

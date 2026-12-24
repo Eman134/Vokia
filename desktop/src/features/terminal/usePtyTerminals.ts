@@ -2,9 +2,7 @@ import { computed, ref } from 'vue'
 import { defineStore } from 'pinia'
 import type { UnlistenFn } from '@tauri-apps/api/event'
 import {
-  decodeBase64Bytes,
   listenPtyExit,
-  listenPtyOutput,
   listenPtySessionUpdated,
   ptyKill,
   ptyLoadWorkspace,
@@ -12,6 +10,7 @@ import {
   ptyRestoreWorkspace,
   ptyResume,
   ptySaveWorkspaceState,
+  ptySetKeepAwake,
   ptySetSessionTitle,
   ptySpawn,
   ptyWrite,
@@ -24,8 +23,6 @@ import { openTerminalWindow } from './terminalWindow'
 import type { PaletteAnchorRect } from './palettePosition'
 
 export type TerminalSplitMode = 'auto' | 'columns'
-
-type OutputListener = (chunk: Uint8Array) => void
 
 export const usePtyTerminals = defineStore('ptyTerminals', () => {
   const sessions = ref<PtySessionInfo[]>([])
@@ -43,9 +40,6 @@ export const usePtyTerminals = defineStore('ptyTerminals', () => {
   const restoring = ref(false)
   const error = ref<string | null>(null)
 
-  const outputListeners = new Map<string, Set<OutputListener>>()
-  const pendingChunks = new Map<string, Uint8Array[]>()
-  let stopOutput: UnlistenFn | null = null
   let stopExit: UnlistenFn | null = null
   let stopSessionUpdated: UnlistenFn | null = null
   let started = false
@@ -93,26 +87,6 @@ export const usePtyTerminals = defineStore('ptyTerminals', () => {
     if (started) return
     started = true
     try {
-      const unsubOutput = await listenPtyOutput((event) => {
-        const bytes = decodeBase64Bytes(event.dataBase64)
-        const listeners = outputListeners.get(event.id)
-        if (listeners && listeners.size > 0) {
-          for (const listener of listeners) {
-            listener(bytes)
-          }
-        } else {
-          const queue = pendingChunks.get(event.id) ?? []
-          queue.push(bytes)
-          if (queue.length > 200) queue.shift()
-          pendingChunks.set(event.id, queue)
-        }
-      })
-      if (!started) {
-        unsubOutput()
-        return
-      }
-      stopOutput = unsubOutput
-
       const unsubExit = await listenPtyExit((event) => {
         const target = sessions.value.find((s) => s.id === event.id)
         if (target) {
@@ -154,14 +128,10 @@ export const usePtyTerminals = defineStore('ptyTerminals', () => {
   }
 
   function stop(): void {
-    stopOutput?.()
     stopExit?.()
     stopSessionUpdated?.()
-    stopOutput = null
     stopExit = null
     stopSessionUpdated = null
-    pendingChunks.clear()
-    outputListeners.clear()
     started = false
     hydrated = false
     appReady = false
@@ -176,7 +146,7 @@ export const usePtyTerminals = defineStore('ptyTerminals', () => {
 
   async function syncFromBackend(): Promise<void> {
     try {
-      const snapshot = await ptyLoadWorkspace(true)
+      const snapshot = await ptyLoadWorkspace()
       sessions.value = snapshot.sessions
       pendingSessions.value = snapshot.pendingSessions
       mergeLiveTitles(snapshot.sessions)
@@ -237,7 +207,7 @@ export const usePtyTerminals = defineStore('ptyTerminals', () => {
           persistState({ workspaceOpen: false })
         }
       } catch (cause) {
-        error.value = cause instanceof Error ? cause.message : String(cause)
+        reportError(cause)
       } finally {
         restoring.value = false
         restorePromise = null
@@ -245,27 +215,6 @@ export const usePtyTerminals = defineStore('ptyTerminals', () => {
     })()
 
     return restorePromise
-  }
-
-  function subscribeOutput(id: string, listener: OutputListener): () => void {
-    const set = outputListeners.get(id) ?? new Set<OutputListener>()
-    set.add(listener)
-    outputListeners.set(id, set)
-
-    const queued = pendingChunks.get(id)
-    if (queued && queued.length > 0) {
-      for (const chunk of queued) {
-        listener(chunk)
-      }
-      pendingChunks.delete(id)
-    }
-
-    return () => {
-      const current = outputListeners.get(id)
-      if (!current) return
-      current.delete(listener)
-      if (current.size === 0) outputListeners.delete(id)
-    }
   }
 
   async function spawn(request: PtySpawnRequest): Promise<PtySessionInfo | null> {
@@ -287,7 +236,7 @@ export const usePtyTerminals = defineStore('ptyTerminals', () => {
       persistState({ focusedId: info.id, zoomedId: null })
       return info
     } catch (cause) {
-      error.value = cause instanceof Error ? cause.message : String(cause)
+      reportError(cause)
       return null
     } finally {
       spawning.value = false
@@ -311,16 +260,38 @@ export const usePtyTerminals = defineStore('ptyTerminals', () => {
       persistState({ focusedId: updated.id })
       return updated
     } catch (cause) {
-      error.value = cause instanceof Error ? cause.message : String(cause)
+      reportError(cause)
       return null
     }
+  }
+
+  // Retoma um terminal hibernado sem mexer no foco; o painel se atualiza pelo evento de sessão.
+  async function wake(session: PtySessionInfo): Promise<void> {
+    if (session.hibernated) replaceSession(await runReporting(() => ptyResume(session.id)))
+  }
+
+  async function setKeepAwake(id: string, keepAwake: boolean): Promise<void> {
+    replaceSession(await runReporting(() => ptySetKeepAwake(id, keepAwake)))
+  }
+
+  async function runReporting<T>(action: () => Promise<T>): Promise<T | null> {
+    try {
+      return await action()
+    } catch (cause) {
+      reportError(cause)
+      return null
+    }
+  }
+
+  function replaceSession(updated: PtySessionInfo | null): void {
+    if (updated) sessions.value = sessions.value.map((session) => (session.id === updated.id ? updated : session))
   }
 
   async function write(id: string, data: string): Promise<void> {
     try {
       await ptyWrite(id, data)
     } catch (cause) {
-      error.value = cause instanceof Error ? cause.message : String(cause)
+      reportError(cause)
     }
   }
 
@@ -341,8 +312,6 @@ export const usePtyTerminals = defineStore('ptyTerminals', () => {
     }
     sessions.value = sessions.value.filter((s) => s.id !== id)
     pendingSessions.value = pendingSessions.value.filter((s) => s.id !== id)
-    pendingChunks.delete(id)
-    outputListeners.delete(id)
     const { [id]: _removed, ...remainingTitles } = liveTitles.value
     liveTitles.value = remainingTitles
     if (zoomedId.value === id) zoomedId.value = null
@@ -486,6 +455,10 @@ export const usePtyTerminals = defineStore('ptyTerminals', () => {
     persistState({ focusedId: id })
   }
 
+  function reportError(cause: unknown): void {
+    error.value = cause instanceof Error ? cause.message : String(cause)
+  }
+
   function dismissError(): void {
     error.value = null
   }
@@ -512,9 +485,10 @@ export const usePtyTerminals = defineStore('ptyTerminals', () => {
     stop,
     setAppReady,
     syncFromBackend,
-    subscribeOutput,
     spawn,
     resumeSession,
+    wake,
+    setKeepAwake,
     write,
     resize,
     kill,
@@ -532,5 +506,6 @@ export const usePtyTerminals = defineStore('ptyTerminals', () => {
     setLayoutMode,
     focusPane,
     dismissError,
+    reportError,
   }
 })

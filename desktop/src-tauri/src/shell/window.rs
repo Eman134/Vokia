@@ -1,6 +1,7 @@
 use tauri::{AppHandle, Emitter, Manager, Window, WindowEvent};
 
 use super::attention::{clear_window_flash, refresh_window_attention_visuals};
+use super::rest::{forget_window, sync_webview_rest};
 use super::tray::sync_tray_visibility;
 use crate::i18n::{self, Locale};
 
@@ -12,6 +13,7 @@ pub(crate) fn show_main_window(app: &AppHandle) -> tauri::Result<()> {
     if let Some(window) = app.get_webview_window(MAIN_WINDOW_LABEL) {
         window.show()?;
         window.unminimize()?;
+        sync_webview_rest(&window);
         window.set_focus()?;
         refresh_window_attention_visuals(app);
         sync_tray_visibility(app)?;
@@ -22,6 +24,7 @@ pub(crate) fn show_main_window(app: &AppHandle) -> tauri::Result<()> {
 pub(crate) fn hide_main_window(app: &AppHandle) -> tauri::Result<()> {
     if let Some(window) = app.get_webview_window(MAIN_WINDOW_LABEL) {
         window.hide()?;
+        sync_webview_rest(&window);
         sync_tray_visibility(app)?;
     }
     Ok(())
@@ -75,6 +78,15 @@ extern "system" {
 }
 
 pub(crate) fn handle_main_window_event(window: &Window, event: &WindowEvent) {
+    match event {
+        WindowEvent::Resized(_) | WindowEvent::Focused(true) => {
+            if let Some(webview) = window.app_handle().get_webview_window(window.label()) {
+                sync_webview_rest(&webview);
+            }
+        }
+        WindowEvent::Destroyed => forget_window(window.label()),
+        _ => {}
+    }
     if window.label() != MAIN_WINDOW_LABEL {
         return;
     }

@@ -915,7 +915,7 @@
         "whenToUse": "Para ler as configurações gravadas antes de alterar alguma (incluindo continuação automática de turnos)."
       },
       "set_setting": {
-        "description": "Grava uma configuração por chave e valor. Chaves suportadas incluem active_llm, auto_pause_on_limit, permission_grant, provider_auto_update (\"true\"|\"false\", padrão \"true\"), continuationEnabled (\"true\"|\"false\", padrão \"true\") e continuationMaxCount (inteiro 0..50, padrão \"5\").",
+        "description": "Grava uma configuração por chave e valor. Chaves suportadas incluem active_llm, auto_pause_on_limit, permission_grant, provider_auto_update (\"true\"|\"false\", padrão \"true\"), terminal_hibernation_minutes (\"15\"|\"30\"|\"60\"|\"off\", padrão \"30\"), continuationEnabled (\"true\"|\"false\", padrão \"true\") e continuationMaxCount (inteiro 0..50, padrão \"5\").",
         "whenToUse": "Para gravar uma configuração por chave e valor; aceita continuationEnabled e continuationMaxCount para o motor de continuação automática."
       },
       "get_plan_usage": {
@@ -1051,7 +1051,7 @@
         "whenToUse": "Para preservar o título resumido pela CLI entre reinícios."
       },
       "pty_write": {
-        "description": "Envia texto ou teclas para um terminal real (PTY) ativo. Parâmetros: id, data.",
+        "description": "Envia texto ou teclas para um terminal real (PTY) ativo; um terminal hibernado é reaberto antes. Parâmetros: id, data.",
         "whenToUse": "Para escrever entrada interativa em um terminal PTY aberto."
       },
       "pty_resize": {
@@ -1061,6 +1061,26 @@
       "pty_kill": {
         "description": "Encerra um terminal real (PTY), finaliza o processo filho e remove o painel salvo. Parâmetro: id.",
         "whenToUse": "Para fechar e encerrar um terminal PTY aberto."
+      },
+      "pty_set_keep_awake": {
+        "description": "Mantém um terminal real (PTY) sempre aberto (keepAwake true) ou o deixa hibernar quando fica parado (false). Parâmetros: id, keepAwake. Devolve o terminal com hibernated e keepAwake.",
+        "whenToUse": "Para impedir que um terminal parado tenha o processo fechado por ociosidade."
+      },
+      "pty_attach_output": {
+        "description": "Liga um painel da interface à saída de um terminal real (PTY).",
+        "whenToUse": ""
+      },
+      "pty_detach_output": {
+        "description": "Desliga um painel da interface da saída de um terminal real (PTY).",
+        "whenToUse": ""
+      },
+      "pty_set_output_visible": {
+        "description": "Informa se o painel de um terminal real (PTY) está à vista.",
+        "whenToUse": ""
+      },
+      "pty_ack_output": {
+        "description": "Confirma a saída de terminal já desenhada pelo painel.",
+        "whenToUse": ""
       },
       "card_workspace_options": {
         "description": "Opções de ambiente para criar um card no projeto. Parâmetros: projectId. Devolve isGitRepo, canBranch, currentBranch, githubRepo, ghInstalled, branches [{name, remote, current}], worktrees [{path, branch, head, isMain, dirty, itemId}] e worktreeInclude (caminhos copiados de .worktreeinclude).",

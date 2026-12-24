@@ -1,10 +1,9 @@
 use std::collections::HashSet;
 use std::io::Read;
-use std::sync::atomic::Ordering;
+use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::{Arc, PoisonError};
 
-use base64::Engine;
-use base64::engine::general_purpose::STANDARD as BASE64;
+use portable_pty::Child;
 use tauri::{AppHandle, Emitter, Manager};
 
 use crate::i18n::{self, locale_from_app};
@@ -12,12 +11,12 @@ use crate::providers::ProviderRegistry;
 use crate::state::AppState;
 
 use super::session::{
-    now_ms, with_app_db, PtyExitEvent, PtyOutputEvent, PtyRuntime, PtySession, FAST_RESUME_FAILURE_MS,
-    MAX_REPLAY_BYTES, READ_CHUNK_SIZE,
+    now_ms, with_app_db, PtyExitEvent, PtyRuntime, PtySession, FAST_RESUME_FAILURE_MS,
+    READ_CHUNK_SIZE,
 };
 use super::slot_spawn::SlotLaunchSpec;
 use super::super::session_resume::is_missing_session_error;
-use super::super::{PTY_EXIT_EVENT, PTY_OUTPUT_EVENT, PTY_SESSION_UPDATED_EVENT};
+use super::super::{PTY_EXIT_EVENT, PTY_SESSION_UPDATED_EVENT};
 
 const RECENT_TAIL_BYTES: usize = 8192;
 
@@ -31,20 +30,33 @@ pub(super) struct OutputPump {
 }
 
 impl OutputPump {
-    pub(super) fn start(self, reader: Box<dyn Read + Send>) -> Result<(), String> {
+    pub(super) fn start(self, reader: Box<dyn Read + Send>, child: Box<dyn Child + Send + Sync>) -> Result<(), String> {
         let self_app = self.app.clone();
         std::thread::Builder::new()
             .name(format!("vokia-pty-{}-{}", self.session_id, self.runtime.generation))
-            .spawn(move || self.run(reader))
+            .spawn(move || self.run(reader, child))
             .map(|_| ())
             .map_err(|e| {
                 i18n::format(locale_from_app(&self_app), "pty.readerStartFailed", &[("error", &e.to_string())])
             })
     }
 
-    fn run(self, reader: Box<dyn Read + Send>) {
-        let recent_tail = self.pump(reader);
-        let code = self.record_exit();
+    fn run(self, reader: Box<dyn Read + Send>, mut child: Box<dyn Child + Send + Sync>) {
+        let finished = AtomicBool::new(false);
+        // O escopo só termina com o último lote entregue: a tela recebe toda a saída antes do aviso de encerramento.
+        let (recent_tail, code) = std::thread::scope(|scope| {
+            // O ConPTY só encerra a leitura quando é fechado, mesmo depois que o programa sai sozinho.
+            let exit = scope.spawn(|| {
+                let status = child.wait().ok();
+                self.runtime.close_console();
+                status.map(|status| status.exit_code())
+            });
+            scope.spawn(|| self.session.output.deliver_until(&finished));
+            let tail = self.pump(reader);
+            self.session.output.finish(&finished);
+            (tail, exit.join().ok().flatten())
+        });
+        self.record_exit(code);
         if !self.is_current() {
             return;
         }
@@ -66,42 +78,19 @@ impl OutputPump {
                 break;
             }
             let chunk = &buf[..n];
-            self.append_replay(chunk);
+            self.session.output.push(chunk);
             recent_tail.extend_from_slice(chunk);
             if recent_tail.len() > RECENT_TAIL_BYTES {
                 let overflow = recent_tail.len() - RECENT_TAIL_BYTES;
                 recent_tail.drain(..overflow);
             }
-            let _ = self.app.emit(
-                PTY_OUTPUT_EVENT,
-                PtyOutputEvent { id: self.session_id.clone(), data_base64: BASE64.encode(chunk) },
-            );
         }
         recent_tail
     }
 
-    fn append_replay(&self, chunk: &[u8]) {
-        let mut ring = self.session.replay.lock().unwrap_or_else(PoisonError::into_inner);
-        for &b in chunk {
-            if ring.len() >= MAX_REPLAY_BYTES {
-                ring.pop_front();
-            }
-            ring.push_back(b);
-        }
-    }
-
-    fn record_exit(&self) -> Option<u32> {
-        let code = self
-            .runtime
-            .child
-            .lock()
-            .unwrap_or_else(PoisonError::into_inner)
-            .wait()
-            .ok()
-            .map(|status| status.exit_code());
+    fn record_exit(&self, code: Option<u32>) {
         *self.runtime.exit_code.lock().unwrap_or_else(PoisonError::into_inner) = code;
         self.runtime.alive.store(false, Ordering::SeqCst);
-        code
     }
 
     // Runtime substituído (reinício ou fallback) já não fala por este slot.

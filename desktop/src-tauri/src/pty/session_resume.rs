@@ -34,6 +34,17 @@ pub trait PtySessionDriver: Send + Sync {
         None
     }
 
+    /// A CLI implementa `settled_since_ms`.
+    fn supports_hibernation(&self) -> bool {
+        false
+    }
+
+    /// Última atividade gravada da sessão, só quando o turno terminou e nada ficou agendado para acordá-la.
+    /// `None` quando a CLI não permite saber: o processo não pode ser fechado sem risco de perder trabalho.
+    fn settled_since_ms(&self, _roots: &[PathBuf], _session_id: &str, _cwd: &str) -> Option<u64> {
+        None
+    }
+
     fn model_flag<'a>(&self, _custom_flag: Option<&'a str>) -> &'a str {
         "--model"
     }

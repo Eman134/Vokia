@@ -2,6 +2,7 @@ import { computed, ref } from 'vue'
 import { defineStore } from 'pinia'
 import { onEvent } from '../team/eventRegistry'
 import { t } from '../../i18n'
+import { startVisibleInterval } from '../../ui/pageVisibility'
 import { useProviders } from '../providers/useProviders'
 import { useActiveLlm } from '../providers/useActiveLlm'
 import { providerQuotaSummary } from '../providers/catalog/usageLimits'
@@ -46,7 +47,7 @@ export const useUsage = defineStore('usage', () => {
 
   let running = false
   let unlisten: UnlistenFn | null = null
-  let clockTimer: ReturnType<typeof setInterval> | null = null
+  let stopClock: (() => void) | null = null
   let pollTimer: ReturnType<typeof setInterval> | null = null
 
   function thresholdsOf(providerId: string): ProviderThresholds {
@@ -246,7 +247,7 @@ export const useUsage = defineStore('usage', () => {
         return
       }
       unlisten = stopListening
-      clockTimer = setInterval(refreshClock, CLOCK_INTERVAL_MS)
+      stopClock = startVisibleInterval(refreshClock, CLOCK_INTERVAL_MS)
       pollTimer = setInterval(() => {
         void refresh()
       }, POLL_INTERVAL_MS)
@@ -266,10 +267,8 @@ export const useUsage = defineStore('usage', () => {
     running = false
     unlisten?.()
     unlisten = null
-    if (clockTimer !== null) {
-      clearInterval(clockTimer)
-      clockTimer = null
-    }
+    stopClock?.()
+    stopClock = null
     if (pollTimer !== null) {
       clearInterval(pollTimer)
       pollTimer = null

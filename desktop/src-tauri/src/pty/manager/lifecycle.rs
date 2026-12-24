@@ -85,6 +85,8 @@ impl PtyManager {
         id: &str,
         initial_context: Option<&str>,
     ) -> Result<PtySessionInfo, String> {
+        // Duas teclas num terminal hibernado pedem a volta ao mesmo tempo: a segunda encontra o processo já aberto.
+        let _guard = self.restore_lock.lock().unwrap_or_else(PoisonError::into_inner);
         self.refresh_session_ids(app);
 
         let existing = {

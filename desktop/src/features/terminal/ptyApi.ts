@@ -1,7 +1,6 @@
 import { invoke } from '@tauri-apps/api/core'
 import { listen, type UnlistenFn } from '@tauri-apps/api/event'
 
-export const PTY_OUTPUT_EVENT = 'vokia://pty-output'
 export const PTY_EXIT_EVENT = 'vokia://pty-exit'
 export const PTY_SESSION_UPDATED_EVENT = 'vokia://pty-session-updated'
 export const SHELL_PROVIDER_ID = 'shell'
@@ -35,7 +34,10 @@ export interface PtySessionInfo {
   cliSessionId?: string
   resumed?: boolean
   resumable?: boolean
-  replayBase64?: string
+  // Processo fechado por ociosidade; volta sozinho ao ser usado.
+  hibernated?: boolean
+  keepAwake?: boolean
+  canHibernate?: boolean
 }
 
 export interface SavedPtySession {
@@ -81,11 +83,6 @@ export interface PtyRestoreWorkspaceResult {
   errors: string[]
 }
 
-export interface PtyOutputEvent {
-  id: string
-  dataBase64: string
-}
-
 export interface PtyExitEvent {
   id: string
   exitCode: number | null
@@ -119,6 +116,10 @@ export function ptySetSessionTitle(id: string, title: string): Promise<void> {
   return invoke<void>('pty_set_session_title', { id, title })
 }
 
+export function ptySetKeepAwake(id: string, keepAwake: boolean): Promise<PtySessionInfo> {
+  return invoke<PtySessionInfo>('pty_set_keep_awake', { id, keepAwake })
+}
+
 export function ptyWrite(id: string, data: string): Promise<void> {
   return invoke<void>('pty_write', { id, data })
 }
@@ -131,23 +132,10 @@ export function ptyKill(id: string): Promise<void> {
   return invoke<void>('pty_kill', { id })
 }
 
-export function listenPtyOutput(handler: (event: PtyOutputEvent) => void): Promise<UnlistenFn> {
-  return listen<PtyOutputEvent>(PTY_OUTPUT_EVENT, (ev) => handler(ev.payload))
-}
-
 export function listenPtyExit(handler: (event: PtyExitEvent) => void): Promise<UnlistenFn> {
   return listen<PtyExitEvent>(PTY_EXIT_EVENT, (ev) => handler(ev.payload))
 }
 
 export function listenPtySessionUpdated(handler: (event: PtySessionInfo) => void): Promise<UnlistenFn> {
   return listen<PtySessionInfo>(PTY_SESSION_UPDATED_EVENT, (ev) => handler(ev.payload))
-}
-
-export function decodeBase64Bytes(base64: string): Uint8Array {
-  const binary = atob(base64)
-  const bytes = new Uint8Array(binary.length)
-  for (let i = 0; i < binary.length; i += 1) {
-    bytes[i] = binary.charCodeAt(i)
-  }
-  return bytes
 }

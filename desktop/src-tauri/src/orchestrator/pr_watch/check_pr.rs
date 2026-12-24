@@ -23,11 +23,27 @@ pub fn check_card_pr(
         .read_card(project_id, item_id)
         .map_err(|e| e.to_string())?;
     let dir = work_dir(&project.path, item.worktree_path.as_deref());
-
     let (gh_ok, auth_ok, reason) = check_gh_ready(locale, &dir);
     if !gh_ok || !auth_ok {
         return Ok(PrStatusReport::gh_unavailable(gh_ok, auth_ok, reason));
     }
+    refresh_card_pr(app, project_id, item_id)
+}
+
+// Quem chama já confirmou o `gh` instalado e autenticado.
+pub(super) fn refresh_card_pr(
+    app: &AppHandle,
+    project_id: i64,
+    item_id: &str,
+) -> Result<PrStatusReport, String> {
+    let locale = locale_from_app(app);
+    let db_state = app.state::<DbState>();
+    let db = db_state.require().map_err(|e| e.to_string())?;
+    let project = db.project(project_id).map_err(|e| e.to_string())?;
+    let item = db
+        .read_card(project_id, item_id)
+        .map_err(|e| e.to_string())?;
+    let dir = work_dir(&project.path, item.worktree_path.as_deref());
 
     let target = find_linked_pr_ref(&item.links)
         .map(|(reference, _)| reference)

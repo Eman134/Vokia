@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import { computed, nextTick, onUnmounted, ref, watch } from 'vue'
 import { useI18n } from 'vue-i18n'
+import { startVisibleInterval } from '../../ui/pageVisibility'
 import type { ToolActivity } from '../team/events'
 
 const props = defineProps<{ tools: readonly ToolActivity[] }>()
@@ -19,7 +20,7 @@ const stickToBottom = ref(true)
 const now = ref(Date.now())
 const startedAtByCallId = new Map<string, number>()
 let copyTimer: number | undefined
-let tickTimer: number | undefined
+let stopTicking: (() => void) | null = null
 
 const activeCommand = computed<ToolActivity | undefined>(() => {
   const commands = props.tools.filter((tool) => tool.category === 'command')
@@ -50,13 +51,11 @@ const shouldShow = computed(() => {
 })
 
 function syncTimer(running: boolean): void {
-  if (running && tickTimer === undefined) {
-    tickTimer = window.setInterval(() => {
-      now.value = Date.now()
-    }, TICK_MS)
-  } else if (!running && tickTimer !== undefined) {
-    window.clearInterval(tickTimer)
-    tickTimer = undefined
+  if (running) {
+    stopTicking ??= startVisibleInterval(() => (now.value = Date.now()), TICK_MS)
+  } else {
+    stopTicking?.()
+    stopTicking = null
   }
 }
 
@@ -110,7 +109,7 @@ watch(
 
 onUnmounted(() => {
   window.clearTimeout(copyTimer)
-  if (tickTimer !== undefined) window.clearInterval(tickTimer)
+  stopTicking?.()
 })
 </script>
 

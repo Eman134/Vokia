@@ -290,6 +290,11 @@ pub(super) const COMMANDS: &[CommandMeta] = &[
     confirm_by_user("pty", "pty_write", empty_object_schema),
     confirm_by_user("pty", "pty_resize", empty_object_schema),
     confirm_by_user("pty", "pty_kill", empty_object_schema),
+    confirm_by_user("pty", "pty_set_keep_awake", empty_object_schema),
+    ui_only("pty", "pty_attach_output"),
+    ui_only("pty", "pty_detach_output"),
+    ui_only("pty", "pty_set_output_visible"),
+    ui_only("pty", "pty_ack_output"),
 ];
 
 pub(in crate::commands) fn catalog() -> &'static [CommandMeta] {

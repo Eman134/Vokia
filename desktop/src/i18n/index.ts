@@ -1,10 +1,10 @@
 import { createI18n } from 'vue-i18n'
 import { APP_LANGUAGE_SETTING_KEY, fetchSettings } from '../features/settings/settingsApi'
 import ptBR from './locales/pt-BR'
-import enUS from './locales/en-US'
 
 export type AppLanguage = 'auto' | 'pt-BR' | 'en-US'
 export type ResolvedLocale = 'pt-BR' | 'en-US'
+type LocaleMessages = typeof ptBR
 
 export const LANGUAGE_OPTIONS: { value: AppLanguage; labelKey?: string; label: string }[] = [
   { value: 'auto', labelKey: 'settings.languageAuto', label: 'Seguir idioma do sistema (Automático)' },
@@ -29,10 +29,8 @@ export const i18n = createI18n({
   legacy: false,
   locale: resolveLocale('auto'),
   fallbackLocale: 'pt-BR',
-  messages: {
-    'pt-BR': ptBR,
-    'en-US': enUS,
-  },
+  // en-US entra em `loadMessages`; pt-BR fica sempre, como idioma de reserva.
+  messages: { 'pt-BR': ptBR } as Record<ResolvedLocale, LocaleMessages>,
 })
 
 export function currentLocale(): ResolvedLocale {
@@ -50,8 +48,15 @@ export function t(key: string, params?: Record<string, unknown>): string {
   return params ? i18n.global.t(key, params) : i18n.global.t(key)
 }
 
-export function applyAppLanguage(lang: AppLanguage): ResolvedLocale {
+async function loadMessages(locale: ResolvedLocale): Promise<void> {
+  if (locale !== 'en-US' || i18n.global.availableLocales.includes(locale)) return
+  const { default: messages } = await import('./locales/en-US')
+  i18n.global.setLocaleMessage(locale, messages)
+}
+
+export async function applyAppLanguage(lang: AppLanguage): Promise<ResolvedLocale> {
   const resolved = resolveLocale(lang)
+  await loadMessages(resolved)
   i18n.global.locale.value = resolved
   if (typeof document !== 'undefined') {
     document.documentElement.lang = resolved
@@ -63,10 +68,10 @@ export async function loadAppLanguage(): Promise<AppLanguage> {
   try {
     const settings = await fetchSettings()
     const lang = normalizeAppLanguage(settings[APP_LANGUAGE_SETTING_KEY])
-    applyAppLanguage(lang)
+    await applyAppLanguage(lang)
     return lang
   } catch {
-    applyAppLanguage('auto')
+    await applyAppLanguage('auto')
     return 'auto'
   }
 }

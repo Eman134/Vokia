@@ -1,16 +1,18 @@
 <script setup lang="ts">
-import { ExternalLink, Maximize2, Minimize2, RotateCcw, X } from 'lucide-vue-next'
+import { ExternalLink, Maximize2, Minimize2, Pin, RotateCcw, X } from 'lucide-vue-next'
 import { computed, onMounted, onUnmounted, ref, watch } from 'vue'
 import { useI18n } from 'vue-i18n'
 import { Terminal } from '@xterm/xterm'
 import { FitAddon } from '@xterm/addon-fit'
 import { Unicode11Addon } from '@xterm/addon-unicode11'
 import { WebLinksAddon } from '@xterm/addon-web-links'
-import { WebglAddon } from '@xterm/addon-webgl'
 import '@xterm/xterm/css/xterm.css'
 import UiIcon from '../../ui/UiIcon.vue'
 import UiTooltip from '../../ui/UiTooltip.vue'
-import { decodeBase64Bytes, type PtySessionInfo } from './ptyApi'
+import { usePageVisible } from '../../ui/pageVisibility'
+import type { PtySessionInfo } from './ptyApi'
+import { openPtyOutput, type PtyOutputStream } from './ptyOutput'
+import { createTerminalRenderer } from './useTerminalRenderer'
 import { usePtyTerminals } from './usePtyTerminals'
 
 const HEADER_BUTTON_CLASSES =
@@ -31,12 +33,18 @@ const hostRef = ref<HTMLElement | null>(null)
 let term: Terminal | null = null
 let fitAddon: FitAddon | null = null
 let resizeObserver: ResizeObserver | null = null
-let stopSub: (() => void) | null = null
+let output: PtyOutputStream | null = null
+let viewObserver: IntersectionObserver | null = null
 let resizeTimer: ReturnType<typeof setTimeout> | undefined
 let lastCols: number | null = null
 let lastRows: number | null = null
 let disposed = false
+let stopSeenWatch: (() => void) | null = null
+const inView = ref(false)
+const pageVisible = usePageVisible()
+const seen = computed(() => inView.value && pageVisible.value)
 
+const keepAwakeLabel = computed(() => t(props.session.keepAwake ? 'terminal.pane.allowHibernation' : 'terminal.pane.keepAwake'))
 const shortDir = computed(() => {
   const raw = props.session.cwd.trim()
   if (!raw) return ''
@@ -70,6 +78,7 @@ function isPasteShortcut(event: KeyboardEvent): boolean {
 
 function focusTerminal(): void {
   pty.focusPane(props.session.id)
+  void pty.wake(props.session)
   term?.focus()
 }
 
@@ -132,22 +141,8 @@ onMounted(() => {
   term.loadAddon(new WebLinksAddon())
   term.open(host)
 
-  try {
-    const webglAddon = new WebglAddon()
-    webglAddon.onContextLoss(() => {
-      webglAddon.dispose()
-    })
-    term.loadAddon(webglAddon)
-  } catch {
-    // WebGL indisponível no WebView; mantém o renderer DOM padrão.
-  }
-
   // Ajusta cols/rows antes de aplicar o replay para evitar reflow em 80x24.
   fitAndNotify()
-
-  if (props.session.replayBase64) {
-    term.write(decodeBase64Bytes(props.session.replayBase64))
-  }
 
   // CLIs como o Claude Code resumem a tarefa atual no título do terminal (OSC 0/2).
   term.onTitleChange((title) => pty.setLiveTitle(props.session.id, title))
@@ -159,9 +154,25 @@ onMounted(() => {
     void pty.write(props.session.id, data)
   })
 
-  stopSub = pty.subscribeOutput(props.session.id, (chunk) => {
-    term?.write(chunk)
+  output = openPtyOutput(
+    props.session.id,
+    seen.value,
+    (bytes, done) => term?.write(bytes, done),
+    (cause) => pty.reportError(cause),
+  )
+
+  const renderer = createTerminalRenderer(term, scheduleFit)
+  stopSeenWatch = watch(
+    seen,
+    (visible) => {
+      renderer.setVisible(visible)
+      output?.setVisible(visible)
+    },
+  )
+  viewObserver = new IntersectionObserver((entries) => {
+    inView.value = entries[entries.length - 1].isIntersecting
   })
+  viewObserver.observe(host)
 
   resizeObserver = new ResizeObserver(scheduleFit)
   resizeObserver.observe(host)
@@ -195,7 +206,9 @@ watch(
 onUnmounted(() => {
   disposed = true
   clearTimeout(resizeTimer)
-  stopSub?.()
+  stopSeenWatch?.()
+  output?.close()
+  viewObserver?.disconnect()
   resizeObserver?.disconnect()
   term?.dispose()
   term = null
@@ -228,13 +241,29 @@ onUnmounted(() => {
         <span v-if="shortDir" class="max-w-[45%] shrink truncate text-term-muted/70" :title="session.cwd">
           {{ shortDir }}
         </span>
-        <span v-if="!session.alive" class="shrink-0 whitespace-nowrap text-term-warn">
+        <span v-if="session.hibernated" class="shrink-0 whitespace-nowrap text-term-muted" data-testid="pty-pane-hibernated">
+          {{ t('terminal.pane.hibernated') }}
+        </span>
+        <span v-else-if="!session.alive" class="shrink-0 whitespace-nowrap text-term-warn">
           {{ t('terminal.pane.exitCode', { code: session.exitCode ?? 0 }) }}
         </span>
       </div>
 
       <div class="flex shrink-0 items-center gap-0.5">
-        <UiTooltip v-if="!session.alive" :text="session.resumable ? t('terminal.pane.resume') : t('terminal.pane.restart')">
+        <UiTooltip v-if="session.canHibernate" :text="keepAwakeLabel">
+          <button
+            type="button"
+            data-testid="pty-pane-keep-awake"
+            :class="[HEADER_BUTTON_CLASSES, session.keepAwake ? 'text-term-ok' : 'hover:text-term-ink']"
+            :aria-label="keepAwakeLabel"
+            :aria-pressed="!!session.keepAwake"
+            @click.stop="pty.setKeepAwake(session.id, !session.keepAwake)"
+            @mousedown.stop
+          >
+            <UiIcon :icon="Pin" :size="12" />
+          </button>
+        </UiTooltip>
+        <UiTooltip v-if="!session.alive && !session.hibernated" :text="session.resumable ? t('terminal.pane.resume') : t('terminal.pane.restart')">
           <button
             type="button"
             data-testid="pty-pane-resume"

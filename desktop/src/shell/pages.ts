@@ -1,29 +1,18 @@
-import type { Component } from 'vue'
-import InboxPage from '../features/inbox/InboxPage.vue'
-import GlobalWorkPage from '../features/workHub/GlobalWorkPage.vue'
-import AgentesPage from '../features/agents/AgentesPage.vue'
-import SkillsPage from '../features/skills/SkillsPage.vue'
-import ArtefatosPage from '../features/artifacts/ArtefatosPage.vue'
-import OnboardingPage from '../features/onboarding/OnboardingPage.vue'
-import MemoriaPage from '../features/memory/MemoriaPage.vue'
-import NovoProjetoPage from '../features/projects/NovoProjetoPage.vue'
-import TasksPage from '../features/backlog/TasksPage.vue'
-import MapaPage from '../features/teammap/MapaPage.vue'
-import DiffPage from '../features/diff/DiffPage.vue'
-import EstatisticasPage from '../features/usage/EstatisticasPage.vue'
+import { defineAsyncComponent, type Component } from 'vue'
 import type { AppPage } from './railNav'
 
+// Cada página é um pedaço próprio do pacote: só ocupa memória depois de aberta.
 export const PAGE_VIEWS: Partial<Record<AppPage, readonly Component[]>> = {
-  inbox: [InboxPage],
-  'work-hub': [GlobalWorkPage],
-  agentes: [AgentesPage],
-  estatisticas: [EstatisticasPage],
-  skills: [SkillsPage],
-  canvas: [ArtefatosPage],
-  onboarding: [OnboardingPage],
-  memoria: [MemoriaPage],
-  'novo-projeto': [NovoProjetoPage],
-  backlog: [TasksPage],
-  diff: [DiffPage],
-  mapa: [MapaPage],
+  inbox: [defineAsyncComponent(() => import('../features/inbox/InboxPage.vue'))],
+  'work-hub': [defineAsyncComponent(() => import('../features/workHub/GlobalWorkPage.vue'))],
+  agentes: [defineAsyncComponent(() => import('../features/agents/AgentesPage.vue'))],
+  estatisticas: [defineAsyncComponent(() => import('../features/usage/EstatisticasPage.vue'))],
+  skills: [defineAsyncComponent(() => import('../features/skills/SkillsPage.vue'))],
+  canvas: [defineAsyncComponent(() => import('../features/artifacts/ArtefatosPage.vue'))],
+  onboarding: [defineAsyncComponent(() => import('../features/onboarding/OnboardingPage.vue'))],
+  memoria: [defineAsyncComponent(() => import('../features/memory/MemoriaPage.vue'))],
+  'novo-projeto': [defineAsyncComponent(() => import('../features/projects/NovoProjetoPage.vue'))],
+  backlog: [defineAsyncComponent(() => import('../features/backlog/TasksPage.vue'))],
+  diff: [defineAsyncComponent(() => import('../features/diff/DiffPage.vue'))],
+  mapa: [defineAsyncComponent(() => import('../features/teammap/MapaPage.vue'))],
 }
