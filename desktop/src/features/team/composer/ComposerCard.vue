@@ -5,7 +5,7 @@ defineProps<{
 </script>
 
 <template>
-  <div class="relative mx-auto flex w-[840px] max-w-[calc(100%-2rem)] min-w-0 flex-col gap-1.5">
+  <div class="@container/composer relative mx-auto flex w-[840px] max-w-[calc(100%-2rem)] min-w-0 flex-col gap-1.5">
     <slot name="menus" />
     <div
       data-composer-drop-zone

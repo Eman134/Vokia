@@ -9,6 +9,7 @@ import EffortSlider from '../../providers/modelPicker/EffortSlider.vue'
 import { EFFORT_LABELS } from '../../providers/providerModelCatalog'
 import { useProviders } from '../../providers/useProviders'
 import AgentPortrait from '../../team/AgentPortrait.vue'
+import { COMPOSER_LABEL_CLASSES } from '../../team/composer/composerLabel'
 import type { ReasoningEffort } from '../../team/teamApi'
 import type { EphemeralMember } from './ephemeralApi'
 import {
@@ -180,6 +181,10 @@ const triggerLabel = computed(() => {
   if (props.model) return props.model
   return currentProviderLabel.value
 })
+const showsEffort = computed(() => props.members.length === 0 && Boolean(props.model))
+const triggerTitle = computed(() =>
+  showsEffort.value ? `${triggerLabel.value} ${EFFORT_LABELS[selectedEffort.value]}` : triggerLabel.value,
+)
 
 function isTeamActive(team: ThreadTeamOption): boolean {
   if (props.members.length < 2) return false
@@ -345,6 +350,8 @@ onBeforeUnmount(() => {
       type="button"
       data-testid="thread-target-trigger"
       class="inline-flex cursor-pointer items-center gap-1.5 rounded-full border border-transparent px-2.5 py-1 text-tiny font-medium text-ink transition-colors hover:border-line hover:bg-hover"
+      :title="triggerTitle"
+      :aria-label="triggerTitle"
       :aria-expanded="open"
       @click="toggle"
     >
@@ -368,8 +375,8 @@ onBeforeUnmount(() => {
       <!-- Provider original icon -->
       <ProviderIcon v-else :provider-id="providerId ?? 'claude'" :size="14" />
 
-      <span class="max-w-44 truncate">{{ triggerLabel }}</span>
-      <span v-if="members.length === 0 && model" class="text-faint">{{ EFFORT_LABELS[selectedEffort] }}</span>
+      <span :class="['max-w-44 truncate', COMPOSER_LABEL_CLASSES]">{{ triggerLabel }}</span>
+      <span v-if="showsEffort" :class="['text-faint', COMPOSER_LABEL_CLASSES]">{{ EFFORT_LABELS[selectedEffort] }}</span>
     </button>
 
     <!-- Anchored selector popover -->

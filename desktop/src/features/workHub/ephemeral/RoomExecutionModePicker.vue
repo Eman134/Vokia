@@ -10,6 +10,7 @@ import {
   type ExecutionMode,
 } from '../../permissions/executionModes'
 import { useExecutionMode } from '../../permissions/useExecutionMode'
+import { COMPOSER_LABEL_CLASSES } from '../../team/composer/composerLabel'
 import { INK_FOCUS_CLASSES } from '../../../ui/handDrawn'
 import UiTooltip from '../../../ui/UiTooltip.vue'
 
@@ -119,7 +120,7 @@ onUnmounted(() => {
         @click="open = !open"
       >
         <component :is="currentIcon" class="size-3.5 shrink-0" :stroke-width="1.5" aria-hidden="true" />
-        <span class="whitespace-nowrap">{{ current.label }}</span>
+        <span :class="['whitespace-nowrap', COMPOSER_LABEL_CLASSES]">{{ current.label }}</span>
       </button>
     </UiTooltip>
 

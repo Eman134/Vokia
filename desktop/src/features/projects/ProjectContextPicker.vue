@@ -1,8 +1,10 @@
 <script setup lang="ts">
 import UiSelectionMark from '../../ui/UiSelectionMark.vue'
 import { computed, nextTick, onMounted, onUnmounted, ref } from 'vue'
+import { useI18n } from 'vue-i18n'
 import { Check, ChevronDown, Folder, Search } from 'lucide-vue-next'
 import { INK_FOCUS_CLASSES, SELECTED_ROW_CLASSES } from '../../ui/handDrawn'
+import { COMPOSER_LABEL_CLASSES } from '../team/composer/composerLabel'
 import { projectColorOf } from './projectColors'
 import ProjectIcon from './ProjectIcon.vue'
 import { useProjects } from './useProjects'
@@ -25,6 +27,7 @@ const emit = defineEmits<{
   'update:modelValue': [projectId: number | null]
 }>()
 
+const { t } = useI18n()
 const projects = useProjects()
 const open = ref(false)
 const query = ref('')
@@ -35,6 +38,9 @@ const selectedProject = computed(() => {
   if (props.modelValue === null) return null
   return projects.projects.find((p) => p.id === props.modelValue) ?? null
 })
+
+const selectedLabel = computed(() => selectedProject.value?.name ?? t('workHub.noProject'))
+const triggerTitle = computed(() => `${t('workHub.projectContextAria')}: ${selectedLabel.value}`)
 
 const filteredProjects = computed(() => {
   const q = query.value.trim().toLowerCase()
@@ -85,8 +91,8 @@ onUnmounted(() => {
       type="button"
       class="inline-flex cursor-pointer items-center gap-1.5 rounded-sm px-1.5 py-0.5 text-tiny text-muted transition-colors hover:bg-hover hover:text-ink"
       :class="INK_FOCUS_CLASSES"
-      title="Selecionar projeto"
-      aria-label="Contexto de projeto"
+      :title="triggerTitle"
+      :aria-label="triggerTitle"
       aria-haspopup="listbox"
       :aria-expanded="open"
       data-testid="project-context-picker"
@@ -99,8 +105,8 @@ onUnmounted(() => {
         class="size-3.5 shrink-0"
       />
       <Folder v-else class="size-3.5 shrink-0 text-faint" />
-      <span class="max-w-40 truncate">{{ selectedProject?.name ?? 'Sem projeto' }}</span>
-      <ChevronDown class="size-3 shrink-0 opacity-70" />
+      <span :class="['max-w-40 truncate', COMPOSER_LABEL_CLASSES]">{{ selectedLabel }}</span>
+      <ChevronDown :class="['size-3 shrink-0 opacity-70', COMPOSER_LABEL_CLASSES]" />
     </button>
 
     <div
@@ -119,12 +125,12 @@ onUnmounted(() => {
           ref="inputRef"
           v-model="query"
           type="text"
-          placeholder="Buscar projeto..."
+          :placeholder="t('sidebar.searchProjects')"
           class="min-w-0 flex-1 border-0 bg-transparent text-caption text-ink outline-none placeholder:text-faint"
         />
       </div>
 
-      <ul role="listbox" aria-label="Projetos" class="flex max-h-56 flex-col gap-0.5 overflow-y-auto p-1">
+      <ul role="listbox" :aria-label="t('workHub.projectContextAria')" class="flex max-h-56 flex-col gap-0.5 overflow-y-auto p-1">
         <li v-if="allowNone && !query.trim()" role="presentation">
           <button
             type="button"
@@ -140,7 +146,7 @@ onUnmounted(() => {
             @click="select(null)"
           >
             <Folder class="size-3.5 shrink-0 text-faint" />
-            <span class="min-w-0 flex-1 truncate">Sem projeto</span>
+            <span class="min-w-0 flex-1 truncate">{{ t('workHub.noProject') }}</span>
             <Check v-if="modelValue === null" class="size-3.5 shrink-0 text-accent" />
             <UiSelectionMark v-if="modelValue === null" />
           </button>
@@ -172,7 +178,7 @@ onUnmounted(() => {
         </li>
 
         <li v-if="filteredProjects.length === 0" class="px-2 py-3 text-center text-tiny text-faint">
-          Nenhum projeto encontrado.
+          {{ t('sidebar.noProjectFound') }}
         </li>
       </ul>
     </div>

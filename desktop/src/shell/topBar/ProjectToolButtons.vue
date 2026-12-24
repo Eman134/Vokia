@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { Brain, FolderTree, PanelRight } from 'lucide-vue-next'
+import { Brain, FolderTree, PanelRightClose, PanelRightOpen } from 'lucide-vue-next'
 import { useI18n } from 'vue-i18n'
 import { useLearningSuggestions } from '../../features/memory/useLearningSuggestions'
 import { useProjects } from '../../features/projects/useProjects'
@@ -61,7 +61,7 @@ function toggleMemory(projectId: number): void {
       :class="[TOOL_BUTTON_CLASSES, panel.columnShown ? TOOL_ACTIVE_CLASSES : TOOL_IDLE_CLASSES]"
       @click="panel.toggle()"
     >
-      <UiIcon :icon="PanelRight" :size="14" />
+      <UiIcon :icon="panel.columnShown ? PanelRightClose : PanelRightOpen" :size="14" />
     </button>
   </UiTooltip>
 </template>

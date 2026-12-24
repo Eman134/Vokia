@@ -5,6 +5,7 @@ import { useI18n } from 'vue-i18n'
 import { GitBranch, Search } from 'lucide-vue-next'
 import { useProjectPages } from '../../../shell/pagesIsland/useProjectPages'
 import { fetchCardWorkspaceOptions, type CardWorkspaceOptions } from '../../backlog/cardWorkspaceApi'
+import { COMPOSER_LABEL_CLASSES } from '../../team/composer/composerLabel'
 import { INK_FOCUS_CLASSES, SELECTED_ROW_CLASSES } from '../../../ui/handDrawn'
 
 export interface SelectedGitRef {
@@ -120,6 +121,7 @@ const filteredRefs = computed(() => {
   )
 })
 
+const refTitle = computed(() => `${t('workHub.selectRefTitle')}: ${activeLabel.value}`)
 const activeLabel = computed(
   () => props.modelValue?.label || options.value?.currentBranch || 'branch',
 )
@@ -176,13 +178,14 @@ onUnmounted(() => {
       type="button"
       class="inline-flex cursor-pointer items-center gap-1 rounded-sm px-1.5 py-0.5 text-tiny text-muted transition-colors hover:bg-hover hover:text-ink"
       :class="INK_FOCUS_CLASSES"
-      :title="t('workHub.selectRefTitle')"
+      :title="refTitle"
+      :aria-label="refTitle"
       aria-haspopup="listbox"
       :aria-expanded="open"
       @click="toggle"
     >
       <GitBranch class="size-3.5 shrink-0" />
-      <span class="max-w-36 truncate font-mono">{{ activeLabel }}</span>
+      <span :class="['max-w-36 truncate font-mono', COMPOSER_LABEL_CLASSES]">{{ activeLabel }}</span>
     </button>
 
     <div
