@@ -17,8 +17,7 @@ import PermissionInline from './PermissionInline.vue'
 import PausedAgents from './PausedAgents.vue'
 import UsageLimitNotice from './UsageLimitNotice.vue'
 import FlowSteps from './FlowSteps.vue'
-import Balloon from '../balloon/Balloon.vue'
-import BtwWindow from './bar/BtwWindow.vue'
+import BarNotices from './bar/BarNotices.vue'
 import { useErrorNotices } from '../balloon/useErrorNotices'
 import PanelShell from '../panel/PanelShell.vue'
 import { BAR_COLLAPSE_TOTAL_MS, BAR_ELEVATED_WRAP_CLASSES, BAR_FADE_CLASSES, BAR_POPUPS_CLASSES, BAR_PROTOTYPE_WRAP_CLASSES, BAR_SPRING, BAR_WRAP_CLASSES, PILL_CLASSES, PILL_ULTRA_CLASSES } from './bar/barClasses'
@@ -293,8 +292,7 @@ function onPointerLeave(): void {
         <VoiceCallCard :target="voiceCall.target" />
       </template>
       <template v-else>
-        <Balloon />
-        <BtwWindow />
+        <BarNotices :docked="props.docked" />
         <PanelShell v-if="!panelAnchoredToIcon" />
       </template>
     </div>

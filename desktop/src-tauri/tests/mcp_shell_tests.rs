@@ -172,14 +172,16 @@ fn lote_roda_em_paralelo_e_responde_na_ordem_enviada() {
     let dev = shell_agent(&world, project, &repo.0);
     bypass(&world, project);
 
-    let started = Instant::now();
+    // Cada comando só escreve depois de ver os outros dois rodando: em fila, nenhum escreveria.
+    let command = |own: &str, word: &str| {
+        format!("touch {own}; for i in $(seq 1 100); do [ -f um ] && [ -f dois ] && [ -f tres ] && echo {word} && break; sleep 0.1; done")
+    };
     let outcome = world.call(
         &dev,
         SHELL,
-        json!({ "commands": ["sleep 1 && echo primeiro", "sleep 1 && echo segundo", "sleep 1 && echo terceiro"] }),
+        json!({ "commands": [command("um", "primeiro"), command("dois", "segundo"), command("tres", "terceiro")] }),
     );
 
-    assert!(started.elapsed() < Duration::from_millis(2500), "levou {:?}", started.elapsed());
     assert!(!outcome.is_error, "{}", outcome.text);
     let first = outcome.text.find("primeiro").expect("primeiro");
     let second = outcome.text.find("segundo").expect("segundo");

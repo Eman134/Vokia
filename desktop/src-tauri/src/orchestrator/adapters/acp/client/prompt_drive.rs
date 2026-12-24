@@ -68,8 +68,7 @@ pub(super) async fn drive_prompt(
     let transport = &handle.transport;
     tokio::task::yield_now().await;
     drain_incoming(transport);
-    let prompt_fut = transport.request_unbounded(PROMPT_METHOD, params);
-    tokio::pin!(prompt_fut);
+    let mut reply = transport.start_request(PROMPT_METHOD, params).await?;
     let prompt_started = Instant::now();
     let mut children = ChildrenWatch::default();
     let mut children_interval = tokio::time::interval(CHILDREN_POLL_INTERVAL);
@@ -79,7 +78,7 @@ pub(super) async fn drive_prompt(
 
     let result = loop {
         tokio::select! {
-            res = &mut prompt_fut => break res,
+            res = reply.wait() => break res,
             _ = &mut idle_deadline => {
                 if should_extend_idle_deadline(handle, transport, &collector.activity, prompt_started).await {
                     idle_deadline.as_mut().reset(tokio::time::Instant::now() + BACKGROUND_RECHECK_INTERVAL);
@@ -93,8 +92,9 @@ pub(super) async fn drive_prompt(
                 }
             }
             incoming = transport.recv_incoming() => {
+                // Canal fechado é processo encerrado: a resposta já chegou ou já foi dada como falha.
                 let Some(msg) = incoming else {
-                    continue;
+                    break reply.wait().await;
                 };
                 idle_deadline.as_mut().reset(tokio::time::Instant::now() + ctx.limit);
                 collector.handle(transport, msg, ctx).await;

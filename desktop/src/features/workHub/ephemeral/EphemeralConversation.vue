@@ -11,6 +11,7 @@ import type { ExecutionMode } from '../../permissions/executionModes'
 import { useExecutionMode } from '../../permissions/useExecutionMode'
 import { useProjects } from '../../projects/useProjects'
 import { usePrototypeEditor } from '../../prototype/usePrototypeEditor'
+import BarNoticesSpacer from '../../team/bar/BarNoticesSpacer.vue'
 import ActionBar from '../../team/ActionBar.vue'
 import { useBarPlacement } from '../../team/bar/useBarPlacement'
 import { wantsExpandedComposer } from '../../team/bar/expandedDraft'
@@ -303,6 +304,7 @@ function applySuggestion(prompt: string): void {
           @stop="void stopActiveTurn()"
           @remove-queued="ephemeral.removeQueuedMessage(room.id, $event)"
         />
+        <BarNoticesSpacer v-if="hasMessages" @resize="scrollToBottom('auto')" />
       </div>
 
       <button

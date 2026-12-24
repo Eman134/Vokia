@@ -6,7 +6,7 @@ use std::time::{Duration, Instant};
 use serde_json::{json, Value};
 
 use crate::agents::Agent;
-use crate::claude::{Access, ProjectAccess};
+use crate::claude::{Access, ClaudeError, ProjectAccess, Reply};
 use crate::i18n::Locale;
 use crate::mcp::{
     Binding, ExchangeSlot, McpRelayManager, McpServer, RelaySessionGuard, StdioMcpServerConfig,
@@ -435,6 +435,77 @@ rl.on('line', (line) => {
         }
 
         let _ = std::fs::remove_dir_all(&project_dir);
+    });
+}
+
+// Falhas cobertas: o agente que morre no meio do prompt deixava o turno esperando (ou girando) para sempre; e o que pede
+// várias permissões de uma vez, logo ao receber o prompt, travava a resposta por disputar o stdin com o próprio pedido.
+const BURST_OR_DEATH_AGENT: &str = r#"
+const rl = require('readline').createInterface({ input: process.stdin });
+const reply = (id, result) => process.stdout.write(JSON.stringify({ jsonrpc: '2.0', id, result }) + '\n');
+const BURST = 40;
+let promptId = null;
+let answered = 0;
+rl.on('line', (line) => {
+  const msg = JSON.parse(line);
+  if (msg.method === 'session/new') return reply(msg.id, { sessionId: 'sess-1' });
+  if (msg.method === 'session/prompt') {
+    if (process.argv.includes('--die')) process.exit(7);
+    promptId = msg.id;
+    for (let i = 0; i < BURST; i += 1) {
+      process.stdout.write(JSON.stringify({ jsonrpc: '2.0', id: 9000 + i, method: 'session/request_permission', params: {
+        toolCall: { toolCallId: 'tc-' + i, title: 'Bash', kind: 'execute', rawInput: { command: 'echo ok' } },
+        options: [{ optionId: 'allow-once', kind: 'allow_once' }, { optionId: 'reject-once', kind: 'reject_once' }]
+      } }) + '\n');
+    }
+    return;
+  }
+  if (msg.method) return reply(msg.id, {});
+  answered += 1;
+  if (answered === BURST) reply(promptId, { stopReason: 'end_turn', text: 'fim' });
+});
+"#;
+
+async fn burst_or_death_turn(extra_args: &[&str]) -> Result<Reply, ClaudeError> {
+    let project_dir = temp_test_dir("acp-burst");
+    let attachments_dir = project_dir.join(".attachments");
+    let script = project_dir.join("agent.cjs");
+    std::fs::write(&script, BURST_OR_DEATH_AGENT).unwrap();
+    let mut provider = ProviderRegistry::seeded().get("opencode").unwrap();
+    provider.protocol = ProviderProtocol::Acp;
+    let args: Vec<String> = std::iter::once(script.to_string_lossy().to_string())
+        .chain(extra_args.iter().map(|arg| arg.to_string()))
+        .collect();
+    let access = Access::Project(ProjectAccess {
+        dir: &project_dir,
+        attachments: &attachments_dir,
+        extra_dirs: &[],
+        level: PermissionLevel::Liberado,
+        builtin_tools: true,
+    });
+    let pid = AtomicU32::new(0);
+    let pool = AcpRuntimePool::default();
+    let turn = pool.run_ephemeral_turn(
+        Path::new("node"), &args, "Dev", "", access, "teste", Some(&provider), None, Vec::new(), None, &pid, None,
+    );
+    let result = tokio::time::timeout(Duration::from_secs(30), turn).await.expect("o turno não pode ficar preso");
+    let _ = std::fs::remove_dir_all(&project_dir);
+    result
+}
+
+#[test]
+fn acp_responde_a_varias_permissoes_pedidas_logo_apos_o_prompt() {
+    tauri::async_runtime::block_on(async {
+        for _ in 0..8 {
+            burst_or_death_turn(&[]).await.expect("turno concluído");
+        }
+    });
+}
+
+#[test]
+fn acp_que_morre_no_meio_do_prompt_devolve_erro() {
+    tauri::async_runtime::block_on(async {
+        assert!(burst_or_death_turn(&["--die"]).await.is_err());
     });
 }
 

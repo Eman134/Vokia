@@ -300,6 +300,24 @@ fn historico_do_prototipo_mostra_a_conversa_de_cada_turno_do_agente() {
     assert_eq!((second["prompt"].as_str(), second["response"].as_str()), (Some("Aumente o título"), Some("Título maior")));
 }
 
+// Falha coberta: o agente assina "Argo", o turno se encerra por "argo"; os dois pedidos viravam um turno só e desfazer
+// o segundo apagava também o primeiro.
+#[test]
+fn desfazer_volta_so_o_ultimo_pedido_mesmo_com_o_agente_assinando_pelo_nome() {
+    let world = world();
+    let project = world.project("proto_undo_name");
+    let argo = world.leader(project);
+    let id = prototype(&world, &argo);
+    let start = crate::orchestrator::now_millis().unwrap() as i64 - 1_000;
+    patch(&world, &argo, &id, "Antes", "Entrar", Some("Argo"));
+    world.db().attach_turn_to_artifact_versions(project, "argo", start, "Crie o botão", "Criado").unwrap();
+    patch(&world, &argo, &id, "Entrar", "Acessar minha conta", Some("Argo"));
+
+    ok(&world, &argo, "prototype_undo_turn", json!({ "id": id, "agent": "Argo" }));
+
+    assert!(frame_html(&world, &argo, &id).contains("Entrar"), "{}", frame_html(&world, &argo, &id));
+}
+
 // Os arquivos em disco vencem o banco na leitura: quem muda o corpo por fora do protótipo precisa regravá-los.
 #[test]
 fn restaurar_editar_e_duplicar_mudam_o_que_o_prototipo_mostra() {

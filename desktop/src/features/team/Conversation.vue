@@ -13,6 +13,7 @@ import { useProjects } from '../projects/useProjects'
 import ConversationBanners from './conversation/ConversationBanners.vue'
 import ConversationSearchBar from './conversation/ConversationSearchBar.vue'
 import ConversationHeader from './conversation/ConversationHeader.vue'
+import BarNoticesSpacer from './bar/BarNoticesSpacer.vue'
 import ConversationTimeline from './conversation/ConversationTimeline.vue'
 import EmptyFeedGuide from './conversation/EmptyFeedGuide.vue'
 import PendingActivityList from './conversation/PendingActivityList.vue'
@@ -147,6 +148,7 @@ const showsComposer = computed(() => projects.selected !== null && feed.screen.k
         <ol v-if="feed.screen.kind !== 'logs' && queueItems.length > 0" :aria-label="t('team.queue.pendingLabel')" class="mt-3 flex w-full min-w-0 flex-col gap-3">
           <li v-for="request in queueItems" :key="request.id"><QueuedEntry :request="request" /></li>
         </ol>
+        <BarNoticesSpacer @resize="scroll.followEnd()" />
       </section>
       <button
         v-if="!followingEnd && hasVisibleElements"

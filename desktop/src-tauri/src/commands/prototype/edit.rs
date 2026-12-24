@@ -6,7 +6,7 @@ use tauri::{AppHandle, Manager};
 use crate::db::{ArtifactDocument, DbState};
 use crate::i18n::{format, locale_from_app, Locale};
 
-use super::history::snapshot_before_write;
+use super::history::{snapshot_before_write, writer_id};
 use super::lint::{ensure_frame_size, lint_frame_html};
 use super::model::{
     default_height, default_width, load_prototype, save_prototype, PrototypeDocument, PrototypeFrame, PrototypeNode,
@@ -157,9 +157,10 @@ pub(crate) fn prototype_edit_layers_exec(app: &AppHandle, args: PrototypeEditLay
     }
     match args.label.as_deref() {
         Some(label) => {
-            let _ = db.save_artifact_version(args.project_id, &args.id, Some(label), args.author.as_deref());
+            let author = args.author.as_deref().map(|author| writer_id(app, author));
+            let _ = db.save_artifact_version(args.project_id, &args.id, Some(label), author.as_deref());
         }
-        None => snapshot_before_write(db, locale, args.project_id, &args.id, args.author.as_deref()),
+        None => snapshot_before_write(app, db, args.project_id, &args.id, args.author.as_deref()),
     }
     let write = PrototypeWrite {
         frame_id: Some(&args.frame_id),
@@ -226,7 +227,7 @@ pub(crate) fn prototype_put_frame_exec(app: &AppHandle, args: PrototypePutFrameA
     let frame = proto.frame_mut(locale, &args.frame_id)?;
     let warnings = lint_frame_html(locale, frame.html.as_deref().unwrap_or_default(), &frame_ids);
     let revision = frame.revision;
-    snapshot_before_write(db, locale, args.project_id, &args.id, args.author.as_deref());
+    snapshot_before_write(app, db, args.project_id, &args.id, args.author.as_deref());
     let write = PrototypeWrite {
         frame_id: Some(&args.frame_id),
         author: args.author.as_deref(),
@@ -245,6 +246,6 @@ pub(crate) fn prototype_delete_frame_exec(app: &AppHandle, args: PrototypeDelete
     proto.frame_mut(locale, &args.frame_id)?;
     proto.frames.retain(|f| f.id != args.frame_id);
     proto.comments.retain(|comment| comment.frame_id != args.frame_id);
-    snapshot_before_write(db, locale, args.project_id, &args.id, None);
+    snapshot_before_write(app, db, args.project_id, &args.id, None);
     save_prototype(app, db, PrototypeWrite::new(args.project_id, &args.id), &proto)
 }
