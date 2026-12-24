@@ -3,6 +3,7 @@ use rusqlite::{params, Connection};
 use crate::agents::Team;
 use crate::events::Agent;
 
+use super::activity_texts::ActivityTexts;
 use super::agent_cards::{may_reassign, responsible_change_text};
 use super::cards::{activity_entry, find_card, normalize_public_id};
 use super::constants::{BACKLOG_LABEL_MAX_CHARS, GIT_REF_KINDS, IN_PROGRESS_LABEL, PLANNING_LABELS, USER_OWNER};
@@ -193,7 +194,7 @@ impl Db {
         if !unassigned && !may_reassign(requester, &item.who) {
             return Err(DbError::ResponsibleNotAllowed(item.id));
         }
-        let text = responsible_change_text(team, requester, &item.who, agent, unassigned);
+        let text = responsible_change_text(&ActivityTexts::of(&tx)?, team, requester, &item.who, agent, unassigned);
         item.activity
             .push(activity_entry(&item.id, item.activity.len() + 1, text));
         tx.execute(

@@ -81,6 +81,7 @@ pub(super) struct TurnLoop<'a, 's> {
     pub(super) locale: Locale,
     has_mcp_server: bool,
     pub(super) chain_verified: bool,
+    pub(super) chain_changed_project: bool,
     // Um lote é a entrega de trabalho até o próximo fim de cadeia; só ele exige revisão, e cada lote novo volta a exigi-la.
     pub(super) lote_open: bool,
     pub(super) rejections: u32,
@@ -112,6 +113,7 @@ impl<'a, 's> TurnLoop<'a, 's> {
             continuation,
             locale,
             chain_verified: false,
+            chain_changed_project: false,
             lote_open: false,
             rejections: 0,
             question_round_asked: false,
@@ -217,7 +219,7 @@ impl<'a, 's> TurnLoop<'a, 's> {
                 self.project_id(),
                 Speaker::from(self.turn.speaker.clone()),
                 self.exchange.scope(),
-                &error.user_message(),
+                &error.user_message_in(self.locale),
             );
         }
         Err(error)
@@ -240,6 +242,7 @@ impl<'a, 's> TurnLoop<'a, 's> {
             cancelled: self.cancelled(),
             pending_verification_items: Vec::new(),
             has_verification_evidence: self.chain_verified,
+            changed_project: self.chain_changed_project,
             is_leader: false,
             has_pending_plan_criteria: false,
             awaiting_plan_approval: false,

@@ -61,25 +61,56 @@ pub enum CallIntent {
     Careful,
 }
 
+/// Motor usado para transcrever áudio e voz no Vokia.
+#[derive(Debug, Clone, Copy, Default, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "kebab-case")]
+pub enum TranscriptionEngine {
+    #[default]
+    Whisper,
+    Hex,
+    OpenaiCompatible,
+    Deepgram,
+    CustomCli,
+}
+
 #[derive(Debug, Clone, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase", default)]
 pub struct WhisperConfig {
+    pub engine: TranscriptionEngine,
     pub model: String,
     pub language: String,
     pub live_preview: bool,
     /// Id do dispositivo no WebView; vazio usa o padrão do sistema.
     pub microphone_id: String,
     pub call_intent: CallIntent,
+    /// Caminho opcional do executável do Hex; vazio usa `hex` no PATH.
+    pub hex_path: String,
+    /// Comando externo com `{file}` (e opcional `{language}`).
+    pub custom_cli_command: String,
+    /// Base URL compatível com OpenAI (`/v1` ou `/v1/audio/transcriptions`).
+    pub api_url: String,
+    pub api_model: String,
+    pub api_key: String,
+    pub deepgram_api_key: String,
+    pub deepgram_model: String,
 }
 
 impl Default for WhisperConfig {
     fn default() -> Self {
         Self {
+            engine: TranscriptionEngine::default(),
             model: DEFAULT_MODEL_ID.to_string(),
             language: DEFAULT_LANGUAGE.to_string(),
             live_preview: true,
             microphone_id: String::new(),
             call_intent: CallIntent::default(),
+            hex_path: String::new(),
+            custom_cli_command: String::new(),
+            api_url: "https://api.openai.com/v1".to_string(),
+            api_model: "whisper-1".to_string(),
+            api_key: String::new(),
+            deepgram_api_key: String::new(),
+            deepgram_model: "nova-3".to_string(),
         }
     }
 }

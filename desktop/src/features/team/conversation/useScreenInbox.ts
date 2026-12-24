@@ -17,6 +17,7 @@ export interface ScopedCard {
   itemId: string | null
   channelId: number | null
   agent: string
+  roomId?: string | null
 }
 
 // Na thread, a decisão do card (ou de um item do plano dele) some enquanto o card vivo já a mostra.
@@ -26,7 +27,8 @@ export function decisionMatchesScreen(
   activeRootId: string | null | undefined,
   hasLiveRunCard: boolean,
 ): boolean {
-  if (screen.kind === 'logs') return false
+  // Thread avulsa mostra o próprio cartão; nenhum canal nem thread de card o repete.
+  if (screen.kind === 'logs' || card.roomId) return false
   if (card.itemId !== null) {
     if (screen.kind !== 'thread' || !activeRootId || hasLiveRunCard) return false
     return belongsToThread(card.itemId, activeRootId)
@@ -38,11 +40,11 @@ export function decisionMatchesScreen(
 }
 
 export function permissionMatchesScreen(
-  permission: { agent: string; itemId?: string; channelId?: number },
+  permission: { agent: string; itemId?: string; channelId?: number; roomId?: string },
   screen: ConversationScreen,
   hasLiveRunCard: boolean,
 ): boolean {
-  const card = { kind: PERMISSION_KIND, itemId: permission.itemId ?? null, channelId: permission.channelId ?? null, agent: permission.agent }
+  const card = { kind: PERMISSION_KIND, itemId: permission.itemId ?? null, channelId: permission.channelId ?? null, agent: permission.agent, roomId: permission.roomId }
   return decisionMatchesScreen(card, screen, screen.kind === 'thread' ? screen.itemId : null, hasLiveRunCard)
 }
 

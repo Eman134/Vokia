@@ -12,7 +12,7 @@ pub use engine::PlanContinuation;
 pub use model::{load_continuation_config, ContinuationDecision, ContinuationTrigger, TurnEndInput, TurnFailureKind};
 pub(in crate::orchestrator) use registry::ContinuationGuard;
 pub use registry::ContinuationRegistry;
-pub use signals::{classify_turn_failure, executed_action_tool, has_verification_evidence};
+pub use signals::{changed_project, classify_turn_failure, executed_action_tool, has_verification_evidence};
 
 pub const DEFAULT_CONTINUATION_ENABLED: bool = true;
 pub const DEFAULT_CONTINUATION_MAX_COUNT: u32 = 5;

@@ -1539,6 +1539,12 @@ fn comandos_de_equipe_enfileiram_e_pausam_pelo_commands_call_com_erros_localizad
 fn backlog_delete_item_apaga_so_o_card_com_plano_e_preserva_etapas_e_texto() {
     let world = world();
     let project = world.project("delete-so-card");
+    world
+        .app
+        .state::<crate::state::AppState>()
+        .permissions
+        .set_mode(world.app.handle(), project, crate::permissions::ExecutionMode::Bypass)
+        .expect("modo bypass");
     let argo = world.agent("argo", "Argo", project);
     let card_id = world.create(&argo, "Card com plano");
     let plan: crate::db::ItemPlanInput =

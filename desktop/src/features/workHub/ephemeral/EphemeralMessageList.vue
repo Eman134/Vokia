@@ -130,20 +130,10 @@ const parsedUsages = computed(() => {
   return map
 })
 
-const roomPermissions = computed(() =>
-  feed.permissions.filter((perm) =>
-    props.projectId === null
-      ? perm.projectId === null || perm.projectId === 0
-      : perm.projectId === props.projectId || perm.projectId === 0,
-  ),
-)
+const roomPermissions = computed(() => feed.permissions.filter((permission) => permission.roomId === props.roomId))
 
 const roomDecisions = computed(() =>
-  decisions.cards.filter((card) => {
-    if (card.kind === 'consentimento') return false
-    if (card.roomId) return card.roomId === props.roomId
-    return props.projectId !== null && card.projectId === props.projectId
-  }),
+  decisions.cards.filter((card) => card.kind !== 'consentimento' && card.kind !== 'permissao' && card.roomId === props.roomId),
 )
 </script>
 

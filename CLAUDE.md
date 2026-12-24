@@ -62,8 +62,8 @@ Ao adicionar, remover ou editar um comando, uma tool MCP ou um campo de argument
 ## Internacionalização (i18n)
 
 - **Sempre use i18n para todos os textos no idioma configurado pelo usuário (`pt-BR` e `en-US`) — nunca deixe strings hardcoded em um único idioma**, seja na interface ou no backend: inclui textos de UI, mensagens de erro/status, decisões/consentimentos, **prompts** do sistema e orquestração (`src-tauri/src/orchestrator/prompts.rs`), descrições/parâmetros/respostas de comandos e tools MCP (`src-tauri/src/commands/dispatcher/mod.rs`, `src-tauri/src/mcp/tools/`) e saídas de `vokia-cli`.
-- **Frontend (`src/`)**: use `useI18n()` / `i18n.global.t()` com chaves em `src/i18n/locales/pt-BR.json` e `en-US.json`.
-- **Backend (`src-tauri/`)**: use `crate::i18n` (`locale_from_app` / `locale_from_db` com `i18n::text`, `i18n::format` e `i18n::command_field`) e armazene os textos localizados em arquivos externos por idioma em `src-tauri/locales/pt-BR.json` e `src-tauri/locales/en-US.json` — não deixe textos localizados hardcoded no código Rust. Em `mcp/tools/`, respeite o teto em bytes de `tools/list` emitindo apenas o idioma ativo; ao localizar erros do dispatcher, mantenha `CommandError::classify_message` (`src-tauri/src/commands/error.rs`) compatível com ambos os idiomas.
+- **Frontend (`src/`)**: use `useI18n()` / `i18n.global.t()` com chaves nos arquivos por domínio de `src/i18n/locales/pt-BR/` e `en-US/`.
+- **Backend (`src-tauri/`)**: use `crate::i18n` (`locale_from_app` / `locale_from_db` com `i18n::text`, `i18n::format` e `i18n::command_field`) e armazene os textos localizados em arquivos externos por idioma por domínio em `src-tauri/locales/pt-BR/` e `src-tauri/locales/en-US/` — não deixe textos localizados hardcoded no código Rust. Em `mcp/tools/`, respeite o teto em bytes de `tools/list` emitindo apenas o idioma ativo; ao localizar erros do dispatcher, mantenha `CommandError::classify_message` (`src-tauri/src/commands/error.rs`) compatível com ambos os idiomas.
 
 ## Mensagens respeitam o escopo do canal
 
@@ -92,7 +92,7 @@ Ao adicionar, remover ou editar um comando, uma tool MCP ou um campo de argument
 - **Branch de desenvolvimento**: trabalhe sempre na branch `develop` (nunca faça commits diretos na `main`). Para levar mudanças para a `main`, abra um **Pull Request (PR)** de `develop` para `main`.
 - Conventional commits objetivos: `<tipo>(<escopo>): <assunto>` (até 50 caracteres, imperativo).
 - Sem trailers como `Co-Authored-By`.
-- Commits atômicos; não misture mudanças não relacionadas.
+- Commits agrupados: junte num mesmo commit as mudanças de uma mesma entrega (código, testes, i18n e docs), em vez de fragmentar em vários commits pequenos.
 
 ## Releases e CI/CD
 

@@ -16,12 +16,60 @@ function artifactLink(documentId: string, title: string): string {
   return `[${title}](artifact://${documentId})`
 }
 
-function describeElement(element: HtmlElementSelection): string {
-  const text = element.text ? ` "${element.text}"` : ''
-  return `\`${element.frameId}\` › \`${element.path || element.selector}\` <${element.tag}>${text}`
+const MAX_SNIPPET_CHARS = 140
+const INTERNAL_CLASS_RE = /\b__vokia_[\w-]*\b/g
+const ATTR_COMPONENT_RE = /\bdata-(?:v-)?component="([^"]+)"/i
+const ATTR_FILE_RE = /\bdata-(?:file|source)="([^"]+)"/i
+const ATTR_TESTID_RE = /\bdata-testid="([^"]+)"/i
+const ATTR_ARIA_RE = /\baria-label="([^"]+)"/i
+const ATTR_CLASS_RE = /\bclass="([^"]+)"/i
+
+function extractElementMeta(element: HtmlElementSelection): {
+  component: string | null
+  file: string | null
+  hints: string[]
+  snippet: string | null
+} {
+  const rawHtml = element.outerHtml ?? ''
+  const sanitizedHtml = rawHtml
+    .replace(INTERNAL_CLASS_RE, '')
+    .replace(/\s+class="\s*"/g, '')
+    .replace(/\s+/g, ' ')
+    .trim()
+  const component = ATTR_COMPONENT_RE.exec(sanitizedHtml)?.[1]?.trim() || null
+  const file = ATTR_FILE_RE.exec(sanitizedHtml)?.[1]?.trim() || null
+  const hints: string[] = []
+  const testId = ATTR_TESTID_RE.exec(sanitizedHtml)?.[1]?.trim()
+  const ariaLabel = ATTR_ARIA_RE.exec(sanitizedHtml)?.[1]?.trim()
+  const classes = (ATTR_CLASS_RE.exec(sanitizedHtml)?.[1] ?? '')
+    .split(/\s+/)
+    .map((c) => c.trim())
+    .filter((c) => c && !c.startsWith('__vokia_'))
+    .slice(0, 3)
+  if (classes.length > 0) hints.push(`.${classes.join('.')}`)
+  if (testId) hints.push(`testid=${testId}`)
+  if (ariaLabel) hints.push(`aria="${ariaLabel}"`)
+  const snippet = sanitizedHtml
+    ? sanitizedHtml.length > MAX_SNIPPET_CHARS
+      ? `${sanitizedHtml.slice(0, MAX_SNIPPET_CHARS)}…`
+      : sanitizedHtml
+    : null
+  return { component, file, hints, snippet }
 }
 
-// Mensagem que vai para o compositor: aponta o artefato, os frames e os elementos, e orienta o agente a editar por patch.
+function describeElement(element: HtmlElementSelection): string {
+  const text = element.text ? ` "${element.text}"` : ''
+  const meta = extractElementMeta(element)
+  const extras: string[] = []
+  if (meta.component) extras.push(`componente=${meta.component}`)
+  if (meta.file) extras.push(`arquivo=${meta.file}`)
+  if (meta.hints.length > 0) extras.push(meta.hints.join(' '))
+  const suffix = extras.length > 0 ? ` [${extras.join(', ')}]` : ''
+  const snippet = meta.snippet ? ` — \`${meta.snippet}\`` : ''
+  return `\`${element.frameId}\` › \`${element.path || element.selector}\` <${element.tag}>${text}${suffix}${snippet}`
+}
+
+// Mensagem que vai para o compositor: aponta o artefato, os frames e os elementos. Como editar fica no prompt do agente, não na conversa.
 export function agentRequestMessage(t: ComposerTranslation, target: AgentRequestTarget): string {
   const link = artifactLink(target.documentId, target.documentTitle)
   if (target.elements.length > 0) {
@@ -36,22 +84,43 @@ export interface PrototypeBarRoute {
   body: string
 }
 
-// Na ActionBar o pedido vai a quem foi @mencionado ou, sem menção, ao agente do protótipo; o corpo leva o link e a orientação de patch.
-export function prototypeBarRoute(target: PrototypeBarTarget | null, mention: Agent | null, body: string): PrototypeBarRoute | null {
+// Na ActionBar o pedido vai a quem foi @mencionado ou, sem menção, ao agente do protótipo; o corpo leva o link e a seleção atual.
+export function prototypeBarRoute(
+  target: PrototypeBarTarget | null,
+  mention: Agent | null,
+  body: string,
+  elements: readonly HtmlElementSelection[] = [],
+): PrototypeBarRoute | null {
   const to = mention ?? target?.assignee ?? null
   if (!target || !to) return null
   const link = artifactLink(target.documentId, target.title)
+  if (elements.length > 0) {
+    const targets = elements.map(describeElement).join('; ')
+    return { to, body: globalT('prototype.request.barSelection', { link, targets, prompt: body }) }
+  }
   return { to, body: globalT('prototype.request.bar', { link, prompt: body }) }
 }
 
 export function prototypeCallRequest(
-  target: { documentId: string; title: string },
+  target: { documentId: string; title: string; elements?: readonly HtmlElementSelection[] },
   intent: 'direct' | 'balanced' | 'careful',
   speech: string,
 ): string {
   const link = artifactLink(target.documentId, target.title)
   const guidance = globalT(`prototype.request.callGuidance.${intent}`)
-  return globalT('prototype.request.call', { link, guidance, prompt: speech })
+  const elements = target.elements ?? []
+  const selectionContext =
+    elements.length > 0
+      ? globalT('prototype.request.callSelection', {
+          targets: elements.map(describeElement).join('; '),
+        })
+      : ''
+  return globalT('prototype.request.call', {
+    link,
+    selection: selectionContext,
+    guidance,
+    prompt: speech,
+  })
 }
 
 export function prototypeCardRequest(

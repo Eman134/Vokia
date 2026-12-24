@@ -139,6 +139,7 @@ fn create_operation(args: &str) -> Result<CardOperation, String> {
     Ok(CardOperation::Create {
         title: title.to_string(),
         description: (!description.is_empty()).then(|| description.to_string()),
+        priority: None,
         responsible: None,
     })
 }

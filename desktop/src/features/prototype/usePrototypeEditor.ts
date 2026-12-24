@@ -4,6 +4,7 @@ import type { ArtifactVersion } from '../artifacts/artifactApi'
 import { savePrototypeMode } from '../permissions/executionModeApi'
 import { useProjects } from '../projects/useProjects'
 import type { Agent } from '../team/events'
+import type { HtmlElementSelection } from './prototypeHtmlBridge'
 import type { DEVICE_PRESETS } from './prototypeTypes'
 
 export type PrototypeTool = 'select' | 'pan' | 'interact'
@@ -57,6 +58,8 @@ export const usePrototypeEditor = defineStore('prototypeEditor', () => {
   const coveredRightPx = ref(0)
   // Versão aberta para comparar lado a lado com o estado atual.
   const comparing = shallowRef<ArtifactVersion | null>(null)
+  // Elementos selecionados no canvas atual; usados por chamadas de voz para resolver "isso"/"esse botão".
+  const selectedElements = shallowRef<readonly HtmlElementSelection[]>([])
 
   const projects = useProjects()
   const active = computed(() => actions.value !== null)
@@ -106,6 +109,7 @@ export const usePrototypeEditor = defineStore('prototypeEditor', () => {
     panel.value = null
     sidePanelRem.value = 0
     comparing.value = null
+    selectedElements.value = []
   }
 
   function togglePanel(next: PrototypePanel): void {
@@ -129,6 +133,7 @@ export const usePrototypeEditor = defineStore('prototypeEditor', () => {
     sidePanelRem,
     coveredRightPx,
     comparing,
+    selectedElements,
     assignee,
     active,
     mainDocumentId,

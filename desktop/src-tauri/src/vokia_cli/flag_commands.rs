@@ -22,7 +22,7 @@ const FLAG_COMMANDS: &[FlagCommand] = &[
         cli: "create-card",
         tool: "create_card",
         required: &[("--title", "title")],
-        optional: &[("--description", "description"), ("--flow", "flow"), ("--team", "flow")],
+        optional: &[("--description", "description"), ("--priority", "priority"), ("--flow", "flow"), ("--team", "flow")],
     },
     FlagCommand {
         cli: "move-card",

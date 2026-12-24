@@ -1,4 +1,4 @@
-import { computed, ref } from 'vue'
+import { computed, ref, watch } from 'vue'
 import { defineStore } from 'pinia'
 import { onEvent } from '../team/eventRegistry'
 import { t } from '../../i18n'
@@ -9,7 +9,7 @@ import { answerDecision, dismissDecision } from '../team/teamApi'
 import { listAnsweredDecisions, listPendingDecisions, type AnsweredDecision } from '../team/taskCard/taskCardApi'
 import { useFeed } from '../team/useFeed'
 import { useLogs } from '../team/useLogs'
-import { UNDO_WINDOW_MS, type CardKind } from './decisionCopy'
+import { UNDO_WINDOW_MS, type CardKind, type RoundAnswer } from './decisionCopy'
 
 export interface PanelCard {
   key: string
@@ -43,6 +43,11 @@ interface Awaiting {
   timer: ReturnType<typeof setTimeout>
 }
 
+export interface RoundDraft {
+  step: number
+  answers: RoundAnswer[]
+}
+
 export interface AnswerLogEntry {
   decisionId: number
   text: string
@@ -64,6 +69,9 @@ export const useDecisions = defineStore('decisions', () => {
   const answerLogTotal = ref(0)
   const open = ref(false)
   const awaiting = new Map<number, Awaiting>()
+  // O cartão desmonta ao fechar o painel ou trocar de tela; o que já foi respondido da rodada fica aqui.
+  const roundDrafts = new Map<number, RoundDraft>()
+  const alertIds = new Map<number, string>()
 
   function belongsToSelectedProject(projectId: number | null): boolean {
     return projectId === null || projectId === (projects.selected?.id ?? null)
@@ -126,6 +134,7 @@ export const useDecisions = defineStore('decisions', () => {
       itemId: permission.itemId ?? null,
       channelId: permission.channelId ?? null,
       projectId: null,
+      roomId: permission.roomId ?? null,
     })),
     ...pending.value
       .filter((decision) => belongsToSelectedProject(decision.projectId))
@@ -144,10 +153,23 @@ export const useDecisions = defineStore('decisions', () => {
       }
       // Com o painel aberto a decisão já está à vista.
       if (!open.value && belongsToSelectedProject(event.projectId)) {
-        balloons.alert(t('decisions.pendingTitle'), event.title, 'conversa', { log: false })
+        alertIds.set(event.id, balloons.alert(t('decisions.pendingTitle'), event.title, 'conversa', { log: false }))
       }
     }
   }
+
+  // O balão fica por cima dos botões do cartão: com a decisão à vista ou já resolvida, ele só atrapalha.
+  function dismissAlert(id: number): void {
+    const alertId = alertIds.get(id)
+    if (alertId === undefined) return
+    alertIds.delete(id)
+    balloons.dismiss(alertId, false)
+  }
+
+  watch(pending, (current) => {
+    const open = new Set(current.map((decision) => decision.id))
+    for (const id of [...alertIds.keys()]) if (!open.has(id)) dismissAlert(id)
+  })
 
   // Decisão respondida é histórico da conversa: volta do banco com o horário original.
   function restoreAnsweredDecisions(answered: AnsweredDecision[]): void {
@@ -240,6 +262,7 @@ export const useDecisions = defineStore('decisions', () => {
       return
     }
     awaiting.delete(id)
+    roundDrafts.delete(id)
     const record = resolved.value.find((candidate) => candidate.decisionId === id)
     if (record !== undefined) {
       record.sent = true
@@ -303,6 +326,7 @@ export const useDecisions = defineStore('decisions', () => {
   function resolveExternal(event: VokiaDecisionResolved): void {
     const decision = pending.value.find((candidate) => candidate.id === event.id)
     if (decision === undefined) return
+    roundDrafts.delete(event.id)
     pending.value = pending.value.filter((candidate) => candidate.id !== event.id)
     const answerText = event.answer ?? null
     if (!resolved.value.some((entry) => entry.decisionId === event.id)) {
@@ -319,7 +343,7 @@ export const useDecisions = defineStore('decisions', () => {
     logs.markRead(`decision:${event.id}`)
   }
 
-  return { pending, resolved, createdAt, answerLog, answerLogTotal, cards, pendingCount, open, apply, resolveExternal, restore, answer, dismiss, flush, undo, answerPermission, forgetResolved, setOpen, toggle, stop }
+  return { pending, resolved, createdAt, answerLog, answerLogTotal, roundDrafts, cards, pendingCount, open, apply, dismissAlert, resolveExternal, restore, answer, dismiss, flush, undo, answerPermission, forgetResolved, setOpen, toggle, stop }
 })
 
 export function registerDecisionEvents(): void {

@@ -73,8 +73,16 @@ pub(in crate::orchestrator) struct BranchOutcome<'a> {
     pub(in crate::orchestrator) batch: Option<u64>,
     pub(in crate::orchestrator) parallel_result: Option<String>,
     pub(in crate::orchestrator) reply_to: Option<&'a Agent>,
+    pub(in crate::orchestrator) awaits_return: bool,
     pub(in crate::orchestrator) feedback: bool,
     pub(in crate::orchestrator) interrupted_by_user: bool,
+}
+
+impl BranchOutcome<'_> {
+    // Fluxo completo repassado (nem ramo paralelo, nem consulta) não tem a quem voltar: quem repassou já saiu de cena.
+    fn waiting_requester(&self) -> Option<&Agent> {
+        self.reply_to.filter(|_| self.parallel || self.awaits_return)
+    }
 }
 
 // O ramo terminou (concluído ou não). Limpa a delegação ativa, fecha o ramo e acorda o líder quando necessário.
@@ -101,10 +109,10 @@ pub(in crate::orchestrator) async fn release_branch(
         return;
     }
     let Some(item) = outcome.item_id else {
-        if wakes && outcome.parallel && outcome.batch.is_none() {
+        if wakes && (outcome.parallel || outcome.stopped.is_some()) && outcome.batch.is_none() {
             if let Some(requester) = outcome
                 .reply_to
-                .filter(|agent| **agent != Agent::ember() && base_agent(agent) != base_agent(&key.agent))
+                .filter(|agent| base_agent(agent) != base_agent(&key.agent))
             {
                 let base = base_agent(&key.agent);
                 let agent_name = team.name_of(&base);
@@ -140,7 +148,7 @@ pub(in crate::orchestrator) async fn release_branch(
         return;
     };
     let failed = outcome.stopped.is_some();
-    let leader = resolve_card_leader(app, team, key.project_id, item, outcome.reply_to);
+    let leader = resolve_card_leader(app, team, key.project_id, item, outcome.waiting_requester());
     let base = base_agent(&key.agent);
     let agent_name = team.name_of(&base);
     // Não marca a etapa como concluída se o turno abriu decisão pendente (STAGE_WAITING)
@@ -217,13 +225,16 @@ pub(in crate::orchestrator) async fn release_branch(
         }
         return;
     }
+    let mut requester_resumes = false;
     if branch_closed.is_some()
         && base_agent(&leader) != base
-        && (outcome.parallel || has_pending_plan_stages(app, key.project_id, item))
+        && (outcome.parallel || outcome.awaits_return || has_pending_plan_stages(app, key.project_id, item))
     {
-        wake_for_branch_completion(app, state, key, &leader, agent_name, item, &outcome);
+        let woken = wake_for_branch_completion(app, state, key, &leader, agent_name, item, &outcome);
+        requester_resumes = woken && outcome.awaits_return;
     }
-    if branch_closed.is_some() {
+    // Quem consultou ainda vai concluir o pedido: o encerramento sai quando o turno dele fechar.
+    if branch_closed.is_some() && !requester_resumes {
         flush_card_settlements_if_settled(app, state, key.project_id, item, None);
     }
 }

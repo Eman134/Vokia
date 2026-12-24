@@ -18,6 +18,8 @@ import { useRoster } from '../team/useRoster'
 import {
   acceptsTypedAnswer,
   actionsFor,
+  answerLabel,
+  choiceOptions,
   chosenAnswer as pickAnswer,
   isCheckpoint,
   KIND_LABELS,
@@ -28,6 +30,7 @@ import {
   type CardAction,
 } from './decisionCopy'
 import QuestionRound from './QuestionRound.vue'
+import { useDismissAlertOnSight } from './useDismissAlertOnSight'
 import { useDecisions, type PanelCard, type ResolvedEntry } from './useDecisions'
 
 const props = defineProps<{
@@ -45,6 +48,8 @@ const decisions = useDecisions()
 const backlog = useBacklog()
 const navigation = useNavigation()
 const roster = useRoster()
+const root = ref<HTMLElement | null>(null)
+useDismissAlertOnSight(root, () => props.card.decisionId)
 const selected = ref<string | null>(null)
 const otherText = ref('')
 const motiveAction = ref<CardAction | null>(null)
@@ -56,6 +61,8 @@ const actions = computed(() => actionsFor(props.card.kind, name.value, props.car
 const checkpoint = computed(() => isCheckpoint(props.card.kind, props.card.options))
 const isRound = computed(() => props.card.questions.length > 0)
 const isChoice = computed(() => !isRound.value && acceptsTypedAnswer(props.card.kind, props.card.options.length))
+const options = computed(() => choiceOptions(props.card.kind, props.card.options))
+const resolvedAnswer = computed(() => answerLabel(props.card.questions, props.resolved?.answer ?? ''))
 const subject = computed(() => (props.card.kind === 'permissao' ? props.card.detail : props.card.title))
 const chosenAnswer = computed(() => pickAnswer(selected.value, otherText.value))
 const isAttentionKind = computed(
@@ -152,6 +159,7 @@ function dismissChoice(): void {
 
 <template>
   <li
+    ref="root"
     class="min-w-0 list-none"
     :class="
       asMessage
@@ -232,7 +240,7 @@ function dismissChoice(): void {
         <span class="inline-flex items-center gap-1.5 font-medium" :class="resolved.sent ? 'text-ok' : 'text-accent'" :data-testid="resolved.sent ? 'decision-sent-status' : 'decision-sending-status'">
           <UiIcon v-if="resolved.sent" :icon="Check" :size="13" />
           <span v-else class="size-2 rounded-full bg-accent animate-pulse" aria-hidden="true" />
-          <span v-if="resolved.answer">{{ resolved.answer }} ·</span>
+          <span v-if="resolvedAnswer">{{ resolvedAnswer }} ·</span>
           {{ resolved.sent ? t('decisions.sentToAgent') : t('decisions.sendingToAgent') }}
         </span>
         <div v-if="!resolved.sent && resolved.decisionId !== null" class="flex items-center gap-1.5">
@@ -266,11 +274,11 @@ function dismissChoice(): void {
           </div>
         </div>
         <div
-          v-else-if="resolved.answer"
+          v-else-if="resolvedAnswer"
           class="mt-2.5 flex items-center gap-2 rounded-sm border border-ok bg-ok-soft/60 px-2.5 py-1.5 text-small text-ink"
         >
           <UiIcon :icon="Check" :size="13" class="shrink-0 text-ok" />
-          <span class="min-w-0 flex-1 wrap-break-word font-medium">{{ resolved.answer }}</span>
+          <span class="min-w-0 flex-1 wrap-break-word font-medium">{{ resolvedAnswer }}</span>
         </div>
         <div class="mt-2.5 flex flex-wrap items-center justify-between gap-2 border-t border-line/70 pt-2">
           <span
@@ -302,9 +310,9 @@ function dismissChoice(): void {
     </template>
     <QuestionRound v-else-if="isRound" :card="card" :spoken="spoken" />
     <template v-else-if="isChoice">
-      <div v-if="card.options.length > 0" class="mt-2.5 flex flex-wrap gap-1.5">
+      <div v-if="options.length > 0" class="mt-2.5 flex flex-wrap gap-1.5">
         <UiChip
-          v-for="option in card.options"
+          v-for="option in options"
           :key="option"
           :label="option"
           :selected="selected === option"

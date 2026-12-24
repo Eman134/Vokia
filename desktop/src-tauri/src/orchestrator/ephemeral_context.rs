@@ -2,6 +2,7 @@ use std::collections::{HashMap, HashSet};
 
 use crate::agents::{Agent, Team as AgentTeam};
 use crate::db::{EphemeralMessage, EphemeralRoom, OrchestrationSnapshot};
+use crate::i18n::{self, Locale};
 
 const RECENT_VERBATIM_LIMIT: usize = 6;
 const DIGEST_LINE_MAX_CHARS: usize = 140;
@@ -184,6 +185,10 @@ pub(crate) fn build_flow_context_anchor(
 /// - Sempre ancora o flow/time ativo de forma compacta.
 /// - Em `--resume`: envia apenas a âncora + eventuais falas recentes de outros agentes (economia de tokens).
 /// - Em sessão nova/reiniciada: compacta histórico antigo em 1 linha por mensagem e mantém as últimas 6 íntegras.
+pub(crate) fn delegated_prompt(locale: Locale, from: &str, request: &str, user_text: &str) -> String {
+    i18n::format(locale, "ephemeral.delegatedPrompt", &[("from", from), ("request", request), ("userText", user_text)])
+}
+
 pub(crate) fn build_consistent_prompt(
     flow_anchor: &str,
     history: &[EphemeralMessage],

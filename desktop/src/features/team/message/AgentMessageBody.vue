@@ -83,6 +83,7 @@ const canCollapseConfirmations = computed(() => content.confirmationRows.value.l
     v-if="content.visualPreviews.value.length > 0"
     :attachments="content.visualPreviews.value"
     compact
+    require-preview
     class="mt-1"
     data-testid="agent-visual-previews"
   />

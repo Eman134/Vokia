@@ -26,6 +26,7 @@ pub use stdio_relay::{
 };
 pub use tools::ToolScope;
 pub(crate) use tools::MAX_DELEGATIONS_PER_REPLY;
+pub(crate) use slot::is_consult_kind;
 pub use slot::{Delegation, DelegationIntent, ExchangeOutcome, ExchangeSlot, SlotDecision, MAX_QUESTIONS_PER_ROUND};
 
 pub const SERVER_NAME: &str = "vokia";
@@ -182,6 +183,10 @@ mod prototype_tests;
 #[cfg(test)]
 #[path = "../../tests/mcp_command_confirmation_tests.rs"]
 mod command_confirmation_tests;
+
+#[cfg(test)]
+#[path = "../../tests/mcp_journey_flow_tests.rs"]
+mod journey_flow_tests;
 
 #[cfg(test)]
 #[path = "../../tests/mcp_planning_tests.rs"]

@@ -98,6 +98,9 @@ pub struct RequestContext {
     pub ping_seconds: Option<u64>,
     // Orquestrador que delegou e seguiu atendendo: a resposta final do fluxo vai para ele como mensagem, sem abrir turno.
     pub reply_to: Option<crate::events::Agent>,
+    // Consulta: quem delegou parou o próprio trabalho à espera deste resultado e é acordado com ele.
+    #[serde(default)]
+    pub awaits_return: bool,
     // Aviso (delegate com notify): ao terminar, a resposta do agente volta a reply_to como novo pedido.
     #[serde(default)]
     pub feedback: bool,
@@ -127,6 +130,7 @@ impl RequestContext {
             resumed_run: None,
             ping_seconds: None,
             reply_to: None,
+            awaits_return: false,
             feedback: false,
             steer: false,
             silent: false,

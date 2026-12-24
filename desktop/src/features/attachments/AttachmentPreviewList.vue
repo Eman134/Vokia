@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { computed } from 'vue'
 import { INK_FOCUS_CLASSES } from '../../ui/handDrawn'
 import UiIcon from '../../ui/UiIcon.vue'
 import UiImageViewer from '../../ui/UiImageViewer.vue'
@@ -10,10 +11,12 @@ const props = withDefaults(
     attachments: Attachment[]
     compact?: boolean
     align?: 'start' | 'end'
+    requirePreview?: boolean
   }>(),
   {
     compact: false,
     align: 'start',
+    requirePreview: false,
   },
 )
 
@@ -28,15 +31,20 @@ const THUMB_BUTTON_CLASSES = `shrink-0 cursor-zoom-in rounded-sm ${INK_FOCUS_CLA
 const EXPAND_LABEL_PREFIX = 'Ampliar'
 
 const { previews, expanded } = useAttachmentPreviews(() => props.attachments)
+const visibleAttachments = computed(() =>
+  props.requirePreview
+    ? props.attachments.filter((attachment) => Boolean(previews.value[attachment.path]))
+    : props.attachments,
+)
 </script>
 
 <template>
   <ul
-    v-if="attachments.length > 0"
+    v-if="visibleAttachments.length > 0"
     :class="[LIST_BASE_CLASSES, align === 'end' ? 'justify-end' : 'justify-start']"
   >
     <li
-      v-for="attachment in attachments"
+      v-for="attachment in visibleAttachments"
       :key="attachment.path"
       :title="attachment.size ? `${attachment.name} (${attachment.size})` : attachment.name"
       :data-attachment-name="attachment.name"

@@ -11,6 +11,7 @@ import SettingsSection from '../SettingsSection.vue'
 import SettingLabel from '../row/SettingLabel.vue'
 import { ERROR_CLASSES, ROW_CLASSES } from '../row/settingRowClasses'
 import MicrophoneSettings from './MicrophoneSettings.vue'
+import TranscriptionEngineSettings from './TranscriptionEngineSettings.vue'
 import WhisperModelList from './WhisperModelList.vue'
 import { useWhisperSettings } from './useWhisperSettings'
 
@@ -43,17 +44,22 @@ const intentOptions = computed(() =>
     <p v-if="loading" class="text-caption text-muted">{{ t('common.loading') }}</p>
 
     <template v-if="status">
-      <h3 :class="GROUP_CLASSES">{{ t('settings.transcription.modelsLabel') }}</h3>
-      <p v-if="!status.ready" class="pb-2 text-small text-warn">{{ t('settings.transcription.modelNeeded') }}</p>
-      <WhisperModelList
-        :status="status"
-        :downloading="downloadingModel"
-        :progress="progress"
-        :percent="progressPercent"
-        @choose="void update({ model: $event })"
-        @download="void download($event)"
-        @remove="void remove($event)"
-      />
+      <h3 :class="GROUP_CLASSES">{{ t('settings.transcription.engineGroup') }}</h3>
+      <TranscriptionEngineSettings :status="status" @save="void update($event)" />
+
+      <template v-if="status.engine === 'whisper'">
+        <h3 :class="GROUP_CLASSES">{{ t('settings.transcription.modelsLabel') }}</h3>
+        <p v-if="!status.ready" class="pb-2 text-small text-warn">{{ t('settings.transcription.modelNeeded') }}</p>
+        <WhisperModelList
+          :status="status"
+          :downloading="downloadingModel"
+          :progress="progress"
+          :percent="progressPercent"
+          @choose="void update({ model: $event })"
+          @download="void download($event)"
+          @remove="void remove($event)"
+        />
+      </template>
 
       <h3 :class="GROUP_CLASSES">{{ t('settings.transcription.microphoneGroup') }}</h3>
       <MicrophoneSettings

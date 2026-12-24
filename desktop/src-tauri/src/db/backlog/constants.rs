@@ -38,18 +38,15 @@ pub(super) const CLOSED_BY_USER: &str = "usuario";
 pub(super) const CLOSED_BY_AUTOMATIC: &str = "automatico";
 pub(super) const CLOSERS: &[&str] = &[CLOSED_BY_USER, CLOSED_BY_AUTOMATIC];
 pub(super) const USER_OWNER: &str = "voce";
-pub(super) const USER_ACTOR_NAME: &str = "Você";
 pub(super) const USER_CARD_TYPE: &str = "feature";
 pub(super) const AGENT_CARD_TYPE: &str = "task";
 pub(super) const NEW_CARD_STATE: &str = "vazio";
 pub(super) const TRIAGE_CARD_STATE: &str = "triagem";
-pub(super) const USER_CREATED_TEXT: &str = "Pedido criado por você.";
-pub(super) const CONVERSATION_CREATED_TEXT: &str = "Pedido criado a partir de uma mensagem da conversa.";
+pub(super) const USER_CREATED_TEXT: &str = "cardActivity.userCreated";
+pub(super) const CONVERSATION_CREATED_TEXT: &str = "cardActivity.conversationCreated";
 pub(super) const ACTIVITY_TIME_FORMAT: &str = "%d/%m/%Y, %H:%M:%S";
-pub(super) const PLAN_CARD_CREATED_TEXT: &str = "Etapa criada pelo plano aceito do item";
-pub(super) const PLAN_IMPORTED_TEXT: &str = "Plano importado";
+pub(super) const PLAN_IMPORTED_TEXT: &str = "cardActivity.planImported";
 pub(super) const USER_REQUEST_SEPARATOR: &str = "\n\n---\n";
-pub(super) const USER_REQUEST_EDIT_LABEL: &str = "o pedido do usuário";
 
 // Só pontuação de frase: `+` e `#` no fim mudam o sentido (C, C++, C#).
 pub(super) const SENTENCE_PUNCTUATION: &[char] = &['.', '!', '?', ':', ';', ',', '…'];

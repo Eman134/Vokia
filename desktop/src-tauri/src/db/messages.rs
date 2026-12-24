@@ -89,6 +89,18 @@ impl Db {
         .map_err(Into::into)
     }
 
+    pub fn last_card_reply(&self, project_id: i64, item_id: &str) -> Result<Option<String>, DbError> {
+        Ok(self
+            .conn()?
+            .query_row(
+                "SELECT text FROM messages WHERE project_id = ?1 AND item_id = ?2 AND from_agent <> 'user' \
+                 AND to_agent = 'user' AND trim(text) <> '' ORDER BY id DESC LIMIT 1",
+                params![project_id, item_id],
+                |row| row.get(0),
+            )
+            .optional()?)
+    }
+
     pub fn clear_messages(&self, project_id: i64) -> Result<(), DbError> {
         self.clear_messages_scoped(project_id, None)
     }

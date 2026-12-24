@@ -1,6 +1,7 @@
 use chrono::Local;
 use rusqlite::{params, Connection, OptionalExtension};
 
+use super::activity_texts::ActivityTexts;
 use super::agent_cards::{create_agent_card, move_agent_card, update_agent_card};
 use super::constants::{ACTIVITY_TIME_FORMAT, BACKLOG_PRIORITIES, BOARD_COLUMNS, CONVERSATION_CREATED_TEXT, DEFAULT_COLUMN, DONE_COLUMN, EXECUTION_STYLES, NEW_CARD_STATE, ORIGIN_AGENT, ORIGIN_CONVERSATION, ORIGIN_USER, SENTENCE_PUNCTUATION, USER_CARD_TYPE, USER_CREATED_TEXT, USER_OWNER, USER_REQUEST_SEPARATOR};
 use super::model::{Activity, AgentActor, BacklogItem, CardDraft, CardOperation, CardResult, NewCard};
@@ -133,13 +134,28 @@ pub(super) fn normalize_public_id(raw: &str) -> Option<String> {
     }
 }
 
-pub(super) fn next_card_id(conn: &Connection, project_id: i64, _title: &str) -> Result<(String, i64), DbError> {
+// Conta também os cards já apagados que deixaram histórico: um id reaproveitado herdaria mensagens e execuções alheias.
+fn highest_card_number(conn: &Connection, project_id: i64) -> Result<i64, DbError> {
+    Ok(conn.query_row(
+        "SELECT COALESCE(MAX(CAST(SUBSTR(id, 2) AS INTEGER)), 0) FROM ( \
+            SELECT id FROM backlog_items WHERE project_id = ?1 \
+            UNION ALL SELECT item_id FROM messages WHERE project_id = ?1 \
+            UNION ALL SELECT item_id FROM task_executions WHERE project_id = ?1 \
+            UNION ALL SELECT item_id FROM orch_runs WHERE project_id = ?1 \
+            UNION ALL SELECT item_id FROM decisions WHERE project_id = ?1 \
+         ) WHERE id GLOB 'T[0-9]*'",
+        [project_id],
+        |row| row.get(0),
+    )?)
+}
+
+pub(in crate::db) fn next_card_id(conn: &Connection, project_id: i64, _title: &str) -> Result<(String, i64), DbError> {
     let position: i64 = conn.query_row(
         "SELECT COALESCE(MAX(position), 0) + 1 FROM backlog_items WHERE project_id = ?1",
         [project_id],
         |row| row.get(0),
     )?;
-    let mut n = 1i64;
+    let mut n = highest_card_number(conn, project_id)? + 1;
     loop {
         let id = format!("T{n}");
         if !card_id_taken(conn, project_id, &id)? {
@@ -297,7 +313,7 @@ impl Db {
             owner: USER_OWNER,
             description: normalized_description(card.description.as_deref()),
             origin,
-            activity: vec![activity_entry(&id, 1, text.to_string())],
+            activity: vec![activity_entry(&id, 1, ActivityTexts::of(&tx)?.text(text))],
             links: card.links.clone(),
         };
         insert_card(&tx, project_id, &fresh_card(&id, draft), position)?;
@@ -321,6 +337,7 @@ impl Db {
                 CardOperation::Create {
                     title,
                     description,
+                    priority,
                     responsible,
                 } => create_agent_card(
                     &tx,
@@ -328,6 +345,7 @@ impl Db {
                     actor,
                     title,
                     description.as_deref(),
+                    priority.as_deref(),
                     responsible.as_ref(),
                 )?,
                 CardOperation::Move { id, column } => {

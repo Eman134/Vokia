@@ -3,6 +3,11 @@ import { fileUrlToPath, isImageAttachmentPath, normalizePathKey, type Attachment
 const MAX_VISUAL_PREVIEWS = 6
 const MD_IMAGE_OR_LINK_RE = /!?\[[^\]]*\]\(([^)\s]+)\)/g
 const PATH_TOKEN_RE = /(?:file:\/\/(?:localhost\/|\/)?|[A-Za-z]:[\\/]|\/|\b[\w.-]+[\\/])[^\s`"'<>()]+\.(?:png|jpe?g|webp|gif|svg)/gi
+const INTERNAL_PREVIEW_DIR_RE = /(?:^|\/)prototype-inspections(?:\/|$)/i
+
+function isInternalInspectionPath(path: string): boolean {
+  return INTERNAL_PREVIEW_DIR_RE.test(path.replace(/\\/g, '/'))
+}
 
 function normalizeFilePath(raw: string, projectPath?: string): string {
   const withoutScheme = fileUrlToPath(raw.trim())
@@ -34,7 +39,7 @@ export function extractAgentVisualPreviews(
   const pushCandidate = (raw: string): void => {
     if (results.length >= MAX_VISUAL_PREVIEWS) return
     const resolved = normalizeFilePath(raw, projectPath)
-    if (!resolved || !isImageAttachmentPath(resolved)) return
+    if (!resolved || !isImageAttachmentPath(resolved) || isInternalInspectionPath(resolved)) return
     const key = normalizePathKey(resolved)
     if (seen.has(key)) return
     seen.add(key)

@@ -5,6 +5,7 @@ use std::time::Duration;
 
 use super::{EphemeralMember, NewEphemeralRoom};
 use crate::db::connection::Db;
+use crate::db::NewProject;
 
 const DEADLOCK_TIMEOUT: Duration = Duration::from_secs(10);
 
@@ -50,4 +51,49 @@ fn gravar_uma_sala_devolve_o_registro_sem_travar_o_banco() {
     let result = finished.recv_timeout(DEADLOCK_TIMEOUT);
     let _ = fs::remove_dir_all(&dir);
     result.expect("a gravação da sala travou ou falhou");
+}
+
+#[test]
+fn threads_criadas_em_seguida_viram_cards_com_ids_proprios() {
+    let dir = std::env::temp_dir().join(format!("vokia-ephemeral-promote-test-{}", std::process::id()));
+    let db = Db::open(&dir).expect("o banco de teste deveria abrir");
+    let project = db
+        .insert_project(&NewProject {
+            name: "loja",
+            symbol: "folder",
+            description: "",
+            path: "C:/projetos/loja",
+            origin_kind: "folder",
+            origin_repo: None,
+        })
+        .expect("projeto")
+        .id;
+    let promoted: Vec<String> = ["Moeda da loja", "Cor da loja"]
+        .into_iter()
+        .map(|title| {
+            let room = db
+                .create_ephemeral_room(&NewEphemeralRoom {
+                    kind: "chat".into(),
+                    title: title.into(),
+                    project_id: Some(project),
+                    members: Vec::new(),
+                    instructions: String::new(),
+                    auto_cleanup_hours: None,
+                    is_temporary: true,
+                    provider_id: None,
+                    model: None,
+                })
+                .expect("criar");
+            db.promote_ephemeral_room(&room.id, project, "task", title)
+                .expect("virar card")
+                .item_id
+                .expect("id do card")
+        })
+        .collect();
+
+    assert_ne!(promoted[0], promoted[1]);
+    let titles: Vec<String> = promoted.iter().map(|id| db.read_card(project, id).expect("card").title).collect();
+    drop(db);
+    let _ = fs::remove_dir_all(&dir);
+    assert_eq!(titles, ["Moeda da loja", "Cor da loja"]);
 }

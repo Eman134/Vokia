@@ -17,9 +17,13 @@ const NOISE_PHRASES = new Set([
   'obrigada por assistir',
   'inscreva-se',
   'inscreva-se no canal',
+  'se inscreva',
+  'se inscreva no canal',
   'legendas pela comunidade',
+  'legendas por',
   'legendado por',
   'tchau',
+  'amém',
   'thank you',
   'thank you for watching',
   'thanks for watching',
@@ -41,7 +45,7 @@ const NOISE_PHRASES = new Set([
 ])
 
 // Palavras curtas (1–2 letras) que ainda podem ser respostas/comandos reais.
-const VALID_SHORT_WORDS = new Set(['oi', 'ok', 'já', 'no', 'go', 'up'])
+const VALID_SHORT_WORDS = new Set(['oi', 'ok', 'já', 'no', 'go', 'up', 'sim', 'não'])
 
 const ANNOTATION_RE = /\[[^\]]*\]|\([^)]*\)|\*[^*]*\*|♪|♫/g
 const EDGE_PUNCTUATION_RE = /^[\s.,!?…:;'"“”‘’()[\]{}\-—–/\\]+|[\s.,!?…:;'"“”‘’()[\]{}\-—–/\\]+$/g
@@ -95,4 +99,40 @@ export function cleanSegment(segment: string): string | null {
   if (nonSpaceLen > 0 && letters.length / nonSpaceLen < 0.45) return null
 
   return text
+}
+
+function normalizedWord(word: string): string {
+  return word.toLowerCase().replace(EDGE_PUNCTUATION_RE, '')
+}
+
+// Remove sobreposição entre trechos consecutivos ("muda o botão" + "botão para azul" -> "muda o botão para azul").
+export function mergeVoiceSegments(segments: readonly string[]): string {
+  const merged: string[] = []
+  for (const raw of segments) {
+    const cleaned = raw.trim()
+    if (!cleaned) continue
+    const incoming = cleaned.split(/\s+/).filter(Boolean)
+    if (incoming.length === 0) continue
+    if (merged.length === 0) {
+      merged.push(...incoming)
+      continue
+    }
+    const maxOverlap = Math.min(6, merged.length, incoming.length)
+    let overlap = 0
+    for (let size = maxOverlap; size >= 1; size -= 1) {
+      let match = true
+      for (let i = 0; i < size; i += 1) {
+        if (normalizedWord(merged[merged.length - size + i]!) !== normalizedWord(incoming[i]!)) {
+          match = false
+          break
+        }
+      }
+      if (match) {
+        overlap = size
+        break
+      }
+    }
+    merged.push(...incoming.slice(overlap))
+  }
+  return merged.join(' ').replace(/\s+([,.;!?…:])/g, '$1').trim()
 }

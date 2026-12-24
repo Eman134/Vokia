@@ -165,7 +165,7 @@ fn primeira_leitura_semeia_e_a_segunda_devolve_o_mesmo_sem_emitir_evento() {
             ("vigil", "revisao"),
         ])
     );
-    assert!(first.edges.is_empty());
+    assert!(!first.edges.is_empty(), "o flow padrão nasce ligado");
     assert_eq!(first.settings, OrchestrationSettings::default());
     assert_eq!(
         serde_json::to_value(&first).unwrap(),

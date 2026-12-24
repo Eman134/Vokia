@@ -23,11 +23,17 @@ pub(super) fn wake_for_branch_completion(
     agent_name: &str,
     item: &str,
     outcome: &BranchOutcome<'_>,
-) {
+) -> bool {
     let locale = locale_from_app(app);
+    // O fluxo completo não devolve texto: a resposta dele é a última fala ao usuário na thread do card.
+    let flow_reply = outcome
+        .awaits_return
+        .then(|| app.state::<DbState>().db().and_then(|db| db.last_card_reply(key.project_id, item).ok().flatten()))
+        .flatten();
     let body = outcome
         .parallel_result
         .as_deref()
+        .or(flow_reply.as_deref())
         .map(str::trim)
         .filter(|text| !text.is_empty())
         .unwrap_or_else(|| crate::i18n::text(locale, "orchestrator.wake.emptyResult"));
@@ -46,7 +52,7 @@ pub(super) fn wake_for_branch_completion(
         outcome.channel_id,
         wake_text,
         false,
-    );
+    )
 }
 
 pub(super) fn has_pending_plan_stages(app: &AppHandle, project_id: i64, item_id: &str) -> bool {

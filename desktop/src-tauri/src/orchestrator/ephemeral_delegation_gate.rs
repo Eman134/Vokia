@@ -258,6 +258,7 @@ async fn evaluate_with_basic_model(
         agent: agent.clone(),
         project_id: 0,
         item_id: None,
+        room_id: None,
         granted: &granted,
         grant_per_session: false,
     };

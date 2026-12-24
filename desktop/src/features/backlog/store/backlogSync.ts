@@ -77,19 +77,26 @@ export function createBacklogSync(state: BacklogState) {
   const AGENT_RELOAD_DEBOUNCE_MS = 180
   let agentReloadTimer: ReturnType<typeof setTimeout> | null = null
   let pendingAgentReloadProject: number | null = null
+  let reloadWaiters: (() => void)[] = []
 
   // O agente gravou no banco por fora das filas: coalescer rajadas e esperar escritas pendentes evita reloads redundantes.
-  async function reloadAfterAgentChange(projectId: number): Promise<void> {
+  // Quem espera só segue com o quadro já recarregado.
+  function reloadAfterAgentChange(projectId: number): Promise<void> {
     pendingAgentReloadProject = projectId
     if (agentReloadTimer !== null) clearTimeout(agentReloadTimer)
-    agentReloadTimer = setTimeout(async () => {
-      const target = pendingAgentReloadProject
-      agentReloadTimer = null
-      pendingAgentReloadProject = null
-      if (target === null) return
-      while (queues.size > 0) await Promise.all([...queues.values()].map((queue) => queue.tail))
-      await reloadAfterFailure(target)
-    }, AGENT_RELOAD_DEBOUNCE_MS)
+    agentReloadTimer = setTimeout(() => void runAgentReload(), AGENT_RELOAD_DEBOUNCE_MS)
+    return new Promise((resolve) => reloadWaiters.push(resolve))
+  }
+
+  async function runAgentReload(): Promise<void> {
+    const target = pendingAgentReloadProject
+    const waiters = reloadWaiters
+    agentReloadTimer = null
+    pendingAgentReloadProject = null
+    reloadWaiters = []
+    while (queues.size > 0) await Promise.all([...queues.values()].map((queue) => queue.tail))
+    if (target !== null) await reloadAfterFailure(target)
+    waiters.forEach((resolve) => resolve())
   }
 
   // Gravações do mesmo item rodam em ordem. Uma falha descarta as que ainda não foram enviadas (geração antiga)

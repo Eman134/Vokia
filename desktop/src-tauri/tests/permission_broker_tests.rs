@@ -129,6 +129,7 @@ impl World {
                 agent: Agent::ember(),
                 project_id,
                 item_id: None,
+                room_id: None,
                 granted: &granted,
                 grant_per_session: per_session,
             }
@@ -359,6 +360,7 @@ fn spawn_pending(world: &World, id: &str, command: &str) -> tauri::async_runtime
             granted: &granted,
             grant_per_session: false,
             item_id: None,
+            room_id: None,
         }
         .decide(request)
         .await

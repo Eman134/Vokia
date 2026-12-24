@@ -1014,11 +1014,14 @@
     "addComment": "Comentar",
     "menuComment": "Comentar",
     "request": {
+      "untitled": "Protótipo",
       "element": "{'@'}{agent} no protótipo {link}, em {targets}: {prompt}",
       "canvas": "{'@'}{agent} no protótipo {link}: {prompt}",
       "bar": "No protótipo {link}: {prompt}",
+      "barSelection": "No protótipo {link}, em {targets}: {prompt}",
       "create": "Novo protótipo: {prompt}",
-      "call": "Chamada de voz no protótipo {link}. Fala transcrita do usuário: {prompt}\n\n{guidance} A transcrição pode ter erros; responda em uma frase curta.",
+      "call": "Chamada de voz no protótipo {link}.{selection} Fala transcrita do usuário: {prompt}\n\n{guidance} A transcrição pode ter pequenos erros fonéticos (nomes de telas, componentes ou cores); interprete pelo contexto e responda em uma frase curta.",
+      "callSelection": " Elementos selecionados agora: {targets}. Se a fala disser \"isso\", \"esse\", \"aqui\" ou similar, refere-se a eles.",
       "callGuidance": {
         "direct": "Faça na hora a menor alteração que atenda à fala. Só pergunte, em uma linha, se não der para saber o que mudar.",
         "balanced": "Se a fala for ambígua, pergunte em uma linha em vez de editar.",

@@ -69,6 +69,17 @@ pub fn executed_action_tool(activity: Option<&TurnActivity>) -> bool {
     })
 }
 
+// Gravar plano, card ou artefato pelo Vokia já devolve a confirmação da ferramenta: só mexer no projeto pede teste.
+pub fn changed_project(activity: Option<&TurnActivity>) -> bool {
+    activity.is_some_and(|act| {
+        act.tools.iter().any(|tool| match tool.category {
+            ToolCategory::Edit => true,
+            ToolCategory::Command => !tool.target.trim_start().starts_with(VOKIA_CLI),
+            _ => false,
+        })
+    })
+}
+
 // Evidência é um comando de teste, build, lint ou typecheck que terminou com sucesso.
 pub fn has_verification_evidence(activity: Option<&TurnActivity>) -> bool {
     let Some(activity) = activity else {
@@ -88,6 +99,8 @@ pub fn has_verification_evidence(activity: Option<&TurnActivity>) -> bool {
             .any(|hint| target.contains(hint))
     })
 }
+
+const VOKIA_CLI: &str = "vokia-cli";
 
 const VERIFICATION_CMD_HINTS: &[&str] = &[
     "test",

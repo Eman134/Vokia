@@ -273,3 +273,75 @@ fn cls1_settlement_ended_persiste_task_result_somente_para_demanda_ou_conversa_p
     drop(app);
     let _ = std::fs::remove_dir_all(&data_dir);
 }
+
+// O verificador devolve o objetivo ao primeiro agente; quem falava por último não pode ficar "pensando" para sempre.
+#[test]
+fn objetivo_incompleto_libera_quem_falava_ao_devolver_o_turno() {
+    use crate::agents::AgentRegistry;
+    use crate::claude::ProjectAccess;
+    use crate::events::AgentState;
+    use crate::db::{DbState, NewProject};
+    use crate::mcp::support::{build_app, run, use_fake_claude, FakeCli};
+    use crate::orchestrator::emit::emit_state;
+    use crate::permissions::PermissionLevel;
+    use crate::session_key::SessionKey;
+    use crate::state::AppState;
+    use tauri::Manager;
+
+    let cli = FakeCli::new("INCOMPLETO\nMotivo: falta conferir.\nProximo: conferir.");
+    let data_dir = std::env::temp_dir().join(format!("vokia-goal-handover-{}", std::process::id()));
+    std::fs::create_dir_all(&data_dir).unwrap();
+    let tauri_app = build_app(&data_dir);
+    use_fake_claude(&tauri_app, &cli.program);
+    let app = tauri_app.handle();
+    let project_id = app
+        .state::<DbState>()
+        .db()
+        .expect("banco de teste")
+        .insert_project(&NewProject {
+            name: "meta",
+            symbol: "folder",
+            description: "",
+            path: "C:/test/meta",
+            origin_kind: "folder",
+            origin_repo: None,
+        })
+        .expect("projeto de teste")
+        .id;
+    let team = app.state::<AgentRegistry>().team().expect("time de teste");
+    let state = app.state::<AppState>();
+    let (argo, lumen) = (agent("argo"), agent("lumen"));
+    let mut definition = definition();
+    definition.verify = true;
+    let project_dir = std::env::temp_dir();
+    let exchange = Exchange {
+        app,
+        state: &state,
+        project: ProjectAccess {
+            dir: &project_dir,
+            attachments: &project_dir,
+            extra_dirs: &[],
+            level: PermissionLevel::Edicao,
+            builtin_tools: true,
+        },
+        project_context: "",
+        request: "Oi",
+        user_request: None,
+        item_id: None,
+        channel_id: None,
+        key: SessionKey { project_id, agent: argo.clone() },
+        definition: &definition,
+        team: &team,
+        orchestration: None,
+        run_id: None,
+        reply_to: None,
+    };
+    emit_state(app, project_id, lumen.clone(), AgentState::Thinking, None).expect("lumen pensando");
+
+    let step = run(resolve(&exchange, &mut Vec::new(), &mut Counters::default(), &lumen, Trigger::EndOfChain))
+        .expect("verificação do objetivo");
+
+    assert!(matches!(step, Step::Continue(turn) if turn.speaker == argo));
+    assert!(!state.flow.lock().unwrap().agent_states.contains_key(&(project_id, lumen)));
+    let _ = std::fs::remove_dir_all(&data_dir);
+}

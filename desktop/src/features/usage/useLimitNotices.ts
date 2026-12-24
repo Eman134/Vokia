@@ -3,6 +3,7 @@ import { defineStore } from 'pinia'
 import { useBalloons } from '../balloon/useBalloons'
 import { useActiveLlm } from '../providers/useActiveLlm'
 import { useUsage } from './useUsage'
+import { isUsageOfCli, providerShortName, windowKindLabel } from './usagePlans'
 import {
   LIMIT_LEVELS,
   buildLimitBalloon,
@@ -45,17 +46,19 @@ export const useLimitNotices = defineStore('limitNotices', () => {
   }
 
   async function onFiveHourChange(percent: number | null): Promise<void> {
-    const claude = usage.claude
-    if (claude === null) {
+    const critical = usage.mostCritical
+    // Sem leitura do provedor dos agentes, o mais crítico é de outro, que não pausa ninguém.
+    if (critical === null || !isUsageOfCli(critical.provider.providerId, activeLlm.active.cli)) {
       return
     }
     const previous = lastLevel.value
     const next = levelOf(percent)
     lastLevel.value = next
     const context: LimitContext = {
-      fiveHourPercent: percent ?? 0,
-      sevenDayPercent: claude.sevenDay.percent,
-      resetsAt: claude.fiveHour.resetsAt,
+      provider: providerShortName(critical.provider),
+      window: windowKindLabel(critical.window.kind, critical.window.label),
+      percent: percent ?? 0,
+      resetsAt: critical.window.resetsAt,
       nowMs: usage.now,
     }
     if (previous === 'pause90' && next !== 'pause90') {
@@ -81,7 +84,7 @@ export const useLimitNotices = defineStore('limitNotices', () => {
     if (stopWatch !== null) {
       return
     }
-    stopWatch = watch(() => usage.fiveHour, onFiveHourChange)
+    stopWatch = watch([() => usage.fiveHour, () => activeLlm.active.cli], ([percent]) => onFiveHourChange(percent))
   }
 
   function stop(): void {

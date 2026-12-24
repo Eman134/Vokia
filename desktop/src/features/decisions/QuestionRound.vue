@@ -29,8 +29,17 @@ const RECOMMENDED_CLASSES = 'rounded-sm bg-accent-soft px-1.5 py-0.5 text-tiny f
 const SHORTCUT_CLASSES = 'font-mono text-tiny text-faint'
 
 const root = ref<HTMLElement | null>(null)
-const step = ref(0)
-const answers = ref<RoundAnswer[]>(emptyRoundAnswers(props.card.questions))
+const draft = props.card.decisionId === null ? undefined : decisions.roundDrafts.get(props.card.decisionId)
+const step = ref(draft?.step ?? 0)
+const answers = ref<RoundAnswer[]>(draft?.answers ?? emptyRoundAnswers(props.card.questions))
+
+watch(
+  [step, answers],
+  () => {
+    if (props.card.decisionId !== null) decisions.roundDrafts.set(props.card.decisionId, { step: step.value, answers: answers.value })
+  },
+  { deep: true },
+)
 
 const name = computed(() => agentName(props.card.agent))
 const total = computed(() => props.card.questions.length)

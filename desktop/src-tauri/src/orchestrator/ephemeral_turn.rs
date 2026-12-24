@@ -7,25 +7,23 @@ use serde::{Deserialize, Serialize};
 use tauri::{AppHandle, Manager};
 
 use crate::agents::Agent;
-use crate::claude::{kill_process_tree, Access, ProjectAccess, TurnActivity, TurnUsage};
-use crate::events::VokiaEvent;
+use crate::claude::{kill_process_tree, Access, ClaudeError, ProjectAccess, TurnActivity, TurnUsage};
 use crate::i18n::{self, locale_from_app, Locale};
-use crate::mcp::{Delegation, SlotDecision, ToolScope};
+use crate::mcp::{Delegation, ToolScope};
 use crate::permissions::{ExecutionMode, PermissionGate, PermissionLevel};
 use crate::providers::{ProviderRegistry, ToolTransport};
 use crate::session_key::SessionKey;
-use crate::state::{AppState, PendingDecision};
+use crate::state::AppState;
 
 use super::adapters::{resolve_vokia_cli_path, ProviderAdapter};
 use super::agent_session::{offers_shell, AgentCall, McpLaunch};
 use super::console::ConsoleSink;
-use super::emit::emit;
+use super::ephemeral_decision::{publish_ephemeral_decision, split_marked_decision};
 use super::fallback::resolve_program_for;
 use super::project_context::{load_project, project_context_without_tree};
 use super::prompts::{shell_prompt_hint, ToolPromptMode};
 use super::session_pool::NO_PID;
 
-const EPHEMERAL_DECISION_ID_BASE: u64 = 900_000_000;
 const RUNTIME_STATE_FILE: &str = "runtime_state.json";
 
 #[derive(Clone, Debug, Serialize, Deserialize)]
@@ -49,7 +47,7 @@ struct EphemeralRuntime {
     active_pids: StdMutex<HashMap<String, Vec<Arc<AtomicU32>>>>,
     sessions: StdMutex<HashMap<String, String>>,
     in_flight: StdMutex<HashMap<String, InFlightEphemeralTurn>>,
-    next_ephemeral_decision_id: AtomicU64,
+    stops: AtomicU64,
 }
 
 fn session_key(room_id: &str, agent_id: &str) -> String {
@@ -71,7 +69,7 @@ impl EphemeralRuntime {
             active_pids: StdMutex::new(HashMap::new()),
             sessions: StdMutex::new(HashMap::new()),
             in_flight: StdMutex::new(HashMap::new()),
-            next_ephemeral_decision_id: AtomicU64::new(EPHEMERAL_DECISION_ID_BASE),
+            stops: AtomicU64::new(0),
         })
     }
 
@@ -134,6 +132,7 @@ impl EphemeralRuntime {
             .ok()
             .and_then(|map| map.get(room_id).cloned())
             .unwrap_or_default();
+        self.stops.fetch_add(1, Ordering::SeqCst);
         let mut killed = false;
         for pid_arc in pids {
             let pid = pid_arc.load(Ordering::SeqCst);
@@ -227,6 +226,8 @@ pub(crate) struct EphemeralTurnRequest {
     pub cwd: PathBuf,
     pub execution_mode: String,
     pub prompt: String,
+    // Mensagem com o histórico da thread, usada quando a sessão a retomar não existe mais.
+    pub opening_prompt: Option<String>,
     pub user_text: String,
     pub room_instructions: String,
     pub agent_instructions: String,
@@ -303,7 +304,7 @@ pub(crate) async fn run_ephemeral_turn(
     let runtime = EphemeralRuntime::global();
     let resume_session = runtime.session_of(&req.room_id, agent.as_str());
 
-    let call = AgentCall {
+    let mut call = AgentCall {
         adapter,
         program,
         user_args,
@@ -337,6 +338,7 @@ pub(crate) async fn run_ephemeral_turn(
         agent: agent.clone(),
         project_id: effective_project_id,
         item_id: None,
+        room_id: Some(req.room_id.clone()),
         granted: &granted,
         grant_per_session: true,
     };
@@ -350,18 +352,20 @@ pub(crate) async fn run_ephemeral_turn(
     };
     let console = ConsoleSink::for_ephemeral(app, key, req.room_id.clone());
 
-    let reply_result = call
+    let adapters = app_state.sessions.adapters();
+    let stops = runtime.stops.load(Ordering::SeqCst);
+    let mut reply_result = call
         .adapter
-        .run_fresh(
-            access,
-            gate,
-            &pid,
-            &call,
-            &req.prompt,
-            &console,
-            app_state.sessions.adapters(),
-        )
+        .run_fresh(access, gate.clone(), &pid, &call, &req.prompt, &console, adapters)
         .await;
+    let lost_session = call.resume_session.is_some()
+        && runtime.stops.load(Ordering::SeqCst) == stops
+        && reply_result.as_ref().is_err_and(ClaudeError::is_session_loss);
+    if lost_session {
+        call.resume_session = None;
+        let opening = req.opening_prompt.as_deref().unwrap_or(&req.prompt);
+        reply_result = call.adapter.run_fresh(access, gate, &pid, &call, opening, &console, adapters).await;
+    }
 
     runtime.unregister_pid(&req.room_id, &pid);
     let reply = reply_result.map_err(|e| e.to_string())?;
@@ -371,19 +375,21 @@ pub(crate) async fn run_ephemeral_turn(
     }
 
     let mut delegations = Vec::new();
+    let (text, mut decision) = split_marked_decision(reply.text);
     if let Ok(mut outcome) = call.collected.lock() {
-        if let Some(decision) = outcome.decision.take() {
-            publish_ephemeral_decision(
-                app,
-                &app_state,
-                &agent,
-                effective_project_id,
-                &req.room_id,
-                &req.user_text,
-                decision,
-            );
-        }
+        decision = outcome.decision.take().or(decision);
         delegations = std::mem::take(&mut outcome.delegations);
+    }
+    if let Some(decision) = decision {
+        publish_ephemeral_decision(
+            app,
+            &app_state,
+            &agent,
+            effective_project_id,
+            &req.room_id,
+            &req.user_text,
+            decision,
+        );
     }
 
     let activity = if reply.activity.tools.is_empty() && reply.activity.thinking_text.is_none() {
@@ -392,55 +398,11 @@ pub(crate) async fn run_ephemeral_turn(
         Some(reply.activity)
     };
     Ok(EphemeralTurnOutput {
-        text: reply.text,
+        text,
         activity,
         usage: reply.usage,
         delegations,
     })
-}
-
-fn publish_ephemeral_decision(
-    app: &AppHandle,
-    state: &AppState,
-    agent: &Agent,
-    project_id: i64,
-    room_id: &str,
-    user_text: &str,
-    decision: SlotDecision,
-) {
-    let id = EphemeralRuntime::global()
-        .next_ephemeral_decision_id
-        .fetch_add(1, Ordering::SeqCst);
-    let pending = PendingDecision {
-        agent: agent.clone(),
-        project_id,
-        kind: decision.kind,
-        title: decision.title,
-        detail: decision.detail,
-        request: user_text.to_string(),
-        item_id: None,
-        options: decision.options,
-        questions: decision.questions,
-        channel_id: None,
-        room_id: Some(room_id.to_string()),
-    };
-    let event = VokiaEvent::Decision {
-        id,
-        agent: pending.agent.clone(),
-        project_id: (project_id > 0).then_some(project_id),
-        kind: pending.kind,
-        title: pending.title.clone(),
-        detail: pending.detail.clone(),
-        options: pending.options.clone(),
-        questions: pending.questions.clone(),
-        channel_id: None,
-        item_id: None,
-        room_id: Some(room_id.to_string()),
-    };
-    if let Ok(mut map) = state.decisions.lock() {
-        map.insert(id, pending);
-    }
-    let _ = emit(app, event);
 }
 
 fn parse_execution_mode(mode: &str) -> (ExecutionMode, PermissionLevel) {

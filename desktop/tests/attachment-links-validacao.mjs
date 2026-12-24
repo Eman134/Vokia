@@ -112,6 +112,18 @@ test('extractAgentVisualPreviews gera 1 preview deduplicado para file:// e respe
   assert.equal(localhostPreviews[0].path, 'C:/my repo/shot.png')
 })
 
+test('extractAgentVisualPreviews ignora capturas internas em prototype-inspections', () => {
+  const winPath = 'C:\\Users\\Kayke\\AppData\\Local\\com.vokia.desktop\\prototype-inspections\\prototipo-1-frame-main-r2.png'
+  const posixPath = '/tmp/cache/prototype-inspections/prototipo-1-frame-login-erro-r2.png'
+  const previews = extractAgentVisualPreviews(
+    `Verifiquei ${winPath}`,
+    [{ target: winPath }, { target: posixPath }],
+    undefined,
+    [],
+  )
+  assert.equal(previews.length, 0)
+})
+
 test('fileUrlToPath e normalizePathKey normalizam esquemas file://, %20 e barras', () => {
   assert.equal(fileUrlToPath('file:///C:/a%20b/c.png'), 'C:/a b/c.png')
   assert.equal(fileUrlToPath('file://localhost/C:/a%20b/c.png'), 'C:/a b/c.png')

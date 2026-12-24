@@ -178,6 +178,13 @@ pub struct DelegationIntent {
     pub notify: bool,
 }
 
+const CONSULT_KINDS: [&str; 2] = ["pesquisar", "revisar"];
+
+// Pesquisa e parecer são insumo de quem pediu; os demais tipos passam o trabalho adiante.
+pub(crate) fn is_consult_kind(kind: Option<&str>) -> bool {
+    kind.is_some_and(|kind| CONSULT_KINDS.contains(&kind))
+}
+
 // Uma chamada de `delegate` aceita na resposta; cada uma vira uma entrega independente.
 #[derive(Clone, Debug)]
 pub struct Delegation {

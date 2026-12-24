@@ -13,6 +13,7 @@ use super::texts::{
 use crate::db::AGENT_FORBIDDEN_COLUMNS;
 use crate::db::ARTIFACT_KINDS;
 use crate::db::BACKLOG_LABEL_MAX_CHARS;
+use crate::db::BACKLOG_PRIORITIES;
 use crate::db::BOARD_COLUMNS;
 use crate::db::PLAN_STATES;
 use crate::db::REQUEST_KIND_VALUES;
@@ -69,6 +70,7 @@ pub(super) fn backlog_tools(locale: Locale) -> Vec<Value> {
             json!({
                 "title": { "type": "string", "maxLength": MAX_TITLE_CHARS },
                 "description": { "type": "string" },
+                "priority": { "type": "string", "enum": BACKLOG_PRIORITIES },
                 "flow": { "type": "string", "description": param(locale, CREATE_CARD, "flow") },
             }),
             &["title"],

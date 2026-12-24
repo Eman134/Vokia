@@ -300,7 +300,7 @@ if (args[0] === 'auth') {
 }
 
 const LIVE_MODE = option('--input-format') === 'stream-json'
-const role = option('--append-system-prompt')
+const role = option('--append-system-prompt') ?? ''
 
 // Linhas do prompt que carregam o pedido: o objetivo também vale, porque a continuação automática depois de uma queda troca a linha do pedido mas mantém o objetivo.
 function requestLines(message) {

@@ -109,6 +109,7 @@ impl StepRunner<'_> {
             granted: &granted,
             grant_per_session: self.grant_per_session,
             item_id: exchange.item_id.map(str::to_string),
+            room_id: None,
         };
         let access = if call.adapter.has_tools() {
             Access::Project(ProjectAccess {

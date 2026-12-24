@@ -251,8 +251,11 @@ export function useComposerSubmit(scope: ComposerScope = 'bar') {
       triageTarget,
     )
     const expandedCommand = expandCommand(text)
-    const prototypeTarget = scope === 'bar' && !expandedCommand ? usePrototypeEditor().barTarget : null
-    const prototypeRoute = prototypeTarget ? prototypeBarRoute(prototypeTarget, mention, text) : null
+    const prototypeEditor = usePrototypeEditor()
+    const prototypeTarget = scope === 'bar' && !expandedCommand ? prototypeEditor.barTarget : null
+    const prototypeRoute = prototypeTarget
+      ? prototypeBarRoute(prototypeTarget, mention, text, prototypeEditor.selectedElements)
+      : null
     let resolvedChannelId: number | null | undefined = destination.channelId
     let resolvedItemId: string | null | undefined = destination.itemId
     let to = destination.to

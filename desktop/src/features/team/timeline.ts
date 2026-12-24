@@ -10,7 +10,6 @@ import type {
 } from './events'
 import type { Channel } from '../channels/channelsApi'
 import { channelOf, GENERAL_CHANNEL_ID, GENERAL_CHANNEL_NAME } from '../channels/channelRouting'
-import { isAutomaticPermission } from './permissionSummary'
 import { runTitleOf } from '../backlog/runPrompt'
 import type { LinkedArtifact } from './taskCard/taskCardApi'
 
@@ -309,16 +308,12 @@ export function buildTimeline(
   feed.forEach((entry) => {
     // Erros vão para o canal #logs e popup da Actionbar, não para a conversa comum.
     if (entry.type === 'error' && !includeErrors) return
+    // Resultados de permissão (aprovado/negado/expirou/auto) não aparecem mais como linhas na timeline.
+    if (entry.type === 'permission-result') return
     const time = entryTime(entry)
     const afterEntry = time !== undefined ? flushExtrasUntil(time, entry) : []
     const last = items.at(-1)
-    if (entry.type === 'permission-result' && isAutomaticPermission(entry)) {
-      if (last?.type === 'permissions' && last.agent === entry.agent) {
-        last.results.push(entry)
-      } else {
-        items.push({ type: 'permissions', key: stableEntryKey(entry, occurrence), agent: entry.agent, results: [entry] })
-      }
-    } else if (entry.type !== 'message' || !isBetweenAgents(entry)) {
+    if (entry.type !== 'message' || !isBetweenAgents(entry)) {
       items.push({ type: 'entry', key: stableEntryKey(entry, occurrence), entry })
     } else if (last?.type === 'group') {
       last.messages.push(entry)

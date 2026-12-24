@@ -1,10 +1,11 @@
-use serde_json::Value;
+use serde_json::{json, Value};
 use tauri::{AppHandle, Manager};
 
 use crate::agents::AgentRegistry;
 use crate::events::{Agent, DecisionKind};
 use crate::i18n::{self, format, locale_from_app, Locale};
 use crate::mcp::SlotDecision;
+use crate::permissions::ExecutionMode;
 use crate::state::{AppState, PendingCommandConfirmation};
 
 use super::error::FlowError;
@@ -13,7 +14,34 @@ use super::turns::open_decision_returning_id;
 pub const COMMAND_CONFIRM_ALLOW: &str = "Confirmar ação";
 pub const COMMAND_CONFIRM_DENY: &str = "Cancelar";
 
-pub(crate) fn request_confirmation(
+// None quando o agente pode executar já: projeto em Bypass ou ação aprovada nesta sessão.
+pub(crate) fn pending_confirmation(
+    app: &AppHandle,
+    agent: &Agent,
+    project_id: i64,
+    command: &str,
+    arguments: &Value,
+) -> Option<Result<Value, String>> {
+    let state = app.state::<AppState>();
+    if state.permissions.mode(project_id) == ExecutionMode::Bypass
+        || has_session_approval(&state, project_id, command, arguments)
+    {
+        return None;
+    }
+    let outcome = request_confirmation(app, &state, agent, project_id, command, arguments.clone())
+        .map(|decision_id| {
+            json!({
+                "status": "awaiting_user_confirmation",
+                "decisionId": decision_id,
+                "command": command,
+                "message": i18n::text(locale_from_app(app), "dispatcher.errors.confirmPending"),
+            })
+        })
+        .map_err(|error| error.to_string());
+    Some(outcome)
+}
+
+fn request_confirmation(
     app: &AppHandle,
     state: &AppState,
     agent: &Agent,

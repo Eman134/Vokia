@@ -46,16 +46,18 @@ pub(in crate::orchestrator) fn count_passage(
 
 // Linha assíncrona: o pedido segue como ramo separado do mesmo card, e quem enviou termina o turno na entrega.
 // Com `full_flow`, o ramo é um fluxo completo do líder (cadeia com os ajudantes); sem ele, retorna ao remetente ao encerrar.
-#[allow(clippy::too_many_arguments)]
-pub(super) fn dispatch_async_branch(
-    exchange: &Exchange<'_>,
-    item_id: Option<&str>,
-    helper: &Agent,
-    request: &str,
-    ping_seconds: Option<u64>,
-    reply_to: Option<Agent>,
-    full_flow: bool,
-) -> Result<(), FlowError> {
+pub(super) struct AsyncBranch<'a> {
+    pub(super) item_id: Option<&'a str>,
+    pub(super) helper: &'a Agent,
+    pub(super) request: &'a str,
+    pub(super) ping_seconds: Option<u64>,
+    pub(super) reply_to: Agent,
+    pub(super) full_flow: bool,
+    pub(super) awaits_return: bool,
+}
+
+pub(super) fn dispatch_async_branch(exchange: &Exchange<'_>, branch: AsyncBranch<'_>) -> Result<(), FlowError> {
+    let AsyncBranch { item_id, helper, request, ping_seconds, reply_to, full_flow, awaits_return } = branch;
     let snapshot = exchange.orchestration;
     let max_instances = snapshot
         .and_then(|snapshot| placement_of(snapshot, helper))
@@ -67,7 +69,8 @@ pub(super) fn dispatch_async_branch(
         exchange.channel_id,
     );
     context.ping_seconds = ping_seconds;
-    context.reply_to = reply_to;
+    context.reply_to = Some(reply_to);
+    context.awaits_return = awaits_return;
     count_branch(exchange.state, exchange.key.project_id, item_id)?;
     let dispatch = if full_flow {
         dispatch_flow

@@ -76,8 +76,15 @@ pub struct PermissionGate<'a> {
     pub agent: Agent,
     pub project_id: i64,
     pub item_id: Option<String>,
+    // Thread avulsa de origem: o pedido aparece só nela.
+    pub room_id: Option<String>,
     pub granted: &'a Mutex<HashSet<String>>,
     pub grant_per_session: bool,
+}
+
+struct RequestOrigin<'a> {
+    item_id: Option<&'a str>,
+    room_id: Option<&'a str>,
 }
 
 impl PermissionGate<'_> {
@@ -140,7 +147,7 @@ impl PermissionGate<'_> {
                 self.app,
                 self.agent.clone(),
                 self.project_id,
-                self.item_id.as_deref(),
+                RequestOrigin { item_id: self.item_id.as_deref(), room_id: self.room_id.as_deref() },
                 request,
                 demanding,
             )
@@ -156,6 +163,10 @@ impl PermissionGate<'_> {
 
     // Aprovação automática: por regra salva (`mode` None) ou pelo modo de execução do projeto.
     fn announce_by_rule(&self, detail: String, mode: Option<ExecutionMode>) {
+        // O aviso é uma linha da conversa de canal ou card; a thread avulsa tem a própria lista de atividade.
+        if self.room_id.is_some() {
+            return;
+        }
         let item_id = self.item_id.as_deref();
         let channel_id = crate::orchestrator::agent_channel(self.app, self.project_id, &self.agent, item_id);
         let _ = self.app.emit(
@@ -198,10 +209,11 @@ impl PermissionBroker {
         app: &AppHandle,
         agent: Agent,
         project_id: i64,
-        item_id: Option<&str>,
+        origin: RequestOrigin<'_>,
         request: PermissionRequest,
         demanding: bool,
     ) -> (PermissionVerdict, bool) {
+        let RequestOrigin { item_id, room_id } = origin;
         let (sender, receiver) = oneshot::channel();
         if self
             .register(&request.id, project_id, agent.clone(), demanding, sender)
@@ -234,6 +246,7 @@ impl PermissionBroker {
             root_command: root.clone(),
             channel_id: crate::orchestrator::agent_channel(app, project_id, &agent, item_id),
             item_id: item_id.map(str::to_string),
+            room_id: room_id.map(str::to_string),
         };
         if app.emit(EVENT_NAME, event).is_err() {
             self.forget(&request.id);
@@ -250,18 +263,20 @@ impl PermissionBroker {
         crate::shell::sync_user_attention(app, false);
         if let Some(db) = db {
             record_answer(app, db, project_id, &request.tool, &target, root.as_deref(), answer.as_ref());
-            // Falha ao gravar o histórico não muda a resposta já dada ao agente.
-            let _ = db.record_permission_result(
-                project_id,
-                &PermissionResult {
-                    agent: agent.as_str().to_string(),
-                    detail: command.clone(),
-                    outcome: outcome.as_str().to_string(),
-                    time: now_millis().unwrap_or(now) as i64,
-                    channel_id: anchored_channel(crate::orchestrator::agent_channel(app, project_id, &agent, item_id), item_id),
-                    item_id: item_id.map(str::to_string),
-                },
-            );
+            if room_id.is_none() {
+                // Falha ao gravar o histórico não muda a resposta já dada ao agente.
+                let _ = db.record_permission_result(
+                    project_id,
+                    &PermissionResult {
+                        agent: agent.as_str().to_string(),
+                        detail: command.clone(),
+                        outcome: outcome.as_str().to_string(),
+                        time: now_millis().unwrap_or(now) as i64,
+                        channel_id: anchored_channel(crate::orchestrator::agent_channel(app, project_id, &agent, item_id), item_id),
+                        item_id: item_id.map(str::to_string),
+                    },
+                );
+            }
         }
         // Sem este aviso o balão ficaria aberto depois de negado por tempo.
         let _ = app.emit(

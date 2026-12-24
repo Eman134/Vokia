@@ -2,6 +2,7 @@ import { computed, ref } from 'vue'
 import { defineStore } from 'pinia'
 import { onEvent } from '../team/eventRegistry'
 import { useRoster } from '../team/useRoster'
+import { readDismissedUpdates, writeDismissedUpdates } from './dismissedUpdates'
 import { useProviderAutoUpdate } from './useProviderAutoUpdate'
 import {
   autoConfigureProvider,
@@ -51,7 +52,7 @@ export const useProviders = defineStore('providers', () => {
   const checkingUpdates = ref(false)
   const installingUpdates = ref<Record<string, boolean>>({})
   const updateErrors = ref<Record<string, string>>({})
-  const updatePopupDismissed = ref(false)
+  const dismissedUpdates = ref(readDismissedUpdates())
   const startupSyncStarted = ref(false)
   const setupOpen = ref(false)
   const setupInitialProvider = ref('')
@@ -65,7 +66,7 @@ export const useProviders = defineStore('providers', () => {
     ),
   )
   const showUpdatePopup = computed(
-    () => !updatePopupDismissed.value && availableUpdates.value.length > 0,
+    () => availableUpdates.value.some((item) => dismissedUpdates.value[item.id] !== item.latestVersion),
   )
 
   function openSetup(provider?: string): void {
@@ -267,9 +268,6 @@ export const useProviders = defineStore('providers', () => {
         updates.value = merged
       }
       await autoUpdate.releaseUpToDate(result.filter((item) => !item.hasUpdate).map((item) => item.id))
-      if (availableUpdates.value.length > 0) {
-        updatePopupDismissed.value = false
-      }
       return result
     } finally {
       checkingUpdates.value = false
@@ -320,7 +318,11 @@ export const useProviders = defineStore('providers', () => {
   }
 
   function dismissUpdatePopup(): void {
-    updatePopupDismissed.value = true
+    dismissedUpdates.value = {
+      ...dismissedUpdates.value,
+      ...Object.fromEntries(availableUpdates.value.map((item) => [item.id, item.latestVersion])),
+    }
+    writeDismissedUpdates(dismissedUpdates.value)
   }
 
   async function startStartupSync(): Promise<void> {

@@ -20,10 +20,28 @@ use super::names::{
 };
 use super::schema::parse;
 use super::texts::to_json;
+use crate::db::DbState;
 use crate::i18n::locale_from_app;
 use serde_json::json;
 use serde_json::Value;
-use tauri::AppHandle;
+use tauri::{AppHandle, Manager};
+
+const CARD_ID_TOOLS: &[&str] = &[READ_CARD, MOVE_CARD, UPDATE_CARD];
+
+// O usuário vê o id público (MSG01) e o cita; as operações do banco usam o interno (T1).
+fn with_card_id(app: &AppHandle, binding: &Binding, name: &str, arguments: &Value) -> Value {
+    let mut canonical = arguments.clone();
+    let field = if CARD_ID_TOOLS.contains(&name) { "id" } else { "item_id" };
+    let card_id = arguments.get(field).and_then(Value::as_str).and_then(|cited| {
+        let state = app.state::<DbState>();
+        let card = state.require().ok()?.read_card(binding.project_id, cited).ok()?;
+        Some(card.id)
+    });
+    if let Some(card_id) = card_id {
+        canonical[field] = json!(card_id);
+    }
+    canonical
+}
 
 // None quando o nome não é uma ferramenta deste módulo.
 pub fn call(app: &AppHandle, binding: &Binding, name: &str, arguments: &Value) -> Option<Value> {
@@ -40,6 +58,8 @@ pub fn call(app: &AppHandle, binding: &Binding, name: &str, arguments: &Value) -
             "isError": true
         }));
     }
+    let canonical = with_card_id(app, binding, name, arguments);
+    let arguments = &canonical;
     let outcome = match name {
         LIST_BACKLOG => {
             parse(locale, name, arguments).and_then(|args| list_backlog(app, binding, args))

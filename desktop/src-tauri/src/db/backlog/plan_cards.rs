@@ -4,7 +4,8 @@ use rusqlite::{params, Connection, OptionalExtension};
 use crate::plan_proposal::{PlanDraft, PlanLot};
 
 use super::cards::activity_entry;
-use super::constants::{DEFAULT_COLUMN, DONE_COLUMN, IN_REVIEW_COLUMN, NEW_CARD_STATE, ORIGIN_AGENT, PLAN_CARD_CREATED_TEXT, USER_OWNER};
+use super::activity_texts::ActivityTexts;
+use super::constants::{DEFAULT_COLUMN, DONE_COLUMN, IN_REVIEW_COLUMN, NEW_CARD_STATE, ORIGIN_AGENT, USER_OWNER};
 use super::model::{BacklogItem, PlanCard, StoredPlanCard};
 use super::plan_stages::{is_numbered_child, is_unstarted, sync_parent_column};
 use super::rows::to_json;
@@ -270,7 +271,7 @@ pub(super) fn insert_plan_card(
     let activity = vec![activity_entry(
         &card.id,
         1,
-        format!("{PLAN_CARD_CREATED_TEXT} {}.", item.id),
+        ActivityTexts::of(conn)?.stage_from_plan(&item.id),
     )];
     conn.execute(
         INSERT_PLAN_CARD_SQL,

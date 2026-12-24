@@ -248,3 +248,44 @@ pub fn use_fake_claude(app: &tauri::App, program: &std::path::Path) {
         )
         .expect("LLM padrão salvo");
 }
+
+static NEXT_CLI_DIR: std::sync::atomic::AtomicU32 = std::sync::atomic::AtomicU32::new(0);
+
+pub struct FakeCli {
+    dir: std::path::PathBuf,
+    pub program: std::path::PathBuf,
+}
+
+impl FakeCli {
+    // Um executável real: no Windows um .cmd não recebe a mensagem (com quebras de linha) como argumento.
+    pub fn new(answer: &str) -> FakeCli {
+        let dir = std::env::temp_dir().join(format!(
+            "vokia-fake-cli-{}-{}",
+            std::process::id(),
+            NEXT_CLI_DIR.fetch_add(1, std::sync::atomic::Ordering::SeqCst)
+        ));
+        std::fs::create_dir_all(&dir).expect("pasta do CLI falso");
+        let line = json!({ "type": "result", "subtype": "success", "result": answer, "is_error": false });
+        let source = dir.join("fake_cli.rs");
+        std::fs::write(
+            &source,
+            format!("fn main() {{ println!(\"{{}}\", {:?}); }}", line.to_string()),
+        )
+        .expect("fonte do CLI falso");
+        let program = dir.join(format!("claude{}", std::env::consts::EXE_SUFFIX));
+        let status = std::process::Command::new("rustc")
+            .arg(&source)
+            .arg("-o")
+            .arg(&program)
+            .status()
+            .expect("rustc deveria estar disponível nos testes");
+        assert!(status.success(), "falha ao compilar o CLI falso");
+        FakeCli { dir, program }
+    }
+}
+
+impl Drop for FakeCli {
+    fn drop(&mut self) {
+        let _ = std::fs::remove_dir_all(&self.dir);
+    }
+}

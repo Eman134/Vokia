@@ -63,7 +63,7 @@ pub use permission_rules::{root_command, PermissionRule};
 pub use backlog::{
     board_column, is_stage_finished, is_unstarted, AgentActor, BacklogItem, BacklogSnapshot, CardOperation, CardOutcome, CardResponsible,
     CardResult, GitRefLinkInput, ItemPlanInput, Link, NewCard, AGENT_FORBIDDEN_COLUMNS, BACKLOG_LABEL_MAX_CHARS,
-    BOARD_COLUMNS, PLAN_STATES,
+    BACKLOG_PRIORITIES, BOARD_COLUMNS, PLAN_STATES,
 };
 pub use sprints::{NewSprint, Sprint, SprintPatch};
 pub use decisions::{NewDecision, StoredDecision};

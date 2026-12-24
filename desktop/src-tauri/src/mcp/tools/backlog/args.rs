@@ -41,6 +41,7 @@ pub(in crate::mcp::tools) struct ReadArgs {
 pub(in crate::mcp::tools) struct CreateArgs {
     pub(in crate::mcp::tools) title: String,
     pub(in crate::mcp::tools) description: Option<String>,
+    pub(in crate::mcp::tools) priority: Option<String>,
     // Sessões retomadas ainda chamam com o nome antigo.
     #[serde(alias = "team")]
     pub(in crate::mcp::tools) flow: Option<String>,

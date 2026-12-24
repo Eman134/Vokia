@@ -17,6 +17,7 @@ pub(crate) mod economy_config;
 pub(crate) mod decision_store;
 mod emit;
 pub(crate) mod ephemeral_context;
+mod ephemeral_decision;
 pub(crate) mod ephemeral_delegation_gate;
 pub(crate) mod ephemeral_routing;
 pub(crate) mod ephemeral_turn;

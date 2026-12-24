@@ -10,7 +10,6 @@ import type {
   ProviderPlanUsage,
   ProviderUsageWindow,
   UsageLimitEntry,
-  UsageWindow,
   VokiaPlanUsage,
 } from '../team/events'
 import {
@@ -19,6 +18,7 @@ import {
   MS_PER_SECOND,
   WEEKLY_MINS,
   allWindowsOf,
+  isUsageOfCli,
   isUsingCredits,
   mostRestrictiveWindow,
   providerShortName,
@@ -28,12 +28,6 @@ import { getPlanUsage, listenUsageUpdates, refreshPlanUsage, type UnlistenFn } f
 
 const CLOCK_INTERVAL_MS = 60_000
 const POLL_INTERVAL_MS = 5 * 60_000
-
-interface LegacyClaudeUsage {
-  fiveHour: UsageWindow
-  sevenDay: UsageWindow
-  updatedAt: number
-}
 
 export interface CriticalUsageSummary {
   provider: ProviderPlanUsage
@@ -118,19 +112,8 @@ export const useUsage = defineStore('usage', () => {
       })
     }
     if (candidates.length === 0) return null
-    const primaryCli = activeLlm.active.cli.trim().toLowerCase()
-    if (primaryCli) {
-      const matchesPrimary = (pid: string): boolean => {
-        const lower = pid.toLowerCase()
-        if (lower === primaryCli) return true
-        if ((primaryCli === 'antigravity' && lower === 'gemini') || (primaryCli === 'gemini' && lower === 'antigravity')) {
-          return true
-        }
-        return false
-      }
-      const primaryMatch = candidates.find((item) => matchesPrimary(item.provider.providerId))
-      if (primaryMatch) return primaryMatch
-    }
+    const primaryMatch = candidates.find((item) => isUsageOfCli(item.provider.providerId, activeLlm.active.cli))
+    if (primaryMatch) return primaryMatch
     if (activeLlm.fallback.enabled) {
       for (const entry of activeLlm.fallback.chain) {
         const fbMatch = candidates.find((item) => item.provider.providerId === entry.cli)
@@ -142,20 +125,6 @@ export const useUsage = defineStore('usage', () => {
     return pool.reduce((worst, current) =>
       current.window.percent > worst.window.percent ? current : worst,
     )
-  })
-
-  // Compatibilidade com assinantes legados (useLimitNotices)
-  const claude = computed<LegacyClaudeUsage | null>(() => {
-    const entry = providers.value.claude
-    if (!entry?.primary) return null
-    return {
-      fiveHour: { percent: entry.primary.percent, resetsAt: entry.primary.resetsAt },
-      sevenDay: {
-        percent: entry.secondary?.percent ?? 0,
-        resetsAt: entry.secondary?.resetsAt ?? 0,
-      },
-      updatedAt: entry.updatedAtMs,
-    }
   })
 
   const visible = computed(() => providerList.value.some((entry) => allWindowsOf(entry).length > 0))
@@ -315,7 +284,6 @@ export const useUsage = defineStore('usage', () => {
     latestUpdatedAtMs,
     mostCritical,
     thresholdsByProvider,
-    claude,
     now,
     visible,
     fiveHour,

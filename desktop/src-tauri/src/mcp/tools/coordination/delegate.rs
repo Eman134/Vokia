@@ -1,4 +1,5 @@
 use super::super::super::registry::Binding;
+use super::super::super::slot::is_consult_kind;
 use super::super::super::slot::Delegation;
 use super::super::super::slot::DelegationIntent;
 use super::super::backlog::ember_delegation_to_leader;
@@ -113,7 +114,7 @@ pub(in crate::mcp::tools) fn delegate(
     }
     check_item(app, binding.project_id, item_id.as_deref())?;
     let solo_mode = is_solo_card(app, binding.project_id, item_id.as_deref());
-    let is_observer_consult = matches!(kind, Some("revisar") | Some("pesquisar"));
+    let is_observer_consult = is_consult_kind(kind);
     if solo_mode && !notify && binding.agent != Agent::ember() && !is_observer_consult {
         return Err(text(locale, DELEGATION_SOLO_CARD).to_string());
     }

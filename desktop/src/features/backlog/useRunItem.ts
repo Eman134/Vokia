@@ -18,9 +18,7 @@ import type { OrchestrationSnapshot } from '../orchestration/orchestrationTypes'
 import { useOrchestration } from '../orchestration/useOrchestration'
 import { RUN_TITLE_PREFIX } from './runPrompt'
 
-const SENT_PREFIX = 'Execução enviada para '
-const QUEUED_SUFFIX = ' está ocupado; o pedido espera na fila dele.'
-// Com o card nessas colunas há execução (ou resto dela): Rodar não envia outro pedido.
+const AGENT_SLOT = '\u0000'
 
 function tr(key: string, params?: Record<string, unknown>): string {
   return params ? i18n.global.t(key, params) : i18n.global.t(key)
@@ -43,13 +41,6 @@ export interface BuildRunPromptOptions {
   executorName?: string
 }
 
-const SOLO_RUN_INSTRUCTION =
-  'Modo de execução: Ponta a ponta (agente solo). Você é o único responsável por implementar, testar e concluir esta task de ponta a ponta — NÃO delegue etapas de implementação para outros agentes. Se quiser uma segunda opinião, discussão rápida ou revisão pontual de colegas, consulte-os explicitamente como observadores/revisores (via delegate com kind="revisar" ou kind="pesquisar", pedindo apenas parecer objetivo sem editar arquivos).'
-const TEAM_RUN_INSTRUCTION =
-  'Modo de execução: Flow. Orquestre e delegue as etapas aos agentes do flow conforme o plano e o mapa de orquestração.'
-const LEADER_DECISION_INSTRUCTION =
-  'Modo de execução ainda não definido pelo usuário. Como você é líder de um flow, se houver dúvida entre orquestrar pelo flow ou executar de ponta a ponta sozinho (com os demais agentes atuando apenas como observadores/revisores para opiniões e revisão), abra uma decisão via request_decision (kind: "escolha", title: "Como deseja executar esta task?", options: ["Seguir com o flow", "Executar de ponta a ponta (outros só observam/revisam)"]) antes de iniciar. Ao receber a resposta, registre a escolha no card via update_card (execution_style: "team" ou "solo") e siga no modo escolhido.'
-
 export function buildRunPrompt(
   item: BacklogItem,
   planText: string,
@@ -63,11 +54,11 @@ export function buildRunPrompt(
   if (item.description) sections.push(`${tr('runItem.descriptionHeading')}: ${item.description}`)
   const effectiveStyle = options.executionStyle !== undefined ? options.executionStyle : (item.executionStyle ?? null)
   if (effectiveStyle === 'solo') {
-    sections.push(SOLO_RUN_INSTRUCTION)
+    sections.push(tr('runItem.soloInstruction'))
   } else if (effectiveStyle === 'team') {
-    sections.push(TEAM_RUN_INSTRUCTION)
+    sections.push(tr('runItem.teamInstruction'))
   } else if (options.agentIsLeader) {
-    sections.push(LEADER_DECISION_INSTRUCTION)
+    sections.push(tr('runItem.leaderDecisionInstruction'))
   }
   const criteria = item.criteria ?? []
   if (criteria.length > 0) {
@@ -88,7 +79,12 @@ export function buildRunPrompt(
 // Só o app escreve estas notas ao rodar um card; o que o agente move com #card tem outra atividade por último.
 function isOwnRun(item: BacklogItem): boolean {
   const last = item.activity?.at(-1)?.text
-  return last !== undefined && (last.startsWith(SENT_PREFIX) || last.endsWith(QUEUED_SUFFIX))
+  if (last === undefined) return false
+  // A nota guarda o idioma em que foi escrita, que pode não ser o atual.
+  return i18n.global.availableLocales.some((locale) => {
+    const [sentPrefix] = i18n.global.t('runItem.sentNote', { agent: AGENT_SLOT }, { locale }).split(AGENT_SLOT)
+    return last.startsWith(sentPrefix!) || last.endsWith(i18n.global.t('runItem.queuedSuffix', {}, { locale }))
+  })
 }
 
 // Ids de item se repetem entre projetos: a chave de execução inclui o projeto.

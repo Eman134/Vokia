@@ -9,9 +9,12 @@ use crate::db::Db;
 use crate::db::DbError;
 use crate::db::DbState;
 use crate::i18n::locale_from_app;
-use crate::orchestrator::emit_backlog_changed;
+use crate::orchestrator::{command_consent, emit_backlog_changed};
+use serde_json::json;
 use tauri::AppHandle;
 use tauri::Manager;
+
+const DELETE_ITEM_COMMAND: &str = "delete_backlog_item";
 
 pub(super) fn run_backlog_op(
     app: &AppHandle,
@@ -104,9 +107,10 @@ pub(in crate::mcp::tools) fn archive_backlog_item(
     binding: &Binding,
     args: ItemArgs,
 ) -> ToolText {
+    let locale = locale_from_app(app);
     run_backlog_op(app, binding, |db| {
         db.archive_backlog_item(binding.project_id, &args.item_id)?;
-        Ok(format!("Card {} arquivado.", args.item_id))
+        Ok(format(locale, "archived", &[("id", &args.item_id)]))
     })
 }
 
@@ -115,9 +119,10 @@ pub(in crate::mcp::tools) fn restore_backlog_item(
     binding: &Binding,
     args: ItemArgs,
 ) -> ToolText {
+    let locale = locale_from_app(app);
     run_backlog_op(app, binding, |db| {
         db.restore_backlog_item(binding.project_id, &args.item_id)?;
-        Ok(format!("Card {} restaurado.", args.item_id))
+        Ok(format(locale, "restored", &[("id", &args.item_id)]))
     })
 }
 
@@ -126,9 +131,24 @@ pub(in crate::mcp::tools) fn delete_backlog_item(
     binding: &Binding,
     args: ItemArgs,
 ) -> ToolText {
+    let locale = locale_from_app(app);
+    app.state::<DbState>()
+        .require()
+        .and_then(|db| db.read_card(binding.project_id, &args.item_id))
+        .map_err(|error| refusal_or_system(locale, &error))?;
+    let arguments = json!({ "projectId": binding.project_id, "itemId": args.item_id });
+    if let Some(pending) = command_consent::pending_confirmation(
+        app,
+        &binding.agent,
+        binding.project_id,
+        DELETE_ITEM_COMMAND,
+        &arguments,
+    ) {
+        return pending.map(|awaiting| awaiting.to_string());
+    }
     run_backlog_op(app, binding, |db| {
         db.delete_backlog_item(binding.project_id, &args.item_id)?;
-        Ok(format!("Card {} removido.", args.item_id))
+        Ok(format(locale, "deleted", &[("id", &args.item_id)]))
     })
 }
 

@@ -36,7 +36,6 @@ const ADJUST_BUTTON_ACTIVE_CLASSES = 'border-ink-pen bg-accent-soft text-ink-pen
 const VIEW_PLAN_BUTTON_CLASSES = `inline-flex h-8 w-full cursor-pointer items-center justify-center gap-1.5 rounded-md border border-line bg-surface px-3 text-caption font-medium text-ink transition-colors hover:border-ink/40 hover:bg-hover ${INK_FOCUS_CLASSES}`
 const ADJUST_ICON_PATH = 'M2.5 4.5h11M2.5 8h11M2.5 11.5h11M5.5 3v3M10.5 6.5v3M7 10v3'
 const VIEW_PLAN_ICON_PATH = 'M3 2.5h6l3.5 3.5v7.5a1 1 0 0 1-1 1H3a1 1 0 0 1-1-1v-10a1 1 0 0 1 1-1zM9 2.5V6h3.5M4.5 8.5h5M4.5 11h3.5'
-const DISCARD_MESSAGE = 'Apaga o plano proposto e o artefato.'
 
 const itemPlan = useItemPlan()
 const runItem = useRunItem()
@@ -64,7 +63,7 @@ function sendAdjust(text: string): void {
 
 <template>
   <section :class="CARD_CLASSES" data-testid="plan-summary-card">
-    <h3 :class="TITLE_CLASSES">Plano</h3>
+    <h3 :class="TITLE_CLASSES">{{ t('backlog.modal.planHeading') }}</h3>
     <p :class="SUMMARY_CLASSES">
       {{ planSummaryLabel(breakdown.steps.length, breakdown.estimate) }}
     </p>
@@ -75,7 +74,7 @@ function sendAdjust(text: string): void {
     <template v-else-if="breakdown.progress">
       <UiProgress :value="breakdown.progress.percent" tone="ok" />
       <p :class="PROGRESS_META_CLASSES">
-        {{ breakdown.progress.done }} de {{ breakdown.progress.total }} feitas
+        {{ t('backlog.plan.panel.stepsDone', { done: breakdown.progress.done, total: breakdown.progress.total }) }}
       </p>
     </template>
 
@@ -89,7 +88,7 @@ function sendAdjust(text: string): void {
         data-testid="plan-accept"
         @press="approve(false)"
       >
-        Aprovar plano
+        {{ t('backlog.plan.panel.approvePlan') }}
       </UiButton>
       <UiButton
         variant="primary"
@@ -98,7 +97,7 @@ function sendAdjust(text: string): void {
         data-testid="plan-accept-and-run"
         @press="approve(true)"
       >
-        Aprovar e implementar
+        {{ t('backlog.plan.panel.approveAndRun') }}
       </UiButton>
       <button
         type="button"
@@ -111,9 +110,9 @@ function sendAdjust(text: string): void {
         <span>{{ t('backlog.plan.panel.adjust') }}</span>
       </button>
       <UiConfirm
-        label="Descartar"
-        :message="DISCARD_MESSAGE"
-        confirm-label="Descartar plano"
+        :label="t('backlog.plan.panel.discard')"
+        :message="t('backlog.plan.panel.discardMessage')"
+        :confirm-label="t('backlog.plan.panel.discardConfirm')"
         @confirm="itemPlan.discard(item.id)"
       />
     </div>

@@ -239,6 +239,7 @@ onMounted(() => {
 watch(() => [props.document.id, props.document.title], attachEditor)
 watch(() => props.document.id, fitWhenLaidOut)
 watch([assignee, () => editor.active], () => (editor.assignee = assignee.value), { immediate: true })
+watch(selection.elements, (elements) => (editor.selectedElements = elements), { immediate: true })
 onBeforeUnmount(() => {
   editor.detach(editorId)
   if (flashTimer !== null) clearTimeout(flashTimer)

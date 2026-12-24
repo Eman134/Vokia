@@ -8,7 +8,11 @@ use tauri::{AppHandle, Emitter};
 
 use crate::i18n::{self, locale_from_app};
 
-use super::config::{app_whisper_language, find_model_spec, load_config, CallIntent, WHISPER_MODELS};
+use super::config::{
+    app_whisper_language, find_model_spec, load_config, CallIntent, TranscriptionEngine,
+    WHISPER_MODELS,
+};
+use super::engines::{detect_hex_binary, engine_is_ready};
 use super::paths::{
     bin_dir, locate_binary, model_file_path, models_dir, whisper_root_dir, WHISPER_CLI_BIN_NAME,
 };
@@ -35,7 +39,16 @@ pub struct WhisperModelInfo {
 #[derive(Debug, Clone, Serialize)]
 #[serde(rename_all = "camelCase")]
 pub struct WhisperStatus {
+    pub engine: TranscriptionEngine,
     pub binary_installed: bool,
+    pub hex_installed: bool,
+    pub hex_path: String,
+    pub custom_cli_command: String,
+    pub api_url: String,
+    pub api_model: String,
+    pub api_key: String,
+    pub deepgram_api_key: String,
+    pub deepgram_model: String,
     pub active_model: String,
     pub language: String,
     pub app_language: String,
@@ -79,15 +92,28 @@ pub fn status(app: &AppHandle) -> Result<WhisperStatus, String> {
         });
     }
 
+    let hex_installed = detect_hex_binary(&cfg.hex_path).is_some();
+    let whisper_ready = binary_installed && active_downloaded;
+    let ready = engine_is_ready(&cfg, whisper_ready, hex_installed);
+
     Ok(WhisperStatus {
+        engine: cfg.engine,
         binary_installed,
+        hex_installed,
+        hex_path: cfg.hex_path,
+        custom_cli_command: cfg.custom_cli_command,
+        api_url: cfg.api_url,
+        api_model: cfg.api_model,
+        api_key: cfg.api_key,
+        deepgram_api_key: cfg.deepgram_api_key,
+        deepgram_model: cfg.deepgram_model,
         active_model: cfg.model,
         language: cfg.language,
         app_language: app_whisper_language(locale_from_app(app)).to_string(),
         live_preview: cfg.live_preview,
         microphone_id: cfg.microphone_id,
         call_intent: cfg.call_intent,
-        ready: binary_installed && active_downloaded,
+        ready,
         models,
     })
 }

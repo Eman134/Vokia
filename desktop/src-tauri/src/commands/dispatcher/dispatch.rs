@@ -1,11 +1,10 @@
 use serde::Deserialize;
 use serde_json::{json, Value};
-use tauri::{AppHandle, Manager};
+use tauri::AppHandle;
 
 use crate::events::Agent;
 use crate::i18n::{format, locale_from_app, text, Locale};
 use crate::orchestrator::command_consent;
-use crate::state::AppState;
 
 use super::catalog::COMMANDS;
 use super::policy::{CommandMeta, CommandPolicy, is_project_scoped};
@@ -78,30 +77,10 @@ pub async fn dispatch_for_project(
             let project_id = bound_project_id
                 .or_else(|| arguments.get("projectId").and_then(Value::as_i64))
                 .unwrap_or(0);
-            let state = app.state::<AppState>();
-            let is_bypass =
-                state.permissions.mode(project_id) == crate::permissions::ExecutionMode::Bypass;
-            let has_session_approval =
-                !is_bypass && command_consent::has_session_approval(&state, project_id, canonical, &arguments);
-            if !is_bypass && !has_session_approval {
-                let outcome = command_consent::request_confirmation(
-                    app,
-                    &state,
-                    agent,
-                    project_id,
-                    canonical,
-                    arguments,
-                )
-                .map(|decision_id| {
-                    json!({
-                        "status": "awaiting_user_confirmation",
-                        "decisionId": decision_id,
-                        "command": canonical,
-                        "message": text(locale, "dispatcher.errors.confirmPending"),
-                    })
-                })
-                .map_err(|error| error.to_string());
-                return Some(outcome);
+            if let Some(pending) =
+                command_consent::pending_confirmation(app, agent, project_id, canonical, &arguments)
+            {
+                return Some(pending);
             }
             return Some(run(app, caller, bound_project_id, canonical, arguments).await);
         }

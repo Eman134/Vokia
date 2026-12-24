@@ -6,6 +6,7 @@ use crate::orchestration::stages::plan_script_refusal;
 use crate::plan_proposal::{parse_proposal, PlanDraft, PlanLot};
 
 use super::cards::{activity_entry, find_card, fresh_card, insert_card, next_card_id, normalize_public_id, normalized_title, push_card_activity};
+use super::activity_texts::ActivityTexts;
 use super::constants::{BOARD_COLUMNS, DEFAULT_COLUMN, EMPTY_PLAN, ITEM_STATES, ITEM_TYPES, ITEM_WITH_ERROR, LINKED_PLAN, LINKED_PLAN_REQUIRED, MICRO_TASK_STATUSES, ORIGINS, ORIGIN_USER, PLAN_IMPORTED_TEXT, PROPOSAL_REQUIRED, PROPOSED_PLAN, READY_COLUMN, ROTEIRO_REFUSED_NOTE, USER_CARD_TYPE, USER_OWNER};
 use super::model::{BacklogItem, CardDraft, ItemPlanInput, LinkedPlan};
 use super::plan_cards::{create_plan_cards, refresh_parent_of, sync_plan_cards};
@@ -215,16 +216,24 @@ impl Db {
     }
 
     pub fn has_saved_plan(&self, project_id: i64, item_id: &str) -> Result<bool, DbError> {
+        let state = self.item_plan_state(project_id, item_id)?;
+        Ok(state.is_some_and(|state| state == PROPOSED_PLAN || state == LINKED_PLAN))
+    }
+
+    pub fn has_proposed_plan(&self, project_id: i64, item_id: &str) -> Result<bool, DbError> {
+        Ok(self.item_plan_state(project_id, item_id)?.as_deref() == Some(PROPOSED_PLAN))
+    }
+
+    fn item_plan_state(&self, project_id: i64, item_id: &str) -> Result<Option<String>, DbError> {
         let conn = self.conn()?;
         ensure_project(&conn, project_id)?;
-        let state: Option<String> = conn
+        Ok(conn
             .query_row(
                 "SELECT state FROM item_plans WHERE project_id = ?1 AND item_id = ?2",
                 params![project_id, item_id],
                 |row| row.get(0),
             )
-            .optional()?;
-        Ok(state.is_some_and(|state| state == PROPOSED_PLAN || state == LINKED_PLAN))
+            .optional()?)
     }
 
     pub fn plan_proposal_text(&self, project_id: i64, item_id: &str) -> Result<Option<String>, DbError> {
@@ -387,7 +396,7 @@ impl Db {
             owner: USER_OWNER,
             description: None,
             origin: ORIGIN_USER,
-            activity: vec![activity_entry(&id, 1, PLAN_IMPORTED_TEXT.to_string())],
+            activity: vec![activity_entry(&id, 1, ActivityTexts::of(&tx)?.text(PLAN_IMPORTED_TEXT))],
             links: Vec::new(),
         };
         insert_card(&tx, project_id, &fresh_card(&id, draft), position)?;

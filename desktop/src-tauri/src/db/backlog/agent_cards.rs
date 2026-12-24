@@ -3,25 +3,13 @@ use rusqlite::{params, Connection};
 use crate::agents::Team;
 use crate::events::Agent;
 
-use super::cards::{activity_entry, appended_user_request, board_column, ensure_title_free, find_card, fresh_card, insert_card, next_card_id, normalized_description, normalized_title, title_key};
-use super::constants::{AGENT_CARD_TYPE, AGENT_FORBIDDEN_COLUMNS, DEFAULT_COLUMN, DONE_COLUMN, IN_PROGRESS_COLUMN, ORIGIN_AGENT, READY_COLUMN, FLOW_WORD, TRIAGE_CARD_STATE, USER_ACTOR_NAME, USER_REQUEST_EDIT_LABEL};
+use super::activity_texts::{ActivityTexts, EditedPart};
+use super::cards::{activity_entry, appended_user_request, board_column, ensure_title_free, find_card, fresh_card, insert_card, next_card_id, normalized_description, normalized_title, parse_priority, title_key};
+use super::constants::{AGENT_CARD_TYPE, AGENT_FORBIDDEN_COLUMNS, DEFAULT_COLUMN, DONE_COLUMN, IN_PROGRESS_COLUMN, ORIGIN_AGENT, READY_COLUMN, TRIAGE_CARD_STATE};
 use super::model::{AgentActor, BacklogItem, CardDraft, CardOutcome, CardResponsible, CardResult};
 use super::plans::validate_item;
 use super::rows::to_json;
 use super::super::error::DbError;
-
-// O flow padrão se chama "Flow": sem este cuidado o texto sai "para o flow Flow".
-pub(super) fn created_for_flow(actor: &str, flow_name: &str, leader: &str) -> String {
-    let name = flow_name.trim();
-    let mut words = name.split_whitespace();
-    let starts_with_word = words.next().is_some_and(|word| word.eq_ignore_ascii_case(FLOW_WORD));
-    let flow = match (starts_with_word, words.next()) {
-        (true, None) => FLOW_WORD.to_string(),
-        (true, Some(_)) => name.to_string(),
-        (false, _) => format!("{FLOW_WORD} {name}"),
-    };
-    format!("{actor} criou o card para o {flow} (líder {leader}).")
-}
 
 pub(super) fn create_agent_card(
     conn: &Connection,
@@ -29,6 +17,7 @@ pub(super) fn create_agent_card(
     actor: &AgentActor,
     title: &str,
     description: Option<&str>,
+    priority: Option<&str>,
     responsible: Option<&CardResponsible>,
 ) -> Result<CardResult, DbError> {
     let title = normalized_title(title)?;
@@ -39,14 +28,15 @@ pub(super) fn create_agent_card(
         other => other,
     })?;
     let (id, position) = next_card_id(conn, project_id, &title)?;
+    let texts = ActivityTexts::of(conn)?;
     let (owner, created) = match responsible {
         Some(responsible) => (
             responsible.leader.as_str(),
-            created_for_flow(&actor.name, &responsible.team_name, &responsible.leader_name),
+            texts.created_for_flow(&actor.name, &responsible.team_name, &responsible.leader_name),
         ),
         None => (
             actor.id.as_str(),
-            format!("{} criou o card na conversa.", actor.name),
+            texts.created_in_conversation(&actor.name),
         ),
     };
     let draft = CardDraft {
@@ -62,6 +52,12 @@ pub(super) fn create_agent_card(
     item.state = TRIAGE_CARD_STATE.to_string();
     item.user_request = normalized_description(actor.user_request.as_deref());
     insert_card(conn, project_id, &item, position)?;
+    if let Some(priority) = priority.map(parse_priority).transpose()?.flatten() {
+        conn.execute(
+            "UPDATE backlog_items SET priority = ?3 WHERE project_id = ?1 AND id = ?2",
+            params![project_id, id, priority],
+        )?;
+    }
     Ok(CardResult {
         id,
         title,
@@ -96,7 +92,7 @@ pub(super) fn move_agent_card(
             outcome: CardOutcome::Unchanged,
         });
     }
-    let text = format!("{} moveu de {current} para {column}.", actor.name);
+    let text = ActivityTexts::of(conn)?.moved(&actor.name, &current, column);
     card.activity
         .push(activity_entry(&card.id, card.activity.len() + 1, text));
     conn.execute(
@@ -150,6 +146,7 @@ pub(super) fn may_reassign(requester: Option<&Agent>, current: &str) -> bool {
 }
 
 pub(super) fn responsible_change_text(
+    texts: &ActivityTexts,
     team: &Team,
     requester: Option<&Agent>,
     previous: &str,
@@ -158,17 +155,17 @@ pub(super) fn responsible_change_text(
 ) -> String {
     let actor = match requester {
         Some(requester) => team.name_of(requester),
-        None => USER_ACTOR_NAME,
+        None => texts.user_actor(),
     };
     let next = team.name_of(next);
     if unassigned {
-        return format!("{actor} definiu o responsável como {next}.");
+        return texts.responsible_set(actor, next);
     }
     let previous = match Agent::from_stored(previous) {
         Some(agent) => team.name_of(&agent).to_string(),
         None => previous.to_string(),
     };
-    format!("{actor} trocou o responsável de {previous} para {next}.")
+    texts.responsible_changed(actor, &previous, next)
 }
 
 // Descrição vazia não apaga a atual; título só muda para um que nenhum card aberto use.
@@ -214,17 +211,17 @@ pub(super) fn update_agent_card(
     let mut edited = Vec::new();
     if title_changes {
         card.title = new_title.unwrap_or_default();
-        edited.push("o título");
+        edited.push(EditedPart::Title);
     }
     if description_changes {
         card.description = new_description;
-        edited.push("a descrição");
+        edited.push(EditedPart::Description);
     }
     if let Some(request) = new_request {
         card.user_request = Some(request);
-        edited.push(USER_REQUEST_EDIT_LABEL);
+        edited.push(EditedPart::UserRequest);
     }
-    let text = format!("{} editou {}.", actor.name, edited.join(" e "));
+    let text = ActivityTexts::of(conn)?.edited(&actor.name, &edited);
     card.activity
         .push(activity_entry(&card.id, card.activity.len() + 1, text));
     conn.execute(

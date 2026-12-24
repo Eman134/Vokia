@@ -3,7 +3,7 @@ use tauri::{AppHandle, Manager};
 use crate::agents::Agent;
 use crate::db::{DbError, DbState};
 use crate::events::DecisionKind;
-use crate::i18n::locale_from_app;
+use crate::i18n::{self, locale_from_app};
 use crate::state::{AppState, PendingDecision, RequestContext};
 
 use super::super::emit::{emit_message, reconcile_waiting, MessageScope};
@@ -16,10 +16,11 @@ use super::super::{
 };
 use super::fast_path::{promote_fast_path, wants_promotion};
 use super::intake::{handle_request, release_held};
-use super::rules::answers_without_motive;
+use super::rules::{answers_without_motive, reply_answers_options};
 
 const DECISION_ANSWERED: &str = "decision_answered";
 const DECISION_DISMISSED: &str = "decision_dismissed";
+const ORIGINAL_REQUEST_MAX_CHARS: usize = 1500;
 
 // Cada tipo de decisão tem um destino próprio para a resposta; a ordem de `classify` decide quem reconhece primeiro.
 enum DecisionRoute {
@@ -202,6 +203,7 @@ async fn apply_decision_answer(
                 None,
                 None,
             );
+            let text = with_original_request(app, text, &decision.request);
             resume_agent(app, state, decision, &text).await
         }
         DecisionRoute::CommandConfirmation => {
@@ -281,6 +283,7 @@ async fn answer_generic(
     } else {
         format!("Decisão \"{}\": {answer}", decision.title)
     };
+    let text = with_original_request(app, text, &decision.request);
     let mut context = RequestContext::new(None, item_id, channel_id);
     context.silent = true;
     let result = handle_request(app, state, &text, decision.agent, project_id, context).await;
@@ -291,7 +294,23 @@ async fn answer_generic(
     result.map(|_| ())
 }
 
+// Quem retoma pode ser outra instância do agente, sem o histórico: a resposta leva junto o pedido que gerou a pergunta.
+fn with_original_request(app: &AppHandle, answer: String, request: &str) -> String {
+    let request = request.trim();
+    if request.is_empty() {
+        return answer;
+    }
+    let excerpt: String = request.chars().take(ORIGINAL_REQUEST_MAX_CHARS).collect();
+    let context = i18n::format(
+        locale_from_app(app),
+        "orchestrator.wake.decisionOriginalRequest",
+        &[("request", &excerpt)],
+    );
+    format!("{answer}\n\n{context}")
+}
+
 // Quando o usuário responde diretamente no fio da conversa, fecha a decisão aberta equivalente naquele escopo.
+// Mensagem sobre outro assunto deixa aberta a decisão com opções: ela só fecha com uma das escolhas.
 pub(super) fn resolve_from_user_reply(
     app: &AppHandle,
     state: &AppState,
@@ -319,6 +338,8 @@ pub(super) fn resolve_from_user_reply(
                             | DecisionKind::Escolha
                             | DecisionKind::Aprovacao
                     )
+                    && d.questions.iter().all(|question| question.options.is_empty())
+                    && reply_answers_options(&d.options, reply)
             })
             .map(|(&id, _)| id)
             .min()

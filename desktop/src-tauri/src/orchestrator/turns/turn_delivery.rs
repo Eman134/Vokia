@@ -1,6 +1,6 @@
 use crate::agents::Agent;
 use crate::events::{AgentState, GoalState, Speaker};
-use crate::mcp::SlotDecision;
+use crate::mcp::{is_consult_kind, SlotDecision};
 use crate::orchestration::policy;
 use crate::orchestration::snapshot::{placement_of, ACTION_CONSULT};
 use crate::state::{Batch, RequestContext};
@@ -8,7 +8,7 @@ use crate::task::TaskOutcome;
 
 use super::decisions::{escalate_limit, raise_decision};
 use super::gates::with_cache;
-use super::passages::{count_passage, dispatch_async_branch, record_passage};
+use super::passages::{AsyncBranch, count_passage, dispatch_async_branch, record_passage};
 use super::reporting::{conclude, report_task_result};
 use super::super::emit::{emit_backlog_changed, emit_state, reconcile_waiting};
 use super::super::error::FlowError;
@@ -64,14 +64,14 @@ impl TurnLoop<'_, '_> {
     async fn deliver(&mut self, read: ReadTurn, routed: Routed) -> Result<Option<TaskOutcome>, FlowError> {
         let exchange = self.exchange;
         let ReadTurn { visible, mut attachments, mut confirmations, cards, advanced, accepted, end, .. } = read;
-        let delegated = routed.has_helpers();
         let Routed { notices, serial, parallel, escalation } = routed;
         self.send_notices(notices, &attachments)?;
         confirmations.extend(cards.confirmations);
         for helper in serial.iter().chain(parallel.iter()).map(|branch| &branch.to) {
             self.counters.act(helper);
         }
-        if delegated || cards.changed || !confirmations.is_empty() || advanced {
+        // Só repassar uma pergunta não a torna trabalho: quem recebe promove o pedido se de fato fizer algo.
+        if cards.changed || !confirmations.is_empty() || advanced {
             self.counters.promote();
         }
         let feed = with_confirmations(feed_text(&visible, &accepted), &confirmations);
@@ -132,7 +132,7 @@ impl TurnLoop<'_, '_> {
             self.counters.goal.checks(),
         )?;
         report_task_result(exchange, &self.counters, TaskOutcome::Finished)?;
-        let message = format!("Tarefa concluída: {}.", exchange.definition.objetivo);
+        let message = crate::i18n::format(self.locale, "orchestrator.goal.taskFinished", &[("objective", &exchange.definition.objetivo)]);
         conclude(exchange, self.transcript, &self.turn.speaker, &message)?;
         Ok(TaskOutcome::Finished)
     }
@@ -337,7 +337,20 @@ impl TurnLoop<'_, '_> {
             return Ok(None);
         }
         let async_item = intent.item_id.as_deref().or(line_item);
-        dispatch_async_branch(exchange, async_item, helper, request, intent.ping_seconds, Some(speaker.clone()), orchestrator_hands_off)?;
+        // Consultar dentro do próprio card não é passar o trabalho: quem pediu ainda precisa concluir com o resultado.
+        let awaits_return = exchange.item_id.is_some() && async_item == exchange.item_id && is_consult_kind(intent.kind.as_deref());
+        dispatch_async_branch(
+            exchange,
+            AsyncBranch {
+                item_id: async_item,
+                helper,
+                request,
+                ping_seconds: intent.ping_seconds,
+                reply_to: speaker.clone(),
+                full_flow: orchestrator_hands_off,
+                awaits_return,
+            },
+        )?;
         emit_state(exchange.app, project_id, speaker, AgentState::Idle, exchange.item_id)?;
         Ok(Some(TaskOutcome::Finished))
     }

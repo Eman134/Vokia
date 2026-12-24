@@ -2,22 +2,19 @@ import type { OrchestrationSnapshot, OrchLayer } from '../orchestration/orchestr
 import type { AgentProfile } from '../team/teamApi'
 import type { BacklogItem } from './backlogTypes'
 import type { Role } from '../agents/rolesApi'
-import { PLAN_PROTOCOL_HINT, userRequestParagraphs } from './planProposal'
+import { t } from '../../i18n'
+import { planProtocolHint, userRequestParagraphs } from './planProposal'
 
-const NO_FLOW_LABEL = 'Fora de flow'
-const EMPTY_TEAM_TEXT = 'nenhum agente posicionado'
-const ROLES_HEADING = 'Papéis dos agentes (descrição e instruções):'
-const FLOW_HEADING = 'Desenho de cada flow (referência de handoff entre camadas, não obrigatório):'
-const NO_FLOW_TEXT = 'sem arestas definidas'
-const NO_LEADER_TEXT = 'sem líder'
-const STAGE_RULE =
-  'Ao propor o plano, inclua a priori apenas os agentes que compõem o flow escolhido e crie as etapas de acordo com as instruções de cada um (pode criar várias etapas para o mesmo agente quando necessário, como várias etapas de backend). Se precisar usar algum agente fora do flow, NÃO o inclua direto: abra uma decisão via request_decision antes. Divida o trabalho em um #lote por etapa; etapas independentes rodam em paralelo e uma que depende de outra declara apos:<n> no #roteiro.'
 const DETAIL_INDENT = '    '
 
+function prompt(key: string, values: Record<string, string> = {}): string {
+  return t(`backlog.triagePrompts.${key}`, values)
+}
+
 function memberLabel(profile: AgentProfile | undefined, agentId: string, layer: OrchLayer | undefined): string {
-  const layerText = layer ? `camada ${layer.name}, tipo ${layer.kind}` : 'camada desconhecida'
-  const role = profile?.role ? `, papel ${profile.role}` : ''
-  return `${profile?.name ?? agentId} (${agentId}, ${layerText}${role})`
+  const layerText = layer ? prompt('layer', { name: layer.name, kind: layer.kind }) : prompt('unknownLayer')
+  const role = profile?.role ? prompt('role', { role: profile.role }) : ''
+  return prompt('member', { name: profile?.name ?? agentId, id: agentId, layer: layerText, role })
 }
 
 function instructionLines(label: string, text: string | undefined): string[] {
@@ -40,6 +37,7 @@ export function buildTriagePrompt(
   snapshot: OrchestrationSnapshot,
   agents: readonly AgentProfile[],
   roles: readonly Role[],
+  planned = false,
 ): string {
   const layerOf = (layerId: string): OrchLayer | undefined => snapshot.layers.find((layer) => layer.id === layerId)
   const profileOf = (agentId: string): AgentProfile | undefined => agents.find((agent) => agent.id === agentId)
@@ -51,12 +49,12 @@ export function buildTriagePrompt(
         const layer = layerOf(placement.layerId)
         return [
           `  - ${memberLabel(profile, placement.agentId, layer)}`,
-          ...instructionLines('instruções do agente', profile?.extraInstructions),
-          ...instructionLines('instruções da camada', layer?.instructions),
-          ...instructionLines('instruções do posicionamento', placement.instructions),
+          ...instructionLines(prompt('agentInstructions'), profile?.extraInstructions),
+          ...instructionLines(prompt('layerInstructions'), layer?.instructions),
+          ...instructionLines(prompt('placementInstructions'), placement.instructions),
         ]
       })
-    return [`- ${team.name}:`, ...instructionLines('instruções do flow', team.instructions), ...(members.length ? members : [`  ${EMPTY_TEAM_TEXT}`])]
+    return [`- ${team.name}:`, ...instructionLines(prompt('flowInstructions'), team.instructions), ...(members.length ? members : [`  ${prompt('emptyTeam')}`])]
   })
   const flowLines = snapshot.teams.flatMap((team) => {
     const layers = snapshot.layers
@@ -68,44 +66,41 @@ export function buildTriagePrompt(
       .filter((edge) => edge.teamId === team.id)
       .sort((a, b) => a.position - b.position)
       .map((edge) => `${nodeLabel(edge.fromNode)}→${nodeLabel(edge.toNode)} (${edge.syncMode}, ${edge.whenEvent})`)
-    const leader = team.leaderAgent === null ? NO_LEADER_TEXT : `líder ${profileOf(team.leaderAgent)?.name ?? team.leaderAgent}`
-    return [`- ${team.name} (${leader}): camadas ${layers.join(' → ') || EMPTY_TEAM_TEXT}; arestas ${edges.join('; ') || NO_FLOW_TEXT}`]
+    const leader = team.leaderAgent === null ? prompt('noLeader') : prompt('leader', { name: profileOf(team.leaderAgent)?.name ?? team.leaderAgent })
+    return [prompt('flowLine', { team: team.name, leader, layers: layers.join(' → ') || prompt('emptyTeam'), edges: edges.join('; ') || prompt('noFlow') })]
   })
   const placedIds = new Set(snapshot.placements.map((placement) => placement.agentId))
   const unplaced = agents.filter((agent) => !placedIds.has(agent.id))
   const unplacedLine = unplaced.length
-    ? [`- ${NO_FLOW_LABEL}: ${unplaced.map((agent) => `${agent.name} (${agent.id})`).join('; ')}`]
+    ? [`- ${prompt('unplaced')}: ${unplaced.map((agent) => `${agent.name} (${agent.id})`).join('; ')}`]
     : []
   const roleSection = roleLines(agents, roles)
-  const rolesBlock = roleSection.length ? ['', ROLES_HEADING, ...roleSection] : []
+  const rolesBlock = roleSection.length ? ['', prompt('rolesHeading'), ...roleSection] : []
   const description = item.description ? [item.description] : []
-  const executionStyleLine =
-    item.executionStyle === 'solo'
-      ? '- Modo de execução definido pelo usuário: PONTA A PONTA (solo). Defina o responsável via backlog_set_responsible (execution_style: "solo") para executar tudo de ponta a ponta; os demais agentes participam apenas como observadores/revisores.'
-      : item.executionStyle === 'team'
-        ? '- Modo de execução definido pelo usuário: FLOW. Distribua as etapas entre os agentes do flow.'
-        : '- Se houver dúvida se esta task deve ser executada pelo flow ou de ponta a ponta por um único agente (com os demais apenas como observadores/revisores), abra request_decision (kind: "escolha", options: ["Seguir com o flow", "Executar de ponta a ponta (outros só observam/revisam)"]) e registre execution_style ("team"|"solo") via backlog_set_responsible ou update_card.'
+  const styleKey = item.executionStyle === 'solo' ? 'styleSolo' : item.executionStyle === 'team' ? 'styleTeam' : 'styleAuto'
+  const planRules = planned
+    ? [prompt('planned')]
+    : [prompt('fastPath'), prompt('savePlan', { protocol: planProtocolHint() })]
   return [
-    `Triagem do item ${item.id}: ${item.title}`,
+    prompt('title', { id: item.id, title: item.title }),
     ...userRequestParagraphs(item),
     ...description,
     '',
-    'O item está sem responsável. Decida quem executa:',
-    `- Para atribuir direto, chame a ferramenta backlog_set_responsible com item_id "${item.id}" e agent com o id entre parênteses abaixo.`,
-    '- Para delegar, siga as ligações do flow. Você só delega: quem grava o responsável é a ferramenta.',
-    executionStyleLine,
-    '- Se identificar que o pedido é pontual e pode seguir pelo Fast Path (execução direta por um único agente sem breakdown formal), abra uma decisão via request_decision com kind: "fast_path" perguntando ao usuário se deseja Seguir como Fast Path ou Promover para card.',
-    '- Ao gravar plano via save_item_plan, use ' + PLAN_PROTOCOL_HINT,
-    '- Não abra request_decision por padrão para cada lote ou etapa; só abra decisão quando houver ambiguidade real de produto/requisito que não possa ser resolvida pelo código ou plano (nunca cole o plano completo em request_decision; planos vão apenas em save_item_plan).',
-    '- Na triagem, defina também um public_id bem curto para o card (ex: FIL01 para filtros, ANIM01 para animações, máx. 8 caracteres) ao chamar save_item_plan ou backlog_set_responsible.',
+    prompt('intro'),
+    prompt('assign', { id: item.id }),
+    prompt('delegate'),
+    prompt(styleKey),
+    ...planRules,
+    prompt('noDecisions'),
+    prompt('publicId'),
     '',
-    'Flows e camadas deste projeto:',
+    prompt('flows'),
     ...teamLines,
     ...unplacedLine,
     ...rolesBlock,
     '',
-    FLOW_HEADING,
+    prompt('flowHeading'),
     ...flowLines,
-    STAGE_RULE,
+    ...(planned ? [] : [prompt('stageRule')]),
   ].join('\n')
 }

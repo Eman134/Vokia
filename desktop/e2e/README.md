@@ -21,6 +21,10 @@ node e2e/run.mjs --group fluxo
 node e2e/run.mjs --group visual
 ```
 
+## Jornada completa com o Claude real
+
+`bash e2e/fluxo-jornada-real-rodar.sh` percorre o app num único teste como um usuário: escreve no chat, clica nos cartões e nos botões e lê a tela, com o `claude` instalado na máquina nos agentes. Passa por canais, threads (avulsas, que respondem sobre o código, abrem decisão e viram card, e de card), memória, decisões, cards, sprint, checklist, triagem, execução em etapas, revisão e protótipo. Comandos do app só são chamados na preparação (pasta e modelo) e para conferir o resultado. **Gasta a franquia da conta.** `E2E_MODEL` troca o modelo (padrão: `haiku`). Os cenários ficam em `e2e/jornada/`; o resultado sai em `RESULTADO-fluxo-jornada-real.md`.
+
 ## Limpeza ao final
 
 Os drivers que sobem o app (`fases-rodar.sh`, `frontend-visual-rodar-comum.sh` e os `*-rodar.sh` avulsos) incluem `limpeza-comum.sh`. O build vai para `%LOCALAPPDATA%\Temp\vokia-e2e-target\<identificador>` e, na saída, `e2e_limpar` executa `cargo clean` nesse alvo e apaga os shims compilados e os dados do identificador de teste em `%APPDATA%` e `%LOCALAPPDATA%`. Ficam só as evidências. Para manter tudo (inspecionar dados ou reaproveitar o build), rode com `E2E_KEEP_ARTIFACTS=1`.

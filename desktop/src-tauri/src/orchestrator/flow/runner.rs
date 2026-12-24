@@ -4,7 +4,7 @@ use crate::agents::Team;
 use crate::claude::{LimitName, TurnActivity, TurnUsage, UsageLimit};
 use crate::db::DbState;
 use crate::events::VokiaEvent;
-use crate::i18n::locale_from_app;
+use crate::i18n::{self, locale_from_app};
 use crate::session_key::SessionKey;
 use crate::state::{AppState, RequestContext};
 use crate::task::TaskOutcome;
@@ -138,6 +138,7 @@ pub(super) async fn run_flow(
                 batch: batch_id,
                 parallel_result: step.parallel_result,
                 reply_to: job.context.reply_to.as_ref(),
+                awaits_return: job.context.awaits_return,
                 feedback: job.context.feedback,
                 interrupted_by_user: verdict.interrupted_by_user,
             },
@@ -177,10 +178,30 @@ fn prepare_job(
     } else {
         job.context.run_id
     };
-    match job.context.resumed_run.take() {
-        Some(id) => Ok(Some(id)),
-        None => begin_run(app, key, &job.request, job.item_id(), journal_run),
+    let journal = match job.context.resumed_run.take() {
+        Some(id) => Some(id),
+        None => begin_run(app, key, &job.request, job.item_id(), journal_run)?,
+    };
+    // O aviso vai só no texto da troca: no registro ele voltaria repetido a cada retomada.
+    if awaits_plan_approval(app, key.project_id, job)? {
+        job.request.push_str("\n\n");
+        job.request.push_str(i18n::text(locale_from_app(app), "orchestrator.wake.planAwaitsApproval"));
     }
+    Ok(journal)
+}
+
+fn awaits_plan_approval(app: &AppHandle, project_id: i64, job: &FlowJob) -> Result<bool, FlowError> {
+    let Some(item_id) = job.item_id() else {
+        return Ok(false);
+    };
+    if is_explicit_run(&job.request) {
+        return Ok(false);
+    }
+    Ok(app.state::<DbState>().require()?.has_proposed_plan(project_id, item_id)?)
+}
+
+fn is_explicit_run(request: &str) -> bool {
+    request.trim_start().starts_with(RUN_ITEM_PREFIX)
 }
 
 fn fail_job(app: &AppHandle, state: &AppState, key: &SessionKey, job: &mut FlowJob) {
@@ -274,7 +295,7 @@ fn judge(
     let stopped = match &exchange {
         Ok(TaskOutcome::Finished) => None,
         Ok(_) => Some(UNFINISHED_EXCHANGE.to_string()),
-        Err(error) => Some(error.user_message().lines().next().unwrap_or_default().to_string()),
+        Err(error) => Some(error.user_message_in(locale_from_app(app)).lines().next().unwrap_or_default().to_string()),
     };
     let (outcome, limit, paused_mid_flow) = match exchange {
         Ok(TaskOutcome::Finished) => (RequestOutcome::Finished, None, false),
@@ -297,7 +318,7 @@ fn judge(
                     project_id: key.project_id,
                     window: limit_info.map(|l| l.window),
                     resets_at: limit_info.map(|l| l.resets_at).filter(|&r| r > 0),
-                    message: error.user_message(),
+                    message: error.user_message_in(locale_from_app(app)),
                     channel_id: job.context.channel_id,
                     item_id: job.context.item_id.clone(),
                 },
@@ -358,11 +379,13 @@ fn start_item_work(
     let state = app.state::<DbState>();
     let db = state.require().map_err(card_start)?;
     if let Ok(card) = db.read_card(project_id, item_id) {
-        let explicit_run = request.trim_start().starts_with(RUN_ITEM_PREFIX);
+        let explicit_run = is_explicit_run(request);
         if card.state == PROPOSED_STATE && explicit_run {
             let _ = db.approve_proposed_plan(project_id, item_id);
         } else {
-            let unapproved = UNAPPROVED_STATES.contains(&card.state.as_str());
+            // O plano gravado por save_item_plan não muda o estado do card: a proposta em aberto está em item_plans.
+            let unapproved = UNAPPROVED_STATES.contains(&card.state.as_str())
+                || (!explicit_run && db.has_proposed_plan(project_id, &card.id).map_err(card_start)?);
             let in_backlog = card.column.as_deref() == Some(BACKLOG_COLUMN);
             if unapproved || (in_backlog && !explicit_run) {
                 return Ok(());

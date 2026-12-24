@@ -1,16 +1,11 @@
-use std::path::PathBuf;
-use std::sync::atomic::{AtomicU32, Ordering};
-
 use serde_json::{json, Value};
 
 use super::backlog_tests::{world, Caller, Outcome, World};
-use super::support::{run, send, Request};
+use super::support::{run, send, FakeCli, Request};
 use crate::agents::Agent;
 use crate::commands::team::btw_context;
 use crate::events::Speaker;
 use crate::i18n::Locale;
-
-static NEXT_DIR: AtomicU32 = AtomicU32::new(0);
 
 const SETTING_APP_LANGUAGE: &str = "app_language";
 const ANSWER: &str = "Resposta do agente";
@@ -22,45 +17,6 @@ const IN_DIRECT_CHAT: &str = "mensagem-do-chat-direto";
 const QUESTION: &str = "o que falta nesta task?";
 const EN_EMPTY_QUESTION: &str = "Enter a question after /btw.";
 const PT_EMPTY_QUESTION: &str = "Informe uma pergunta após /btw.";
-
-struct FakeCli {
-    dir: PathBuf,
-    program: PathBuf,
-}
-
-impl FakeCli {
-    // Um executável real: no Windows um .cmd não recebe a mensagem (com quebras de linha) como argumento.
-    fn new(answer: &str) -> FakeCli {
-        let dir = std::env::temp_dir().join(format!(
-            "vokia-btw-cli-{}-{}",
-            std::process::id(),
-            NEXT_DIR.fetch_add(1, Ordering::SeqCst)
-        ));
-        std::fs::create_dir_all(&dir).expect("pasta do CLI falso");
-        let line = json!({ "type": "result", "subtype": "success", "result": answer, "is_error": false });
-        let source = dir.join("fake_cli.rs");
-        std::fs::write(
-            &source,
-            format!("fn main() {{ println!(\"{{}}\", {:?}); }}", line.to_string()),
-        )
-        .expect("fonte do CLI falso");
-        let program = dir.join(format!("claude{}", std::env::consts::EXE_SUFFIX));
-        let status = std::process::Command::new("rustc")
-            .arg(&source)
-            .arg("-o")
-            .arg(&program)
-            .status()
-            .expect("rustc deveria estar disponível nos testes");
-        assert!(status.success(), "falha ao compilar o CLI falso");
-        FakeCli { dir, program }
-    }
-}
-
-impl Drop for FakeCli {
-    fn drop(&mut self) {
-        let _ = std::fs::remove_dir_all(&self.dir);
-    }
-}
 
 fn use_cli(world: &World, cli: &FakeCli) {
     super::support::use_fake_claude(&world.app, &cli.program);

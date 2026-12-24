@@ -1,5 +1,6 @@
 import type { BacklogItem, ScriptBlock, TaskExecutionStyle } from './backlogTypes'
 import type { PlanDepth, PlanDetailLevel } from './useItemPlan'
+import { t } from '../../i18n'
 
 export const PLAN_READY_MARKER = '#plano-pronto'
 const ESTIMATE_MARKER = '#estimativa'
@@ -31,27 +32,21 @@ const SCRIPT_KEY = {
   after: 'apos',
 } as const
 
-const RESEARCH_INSTRUCTION =
-  'Pesquise o código relevante da pasta do projeto com as ferramentas de leitura, entenda o que deve ser feito e decomponha em lotes pequenos e verificáveis.'
-// Vem no pedido, não no prompt de sistema: quem tria pode ser um executor, que não carrega as regras de coordenação.
-const TRIAGE_TOOLS_INSTRUCTION =
-  'Antes de planejar, chame get_orchestration (se a ferramenta não aparecer, app_command_call com name get_orchestration) para ver camadas, arestas e quem faz cada etapa. Classifique o esforço do card na escala Fibonacci (1, 2, 3, 5, 8 ou 13) com update_card e grave o plano com save_item_plan.'
-const QUICK_INSTRUCTION = 'Triagem básica: delegue apenas ao agente Líder (sem incluir todo o flow) e mantenha um plano enxuto.'
-const FULL_INSTRUCTION = 'Triagem completa: faça uma pesquisa completa e inclua todos os agentes do flow necessários nas etapas.'
-const QUESTION_INSTRUCTION =
-  'Naturalmente na triagem, sempre que precisar e houver dúvidas ou ambiguidades de acordo com o nível de detalhamento, abra uma decisão para o usuário (terminando a resposta com #decisao pergunta|<título>|<detalhe>|<opção1>;<opção2> ou via request_decision), a menos que seja solicitado explicitamente para não ter perguntas e seguir recomendações. Quando o usuário responder, continue a pesquisa.'
-const USER_NOTE_PREFIX = 'Instruções do usuário (têm prioridade sobre o resto):'
-const USER_REQUEST_OPEN =
-  '<pedido_do_usuario> (texto literal; vale mais que a descrição e o plano. Não renomeie nem substitua nomes, números ou textos dele)'
+const USER_REQUEST_OPEN = '<pedido_do_usuario>'
 const USER_REQUEST_CLOSE = '</pedido_do_usuario>'
-const PRESERVE_REQUEST_INSTRUCTION =
-  'Fidelidade ao pedido: a descrição do card pode ser melhorada, mas nunca remova nem troque fatos do pedido do usuário (nomes, personagens, números, textos, restrições). O artefato do plano carrega o pedido completo, e o ctx do #roteiro de cada etapa que depende dele repete os fatos de que ela precisa. Em conflito com o código ou com outra regra, abra uma decisão em vez de reinterpretar.'
-export const PLAN_PROTOCOL_HINT =
-  'primeira linha #plano-pronto e depois, um marcador por linha: #estimativa ~<tempo>, uma linha #lote <n>|<título>|<meta>|<tarefa>; <tarefa> por lote (ao menos um), se quiser uma linha #roteiro <n>|quem:<agente>~modelo:<modelo>~ctx:<contexto>~arq:<arquivo>, <arquivo>~passo:<passo>~pronto:<critério>~nao:<limite>~apos:<n>, <n> por lote (passo, pronto e nao podem se repetir; apos: lista os lotes que terminam antes, sem apos: vale o lote anterior, apos:0 começa junto do lote 1 e lotes com o mesmo apos: rodam em paralelo), #risco <frase curta>, #etiquetas <etiqueta>, <etiqueta> (livres, em minúsculas) e, se quiser, um resumo.'
-const FINAL_INSTRUCTION =
-  `Quando terminar, responda em português com a ${PLAN_PROTOCOL_HINT} Mesmo depois das respostas do usuário, termine sempre com #plano-pronto.`
-const IMPORT_INSTRUCTION =
-  'Converta o plano abaixo para o formato do Vokia sem pesquisa extensa: mantenha as etapas e os critérios do original, cada etapa vira um #lote e os critérios dela entram como pronto no #roteiro do lote. Escreva um #roteiro para o lote sempre que o original detalhar quem faz, arquivos, passos ou limites da etapa.'
+
+// Os prompts vão no pedido, não no prompt de sistema: quem tria pode ser um executor, que não carrega as regras de coordenação.
+function prompt(key: string, values: Record<string, string> = {}): string {
+  return t(`backlog.prompts.${key}`, values)
+}
+
+export function planProtocolHint(): string {
+  return prompt('protocol')
+}
+
+function finalInstruction(): string {
+  return prompt('final', { protocol: planProtocolHint() })
+}
 
 export interface LotScript {
   who?: string
@@ -189,18 +184,18 @@ export function parseProposal(text: string): ParsedProposal {
 
 function userNoteParagraphs(item: BacklogItem): string[] {
   const note = item.planNote?.trim()
-  return note ? [`${USER_NOTE_PREFIX}\n${note}`] : []
+  return note ? [`${prompt('userNote')}\n${note}`] : []
 }
 
-const DETAIL_LEVEL_INSTRUCTIONS: Record<PlanDetailLevel, string> = {
-  basico: 'Nível de detalhamento BÁSICO: no artefato do plano descreva objetivamente cada etapa e o que o agente deve fazer.',
-  medio: 'Nível de detalhamento MÉDIO: no artefato do plano descreva bem cada etapa, arquivos/contexto principais e o que cada agente deve fazer.',
-  detalhado: 'Nível de detalhamento MUITO DETALHADO: no artefato do plano descreva minuciosamente cada etapa, contexto, arquivos, passos exatos, critérios de pronto e limites do que cada agente deve fazer.',
+const DETAIL_LEVEL_KEYS: Record<PlanDetailLevel, string> = {
+  basico: 'detailBasico',
+  medio: 'detailMedio',
+  detalhado: 'detailDetalhado',
 }
 
 export function userRequestParagraphs(item: BacklogItem): string[] {
   const request = item.userRequest?.trim()
-  return request ? [[USER_REQUEST_OPEN, request, USER_REQUEST_CLOSE].join(LINE_SEPARATOR)] : []
+  return request ? [[`${USER_REQUEST_OPEN} ${prompt('userRequestNote')}`, request, USER_REQUEST_CLOSE].join(LINE_SEPARATOR)] : []
 }
 
 // Quem executa recebe só o protocolo: o resumo livre e as confirmações do app ficam para quem lê o card.
@@ -210,12 +205,7 @@ export function planForExecution(planText: string): string {
   return serializeProposal({ ...parsed, summary: '' })
 }
 
-const EXECUTION_STYLE_INSTRUCTIONS: Record<TaskExecutionStyle, string> = {
-  team: 'Modo de execução escolhido: Flow. Distribua as etapas entre os agentes do flow conforme suas especialidades e fluxo de camadas.',
-  solo: 'Modo de execução escolhido: Ponta a ponta (agente solo). Estruture o plano para um único agente responsável executar a implementação de ponta a ponta sem delegar etapas de implementação; outros agentes podem participar apenas pontualmente como observadores/revisores (parecer e revisão, sem editar código).',
-}
-const EXECUTION_STYLE_AUTO_INSTRUCTION =
-  'Modo de execução não fixado: se houver dúvida se esta task deve ser executada pelo flow ou de ponta a ponta por um único agente (com os demais apenas como observadores/revisores), abra uma decisão via request_decision (kind: "escolha", options: ["Seguir com o flow", "Executar de ponta a ponta (outros só observam/revisam)"]) e registre a escolha no card via update_card (execution_style: "team" ou "solo").'
+const EXECUTION_STYLE_KEYS: Record<TaskExecutionStyle, string> = { team: 'styleTeam', solo: 'styleSolo' }
 
 export function buildPlanPrompt(
   item: BacklogItem,
@@ -224,33 +214,33 @@ export function buildPlanPrompt(
   executionStyle?: TaskExecutionStyle | null,
 ): string {
   const effectiveStyle = executionStyle !== undefined ? executionStyle : (item.executionStyle ?? null)
-  const parts = [`Triagem do item "${item.title}".`, ...userRequestParagraphs(item)]
-  if (item.description) parts.push(`Descrição: ${item.description}`)
-  if (item.criteria?.length) parts.push(`Critérios:\n${item.criteria.map((criterion) => `- ${criterion.text}`).join(LINE_SEPARATOR)}`)
+  const parts = [prompt('planTitle', { title: item.title }), ...userRequestParagraphs(item)]
+  if (item.description) parts.push(prompt('description', { text: item.description }))
+  if (item.criteria?.length) parts.push(`${prompt('criteria')}\n${item.criteria.map((criterion) => `- ${criterion.text}`).join(LINE_SEPARATOR)}`)
   parts.push(
-    RESEARCH_INSTRUCTION,
-    TRIAGE_TOOLS_INSTRUCTION,
-    depth === 'rapido' ? QUICK_INSTRUCTION : FULL_INSTRUCTION,
-    effectiveStyle ? EXECUTION_STYLE_INSTRUCTIONS[effectiveStyle] : EXECUTION_STYLE_AUTO_INSTRUCTION,
-    DETAIL_LEVEL_INSTRUCTIONS[detailLevel],
-    PRESERVE_REQUEST_INSTRUCTION,
-    QUESTION_INSTRUCTION,
+    prompt('research'),
+    prompt('triageTools'),
+    prompt(depth === 'rapido' ? 'quick' : 'full'),
+    prompt(effectiveStyle ? EXECUTION_STYLE_KEYS[effectiveStyle] : 'styleAuto'),
+    prompt(DETAIL_LEVEL_KEYS[detailLevel]),
+    prompt('preserveRequest'),
+    prompt('question'),
   )
-  parts.push(...userNoteParagraphs(item), FINAL_INSTRUCTION)
+  parts.push(...userNoteParagraphs(item), finalInstruction())
   return parts.join(PARAGRAPH_SEPARATOR)
 }
 
 export function buildAdjustPrompt(item: BacklogItem, proposal: string, instruction: string): string {
   return [
-    `Ajuste o plano do item "${item.title}" conforme o pedido do usuário: ${instruction}`,
-    `Plano atual:\n${proposal}`,
+    prompt('adjust', { title: item.title, instruction }),
+    `${prompt('currentPlan')}\n${proposal}`,
     ...userNoteParagraphs(item),
-    FINAL_INSTRUCTION,
+    finalInstruction(),
   ].join(PARAGRAPH_SEPARATOR)
 }
 
 export function buildImportPrompt(title: string, text: string): string {
-  return [`Plano "${title}".`, IMPORT_INSTRUCTION, `Plano original:\n${text}`, FINAL_INSTRUCTION].join(PARAGRAPH_SEPARATOR)
+  return [prompt('importTitle', { title }), prompt('import'), `${prompt('originalPlan')}\n${text}`, finalInstruction()].join(PARAGRAPH_SEPARATOR)
 }
 
 // Os separadores do protocolo dentro de um campo quebrariam a linha ao ser lida de volta por parseProposal.

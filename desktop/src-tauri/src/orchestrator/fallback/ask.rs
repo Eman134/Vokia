@@ -187,6 +187,7 @@ pub(super) async fn ask_with_fallback_in_access(
                         agent: agent.clone(),
                         project_id,
                         item_id: None,
+                        room_id: None,
                         granted: &granted,
                         grant_per_session: false,
                     };

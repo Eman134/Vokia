@@ -32,6 +32,7 @@ export interface VokiaPermission {
   rootCommand?: string | null
   channelId?: number
   itemId?: string
+  roomId?: string
 }
 
 export interface VokiaPermissionClosed {

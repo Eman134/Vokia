@@ -67,6 +67,7 @@ fn create(title: &str) -> CardOperation {
     CardOperation::Create {
         title: title.to_string(),
         description: None,
+        priority: None,
         responsible: None,
     }
 }
@@ -124,6 +125,7 @@ fn criar_grava_card_do_agente_em_backlog_com_atividade_e_origem() {
             &[CardOperation::Create {
                 title: "Revisar login".to_string(),
                 description: Some("Checar o token".to_string()),
+                priority: None,
                 responsible: None,
             }],
         )

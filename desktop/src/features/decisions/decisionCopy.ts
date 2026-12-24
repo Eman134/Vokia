@@ -235,7 +235,7 @@ export function optionMessage(kind: DecisionKind, agent: string, answer: string)
 }
 
 export function acceptsTypedAnswer(kind: CardKind, _optionCount: number): boolean {
-  return kind === 'escolha' || kind === 'pergunta'
+  return kind === 'escolha' || kind === 'pergunta' || kind === 'fast_path'
 }
 
 export function motiveAnswer(action: CardAction, motive: string): string {
@@ -265,6 +265,25 @@ export function toggleRoundOption(question: DecisionQuestion, answer: RoundAnswe
     ? answer.selected.filter((chosen) => chosen !== option)
     : question.options.filter((candidate) => candidate === option || answer.selected.includes(candidate))
   return { ...answer, selected }
+}
+
+// wants_promotion (src-tauri/src/orchestrator/flow/fast_path.rs) reconhece a promoção pela palavra "card", nos dois idiomas.
+const fastPathOptions = (): readonly string[] => [t('decisions.fastPathRun'), t('decisions.fastPathPromote')]
+
+export function choiceOptions(kind: CardKind, options: readonly string[]): readonly string[] {
+  return kind === 'fast_path' && options.length === 0 ? fastPathOptions() : options
+}
+
+// A resposta da rodada é gravada como JSON; na tela ela volta a ser texto.
+export function answerLabel(questions: readonly DecisionQuestion[], answer: string): string {
+  if (questions.length === 0) return answer
+  try {
+    const parsed = JSON.parse(answer) as RoundAnswer[]
+    return parsed.map(roundAnswerSummary).filter(Boolean).join(' · ')
+  } catch {
+    // Rodada respondida direto na conversa guarda o texto do usuário, não JSON.
+    return answer
+  }
 }
 
 export function roundAnswerSummary(answer: RoundAnswer): string {

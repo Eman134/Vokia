@@ -296,6 +296,7 @@ fn e2e_full_card_triage_plan_and_memory_graph_flow() {
     card.micro[0].status = "feito".to_string();
     card.micro[1].status = "em andamento".to_string();
     db.save_backlog_item(project_id, &card).unwrap();
+    db.move_backlog_item(project_id, &card.id, "In progress").unwrap();
 
     // 4. Outro agente consulta o grafo via palavra-chave (2-hop)
     let query_res = query_memory_graph(&db, project_id, "autenticacao", 10, QueryIntent::General)
@@ -463,11 +464,11 @@ fn query_memory_graph_omits_vokia_tools_on_domain_queries_and_cleans_edges_on_fo
     .unwrap();
 
     let domain_res = query_memory_graph(&db, project_id, "checkout idempotency", 10, QueryIntent::default()).unwrap();
-    assert!(!domain_res.nodes.iter().any(|n| n.kind == "vokia-tool"));
+    assert!(!domain_res.nodes.iter().any(|n| n.id.starts_with("vokia-tool:")));
     assert!(!domain_res.compact_context.contains("Vokia Tools"));
 
     let tools_res = query_memory_graph(&db, project_id, "vokia tools", 10, QueryIntent::default()).unwrap();
-    assert!(tools_res.nodes.iter().any(|n| n.kind == "vokia-tool"));
+    assert!(tools_res.nodes.iter().any(|n| n.id.starts_with("vokia-tool:")));
 
     assert!(!db.list_memory_edges(project_id).unwrap().is_empty());
     db.forget_project_memory(project_id, &saved.id).unwrap();

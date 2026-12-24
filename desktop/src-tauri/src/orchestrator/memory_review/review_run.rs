@@ -197,6 +197,7 @@ pub(super) async fn execute_toolless_basic_review(
         agent: agent.clone(),
         project_id: 0,
         item_id: None,
+        room_id: None,
         granted: &granted,
         grant_per_session: false,
     };

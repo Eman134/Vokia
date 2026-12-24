@@ -1357,6 +1357,7 @@ mod orchestration_continuity {
             batch: None,
             parallel_result: None,
             reply_to,
+            awaits_return: false,
             feedback: false,
             interrupted_by_user: false,
         }
@@ -1524,6 +1525,69 @@ mod orchestration_continuity {
         assert_eq!(world.branch_count(project, &item), None);
     }
 
+    #[tokio::test]
+    async fn consulta_do_ember_no_card_volta_para_ele_antes_de_encerrar_o_pedido() {
+        let world = world();
+        let project = world.project();
+        let item = world.card(project, "In progress");
+        let ember = Agent::ember();
+        let scout = Agent::from_stored("scout").expect("scout");
+        world
+            .db()
+            .insert_message(project, Speaker::from(scout.clone()), Speaker::User, "Os arquivos não existem.", 1, None, Some(&item), None, None, None)
+            .expect("resposta do consultado");
+        world.open_branches(project, &item, 1);
+        world.hold_leader_waiting(project, &ember);
+        world.defer(project, &ember, Some(&item), None, &[91], RequestOutcome::Finished);
+        let key = SessionKey { project_id: project, agent: scout };
+        let mut outcome = branch(&item, Some(&ember));
+        outcome.parallel = false;
+        outcome.awaits_return = true;
+
+        release_branch(world.app.handle(), &world.state(), &world.team(), &key, outcome).await;
+
+        let queued = world.wait_wake(project, &ember).await;
+        assert_eq!(queued.len(), 1, "um único wake: {queued:?}");
+        assert!(queued[0].contains("Os arquivos não existem."), "{}", queued[0]);
+        assert!(world.settled().is_empty(), "o pedido só encerra depois do turno de quem consultou");
+    }
+
+    #[tokio::test]
+    async fn demanda_repassada_pelo_ember_encerra_sem_acorda_lo() {
+        let world = world();
+        let project = world.project();
+        let item = world.card(project, "In progress");
+        let ember = Agent::ember();
+        world.open_branches(project, &item, 1);
+        world.hold_leader_waiting(project, &ember);
+        world.defer(project, &ember, Some(&item), None, &[92], RequestOutcome::Finished);
+        let key = SessionKey { project_id: project, agent: Agent::argo() };
+        let mut outcome = branch(&item, Some(&ember));
+        outcome.parallel = false;
+
+        release_branch(world.app.handle(), &world.state(), &world.team(), &key, outcome).await;
+
+        assert!(world.queue_after_settle(project, &ember).await.is_empty());
+        assert_eq!(world.settled(), [(92, "finished".to_string())]);
+    }
+
+    #[tokio::test]
+    async fn delegacao_sem_card_que_falha_acorda_o_ember() {
+        let world = world();
+        let project = world.project();
+        let ember = Agent::ember();
+        world.hold_leader_waiting(project, &ember);
+        let key = SessionKey { project_id: project, agent: Agent::argo() };
+        let mut outcome = notice(&ember);
+        outcome.feedback = false;
+        outcome.parallel = false;
+        outcome.stopped = Some("conexão caiu".to_string());
+
+        release_branch(world.app.handle(), &world.state(), &world.team(), &key, outcome).await;
+
+        assert_eq!(world.queue_after_settle(project, &ember).await.len(), 1);
+    }
+
     fn notice<'a>(reply_to: &'a Agent) -> BranchOutcome<'a> {
         BranchOutcome {
             item_id: None,
@@ -1534,6 +1598,7 @@ mod orchestration_continuity {
             batch: None,
             parallel_result: None,
             reply_to: Some(reply_to),
+            awaits_return: false,
             feedback: true,
             interrupted_by_user: false,
         }

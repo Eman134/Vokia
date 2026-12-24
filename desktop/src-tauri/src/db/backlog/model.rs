@@ -248,6 +248,7 @@ pub enum CardOperation {
     Create {
         title: String,
         description: Option<String>,
+        priority: Option<String>,
         responsible: Option<CardResponsible>,
     },
     Move {

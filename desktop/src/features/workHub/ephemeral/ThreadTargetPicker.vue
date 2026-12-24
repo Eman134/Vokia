@@ -2,6 +2,7 @@
 import UiSelectionMark from '../../../ui/UiSelectionMark.vue'
 import { SELECTED_ROW_CLASSES } from '../../../ui/handDrawn'
 import { computed, nextTick, onBeforeUnmount, ref, watch } from 'vue'
+import { useI18n } from 'vue-i18n'
 import { Clock, Plus, Search, User, Users } from 'lucide-vue-next'
 import ProviderIcon from '../../providers/ProviderIcon.vue'
 import EffortSlider from '../../providers/modelPicker/EffortSlider.vue'
@@ -54,6 +55,7 @@ function saveRecentTargets(entries: RecentTargetEntry[]): void {
   }
 }
 
+const { t } = useI18n()
 const props = withDefaults(
   defineProps<{
     projectId?: number | null
@@ -375,7 +377,7 @@ onBeforeUnmount(() => {
       v-if="open"
       data-testid="thread-target-popover"
       role="dialog"
-      aria-label="Selecionar flow, agente ou modelo"
+      :aria-label="t('workHub.target.select')"
       class="absolute right-0 bottom-full z-50 mb-2 flex h-[380px] w-[min(460px,92vw)] flex-col overflow-hidden rounded-md border border-line bg-surface shadow-paper"
     >
       <div class="flex min-h-0 flex-1 overflow-hidden">
@@ -385,7 +387,7 @@ onBeforeUnmount(() => {
             <!-- Recentes -->
             <button
               type="button"
-              title="Recentes"
+              :title="t('workHub.target.recent')"
               class="relative flex size-8 cursor-pointer items-center justify-center rounded-sm transition-colors hover:bg-hover"
               :class="activeRail === 'all' ? 'text-ink-pen' : 'text-muted'"
               @click="switchRail('all')"
@@ -399,7 +401,7 @@ onBeforeUnmount(() => {
             <!-- Teams filter -->
             <button
               type="button"
-              title="Flows"
+              :title="t('workHub.target.flows')"
               class="relative flex size-8 cursor-pointer items-center justify-center rounded-sm transition-colors hover:bg-hover"
               :class="activeRail === 'teams' ? 'text-ink-pen' : 'text-muted'"
               @click="switchRail('teams')"
@@ -411,7 +413,7 @@ onBeforeUnmount(() => {
             <!-- Single agents filter -->
             <button
               type="button"
-              title="Agentes únicos"
+              :title="t('workHub.target.agents')"
               class="relative flex size-8 cursor-pointer items-center justify-center rounded-sm transition-colors hover:bg-hover"
               :class="activeRail === 'agents' ? 'text-ink-pen' : 'text-muted'"
               @click="switchRail('agents')"
@@ -439,7 +441,7 @@ onBeforeUnmount(() => {
 
           <button
             type="button"
-            title="Adicionar provedor"
+            :title="t('workHub.target.addProvider')"
             class="flex size-8 cursor-pointer items-center justify-center rounded-sm text-muted transition-colors hover:bg-hover hover:text-ink"
             @click="() => { close(); providersStore.openAddProvider() }"
           >
@@ -456,7 +458,7 @@ onBeforeUnmount(() => {
                 ref="searchEl"
                 v-model="query"
                 type="search"
-                placeholder="Buscar flows, agentes ou modelos..."
+                :placeholder="t('workHub.target.search')"
                 class="w-full border-0 bg-transparent text-caption text-ink outline-none placeholder:text-faint"
               />
             </div>
@@ -465,7 +467,7 @@ onBeforeUnmount(() => {
           <div class="flex min-h-0 flex-1 flex-col gap-2 overflow-y-auto px-2 py-1.5">
             <!-- 0. RECENTES -->
             <template v-if="activeRail === 'all' && !normalizedQuery && recentTargets.length > 0">
-              <p class="px-2 pt-0.5 text-micro font-semibold tracking-wider text-faint uppercase">Recentes</p>
+              <p class="px-2 pt-0.5 text-micro font-semibold tracking-wider text-faint uppercase">{{ t('workHub.target.recent') }}</p>
               <button
                 v-for="item in recentTargets"
                 :key="item.key"
@@ -495,7 +497,7 @@ onBeforeUnmount(() => {
 
             <!-- 1. TIMES -->
             <template v-if="(activeRail === 'all' || activeRail === 'teams') && filteredTeams.length > 0">
-              <p class="px-2 pt-0.5 text-micro font-semibold tracking-wider text-faint uppercase">Flows</p>
+              <p class="px-2 pt-0.5 text-micro font-semibold tracking-wider text-faint uppercase">{{ t('workHub.target.flows') }}</p>
               <button
                 v-for="team in filteredTeams"
                 :key="team.key"
@@ -532,7 +534,7 @@ onBeforeUnmount(() => {
 
             <!-- 2. AGENTES ÚNICOS -->
             <template v-if="(activeRail === 'all' || activeRail === 'agents') && filteredAgents.length > 0">
-              <p class="px-2 pt-1.5 text-micro font-semibold tracking-wider text-faint uppercase">Agentes únicos</p>
+              <p class="px-2 pt-1.5 text-micro font-semibold tracking-wider text-faint uppercase">{{ t('workHub.target.agents') }}</p>
               <button
                 v-for="item in filteredAgents"
                 :key="item.key"

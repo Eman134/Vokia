@@ -149,6 +149,7 @@ fn create_request_from_proposal_impl(
     let operation = CardOperation::Create {
         title: args.title,
         description: args.detail,
+        priority: None,
         responsible: None,
     };
     db.apply_card_operations(args.project_id, &actor, &[operation])

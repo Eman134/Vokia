@@ -31,6 +31,10 @@ const DEMAND_VERBS: &[&str] = &[
     "execute", "executar", "rode", "rodar", "teste", "testar", "commite", "commit", "gere", "gerar", "construa",
     "construir", "faça", "faca", "card", "backlog", "pr", "pull request", "issue", "bug", "branch", "worktree",
 ];
+const QUESTION_OPENERS: &[&str] = &[
+    "como", "o que", "qual", "quais", "quem", "quando", "quanto", "quantos", "quantas", "onde", "por que", "porque",
+    "how", "what", "which", "who", "when", "where", "why",
+];
 // Pedidos com revezamento, variáveis ou condição de parada precisam do interpretador; o resto a definição local resolve.
 const INTERPRETER_TRIGGERS: &[&str] = &[
     "alternadamente", "revezando", "um de cada vez", "variável", "variavel", "variáveis", "variaveis",
@@ -78,6 +82,13 @@ impl TaskDefinition {
     }
 }
 
+// "Como criar um card?" pergunta, não pede: o verbo de trabalho sozinho não a torna demanda.
+fn is_question(lower: &str) -> bool {
+    lower.ends_with('?') && QUESTION_OPENERS.iter().any(|opener| {
+        lower.strip_prefix(opener).is_some_and(|rest| rest.starts_with(|c: char| !c.is_alphanumeric()))
+    })
+}
+
 pub fn classify_request(request: &str) -> TaskKind {
     let lower = request.trim().to_lowercase();
     if lower.is_empty() {
@@ -88,6 +99,9 @@ pub fn classify_request(request: &str) -> TaskKind {
     }
     let clean = lower.trim_matches(|c: char| c.is_ascii_punctuation() || c.is_whitespace());
     if CONVERSATION_GREETINGS.contains(&clean) {
+        return TaskKind::Conversa;
+    }
+    if is_question(&lower) {
         return TaskKind::Conversa;
     }
     let asks_for_work = DEMAND_VERBS.iter().any(|keyword| {

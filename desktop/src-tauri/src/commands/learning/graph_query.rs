@@ -10,6 +10,7 @@ use crate::i18n::{self, Locale};
 use super::args::MemoryGraphQueryArgs;
 use super::compact_context::{MAX_COMPACT_DECISIONS, MAX_COMPACT_FILES, MAX_COMPACT_KEYWORDS, MAX_COMPACT_MEMORIES};
 use super::context_graph::{build_context_graph_with_focus, memory_graph_detail_of};
+use super::graph_nodes::is_vokia_tool_node;
 use super::graph_model::{CONFIDENCE_ASSERTED, CONFIDENCE_INFERRED, ContextGraphEdge, ContextGraphNode, EdgeKey, MemoryGraphQueryResult, QueryIntent};
 use super::super::graph_compact::{compact_graph, matching_node_ids, GraphCompaction};
 use super::super::memory_evidence::{
@@ -260,7 +261,7 @@ pub(crate) fn memory_graph_query_exec(
     let node_ids: Vec<String> = result
         .nodes
         .iter()
-        .filter(|node| node.kind != "vokia-tool" && node.id != "keyword:vokia-tools")
+        .filter(|node| !is_vokia_tool_node(&node.id))
         .map(|node| node.id.clone())
         .collect();
     let _ = db.record_context_usage(args.project_id, &node_ids, chrono::Utc::now().timestamp_millis());

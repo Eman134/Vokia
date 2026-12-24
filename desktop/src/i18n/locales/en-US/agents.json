@@ -1014,11 +1014,14 @@
     "addComment": "Comment",
     "menuComment": "Comment",
     "request": {
+      "untitled": "Prototype",
       "element": "{'@'}{agent} in prototype {link}, at {targets}: {prompt}",
       "canvas": "{'@'}{agent} in prototype {link}: {prompt}",
       "bar": "In prototype {link}: {prompt}",
+      "barSelection": "In prototype {link}, at {targets}: {prompt}",
       "create": "New prototype: {prompt}",
-      "call": "Voice call on prototype {link}. Transcribed speech from the user: {prompt}\n\n{guidance} The transcript may contain mistakes; reply in one short sentence.",
+      "call": "Voice call on prototype {link}.{selection} Transcribed speech from the user: {prompt}\n\n{guidance} The transcript may have minor phonetic errors (screen names, components, or colors); infer intent from context and reply in one short sentence.",
+      "callSelection": " Currently selected elements: {targets}. If the speech says \"this\", \"that\", \"here\" or similar, it refers to them.",
       "callGuidance": {
         "direct": "Make the smallest change that satisfies the speech right away. Ask, in one line, only if you cannot tell what to change.",
         "balanced": "If the speech is ambiguous, ask in one line instead of editing.",

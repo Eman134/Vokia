@@ -8,7 +8,7 @@ use crate::task::Change;
 
 use super::passages::record_flow_judgment;
 use super::super::agent_session::StepReply;
-use super::super::continuation::{executed_action_tool, has_verification_evidence};
+use super::super::continuation::{changed_project, executed_action_tool, has_verification_evidence};
 use super::super::error::FlowError;
 use super::super::text_fallback::{read_reply, AppliedCards, TextContext, TextReply};
 use super::super::turn_plan::TurnPlan;
@@ -66,6 +66,7 @@ impl TurnLoop<'_, '_> {
         if has_verification_evidence(activity.as_ref()) {
             self.chain_verified = true;
         }
+        self.chain_changed_project |= changed_project(activity.as_ref());
         self.counters.task.register_turn(&speaker);
         self.counters.act(&speaker);
         let ExchangeOutcome {

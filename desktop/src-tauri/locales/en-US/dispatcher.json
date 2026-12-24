@@ -299,7 +299,7 @@
         "whenToUse": "To see all cards in a project with their columns; use projectId from list_projects."
       },
       "save_backlog_item": {
-        "description": "Saves a backlog item.",
+        "description": "Saves a backlog item; an existing card keeps its column (use move_backlog_item).",
         "whenToUse": "To save an existing full card; prefer create_backlog_item to create one."
       },
       "create_backlog_item": {

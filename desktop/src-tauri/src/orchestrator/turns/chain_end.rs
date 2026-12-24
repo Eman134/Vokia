@@ -132,6 +132,7 @@ impl TurnLoop<'_, '_> {
             cancelled: self.cancelled(),
             pending_verification_items: load_pending_verification_items(exchange),
             has_verification_evidence: self.chain_verified,
+            changed_project: self.chain_changed_project,
             is_leader: is_turn_leader(exchange, speaker),
             has_pending_plan_criteria: has_open_plan_criteria(exchange),
             awaiting_plan_approval,

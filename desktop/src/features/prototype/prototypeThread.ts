@@ -1,4 +1,5 @@
-import { createBacklogItem, saveBacklogItem } from '../backlog/backlogApi'
+import { t } from '../../i18n'
+import { createBacklogItem, moveBacklogItem, saveBacklogItem } from '../backlog/backlogApi'
 import { useBacklog } from '../backlog/useBacklog'
 import type { Agent } from '../team/events'
 import { useWorkHub } from '../workHub/useWorkHub'
@@ -31,7 +32,7 @@ export async function ensurePrototypeThread(target: PrototypeThreadTarget): Prom
   if (existing !== null) return existing
 
   const url = artifactUrl(target.documentId)
-  const baseTitle = target.title.trim() || 'Protótipo'
+  const baseTitle = target.title.trim() || t('prototype.request.untitled')
   const description = `[${baseTitle}](${url})`
   const links = [{ id: `proto-${target.documentId}`, label: baseTitle, url }]
 
@@ -58,11 +59,8 @@ export async function ensurePrototypeThread(target: PrototypeThreadTarget): Prom
   }
 
   try {
-    await saveBacklogItem(target.projectId, {
-      ...created,
-      who: target.agent,
-      column: 'In progress',
-    })
+    await saveBacklogItem(target.projectId, { ...created, who: target.agent })
+    await moveBacklogItem(target.projectId, created.id, 'In progress')
   } catch {
     // Mesmo se a atribuição falhar, a thread já existe e o envio vai para o agente responsável.
   }

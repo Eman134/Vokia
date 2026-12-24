@@ -13,7 +13,10 @@ const OBJECTIVE_PREFIX = /^Objetivo:\s*/i
 const PROTOCOL_PREFIXES: ReadonlyArray<{ prefix: string; verbKey: string; quoted?: boolean; isTriage?: boolean }> = [
   { prefix: 'Triagem do item ', verbKey: 'activity.protocol.triage', isTriage: true },
   { prefix: 'Ajuste o plano do item ', verbKey: 'activity.protocol.planAdjust' },
+  { prefix: 'Triage of item ', verbKey: 'activity.protocol.triage', isTriage: true },
+  { prefix: 'Adjust the plan of item ', verbKey: 'activity.protocol.planAdjust' },
   { prefix: 'Plano "', verbKey: 'activity.protocol.planning', quoted: true },
+  { prefix: 'Plan "', verbKey: 'activity.protocol.planning', quoted: true },
 ]
 
 // Confirmações que as ferramentas do Vokia devolvem em texto ("Card X criado: título."); só linhas inteiras casam.

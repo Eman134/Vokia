@@ -189,6 +189,7 @@ async fn authorize(
         agent: binding.agent.clone(),
         project_id: binding.project_id,
         item_id,
+        room_id: None,
         granted: &shell.granted,
         grant_per_session: shell.grant_per_session,
     };

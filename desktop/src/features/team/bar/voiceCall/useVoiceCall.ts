@@ -8,7 +8,7 @@ import { useVoiceRecorder } from '../../../transcription/useVoiceRecorder'
 import { useDecisions } from '../../../decisions/useDecisions'
 import { useFeed } from '../../useFeed'
 import { useRequests, type RunResult } from '../../useRequests'
-import { cleanSegment, INTENT_SILENCE_MS } from './callIntent'
+import { cleanSegment, INTENT_SILENCE_MS, mergeVoiceSegments } from './callIntent'
 import { useCallInbox } from './useCallInbox'
 import { useVoiceCallStore, type VoiceCallTarget } from './useVoiceCallStore'
 
@@ -25,7 +25,7 @@ interface HeardSegment {
 }
 
 function joinSegments(segments: readonly HeardSegment[]): string {
-  return segments.map((segment) => segment.text).join(' ')
+  return mergeVoiceSegments(segments.map((segment) => segment.text))
 }
 
 export function useVoiceCall(target: VoiceCallTarget) {
@@ -105,7 +105,18 @@ export function useVoiceCall(target: VoiceCallTarget) {
           target.itemId = resolvedItemId
         }
       }
-      const sent = await requests.send(prototypeCallRequest(target, call.intent, speech), target.agent, {
+      const sent = await requests.send(
+        prototypeCallRequest(
+          {
+            documentId: target.documentId,
+            title: target.title,
+            elements: editor.selectedElements,
+          },
+          call.intent,
+          speech,
+        ),
+        target.agent,
+        {
         projectId: target.projectId,
         channelId: resolvedItemId ? undefined : target.channelId,
         itemId: resolvedItemId ?? undefined,

@@ -113,6 +113,7 @@ export function createItemEdits(state: BacklogState, sync: BacklogSync) {
     const item = state.editable(id)
     if (!item) return
     item.column = column
+    sync.enqueue(id, (projectId) => moveBacklogItem(projectId, id, column))
     addActivity(id, note)
   }
 

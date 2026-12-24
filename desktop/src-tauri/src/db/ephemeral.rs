@@ -3,6 +3,7 @@ use std::sync::atomic::{AtomicU64, Ordering};
 use rusqlite::{params, Connection, OptionalExtension, Row};
 use serde::{Deserialize, Serialize};
 
+use super::backlog::next_card_id;
 use super::connection::Db;
 use super::error::DbError;
 use super::orchestration::ensure_project;
@@ -434,7 +435,7 @@ impl Db {
         };
 
         let result = if mode == "task" || mode == "task_thread" {
-            let item_id = format!("T-EPH-{}", &room.id[4..room.id.len().min(10)].to_uppercase());
+            let (item_id, position) = next_card_id(&tx, target_project_id, effective_name)?;
             let who = room
                 .members
                 .first()
@@ -447,9 +448,8 @@ impl Db {
             tx.execute(
                 "INSERT INTO backlog_items (project_id, id, title, \"type\", state, who, \"by\", \
                  description, \"column\", position, origin) \
-                 VALUES (?1, ?2, ?3, 'task', 'vazio', ?4, 'voce', ?5, 'Backlog', \
-                 (SELECT COALESCE(MAX(position), 0) + 1 FROM backlog_items WHERE project_id = ?1), 'usuario')",
-                params![target_project_id, item_id, effective_name, who, description],
+                 VALUES (?1, ?2, ?3, 'task', 'vazio', ?4, 'voce', ?5, 'Backlog', ?6, 'usuario')",
+                params![target_project_id, item_id, effective_name, who, description, position],
             )?;
             for msg in &messages {
                 tx.execute(

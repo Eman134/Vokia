@@ -1,5 +1,6 @@
 use rusqlite::{params, Connection, OptionalExtension};
 
+use super::activity_texts::ActivityTexts;
 use super::cards::{activity_entry, ensure_title_free, find_card, fresh_card, insert_card, next_card_id};
 use super::constants::{DEFAULT_COLUMN, IN_PROGRESS_LABEL, LINKED_PLAN, ORIGIN_USER, PLANNING_LABELS, PROPOSED_PLAN, USER_CARD_TYPE, USER_CREATED_TEXT, USER_OWNER};
 use super::labels::label_key;
@@ -48,14 +49,14 @@ fn free_copy_title(conn: &Connection, project_id: i64, title: &str, suffix: &str
     }
 }
 
-fn copied_card(source: &BacklogItem, id: &str, title: String) -> BacklogItem {
+fn copied_card(source: &BacklogItem, id: &str, title: String, created: String) -> BacklogItem {
     let draft = CardDraft {
         title,
         kind: USER_CARD_TYPE,
         owner: USER_OWNER,
         description: source.description.clone(),
         origin: ORIGIN_USER,
-        activity: vec![activity_entry(id, 1, USER_CREATED_TEXT.to_string())],
+        activity: vec![activity_entry(id, 1, created)],
         links: Vec::new(),
     };
     let mut card = fresh_card(id, draft);
@@ -88,7 +89,7 @@ impl Db {
         let plan = source_plan(&tx, project_id, &source.id)?;
         let title = free_copy_title(&tx, project_id, &source.title, copy_suffix)?;
         let (id, position) = next_card_id(&tx, project_id, &title)?;
-        let card = copied_card(&source, &id, title);
+        let card = copied_card(&source, &id, title, ActivityTexts::of(&tx)?.text(USER_CREATED_TEXT));
         insert_card(&tx, project_id, &card, position)?;
         upsert_item(&tx, project_id, &card)?;
         if let Some(plan) = plan {

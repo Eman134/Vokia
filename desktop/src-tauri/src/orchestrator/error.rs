@@ -133,10 +133,6 @@ impl fmt::Display for FlowError {
 
 impl FlowError {
     // O que a tela mostra: resumo na primeira linha e a saída técnica da CLI depois, para ficar recolhida.
-    pub fn user_message(&self) -> String {
-        self.user_message_in(Locale::PtBr)
-    }
-
     pub fn user_message_in(&self, locale: Locale) -> String {
         match self {
             FlowError::Claude(error) => error.user_message_in(locale),

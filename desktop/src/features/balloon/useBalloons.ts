@@ -125,11 +125,12 @@ export const useBalloons = defineStore('balloons', () => {
     text?: string,
     source: BalloonSource = 'conversa',
     options?: { log?: boolean },
-  ): void {
+  ): string {
     alertCount += 1
+    const id = `alert:${alertCount}`
     enqueue(
       {
-        id: `alert:${alertCount}`,
+        id,
         kind: 'alert',
         source,
         title,
@@ -138,6 +139,7 @@ export const useBalloons = defineStore('balloons', () => {
       },
       options,
     )
+    return id
   }
 
   async function act(id: string, actionId: string): Promise<void> {

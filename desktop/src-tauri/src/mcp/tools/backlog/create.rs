@@ -51,6 +51,7 @@ pub(in crate::mcp::tools) fn create_card(
         CardOperation::Create {
             title: args.title,
             description: args.description,
+            priority: args.priority,
             responsible,
         },
     )

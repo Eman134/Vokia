@@ -7,16 +7,41 @@ export const WHISPER_CONFIG_SETTING_KEY = 'whisper_config'
 const DOWNLOAD_PROGRESS_EVENT = 'whisper://download-progress'
 
 export type WhisperModelId = 'tiny' | 'base' | 'small' | 'medium' | 'large-v3-turbo'
+export const TRANSCRIPTION_ENGINES = ['whisper', 'hex', 'openai-compatible', 'deepgram', 'custom-cli'] as const
+export type TranscriptionEngine = (typeof TRANSCRIPTION_ENGINES)[number]
+
+export interface SttApiPreset {
+  id: 'groq' | 'openai' | 'speaches' | 'localai'
+  label: string
+  apiUrl: string
+  apiModel: string
+}
+
+export const STT_API_PRESETS: readonly SttApiPreset[] = [
+  { id: 'groq', label: 'Groq', apiUrl: 'https://api.groq.com/openai/v1', apiModel: 'whisper-large-v3-turbo' },
+  { id: 'openai', label: 'OpenAI', apiUrl: 'https://api.openai.com/v1', apiModel: 'whisper-1' },
+  { id: 'speaches', label: 'Speaches', apiUrl: 'http://127.0.0.1:8000/v1', apiModel: 'Systran/faster-whisper-small' },
+  { id: 'localai', label: 'LocalAI', apiUrl: 'http://127.0.0.1:8080/v1', apiModel: 'whisper-1' },
+]
+
 export const SPOKEN_LANGUAGES = ['pt', 'en', 'es'] as const
 export type WhisperLanguage = 'app' | 'auto' | (typeof SPOKEN_LANGUAGES)[number]
 
 export interface WhisperConfig {
+  engine: TranscriptionEngine
   model: WhisperModelId
   language: WhisperLanguage
   livePreview: boolean
   // Vazio usa o microfone padrão do sistema.
   microphoneId: string
   callIntent: CallIntent
+  hexPath: string
+  customCliCommand: string
+  apiUrl: string
+  apiModel: string
+  apiKey: string
+  deepgramApiKey: string
+  deepgramModel: string
 }
 
 export interface WhisperModelInfo {
@@ -29,6 +54,7 @@ export interface WhisperModelInfo {
 
 export interface WhisperStatus extends Omit<WhisperConfig, 'model'> {
   binaryInstalled: boolean
+  hexInstalled: boolean
   activeModel: WhisperModelId
   appLanguage: string
   ready: boolean
@@ -74,8 +100,37 @@ export function transcribeAudio(params: {
 }
 
 async function saveWhisperPatch(patch: Partial<WhisperConfig>): Promise<WhisperStatus> {
-  const { activeModel, language, livePreview, microphoneId, callIntent } = await getWhisperStatus()
-  const config: WhisperConfig = { model: activeModel, language, livePreview, microphoneId, callIntent, ...patch }
+  const {
+    engine,
+    activeModel,
+    language,
+    livePreview,
+    microphoneId,
+    callIntent,
+    hexPath,
+    customCliCommand,
+    apiUrl,
+    apiModel,
+    apiKey,
+    deepgramApiKey,
+    deepgramModel,
+  } = await getWhisperStatus()
+  const config: WhisperConfig = {
+    engine,
+    model: activeModel,
+    language,
+    livePreview,
+    microphoneId,
+    callIntent,
+    hexPath,
+    customCliCommand,
+    apiUrl,
+    apiModel,
+    apiKey,
+    deepgramApiKey,
+    deepgramModel,
+    ...patch,
+  }
   await saveSetting(WHISPER_CONFIG_SETTING_KEY, JSON.stringify(config))
   return getWhisperStatus()
 }

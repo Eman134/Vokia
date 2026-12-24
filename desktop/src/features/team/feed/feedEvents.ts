@@ -1,4 +1,3 @@
-import { GENERAL_CHANNEL_ID } from '../../channels/channelRouting'
 import { t } from '../../../i18n'
 import { agentName } from '../agents'
 import { onEvent } from '../eventRegistry'
@@ -51,36 +50,11 @@ function agentEvents({ maps, live }: FeedEventTargets) {
   ]
 }
 
-function permissionEvents({ push, isSelectedProject, permissions, requestSettled }: FeedEventTargets) {
+function permissionEvents({ permissions, requestSettled }: FeedEventTargets) {
   return [
     onEvent('permission', permissions.open),
     onEvent('permission-closed', (event) => {
-      const closed = permissions.close(event.id)
-      if (closed && isSelectedProject(event.projectId)) {
-        push({
-          type: 'permission-result',
-          agent: closed.agent,
-          detail: closed.detail,
-          outcome: event.outcome,
-          time: Date.now(),
-          channelId: closed.channelId ?? (closed.itemId ? undefined : GENERAL_CHANNEL_ID),
-          itemId: closed.itemId,
-        })
-      }
-    }),
-    onEvent('permission-by-rule', (event) => {
-      if (event.mode === 'bypass') return
-      if (isSelectedProject(event.projectId)) {
-        push({
-          type: 'permission-result',
-          agent: event.agent,
-          detail: event.detail,
-          outcome: event.mode ?? 'project-rule',
-          time: Date.now(),
-          channelId: event.channelId,
-          itemId: event.itemId,
-        })
-      }
+      permissions.close(event.id)
     }),
     onEvent('request-settled', requestSettled),
   ]

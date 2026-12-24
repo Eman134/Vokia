@@ -1,6 +1,7 @@
 use tauri::AppHandle;
 
 use crate::events::{GoalState, VokiaEvent};
+use crate::i18n::{self, Locale};
 use crate::task::{truncate, TaskDefinition};
 
 use super::emit::{emit, report_limits};
@@ -194,8 +195,8 @@ pub(super) async fn settle(
     })
 }
 
-pub(super) fn achieved_message(objective: &str, reason: &str) -> String {
-    format!("Objetivo atingido: {objective}. {reason}")
+pub(super) fn achieved_message(locale: Locale, objective: &str, reason: &str) -> String {
+    i18n::format(locale, "orchestrator.goal.achieved", &[("objective", objective), ("reason", reason)])
         .trim_end()
         .to_string()
 }

@@ -181,5 +181,8 @@ pub fn promote_ephemeral_room(
     clear_ephemeral_sessions(&app, &room_id);
     let scratch_dir = scratch_dir_for(&app, &room_id);
     let _ = std::fs::remove_dir_all(scratch_dir);
+    if result.item_id.is_some() {
+        let _ = crate::orchestrator::emit_backlog_changed(&app, result.project_id);
+    }
     Ok(result)
 }
