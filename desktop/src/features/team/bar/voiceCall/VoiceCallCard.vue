@@ -10,7 +10,8 @@ import AgentPortrait from '../../AgentPortrait.vue'
 import MarkdownText from '../../MarkdownText.vue'
 import { agentName } from '../../agents'
 import { useCallInbox } from './useCallInbox'
-import { useVoiceCallStore, type VoiceCallTarget } from './useVoiceCallStore'
+import { useVoiceCallStore } from './useVoiceCallStore'
+import type { VoiceCallTarget } from './voiceCallTarget'
 
 defineProps<{ target: VoiceCallTarget }>()
 

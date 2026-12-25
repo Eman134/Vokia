@@ -1,28 +1,38 @@
 <script setup lang="ts">
-import { computed, ref, watch } from 'vue'
+import { computed, onMounted, onUnmounted, ref, watch } from 'vue'
 import { useI18n } from 'vue-i18n'
 import { Mic, MicOff, PhoneOff } from 'lucide-vue-next'
 import { useBacklog } from '../../../backlog/useBacklog'
+import { useEphemeral } from '../../../workHub/ephemeral/useEphemeral'
 import { formatClock } from '../../../transcription/clock'
 import WhisperSetupPopover from '../../../transcription/WhisperSetupPopover.vue'
 import { activeToolSummary } from '../../activitySummary'
 import { agentName } from '../../agents'
+import AgentPortrait from '../../AgentPortrait.vue'
 import { useFeed } from '../../useFeed'
 import { useRoster } from '../../useRoster'
 import CallIntentMenu from './CallIntentMenu.vue'
-import { useVoiceCall } from './useVoiceCall'
-import { useVoiceCallStore, type VoiceCallTarget } from './useVoiceCallStore'
+import { useVoiceCallStore } from './useVoiceCallStore'
+import type { VoiceCallSession } from './voiceCallSession'
+import type { VoiceCallTarget } from './voiceCallTarget'
 import VoiceWaveform from './VoiceWaveform.vue'
 
-const props = defineProps<{ target: VoiceCallTarget }>()
+const props = defineProps<{ target: VoiceCallTarget; session: VoiceCallSession }>()
+
+const PORTRAIT_SIZE = 20
 
 const { t } = useI18n()
 const call = useVoiceCallStore()
 const feed = useFeed()
 const roster = useRoster()
 const backlog = useBacklog()
-const { recorder, inbox, heard, held, inFlight, finishing, begin, finish, toggleMute } = useVoiceCall(props.target)
+const ephemeral = useEphemeral()
+const { recorder, inbox, heard, held, inFlight, finishing, begin, finish, toggleMute } = props.session
 const root = ref<HTMLElement | null>(null)
+const destination = computed(() => ({ agent: agentName(props.target.agent), place: props.target.place }))
+
+onMounted(() => (call.visibleIslands += 1))
+onUnmounted(() => (call.visibleIslands -= 1))
 
 // Com o cartão da chamada aberto, a linha de status já diz que falta som.
 watch(
@@ -30,7 +40,11 @@ watch(
   (silent) => (call.noSignal = silent),
 )
 
-const working = computed(() => inFlight.value || feed.stateOf(props.target.agent) !== 'idle')
+const working = computed(
+  () =>
+    inFlight.value ||
+    (props.target.kind === 'room' ? ephemeral.isSending(props.target.roomId) : feed.stateOf(props.target.agent) !== 'idle'),
+)
 
 // Ordem de prioridade: o que impede a chamada, o que o usuário está dizendo, o que o agente espera/faz, e por fim mutado ou ouvindo.
 const status = computed(() => {
@@ -42,14 +56,14 @@ const status = computed(() => {
   if (inbox.card.value) return t('voiceCall.waiting')
   if (working.value) {
     const tool = activeToolSummary(
-      feed.liveActivityOf(props.target.agent),
+      props.target.kind === 'room' ? ephemeral.pendingOf(props.target.roomId)?.activity : feed.liveActivityOf(props.target.agent),
       (id) => backlog.items.find((item) => item.id === id)?.title,
       (id) => roster.nameOf(id),
     )
     return tool?.label ?? t('voiceCall.working', { agent: agentName(props.target.agent) })
   }
   if (call.muted) return t('voiceCall.muted')
-  return t('voiceCall.listening')
+  return t('voiceCall.listening', destination.value)
 })
 
 const showingMutedIdle = computed(
@@ -71,6 +85,9 @@ const showingMutedIdle = computed(
       :class="call.muted ? 'bg-faint' : 'bg-danger motion-safe:animate-pulse'"
       aria-hidden="true"
     />
+    <span class="inline-flex shrink-0" :title="t('voiceCall.destination', destination)" data-testid="voice-call-destination">
+      <AgentPortrait :who="target.agent" :size="PORTRAIT_SIZE" />
+    </span>
     <span class="shrink-0 font-mono text-meta tabular-nums text-ink">{{ formatClock(recorder.elapsedSeconds.value) }}</span>
     <VoiceWaveform :level="call.muted ? 0 : recorder.audioLevel.value" />
     <p

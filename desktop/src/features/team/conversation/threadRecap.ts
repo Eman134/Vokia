@@ -15,8 +15,9 @@ function lastMessageOf(item: TimelineItem) {
 }
 
 // Markdown e blocos de código viram texto corrido de uma linha, cortado no limite do resumo.
-function plainText(markdown: string): string {
+export function plainText(markdown: string): string {
   const clean = markdown
+    .replace(/<!--[\s\S]*?-->/g, ' ')
     .replace(/```[\s\S]*?```/g, ' ')
     .replace(/[#>*_`]/g, '')
     .replace(/\s+/g, ' ')

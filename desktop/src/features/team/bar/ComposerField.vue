@@ -30,7 +30,6 @@ import type { DeliveryMode } from './deliveryMode'
 import DeliveryModeToggle from './DeliveryModeToggle.vue'
 import ExpandEditorButton from './ExpandEditorButton.vue'
 import { useBarPlaceholder } from './useBarPlaceholder'
-import StartVoiceCallButton from './voiceCall/StartVoiceCallButton.vue'
 import { useComposerMenus } from './useComposerMenus'
 
 const props = defineProps<{
@@ -307,7 +306,6 @@ defineExpose({ isFocused, selectRecipient: recipientPicker.select })
       @setup-complete="void voice.toggleMicrophone()"
       @dismiss-setup="voice.voice.needsSetup.value = false"
     />
-    <StartVoiceCallButton :disabled="locked" />
     <ExpandEditorButton v-if="ultraExpanded" data-testid="composer-expand-modal" @press="emit('open-modal')" />
     <DeliveryModeToggle v-if="showDeliveryToggle" v-model="deliveryMode" :recipient="recipient" />
   </div>

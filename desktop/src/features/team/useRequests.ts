@@ -474,9 +474,10 @@ export const useRequests = defineStore('requests', () => {
       feed.notify(t('team.requests.attachmentsOtherProject'))
       return false
     }
-    // Um id de canal só vale no projeto da tela; texto que aponta outro projeto vai sem canal.
-    const channelId = projectId === screenProjectId ? options?.channelId : undefined
-    const itemId = projectId === screenProjectId ? options?.itemId : undefined
+    // Canal e card valem no projeto informado junto deles ou, sem ele, no da tela; texto que aponta outro projeto vai sem canal.
+    const scopeProjectId = options?.projectId ?? screenProjectId
+    const channelId = projectId === scopeProjectId ? options?.channelId : undefined
+    const itemId = projectId === scopeProjectId ? options?.itemId : undefined
 
     // Ember nunca entra em fila; e mensagens com force === 'now' furam a fila e entram imediatamente (steer).
     if (recipient === DEFAULT_RECIPIENT || options?.force === 'now') {

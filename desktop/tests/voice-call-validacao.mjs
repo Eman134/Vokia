@@ -7,7 +7,7 @@ import { createJiti } from 'jiti'
 
 const jiti = createJiti(import.meta.url)
 const { cleanSegment, mergeVoiceSegments } = jiti('../src/features/team/bar/voiceCall/callIntent.ts')
-const { prototypeBarRoute, prototypeCallRequest } = jiti('../src/features/prototype/prototypeAgentRequest.ts')
+const { prototypeBarRoute, prototypeCallNotes } = jiti('../src/features/prototype/prototypeAgentRequest.ts')
 
 test('cleanSegment filtra alucinações PT/EN e mantém respostas curtas válidas', () => {
   assert.equal(cleanSegment('Obrigado por assistir!'), null)
@@ -34,17 +34,15 @@ test('mergeVoiceSegments remove sobreposição entre chunks consecutivos e ajust
   )
 })
 
-test('prototypeCallRequest inclui elementos selecionados quando presentes', () => {
-  const withoutSelection = prototypeCallRequest(
+test('prototypeCallNotes inclui elementos selecionados quando presentes', () => {
+  const withoutSelection = prototypeCallNotes(
     { documentId: 'proto-1', title: 'Login' },
     'direct',
-    'aumenta o título',
-  )
+  ).map((note) => note.value).join('\n')
   assert.ok(withoutSelection.includes('[Login](artifact://proto-1)'))
-  assert.ok(withoutSelection.includes('aumenta o título'))
   assert.ok(!withoutSelection.includes('frame-main'))
 
-  const withSelection = prototypeCallRequest(
+  const withSelection = prototypeCallNotes(
     {
       documentId: 'proto-1',
       title: 'Login',
@@ -59,12 +57,10 @@ test('prototypeCallRequest inclui elementos selecionados quando presentes', () =
       ],
     },
     'balanced',
-    'deixa isso azul',
-  )
+  ).map((note) => note.value).join('\n')
   assert.ok(withSelection.includes('frame-main'))
   assert.ok(withSelection.includes('button#cta'))
   assert.ok(withSelection.includes('Entrar'))
-  assert.ok(withSelection.includes('deixa isso azul'))
 })
 
 test('prototypeBarRoute inclui componente, arquivo, classes e snippet HTML da seleção', () => {

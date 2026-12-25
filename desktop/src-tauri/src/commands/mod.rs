@@ -6,6 +6,7 @@ pub(crate) mod attachments;
 pub(crate) mod awake;
 pub(crate) mod backlog;
 pub(crate) mod blocking;
+pub(crate) mod call_recap;
 pub(crate) mod card_workspace;
 pub(crate) mod channels;
 pub(crate) mod command_allowlist;

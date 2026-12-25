@@ -167,6 +167,39 @@ pub(in crate::commands::dispatcher) fn schema_delete_channel(_locale: Locale) ->
     )
 }
 
+pub(in crate::commands::dispatcher) fn schema_post_call_recap(_locale: Locale) -> Value {
+    let request = obj_schema(
+        json!({
+            "text": { "type": "string" },
+            "sentAt": { "type": "integer" },
+            "status": { "type": "string", "enum": ["done", "waiting", "running", "failed"] },
+            "outcome": { "type": "string" },
+        }),
+        &["text", "sentAt", "status"],
+    );
+    let recap = obj_schema(
+        json!({
+            "startedAt": { "type": "integer" },
+            "endedAt": { "type": "integer" },
+            "documentId": { "type": "string" },
+            "documentTitle": { "type": "string" },
+            "requests": { "type": "array", "items": request },
+        }),
+        &["startedAt", "endedAt", "requests"],
+    );
+    obj_schema(
+        json!({
+            "agent": { "type": "string" },
+            "projectId": { "type": "integer" },
+            "channelId": { "type": "integer" },
+            "itemId": { "type": "string" },
+            "roomId": { "type": "string" },
+            "recap": recap,
+        }),
+        &["agent", "recap"],
+    )
+}
+
 pub(in crate::commands::dispatcher) fn schema_ask_btw(locale: Locale) -> Value {
     obj_schema(
         json!({

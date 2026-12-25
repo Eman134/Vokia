@@ -1,16 +1,16 @@
 import { computed, onMounted, onUnmounted, ref, watch } from 'vue'
 import { t } from '../../../../i18n'
-import { prototypeCallRequest } from '../../../prototype/prototypeAgentRequest'
-import { ensurePrototypeThread } from '../../../prototype/prototypeThread'
 import { usePrototypeEditor } from '../../../prototype/usePrototypeEditor'
 import { useProjects } from '../../../projects/useProjects'
 import { useVoiceRecorder } from '../../../transcription/useVoiceRecorder'
 import { useDecisions } from '../../../decisions/useDecisions'
 import { useFeed } from '../../useFeed'
-import { useRequests, type RunResult } from '../../useRequests'
 import { cleanSegment, INTENT_SILENCE_MS, mergeVoiceSegments } from './callIntent'
+import { useCallDelivery } from './useCallDelivery'
 import { useCallInbox } from './useCallInbox'
-import { useVoiceCallStore, type VoiceCallTarget } from './useVoiceCallStore'
+import { useCallLog } from './useCallLog'
+import { useVoiceCallStore } from './useVoiceCallStore'
+import type { VoiceCallTarget } from './voiceCallTarget'
 
 const TICK_MS = 100
 // Ruído contínuo nunca vira silêncio: passado este prazo o que já foi ouvido sai assim mesmo.
@@ -30,12 +30,13 @@ function joinSegments(segments: readonly HeardSegment[]): string {
 
 export function useVoiceCall(target: VoiceCallTarget) {
   const call = useVoiceCallStore()
-  const requests = useRequests()
   const feed = useFeed()
   const editor = usePrototypeEditor()
   const projects = useProjects()
   const decisions = useDecisions()
   const inbox = useCallInbox()
+  const delivery = useCallDelivery(target)
+  const log = useCallLog(target)
 
   const pending = ref<HeardSegment[]>([])
   const inFlight = ref(false)
@@ -43,7 +44,6 @@ export function useVoiceCall(target: VoiceCallTarget) {
   const held = ref(false)
   const finishing = ref(false)
   let ticker: ReturnType<typeof setInterval> | null = null
-  let resolvedItemId: string | null | undefined = target.itemId
 
   const recorder = useVoiceRecorder({
     onSegment: (segment, spokenAt) => {
@@ -86,52 +86,19 @@ export function useVoiceCall(target: VoiceCallTarget) {
   async function deliver(speech: string): Promise<void> {
     call.dismissReply()
     inFlight.value = true
-    const release = (): void => {
-      inFlight.value = false
-    }
-    const refuse = (): void => {
-      release()
-      keep(speech)
-    }
-    try {
-      if (resolvedItemId === undefined) {
-        resolvedItemId = await ensurePrototypeThread({
-          projectId: target.projectId,
-          documentId: target.documentId,
-          title: target.title,
-          agent: target.agent,
-        })
-        if (resolvedItemId) {
-          target.itemId = resolvedItemId
-        }
-      }
-      const sent = await requests.send(
-        prototypeCallRequest(
-          {
-            documentId: target.documentId,
-            title: target.title,
-            elements: editor.selectedElements,
-          },
-          call.intent,
-          speech,
-        ),
-        target.agent,
-        {
-        projectId: target.projectId,
-        channelId: resolvedItemId ? undefined : target.channelId,
-        itemId: resolvedItemId ?? undefined,
-        userAuthored: true,
-        onRejected: refuse,
-        onSettled: (result: RunResult) => {
-          if (result === 'paused') refuse()
-          else release()
-        },
-      })
-      if (!sent) refuse()
-    } catch (error) {
-      refuse()
-      feed.feed.push({ type: 'error', message: String(error) })
-    }
+    const origin = { call: log.startedAt, first: log.requests.length === 0 }
+    const request = log.open(speech)
+    await delivery.deliver(speech, origin, {
+      release: (result) => {
+        inFlight.value = false
+        request.result = result
+      },
+      refuse: () => {
+        inFlight.value = false
+        log.drop(request)
+        keep(speech)
+      },
+    })
   }
 
   // Só o que foi dito depois da pergunta a responde; o que veio antes continua sendo um pedido.
@@ -189,12 +156,15 @@ export function useVoiceCall(target: VoiceCallTarget) {
       await send()
     }
     call.end()
+    await log.postRecap()
   }
 
   watch(
-    () => [editor.barTarget?.documentId, projects.selected?.id],
-    ([documentId, projectId]) => {
-      if (documentId !== target.documentId || projectId !== target.projectId) void finish()
+    () =>
+      (target.kind !== 'room' && projects.selected?.id !== target.projectId) ||
+      (target.kind === 'prototype' && editor.barTarget?.documentId !== target.documentId),
+    (left) => {
+      if (left) void finish()
     },
   )
 

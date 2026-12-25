@@ -1,7 +1,7 @@
 <script setup lang="ts">
 import { computed, onUnmounted, ref } from 'vue'
 import { useI18n } from 'vue-i18n'
-import { Check, Copy, X } from 'lucide-vue-next'
+import { Check, Copy, Mic, X } from 'lucide-vue-next'
 import { extractAttachments } from '../../attachments/attachmentBlock'
 import AttachmentPreviewList from '../../attachments/AttachmentPreviewList.vue'
 import DecisionCard from '../../decisions/DecisionCard.vue'
@@ -11,6 +11,10 @@ import AgentPortrait from '../../team/AgentPortrait.vue'
 import type { VokiaMessage } from '../../team/events'
 import MarkdownText from '../../team/MarkdownText.vue'
 import AgentExchangeMessage from '../../team/message/AgentExchangeMessage.vue'
+import CallRecapCard from '../../team/message/CallRecapCard.vue'
+import { extractCallRecap } from '../../team/message/callRecapBlock'
+import { splitVoiceCall, withoutVoiceCall } from '../../team/message/voiceCallBlock'
+import VoiceCallDivider from '../../team/message/VoiceCallDivider.vue'
 import { formatCostUsd, formatUsageModel } from '../../team/messageUsageFormat'
 import PermissionRow from '../../team/PermissionRow.vue'
 import TokenUsageChart from '../../team/TokenUsageChart.vue'
@@ -60,7 +64,7 @@ onUnmounted(() => {
 
 async function copyMessage(msg: EphemeralMessage): Promise<void> {
   if (!msg.text) return
-  await navigator.clipboard.writeText(msg.text)
+  await navigator.clipboard.writeText(withoutVoiceCall(msg.text))
   copiedMsgId.value = msg.id
   clearTimeout(copiedTimer)
   copiedTimer = setTimeout(() => {
@@ -86,7 +90,9 @@ function agentRoleOf(agentId: string): string {
 }
 
 function userPartsOf(text: string) {
-  return extractAttachments(text)
+  const split = extractAttachments(text)
+  const { text: speech, voice } = splitVoiceCall(split.text)
+  return { text: speech, voice, attachments: split.attachments }
 }
 
 function isAgentExchange(msg: DisplayEphemeralMessage): boolean {
@@ -140,6 +146,7 @@ const roomDecisions = computed(() =>
 <template>
   <div class="flex w-full flex-col gap-4">
     <template v-for="msg in messages" :key="msg.id">
+      <VoiceCallDivider v-if="msg.fromAgent === 'user' && userPartsOf(msg.text).voice?.first" :agent="msg.toAgent" />
       <!-- Mensagem do usuário -->
       <div
         v-if="msg.fromAgent === 'user'"
@@ -176,6 +183,9 @@ const roomDecisions = computed(() =>
           <span class="font-semibold text-ink">{{ t('workHub.you') }}</span>
           <span v-if="msg.pending" class="text-accent">{{ t('workHub.messageSending') }}</span>
           <span v-else-if="msg.createdAt" class="tabular-nums">{{ formatMsgTime(msg.createdAt) }}</span>
+          <span v-if="userPartsOf(msg.text).voice" role="img" :aria-label="t('voiceCall.message.spoken')" :title="t('voiceCall.message.spoken')" data-testid="voice-call-mark">
+            <Mic class="size-3" aria-hidden="true" />
+          </span>
         </div>
         <div
           v-if="userPartsOf(msg.text).text || userPartsOf(msg.text).attachments.length === 0"
@@ -274,7 +284,12 @@ const roomDecisions = computed(() =>
             class="my-1"
           />
           <ActivityRun v-if="parsedActivities.get(msg.id)" :activity="parsedActivities.get(msg.id)!" />
-          <MarkdownText :text="msg.text" agent-mentions />
+          <MarkdownText :text="extractCallRecap(msg.text).text" agent-mentions />
+          <CallRecapCard
+            v-if="extractCallRecap(msg.text).recap"
+            :recap="extractCallRecap(msg.text).recap!"
+            :scope="{ agent: msg.fromAgent, roomId }"
+          />
         </div>
       </div>
     </template>
@@ -330,7 +345,7 @@ const roomDecisions = computed(() =>
           </button>
         </div>
         <div class="rounded-md border border-dashed border-line bg-surface px-3.5 py-2 text-body text-muted">
-          <MarkdownText :text="item.text" agent-mentions />
+          <MarkdownText :text="withoutVoiceCall(item.text)" agent-mentions />
         </div>
       </li>
     </ol>

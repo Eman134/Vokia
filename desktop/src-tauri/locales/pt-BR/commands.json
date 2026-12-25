@@ -90,6 +90,15 @@
       "checkoutAgentRunning": "Há um agente trabalhando neste projeto. Espere ou pare o trabalho antes de trocar de branch.",
       "branchRequired": "Informe a branch.",
       "commitShaRequired": "Informe o SHA do commit."
+    },
+    "callRecap": {
+      "intro": "A chamada terminou. Isto é o que você pediu e o que foi feito.",
+      "empty": "O recap precisa de pelo menos um pedido.",
+      "scope": "Informe projectId ou roomId.",
+      "postFailed": "Não foi possível gravar o recap da chamada. Tente de novo mais tarde.",
+      "roomNotFound": "A conversa livre {id} não existe neste projeto.",
+      "itemNotFound": "O card {id} não existe neste projeto.",
+      "channelNotFound": "O canal {id} não existe neste projeto."
     }
   },
   "commandsExt": {

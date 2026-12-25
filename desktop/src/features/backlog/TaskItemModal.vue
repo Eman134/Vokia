@@ -4,6 +4,7 @@ import { useI18n } from 'vue-i18n'
 import { useNavigation } from '../../shell/useNavigation'
 import AttachmentPreviewList from '../attachments/AttachmentPreviewList.vue'
 import { extractAttachments } from '../attachments/attachmentBlock'
+import { withoutVoiceCall } from '../team/message/voiceCallBlock'
 import ContextGraphModal from '../memory/ContextGraphModal.vue'
 import { useProjects } from '../projects/useProjects'
 import MarkdownText from '../team/MarkdownText.vue'
@@ -185,7 +186,7 @@ watch(
             <section v-if="item.userRequest" data-testid="modal-user-request">
               <h3 class="mb-1" :class="SECTION_HEADING_CLASSES">{{ t('backlog.modal.userRequestHeading') }}</h3>
               <p class="mb-1 text-label text-muted">{{ t('backlog.modal.userRequestHint') }}</p>
-              <MarkdownText :text="item.userRequest" />
+              <MarkdownText :text="withoutVoiceCall(item.userRequest)" />
             </section>
 
             <section v-if="item.description">

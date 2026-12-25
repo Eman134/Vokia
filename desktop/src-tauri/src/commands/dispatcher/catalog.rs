@@ -76,6 +76,7 @@ pub(super) const COMMANDS: &[CommandMeta] = &[
     exposed("channels", "create_channel", schema_create_channel),
     exposed("channels", "update_channel", schema_update_channel),
     confirm_by_user("channels", "delete_channel", schema_delete_channel),
+    exposed("channels", "post_call_recap", schema_post_call_recap),
     exposed("backlog", "list_backlog", schema_project_id),
     exposed("backlog", "save_backlog_item", empty_object_schema),
     exposed("backlog", "create_backlog_item", schema_create_backlog_item),

@@ -22,9 +22,11 @@ import { useRoster } from '../../team/useRoster'
 import type { EphemeralMessage, EphemeralRoom } from './ephemeralApi'
 import EphemeralComposer from './EphemeralComposer.vue'
 import EphemeralComposerHeader from './EphemeralComposerHeader.vue'
+import { withoutVoiceCall } from '../../team/message/voiceCallBlock'
 import EphemeralMessageList from './EphemeralMessageList.vue'
 import type { SelectedGitRef } from './GitRefPicker.vue'
 import { CLEANUP_OPTIONS, DEFAULT_CLEANUP_HOURS } from './roomCleanup'
+import { roomProviderLabel } from './roomTurnTarget'
 import { useEphemeral } from './useEphemeral'
 import { useEphemeralComposer } from './useEphemeralComposer'
 import type { ThreadModelSelection } from './useThreadTargetCatalog'
@@ -32,14 +34,6 @@ import type { ThreadModelSelection } from './useThreadTargetCatalog'
 const props = defineProps<{
   room: EphemeralRoom
 }>()
-
-const PROVIDERS = [
-  { id: 'claude', label: 'Claude' },
-  { id: 'codex', label: 'Codex' },
-  { id: 'gemini', label: 'Gemini' },
-  { id: 'opencode', label: 'OpenCode' },
-  { id: 'antigravity', label: 'Antigravity' },
-] as const
 
 const PILL_DRAG_OVER_CLASSES = 'border-dashed! border-ink-pen! bg-accent-soft/35! ring-2 ring-ink-pen/30'
 const PILL_DROP_TARGET_CLASSES = 'border-dashed! border-accent/60! bg-accent-soft/15!'
@@ -95,9 +89,7 @@ const currentProjectName = computed(() => {
   if (props.room.projectId === null) return null
   return projects.projects.find((p) => p.id === props.room.projectId)?.name ?? null
 })
-const providerLabel = computed(
-  () => PROVIDERS.find((p) => p.id === (props.room.providerId ?? 'claude'))?.label ?? 'Claude',
-)
+const providerLabel = computed(() => roomProviderLabel(props.room.providerId))
 const activeTtlShort = computed(() => {
   if (!props.room.isTemporary) return ''
   const hours = props.room.autoCleanupHours ?? DEFAULT_CLEANUP_HOURS
@@ -123,7 +115,6 @@ function onScroll(): void {
 
 const composer = useEphemeralComposer({
   room: roomRef,
-  providerLabel,
   hasMessages,
   selectedRef,
   executionMode,
@@ -202,7 +193,7 @@ async function stopActiveTurn(): Promise<void> {
 
 function quoteMessage(msg: EphemeralMessage): void {
   const author = msg.fromAgent === 'user' ? t('workHub.you') : (roster.nameOf(msg.fromAgent) || msg.fromAgent)
-  composer.pendingQuote.value = { author, text: msg.text }
+  composer.pendingQuote.value = { author, text: withoutVoiceCall(msg.text) }
   void composer.placeCaret(draft.value.length)
 }
 
@@ -327,12 +318,12 @@ function applySuggestion(prompt: string): void {
         hasSubActions ? 'pb-3' : 'pb-16 [@media(max-height:720px)]:pb-12',
       ]"
     >
-      <ActionBar docked :room-id="room.id" />
+      <ActionBar docked :room-id="room.id" :room-cwd="selectedRef?.path ?? null" />
     </div>
 
     <footer v-if="hasMessages" class="flex shrink-0 flex-col items-center gap-1.5 bg-paper px-4 pb-3 pt-1.5">
       <div class="flex w-full flex-col items-center gap-1.5">
-        <ActionBar v-if="shellLayout.showActionBar && !overPrototype" docked :room-id="room.id" />
+        <ActionBar v-if="shellLayout.showActionBar && !overPrototype" docked :room-id="room.id" :room-cwd="selectedRef?.path ?? null" />
         <EphemeralComposer
           ref="activeComposerRef"
           :room="room"

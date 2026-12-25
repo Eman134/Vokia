@@ -12,6 +12,7 @@ import UiButton from '../../ui/UiButton.vue'
 import { USER_BUBBLE_CLASSES } from '../../ui/handDrawn'
 import UserAvatar from '../profile/UserAvatar.vue'
 import { useUserProfile } from '../profile/useUserProfile'
+import { withoutVoiceCall } from './message/voiceCallBlock'
 
 const USER_AVATAR_SIZE = 28
 
@@ -45,7 +46,7 @@ const position = computed(() => requests.projectQueue.filter((queued) => (queued
         <p
           :class="['wrap-break-word whitespace-pre-wrap px-3 py-1.5 text-control text-muted opacity-70', USER_BUBBLE_CLASSES]"
         >
-          {{ request.text }}
+          {{ withoutVoiceCall(request.text) }}
         </p>
         <div class="flex gap-1">
           <UiButton

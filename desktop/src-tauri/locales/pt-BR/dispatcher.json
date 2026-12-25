@@ -294,6 +294,10 @@
         "description": "Exclui um canal de um projeto e as mensagens dele; as de threads de card ficam.",
         "whenToUse": "Para excluir um canal de um projeto; ação destrutiva, exige confirmação do usuário."
       },
+      "post_call_recap": {
+        "description": "Publica na conversa da chamada de voz o recap do que foi pedido e feito, como mensagem do agente. Parâmetros: agent (id do agente da chamada; um agente só publica em nome próprio), recap {startedAt, endedAt, documentId?, documentTitle?, requests: [{text, sentAt, status (done|waiting|running|failed), outcome?}]} com instantes em ms, e o destino: projectId com itemId (thread do card) ou channelId (ausente = #geral), ou roomId (conversa livre). Não devolve dados.",
+        "whenToUse": "Ao fim de uma chamada de voz com pelo menos um pedido; a interface já o chama ao desligar."
+      },
       "list_backlog": {
         "description": "Lista o backlog de um projeto.",
         "whenToUse": "Para ver todos os cards de um projeto com as colunas; use projectId de list_projects."

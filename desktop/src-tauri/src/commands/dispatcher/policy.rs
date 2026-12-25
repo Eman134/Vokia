@@ -244,6 +244,7 @@ pub(super) fn is_project_scoped(name: &str) -> bool {
             | "create_channel"
             | "update_channel"
             | "delete_channel"
+            | "post_call_recap"
             | "list_backlog"
             | "save_backlog_item"
             | "create_backlog_item"

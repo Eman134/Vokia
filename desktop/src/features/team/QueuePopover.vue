@@ -7,6 +7,7 @@ import { PORTRAIT_SIZES } from './portraitArt'
 import { useRequests } from './useRequests'
 import QueueItemEditor from './QueueItemEditor.vue'
 import UiButton from '../../ui/UiButton.vue'
+import { withoutVoiceCall } from './message/voiceCallBlock'
 
 const emit = defineEmits<{ close: [] }>()
 
@@ -45,7 +46,7 @@ onUnmounted(() => window.removeEventListener('keydown', onKeydown))
           </span>
           <QueueItemEditor v-if="request.editing" :request="request" />
           <template v-else>
-            <p class="wrap-break-word line-clamp-2 whitespace-pre-wrap text-label text-muted">{{ request.text }}</p>
+            <p class="wrap-break-word line-clamp-2 whitespace-pre-wrap text-label text-muted">{{ withoutVoiceCall(request.text) }}</p>
             <div class="mt-1 flex flex-wrap gap-1">
               <UiButton
                 variant="primary"

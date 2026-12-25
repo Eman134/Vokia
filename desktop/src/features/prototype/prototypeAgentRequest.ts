@@ -1,3 +1,4 @@
+import type { VoiceCallNote } from '../team/message/voiceCallBlock'
 import type { ComposerTranslation } from 'vue-i18n'
 import { t as globalT } from '../../i18n'
 import type { Agent } from '../team/events'
@@ -101,26 +102,23 @@ export function prototypeBarRoute(
   return { to, body: globalT('prototype.request.bar', { link, prompt: body }) }
 }
 
-export function prototypeCallRequest(
+// O que o agente precisa saber além da fala; a conversa mostra recolhido.
+export function prototypeCallNotes(
   target: { documentId: string; title: string; elements?: readonly HtmlElementSelection[] },
   intent: 'direct' | 'balanced' | 'careful',
-  speech: string,
-): string {
-  const link = artifactLink(target.documentId, target.title)
-  const guidance = globalT(`prototype.request.callGuidance.${intent}`)
+): VoiceCallNote[] {
+  const note = (key: string, value: string): VoiceCallNote => ({ label: globalT(`prototype.request.callNotes.${key}`), value })
   const elements = target.elements ?? []
-  const selectionContext =
+  const selection =
     elements.length > 0
-      ? globalT('prototype.request.callSelection', {
-          targets: elements.map(describeElement).join('; '),
-        })
-      : ''
-  return globalT('prototype.request.call', {
-    link,
-    selection: selectionContext,
-    guidance,
-    prompt: speech,
-  })
+      ? [note('selection', globalT('prototype.request.callSelection', { targets: elements.map(describeElement).join('; ') }))]
+      : []
+  return [
+    note('target', artifactLink(target.documentId, target.title)),
+    ...selection,
+    note('doubt', globalT(`prototype.request.callGuidance.${intent}`)),
+    note('transcript', globalT('prototype.request.callTranscript')),
+  ]
 }
 
 export function prototypeCardRequest(

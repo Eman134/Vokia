@@ -1020,8 +1020,14 @@
       "bar": "No protótipo {link}: {prompt}",
       "barSelection": "No protótipo {link}, em {targets}: {prompt}",
       "create": "Novo protótipo: {prompt}",
-      "call": "Chamada de voz no protótipo {link}.{selection} Fala transcrita do usuário: {prompt}\n\n{guidance} A transcrição pode ter pequenos erros fonéticos (nomes de telas, componentes ou cores); interprete pelo contexto e responda em uma frase curta.",
-      "callSelection": " Elementos selecionados agora: {targets}. Se a fala disser \"isso\", \"esse\", \"aqui\" ou similar, refere-se a eles.",
+      "callNotes": {
+        "target": "Protótipo",
+        "selection": "Elementos selecionados",
+        "doubt": "Se houver dúvida",
+        "transcript": "Transcrição"
+      },
+      "callSelection": "{targets}. Se a fala disser \"isso\", \"esse\", \"aqui\" ou similar, refere-se a eles.",
+      "callTranscript": "Pode ter pequenos erros fonéticos (nomes de telas, componentes ou cores); interprete pelo contexto e responda em uma frase curta.",
       "callGuidance": {
         "direct": "Faça na hora a menor alteração que atenda à fala. Só pergunte, em uma linha, se não der para saber o que mudar.",
         "balanced": "Se a fala for ambígua, pergunte em uma linha em vez de editar.",
@@ -1082,11 +1088,12 @@
     }
   },
   "voiceCall": {
-    "start": "Iniciar chamada de voz",
-    "noAgent": "Este protótipo ainda não tem um agente: faça um primeiro pedido antes da chamada",
+    "start": "Ligar para {agent} · {place}",
+    "noProject": "Selecione um projeto para iniciar uma chamada de voz",
+    "destination": "Em chamada com {agent} · {place}",
     "stop": "Encerrar chamada",
     "finishing": "Finalizando…",
-    "listening": "Pode falar",
+    "listening": "Fale com {agent} em {place}",
     "waiting": "Esperando sua resposta",
     "unsentOnEnd": "Havia uma decisão aberta, então este pedido não foi enviado: \"{speech}\"",
     "card": {
@@ -1110,6 +1117,32 @@
       "direct": "Cada trecho vira um pedido",
       "balanced": "Junta as frases e envia numa pausa",
       "careful": "Espera uma pausa longa"
+    },
+    "message": {
+      "started": "Chamada com {agent}",
+      "spoken": "Mensagem de voz",
+      "details": "Ver o que foi enviado com a fala",
+      "sentWith": "Enviado a {agent} com a fala",
+      "copyAll": "Copiar tudo"
+    },
+    "recap": {
+      "title": "Recap da chamada",
+      "seconds": "{count} s",
+      "minutes": "{count} min",
+      "requests": "{count} pedido | {count} pedidos",
+      "asked": "Você pediu: “{speech}”",
+      "status": {
+        "done": "Feito",
+        "waiting": "Espera você",
+        "running": "Em andamento",
+        "failed": "Não concluído"
+      },
+      "fallback": {
+        "done": "Pedido atendido",
+        "waiting": "O agente fez uma pergunta",
+        "running": "O agente ainda está trabalhando nisto",
+        "failed": "O pedido não foi concluído"
+      }
     }
   }
 }

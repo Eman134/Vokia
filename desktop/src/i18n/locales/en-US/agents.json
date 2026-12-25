@@ -1020,8 +1020,14 @@
       "bar": "In prototype {link}: {prompt}",
       "barSelection": "In prototype {link}, at {targets}: {prompt}",
       "create": "New prototype: {prompt}",
-      "call": "Voice call on prototype {link}.{selection} Transcribed speech from the user: {prompt}\n\n{guidance} The transcript may have minor phonetic errors (screen names, components, or colors); infer intent from context and reply in one short sentence.",
-      "callSelection": " Currently selected elements: {targets}. If the speech says \"this\", \"that\", \"here\" or similar, it refers to them.",
+      "callNotes": {
+        "target": "Prototype",
+        "selection": "Selected elements",
+        "doubt": "If in doubt",
+        "transcript": "Transcript"
+      },
+      "callSelection": "{targets}. If the speech says \"this\", \"that\", \"here\" or similar, it refers to them.",
+      "callTranscript": "May have minor phonetic errors (screen names, components, or colors); infer intent from context and reply in one short sentence.",
       "callGuidance": {
         "direct": "Make the smallest change that satisfies the speech right away. Ask, in one line, only if you cannot tell what to change.",
         "balanced": "If the speech is ambiguous, ask in one line instead of editing.",
@@ -1082,11 +1088,12 @@
     }
   },
   "voiceCall": {
-    "start": "Start voice call",
-    "noAgent": "This prototype has no agent yet: send a first request before calling",
+    "start": "Call {agent} · {place}",
+    "noProject": "Select a project to start a voice call",
+    "destination": "On a call with {agent} · {place}",
     "stop": "End call",
     "finishing": "Finishing…",
-    "listening": "Go ahead",
+    "listening": "Talk to {agent} in {place}",
     "waiting": "Waiting for your answer",
     "unsentOnEnd": "A decision was open, so this request was not sent: \"{speech}\"",
     "card": {
@@ -1110,6 +1117,32 @@
       "direct": "Each segment becomes a request",
       "balanced": "Joins sentences and sends on a pause",
       "careful": "Waits for a long pause"
+    },
+    "message": {
+      "started": "Call with {agent}",
+      "spoken": "Voice message",
+      "details": "See what was sent with the speech",
+      "sentWith": "Sent to {agent} with the speech",
+      "copyAll": "Copy all"
+    },
+    "recap": {
+      "title": "Call recap",
+      "seconds": "{count}s",
+      "minutes": "{count} min",
+      "requests": "{count} request | {count} requests",
+      "asked": "You asked: “{speech}”",
+      "status": {
+        "done": "Done",
+        "waiting": "Waiting for you",
+        "running": "In progress",
+        "failed": "Not completed"
+      },
+      "fallback": {
+        "done": "Request handled",
+        "waiting": "The agent asked a question",
+        "running": "The agent is still working on this",
+        "failed": "The request was not completed"
+      }
     }
   }
 }

@@ -1,18 +1,15 @@
 // E2E da chamada de voz no protótipo. Uso (via prototipo-chamada-rodar.sh): node e2e/prototipo-chamada.cdp.mjs
 // App Tauri real: o WebView recebe um WAV como microfone, o whisper.cpp local transcreve e o agente (CLI falsa) recebe
 // os pedidos. Cobre Whisper ausente, modos, envio um de cada vez, escopo de canal, encerrar e sair do protótipo.
-import { copyFileSync, cpSync, existsSync, mkdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
+import { readFileSync, rmSync, writeFileSync } from 'node:fs'
 import { join } from 'node:path'
 import { dismissCornerOverlays, waitUntil } from './cdp-comum.mjs'
+import { agentMessages, installWhisper } from './chamada-comum.mjs'
 import { createVisualRun } from './frontend-visual-comum.mjs'
 import { createGitRepo, selectFolderProject } from './projeto-git-comum.mjs'
 
 const OUT_DIR = process.env.OUT_DIR
 const FAKE_DIR = process.env.FAKE_CLAUDE_DIR
-const APP_DATA = join(process.env.APPDATA, process.env.IDENTIFIER)
-const WHISPER_BIN = process.env.E2E_WHISPER_BIN ?? join(process.env.APPDATA, 'com.vokia.desktop', 'whisper', 'bin')
-const WHISPER_MODEL = process.env.E2E_WHISPER_MODEL
-const MODEL_URL = 'https://huggingface.co/ggerganov/whisper.cpp/resolve/main/ggml-base.bin'
 const LOAD_TIMEOUT_MS = 15000
 const SPEECH_TIMEOUT_MS = 90000
 const AGENT_DELAY_MS = 9000
@@ -20,7 +17,8 @@ const SETTLE_MS = 800
 const TITLE = 'Fluxo de login'
 const AGENT = 'argo'
 const SECOND_AGENT = 'lumen'
-const CALL_PREFIX = 'Chamada de voz no protótipo'
+const CALL_PREFIX = 'vokia:voice-call'
+const HIDDEN_NOTE = 'erros fonéticos'
 const OTHER_CHANNEL = 'outro'
 const MARKER = '#decisao'
 const QUESTION = 'Qual tom de azul você prefere'
@@ -56,33 +54,12 @@ async function mustInvoke(cmd, args) {
   return result.ok
 }
 
-// Tudo que chegou ao agente, na ordem.
-function agentMessages() {
-  const path = join(FAKE_DIR, 'fake-log.jsonl')
-  if (!existsSync(path)) return []
-  return readFileSync(path, 'utf8')
-    .split('\n')
-    .filter(Boolean)
-    .map((line) => JSON.parse(line).message ?? '')
-}
-
 const agentCalls = () => agentMessages().filter((message) => message.includes(CALL_PREFIX))
 
 // Roteiro do agente a partir da próxima chamada; o que já aconteceu fica como nulo.
 function scriptNextReplies(replies) {
   const script = [...agentMessages().map(() => null), ...replies]
   writeFileSync(join(FAKE_DIR, 'fake-config.json'), JSON.stringify({ delayMs: AGENT_DELAY_MS, script }))
-}
-
-async function installWhisper() {
-  cpSync(WHISPER_BIN, join(APP_DATA, 'whisper', 'bin'), { recursive: true })
-  const models = join(APP_DATA, 'whisper', 'models')
-  mkdirSync(models, { recursive: true })
-  const target = join(models, 'ggml-base.bin')
-  if (WHISPER_MODEL) return copyFileSync(WHISPER_MODEL, target)
-  const response = await fetch(MODEL_URL)
-  if (!response.ok) throw new Error(`download do modelo falhou: ${response.status}`)
-  writeFileSync(target, Buffer.from(await response.arrayBuffer()))
 }
 
 async function reopen() {
@@ -196,14 +173,27 @@ async function checkChannelScope() {
   }
   const threadId = await evaluate(`${STORE_JS('backlog')}.items.find((item) => item.title === ${JSON.stringify(TITLE)})?.id`)
   await evaluate(`${STORE_JS('feed')}.showScreen(${JSON.stringify({ kind: 'thread', itemId: threadId })})`)
-  check('o pedido da chamada aparece na thread do protótipo', await waitUntil(async () => (await pageText()).includes(CALL_PREFIX), LOAD_TIMEOUT_MS), { threadId })
+  check('o pedido da chamada aparece na thread do protótipo', await appears('voice-call-details-toggle'), { threadId })
+  check('a conversa mostra só a fala, sem instruções nem marcador', !(await pageText()).includes(HIDDEN_NOTE) && !(await pageText()).includes(CALL_PREFIX))
+  check('a chamada é anunciada antes da primeira fala', await exists('voice-call-divider'))
+  await press('voice-call-details-toggle')
+  await sleep(SETTLE_MS)
+  check('o microfone abre o que foi enviado com a fala', (await exists('voice-call-details')) && (await pageText()).includes(HIDDEN_NOTE))
+  await evaluate(`${TESTID('voice-call-details')}.scrollIntoView({ block: 'center' })`)
+  await sleep(SETTLE_MS)
+  await screenshot('instrucoes-abertas')
+  await press('voice-call-details-toggle')
+  check('a chamada encerrada deixa um recap na thread', await waitUntil(() => evaluate(`document.querySelectorAll('[data-testid=call-recap]').length === 1`), LOAD_TIMEOUT_MS), await evaluate(`document.querySelectorAll('[data-testid=call-recap]').length`))
+  check('o recap lista os pedidos da chamada', await evaluate(`[...document.querySelectorAll('[data-testid=call-recap]')].every((card) => card.querySelectorAll('[data-testid=call-recap-request]').length > 0)`))
+  await evaluate(`[...document.querySelectorAll('[data-testid=call-recap]')].at(-1)?.scrollIntoView({ block: 'center' })`)
+  await sleep(SETTLE_MS)
   await screenshot('thread-do-prototipo')
   await show('geral')
-  check('o pedido da chamada não vaza para o #geral', !(await pageText()).includes(CALL_PREFIX))
+  check('o pedido e o recap não vazam para o #geral', !(await exists('voice-call-details-toggle')) && !(await exists('call-recap')))
   await screenshot('canal-geral')
   await show(other.id)
   check('o outro canal está aberto', (await pageText()).includes(`#${OTHER_CHANNEL}`) && !(await evaluate(`${STORE_JS('feed')}.screen.channel === 'geral'`)))
-  check('o pedido da chamada não vaza para outro canal', !(await pageText()).includes(CALL_PREFIX))
+  check('o pedido e o recap não vazam para outro canal', !(await exists('voice-call-details-toggle')) && !(await exists('call-recap')))
   await screenshot('canal-outro')
   await show('geral')
 }
@@ -247,8 +237,9 @@ async function checkQuestionCard(inside) {
   await screenshot('chamada-pergunta')
   const before = agentMessages().length
   const answered = await waitUntil(() => agentMessages().length > before, SPEECH_TIMEOUT_MS)
-  const answer = agentMessages()[before] ?? ''
-  check('a fala dita depois responde à pergunta', answered && answer.includes(`"${QUESTION}": `) && !answer.includes(CALL_PREFIX) && /bot[aã]o|azul|t[ií]tulo|tamanho|cor/i.test(answer), answer.slice(-500))
+  // Depois da resposta vem o pedido original, com o marcador da chamada: só a linha da decisão interessa aqui.
+  const answer = (agentMessages()[before] ?? '').split('\n').find((line) => line.includes(`"${QUESTION}"`)) ?? ''
+  check('a fala dita depois responde à pergunta', answered && /: .*(bot[aã]o|azul|t[ií]tulo|tamanho|cor)/i.test(answer), answer)
   check('a decisão deixa de estar pendente', (await evaluate(`${STORE_JS('decisions')}.pendingCount`)) === 0)
   const replied = await waitUntil(() => evaluate(`(${TESTID('voice-call-card')}?.innerText ?? '').includes(${JSON.stringify(REPLY)})`), SPEECH_TIMEOUT_MS)
   check('a resposta do agente aparece no cartão', replied)

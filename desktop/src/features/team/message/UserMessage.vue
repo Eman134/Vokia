@@ -1,5 +1,7 @@
 <script setup lang="ts">
-import { computed, toRef } from 'vue'
+import { computed, ref, toRef } from 'vue'
+import { useI18n } from 'vue-i18n'
+import { Mic } from 'lucide-vue-next'
 import { DEFAULT_RECIPIENT } from '../agents'
 import ActivityRow from '../ActivityRow.vue'
 import { taskStartedRow } from '../activitySummary'
@@ -11,10 +13,13 @@ import { extractAttachments, normalizePathKey } from '../../attachments/attachme
 import AttachmentPreviewList from '../../attachments/AttachmentPreviewList.vue'
 import { runTitleOf } from '../../backlog/runPrompt'
 import UserAvatar from '../../profile/UserAvatar.vue'
-import { USER_BUBBLE_CLASSES } from '../../../ui/handDrawn'
+import { INK_FOCUS_CLASSES, USER_BUBBLE_CLASSES } from '../../../ui/handDrawn'
 import MessageActions from './MessageActions.vue'
 import { AVATAR_SIZE, ROW_LIST_CLASSES } from './messageStyle'
 import ProtocolRowLine from './ProtocolRowLine.vue'
+import { splitVoiceCall } from './voiceCallBlock'
+import VoiceCallDetails from './VoiceCallDetails.vue'
+import VoiceCallDivider from './VoiceCallDivider.vue'
 import { useMessageMeta } from './useMessageMeta'
 import { useProtocolRow } from './useProtocolRow'
 
@@ -25,12 +30,15 @@ const emit = defineEmits<{ graph: [] }>()
 const USER_TEXT_CLASSES =
   'w-fit max-w-[85%] md:max-w-xl lg:max-w-2xl wrap-break-word px-2.5 py-1 text-caption leading-snug'
 
+const { t } = useI18n()
+const detailsOpen = ref(false)
 const message = toRef(props, 'message')
 const meta = useMessageMeta(message)
 const protocolRow = useProtocolRow(message)
 const content = computed(() => {
   const split = extractAttachments(props.message.text)
-  const entities = extractEntityCards(split.text)
+  const spoken = splitVoiceCall(split.text)
+  const entities = extractEntityCards(spoken.text)
   const cardPaths = new Set(
     entities.cards
       .map((card) => card.filePath)
@@ -42,6 +50,8 @@ const content = computed(() => {
   )
   return {
     text: entities.text,
+    fullText: split.text,
+    voice: spoken.voice,
     attachments: remainingAttachments,
     entityCards: entities.cards,
   }
@@ -53,6 +63,7 @@ const runCard = computed(() => {
 </script>
 
 <template>
+  <VoiceCallDivider v-if="content.voice?.first" :agent="message.to" />
   <div class="group flex min-w-0 flex-row-reverse items-start gap-1.5">
     <div class="mt-0.5 shrink-0">
       <UserAvatar :size="AVATAR_SIZE" :title="meta.speakerName('user')" />
@@ -63,6 +74,21 @@ const runCard = computed(() => {
         <span class="text-control font-semibold text-ink">{{ meta.speakerName(message.from) }}</span>
         <span v-if="message.to !== DEFAULT_RECIPIENT" class="text-small text-muted">→ {{ meta.speakerName(message.to) }}</span>
         <time class="text-small tabular-nums text-muted">{{ meta.timeFormat.value.format(message.time) }}</time>
+        <button
+          v-if="content.voice && content.voice.notes.length > 0"
+          type="button"
+          :class="['-my-1 inline-flex size-7 cursor-pointer items-center justify-center rounded-sm border text-muted hover:text-ink', detailsOpen ? 'border-graphite' : 'border-transparent', INK_FOCUS_CLASSES]"
+          :aria-expanded="detailsOpen"
+          :aria-label="t('voiceCall.message.details')"
+          :title="t('voiceCall.message.details')"
+          data-testid="voice-call-details-toggle"
+          @click="detailsOpen = !detailsOpen"
+        >
+          <Mic class="size-3.5" aria-hidden="true" />
+        </button>
+        <span v-else-if="content.voice" role="img" class="text-muted" :aria-label="t('voiceCall.message.spoken')" :title="t('voiceCall.message.spoken')" data-testid="voice-call-mark">
+          <Mic class="size-3.5" aria-hidden="true" />
+        </span>
       </div>
       <ul v-if="runCard" :class="[ROW_LIST_CLASSES, 'max-w-full']" data-testid="task-started">
         <ActivityRow :row="runCard" />
@@ -71,6 +97,12 @@ const runCard = computed(() => {
       <div v-else-if="content.text !== '' || (content.attachments.length === 0 && content.entityCards.length === 0)" :class="[USER_TEXT_CLASSES, USER_BUBBLE_CLASSES]">
         <MarkdownText :text="content.text" agent-mentions />
       </div>
+      <VoiceCallDetails
+        v-if="content.voice && detailsOpen"
+        :agent-name="meta.speakerName(message.to)"
+        :notes="content.voice.notes"
+        :full-text="content.fullText"
+      />
       <div
         v-if="content.entityCards.length > 0"
         class="mt-1 flex flex-wrap justify-end gap-2"

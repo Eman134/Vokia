@@ -1,18 +1,8 @@
-import { ref, shallowRef } from 'vue'
+import { ref, shallowReactive, shallowRef } from 'vue'
 import { defineStore } from 'pinia'
-import type { Agent } from '../../events'
 import { getWhisperStatus, updateWhisperConfig } from '../../../transcription/transcriptionApi'
 import type { CallIntent } from './callIntent'
-
-// Fixado ao iniciar: navegar ou citar outro projeto em voz alta não muda o destino dos pedidos.
-export interface VoiceCallTarget {
-  agent: Agent
-  documentId: string
-  title: string
-  projectId: number
-  channelId: number
-  itemId?: string | null
-}
+import type { VoiceCallTarget } from './voiceCallTarget'
 
 export interface CallText {
   text: string
@@ -29,10 +19,13 @@ export const useVoiceCallStore = defineStore('voiceCall', () => {
   const typedRequest = shallowRef<CallText | null>(null)
   // Só respostas depois deste instante aparecem no cartão da chamada.
   const repliesAfter = ref(0)
+  // Barras mostrando os controles da chamada agora.
+  const visibleIslands = ref(0)
 
   function start(next: VoiceCallTarget): void {
     if (!target.value) {
-      target.value = next
+      // Reativo por dentro: a thread do protótipo só entra no destino no primeiro pedido.
+      target.value = shallowReactive(next)
       muted.value = false
       spokenAnswer.value = null
       typedRequest.value = null
@@ -72,5 +65,5 @@ export const useVoiceCallStore = defineStore('voiceCall', () => {
     noSignal.value = false
   }
 
-  return { target, intent, muted, noSignal, spokenAnswer, typedRequest, repliesAfter, start, loadIntent, chooseIntent, setMuted, dismissReply, end }
+  return { target, intent, muted, noSignal, spokenAnswer, typedRequest, repliesAfter, visibleIslands, start, loadIntent, chooseIntent, setMuted, dismissReply, end }
 })

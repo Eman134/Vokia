@@ -208,6 +208,10 @@ mod planning_tests;
 mod search_workspace_tests;
 
 #[cfg(test)]
+#[path = "../../tests/mcp_call_recap_tests.rs"]
+mod call_recap_tests;
+
+#[cfg(test)]
 #[path = "../../tests/mcp_unread_tests.rs"]
 mod unread_tests;
 

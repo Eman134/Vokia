@@ -294,6 +294,10 @@
         "description": "Deletes a channel and its messages from a project; card thread messages are kept.",
         "whenToUse": "To delete a channel from a project; destructive action, requires user confirmation."
       },
+      "post_call_recap": {
+        "description": "Posts the recap of what was requested and done to the voice call's conversation, as a message from the agent. Parameters: agent (id of the agent in the call; an agent can only post as itself), recap {startedAt, endedAt, documentId?, documentTitle?, requests: [{text, sentAt, status (done|waiting|running|failed), outcome?}]} with instants in ms, and the destination: projectId with itemId (card thread) or channelId (absent = #geral), or roomId (free conversation). Returns no data.",
+        "whenToUse": "At the end of a voice call with at least one request; the interface already calls it on hang-up."
+      },
       "list_backlog": {
         "description": "Lists a project's backlog.",
         "whenToUse": "To see all cards in a project with their columns; use projectId from list_projects."

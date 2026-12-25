@@ -90,6 +90,15 @@
       "checkoutAgentRunning": "An agent is working in this project. Wait or stop the work before switching branches.",
       "branchRequired": "Branch is required.",
       "commitShaRequired": "Commit SHA is required."
+    },
+    "callRecap": {
+      "intro": "The call has ended. This is what you asked for and what was done.",
+      "empty": "The recap needs at least one request.",
+      "scope": "Provide projectId or roomId.",
+      "postFailed": "Could not save the call recap. Please try again later.",
+      "roomNotFound": "The free conversation {id} does not exist in this project.",
+      "itemNotFound": "Card {id} does not exist in this project.",
+      "channelNotFound": "Channel {id} does not exist in this project."
     }
   },
   "commandsExt": {

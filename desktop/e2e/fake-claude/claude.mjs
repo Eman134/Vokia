@@ -297,6 +297,12 @@ function passThrough(message, role) {
   process.exit(result.status ?? 1)
 }
 
+// Sondagem de versão não é turno de agente: registrada, ela gastaria uma entrada de `script`.
+if (args[0] === '--version') {
+  process.stdout.write('2.1.0 (Claude Code)\n')
+  process.exit(0)
+}
+
 if (args[0] === 'auth') {
   if (REAL_CLI) {
     const result = spawnSync(REAL_CLI, args, { stdio: 'inherit' })

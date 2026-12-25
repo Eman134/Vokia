@@ -78,6 +78,7 @@ pub(crate) fn run() {
             commands::unread::mark_conversation_read,
             // channels
             commands::channels::list_channels,
+            commands::call_recap::post_call_recap,
             commands::channels::create_channel,
             commands::channels::update_channel,
             commands::channels::delete_channel,

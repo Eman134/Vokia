@@ -44,5 +44,6 @@ pub struct EphemeralTurnResult {
     pub room_title: Option<String>,
 }
 
+pub(crate) use delegation::emit_assistant_message;
 pub use rooms::*;
 pub use turn::*;

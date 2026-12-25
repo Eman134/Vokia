@@ -6,6 +6,7 @@ import type { VokiaMessage } from '../events'
 import InlineDecisionCard from '../InlineDecisionCard.vue'
 import MarkdownText from '../MarkdownText.vue'
 import { useRoster } from '../useRoster'
+import CallRecapCard from './CallRecapCard.vue'
 import EntityMessageCard from './EntityMessageCard.vue'
 import AttachmentPreviewList from '../../attachments/AttachmentPreviewList.vue'
 import ConnectorMessageCard from '../../mcp/ConnectorMessageCard.vue'
@@ -26,6 +27,11 @@ const { t } = useI18n()
 const roster = useRoster()
 const message = toRef(props, 'message')
 const content = useAgentContent(message)
+const recapScope = computed(() => ({
+  agent: props.message.from,
+  itemId: props.message.itemId,
+  channelId: props.message.channelId,
+}))
 const invites = useChannelInvites(message, content.invites)
 const confirmationsExpanded = ref(false)
 const canCollapseConfirmations = computed(() => content.confirmationRows.value.length > COLLAPSE_CONFIRMATIONS_THRESHOLD)
@@ -53,6 +59,7 @@ const canCollapseConfirmations = computed(() => content.confirmationRows.value.l
     </ul>
   </div>
   <MarkdownText v-if="content.cleanText.value !== ''" :class="READING_WIDTH_CLASSES" :text="content.cleanText.value" agent-mentions />
+  <CallRecapCard v-if="content.callRecap.value" :recap="content.callRecap.value" :scope="recapScope" />
   <div
     v-if="content.entityCards.value.length > 0"
     class="mt-1.5 flex flex-wrap gap-2"

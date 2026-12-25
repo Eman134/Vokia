@@ -46,6 +46,7 @@ import { useComposerSubmit } from './bar/useComposerSubmit'
 import { hasComposerContent, showsInlinePermission } from './bar/inlinePermission'
 import { useInlinePermissions } from './bar/useInlinePermissions'
 import { usePageActions } from './bar/usePageActions'
+import { useBarHover } from './bar/useBarHover'
 import { useBarPlacement } from './bar/useBarPlacement'
 import { useBarPopovers } from './bar/useBarPopovers'
 import { listenFileDrops } from '../attachments/windowFileDrops'
@@ -54,10 +55,11 @@ import { useVoiceCallStore } from './bar/voiceCall/useVoiceCallStore'
 import MicrophoneSilencePopover from '../transcription/MicrophoneSilencePopover.vue'
 import VoiceCallCard from './bar/voiceCall/VoiceCallCard.vue'
 import VoiceCallIsland from './bar/voiceCall/VoiceCallIsland.vue'
+import StartVoiceCallButton from './bar/voiceCall/StartVoiceCallButton.vue'
+import { voiceCallSession } from './bar/voiceCall/voiceCallSession'
 
 const COMPACT_WIDTH_CLASS = 'w-fit max-w-[min(32rem,100%)]'
 const COLLAPSE_MS = BAR_COLLAPSE_TOTAL_MS
-const HOVER_LINGER_MS = 1400
 const EXPANDED_WIDTH_CLASS = 'w-full max-w-[min(var(--container-bar),100%)]'
 const ULTRA_EXPANDED_WIDTH_CLASS = 'w-full max-w-[min(var(--container-bar),100%)]'
 // Em janelas estreitas os controles ao redor do campo tomam a largura toda; menos espaço entre eles devolve o mínimo ao campo.
@@ -73,6 +75,8 @@ const props = defineProps<{
   docked?: boolean
   stepsCard?: TaskCardSnapshot | null
   roomId?: string | null
+  // Pasta escolhida no compositor da conversa livre: a chamada iniciada aqui trabalha nela.
+  roomCwd?: string | null
 }>()
 const emit = defineEmits<{
   compose: [size: ComposeSize]
@@ -94,10 +98,9 @@ const pillRef = ref<ComponentPublicInstance | null>(null)
 const pillElement = computed(() => pillRef.value?.$el ?? null)
 const { draft, confirmed, deliveryMode, attachments, submit } = useComposerSubmit()
 const { thinking: decisionThinking, result: decisionResult } = usePromptDecision(() => draft.value)
-const hovered = ref(false)
+const { hovered, onPointerEnter, onPointerLeave } = useBarHover(() => pillElement.value)
 const collapsing = ref(false)
 let collapseTimer: ReturnType<typeof setTimeout> | undefined
-let hoverLingerTimer: ReturnType<typeof setTimeout> | undefined
 const focusWithin = ref(false)
 const { queueOpen, memoryOpen, menuOpen, modeOpen, agentPickerOpen, decisionsCrowded } = useBarPopovers()
 const fieldHandoff = ref<FieldSelection | null>(null)
@@ -223,15 +226,6 @@ watch(pillExpanded, (active) => {
   }
 })
 
-// O pointerleave se perde quando a pílula muda sob o cursor parado; sem reconciliar, hovered fica true e a barra não recolhe.
-watch(hovered, (isHovered, _previous, onCleanup) => {
-  if (!isHovered) {
-    return
-  }
-  document.addEventListener('pointermove', reconcileHover)
-  onCleanup(() => document.removeEventListener('pointermove', reconcileHover))
-})
-
 // O ouvinte vive o tempo do componente: a barra é desmontada offline e remontada, e um ouvinte esquecido duplicaria anexos.
 let stopFileDrops: (() => void) | undefined
 
@@ -248,35 +242,12 @@ onMounted(() => {
 onUnmounted(() => {
   stopFileDrops?.()
   clearTimeout(collapseTimer)
-  clearTimeout(hoverLingerTimer)
 })
 
 function onFocusOut(event: FocusEvent): void {
   if (!(event.currentTarget as HTMLElement).contains(event.relatedTarget as Node | null)) {
     focusWithin.value = false
   }
-}
-
-function onPointerEnter(): void {
-  clearTimeout(hoverLingerTimer)
-  hovered.value = true
-}
-
-function scheduleHoverCollapse(): void {
-  clearTimeout(hoverLingerTimer)
-  hoverLingerTimer = setTimeout(() => {
-    hovered.value = false
-  }, HOVER_LINGER_MS)
-}
-
-function reconcileHover(): void {
-  if (!pillElement.value?.matches(':hover')) {
-    scheduleHoverCollapse()
-  }
-}
-
-function onPointerLeave(): void {
-  scheduleHoverCollapse()
 }
 </script>
 
@@ -315,7 +286,7 @@ function onPointerLeave(): void {
         aria-hidden="true"
         data-testid="action-bar-safe-hover-zone"
       />
-      <VoiceCallIsland v-if="voiceCall.target" :target="voiceCall.target" />
+      <VoiceCallIsland v-if="voiceCall.target && voiceCallSession" :target="voiceCall.target" :session="voiceCallSession" />
       <template v-else-if="ultraExpanded">
         <ComposerField
           v-if="!isConversationPage"
@@ -356,6 +327,7 @@ function onPointerLeave(): void {
             <PendingQuoteMention />
           </div>
           <div class="flex shrink-0 items-center gap-1">
+            <StartVoiceCallButton v-if="!flow.active" />
             <MemorySuggestionsButton v-model:open="memoryOpen" />
             <DecisionsButton :expanded="expanded" @crowded="decisionsCrowded = $event" />
             <QueueButton v-model:open="queueOpen" />
@@ -416,6 +388,7 @@ function onPointerLeave(): void {
           :expanded="expanded"
           @new-request="emit('compose', 'feature')"
         />
+        <StartVoiceCallButton v-if="!flow.active" :room-cwd="props.roomCwd" />
         <MemorySuggestionsButton v-model:open="memoryOpen" />
         <DecisionsButton :expanded="expanded" @crowded="decisionsCrowded = $event" />
         <QueueButton v-model:open="queueOpen" />

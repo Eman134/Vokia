@@ -13,6 +13,8 @@ import { useShellLayout } from './shell/useShellLayout'
 import { useAppPreferences } from './features/settings/useAppPreferences'
 import { PAGE_VIEWS } from './shell/pages'
 import ActionBar from './features/team/ActionBar.vue'
+import VoiceCallHost from './features/team/bar/voiceCall/VoiceCallHost.vue'
+import { useVoiceCallStore } from './features/team/bar/voiceCall/useVoiceCallStore'
 import { useBarPlacement } from './features/team/bar/useBarPlacement'
 import { useProviderProblems } from './features/providers/useProviderProblems'
 import { useGlobalSearch } from './features/search/useGlobalSearch'
@@ -65,6 +67,7 @@ const interruptedRuns = useInterruptedRuns()
 const workspaceTree = useWorkspaceTree()
 const sidePanel = useSidePanel()
 const prototypeEditor = usePrototypeEditor()
+const voiceCall = useVoiceCallStore()
 useWorkHub()
 const pageViews = computed(() => PAGE_VIEWS[navigation.page] ?? null)
 // Conversas e a tela Work têm a própria barra embutida (evita duplicar com a barra flutuante do app).
@@ -260,6 +263,7 @@ onUnmounted(() => window.removeEventListener('keydown', onGlobalKeydown))
       </div>
     </div>
     <ActionBar v-if="shellLayout.showActionBar && !terminalsVisible && !conversationHasOwnBar" @compose="backlog.startRequest()" />
+    <VoiceCallHost v-if="voiceCall.target" :target="voiceCall.target" />
   </div>
   <div v-else class="flex h-dvh flex-col bg-bg">
     <WindowTitleBar />

@@ -100,7 +100,7 @@ pub(super) async fn collect_approved_delegations(
     }
 }
 
-pub(super) fn emit_assistant_message(
+pub(crate) fn emit_assistant_message(
     app: &AppHandle,
     room_id: &str,
     assistant_message: EphemeralMessage,
