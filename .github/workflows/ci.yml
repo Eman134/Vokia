@@ -102,16 +102,19 @@ jobs:
           exit "$STATUS"
 
   # Os jobs Rust usam o toolchain estável que já vem no runner; instalar outro custa ~20 s por job.
+  # CARGO_HOME fica no D: porque o cargo descompacta o código das dependências a cada job, e o C: do runner é lento.
   clippy:
     needs: changes
     if: ${{ !cancelled() && (github.event_name != 'pull_request' || needs.changes.outputs.rust == 'true') }}
     runs-on: windows-latest
     timeout-minutes: 20
+    env:
+      CARGO_HOME: &cargo-home 'D:\cargo-home'
     steps:
       - name: Otimizar Windows Defender para build
         shell: pwsh
         run: &defender |
-          Add-MpPreference -ExclusionPath "${{ github.workspace }}", "$env:USERPROFILE\.cargo", "$env:USERPROFILE\.rustup" -ErrorAction SilentlyContinue
+          Add-MpPreference -ExclusionPath "${{ github.workspace }}", "$env:CARGO_HOME", "$env:USERPROFILE\.rustup" -ErrorAction SilentlyContinue
           Set-MpPreference -DisableRealtimeMonitoring $true -ErrorAction SilentlyContinue
 
       - uses: actions/checkout@v4
@@ -148,6 +151,8 @@ jobs:
     runs-on: windows-latest
     # Um teste travado já segurou o job por 6 h, o limite do GitHub; sem cache o job leva até 12 min.
     timeout-minutes: 20
+    env:
+      CARGO_HOME: *cargo-home
     steps:
       - name: Otimizar Windows Defender para build
         shell: pwsh
@@ -174,6 +179,10 @@ jobs:
         if: matrix.parte == 'mcp'
         working-directory: desktop/src-tauri
         run: cargo build --bin vokia-cli
+
+      - name: Compilar testes
+        working-directory: desktop/src-tauri
+        run: cargo test --no-run
 
       # Os pulados depois de live_session digitam num terminal real (ConPTY), que no runner fecha logo após abrir.
       # Continuam rodando na máquina de desenvolvimento.
