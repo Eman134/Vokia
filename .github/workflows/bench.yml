@@ -4,9 +4,12 @@ on:
     branches: [tmp/ci-bench]
 env:
   CARGO_TERM_COLOR: never
-  CARGO_INCREMENTAL: '0'
+  CARGO_INCREMENTAL: '1'
 jobs:
-  build:
+  incr:
+    strategy:
+      fail-fast: false
+      matrix: { cmd: ['test --no-run', 'clippy --bins'] }
     runs-on: windows-latest
     timeout-minutes: 30
     defaults: { run: { shell: bash, working-directory: desktop/src-tauri } }
@@ -15,38 +18,18 @@ jobs:
         working-directory: .
         run: Set-MpPreference -DisableRealtimeMonitoring $true -ErrorAction SilentlyContinue
       - uses: actions/checkout@v4
+        with: { fetch-depth: 40 }
       - run: |
-          cargo build --bin vokia-cli
-          cargo test --no-run --message-format=json > msgs.json
-          mkdir -p ../../out
-          node -e 'const fs=require("fs");for(const l of fs.readFileSync("msgs.json","utf8").split("\n")){if(!l.startsWith("{"))continue;const m=JSON.parse(l);if(m.executable&&m.profile?.test){console.log(m.target.name,m.executable);fs.copyFileSync(m.executable,"../../out/test-"+m.target.name+".exe")}}'
-          cp target/debug/vokia-cli.exe ../../out/
-          ls -la ../../out
-      - uses: actions/upload-artifact@v4
-        with: { name: exes, path: out, compression-level: 1 }
-  run:
-    needs: build
-    strategy:
-      fail-fast: false
-      matrix: { threads: [4, 8, 16, 32] }
-    runs-on: windows-latest
-    timeout-minutes: 15
-    defaults: { run: { shell: bash, working-directory: desktop/src-tauri } }
-    steps:
-      - shell: pwsh
-        working-directory: .
-        run: Set-MpPreference -DisableRealtimeMonitoring $true -ErrorAction SilentlyContinue
-      - uses: actions/checkout@v4
-      - uses: actions/download-artifact@v4
-        with: { name: exes, path: out }
-      - env: { RUSTC_BOOTSTRAP: '1' }
-        run: |
-          mkdir -p target/debug/deps && cp ../../out/vokia-cli.exe target/debug/ && cp ../../out/test-vokia.exe target/debug/deps/vokia-bench.exe
-          n=${{ matrix.threads }}
-          for i in 1 2; do
-            s=$SECONDS
-            ./target/debug/deps/vokia-bench.exe --test-threads $n --skip live_session --skip spawns_real_pty_process_and_reads_output --skip idle_terminal_hibernates_and_typing_brings_the_same_session_back --skip terminal_with_a_program_still_running_does_not_hibernate --skip program_that_exits_by_itself_marks_the_terminal_as_ended -Z unstable-options --report-time --format json > ../../t$n-$i.json || true
-            echo "BENCH threads=$n $((SECONDS-s))s"; grep '"event": "failed"' ../../t$n-$i.json | cut -c1-250 || true
-          done
-      - uses: actions/upload-artifact@v4
-        with: { name: 'times-${{ matrix.threads }}', path: 't*.json' }
+          t() { local n=$1; shift; local s=$SECONDS; "$@" > out.txt 2>&1 || tail -20 out.txt; echo "BENCH $n $((SECONDS-s))s compiled=$(grep -cE 'Compiling|Checking' out.txt)"; }
+          C="cargo ${{ matrix.cmd }}"
+          at() { git checkout -q $1 -- src tests locales; touch src/main.rs src/vokia_cli/main.rs; }
+          git log --format=%h -30 -- . > /tmp/h; A=$(sed -n 2p /tmp/h); B=$(sed -n 3p /tmp/h); D=$(sed -n 6p /tmp/h)
+          for x in $A $B $D; do echo "$x $(git diff --shortstat $x HEAD -- .)"; done
+          CARGO_INCREMENTAL=0 t deps $C
+          at $D; t full-incr $C
+          at $B; t from-6th-to-3rd $C
+          at $A; t from-3rd-to-2nd $C
+          at HEAD; t from-2nd-to-HEAD $C
+          touch src/main.rs; t touch-only $C
+          du -sh target/debug/incremental; ls target/debug/incremental
+          cd target/debug && time tar -cf - incremental | zstd -T0 -3 -o /tmp/i.zst -f && ls -la /tmp/i.zst
