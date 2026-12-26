@@ -24,7 +24,7 @@ mod inbox_acks;
 pub mod history;
 pub mod learning;
 mod messages;
-mod migrations;
+mod bootstrap;
 mod orch_events;
 mod orchestration;
 mod permission_rules;

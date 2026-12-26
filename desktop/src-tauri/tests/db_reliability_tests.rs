@@ -3,7 +3,7 @@ use std::path::PathBuf;
 use std::sync::atomic::{AtomicU32, Ordering};
 
 use super::{Db, DbState};
-use crate::db::{HistoryScope, MemoryEvidence, NewProject, ORIGIN_FOLDER};
+use crate::db::{HistoryScope, NewProject, ORIGIN_FOLDER};
 
 static NEXT_DIR: AtomicU32 = AtomicU32::new(0);
 
@@ -58,7 +58,7 @@ fn wal_mode_and_concurrent_reader_work_while_writer_holds_transaction() {
 }
 
 #[test]
-fn versioned_migrations_record_latest_version_and_recover_runs_on_reopen() {
+fn schema_version_is_recorded_and_recover_runs_on_reopen() {
     let dir = temp_dir("migrations");
     let project_id = {
         let db = Db::open(&dir).expect("abrir banco 1");
@@ -67,7 +67,7 @@ fn versioned_migrations_record_latest_version_and_recover_runs_on_reopen() {
             .unwrap()
             .query_row("SELECT MAX(version) FROM schema_version", [], |r| r.get(0))
             .unwrap();
-        assert_eq!(version, 61);
+        assert_eq!(version, 1);
 
         let project = db
             .insert_project(&NewProject {
@@ -89,7 +89,7 @@ fn versioned_migrations_record_latest_version_and_recover_runs_on_reopen() {
         project.id
     };
 
-    // Reabrir o banco já atualizado: migrações não reexecutam, mas recovery de startup marca como interrompido.
+    // Reabrir o banco já atualizado: o esquema não é recriado, mas o recovery de startup marca como interrompido.
     let state = DbState::open(&dir);
     let db = state.require().expect("reabrir banco 2");
     let run_state: String = db
@@ -299,268 +299,4 @@ fn pty_workspace_persists_sessions_state_and_erases_cleanly() {
     let after_erase = db2.load_pty_workspace().unwrap();
     assert!(after_erase.sessions.is_empty());
     assert!(!after_erase.state.workspace_open);
-}
-
-#[test]
-fn migrated_database_without_memory_evidence_records_file_evidence_after_reopen() {
-    let dir = temp_dir("evidence");
-    let project_id = {
-        let db = Db::open(&dir).expect("abrir banco 1");
-        let project = db
-            .insert_project(&NewProject {
-                name: "EvidenceProj",
-                symbol: "E",
-                description: "",
-                path: "/tmp/evidence",
-                origin_kind: ORIGIN_FOLDER,
-                origin_repo: None,
-            })
-            .unwrap();
-        db.conn()
-            .unwrap()
-            .execute_batch("DROP TABLE memory_evidence; DELETE FROM schema_version WHERE version >= 44;")
-            .unwrap();
-        project.id
-    };
-
-    let db = Db::open(&dir).expect("reabrir banco");
-    let evidence = MemoryEvidence {
-        memory_id: "memoria".to_string(),
-        path: "src/lib.rs".to_string(),
-        content_hash: "hash".to_string(),
-    };
-    db.record_memory_evidence(project_id, &evidence, 1)
-        .expect("gravar evidência");
-
-    let stored = db.list_memory_evidence(project_id).unwrap();
-    assert_eq!(stored.len(), 1);
-    assert_eq!(stored[0].path, evidence.path);
-}
-
-#[test]
-fn migracao_apaga_os_chats_diretos_e_mantem_canal_card_e_conversa_entre_agentes() {
-    let dir = temp_dir("direct-chats");
-    let project_id = {
-        let db = Db::open(&dir).expect("abrir banco 1");
-        let project = db
-            .insert_project(&NewProject {
-                name: "Diretos",
-                symbol: "D",
-                description: "",
-                path: "/tmp/diretos",
-                origin_kind: ORIGIN_FOLDER,
-                origin_repo: None,
-            })
-            .unwrap();
-        let conn = db.conn().unwrap();
-        for (from, to, text, channel, item) in [
-            ("user", "ember", "direto ida", None, None),
-            ("ember", "user", "direto volta", None, None),
-            ("ember", "user", "no geral", Some(0_i32), None::<&str>),
-            ("user", "ember", "no card", None, Some("item-1")),
-            ("ember", "argo", "entre agentes", None, None),
-        ] {
-            conn.execute(
-                "INSERT INTO messages(project_id, from_agent, to_agent, text, created_at, channel_id, item_id) \
-                 VALUES (?1, ?2, ?3, ?4, 1, ?5, ?6)",
-                rusqlite::params![project.id, from, to, text, channel.map(i64::from), item],
-            )
-            .unwrap();
-        }
-        conn.execute("DELETE FROM schema_version WHERE version >= 48", []).unwrap();
-        project.id
-    };
-
-    let db = Db::open(&dir).expect("reabrir banco");
-
-    let conn = db.conn().unwrap();
-    let mut statement = conn.prepare("SELECT text FROM messages WHERE project_id = ?1 ORDER BY id").unwrap();
-    let kept: Vec<String> = statement
-        .query_map([project_id], |row| row.get(0))
-        .unwrap()
-        .collect::<Result<_, _>>()
-        .unwrap();
-    assert_eq!(kept, vec!["no geral", "no card", "entre agentes"]);
-}
-
-#[test]
-fn migracao_cria_o_registro_de_permissoes_em_banco_que_nasceu_sem_ele() {
-    let dir = temp_dir("permission-results");
-    let project_id = {
-        let db = Db::open(&dir).expect("abrir banco 1");
-        let project = db
-            .insert_project(&NewProject {
-                name: "Permissoes",
-                symbol: "P",
-                description: "",
-                path: "/tmp/permissoes",
-                origin_kind: ORIGIN_FOLDER,
-                origin_repo: None,
-            })
-            .unwrap();
-        db.conn()
-            .unwrap()
-            .execute_batch("DROP TABLE permission_results; DELETE FROM schema_version WHERE version >= 48;")
-            .unwrap();
-        project.id
-    };
-
-    let db = Db::open(&dir).expect("reabrir banco");
-
-    assert!(db.permission_results(project_id, 10).expect("ler permissões").is_empty());
-}
-
-#[test]
-fn migracao_solta_a_instrucao_antiga_do_ember_e_preserva_a_editada() {
-    const OLD: &str = "Você é o orquestrador geral. Apenas delegue tarefas entre os outros agentes do time e não execute nada diretamente (não edite arquivos, não rode comandos nem faça implementações por conta própria). Ao delegar para o líder do time, preserve integralmente o escopo do pedido na mensagem da delegação (por exemplo, se o usuário pediu ação de vários ou de todos os agentes, instrua explicitamente o líder a delegar em paralelo para eles e retornar o resultado consolidado).";
-    const EDITED: &str = "Fale do time como a pessoa escreveu.";
-    let dir = temp_dir("flow-wording");
-    let projects = {
-        let db = Db::open(&dir).expect("abrir banco 1");
-        let ids = ["Padrao", "Editado"].map(|name| {
-            db.insert_project(&NewProject {
-                name,
-                symbol: "F",
-                description: "",
-                path: &format!("/tmp/{name}"),
-                origin_kind: ORIGIN_FOLDER,
-                origin_repo: None,
-            })
-            .unwrap()
-            .id
-        });
-        let conn = db.conn().unwrap();
-        for (project, text) in ids.iter().zip([OLD, EDITED]) {
-            conn.execute(
-                "INSERT INTO project_agents(project_id, id, name, role, avatar, cli, model, command, builtin, title, extra_instructions) \
-                 VALUES (?1, 'ember', 'Ember', 'Orquestrador', 'ember', '', '', '', 1, 'Orquestrador do time', ?2)",
-                rusqlite::params![project, text],
-            )
-            .unwrap();
-        }
-        conn.execute("DELETE FROM schema_version WHERE version >= 54", []).unwrap();
-        ids
-    };
-
-    let db = Db::open(&dir).expect("reabrir banco");
-
-    let [untouched, edited] = projects.map(|project| db.read_project_agent(project, "ember").unwrap().expect("ember"));
-    assert_eq!(untouched.extra_instructions, "");
-    assert_eq!(edited.extra_instructions, EDITED);
-    assert_eq!(untouched.title.as_deref(), Some("Orquestrador dos agentes"));
-}
-
-#[test]
-fn migracao_v55_aceita_links_e_preserva_os_artefatos_e_a_busca() {
-    let dir = temp_dir("v55-links");
-    let project = {
-        let db = Db::open(&dir).expect("abrir banco");
-        let project = db
-            .insert_project(&NewProject {
-                name: "Links",
-                symbol: "L",
-                description: "",
-                path: "/tmp/links",
-                origin_kind: ORIGIN_FOLDER,
-                origin_repo: None,
-            })
-            .unwrap()
-            .id;
-        let document = |title: &str| crate::db::NewArtifactDocument {
-            kind: "documento".to_string(),
-            title: title.to_string(),
-            body: Some("conteudoantigo".to_string()),
-            ..Default::default()
-        };
-        db.create_artifact_document(project, document("Antes da migração")).unwrap();
-        let conn = db.conn().unwrap();
-        let old_schema: String = conn
-            .query_row("SELECT sql FROM sqlite_master WHERE type = 'table' AND name = 'artifact_documents'", [], |row| row.get(0))
-            .unwrap();
-        let old_schema = old_schema.replace(",'link'", "");
-        conn.execute_batch(&format!(
-            "DROP TRIGGER search_artifacts_ai;
-             DROP TRIGGER search_artifacts_au;
-             ALTER TABLE artifact_documents DROP COLUMN source_url;
-             ALTER TABLE artifact_documents DROP COLUMN extraction_error;
-             CREATE TEMP TABLE saved AS SELECT * FROM artifact_documents;
-             DROP TABLE artifact_documents;
-             {};
-             INSERT INTO artifact_documents SELECT * FROM saved;
-             DROP TABLE saved;
-             DELETE FROM schema_version WHERE version >= 55;",
-            old_schema.replace(", source_url TEXT", "").replace(", extraction_error TEXT", "")
-        ))
-        .unwrap();
-        project
-    };
-
-    let db = Db::open(&dir).expect("reabrir banco");
-
-    let kept = db.list_artifact_summaries(project).unwrap();
-    assert_eq!(kept.iter().map(|summary| summary.title.as_str()).collect::<Vec<_>>(), ["Antes da migração"]);
-    let link = db
-        .create_artifact_document(
-            project,
-            crate::db::NewArtifactDocument {
-                kind: "link".to_string(),
-                title: "Depois".to_string(),
-                source_url: Some("https://example.com/".to_string()),
-                ..Default::default()
-            },
-        )
-        .unwrap();
-    assert_eq!(link.source_url.as_deref(), Some("https://example.com/"));
-    let found: i64 = db
-        .conn()
-        .unwrap()
-        .query_row("SELECT COUNT(*) FROM search_artifacts_fts WHERE search_artifacts_fts MATCH 'conteudoantigo'", [], |row| row.get(0))
-        .unwrap();
-    assert_eq!(found, 1);
-}
-
-const RELEASED_SCHEMA: &str = include_str!("fixtures/schema-v0.40.5.sql");
-
-fn schema_objects(db: &Db) -> std::collections::BTreeSet<String> {
-    let conn = db.conn().unwrap();
-    let names = |kind: &str| -> Vec<String> {
-        let mut statement = conn
-            .prepare("SELECT name FROM sqlite_master WHERE type = ?1 AND name NOT LIKE 'sqlite_%'")
-            .unwrap();
-        let rows = statement.query_map([kind], |row| row.get(0)).unwrap();
-        rows.collect::<Result<_, _>>().unwrap()
-    };
-    let mut objects: std::collections::BTreeSet<String> =
-        ["index", "trigger"].iter().flat_map(|kind| names(kind).into_iter().map(move |name| format!("{kind} {name}"))).collect();
-    for table in names("table") {
-        let mut columns = conn.prepare("SELECT name, type, \"notnull\", dflt_value, pk FROM pragma_table_info(?1)").unwrap();
-        let rows = columns
-            .query_map([&table], |row| {
-                Ok(format!(
-                    "{table}.{} {} notnull={} default={:?} pk={}",
-                    row.get::<_, String>(0)?,
-                    row.get::<_, String>(1)?,
-                    row.get::<_, i64>(2)?,
-                    row.get::<_, Option<String>>(3)?,
-                    row.get::<_, i64>(4)?,
-                ))
-            })
-            .unwrap();
-        objects.extend(rows.map(Result::unwrap));
-    }
-    objects
-}
-
-// Mudar um schema antigo só alcança bancos novos: quem já migrou fica sem a tabela, a coluna ou o índice.
-#[test]
-fn banco_migrado_da_versao_publicada_fica_igual_a_um_novo() {
-    let released = temp_dir("released");
-    rusqlite::Connection::open(released.join(super::DB_FILE)).unwrap().execute_batch(RELEASED_SCHEMA).unwrap();
-
-    let migrated = schema_objects(&Db::open(&released).expect("migrar o banco publicado"));
-    let fresh = schema_objects(&Db::open(&temp_dir("fresh")).expect("banco novo"));
-
-    let missing: Vec<_> = fresh.difference(&migrated).collect();
-    let extra: Vec<_> = migrated.difference(&fresh).collect();
-    assert!(missing.is_empty() && extra.is_empty(), "faltam no migrado: {missing:#?}\nsobram no migrado: {extra:#?}");
 }

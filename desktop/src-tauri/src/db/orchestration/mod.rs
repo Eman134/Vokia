@@ -21,7 +21,6 @@ pub use model::{OrchestrationSettings, RoutingOutcome, Layer, Team, Placement, F
 pub use drafts::{LayerDraft, TeamDraft, PlacementDraft, FlowGatewayDraft, FlowEdgeDraft, FlowPoint, TeamFlowDraft, FlowProblem, HandoffDraft, OrchestrationSeed};
 #[cfg(test)]
 pub use drafts::FlowNodeDraft;
-pub(super) use sql::INSERT_EDGE_SQL;
 pub(in crate::db) use queries::{ensure_project, read_snapshot};
 pub(in crate::db) use queries::read_snapshot_for_project;
 pub(in crate::db) use writes::{copy_missing_settings, ensure_settings};

@@ -368,37 +368,6 @@ fn task_da_mensagem_e_do_resultado_sobrevive_a_reabrir_o_banco() {
 }
 
 #[test]
-fn banco_sem_a_coluna_item_id_migra_e_mantem_as_mensagens() {
-    let dir = TempDir::new();
-    let project_id = {
-        let db = dir.open();
-        let project_id = project(&db, "migra-item-id");
-        db.insert_message(project_id, Speaker::User, agent("ember"), "antiga", 1, None, None, None, None, None)
-            .unwrap();
-        project_id
-    };
-    let raw = rusqlite::Connection::open(dir.0.join("vokia.db")).unwrap();
-    raw.execute_batch(
-        "DROP INDEX IF EXISTS messages_by_item;
-         DROP INDEX IF EXISTS messages_by_project_item;
-         DROP INDEX IF EXISTS messages_unread_idx;
-         ALTER TABLE messages DROP COLUMN item_id;
-         DELETE FROM schema_version WHERE version >= 20;",
-    )
-    .unwrap();
-    drop(raw);
-
-    let db = dir.open();
-    db.insert_message(project_id, agent("ember"), agent("lumen"), "nova", 2, None, Some("PP-9"), None, None, None)
-        .unwrap();
-
-    let history = db.load_history(project_id).unwrap();
-    assert_eq!(history.len(), 2);
-    assert!(matches!(&history[0], VokiaEvent::Message { text, item_id: None, .. } if text == "antiga"));
-    assert!(matches!(&history[1], VokiaEvent::Message { item_id: Some(item), .. } if item == "PP-9"));
-}
-
-#[test]
 fn mensagem_de_instancia_excluida_carrega_com_id_bruto_e_marca_foreign_instance() {
     let dir = TempDir::new();
     let db = dir.open();

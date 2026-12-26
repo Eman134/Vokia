@@ -934,38 +934,3 @@ fn closed_at_e_gravado_preservado_e_limpo_no_ciclo_do_done() {
     assert_eq!(reopened.closed_at, None, "reopen_card deve limpar closed_at");
 }
 
-#[test]
-fn migracao_faz_backfill_de_closed_at_para_cards_no_done() {
-    let dir = TempDir::new();
-    {
-        let db = dir.open();
-        let project_id = project(&db, "backfill-closed-at");
-        let created = db
-            .create_card(
-                project_id,
-                &NewCard {
-                    title: "Card antigo no Done".to_string(),
-                    description: None,
-                    origin: "usuario".to_string(),
-                    links: Vec::new(),
-                },
-            )
-            .unwrap();
-        db.move_backlog_item(project_id, &created.id, "Done").unwrap();
-        let conn = rusqlite::Connection::open(dir.0.join("vokia.db")).unwrap();
-        conn.execute("UPDATE backlog_items SET closed_at = NULL WHERE id = ?1", [&created.id])
-            .unwrap();
-        // Simula banco ainda na baseline v19 antes da migração v20 de backfill.
-        conn.execute("DELETE FROM schema_version WHERE version >= 20", [])
-            .unwrap();
-    }
-
-    let db = dir.open();
-    let projects = db.list_projects().unwrap();
-    let project_id = projects[0].id;
-    let card = db.list_backlog(project_id).unwrap().items.into_iter().next().unwrap();
-    assert!(
-        card.closed_at.is_some(),
-        "migração deveria preencher closed_at via backfill para card já no Done"
-    );
-}

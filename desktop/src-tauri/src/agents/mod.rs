@@ -11,7 +11,6 @@ mod storage;
 mod loading;
 mod registry_builtin;
 
-pub(crate) use catalog::AGENT_ID_RENAMES;
 pub use model::{Agent, AgentProfile, AgentDraft, CliPreset, TeamListing};
 pub use error::AgentError;
 pub(crate) use naming::{canonical_agent_id, replica_of, is_agent_or_replica, replica_id};

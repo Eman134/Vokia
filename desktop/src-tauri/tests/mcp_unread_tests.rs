@@ -1,6 +1,6 @@
 use std::collections::VecDeque;
 use std::fs;
-use std::path::{Path, PathBuf};
+use std::path::PathBuf;
 use std::process::Command;
 use std::sync::atomic::{AtomicU32, Ordering};
 
@@ -140,81 +140,6 @@ fn leitura_vale_ate_o_horario_marcado_e_nunca_retrocede() {
         json!({ "projectId": project, "kind": "channel", "reference": GENERAL }),
     );
     assert!(refused.is_error, "só a interface marca como lido");
-}
-
-// Reabre o banco como se ele ainda estivesse na versão anterior a `version`.
-fn upgrade_from(world: &World, version: i64, setup: &str) -> crate::db::Db {
-    let path = world.db().conn().unwrap().path().expect("banco em arquivo").to_string();
-    world
-        .db()
-        .conn()
-        .unwrap()
-        .execute_batch(&format!("{setup} DELETE FROM schema_version WHERE version >= {version};"))
-        .unwrap();
-    crate::db::Db::open(Path::new(&path).parent().unwrap()).expect("banco migrado")
-}
-
-#[test]
-fn banco_antigo_sem_tabela_e_coluna_tardias_ainda_abre() {
-    let world = world();
-
-    let reopened = upgrade_from(&world, 49, "DROP TABLE permission_results; ALTER TABLE memory_edges DROP COLUMN confidence;");
-
-    let count = |table: &str, names: &str| -> i64 {
-        let sql = format!("SELECT COUNT(*) FROM pragma_table_info('{table}') WHERE name IN ({names})");
-        reopened.conn().unwrap().query_row(&sql, [], |row| row.get(0)).unwrap()
-    };
-    assert_eq!(count("permission_results", "'channel_id','item_id'"), 2);
-    assert_eq!(count("memory_edges", "'confidence'"), 1);
-}
-
-#[test]
-fn atualizacao_apaga_as_sobras_de_canais_ja_excluidos() {
-    let world = world();
-    let project = world.project("a");
-    let kept = channel(&world, project, "fica");
-    let gone = kept + 100;
-    argo_says(&world, project, 10, None, None);
-    argo_says(&world, project, 20, Some(kept), None);
-    argo_says(&world, project, 30, Some(gone), None);
-    argo_says(&world, project, 40, Some(gone), Some("CARD-1"));
-
-    let reopened = upgrade_from(&world, 51, "");
-
-    let times: Vec<i64> = reopened
-        .conn()
-        .unwrap()
-        .prepare("SELECT created_at FROM messages ORDER BY created_at")
-        .unwrap()
-        .query_map([], |row| row.get(0))
-        .unwrap()
-        .collect::<Result<_, _>>()
-        .unwrap();
-    assert_eq!(times, vec![10, 20, 40]);
-}
-
-#[test]
-fn historico_anterior_a_atualizacao_entra_como_lido() {
-    let world = world();
-    let project = world.project("a");
-    argo_says(&world, project, 10, None, None);
-    argo_says(&world, project, 20, None, Some("CARD-1"));
-    let path = world.db().conn().unwrap().path().expect("banco em arquivo").to_string();
-    world
-        .db()
-        .conn()
-        .unwrap()
-        .execute_batch(
-            "DROP TRIGGER conversation_reads_room_deleted; DROP TABLE conversation_reads; \
-             DELETE FROM schema_version WHERE version >= 50;",
-        )
-        .unwrap();
-
-    let reopened = crate::db::Db::open(Path::new(&path).parent().unwrap()).expect("banco migrado");
-
-    assert!(reopened.list_unread(None).unwrap().is_empty());
-    argo_says(&world, project, 30, None, Some("CARD-1"));
-    assert_eq!(reopened.list_unread(Some(project)).unwrap().len(), 1, "o que chega depois é novidade");
 }
 
 #[test]
