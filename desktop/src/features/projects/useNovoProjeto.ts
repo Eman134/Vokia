@@ -2,10 +2,13 @@ import { nextTick, ref, watch } from 'vue'
 import { defineStore } from 'pinia'
 import { t } from '../../i18n'
 import { useNavigation } from '../../shell/useNavigation'
+import { useRoles } from '../agents/useRoles'
 import { useGraphScan } from '../memory/useGraphScan'
 import { useGuidedTour } from '../onboarding/useGuidedTour'
+import { useOrchestration } from '../orchestration/useOrchestration'
 import type { Agent } from '../team/events'
 import { useRequests } from '../team/useRequests'
+import { useRoster } from '../team/useRoster'
 import { DEFAULT_PROJECT_COLOR } from './projectColors'
 import { DEFAULT_PROJECT_ICON } from './projectIcons'
 import {
@@ -21,10 +24,20 @@ import {
   type PermissionLevel,
   type ProjectErrorCode,
 } from './projectsApi'
+import {
+  applyImportBundle,
+  cloneFromProject,
+} from '../portability/portabilityApi'
+import {
+  applyTeamPresetToProject,
+  presetById,
+  type ProjectPlaybook,
+} from './projectTeamPresets'
 import { useProjects } from './useProjects'
 
 export type WizardStep = 1 | 2 | 3
-export type ProjectPlaybook = 'general' | 'dev' | 'research' | 'ops'
+export type { ProjectPlaybook }
+export type TeamSetupMode = 'preset' | 'copy' | 'import'
 export type ErrorField = 'path' | 'repo' | 'parentDir' | 'branch' | 'symbol' | 'general'
 
 export interface WizardError {
@@ -62,6 +75,9 @@ export const useNovoProjeto = defineStore('newProject', () => {
   const navigation = useNavigation()
   const guidedTour = useGuidedTour()
   const projects = useProjects()
+  const orchestration = useOrchestration()
+  const roster = useRoster()
+  const roles = useRoles()
 
   const step = ref<WizardStep>(FIRST_STEP)
   const originKind = ref<OriginKind>('folder')
@@ -77,25 +93,18 @@ export const useNovoProjeto = defineStore('newProject', () => {
   const description = ref('')
   const permissionLevel = ref<PermissionLevel>('edicao')
   const playbook = ref<ProjectPlaybook>('general')
+  const teamSetupMode = ref<TeamSetupMode>('preset')
+  const copySourceProjectId = ref<number | null>(null)
+  const importBundleJson = ref('')
   const setupCommand = ref('')
   const verificationCommands = ref('')
   const autoScanGraph = ref(true)
 
   function selectPlaybook(nextPlaybook: ProjectPlaybook): void {
     playbook.value = nextPlaybook
-    if (nextPlaybook === 'research') {
-      permissionLevel.value = 'leitura'
-      autoScanGraph.value = true
-    } else if (nextPlaybook === 'dev') {
-      permissionLevel.value = 'edicao'
-      autoScanGraph.value = true
-    } else if (nextPlaybook === 'ops') {
-      permissionLevel.value = 'edicao'
-      autoScanGraph.value = false
-    } else {
-      permissionLevel.value = 'edicao'
-      autoScanGraph.value = false
-    }
+    const preset = presetById(nextPlaybook)
+    permissionLevel.value = preset.defaultPermission
+    autoScanGraph.value = preset.autoScanGraph
   }
   const firstRequest = ref('')
   const firstRequestAgent = ref<Agent | null>(null)
@@ -187,6 +196,10 @@ export const useNovoProjeto = defineStore('newProject', () => {
     color.value = DEFAULT_PROJECT_COLOR
     description.value = ''
     permissionLevel.value = 'edicao'
+    playbook.value = 'general'
+    teamSetupMode.value = 'preset'
+    copySourceProjectId.value = null
+    importBundleJson.value = ''
     setupCommand.value = ''
     verificationCommands.value = ''
     autoScanGraph.value = true
@@ -200,7 +213,8 @@ export const useNovoProjeto = defineStore('newProject', () => {
   function back() {
     if (step.value === FIRST_STEP) {
       reset()
-      navigation.goTo('projetos')
+      navigation.openHome()
+      if (projects.projects.length > 0) navigation.goTo('projetos')
       return
     }
     step.value = (step.value - 1) as WizardStep
@@ -253,19 +267,26 @@ export const useNovoProjeto = defineStore('newProject', () => {
       if (chosenPermission !== created.permissionLevel) {
         await projects.setPermission(created.id, chosenPermission)
       }
+      if (teamSetupMode.value === 'copy' && copySourceProjectId.value !== null) {
+        await cloneFromProject(copySourceProjectId.value, created.id, 'all', [])
+      } else if (teamSetupMode.value === 'import' && importBundleJson.value.trim() !== '') {
+        await applyImportBundle(created.id, importBundleJson.value, 'clone')
+      } else {
+        await applyTeamPresetToProject(created.id, playbook.value, 'overwrite')
+      }
       await projects.select(created.id)
+      await Promise.all([orchestration.load(), roster.load(), roles.load()])
       reset()
       if (scanAfter) {
         void graphScan.startScan(created)
       }
+      await navigation.enterProject(created)
+      // Só depois de entrar no projeto: antes, a navegação da criação tiraria o usuário da etapa aberta pelo tour.
       if (wasEmpty) {
         guidedTour.onFirstProjectCreated()
       }
       if (initialPrompt !== '') {
-        await navigation.enterProject(created)
         await requests.send(initialPrompt, initialAgent, { projectId: created.id, userAuthored: true })
-      } else {
-        await navigation.enterProject(created)
       }
     } catch (cause) {
       error.value = { field: 'general', message: messageOf(cause) }
@@ -276,7 +297,7 @@ export const useNovoProjeto = defineStore('newProject', () => {
 
   return {
     step, originKind, path, repo, mode, parentDir, branch, linkedRepo, name, symbol, color, description,
-    permissionLevel, playbook, setupCommand, verificationCommands, autoScanGraph, firstRequest, firstRequestAgent, busy, error,
+    permissionLevel, playbook, teamSetupMode, copySourceProjectId, importBundleJson, setupCommand, verificationCommands, autoScanGraph, firstRequest, firstRequestAgent, busy, error,
     choosePath, chooseParent, inspect, setName, setSymbol, selectPlaybook, next, back, goBackTo, create, reset,
   }
 })

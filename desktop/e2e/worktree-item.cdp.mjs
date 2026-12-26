@@ -15,7 +15,7 @@ import { createCdp, waitUntil } from './cdp-comum.mjs'
 import { createKit } from './apoio-fases.mjs'
 
 const [COMMAND, PHASE] = process.argv.slice(2)
-const IDENTIFIER = 'com.vokia.desktop.e2ewtitem'
+const IDENTIFIER = process.env.IDENTIFIER ?? 'com.vokia.desktop.e2ewtitem'
 const OUT_DIR = process.env.PERSIST_OUT_DIR ?? 'e2e/evidencias-worktree-item'
 const DATA_DIR = process.env.PERSIST_DATA_DIR
 const FAKE_DIR = process.env.FAKE_CLAUDE_DIR

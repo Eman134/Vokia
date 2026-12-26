@@ -1,5 +1,6 @@
 import { computed, onUnmounted, ref } from 'vue'
 import { useI18n } from 'vue-i18n'
+import { holdWebviewAwake } from '../../shell/webviewRest'
 import {
   getWhisperStatus,
   transcribeAudio,
@@ -12,6 +13,8 @@ import {
   TARGET_SAMPLE_RATE,
   uint8ArrayToBase64,
 } from './wavEncoder'
+import { PcmWindow } from './pcmWindow'
+import { SignalWatch } from './signalWatch'
 
 export type VoiceRecorderState = 'idle' | 'recording' | 'transcribing'
 
@@ -40,36 +43,30 @@ export function insertDictationText(
   }
 }
 
-const STREAM_INTERVAL_MS = 1200
-const MIN_CHUNK_SAMPLES = TARGET_SAMPLE_RATE * 0.45 // 450 ms
-const MAX_WINDOW_SAMPLES = TARGET_SAMPLE_RATE * 8 // 8 s before committing
-const PAUSE_COMMIT_MS = 850
-const SPEECH_RMS_THRESHOLD = 0.0025
+const STREAM_INTERVAL_MS = 650
+const MIN_CHUNK_SAMPLES = TARGET_SAMPLE_RATE * 0.45 // 450 ms (evita disparos por cliques curtos)
+const MAX_WINDOW_SAMPLES = TARGET_SAMPLE_RATE * 8 // 8 s para não cortar frases no meio
+const PAUSE_COMMIT_MS = 700 // espera uma respiração curta antes de comitar a frase
+const SPEECH_RMS_THRESHOLD = 0.0045
 const MIN_FINAL_SAMPLES = Math.floor(TARGET_SAMPLE_RATE * 0.2)
 const SCRIPT_BUFFER_SIZE = 4096
-
-function mergeFloatChunks(chunks: Float32Array[]): Float32Array {
-  let total = 0
-  for (const c of chunks) total += c.length
-  const out = new Float32Array(total)
-  let offset = 0
-  for (const c of chunks) {
-    out.set(c, offset)
-    offset += c.length
-  }
-  return out
-}
 
 function splitWords(text: string): string[] {
   return text.trim().split(/\s+/).filter(Boolean)
 }
 
-export function useVoiceRecorder() {
+export interface VoiceRecorderOptions {
+  // Recebe cada trecho confirmado numa pausa; liga a segmentação mesmo sem prévia ao vivo.
+  onSegment?: (text: string, spokenAt: number) => void
+}
+
+export function useVoiceRecorder(options: VoiceRecorderOptions = {}) {
   const { t } = useI18n()
 
   const state = ref<VoiceRecorderState>('idle')
   const elapsedSeconds = ref(0)
   const audioLevel = ref(0)
+  const noSignal = ref(false)
   const error = ref<string | null>(null)
   const needsSetup = ref(false)
   const committedWords = ref<LiveDictationWord[]>([])
@@ -86,19 +83,21 @@ export function useVoiceRecorder() {
 
   let nextWordId = 1
   let stream: MediaStream | null = null
+  let isMuted = false
   let audioCtx: AudioContext | null = null
   let sourceNode: MediaStreamAudioSourceNode | null = null
   let processorNode: ScriptProcessorNode | null = null
   let elapsedTimer: ReturnType<typeof setInterval> | null = null
   let streamTimer: ReturnType<typeof setInterval> | null = null
+  let releaseWebview: (() => void) | null = null
 
-  let pcmChunks: Float32Array[] = []
-  let pcmSampleCount = 0
-  let speechDetectedInWindow = false
-  let lastSpeechAt = 0
+  const window16k = new PcmWindow()
+  const signal = new SignalWatch()
   let inFlightChunk = false
+  let activeFlush: Promise<void> | null = null
   let livePreviewEnabled = true
-  let sessionCancelled = false
+  // Identifica a gravação, renovada ao descarregar ou cancelar: a resposta de uma transcrição antiga não sobrescreve a atual.
+  let session = 0
 
   function allocWords(words: string[], committed: boolean, reuseFrom?: LiveDictationWord[]): LiveDictationWord[] {
     return words.map((text, idx) => {
@@ -113,16 +112,15 @@ export function useVoiceRecorder() {
   function resetLiveState(): void {
     committedWords.value = []
     partialWords.value = []
-    pcmChunks = []
-    pcmSampleCount = 0
-    speechDetectedInWindow = false
-    lastSpeechAt = 0
+    window16k.clear()
     inFlightChunk = false
     audioLevel.value = 0
     elapsedSeconds.value = 0
   }
 
   function teardownAudio(): void {
+    releaseWebview?.()
+    releaseWebview = null
     if (elapsedTimer) {
       clearInterval(elapsedTimer)
       elapsedTimer = null
@@ -151,6 +149,7 @@ export function useVoiceRecorder() {
       stream = null
     }
     audioLevel.value = 0
+    noSignal.value = false
   }
 
   async function transcribeWindow(samples: Float32Array): Promise<string> {
@@ -160,51 +159,53 @@ export function useVoiceRecorder() {
     return res.text.trim()
   }
 
-  function commitCurrentPartial(): void {
-    if (partialWords.value.length > 0) {
-      committedWords.value = [
-        ...committedWords.value,
-        ...partialWords.value.map((w) => ({ ...w, committed: true })),
-      ]
-      partialWords.value = []
-    }
-    pcmChunks = []
-    pcmSampleCount = 0
-    speechDetectedInWindow = false
+  function commitCurrentPartial(spokenAt: number): void {
+    if (partialWords.value.length === 0) return
+    const segment = partialWords.value.map((w) => w.text).join(' ')
+    committedWords.value = [
+      ...committedWords.value,
+      ...partialWords.value.map((w) => ({ ...w, committed: true })),
+    ]
+    partialWords.value = []
+    options.onSegment?.(segment, spokenAt)
   }
 
   async function pollLiveChunk(): Promise<void> {
     if (
       state.value !== 'recording' ||
-      !livePreviewEnabled ||
       inFlightChunk ||
-      !speechDetectedInWindow ||
-      pcmSampleCount < MIN_CHUNK_SAMPLES
+      !window16k.hasSpeech ||
+      window16k.length < MIN_CHUNK_SAMPLES
     ) {
       return
     }
 
-    inFlightChunk = true
-    const snapshot = mergeFloatChunks(pcmChunks)
-    const now = Date.now()
+    const takenAt = Date.now()
     const shouldCommit =
-      pcmSampleCount >= MAX_WINDOW_SAMPLES ||
-      (lastSpeechAt > 0 && now - lastSpeechAt >= PAUSE_COMMIT_MS)
+      window16k.length >= MAX_WINDOW_SAMPLES || takenAt - window16k.lastSpeechAt >= PAUSE_COMMIT_MS
+    if (!shouldCommit && !livePreviewEnabled) return
 
+    inFlightChunk = true
+    const spokenAt = window16k.speechStartedAt
+    const snapshot = window16k.snapshot()
+    const owner = session
     try {
       const text = await transcribeWindow(snapshot)
-      if (sessionCancelled || state.value !== 'recording') return
+      if (owner !== session || state.value !== 'recording') return
+      error.value = null
       const tokens = splitWords(text)
       if (tokens.length > 0) {
         partialWords.value = allocWords(tokens, false, partialWords.value)
       }
       if (shouldCommit) {
-        commitCurrentPartial()
+        window16k.drop(snapshot.length, takenAt)
+        commitCurrentPartial(spokenAt)
       }
-    } catch {
-      // Erros transitórios de chunk não interrompem a gravação; a passada final trata.
+    } catch (err) {
+      // Falha de um trecho não interrompe a gravação: o áudio fica na janela e a próxima passada tenta de novo.
+      if (owner === session) error.value = err instanceof Error ? err.message : t('transcription.errors.transcribeFailed')
     } finally {
-      inFlightChunk = false
+      if (owner === session) inFlightChunk = false
     }
   }
 
@@ -212,7 +213,7 @@ export function useVoiceRecorder() {
     if (state.value !== 'idle') return false
     error.value = null
     needsSetup.value = false
-    sessionCancelled = false
+    const owner = ++session
     resetLiveState()
 
     let status: WhisperStatus
@@ -237,6 +238,8 @@ export function useVoiceRecorder() {
     try {
       stream = await navigator.mediaDevices.getUserMedia({
         audio: {
+          // Preferência, não exigência: com o microfone escolhido desligado, grava pelo padrão do sistema.
+          deviceId: status.microphoneId ? { ideal: status.microphoneId } : undefined,
           channelCount: 1,
           echoCancellation: true,
           noiseSuppression: true,
@@ -255,6 +258,12 @@ export function useVoiceRecorder() {
       return false
     }
 
+    // Cancelado enquanto o sistema pedia o microfone: solta a captura que acabou de chegar.
+    if (owner !== session) {
+      teardownAudio()
+      return false
+    }
+
     try {
       audioCtx = new AudioContext()
       if (audioCtx.state === 'suspended') {
@@ -266,28 +275,31 @@ export function useVoiceRecorder() {
 
       processorNode.onaudioprocess = (event) => {
         if (state.value !== 'recording') return
+        if (isMuted) {
+          audioLevel.value = 0
+          return
+        }
         const input = event.inputBuffer.getChannelData(0)
         const rms = computeRms(input)
         audioLevel.value = Math.min(1, rms * 10)
-        if (rms >= SPEECH_RMS_THRESHOLD) {
-          speechDetectedInWindow = true
-          lastSpeechAt = Date.now()
-        }
-        const downsampled = downsampleTo16k(input, inputRate)
-        pcmChunks.push(downsampled)
-        pcmSampleCount += downsampled.length
+        signal.observe(rms, Date.now())
+        window16k.append(downsampleTo16k(input, inputRate), rms >= SPEECH_RMS_THRESHOLD, Date.now())
       }
 
       sourceNode.connect(processorNode)
       processorNode.connect(audioCtx.destination)
 
       state.value = 'recording'
+      releaseWebview = holdWebviewAwake()
       const startedAt = Date.now()
+      signal.restart(startedAt)
       elapsedTimer = setInterval(() => {
-        elapsedSeconds.value = Math.floor((Date.now() - startedAt) / 1000)
+        const now = Date.now()
+        elapsedSeconds.value = Math.floor((now - startedAt) / 1000)
+        noSignal.value = !isMuted && signal.isSilent(now)
       }, 250)
 
-      if (livePreviewEnabled) {
+      if (livePreviewEnabled || options.onSegment) {
         streamTimer = setInterval(() => {
           void pollLiveChunk()
         }, STREAM_INTERVAL_MS)
@@ -302,9 +314,13 @@ export function useVoiceRecorder() {
 
   async function stop(): Promise<string> {
     if (state.value !== 'recording') return ''
+    if (activeFlush) await activeFlush
+    if (state.value !== 'recording') return ''
 
+    const spokenAt = window16k.speechStartedAt
+    // Só silêncio não vai ao Whisper, que inventa frases nele.
     const remainingSamples =
-      pcmSampleCount >= MIN_FINAL_SAMPLES ? mergeFloatChunks(pcmChunks) : null
+      window16k.hasSpeech && window16k.length >= MIN_FINAL_SAMPLES ? window16k.snapshot() : null
 
     teardownAudio()
     state.value = 'transcribing'
@@ -317,7 +333,7 @@ export function useVoiceRecorder() {
           partialWords.value = allocWords(tokens, true, partialWords.value)
         }
       }
-      commitCurrentPartial()
+      commitCurrentPartial(spokenAt)
       return committedWords.value.map((w) => w.text).join(' ').trim()
     } catch (err) {
       error.value = err instanceof Error ? err.message : t('transcription.errors.transcribeFailed')
@@ -328,15 +344,73 @@ export function useVoiceRecorder() {
     }
   }
 
+  function setMuted(muted: boolean): void {
+    isMuted = muted
+    signal.restart(Date.now())
+    noSignal.value = false
+    if (stream) {
+      for (const track of stream.getAudioTracks()) {
+        track.enabled = !muted
+      }
+    }
+    if (muted) {
+      audioLevel.value = 0
+    }
+  }
+
+  // Finaliza e transcreve o áudio já capturado antes de mutar, sem descartar o que o usuário acabou de falar.
+  async function flush(): Promise<void> {
+    if (state.value !== 'recording') return
+    if (activeFlush) return activeFlush
+    const run = (async () => {
+      const spokenAt = window16k.speechStartedAt
+      const remainingSamples =
+        window16k.hasSpeech && window16k.length >= MIN_FINAL_SAMPLES
+          ? window16k.snapshot()
+          : null
+      session++
+      inFlightChunk = false
+      window16k.clear()
+      if (!remainingSamples) {
+        commitCurrentPartial(spokenAt)
+        return
+      }
+      const owner = session
+      inFlightChunk = true
+      try {
+        const finalChunkText = await transcribeWindow(remainingSamples)
+        if (owner !== session || state.value !== 'recording') return
+        const tokens = splitWords(finalChunkText)
+        if (tokens.length > 0) {
+          partialWords.value = allocWords(tokens, true, partialWords.value)
+        }
+        commitCurrentPartial(spokenAt)
+      } catch (err) {
+        if (owner === session) {
+          error.value = err instanceof Error ? err.message : t('transcription.errors.transcribeFailed')
+        }
+      } finally {
+        if (owner === session) inFlightChunk = false
+      }
+    })()
+    activeFlush = run
+    try {
+      await run
+    } finally {
+      if (activeFlush === run) activeFlush = null
+    }
+  }
+
   function cancel(): void {
-    sessionCancelled = true
+    session++
+    isMuted = false
     teardownAudio()
     state.value = 'idle'
     resetLiveState()
   }
 
   onUnmounted(() => {
-    sessionCancelled = true
+    session++
     teardownAudio()
   })
 
@@ -344,10 +418,15 @@ export function useVoiceRecorder() {
     state,
     elapsedSeconds,
     audioLevel,
+    noSignal,
     error,
     needsSetup,
     liveWords,
     liveText,
+    hasPendingSpeech: () => !isMuted && window16k.hasSpeech,
+    lastSpeechAt: () => window16k.lastSpeechAt,
+    setMuted,
+    flush,
     start,
     stop,
     cancel,

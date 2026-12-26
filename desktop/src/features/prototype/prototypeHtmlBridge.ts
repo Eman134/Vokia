@@ -59,6 +59,26 @@ export function prototypeThemeCss(proto: Pick<PrototypeDocument, 'tokens' | 'fra
   return `${tokenCssBlock(proto.tokens)}\n${DESIGN_TOKENS_RE.exec(design)?.[1]?.trim() ?? ''}`
 }
 
+const COMPONENT_TAG_RE = /<v-component\b([^>]*?)(?:\/>|>([\s\S]*?)<\/v-component>)/gi
+const ATTR_RE = /([a-zA-Z0-9_-]+)\s*=\s*"([^"]*)"/g
+
+// Expande <v-component name="TabBar" active="home">slot</v-component> com {{prop}} e {{slot}}.
+export function expandPrototypeComponents(html: string, components: Record<string, string> = {}, depth = 0): string {
+  if (depth > 4 || Object.keys(components).length === 0 || !html.includes('<v-component')) return html
+  return html.replace(COMPONENT_TAG_RE, (raw, attrsText: string, slot: string | undefined) => {
+    const props: Record<string, string> = {}
+    for (const match of attrsText.matchAll(ATTR_RE)) {
+      props[match[1]!] = match[2]!
+    }
+    const name = props.name
+    const template = name ? components[name] : undefined
+    if (!template) return raw
+    let rendered = template.replace(/\{\{\s*slot\s*\}\}/g, () => slot ?? '')
+    rendered = rendered.replace(/\{\{\s*([a-zA-Z0-9_-]+)\s*\}\}/g, (_, key: string) => props[key] ?? '')
+    return expandPrototypeComponents(rendered, components, depth + 1)
+  })
+}
+
 export function inlineAssets(html: string, assets: Record<string, string>): string {
   return Object.entries(assets).reduce((acc, [name, data]) => acc.split(`${ASSET_PREFIX}${name}`).join(data), html)
 }
@@ -76,6 +96,12 @@ export function buildPrototypeSrcdoc(frameId: string, rawHtml: string, themeCss:
   .__vokia_panning__, .__vokia_panning__ * { cursor: grab !important; user-select: none !important; }
   .__vokia_piece__ { transition: opacity .38s ease, transform .55s cubic-bezier(.2,.9,.3,1.25) !important; }
   .__vokia_hidden__ { opacity: 0 !important; transform: translate(var(--vk-dx, 0px), 18px) rotate(var(--vk-rot, -1.5deg)) scale(.94) !important; }
+  .__vokia_move__ { transition: transform .5s cubic-bezier(.22,1,.36,1) !important; will-change: transform; outline: 1.5px dashed rgba(201, 74, 29, 0.55) !important; outline-offset: 2px !important; background-color: rgba(201, 74, 29, 0.04) !important; }
+  .__vokia_move_origin__ { position: fixed !important; pointer-events: none !important; z-index: 2147483644 !important; border-radius: 6px !important; border: 1.5px dashed rgba(201, 74, 29, 0.35) !important; background: rgba(201, 74, 29, 0.03) !important; animation: __vokia_ghost_out__ .5s ease-out forwards !important; }
+  .__vokia_ghost__ { position: fixed !important; pointer-events: none !important; z-index: 2147483645 !important; border-radius: 6px !important; background: rgba(201, 74, 29, 0.08) !important; border: 1px dashed rgba(201, 74, 29, 0.45) !important; animation: __vokia_ghost_out__ .42s cubic-bezier(.4,0,.2,1) forwards !important; }
+  @keyframes __vokia_ghost_out__ { 0% { opacity: 1; transform: scale(1); } 100% { opacity: 0; transform: scale(.86) translateY(-6px); } }
+  .__vokia_particle__ { position: fixed !important; pointer-events: none !important; z-index: 2147483646 !important; width: 5px !important; height: 5px !important; border-radius: 9999px !important; background: var(--vk-pcolor, #c94a1d) !important; animation: __vokia_burst__ .56s cubic-bezier(.16,1,.3,1) forwards !important; }
+  @keyframes __vokia_burst__ { 0% { opacity: .95; transform: translate(0, 0) scale(1); } 100% { opacity: 0; transform: translate(var(--vk-px, 0px), var(--vk-py, 0px)) scale(.15); } }
 </style>`
   const script = bridgeScript(frameId, mode).replace('<script>', '<script data-vokia-bridge>')
   const trimmed = rawHtml.trim()
@@ -83,7 +109,9 @@ export function buildPrototypeSrcdoc(frameId: string, rawHtml: string, themeCss:
   // Os tokens ficam no fim do head para valer sobre o CSS do frame.
   if (HEAD_OPEN_RE.test(trimmed)) {
     const withScript = trimmed.replace(HEAD_OPEN_RE, (head) => `${head}${script}`)
-    return HEAD_CLOSE_RE.test(withScript) ? withScript.replace(HEAD_CLOSE_RE, `${bridgeStyle}\n</head>`) : withScript.replace(script, `${script}${bridgeStyle}`)
+    return HEAD_CLOSE_RE.test(withScript)
+      ? withScript.replace(HEAD_CLOSE_RE, () => `${bridgeStyle}\n</head>`)
+      : withScript.replace(script, () => `${script}${bridgeStyle}`)
   }
   return `<!DOCTYPE html><html><head><meta charset="UTF-8" />${bridgeStyle}${script}</head><body>${trimmed}</body></html>`
 }

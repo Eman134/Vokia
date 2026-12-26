@@ -20,6 +20,14 @@ const SUGGESTION_KEYS: Record<keyof typeof SUGGESTION_ICONS, string> = {
 }
 const FLOW_STEPS = ['card', 'thread', 'artifact'] as const
 
+const props = defineProps<{
+  interceptApply?: boolean
+}>()
+
+const emit = defineEmits<{
+  pick: [prompt: string]
+}>()
+
 const { t } = useI18n()
 const feed = useFeed()
 const projects = useProjects()
@@ -36,6 +44,10 @@ const suggestions = computed(() =>
 
 // A sugestão vira o rascunho do composer, com o cursor no fim para o usuário completar.
 function apply(prompt: string): void {
+  if (props.interceptApply) {
+    emit('pick', prompt)
+    return
+  }
   drafts.setText(composerDraftKey('conversation', projects.selected?.id, feed.screen), prompt)
   void nextTick(() => {
     const input = document.querySelector<HTMLTextAreaElement>('textarea')

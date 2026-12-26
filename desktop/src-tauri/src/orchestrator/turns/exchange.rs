@@ -5,11 +5,15 @@ use crate::claude::ProjectAccess;
 use crate::db::{
     DbState, OrchestrationSnapshot,
 };
+use crate::permissions::ExecutionOrigin;
 use crate::session_key::SessionKey;
 use crate::state::AppState;
 use crate::task::TaskDefinition;
 
 use super::super::emit::MessageScope;
+
+const MAX_MENTIONED_CARDS: usize = 3;
+const MENTIONED_CARD_DESC_MAX_CHARS: usize = 400;
 
 pub(in crate::orchestrator) struct Exchange<'a> {
     pub(in crate::orchestrator) app: &'a AppHandle,
@@ -28,6 +32,8 @@ pub(in crate::orchestrator) struct Exchange<'a> {
     pub(in crate::orchestrator) run_id: Option<u64>,
     // Orquestrador a quem a resposta final do fluxo é endereçada quando ninguém mais espera por ela.
     pub(in crate::orchestrator) reply_to: Option<&'a Agent>,
+    // Quem pediu ainda precisa do resultado para concluir o próprio trabalho no card.
+    pub(in crate::orchestrator) awaits_return: bool,
 }
 
 impl<'a> Exchange<'a> {
@@ -35,6 +41,26 @@ impl<'a> Exchange<'a> {
         MessageScope {
             channel_id: self.channel_id,
             item_id: self.item_id,
+        }
+    }
+
+    // O plano proposto se aprova no próprio card: até lá não há o que cobrar do agente, e um segundo cartão "Aprovar"
+    // não aprovaria nada.
+    pub(in crate::orchestrator) fn awaits_plan_approval(&self) -> bool {
+        self.item_id.is_some_and(|item_id| {
+            self.app
+                .state::<DbState>()
+                .db()
+                .is_some_and(|db| db.has_proposed_plan(self.key.project_id, item_id).unwrap_or(false))
+        })
+    }
+
+    pub(in crate::orchestrator) fn origin(&self) -> ExecutionOrigin {
+        ExecutionOrigin {
+            project_id: self.key.project_id,
+            item_id: self.item_id.map(str::to_string),
+            channel_id: self.channel_id,
+            room_id: None,
         }
     }
 
@@ -54,10 +80,13 @@ impl<'a> Exchange<'a> {
             }
         }
 
-        for mentioned_id in extract_mentioned_card_ids(db, self.key.project_id, self.request, &seen_ids) {
-            if let Ok(text) = crate::mcp::tools::card_text(crate::i18n::locale_from_app(self.app), db, self.key.project_id, &mentioned_id) {
+        for mentioned_id in extract_mentioned_card_ids(db, self.key.project_id, self.request, &seen_ids)
+            .into_iter()
+            .take(MAX_MENTIONED_CARDS)
+        {
+            if let Ok(card) = db.read_card(self.key.project_id, &mentioned_id) {
                 seen_ids.insert(mentioned_id);
-                sections.push(text);
+                sections.push(compact_mentioned_card(&card));
             }
         }
 
@@ -78,6 +107,19 @@ pub(super) fn current_card_rule(item_id: &str) -> String {
     format!(
         "Este pedido continua o card {item_id}: registre o que mudar nele com update_card e save_item_plan; crie outro card só se o pedido pedir outro item."
     )
+}
+
+fn compact_mentioned_card(card: &crate::db::BacklogItem) -> String {
+    let id_label = card.public_id.as_deref().unwrap_or(&card.id);
+    let column = card.column.as_deref().unwrap_or("Backlog");
+    let mut out = format!("Card {id_label} ({}): {} [{column}]", card.id, card.title);
+    let desc = card.description.as_deref().unwrap_or("").trim();
+    if !desc.is_empty() {
+        let clipped: String = desc.chars().take(MENTIONED_CARD_DESC_MAX_CHARS).collect();
+        let suffix = if desc.chars().count() > MENTIONED_CARD_DESC_MAX_CHARS { "…" } else { "" };
+        out.push_str(&format!("\n{clipped}{suffix}"));
+    }
+    out
 }
 
 pub(in crate::orchestrator) fn extract_mentioned_card_ids(

@@ -1,8 +1,11 @@
 import { ref, watch } from 'vue'
 import { defineStore } from 'pinia'
 import { useDecisions, type AnswerLogEntry } from '../decisions/useDecisions'
+import type { DecisionKind } from '../team/eventTypes/orchestrationTypes'
 import { DECISION_QUESTION_PREFIX } from './backlogTypes'
 import { useBacklog } from './useBacklog'
+
+const CARD_ONLY_KINDS: ReadonlySet<DecisionKind> = new Set(['plano', 'consentimento'])
 
 interface QuestionLink {
   decisionId: number
@@ -34,8 +37,8 @@ export const useItemQuestions = defineStore('itemQuestions', () => {
   function syncPending(): void {
     for (const decision of decisions.pending) {
       if (decision.itemId === null || isLinked(decision.id)) continue
-      // Rodada e plano têm resposta estruturada: ficam no cartão de decisão, não viram pergunta de texto do item.
-      if ((decision.questions?.length ?? 0) > 0 || decision.kind === 'plano') continue
+      // Rodada, plano e consentimento ficam no cartão de decisão: não são perguntas sobre o item.
+      if ((decision.questions?.length ?? 0) > 0 || CARD_ONLY_KINDS.has(decision.kind)) continue
       if (backlog.loadedProjectId !== decision.projectId) continue
       if (!backlog.items.some((item) => item.id === decision.itemId)) continue
       const { text, detail } = normalizeQuestion(decision.title, decision.detail)

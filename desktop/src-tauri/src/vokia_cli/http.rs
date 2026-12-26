@@ -4,7 +4,7 @@ use std::time::Duration;
 
 use crate::text::{t, tf};
 
-const IO_TIMEOUT: Duration = Duration::from_secs(15);
+const IO_TIMEOUT: Duration = Duration::from_secs(120);
 const HTTP_SCHEME: &str = "http://";
 const DEFAULT_PORT: &str = "80";
 const LOOPBACK_HOST: &str = "127.0.0.1";

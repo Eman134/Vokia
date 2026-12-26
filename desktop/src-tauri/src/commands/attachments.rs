@@ -43,6 +43,8 @@ pub(crate) struct DiscardAttachmentArgs {
 #[serde(rename_all = "camelCase")]
 pub(crate) struct ReadAttachmentPreviewArgs {
     pub path: String,
+    #[serde(default)]
+    pub project_id: Option<i64>,
 }
 
 pub(crate) async fn save_attachment_files_exec(
@@ -101,11 +103,7 @@ pub async fn save_attachment_bytes(
     let locale = locale_from_app(&app);
     let bytes = body_bytes(request.body())
         .ok_or_else(|| i18n::text(locale, "attachments.errors.binaryBodyExpected").to_string())?;
-    let project_id = header(&request, PROJECT_HEADER, locale)?
-        .parse::<i64>()
-        .map_err(|_| header_error(PROJECT_HEADER, locale))?;
-    let name = percent_decode(header(&request, NAME_HEADER, locale)?)
-        .ok_or_else(|| header_error(NAME_HEADER, locale))?;
+    let (project_id, name) = upload_target(&request, locale)?;
     let db = state.require().map_err(|error| error.to_string())?;
     attachments::save_bytes(db, &data_dir(&app)?, project_id, &name, &bytes)
         .map_err(|error| error.localized(locale))
@@ -121,13 +119,17 @@ pub(crate) fn read_attachment_preview_exec(
     args: ReadAttachmentPreviewArgs,
 ) -> Result<String, String> {
     let locale = locale_from_app(app);
-    attachments::read_image_data_url(&data_dir(app)?, Path::new(&args.path))
-        .map_err(|error| error.localized(locale))
+    attachments::read_image_data_url_for_project(
+        &data_dir(app)?,
+        args.project_id,
+        Path::new(&args.path),
+    )
+    .map_err(|error| error.localized(locale))
 }
 
 #[tauri::command]
 pub async fn read_attachment_preview(app: AppHandle, path: String) -> Result<String, String> {
-    read_attachment_preview_exec(&app, ReadAttachmentPreviewArgs { path })
+    read_attachment_preview_exec(&app, ReadAttachmentPreviewArgs { path, project_id: None })
 }
 
 // A operação principal já deu certo; sobra de arquivo é varrida na próxima abertura do app.
@@ -156,13 +158,23 @@ fn discard_all(db: &Db, data_dir: &Path, project_id: i64, saved: &[Attachment]) 
 }
 
 // Quando o fetch ao protocolo `ipc` falha, o Tauri cai para postMessage e serializa o ArrayBuffer como array JSON de bytes.
-fn body_bytes(body: &InvokeBody) -> Option<Cow<'_, [u8]>> {
+pub(crate) fn body_bytes(body: &InvokeBody) -> Option<Cow<'_, [u8]>> {
     match body {
         InvokeBody::Raw(bytes) => Some(Cow::Borrowed(bytes)),
         InvokeBody::Json(value) => serde_json::from_value::<Vec<u8>>(value.clone())
             .ok()
             .map(Cow::Owned),
     }
+}
+
+// Projeto e nome do arquivo viajam em cabeçalhos porque o corpo do pedido são os bytes.
+pub(crate) fn upload_target(request: &Request<'_>, locale: Locale) -> Result<(i64, String), String> {
+    let project_id = header(request, PROJECT_HEADER, locale)?
+        .parse::<i64>()
+        .map_err(|_| header_error(PROJECT_HEADER, locale))?;
+    let name = percent_decode(header(request, NAME_HEADER, locale)?)
+        .ok_or_else(|| header_error(NAME_HEADER, locale))?;
+    Ok((project_id, name))
 }
 
 fn header<'a>(request: &'a Request<'_>, name: &str, locale: Locale) -> Result<&'a str, String> {

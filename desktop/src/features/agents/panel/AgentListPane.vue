@@ -1,41 +1,33 @@
 <script setup lang="ts">
+import { FolderPlus, Search, X } from 'lucide-vue-next'
 import { computed, ref } from 'vue'
 import { useI18n } from 'vue-i18n'
-import { useNavigation } from '../../../shell/useNavigation'
+import { INK_FOCUS_CLASSES } from '../../../ui/handDrawn'
 import UiButton from '../../../ui/UiButton.vue'
 import UiCreateButton from '../../../ui/UiCreateButton.vue'
-import UiField from '../../../ui/UiField.vue'
-import { PROVIDERS_SECTION_TITLE } from '../../settings/configuracoesSample'
+import UiEmpty from '../../../ui/UiEmpty.vue'
+import UiIcon from '../../../ui/UiIcon.vue'
+import UiTooltip from '../../../ui/UiTooltip.vue'
 import { normalizeName, useRoster } from '../../team/useRoster'
 import { groupAgentsBySection, SECTION_NAME_MAX_CHARS } from '../agentSections'
 import { useAgentSections } from '../useAgentSections'
 import { countByDomain, DOMAIN_FILTERS, matchesDomain, type DomainFilter } from './agentDomains'
-import AgentMiniCard from './AgentMiniCard.vue'
-import {
-  IDENTITY_INPUT_CLASSES,
-  MINI_CARDS_GRID_CLASSES,
-  ROW_ACTIVE_CLASSES,
-  ROW_BASE_CLASSES,
-  ROW_INACTIVE_CLASSES,
-} from './agentPanelClasses'
+import { IDENTITY_INPUT_CLASSES } from './agentPanelClasses'
 import AgentSectionGroup from './AgentSectionGroup.vue'
 import { sectionDropKey, type AgentSectionDrag } from './useAgentSectionDrag'
 import { useSectionEditing } from './useSectionEditing'
-import type { AgentSummaries } from './useAgentSummaries'
 
-const CHIP_CLASSES = 'inline-flex cursor-pointer items-center gap-1.5 rounded-full border px-2.5 py-1 text-tiny font-medium transition-colors'
+const CHIP_CLASSES = 'inline-flex cursor-pointer items-center gap-1 rounded-full border px-2.5 py-1 text-tiny font-medium transition-colors'
 const CHIP_ACTIVE_CLASSES = 'border-ink bg-ink text-paper'
-const CHIP_IDLE_CLASSES = 'border-line bg-surface-2/60 text-muted hover:bg-surface-2 hover:text-ink'
-const ROUTE_SEPARATOR = ' → '
-const NEW_SECTION_PREFIX = '+ '
+const CHIP_IDLE_CLASSES = 'border-line bg-surface text-muted hover:bg-surface-2 hover:text-ink'
+const SEARCH_CLASSES = `h-8 w-full min-w-0 rounded-md border border-line bg-surface pl-8 pr-7 text-caption text-ink placeholder:text-faint ${INK_FOCUS_CLASSES}`
 
-const props = defineProps<{ selectedId: string | null; drag: AgentSectionDrag; summaries: AgentSummaries }>()
+const props = defineProps<{ selectedId: string | null; drag: AgentSectionDrag }>()
 const emit = defineEmits<{ select: [agentId: string]; newAgent: [] }>()
 
 const { t } = useI18n()
 const roster = useRoster()
 const sections = useAgentSections()
-const navigation = useNavigation()
 const editing = useSectionEditing()
 
 const query = ref('')
@@ -55,33 +47,80 @@ const visible = computed(() => {
   )
 })
 
+const hasActiveFilters = computed(() => query.value.trim() !== '' || domainFilter.value !== 'all')
+
+function clearFilters(): void {
+  query.value = ''
+  domainFilter.value = 'all'
+}
+
 const groups = computed(() =>
   groupAgentsBySection(visible.value, sections.state, {
-    searching: query.value.trim() !== '' || domainFilter.value !== 'all',
+    searching: hasActiveFilters.value,
     keepEmptyUncategorized: props.drag.draggingId.value !== null,
   }),
-)
-
-const backupRoute = computed(() =>
-  props.summaries.backupProviders.value.length > 0
-    ? t('agents.panel.backupRoute', { route: props.summaries.backupProviders.value.join(ROUTE_SEPARATOR) })
-    : undefined,
 )
 </script>
 
 <template>
-  <div class="@container flex w-full min-w-0 flex-col gap-3 rounded-md bg-surface p-3 @lg/page:p-4">
-    <div class="flex flex-wrap items-end gap-2">
-      <UiField v-model="query" class="min-w-[min(180px,100%)] flex-1" :label="t('agents.searchLabel')" />
-      <div class="flex flex-wrap items-center gap-2">
+  <div class="@container flex w-full min-w-0 flex-col gap-3 rounded-md border border-line bg-surface p-3">
+    <div class="flex flex-wrap items-center justify-between gap-2">
+      <div class="flex flex-wrap items-center gap-1" role="group" :aria-label="t('agents.panel.filterAll')">
+        <button
+          v-for="chip in domainChips"
+          :key="chip.id"
+          type="button"
+          :class="[CHIP_CLASSES, domainFilter === chip.id ? CHIP_ACTIVE_CLASSES : CHIP_IDLE_CLASSES]"
+          :aria-pressed="domainFilter === chip.id"
+          :data-testid="`agents-domain-chip-${chip.id}`"
+          @click="domainFilter = chip.id"
+        >
+          <span>{{ t(chip.labelKey) }}</span>
+          <span class="tabular-nums opacity-70">{{ chip.count }}</span>
+        </button>
+      </div>
+
+      <div class="flex min-w-0 flex-wrap items-center gap-1.5">
+        <div class="relative w-48 max-w-full @lg:w-56">
+          <UiIcon :icon="Search" :size="13" class="pointer-events-none absolute left-2.5 top-1/2 -translate-y-1/2 text-faint" />
+          <input
+            v-model="query"
+            type="text"
+            :class="SEARCH_CLASSES"
+            :aria-label="t('agents.searchLabel')"
+            :placeholder="t('agents.searchLabel')"
+            @keydown.esc.prevent="query = ''"
+          />
+          <button
+            v-if="query"
+            type="button"
+            class="absolute right-1.5 top-1/2 grid size-5 -translate-y-1/2 cursor-pointer place-items-center rounded-sm text-muted hover:text-ink"
+            :aria-label="t('common.cancel')"
+            @click="query = ''"
+          >
+            <UiIcon :icon="X" :size="12" />
+          </button>
+        </div>
+
         <span :ref="editing.newButtonWrap">
-          <UiButton variant="quiet" size="sm" data-testid="new-agent-section-btn" @press="editing.openCreate">
-            {{ NEW_SECTION_PREFIX }}{{ t('agents.sections.newButton') }}
-          </UiButton>
+          <UiTooltip :text="t('agents.sections.newButton')">
+            <UiButton
+              variant="quiet"
+              size="sm"
+              class="px-2"
+              :aria-label="t('agents.sections.newButton')"
+              data-testid="new-agent-section-btn"
+              @press="editing.openCreate"
+            >
+              <UiIcon :icon="FolderPlus" :size="14" />
+            </UiButton>
+          </UiTooltip>
         </span>
+
         <UiCreateButton @press="emit('newAgent')">{{ t('agents.newAgent') }}</UiCreateButton>
       </div>
     </div>
+
     <form
       v-if="editing.creating.value"
       class="flex items-center gap-2 rounded-md border border-line bg-surface-2/60 p-2"
@@ -103,35 +142,16 @@ const backupRoute = computed(() =>
       </UiButton>
       <UiButton variant="quiet" size="sm" @press="editing.cancelCreate">{{ t('common.cancel') }}</UiButton>
     </form>
-    <div class="flex flex-wrap items-center justify-between gap-2">
-      <div class="flex flex-wrap items-center gap-1.5" role="group" :aria-label="t('agents.panel.filterAll')">
-        <button
-          v-for="chip in domainChips"
-          :key="chip.id"
-          type="button"
-          :class="[CHIP_CLASSES, domainFilter === chip.id ? CHIP_ACTIVE_CLASSES : CHIP_IDLE_CLASSES]"
-          :aria-pressed="domainFilter === chip.id"
-          :data-testid="`agents-domain-chip-${chip.id}`"
-          @click="domainFilter = chip.id"
-        >
-          <span>{{ t(chip.labelKey) }}</span>
-          <span class="opacity-70">{{ chip.count }}</span>
-        </button>
-      </div>
-      <button
-        type="button"
-        class="inline-flex cursor-pointer items-center gap-1.5 rounded-full border border-line bg-surface-2/60 px-2.5 py-1 text-tiny text-muted transition-colors hover:bg-surface-2 hover:text-ink"
-        :title="backupRoute"
-        data-testid="agents-primary-provider"
-        @click="navigation.openSettingsSection(PROVIDERS_SECTION_TITLE)"
-      >
-        <span>{{ t('agents.panel.primaryCompact') }}</span>
-        <b class="font-semibold text-ink">{{ summaries.primaryProvider.value }}</b>
-      </button>
-    </div>
-    <p v-if="visible.length === 0 && !sections.hasSections" class="text-caption text-muted">{{ t('agents.noAgents') }}</p>
-    <div v-else-if="sections.hasSections" class="flex flex-col gap-3.5" data-testid="agents-sectioned-list">
-      <p v-if="groups.length === 0" class="text-caption text-muted">{{ t('agents.noAgents') }}</p>
+
+    <div class="flex flex-col gap-3" data-testid="agents-sectioned-list">
+      <UiEmpty v-if="groups.length === 0" class="py-6" :title="t('agents.noAgents')">
+        <template #action>
+          <UiButton v-if="hasActiveFilters" variant="quiet" size="sm" @press="clearFilters">
+            {{ t('agents.clearFilters') }}
+          </UiButton>
+          <UiCreateButton v-else @press="emit('newAgent')">{{ t('agents.newAgent') }}</UiCreateButton>
+        </template>
+      </UiEmpty>
       <AgentSectionGroup
         v-for="(group, index) in groups"
         :key="sectionDropKey(group.id)"
@@ -142,18 +162,6 @@ const backupRoute = computed(() =>
         :editing="editing"
         @select="emit('select', $event)"
       />
-    </div>
-    <div v-else :class="MINI_CARDS_GRID_CLASSES" data-testid="agents-mini-cards">
-      <button
-        v-for="agent in visible"
-        :key="agent.id"
-        type="button"
-        :class="[ROW_BASE_CLASSES, selectedId === agent.id ? ROW_ACTIVE_CLASSES : ROW_INACTIVE_CLASSES]"
-        :aria-pressed="selectedId === agent.id"
-        @click="emit('select', agent.id)"
-      >
-        <AgentMiniCard :agent="agent" />
-      </button>
     </div>
   </div>
 </template>

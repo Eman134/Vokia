@@ -57,10 +57,6 @@ impl CommandAllowlist {
         Self { patterns }
     }
 
-    pub fn patterns(&self) -> &[String] {
-        &self.patterns
-    }
-
     pub fn allows(&self, command: &str) -> bool {
         let command = command.trim();
         !needs_shell(command) && self.patterns.iter().any(|pattern| matches(pattern, command))

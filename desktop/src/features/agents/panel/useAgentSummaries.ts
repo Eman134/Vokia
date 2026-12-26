@@ -11,8 +11,6 @@ import { useRoster } from '../../team/useRoster'
 import { findChatColor } from '../agentChatColors'
 import { resolveAgentLlm } from '../agentPicker'
 
-const NO_PROVIDER = '—'
-
 // Resumo de uma linha de cada ajuste do agente, mostrado ao lado do rótulo na ficha.
 export function useAgentSummaries(selected: Ref<AgentProfile | null>) {
   const { t } = useI18n()
@@ -23,12 +21,6 @@ export function useAgentSummaries(selected: Ref<AgentProfile | null>) {
   const projects = useProjects()
 
   const presetOf = (cli: string) => roster.presets.find((preset) => preset.id === cli)
-  const providerLabelOf = (cli: string): string => presetOf(cli)?.label ?? cli
-
-  const primaryProvider = computed(() => providerLabelOf(activeLlm.active.cli) || NO_PROVIDER)
-  const backupProviders = computed(() =>
-    activeLlm.fallback.enabled ? activeLlm.fallback.chain.map((item) => providerLabelOf(item.cli)) : [],
-  )
 
   // Quem segue o provedor global usa o dele, não o cli/model guardados no perfil.
   const resolvedLlm = computed(() =>
@@ -92,8 +84,6 @@ export function useAgentSummaries(selected: Ref<AgentProfile | null>) {
   )
 
   return {
-    primaryProvider,
-    backupProviders,
     model,
     resolvedLlm,
     backup,

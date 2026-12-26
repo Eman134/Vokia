@@ -85,6 +85,8 @@ pub(super) const DECISION_REGISTERED: TextKey = TextKey("mcpResults.decisionRegi
 pub(super) const DECISION_ALREADY_REGISTERED: TextKey =
     TextKey("mcpResults.decisionAlreadyRegistered");
 
+pub(super) const PLAN_ALREADY_AWAITS_USER: TextKey = TextKey("mcpResults.planAlreadyAwaitsUser");
+
 pub(super) const PROPOSAL_REGISTERED: TextKey = TextKey("mcpResults.proposalRegistered");
 
 pub(super) const PROPOSAL_ALREADY_REGISTERED: TextKey =

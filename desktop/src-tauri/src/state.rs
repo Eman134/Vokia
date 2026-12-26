@@ -1,3 +1,4 @@
+use crate::db::anchored_channel;
 use std::collections::{HashMap, HashSet, VecDeque};
 use serde::{Deserialize, Serialize};
 use std::sync::atomic::AtomicBool;
@@ -11,7 +12,7 @@ use crate::orchestrator::continuation::ContinuationRegistry;
 use crate::orchestrator::fallback::{CooldownTracker, TemporaryOverride};
 use crate::orchestrator::turn_plan::TurnPlanStore;
 use crate::orchestrator::{RequestOutcome, SessionPool};
-use crate::permissions::PermissionBroker;
+use crate::permissions::{ExecutionOrigin, PermissionBroker};
 use crate::pty::PtyManager;
 use crate::session_key::SessionKey;
 use crate::task::{Cache, TaskRecord};
@@ -53,6 +54,7 @@ pub struct PendingDecision {
     pub options: Vec<String>,
     pub questions: Vec<crate::events::DecisionQuestion>,
     pub channel_id: Option<i64>,
+    pub room_id: Option<String>,
 }
 
 pub struct PendingCommandConfirmation {
@@ -62,6 +64,15 @@ pub struct PendingCommandConfirmation {
 }
 
 impl PendingDecision {
+    pub fn origin(&self) -> ExecutionOrigin {
+        ExecutionOrigin {
+            project_id: self.project_id,
+            item_id: self.item_id.clone(),
+            channel_id: self.channel_id,
+            room_id: self.room_id.clone(),
+        }
+    }
+
     pub fn event(&self, id: u64) -> crate::events::VokiaEvent {
         crate::events::VokiaEvent::Decision {
             id,
@@ -71,9 +82,10 @@ impl PendingDecision {
             detail: self.detail.clone(),
             options: self.options.clone(),
             questions: self.questions.clone(),
-            project_id: Some(self.project_id),
+            project_id: (self.project_id > 0).then_some(self.project_id),
             item_id: self.item_id.clone(),
             channel_id: self.channel_id,
+            room_id: self.room_id.clone(),
         }
     }
 }
@@ -95,6 +107,9 @@ pub struct RequestContext {
     pub ping_seconds: Option<u64>,
     // Orquestrador que delegou e seguiu atendendo: a resposta final do fluxo vai para ele como mensagem, sem abrir turno.
     pub reply_to: Option<crate::events::Agent>,
+    // Consulta: quem delegou parou o próprio trabalho à espera deste resultado e é acordado com ele.
+    #[serde(default)]
+    pub awaits_return: bool,
     // Aviso (delegate com notify): ao terminar, a resposta do agente volta a reply_to como novo pedido.
     #[serde(default)]
     pub feedback: bool,
@@ -107,6 +122,9 @@ pub struct RequestContext {
     // Texto digitado pelo usuário (não um prompt de protocolo do app): vira o pedido literal do card.
     #[serde(default)]
     pub user_authored: bool,
+    // Desfecho de algo que esta instância pediu: espera na fila dela em vez de ir para uma réplica sem o histórico.
+    #[serde(default)]
+    pub same_instance: bool,
 }
 
 impl RequestContext {
@@ -116,18 +134,20 @@ impl RequestContext {
             .filter(|id| !id.is_empty());
         Self {
             run_id,
+            channel_id: anchored_channel(channel_id, item_id.as_deref()),
             item_id,
-            channel_id,
             parallel: false,
             batch: None,
             attachments: Vec::new(),
             resumed_run: None,
             ping_seconds: None,
             reply_to: None,
+            awaits_return: false,
             feedback: false,
             steer: false,
             silent: false,
             user_authored: false,
+            same_instance: false,
         }
     }
 }
@@ -229,6 +249,10 @@ pub struct FlowQueue {
     pub ended: HashMap<(i64, String), crate::events::Agent>,
     // Card com algum ramo que parou por erro: a validação final não abre enquanto o card não tiver todos os ramos concluídos.
     pub stopped: HashSet<(i64, String)>,
+    // Card que o usuário mandou executar ou devolveu: quando o trabalho nele acaba, vai para revisão mesmo que o agente não o envie.
+    pub ordered: HashSet<(i64, String)>,
+    // Card cujo agente já foi lembrado do que falta: o lembrete sai uma vez por ordem do usuário.
+    pub reminded: HashSet<(i64, String)>,
     // RequestSettled adiados por card até fecharem todos os ramos e lotes abertos.
     pub deferred_card_settlements: HashMap<(i64, String), Vec<DeferredSettlement>>,
     // RequestSettled adiados por lote quando o fluxo não pertence a um card.
@@ -237,7 +261,7 @@ pub struct FlowQueue {
     pub active_delegations: HashMap<(i64, Agent, Option<String>), ActiveDelegation>,
     // Último estado emitido por (projeto, agente), para reconciliar agentes presos em Waiting.
     pub agent_states: HashMap<(i64, Agent), AgentState>,
-    // Canal do turno em andamento de cada agente e card: estado, decisões e permissões saem nele, não só na tela do agente.
+    // Canal do turno em andamento de cada agente e card: estado, decisões e permissões saem nele.
     // O card entra na chave porque ramos paralelos de cards diferentes rodam na mesma instância.
     pub agent_channels: HashMap<(i64, Agent, Option<String>), i64>,
     // Agentes em turn.requesters aguardando resposta em um run_turns ativo, indexados pela chave do fluxo.
@@ -334,6 +358,26 @@ impl FlowQueue {
             .collect()
     }
 
+    // Ordem do usuário em que ninguém mais tem trabalho a entregar no card.
+    pub fn is_order_settled(&self, project_id: i64, item_id: &str) -> bool {
+        let working = self.open_branch_count(project_id, item_id) > 0
+            || self
+                .batches
+                .values()
+                .any(|batch| batch.project_id == project_id && batch.item_id.as_deref() == Some(item_id))
+            || self
+                .active_delegations
+                .iter()
+                .any(|((pid, _, _), delegation)| *pid == project_id && delegation.item_id.as_deref() == Some(item_id));
+        !working && self.ordered.contains(&(project_id, item_id.to_string()))
+    }
+
+    pub fn close_order(&mut self, project_id: i64, item_id: &str) {
+        let card = (project_id, item_id.to_string());
+        self.ordered.remove(&card);
+        self.reminded.remove(&card);
+    }
+
     pub fn defer_wake(&mut self, project_id: i64, leader_base: Agent, wake: DeferredWake) {
         self.deferred_wakes
             .entry((project_id, leader_base))
@@ -385,4 +429,6 @@ pub struct Batch {
     pub returned: Vec<crate::events::Agent>,
     // Contadores da tarefa do líder: a réplica confere política e limites contra eles.
     pub counters: crate::orchestration::counters::TaskCounters,
+    // Quem consultou o líder deste lote e ainda espera a resposta: o resultado vai para ele, sem revisão no meio.
+    pub returns_to: Option<crate::events::Agent>,
 }

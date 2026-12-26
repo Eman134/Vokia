@@ -7,14 +7,18 @@ use tauri::{AppHandle, Emitter, Manager};
 use tokio::sync::oneshot;
 use tokio::time::timeout;
 
+use crate::db::{
+    anchored_channel, PermissionResult, SETTING_DEFAULT_EXECUTION_MODE, SETTING_PROJECT_EXECUTION_MODES,
+};
 use crate::claude::{PermissionRequest, PermissionVerdict};
 use crate::db::{root_command, ApprovalHistory, Db, DbError, DbState};
 use crate::events::{Agent, AgentState, PermissionOutcome, VokiaEvent, EVENT_NAME};
 use crate::orchestrator::now_millis;
 use crate::projects::worktree::project_worktrees_dir;
 use super::mode::ExecutionMode;
+use super::scope::{ExecutionOrigin, ExecutionScope};
 use super::planning::{planning_outcome, PlanningOutcome, PLANNING_DENIAL};
-use super::risk::is_demanding;
+use super::risk::{is_demanding, is_prototype_allowed};
 
 pub const PERMISSION_WAIT_LIMIT: Duration = Duration::from_secs(300);
 pub(super) const COMMAND_FIELD: &str = "command";
@@ -52,15 +56,17 @@ pub enum Answer {
 #[derive(Default)]
 pub struct PermissionBroker {
     pending: Mutex<HashMap<String, PendingPermission>>,
-    // Modo de execução por projeto: só em memória, então volta a manual a cada abertura do app.
-    modes: Mutex<HashMap<i64, ExecutionMode>>,
-    // Modo que o projeto tinha ao entrar no planejamento: aprovar o plano volta a ele.
-    before_planning: Mutex<HashMap<i64, ExecutionMode>>,
+    // Modo escolhido em cada escopo: só em memória, então volta ao padrão salvo a cada abertura do app.
+    modes: Mutex<HashMap<ExecutionScope, ExecutionMode>>,
+    // Modo que o escopo tinha ao entrar no planejamento: aprovar o plano volta a ele.
+    before_planning: Mutex<HashMap<ExecutionScope, ExecutionMode>>,
+    // Projetos com o editor de protótipo aberto: libera alterações em protótipos e pastas temporárias.
+    prototype_mode: Mutex<HashSet<i64>>,
 }
 
 struct PendingPermission {
-    project_id: i64,
     agent: Agent,
+    origin: ExecutionOrigin,
     // O modo auto, ao ser ligado, só aprova os pendentes que ele aprovaria sozinho.
     demanding: bool,
     sender: oneshot::Sender<Answer>,
@@ -73,17 +79,52 @@ pub struct PermissionGate<'a> {
     pub agent: Agent,
     pub project_id: i64,
     pub item_id: Option<String>,
+    // Thread avulsa de origem: o pedido aparece só nela.
+    pub room_id: Option<String>,
     pub granted: &'a Mutex<HashSet<String>>,
     pub grant_per_session: bool,
 }
 
 impl PermissionGate<'_> {
+    fn origin(&self) -> ExecutionOrigin {
+        let item_id = self.item_id.as_deref();
+        ExecutionOrigin {
+            project_id: self.project_id,
+            item_id: self.item_id.clone(),
+            channel_id: self
+                .room_id
+                .is_none()
+                .then(|| crate::orchestrator::agent_channel(self.app, self.project_id, &self.agent, item_id))
+                .flatten(),
+            room_id: self.room_id.clone(),
+        }
+    }
+
     pub async fn decide(self, request: PermissionRequest) -> PermissionVerdict {
         if rule_allows(self.app, self.project_id, &request.tool, &target_of(&request)) {
-            announce_by_rule(self.app, self.agent.clone(), self.project_id, detail(&request), None);
+            self.announce_by_rule(detail(&request), None);
             return PermissionVerdict::Allow;
         }
-        let mode = self.broker.mode(self.project_id);
+        let proj_root = project_root(self.app, self.project_id);
+        let wt_root = worktrees_root(self.app, self.project_id);
+        let always_proto_roots = prototype_always_roots(self.app, self.project_id, proj_root.as_deref());
+        let mode_proto_roots = prototype_temp_roots();
+        let in_prototype_mode = self.broker.is_prototype_mode(self.project_id)
+            || is_prototype_thread(self.app, self.project_id, self.item_id.as_deref());
+        let project_roots: Vec<String> = proj_root.iter().cloned().chain(wt_root.iter().cloned()).collect();
+        if is_prototype_allowed(
+            &request.tool,
+            &request.input,
+            in_prototype_mode,
+            &always_proto_roots,
+            &mode_proto_roots,
+            &project_roots,
+        ) {
+            self.announce_by_rule(detail(&request), None);
+            return PermissionVerdict::Allow;
+        }
+        let origin = self.origin();
+        let mode = self.broker.mode(self.app, &origin);
         match mode {
             ExecutionMode::Bypass => return self.approve_by_mode(&request, mode),
             ExecutionMode::Planning => match planning_outcome(&request.tool, &request.input) {
@@ -99,8 +140,9 @@ impl PermissionGate<'_> {
         let demanding = is_demanding(
             &request.tool,
             &request.input,
-            project_root(self.app, self.project_id).as_deref(),
-            worktrees_root(self.app, self.project_id).as_deref(),
+            proj_root.as_deref(),
+            wt_root.as_deref(),
+            &always_proto_roots,
         );
         if mode == ExecutionMode::Auto && !demanding {
             return self.approve_by_mode(&request, mode);
@@ -117,8 +159,7 @@ impl PermissionGate<'_> {
             .request(
                 self.app,
                 self.agent.clone(),
-                self.project_id,
-                self.item_id.as_deref(),
+                origin,
                 request,
                 demanding,
             )
@@ -132,8 +173,30 @@ impl PermissionGate<'_> {
         verdict
     }
 
+    // Aprovação automática: por regra salva (`mode` None) ou pelo modo de execução.
+    fn announce_by_rule(&self, detail: String, mode: Option<ExecutionMode>) {
+        // O aviso é uma linha da conversa de canal ou card; a thread avulsa tem a própria lista de atividade.
+        if self.room_id.is_some() {
+            return;
+        }
+        let item_id = self.item_id.as_deref();
+        let channel_id = crate::orchestrator::agent_channel(self.app, self.project_id, &self.agent, item_id);
+        let _ = self.app.emit(
+            EVENT_NAME,
+            VokiaEvent::PermissionByRule {
+                agent: self.agent.clone(),
+                detail,
+                project_id: Some(self.project_id),
+                bypass: mode == Some(ExecutionMode::Bypass),
+                mode,
+                channel_id: anchored_channel(channel_id, item_id),
+                item_id: item_id.map(str::to_string),
+            },
+        );
+    }
+
     fn approve_by_mode(&self, request: &PermissionRequest, mode: ExecutionMode) -> PermissionVerdict {
-        announce_by_rule(self.app, self.agent.clone(), self.project_id, detail(request), Some(mode));
+        self.announce_by_rule(detail(request), Some(mode));
         PermissionVerdict::Allow
     }
 
@@ -157,14 +220,16 @@ impl PermissionBroker {
         &self,
         app: &AppHandle,
         agent: Agent,
-        project_id: i64,
-        item_id: Option<&str>,
+        origin: ExecutionOrigin,
         request: PermissionRequest,
         demanding: bool,
     ) -> (PermissionVerdict, bool) {
         let (sender, receiver) = oneshot::channel();
+        let entry = PendingPermission { agent: agent.clone(), origin: origin.clone(), demanding, sender };
+        let ExecutionOrigin { project_id, item_id, channel_id, room_id } = origin;
+        let (item_id, room_id) = (item_id.as_deref(), room_id.as_deref());
         if self
-            .register(&request.id, project_id, agent.clone(), demanding, sender)
+            .register(&request.id, entry)
             .is_err()
         {
             return (PermissionVerdict::Deny(None), false);
@@ -192,7 +257,9 @@ impl PermissionBroker {
             approved_before: history.approved,
             suggest_always: suggests_always(&history, now),
             root_command: root.clone(),
-            channel_id: crate::orchestrator::agent_channel(app, project_id, &agent, item_id),
+            channel_id,
+            item_id: item_id.map(str::to_string),
+            room_id: room_id.map(str::to_string),
         };
         if app.emit(EVENT_NAME, event).is_err() {
             self.forget(&request.id);
@@ -209,8 +276,20 @@ impl PermissionBroker {
         crate::shell::sync_user_attention(app, false);
         if let Some(db) = db {
             record_answer(app, db, project_id, &request.tool, &target, root.as_deref(), answer.as_ref());
-            // Falha ao gravar o histórico não muda a resposta já dada ao agente.
-            let _ = db.record_permission_result(project_id, agent.as_str(), &command, outcome.as_str(), now_millis().unwrap_or(now));
+            if room_id.is_none() {
+                // Falha ao gravar o histórico não muda a resposta já dada ao agente.
+                let _ = db.record_permission_result(
+                    project_id,
+                    &PermissionResult {
+                        agent: agent.as_str().to_string(),
+                        detail: command.clone(),
+                        outcome: outcome.as_str().to_string(),
+                        time: now_millis().unwrap_or(now) as i64,
+                        channel_id: anchored_channel(channel_id, item_id),
+                        item_id: item_id.map(str::to_string),
+                    },
+                );
+            }
         }
         // Sem este aviso o balão ficaria aberto depois de negado por tempo.
         let _ = app.emit(
@@ -250,7 +329,7 @@ impl PermissionBroker {
         };
         let ids: Vec<String> = pending
             .iter()
-            .filter(|(_, entry)| entry.project_id == project_id)
+            .filter(|(_, entry)| entry.origin.project_id == project_id)
             .map(|(id, _)| id.clone())
             .collect();
         for id in ids {
@@ -265,102 +344,125 @@ impl PermissionBroker {
         self.pending.lock().is_ok_and(|pending| {
             pending
                 .values()
-                .any(|entry| entry.project_id == project_id && &entry.agent == agent)
+                .any(|entry| entry.origin.project_id == project_id && &entry.agent == agent)
         })
     }
 
-    pub fn has_any_pending(&self) -> bool {
-        self.pending
-            .lock()
-            .is_ok_and(|pending| !pending.is_empty())
+    pub fn pending_count(&self) -> usize {
+        self.pending.lock().map_or(0, |pending| pending.len())
     }
 
     fn register(
         &self,
         id: &str,
-        project_id: i64,
-        agent: Agent,
-        demanding: bool,
-        sender: oneshot::Sender<Answer>,
+        entry: PendingPermission,
     ) -> Result<(), PermissionError> {
         self.pending
             .lock()
             .map_err(|_: PoisonError<_>| PermissionError::Poisoned)?
-            .insert(
-                id.to_string(),
-                PendingPermission {
-                    project_id,
-                    agent,
-                    demanding,
-                    sender,
-                },
-            );
+            .insert(id.to_string(), entry);
         Ok(())
     }
 
-    // Lock envenenado vale como manual: o pedido volta a ser perguntado.
-    pub fn mode(&self, project_id: i64) -> ExecutionMode {
-        self.modes
-            .lock()
-            .ok()
-            .and_then(|modes| modes.get(&project_id).copied())
-            .unwrap_or_default()
+    // Prioridade: thread, card ou canal > projeto > padrão salvo.
+    pub fn mode(&self, app: &AppHandle, origin: &ExecutionOrigin) -> ExecutionMode {
+        let Ok(modes) = self.modes.lock() else {
+            return ExecutionMode::Manual;
+        };
+        deciding_scope(&modes, origin)
+            .and_then(|scope| modes.get(&scope).copied())
+            .unwrap_or_else(|| stored_mode(app, origin.project_id))
     }
 
-    // Bypass resolve como permitidos todos os pendentes do projeto e auto só os que ele aprovaria sozinho; sair do modo não mexe neles.
-    pub fn set_mode(&self, app: &AppHandle, project_id: i64, mode: ExecutionMode) -> Result<(), PermissionError> {
+    pub fn set_prototype_mode(&self, project_id: i64, active: bool) -> Result<(), PermissionError> {
+        let mut set = self
+            .prototype_mode
+            .lock()
+            .map_err(|_: PoisonError<_>| PermissionError::Poisoned)?;
+        if active {
+            set.insert(project_id);
+        } else {
+            set.remove(&project_id);
+        }
+        Ok(())
+    }
+
+    pub fn is_prototype_mode(&self, project_id: i64) -> bool {
+        self.prototype_mode
+            .lock()
+            .map(|set| set.contains(&project_id))
+            .unwrap_or(false)
+    }
+
+    // O modo vale só para o escopo mais específico da origem. Bypass resolve como permitidos os pendentes que ele
+    // governa e auto só os que aprovaria sozinho; sair do modo não mexe neles.
+    pub fn set_mode(&self, app: &AppHandle, origin: ExecutionOrigin, mode: ExecutionMode) -> Result<(), PermissionError> {
+        let current = self.mode(app, &origin);
+        let scope = origin.scope();
         {
-            let mut modes = self.modes.lock().map_err(|_: PoisonError<_>| PermissionError::Poisoned)?;
-            let current = modes.get(&project_id).copied().unwrap_or_default();
             let mut before = self
                 .before_planning
                 .lock()
                 .map_err(|_: PoisonError<_>| PermissionError::Poisoned)?;
-            if mode == ExecutionMode::Planning && current != ExecutionMode::Planning {
-                before.insert(project_id, current);
-            } else if mode != ExecutionMode::Planning {
-                before.remove(&project_id);
-            }
-            if mode == ExecutionMode::default() {
-                modes.remove(&project_id);
-            } else {
-                modes.insert(project_id, mode);
+            if mode != ExecutionMode::Planning {
+                before.remove(&scope);
+            } else if current != ExecutionMode::Planning {
+                before.insert(scope.clone(), current);
             }
         }
+        self.modes
+            .lock()
+            .map_err(|_: PoisonError<_>| PermissionError::Poisoned)?
+            .insert(scope.clone(), mode);
         match mode {
-            ExecutionMode::Bypass => self.allow_pending(project_id, |_| true)?,
-            ExecutionMode::Auto => self.allow_pending(project_id, |entry| !entry.demanding)?,
+            ExecutionMode::Bypass => self.allow_pending(&scope, |_| true)?,
+            ExecutionMode::Auto => self.allow_pending(&scope, |entry| !entry.demanding)?,
             ExecutionMode::Manual | ExecutionMode::Planning => {}
         }
-        let _ = app.emit(EVENT_NAME, VokiaEvent::ExecutionModeChanged { project_id, mode });
+        let _ = app.emit(EVENT_NAME, VokiaEvent::ExecutionModeChanged { origin: scope.into(), mode });
         Ok(())
     }
 
-    // Plano aprovado: o projeto volta ao modo de antes do planejamento. None quando já não estava planejando.
-    pub fn leave_planning(&self, app: &AppHandle, project_id: i64) -> Result<Option<ExecutionMode>, PermissionError> {
-        if self.mode(project_id) != ExecutionMode::Planning {
+    // Plano aprovado: o escopo que planejava volta ao modo de antes. None quando já não estava planejando.
+    pub fn leave_planning(&self, app: &AppHandle, origin: &ExecutionOrigin) -> Result<Option<ExecutionMode>, PermissionError> {
+        if self.mode(app, origin) != ExecutionMode::Planning {
             return Ok(None);
         }
+        let scope = {
+            let modes = self.modes.lock().map_err(|_: PoisonError<_>| PermissionError::Poisoned)?;
+            deciding_scope(&modes, origin).unwrap_or(ExecutionScope::Project(origin.project_id))
+        };
         let previous = self
             .before_planning
             .lock()
             .map_err(|_: PoisonError<_>| PermissionError::Poisoned)?
-            .get(&project_id)
+            .get(&scope)
             .copied()
             .unwrap_or_default();
-        self.set_mode(app, project_id, previous)?;
+        self.set_mode(app, scope.into(), previous)?;
         Ok(Some(previous))
+    }
+
+    pub fn forget_room(&self, room_id: &str) {
+        let scope = ExecutionScope::Room(room_id.to_string());
+        if let Ok(mut modes) = self.modes.lock() {
+            modes.remove(&scope);
+        }
+        if let Ok(mut before) = self.before_planning.lock() {
+            before.remove(&scope);
+        }
     }
 
     fn allow_pending(
         &self,
-        project_id: i64,
+        scope: &ExecutionScope,
         approves: impl Fn(&PendingPermission) -> bool,
     ) -> Result<(), PermissionError> {
+        let modes = self.modes.lock().map_err(|_: PoisonError<_>| PermissionError::Poisoned)?;
         let mut pending = self.pending.lock().map_err(|_: PoisonError<_>| PermissionError::Poisoned)?;
         let ids: Vec<String> = pending
             .iter()
-            .filter(|(_, entry)| entry.project_id == project_id && approves(entry))
+            .filter(|(_, entry)| deciding_scope(&modes, &entry.origin).as_ref() == Some(scope) && approves(entry))
             .map(|(id, _)| id.clone())
             .collect();
         for id in ids {
@@ -377,6 +479,27 @@ impl PermissionBroker {
             pending.remove(id);
         }
     }
+}
+
+fn deciding_scope(modes: &HashMap<ExecutionScope, ExecutionMode>, origin: &ExecutionOrigin) -> Option<ExecutionScope> {
+    origin.scopes().into_iter().find(|scope| modes.contains_key(scope))
+}
+
+// Padrão salvo do projeto e, sem ele, o global; vale antes de a interface carregar o projeto.
+fn stored_mode(app: &AppHandle, project_id: i64) -> ExecutionMode {
+    let db_state = app.state::<DbState>();
+    let Some(settings) = db_state.db().and_then(|db| db.load_settings().ok()) else {
+        return ExecutionMode::default();
+    };
+    settings
+        .get(SETTING_PROJECT_EXECUTION_MODES)
+        .and_then(|raw| serde_json::from_str::<HashMap<String, ExecutionMode>>(raw).ok())
+        .and_then(|modes| modes.get(&project_id.to_string()).copied())
+        .or_else(|| {
+            let raw = settings.get(SETTING_DEFAULT_EXECUTION_MODE)?;
+            serde_json::from_value(raw.as_str().into()).ok()
+        })
+        .unwrap_or_default()
 }
 
 fn answer_outcome(answer: &Answer) -> PermissionOutcome {
@@ -422,6 +545,10 @@ fn store_answer(
     time: u64,
     answer: Option<&Answer>,
 ) -> Result<(), DbError> {
+    // Threads sem projeto usam project_id = 0 e não possuem linha em `projects` (evita FOREIGN KEY constraint failed).
+    if project_id <= 0 {
+        return Ok(());
+    }
     match answer {
         Some(Answer::Allow { always, root: by_root }) => {
             db.record_approval(project_id, tool, target, root, time)?;
@@ -442,25 +569,14 @@ fn store_answer(
 
 // Regra do projeto vale só para o projeto em que foi criada: o filtro é por project_id.
 fn rule_allows(app: &AppHandle, project_id: i64, tool: &str, target: &str) -> bool {
+    if project_id <= 0 {
+        return false;
+    }
     let db_state = app.state::<DbState>();
     // Falha ao ler a regra não aprova: o pedido segue para o usuário.
     db_state
         .db()
         .is_some_and(|db| db.has_permission_rule(project_id, tool, target).unwrap_or(false))
-}
-
-// Aprovação automática: por regra salva (`mode` None) ou pelo modo de execução do projeto.
-fn announce_by_rule(app: &AppHandle, agent: Agent, project_id: i64, detail: String, mode: Option<ExecutionMode>) {
-    let _ = app.emit(
-        EVENT_NAME,
-        VokiaEvent::PermissionByRule {
-            agent,
-            detail,
-            project_id: Some(project_id),
-            bypass: mode == Some(ExecutionMode::Bypass),
-            mode,
-        },
-    );
 }
 
 // Pasta do projeto, usada para saber se o pedido fica dentro dela. Falha de leitura vira None (pergunta).
@@ -476,6 +592,86 @@ fn project_root(app: &AppHandle, project_id: i64) -> Option<String> {
 fn worktrees_root(app: &AppHandle, project_id: i64) -> Option<String> {
     let data_dir = app.path().app_data_dir().ok()?;
     Some(project_worktrees_dir(&data_dir, project_id).to_string_lossy().into_owned())
+}
+
+// Pastas de artefatos/protótipos do projeto e pasta temporária do Vokia.
+fn prototype_always_roots(app: &AppHandle, project_id: i64, project_dir: Option<&str>) -> Vec<String> {
+    let mut roots = Vec::new();
+    if let Ok(data_dir) = app.path().app_data_dir() {
+        if project_id > 0 {
+            roots.push(
+                data_dir
+                    .join("artifacts")
+                    .join(project_id.to_string())
+                    .to_string_lossy()
+                    .into_owned(),
+            );
+        }
+        roots.push(data_dir.join("temp").to_string_lossy().into_owned());
+    }
+    if let Some(project) = project_dir {
+        roots.push(
+            std::path::Path::new(project)
+                .join("prototypes")
+                .to_string_lossy()
+                .into_owned(),
+        );
+    }
+    roots
+}
+
+fn prototype_temp_roots() -> Vec<String> {
+    vec![std::env::temp_dir().to_string_lossy().into_owned()]
+}
+
+// Detecta se a thread do card atual é vinculada a um artefato de protótipo (`artifact://...` ou `item_artifacts`).
+fn is_prototype_thread(app: &AppHandle, project_id: i64, item_id: Option<&str>) -> bool {
+    let Some(item_id) = item_id.filter(|id| !id.trim().is_empty()) else {
+        return false;
+    };
+    if project_id <= 0 {
+        return false;
+    }
+    let db_state = app.state::<DbState>();
+    let Some(db) = db_state.db() else {
+        return false;
+    };
+    if db
+        .item_artifacts(project_id, item_id, None)
+        .is_ok_and(|list| list.iter().any(|art| art.kind == crate::db::KIND_PROTOTYPE))
+    {
+        return true;
+    }
+    let Ok(snapshot) = db.list_backlog(project_id) else {
+        return false;
+    };
+    let Some(item) = snapshot.items.into_iter().find(|it| it.id == item_id) else {
+        return false;
+    };
+    let mut doc_ids: Vec<String> = item
+        .links
+        .iter()
+        .filter_map(|link| link.url.as_deref()?.strip_prefix("artifact://"))
+        .map(|s| s.trim().to_string())
+        .filter(|s| !s.is_empty())
+        .collect();
+    if let Some(description) = item.description.as_deref() {
+        for part in description.split("artifact://").skip(1) {
+            let id: String = part
+                .chars()
+                .take_while(|c| c.is_ascii_alphanumeric() || *c == '-' || *c == '_')
+                .collect();
+            if !id.is_empty() && !doc_ids.contains(&id) {
+                doc_ids.push(id);
+            }
+        }
+    }
+    doc_ids.iter().any(|doc_id| {
+        matches!(
+            db.get_artifact(project_id, doc_id),
+            Ok(crate::db::ArtifactDetail::Document(doc)) if doc.kind == crate::db::KIND_PROTOTYPE
+        )
+    })
 }
 
 // Só o que o usuário costuma aceitar e não recusou na janela recente recebe a sugestão.

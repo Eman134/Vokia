@@ -104,7 +104,7 @@ async function main() {
   await cdp.connect()
   await cdp.waitForAppMount()
   await selectBaseProject(evaluate)
-  await evaluate(`${STORE('navigation')}.goTo('conversas')`)
+  await evaluate(`${STORE('navigation')}.openConversation()`)
   await sleep(SETTLE_MS)
   await evaluate(`${STORE('roster')}.nameInstance(${JSON.stringify(COPY_ID)}, ${JSON.stringify(COPY_NAME)})`)
   check('referência: a lista lateral tem o retrato da Vexa', (await evaluate(REFERENCE_ART)) !== null)

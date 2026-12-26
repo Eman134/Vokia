@@ -32,6 +32,32 @@ pub(in crate::commands::dispatcher) fn schema_create_project(_locale: Locale) ->
     )
 }
 
+pub(in crate::commands::dispatcher) fn schema_update_project(_locale: Locale) -> Value {
+    obj_schema(
+        json!({
+            "id": { "type": "integer", "description": "ID do projeto a atualizar." },
+            "input": {
+                "type": "object",
+                "description": "PATCH parcial: informe apenas os campos que deseja alterar. Campos omitidos mantêm o valor atual.",
+                "properties": {
+                    "name": { "type": "string" },
+                    "symbol": { "type": "string", "description": "Ícone conhecido, ex.: folder | code | terminal | gitBranch | cpu | database | globe | rocket | layers | shield | package | bug | wrench | sparkles | compass | key | box" },
+                    "description": { "type": "string" },
+                    "color": { "type": ["string", "null"], "description": "rose | peach | yellow | green | teal | blue | purple | pink | indigo | cyan | emerald | lime | amber | orange | slate | crimson (ou null/vazio para limpar)." },
+                    "setupCommand": { "type": ["string", "null"], "description": "Comando de preparo da worktree (string vazia limpa)." },
+                    "teardownCommand": { "type": ["string", "null"], "description": "Comando de encerramento da worktree (string vazia limpa)." },
+                    "worktreeCopyPaths": { "type": ["string", "null"] },
+                    "worktreeCacheNode": { "type": "boolean" },
+                    "worktreeCacheRust": { "type": "boolean" },
+                    "verificationCommands": { "type": ["string", "null"] },
+                    "verificationMaxAttempts": { "type": "integer", "minimum": 1, "maximum": 10 }
+                }
+            }
+        }),
+        &["id"],
+    )
+}
+
 pub(in crate::commands::dispatcher) fn schema_create_sprint(_locale: Locale) -> Value {
     obj_schema(
         json!({
@@ -231,6 +257,144 @@ pub(in crate::commands::dispatcher) fn schema_list_project_files(_locale: Locale
             "projectId": { "type": "integer" },
             "query": { "type": "string" },
             "limit": { "type": "integer", "minimum": 1, "maximum": 200 },
+        }),
+        &["projectId"],
+    )
+}
+
+pub(in crate::commands::dispatcher) fn schema_id_required(_locale: Locale) -> Value {
+    obj_schema(json!({ "id": { "type": "integer" } }), &["id"])
+}
+
+pub(in crate::commands::dispatcher) fn schema_pin_project(_locale: Locale) -> Value {
+    obj_schema(json!({ "id": { "type": ["integer", "null"], "description": "ID do projeto a fixar, ou null para desafixar." } }), &[])
+}
+
+pub(in crate::commands::dispatcher) fn schema_inspect_folder(_locale: Locale) -> Value {
+    obj_schema(json!({ "path": { "type": "string" } }), &["path"])
+}
+
+pub(in crate::commands::dispatcher) fn schema_inspect_github_repo(_locale: Locale) -> Value {
+    obj_schema(json!({ "repo": { "type": "string", "description": "owner/repo ou URL do GitHub." } }), &["repo"])
+}
+
+pub(in crate::commands::dispatcher) fn schema_clear_conversation(_locale: Locale) -> Value {
+    obj_schema(
+        json!({
+            "projectId": { "type": "integer" },
+            "scope": {
+                "type": ["object", "null"],
+                "properties": {
+                    "kind": { "type": "string", "enum": ["all", "general", "channel", "thread", "triage"] },
+                    "channelId": { "type": ["integer", "null"] },
+                    "itemIds": { "type": "array", "items": { "type": "string" } },
+                    "itemId": { "type": ["string", "null"] },
+                },
+            },
+        }),
+        &["projectId"],
+    )
+}
+
+pub(in crate::commands::dispatcher) fn schema_set_permission_level(_locale: Locale) -> Value {
+    obj_schema(
+        json!({
+            "projectId": { "type": "integer" },
+            "level": { "type": "string", "description": "Nível de permissão do projeto." },
+        }),
+        &["projectId", "level"],
+    )
+}
+
+pub(in crate::commands::dispatcher) fn schema_delete_permission_rule(_locale: Locale) -> Value {
+    obj_schema(
+        json!({
+            "projectId": { "type": "integer" },
+            "tool": { "type": "string" },
+            "command": { "type": "string" },
+        }),
+        &["projectId", "tool", "command"],
+    )
+}
+
+pub(in crate::commands::dispatcher) fn schema_write_workspace_file(_locale: Locale) -> Value {
+    obj_schema(
+        json!({
+            "projectId": { "type": "integer" },
+            "rootPath": { "type": ["string", "null"] },
+            "relativePath": { "type": "string" },
+            "content": { "type": "string" },
+        }),
+        &["projectId", "relativePath", "content"],
+    )
+}
+
+pub(in crate::commands::dispatcher) fn schema_workspace_file_path(_locale: Locale) -> Value {
+    obj_schema(
+        json!({
+            "projectId": { "type": "integer" },
+            "rootPath": { "type": ["string", "null"] },
+            "relativePath": { "type": "string" },
+        }),
+        &["projectId", "relativePath"],
+    )
+}
+
+pub(in crate::commands::dispatcher) fn schema_workspace_git_status(_locale: Locale) -> Value {
+    obj_schema(
+        json!({
+            "projectId": { "type": "integer" },
+            "rootPath": { "type": ["string", "null"] },
+            "baseRef": { "type": ["string", "null"] },
+            "targetRef": { "type": ["string", "null"] },
+            "includeTotals": { "type": "boolean" },
+        }),
+        &["projectId"],
+    )
+}
+
+pub(in crate::commands::dispatcher) fn schema_git_checkout_branch(_locale: Locale) -> Value {
+    obj_schema(
+        json!({
+            "projectId": { "type": "integer" },
+            "rootPath": { "type": ["string", "null"] },
+            "branch": { "type": "string" },
+        }),
+        &["projectId", "branch"],
+    )
+}
+
+pub(in crate::commands::dispatcher) fn schema_load_history_page(_locale: Locale) -> Value {
+    obj_schema(
+        json!({
+            "projectId": { "type": "integer" },
+            "scopeKind": { "type": ["string", "null"] },
+            "channelId": { "type": ["integer", "null"] },
+            "itemId": { "type": ["string", "null"] },
+            "beforeId": { "type": ["integer", "null"] },
+            "limit": { "type": ["integer", "null"] },
+        }),
+        &["projectId"],
+    )
+}
+
+pub(in crate::commands::dispatcher) fn schema_discard_attachment(_locale: Locale) -> Value {
+    obj_schema(
+        json!({
+            "projectId": { "type": "integer" },
+            "id": { "type": "string" },
+        }),
+        &["projectId", "id"],
+    )
+}
+
+pub(in crate::commands::dispatcher) fn schema_list_workspace_dir(_locale: Locale) -> Value {
+    obj_schema(
+        json!({
+            "projectId": { "type": "integer" },
+            "rootPath": { "type": ["string", "null"] },
+            "relativePath": { "type": ["string", "null"] },
+            "showHidden": { "type": "boolean" },
         }),
         &["projectId"],
     )

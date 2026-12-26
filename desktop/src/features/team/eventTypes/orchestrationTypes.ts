@@ -63,6 +63,7 @@ export interface VokiaDecision {
   projectId: number | null
   itemId: string | null
   channelId?: number
+  roomId?: string | null
 }
 
 export interface VokiaDecisionResolved {

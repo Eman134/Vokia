@@ -1,12 +1,12 @@
+use super::super::adapters::isolation::without_bypass;
 use super::super::adapters::ProviderAdapter;
+use super::super::agent_session::Failover;
 use super::super::console::ConsoleSink;
 use super::super::emit::emit;
 use super::super::error::FlowError;
 use super::candidates::{no_provider_error, resolve_candidates};
-use super::cooldown::{
-    emit_overrides_changed, mark_cooldown, now_millis_u64, schedule_limit_return,
-};
-use super::model::LlmTarget;
+use super::cooldown::emit_overrides_changed;
+use super::model::{LlmTarget, ResolvedCandidate};
 use super::settings::{load_global_active_llm, load_global_fallback};
 use crate::agents::Agent;
 use crate::agents::AgentProfile;
@@ -23,7 +23,6 @@ use crate::providers::ProviderProtocol;
 use crate::providers::ProviderRegistry;
 use crate::state::AppState;
 use std::collections::HashSet;
-use std::path::Path;
 use std::path::PathBuf;
 use std::sync::atomic::AtomicU32;
 use tauri::AppHandle;
@@ -56,6 +55,17 @@ pub fn resolve_program_for(
         ))
     })?;
     Ok((program, args.to_vec()))
+}
+
+impl ResolvedCandidate {
+    pub(crate) fn program(&self, locale: Locale, agent: &Agent) -> Result<(PathBuf, Vec<String>), FlowError> {
+        let (program, mut args) = resolve_program_for(locale, agent, &self.command)?;
+        args.extend(
+            self.provider
+                .resolve_effort_args(&self.model, self.reasoning_effort.as_deref()),
+        );
+        Ok((program, args))
+    }
 }
 
 /// Desativa automaticamente um provedor com erro de assinatura/pagamento/autenticação,
@@ -113,61 +123,12 @@ pub fn handle_provider_auth_or_billing(
     let _ = emit(app, VokiaEvent::ProvidersChanged);
 }
 
-pub(crate) async fn ask_with_fallback(
+pub(super) fn text_candidates(
     app: &AppHandle,
     state: &AppState,
     agent: &Agent,
     profile: &AgentProfile,
-    message: &str,
-    role: &str,
-) -> Result<Reply, FlowError> {
-    ask_with_fallback_in_access(
-        app,
-        state,
-        agent,
-        profile,
-        message,
-        role,
-        Access::TextOnly,
-        0,
-    )
-    .await
-}
-
-pub(crate) async fn ask_project_readonly_with_fallback(
-    app: &AppHandle,
-    state: &AppState,
-    agent: &Agent,
-    profile: &AgentProfile,
-    project_id: i64,
-    project_dir: &Path,
-    message: &str,
-    role: &str,
-) -> Result<Reply, FlowError> {
-    let access = Access::Project(crate::claude::ProjectAccess {
-        dir: project_dir,
-        attachments: project_dir,
-        extra_dirs: &[],
-        level: crate::permissions::PermissionLevel::Leitura,
-        builtin_tools: true,
-    });
-    ask_with_fallback_in_access(
-        app, state, agent, profile, message, role, access, project_id,
-    )
-    .await
-}
-
-#[allow(clippy::too_many_arguments)]
-pub(super) async fn ask_with_fallback_in_access(
-    app: &AppHandle,
-    state: &AppState,
-    agent: &Agent,
-    profile: &AgentProfile,
-    message: &str,
-    role: &str,
-    access: Access<'_>,
-    project_id: i64,
-) -> Result<Reply, FlowError> {
+) -> Result<Vec<ResolvedCandidate>, FlowError> {
     let providers = app.state::<ProviderRegistry>();
     let global_active = load_global_active_llm(app);
     let global_fallback = load_global_fallback(app);
@@ -183,12 +144,50 @@ pub(super) async fn ask_with_fallback_in_access(
     if candidates.is_empty() {
         return Err(no_provider_error(app, &profile.name));
     }
+    Ok(candidates)
+}
 
-    let mut last_error: Option<FlowError> = None;
-    for candidate in candidates {
+pub(crate) async fn ask_with_fallback(
+    app: &AppHandle,
+    state: &AppState,
+    agent: &Agent,
+    profile: &AgentProfile,
+    message: &str,
+    role: &str,
+) -> Result<Reply, FlowError> {
+    let candidates = text_candidates(app, state, agent, profile)?;
+    ask_candidates(
+        app,
+        state,
+        agent,
+        profile,
+        candidates,
+        message,
+        role,
+        Access::TextOnly,
+        0,
+    )
+    .await
+}
+
+#[allow(clippy::too_many_arguments)]
+pub(super) async fn ask_candidates(
+    app: &AppHandle,
+    state: &AppState,
+    agent: &Agent,
+    profile: &AgentProfile,
+    candidates: Vec<ResolvedCandidate>,
+    message: &str,
+    role: &str,
+    access: Access<'_>,
+    project_id: i64,
+) -> Result<Reply, FlowError> {
+    // Sem alvo global: ele só serve para registrar o substituto, e esta consulta avulsa não registra.
+    let mut failover = Failover::new(app, state, agent, profile, None);
+    for (idx, candidate) in candidates.iter().enumerate() {
         let res: Result<Reply, FlowError> =
             match (candidate.provider.protocol, access) {
-                (ProviderProtocol::ClaudeLive, Access::TextOnly) => {
+                (ProviderProtocol::ClaudeLive, Access::TextOnly | Access::Isolated) => {
                     let (program, _) =
                         resolve_program_for(i18n::locale_from_app(app), agent, &candidate.command)?;
                     claude::ask(&program, message, role, &candidate.model)
@@ -196,12 +195,10 @@ pub(super) async fn ask_with_fallback_in_access(
                         .map_err(FlowError::Claude)
                 }
                 _ => {
-                    let (program, mut user_args) =
-                        resolve_program_for(i18n::locale_from_app(app), agent, &candidate.command)?;
-                    user_args.extend(candidate.provider.resolve_effort_args(
-                        &candidate.model,
-                        candidate.reasoning_effort.as_deref(),
-                    ));
+                    let (program, mut user_args) = candidate.program(i18n::locale_from_app(app), agent)?;
+                    if matches!(access, Access::Isolated) {
+                        user_args = without_bypass(user_args);
+                    }
                     let adapter = ProviderAdapter::from_config(candidate.provider.clone());
                     let broker = PermissionBroker::default();
                     let granted = std::sync::Arc::new(std::sync::Mutex::new(HashSet::new()));
@@ -211,6 +208,7 @@ pub(super) async fn ask_with_fallback_in_access(
                         agent: agent.clone(),
                         project_id,
                         item_id: None,
+                        room_id: None,
                         granted: &granted,
                         grant_per_session: false,
                     };
@@ -247,37 +245,9 @@ pub(super) async fn ask_with_fallback_in_access(
 
         match res {
             Ok(reply) => return Ok(reply),
-            Err(error) if error.is_provider_disabled() => {
-                let reason = error.auth_or_billing().map(|(_, r)| r).unwrap_or_else(|| {
-                    i18n::text(i18n::locale_from_app(app), "fallback.authOrBillingFailed")
-                        .to_string()
-                });
-                handle_provider_auth_or_billing(app, state, &candidate.cli, &reason);
-                mark_cooldown(state, &candidate.cli, &candidate.model);
-                last_error = Some(FlowError::ProviderDisabled {
-                    provider: candidate.cli,
-                    reason,
-                });
-            }
-            Err(error) if error.is_limit() => {
-                let resets_at = error.usage_limit().map(|l| l.resets_at).filter(|&r| r > 0);
-                let entry = state.usage.mark_limit_reached(
-                    &candidate.cli,
-                    &candidate.model,
-                    resets_at,
-                    now_millis_u64(),
-                );
-                schedule_limit_return(app.clone(), entry.release_at_ms);
-                mark_cooldown(state, &candidate.cli, &candidate.model);
-                last_error = Some(error);
-            }
-            Err(error) if error.is_model_unavailable() => {
-                mark_cooldown(state, &candidate.cli, &candidate.model);
-                last_error = Some(error);
-            }
-            Err(error) => return Err(error),
+            Err(error) => failover.on_failure(candidate, idx + 1 < candidates.len(), error)?,
         }
     }
 
-    Err(last_error.unwrap_or_else(|| no_provider_error(app, &profile.name)))
+    Err(no_provider_error(app, &profile.name))
 }

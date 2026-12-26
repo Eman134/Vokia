@@ -1,10 +1,9 @@
-export type SettingsActionId = 'rever-onboarding' | 'abrir-estatisticas' | 'verificar-atualizacoes' | 'reindexar-grafo'
+export type SettingsActionId = 'rever-onboarding' | 'verificar-atualizacoes' | 'reindexar-grafo'
 
 export type SettingsAction = { readonly label: string; variant: 'quiet' | 'danger'; id?: SettingsActionId }
 
 export type SettingsControl =
   | { kind: 'theme' }
-  | { kind: 'rail-mode' }
   | { kind: 'app-language' }
   | { kind: 'actionbar-mode' }
   | { kind: 'actionbar-show-flame' }
@@ -12,6 +11,7 @@ export type SettingsControl =
   | { kind: 'balloon-duration' }
   | { kind: 'prototype-assemble' }
   | { kind: 'permission-grant' }
+  | { kind: 'artifact-triage-open' }
   | { kind: 'execution-mode' }
   | { kind: 'auto-pause-on-limit' }
   | { kind: 'usage-pause-threshold' }
@@ -25,11 +25,13 @@ export type SettingsControl =
   | { kind: 'memory-graph-detail' }
   | { kind: 'notifications-enabled' }
   | { kind: 'provider-auto-update' }
+  | { kind: 'terminal-hibernation' }
   | { kind: 'update-check-interval' }
   | { kind: 'app-version' }
   | { kind: 'code'; values: readonly string[]; tone?: 'ok' | 'danger' }
   | { kind: 'keys'; readonly keys: readonly string[] }
   | { kind: 'actions'; readonly actions: readonly SettingsAction[] }
+  | { kind: 'app-data-folder' }
   | { kind: 'erase-data' }
 
 export type SettingsPanelEditor = 'routing-table' | 'economy-config' | 'command-allowlist'
@@ -53,14 +55,13 @@ export interface SettingsSectionData {
 // Os ids das seções são os nomes em pt-BR por histórico (preferências salvas e links internos usam esses valores).
 export const SECTION_IDS = {
   general: 'Geral',
+  projects: 'Projetos',
   actionBar: 'Barra de ação e avisos',
-  updates: 'Atualizações',
   privacy: 'Privacidade e dados',
   providers: 'Provedores',
   search: 'Pesquisa',
   mcp: 'Conectores',
   transcription: 'Voz e transcrição',
-  execution: 'Execução',
   permissions: 'Permissões',
   advisor: 'Advisor',
   memorySkills: 'Memória e Skills',

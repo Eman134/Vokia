@@ -1,11 +1,13 @@
 <script setup lang="ts">
-import { computed, onMounted, onUnmounted, ref } from 'vue'
+import { computed, ref } from 'vue'
 import { useI18n } from 'vue-i18n'
+import { useDismiss } from '../../ui/useDismiss'
 
 const props = defineProps<{
   x: number
   y: number
   canEdit: boolean
+  canRename?: boolean
   archived: boolean
 }>()
 
@@ -13,6 +15,7 @@ const emit = defineEmits<{
   close: []
   open: []
   copyMention: []
+  rename: []
   edit: []
   export: []
   archive: []
@@ -30,24 +33,11 @@ const positionStyle = computed(() => {
   return { left: `${left}px`, top: `${top}px` }
 })
 
-function onPointerDown(event: PointerEvent): void {
-  const target = event.target as Node | null
-  if (menuRef.value && target && menuRef.value.contains(target)) return
-  emit('close')
-}
-
-function onKeyDown(event: KeyboardEvent): void {
-  if (event.key === 'Escape') emit('close')
-}
-
-onMounted(() => {
-  window.addEventListener('pointerdown', onPointerDown)
-  window.addEventListener('keydown', onKeyDown)
-})
-
-onUnmounted(() => {
-  window.removeEventListener('pointerdown', onPointerDown)
-  window.removeEventListener('keydown', onKeyDown)
+useDismiss({
+  active: () => true,
+  roots: () => [menuRef.value],
+  onOutside: () => emit('close'),
+  onEscape: () => emit('close'),
 })
 </script>
 
@@ -57,7 +47,7 @@ onUnmounted(() => {
       ref="menuRef"
       role="menu"
       :style="positionStyle"
-      class="fixed z-50 min-w-[200px] rounded-md border border-line bg-surface p-1.5 shadow-bar"
+      class="fixed z-50 min-w-[200px] rounded-md border border-line bg-surface p-1.5 shadow-paper"
       @contextmenu.prevent
     >
       <button
@@ -85,6 +75,20 @@ onUnmounted(() => {
           <path d="M10.75 8v1.25a1.75 1.75 0 0 0 3.5 0V8a6.25 6.25 0 1 0-2.5 5" />
         </svg>
         <span>{{ t('artifacts.contextMenu.copyMention') }}</span>
+      </button>
+
+      <button
+        v-if="canRename"
+        type="button"
+        role="menuitem"
+        class="flex w-full cursor-pointer items-center gap-2.5 rounded-sm px-2.5 py-1.5 text-left text-caption text-ink transition hover:bg-hover focus:outline-none focus-visible:outline-2 focus-visible:outline-solid focus-visible:outline-ink"
+        @click="emit('rename')"
+      >
+        <svg viewBox="0 0 16 16" width="14" height="14" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" class="text-muted" aria-hidden="true">
+          <path d="M2.5 12.5h11" />
+          <path d="M10.5 2.5a1.5 1.5 0 0 1 2 2L6 11l-2.5.5.5-2.5Z" />
+        </svg>
+        <span>{{ t('artifacts.contextMenu.rename') }}</span>
       </button>
 
       <button

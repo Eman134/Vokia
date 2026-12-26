@@ -4,19 +4,7 @@ use serde::{Deserialize, Serialize};
 use tauri::AppHandle;
 
 use super::access::WorkspaceRoot;
-
-const EXCLUDED_DIRS: [&str; 10] = [
-    ".git",
-    "node_modules",
-    "target",
-    "dist",
-    "build",
-    ".maestri",
-    ".vokia",
-    ".venv",
-    "__pycache__",
-    ".next",
-];
+use super::walk::EXCLUDED_DIRS;
 
 #[derive(Deserialize)]
 #[serde(rename_all = "camelCase")]

@@ -7,7 +7,7 @@ import { createKit } from './apoio-fases.mjs'
 import { STORE } from './store-acessor.mjs'
 
 const [MODE, PHASE] = process.argv.slice(2)
-const IDENTIFIER = 'com.vokia.desktop.e2e-fila-pendente'
+const IDENTIFIER = process.env.IDENTIFIER ?? 'com.vokia.desktop.e2e-fila-pendente'
 const HOLD_SECONDS = 12
 const TURN_TIMEOUT_MS = 60000
 const UI_TIMEOUT_MS = 8000

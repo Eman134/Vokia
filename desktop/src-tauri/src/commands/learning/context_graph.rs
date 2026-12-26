@@ -53,7 +53,7 @@ pub(crate) fn get_context_graph_exec(
 
 /// Monta o grafo de contexto do projeto a partir de cards ativos, passos recentes e artefatos.
 pub(crate) fn build_context_graph(db: &Db, project_id: i64) -> Result<ContextGraph, String> {
-    build_context_graph_with_focus(db, project_id, &[])
+    build_context_graph_with_focus(db, project_id, &[], true)
 }
 
 pub(super) const MAX_RECENT_MEMORY_NODES: usize = 24;
@@ -62,12 +62,15 @@ const MEMORY_KEYWORDS: usize = 4;
 const CARD_OR_ARTIFACT_KEYWORDS: usize = 3;
 
 // `focus` entra além das memórias recentes: sem isso um fato antigo e relevante nunca vira nó consultável.
+// `include_vokia_tools` evita poluir consultas de domínio dos agentes com os 31 nós sintéticos de ferramentas.
 pub(super) fn build_context_graph_with_focus(
     db: &Db,
     project_id: i64,
     focus: &[ProjectMemory],
+    include_vokia_tools: bool,
 ) -> Result<ContextGraph, String> {
     let backlog = db.list_backlog(project_id).map_err(|e| e.to_string())?;
+    let project_root = db.project(project_id).ok().map(|p| p.path);
     let (work_steps, _) = db
         .list_history_work_steps(project_id, None, None, MAX_WORK_STEPS_SCAN, 0)
         .map_err(|e| e.to_string())?;
@@ -82,7 +85,11 @@ pub(super) fn build_context_graph_with_focus(
         .filter(|item| is_active_card_column(item.column.as_deref()))
         .collect();
     let active_card_ids: HashSet<&str> = active_cards.iter().map(|c| c.id.as_str()).collect();
-    let ranked_files = rank_files(collect_file_touches(&work_steps, &active_cards));
+    let ranked_files = rank_files(collect_file_touches(
+        &work_steps,
+        &active_cards,
+        project_root.as_deref(),
+    ));
 
     let mut graph = ContextGraphBuilder::default();
     graph.add_cards(&active_cards);
@@ -113,12 +120,14 @@ pub(super) fn build_context_graph_with_focus(
         graph.add_stored_edges(stored, &memories);
     }
 
-    let lang = db
-        .load_settings()
-        .ok()
-        .and_then(|s| s.get("app_language").cloned())
-        .unwrap_or_else(|| "pt-BR".to_string());
-    append_default_vokia_tools(&mut graph.nodes, &mut graph.edges, &mut graph.seen_edges, &lang);
+    if include_vokia_tools {
+        let lang = db
+            .load_settings()
+            .ok()
+            .and_then(|s| s.get("app_language").cloned())
+            .unwrap_or_else(|| "pt-BR".to_string());
+        append_default_vokia_tools(&mut graph.nodes, &mut graph.edges, &mut graph.seen_edges, &lang);
+    }
 
     let memory_ids: HashSet<&str> = graph
         .nodes

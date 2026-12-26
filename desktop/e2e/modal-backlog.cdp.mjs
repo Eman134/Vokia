@@ -212,7 +212,7 @@ async function estadosERodape() {
   const NAVIGATION = `document.querySelector('#app').__vue_app__.config.globalProperties.$pinia._s.get('navigation')`
   await clickElement(BUTTON_BY_TEXT(`${DIALOG}.querySelector('footer')`, 'Abrir conversas'))
   await sleep(SETTLE_MS)
-  check('"Abrir conversas" fecha o modal (openId nulo, diálogo fora do DOM) e navega para Conversas', (await evaluate('window.__bk.backlog.openId')) === null && (await evaluate(`${DIALOG}`)) === null && (await evaluate(`${NAVIGATION}.page`)) === 'conversas')
+  check('"Abrir conversas" fecha o modal (openId nulo, diálogo fora do DOM) e navega para Conversas', (await evaluate('window.__bk.backlog.openId')) === null && (await evaluate(`${DIALOG}`)) === null && (await evaluate(`${NAVIGATION}.page`)) === 'work-hub')
 }
 
 async function dadosFixos() {

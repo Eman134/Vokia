@@ -19,7 +19,7 @@ use crate::state::AppState;
 static NEXT_DIR: AtomicU32 = AtomicU32::new(0);
 
 fn temp_dir(prefix: &str) -> PathBuf {
-    let dir = std::env::temp_dir().join(format!(
+    let dir = crate::test_dirs::temp_dir().join(format!(
         "vokia-sec-{prefix}-{}-{}",
         std::process::id(),
         NEXT_DIR.fetch_add(1, Ordering::SeqCst)
@@ -69,6 +69,7 @@ fn sensitive_commands_require_user_confirmation_for_agents() {
             handle,
             Some(&agent),
             Some(project_id),
+            None,
             name,
             args,
         ))
@@ -98,6 +99,7 @@ fn bound_project_id_blocks_cross_project_access_and_injects_default() {
         handle,
         Some(&agent),
         Some(p1),
+        None,
         "list_backlog",
         json!({ "projectId": p2 }),
     ))
@@ -109,6 +111,7 @@ fn bound_project_id_blocks_cross_project_access_and_injects_default() {
         handle,
         Some(&agent),
         Some(p1),
+        None,
         "list_backlog",
         json!({}),
     ))
@@ -134,6 +137,7 @@ fn confirm_by_user_opens_decision_and_executes_only_after_approval() {
         handle,
         None,
         Some(project_id),
+        None,
         "create_backlog_item",
         json!({
             "projectId": project_id,
@@ -154,6 +158,7 @@ fn confirm_by_user_opens_decision_and_executes_only_after_approval() {
         handle,
         Some(&agent),
         Some(project_id),
+        None,
         "delete_backlog_item",
         json!({ "projectId": project_id, "itemId": item_id }),
     ))
@@ -186,6 +191,7 @@ fn confirm_by_user_opens_decision_and_executes_only_after_approval() {
         handle,
         Some(&agent),
         Some(project_id),
+        None,
         "delete_backlog_item",
         json!({ "projectId": project_id, "itemId": item_id }),
     ))
@@ -257,6 +263,7 @@ fn dispatcher_catalog_and_errors_respect_app_language() {
         handle,
         Some(&agent),
         Some(p1),
+        None,
         "pick_folder",
         json!({}),
     ))
@@ -269,6 +276,7 @@ fn dispatcher_catalog_and_errors_respect_app_language() {
         handle,
         Some(&agent),
         Some(p1),
+        None,
         "list_backlog",
         json!({ "projectId": p2 }),
     ))
@@ -281,6 +289,7 @@ fn dispatcher_catalog_and_errors_respect_app_language() {
         handle,
         None,
         Some(p1),
+        None,
         "create_sprint",
         json!({ "projectId": p1 }),
     ))
@@ -293,6 +302,7 @@ fn dispatcher_catalog_and_errors_respect_app_language() {
         handle,
         Some(&agent),
         Some(p1),
+        None,
         "delete_backlog_item",
         json!({ "projectId": p1, "itemId": "missing" }),
     ))
@@ -308,6 +318,7 @@ fn dispatcher_catalog_and_errors_respect_app_language() {
         handle,
         Some(&agent),
         Some(p1),
+        None,
         "pick_folder",
         json!({}),
     ))
@@ -348,6 +359,7 @@ fn agent_roster_commands_require_confirmation_unless_bypass_mode() {
         handle,
         None,
         Some(project_id),
+        None,
         "create_backlog_item",
         json!({
             "projectId": project_id,
@@ -367,13 +379,14 @@ fn agent_roster_commands_require_confirmation_unless_bypass_mode() {
     handle
         .state::<AppState>()
         .permissions
-        .set_mode(handle, project_id, crate::permissions::ExecutionMode::Bypass)
+        .set_mode(handle, crate::permissions::ExecutionOrigin::project(project_id), crate::permissions::ExecutionMode::Bypass)
         .unwrap();
 
     let result = tauri::async_runtime::block_on(dispatch_for_project(
         handle,
         Some(&agent),
         Some(project_id),
+        None,
         "delete_backlog_item",
         json!({ "projectId": project_id, "itemId": item_id }),
     ))
@@ -405,6 +418,7 @@ fn delete_workspace_file_asks_agents_and_deletes_only_files_inside_the_project()
             handle,
             agent,
             Some(project_id),
+            None,
             "delete_workspace_file",
             json!({ "projectId": project_id, "relativePath": path }),
         ))
@@ -421,4 +435,33 @@ fn delete_workspace_file_asks_agents_and_deletes_only_files_inside_the_project()
     assert!(call(None, "pasta").is_err(), "pastas não são apagadas");
     assert!(call(None, "../fora.txt").is_err(), "caminho fora da raiz é recusado");
     assert!(project_dir.join("pasta").exists());
+}
+
+#[test]
+fn comando_que_so_recebe_o_id_nao_alcanca_registro_de_outro_projeto() {
+    let dir = temp_dir("owned-by-id");
+    let app = build_app(&dir);
+    let handle = app.handle();
+    let db_state = handle.state::<DbState>();
+    let db = db_state.require().unwrap();
+    let mine = create_project(db, "Alpha", "/tmp/alpha");
+    let other = create_project(db, "Beta", "/tmp/beta");
+    let agent = Agent::argo();
+    let enqueue = |project| db.enqueue_queued_request(project, &agent, "pedido", None, None, &[], false).unwrap().id;
+    let (own_id, foreign_id) = (enqueue(mine), enqueue(other));
+    let call = |name: &str, args| {
+        tauri::async_runtime::block_on(dispatch_for_project(handle, Some(&agent), Some(mine), None, name, args)).unwrap()
+    };
+
+    for (name, args) in [
+        ("update_queued_request", json!({ "id": foreign_id, "text": "trocado" })),
+        ("move_queued_request", json!({ "id": foreign_id, "direction": "up" })),
+        ("remove_queued_request", json!({ "id": foreign_id })),
+    ] {
+        let error = call(name, args).expect_err(name);
+        assert_eq!(CommandError::classify_message(error).code, "FORBIDDEN_PROJECT", "{name}");
+    }
+    let queued = db.list_queued_requests().unwrap();
+    assert!(queued.iter().any(|request| request.id == foreign_id && request.text == "pedido"), "nada mudou no outro projeto");
+    assert_eq!(call("remove_queued_request", json!({ "id": own_id })).unwrap(), json!(true));
 }

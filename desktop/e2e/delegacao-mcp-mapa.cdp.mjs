@@ -9,7 +9,7 @@ import { createKit } from './apoio-fases.mjs'
 import { createApoio, DELEGATE_BRIEF } from './orq-aceite-comum.mjs'
 
 const [COMMAND, PHASE] = process.argv.slice(2)
-const IDENTIFIER = 'com.vokia.desktop.e2eorq9'
+const IDENTIFIER = process.env.IDENTIFIER ?? 'com.vokia.desktop.e2eorq9'
 const OUT_DIR = process.env.PERSIST_OUT_DIR ?? 'e2e/evidencias-delegacao-mcp-mapa'
 const SETTLE_MS = 1500
 const TOOL_OK = 'Delegação registrada.'

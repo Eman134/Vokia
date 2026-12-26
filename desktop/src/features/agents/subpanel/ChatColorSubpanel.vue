@@ -1,11 +1,11 @@
 <script setup lang="ts">
 import { useI18n } from 'vue-i18n'
-import { INK_FOCUS_CLASSES } from '../../../ui/handDrawn'
+import { INK_FOCUS_CLASSES, SELECTED_CHOICE_CLASSES } from '../../../ui/handDrawn'
 import { AGENT_CHAT_COLORS, findChatColor } from '../agentChatColors'
 import type { AgentPatch, SubpanelProps } from './subpanelTypes'
 
 const OPTION_CLASSES = 'flex cursor-pointer disabled:cursor-not-allowed items-center gap-2.5 rounded-md border px-3 py-2 text-left text-caption text-ink'
-const ACTIVE_CLASSES = 'border-accent bg-accent-soft font-semibold'
+const ACTIVE_CLASSES = SELECTED_CHOICE_CLASSES
 const IDLE_CLASSES = 'border-line bg-surface hover:bg-surface-2'
 
 const props = defineProps<SubpanelProps>()

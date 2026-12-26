@@ -11,7 +11,7 @@ struct TempDir(PathBuf);
 
 impl TempDir {
     fn new() -> TempDir {
-        TempDir(std::env::temp_dir().join(format!(
+        TempDir(crate::test_dirs::temp_dir().join(format!(
             "vokia-backlog-cards-test-{}-{}",
             std::process::id(),
             NEXT_DIR.fetch_add(1, Ordering::SeqCst)
@@ -67,6 +67,7 @@ fn create(title: &str) -> CardOperation {
     CardOperation::Create {
         title: title.to_string(),
         description: None,
+        priority: None,
         responsible: None,
     }
 }
@@ -124,6 +125,7 @@ fn criar_grava_card_do_agente_em_backlog_com_atividade_e_origem() {
             &[CardOperation::Create {
                 title: "Revisar login".to_string(),
                 description: Some("Checar o token".to_string()),
+                priority: None,
                 responsible: None,
             }],
         )
@@ -519,7 +521,7 @@ fn ember_edita_card_alheio_e_outro_agente_nao() {
 }
 
 fn default_team() -> crate::agents::Team {
-    let dir = std::env::temp_dir().join(format!(
+    let dir = crate::test_dirs::temp_dir().join(format!(
         "vokia-responsible-test-{}-{}",
         std::process::id(),
         NEXT_DIR.fetch_add(1, Ordering::SeqCst)
@@ -932,38 +934,3 @@ fn closed_at_e_gravado_preservado_e_limpo_no_ciclo_do_done() {
     assert_eq!(reopened.closed_at, None, "reopen_card deve limpar closed_at");
 }
 
-#[test]
-fn migracao_faz_backfill_de_closed_at_para_cards_no_done() {
-    let dir = TempDir::new();
-    {
-        let db = dir.open();
-        let project_id = project(&db, "backfill-closed-at");
-        let created = db
-            .create_card(
-                project_id,
-                &NewCard {
-                    title: "Card antigo no Done".to_string(),
-                    description: None,
-                    origin: "usuario".to_string(),
-                    links: Vec::new(),
-                },
-            )
-            .unwrap();
-        db.move_backlog_item(project_id, &created.id, "Done").unwrap();
-        let conn = rusqlite::Connection::open(dir.0.join("vokia.db")).unwrap();
-        conn.execute("UPDATE backlog_items SET closed_at = NULL WHERE id = ?1", [&created.id])
-            .unwrap();
-        // Simula banco ainda na baseline v19 antes da migração v20 de backfill.
-        conn.execute("DELETE FROM schema_version WHERE version >= 20", [])
-            .unwrap();
-    }
-
-    let db = dir.open();
-    let projects = db.list_projects().unwrap();
-    let project_id = projects[0].id;
-    let card = db.list_backlog(project_id).unwrap().items.into_iter().next().unwrap();
-    assert!(
-        card.closed_at.is_some(),
-        "migração deveria preencher closed_at via backfill para card já no Done"
-    );
-}

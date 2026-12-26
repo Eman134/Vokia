@@ -77,16 +77,21 @@ impl StepPrompts {
         }
     }
 
-    // O modo do projeto muda entre turnos da mesma sessão: a nota vai em cada turno, não no papel fixo.
-    pub(in crate::orchestrator) fn with_note(self, note: Option<&str>) -> Self {
-        let Some(note) = note else {
-            return self;
+    // O modo do projeto muda entre turnos da mesma sessão: a nota completa vai na abertura/recuperação
+    // e uma versão curta no follow-up para não reenviar centenas de caracteres a cada turno.
+    pub(in crate::orchestrator) fn with_mode_notes(
+        self,
+        opening_note: Option<&str>,
+        follow_up_note: Option<&str>,
+    ) -> Self {
+        let append = |prompt: String, note: Option<&str>| match note {
+            Some(note) => format!("{prompt}\n\n{note}"),
+            None => prompt,
         };
-        let append = |prompt: String| format!("{prompt}\n\n{note}");
         Self {
-            opening: append(self.opening),
-            follow_up: append(self.follow_up),
-            minimal: append(self.minimal),
+            opening: append(self.opening, opening_note),
+            follow_up: append(self.follow_up, follow_up_note.or(opening_note)),
+            minimal: append(self.minimal, opening_note),
         }
     }
 }
@@ -111,7 +116,8 @@ pub(super) fn step_prompt(
     // Pedido simples: o objetivo é o próprio pedido, então não repete nem abre bloco de variáveis vazio.
     let plain_request = !has_variables && definition.objetivo.trim() == instruction.trim();
     let mut sections = Vec::new();
-    if !plain_request {
+    // Em follow-up (sessão já aberta), o objetivo já foi enviado na abertura.
+    if !plain_request && with_request {
         sections.push(format!("goal: {}", definition.objetivo));
     }
     if let Some(request) = cache.long_request().filter(|_| with_request) {

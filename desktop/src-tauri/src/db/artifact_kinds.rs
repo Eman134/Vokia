@@ -1,6 +1,7 @@
 use serde::Serialize;
 
 pub const KIND_PLAN: &str = "plano";
+pub const KIND_LINK: &str = "link";
 
 #[derive(Debug, Serialize)]
 #[serde(rename_all = "camelCase")]
@@ -54,6 +55,12 @@ pub const ARTIFACT_KINDS: &[ArtifactKind] = &[
         label: "Protótipo",
         description: "Protótipo visual em frames HTML/CSS/JS. Em body envie o HTML completo da tela (vira o frame principal) ou JSON {schemaVersion:2,tokens,frames:[{id,title,width,height,html}]}.",
         template: r##"{"schemaVersion":2,"tokens":{"radius":10,"gap":14,"theme":"light"},"frames":[{"id":"frame-main","title":"Tela Principal","width":1024,"height":720,"x":0,"y":0,"revision":1,"device":"laptop","html":"<!DOCTYPE html><html lang='pt-BR'><head><meta charset='UTF-8'><style>body{font-family:sans-serif;padding:32px}</style></head><body><h1>Novo protótipo</h1><p>Edite o HTML deste frame.</p></body></html>"}]}"##,
+    },
+    ArtifactKind {
+        kind: KIND_LINK,
+        label: "Link",
+        description: "Página da web com o conteúdo extraído em Markdown; crie com import_artifact_link.",
+        template: "",
     },
 ];
 

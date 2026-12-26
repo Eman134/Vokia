@@ -61,7 +61,7 @@ fn problem(code: &'static str, node: Option<&str>, message: String) -> FlowProbl
     }
 }
 
-// Aplica V1 a V7 do fluxo de um time, nesta ordem; fluxo vazio é válido. `name_of` dá o nome de exibição de um agente.
+// Aplica V1 a V7 do desenho de um flow, nesta ordem; fluxo vazio é válido. `name_of` dá o nome de exibição de um agente.
 pub(crate) fn validate_flow(
     draft: &TeamFlowDraft,
     name_of: &dyn Fn(&str) -> String,
@@ -173,7 +173,7 @@ pub(crate) fn validate_flow(
                 problems.push(problem(
                     "V7",
                     Some(id),
-                    format!("{} não é deste time.", name_of(id)),
+                    format!("{} não faz parte deste flow.", name_of(id)),
                 ));
             }
         }

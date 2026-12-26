@@ -13,6 +13,7 @@ import { useProjects } from '../projects/useProjects'
 import ConversationBanners from './conversation/ConversationBanners.vue'
 import ConversationSearchBar from './conversation/ConversationSearchBar.vue'
 import ConversationHeader from './conversation/ConversationHeader.vue'
+import BarNoticesSpacer from './bar/BarNoticesSpacer.vue'
 import ConversationTimeline from './conversation/ConversationTimeline.vue'
 import EmptyFeedGuide from './conversation/EmptyFeedGuide.vue'
 import PendingActivityList from './conversation/PendingActivityList.vue'
@@ -32,8 +33,6 @@ import LogsChannelPanel, { type LogFilter } from './LogsChannelPanel.vue'
 import LogsFilterBar from './LogsFilterBar.vue'
 import QueuedEntry from './QueuedEntry.vue'
 import type { LinkedArtifact } from './taskCard/taskCardApi'
-import TaskProgressTimeline from './TaskProgressTimeline.vue'
-import TaskRunMini from './taskCard/TaskRunMini.vue'
 import TriageChannelPanel from './TriageChannelPanel.vue'
 import { useFeed } from './useFeed'
 import { useLogs } from './useLogs'
@@ -57,10 +56,10 @@ const queueItems = useQueueItems()
 const active = useActiveThread()
 const runCards = useThreadRunCards(active.rootId)
 const title = useScreenTitle(active, runCards)
-const inbox = useScreenInbox(active, runCards)
-const pending = usePendingActivity(active, title)
+const inbox = useScreenInbox(active)
+const pending = usePendingActivity(active)
 const scroll = useConversationScroll()
-const { scroller, followingEnd } = scroll
+const { followingEnd } = scroll
 const { highlightedKey, scrollTo: scrollToMessage } = useMessageFocus(scroll)
 const threadSearch = useThreadSearch(scroll, scrollToMessage)
 const searchBar = ref<InstanceType<typeof ConversationSearchBar> | null>(null)
@@ -80,6 +79,7 @@ const hasVisibleElements = computed(
     (feed.screen.kind === 'triage' && backlog.triagingIds.size > 0) ||
     (feed.screen.kind === 'logs' && logs.items.length > 0),
 )
+
 function onSearchShortcut(event: KeyboardEvent): void {
   if (event.altKey || event.shiftKey || !(event.ctrlKey || event.metaKey) || event.key.toLowerCase() !== 'f') return
   if (feed.screen.kind === 'logs' || feed.screen.kind === 'triage') return
@@ -113,8 +113,7 @@ const showsComposer = computed(() => projects.selected !== null && feed.screen.k
     <LogsFilterBar v-if="feed.screen.kind === 'logs' && logs.items.length > 0" v-model="logsFilter" />
     <ConversationSearchBar v-if="threadSearch.open.value" ref="searchBar" :search="threadSearch" />
     <div class="relative flex min-h-0 flex-1 flex-col">
-      <section ref="scroller" :class="BODY_CLASSES" @scroll="scroll.onScroll">
-        <TaskRunMini v-if="runCards.live.value" :card="runCards.live.value" :target="runCards.liveElement.value" :root="scroller ?? null" />
+      <section :ref="scroll.scroller" :class="BODY_CLASSES" @scroll="scroll.onScroll">
         <UiNotice v-if="clearFailure" class="mb-6" :text="clearFailure" @close="clearFailure = null" />
         <TriageChannelPanel v-if="feed.screen.kind === 'triage'" />
         <LogsChannelPanel v-else-if="feed.screen.kind === 'logs'" :filter="logsFilter" />
@@ -127,6 +126,7 @@ const showsComposer = computed(() => projects.selected !== null && feed.screen.k
         </UiEmpty>
         <UiEmpty v-else-if="!hasVisibleElements" class="m-auto" :title="t('team.emptyScreenTitle', { label: title.label.value })">
           <template #mascot><VokiaMascot :look="MASCOT_LOOK" /></template>
+          <template #action><EmptyFeedGuide /></template>
         </UiEmpty>
         <div v-if="feed.currentHistoryHasMore && feed.screen.kind !== 'logs'" class="mb-2 flex justify-center">
           <button type="button" :disabled="feed.currentHistoryLoading" :class="LOAD_OLDER_BUTTON_CLASSES" @click="scroll.loadOlder">
@@ -136,7 +136,6 @@ const showsComposer = computed(() => projects.selected !== null && feed.screen.k
         <ConversationTimeline
           v-if="feed.screen.kind !== 'logs'"
           :scroll="scroll"
-          :run-cards="runCards"
           :highlighted-key="highlightedKey"
           :search-matches="threadSearch.matchSet.value"
           :search-current-key="threadSearch.currentKey.value"
@@ -147,6 +146,7 @@ const showsComposer = computed(() => projects.selected !== null && feed.screen.k
         <ol v-if="feed.screen.kind !== 'logs' && queueItems.length > 0" :aria-label="t('team.queue.pendingLabel')" class="mt-3 flex w-full min-w-0 flex-col gap-3">
           <li v-for="request in queueItems" :key="request.id"><QueuedEntry :request="request" /></li>
         </ol>
+        <BarNoticesSpacer @resize="scroll.followEnd()" />
       </section>
       <button
         v-if="!followingEnd && hasVisibleElements"
@@ -160,11 +160,7 @@ const showsComposer = computed(() => projects.selected !== null && feed.screen.k
         <UiIcon :path="JUMP_TO_END_ICON" :size="16" />
       </button>
     </div>
-    <ConversationComposer v-if="showsComposer">
-      <template #top>
-        <TaskProgressTimeline v-if="runCards.latest.value" :card="runCards.latest.value" />
-      </template>
-    </ConversationComposer>
+    <ConversationComposer v-if="showsComposer" :steps-card="runCards.latest.value" />
     <ArtifactLightbox :artifact="lightboxArtifact" @close="lightboxArtifact = null" />
   </section>
 </template>

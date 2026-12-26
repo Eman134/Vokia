@@ -28,7 +28,7 @@ struct TempDbDir(PathBuf);
 
 impl TempDbDir {
     fn new() -> Self {
-        Self(std::env::temp_dir().join(format!(
+        Self(crate::test_dirs::temp_dir().join(format!(
             "vokia-turn-plan-test-{}-{}",
             std::process::id(),
             NEXT_DIR.fetch_add(1, Ordering::SeqCst)

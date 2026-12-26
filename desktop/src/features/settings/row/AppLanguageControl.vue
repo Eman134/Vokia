@@ -20,7 +20,7 @@ const setting = usePersistedSetting(
     readErrorKey: 'settings.errors.readLanguage',
     saveErrorKey: 'settings.errors.saveLanguage',
   },
-  (value) => applyAppLanguage(normalizeAppLanguage(value)),
+  (value) => void applyAppLanguage(normalizeAppLanguage(value)),
 )
 const { value, error } = setting
 

@@ -7,6 +7,8 @@ use super::backlog_tests::{world, Caller, World};
 use crate::events::EVENT_NAME;
 
 const SKELETON: &str = "<!DOCTYPE html><html><head><style>.hero{padding:8px}</style></head><body><main><h1 class=\"hero\">Antes</h1><p>Um</p><p>Um</p></main></body></html>";
+// Espelha FRAME_GAP de commands/prototype/model.rs (compartilhado com o frontend); o teste não importa a produção.
+const FRAME_GAP_PX: i64 = 96;
 const PNG_1X1: &str = "data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mP8z8BQDwAEhQGAhKmMIQAAAABJRU5ErkJggg==";
 
 // Falhas cobertas: âncora ambígua editando o lugar errado, patch parcial gravado quando uma âncora falta, revisão que
@@ -161,8 +163,7 @@ fn inspecao_pede_a_janela_e_devolve_relatorio_com_screenshot_em_arquivo() {
 }
 
 fn frame_of(result: &Value, frame_id: &str) -> Value {
-    let body: Value = serde_json::from_str(result["body"].as_str().expect("body")).expect("corpo JSON");
-    body["frames"].as_array().expect("frames").iter().find(|f| f["id"] == json!(frame_id)).cloned().expect("frame")
+    result["frames"].as_array().expect("frames").iter().find(|f| f["id"] == json!(frame_id)).cloned().expect("frame")
 }
 
 // Falhas cobertas: frame novo sem posição caindo em (0, 0) por cima do primeiro, e posição explícita ignorada.
@@ -176,15 +177,17 @@ fn frame_novo_sem_posicao_entra_a_direita_e_posicao_explicita_vale() {
     assert_eq!(base["frameId"], json!("frame-main"));
 
     let placed = ok(&world, &argo, "prototype_put_frame", json!({ "id": id, "frameId": "frame-b", "title": "B", "width": 300, "html": SKELETON }));
-    let body: Value = serde_json::from_str(placed["body"].as_str().expect("body")).expect("corpo JSON");
-    let others = body["frames"].as_array().expect("frames").iter().filter(|f| f["id"] != json!("frame-b"));
-    let right_edge = others.map(|f| f["x"].as_i64().unwrap() + f["width"].as_i64().unwrap() + 40).max().unwrap();
-    assert_eq!(frame_of(&placed, "frame-b")["x"], json!(right_edge), "entra 40px à direita do frame mais à direita");
+    assert!(placed.get("body").is_none(), "a escrita não devolve o documento: {placed}");
+    let others = placed["frames"].as_array().expect("frames").iter().filter(|f| f["id"] != json!("frame-b"));
+    let right_edge = others.map(|f| f["x"].as_i64().unwrap() + f["width"].as_i64().unwrap() + FRAME_GAP_PX).max().unwrap();
+    assert_eq!(frame_of(&placed, "frame-b")["x"], json!(right_edge), "entra FRAME_GAP_PX à direita do frame mais à direita");
 
     let moved = ok(&world, &argo, "prototype_put_frame", json!({ "id": id, "frameId": "frame-b", "title": "B", "x": 120, "y": 600 }));
     let frame = frame_of(&moved, "frame-b");
     assert_eq!((frame["x"].clone(), frame["y"].clone()), (json!(120), json!(600)));
-    assert!(frame["html"].as_str().unwrap_or_default().contains("Antes"), "mover não apaga o HTML");
+    assert!(frame.get("html").is_none(), "{moved}");
+    let read = ok(&world, &argo, "prototype_read_layers", json!({ "id": id, "frameId": "frame-b" }));
+    assert!(read.to_string().contains("Antes"), "mover não apaga o HTML");
 }
 
 // Falhas cobertas: protótipo nascendo sem frame de design, variáveis do design fora das telas exportadas e
@@ -295,4 +298,45 @@ fn historico_do_prototipo_mostra_a_conversa_de_cada_turno_do_agente() {
     let (second, first) = (by_version(argo_snapshots[0]).unwrap(), by_version(argo_snapshots[1]).unwrap());
     assert_eq!((first["prompt"].as_str(), first["response"].as_str()), (Some("Deixe o título azul"), Some("Título agora azul")));
     assert_eq!((second["prompt"].as_str(), second["response"].as_str()), (Some("Aumente o título"), Some("Título maior")));
+}
+
+// Falha coberta: o agente assina "Argo", o turno se encerra por "argo"; os dois pedidos viravam um turno só e desfazer
+// o segundo apagava também o primeiro.
+#[test]
+fn desfazer_volta_so_o_ultimo_pedido_mesmo_com_o_agente_assinando_pelo_nome() {
+    let world = world();
+    let project = world.project("proto_undo_name");
+    let argo = world.leader(project);
+    let id = prototype(&world, &argo);
+    let start = crate::orchestrator::now_millis().unwrap() as i64 - 1_000;
+    patch(&world, &argo, &id, "Antes", "Entrar", Some("Argo"));
+    world.db().attach_turn_to_artifact_versions(project, "argo", start, "Crie o botão", "Criado").unwrap();
+    patch(&world, &argo, &id, "Entrar", "Acessar minha conta", Some("Argo"));
+
+    ok(&world, &argo, "prototype_undo_turn", json!({ "id": id, "agent": "Argo" }));
+
+    assert!(frame_html(&world, &argo, &id).contains("Entrar"), "{}", frame_html(&world, &argo, &id));
+}
+
+// Os arquivos em disco vencem o banco na leitura: quem muda o corpo por fora do protótipo precisa regravá-los.
+#[test]
+fn restaurar_editar_e_duplicar_mudam_o_que_o_prototipo_mostra() {
+    let world = world();
+    let project = world.project("proto_mirror");
+    let argo = world.leader(project);
+    let id = prototype(&world, &argo);
+    patch(&world, &argo, &id, "Antes", "Depois", None);
+    let original = world.db().list_artifact_versions(project, &id).unwrap().last().unwrap().id;
+
+    let copy = ok(&world, &argo, "duplicate_artifact", json!({ "id": id }));
+    let copy_id = copy["id"].as_str().expect("id da cópia").to_string();
+    patch(&world, &argo, &id, "Depois", "Só no original", None);
+    assert!(frame_html(&world, &argo, &copy_id).contains("Depois"), "a cópia não acompanha o original");
+
+    ok(&world, &argo, "restore_artifact_version", json!({ "id": id, "versionId": original }));
+    assert_eq!(frame_html(&world, &argo, &id), SKELETON, "restaurar volta o que aparece");
+
+    let body = SKELETON.replace("Antes", "Editado pelo corpo");
+    ok(&world, &argo, "update_artifact", json!({ "id": id, "body": body }));
+    assert!(frame_html(&world, &argo, &id).contains("Editado pelo corpo"), "editar o corpo vale");
 }

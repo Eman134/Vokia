@@ -18,7 +18,7 @@ fn git(dir: &Path, args: &[&str]) {
 }
 
 fn repo(name: &str) -> WorkspaceRoot {
-    let path = std::env::temp_dir().join(format!("vokia-file-diff-{}-{name}", std::process::id()));
+    let path = crate::test_dirs::temp_dir().join(format!("vokia-file-diff-{}-{name}", std::process::id()));
     let _ = fs::remove_dir_all(&path);
     fs::create_dir_all(&path).unwrap();
     git(&path, &["init", "-q"]);

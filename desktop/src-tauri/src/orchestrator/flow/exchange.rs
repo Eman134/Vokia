@@ -10,7 +10,7 @@ use crate::session_key::SessionKey;
 use crate::state::AppState;
 use crate::task::{
     fast_definition, long_request_text, needs_llm_interpreter, parse_definition, ActiveTask, TaskDefinition,
-    TaskOutcome, CONVERSATION_VAR,
+    TaskKind, TaskOutcome, CONVERSATION_VAR,
 };
 
 use super::super::archive::archive_task;
@@ -31,7 +31,7 @@ use super::workspace::{attachments_dir, working_dir};
 // Limite de uso e falha do CLI aparecem na conversa; os demais erros sobem para o alerta geral.
 pub(super) fn report_step_error(app: &AppHandle, project_id: i64, agent: &Agent, scope: MessageScope<'_>, error: &FlowError) {
     if error.is_limit() || error.is_cli_failure() {
-        let _ = emit_error_message(app, project_id, Speaker::from(agent.clone()), scope, &error.user_message());
+        let _ = emit_error_message(app, project_id, Speaker::from(agent.clone()), scope, &error.user_message_in(crate::i18n::locale_from_app(app)));
     }
 }
 
@@ -41,6 +41,7 @@ pub(super) struct ExchangeRequest<'a> {
     pub(super) channel_id: Option<i64>,
     pub(super) run_id: Option<u64>,
     pub(super) reply_to: Option<&'a Agent>,
+    pub(super) awaits_return: bool,
     pub(super) user_authored: bool,
 }
 
@@ -76,6 +77,7 @@ async fn exchange_turns(
         channel_id,
         run_id,
         reply_to,
+        awaits_return,
         user_authored,
     } = request;
     set_agent_channel(app, key.project_id, &key.agent, item_id, channel_id);
@@ -98,9 +100,13 @@ async fn exchange_turns(
         std::mem::take(&mut definition.participants),
         &key.agent,
     );
-    // Pedido de um card, ou com participantes e regras de tarefa depois do posicionamento, é trabalho de verdade.
-    if item_id.is_some() || definition.has_task_structure() {
+    // Conversa do usuário na thread do card não conclui a etapa dele; vira trabalho se o agente de fato fizer algo.
+    let chatting = user_authored && definition.kind == TaskKind::Conversa;
+    if definition.has_task_structure() || (item_id.is_some() && !chatting) {
         definition.promote_to_demand();
+    } else if item_id.is_none() && reply_to.is_some() {
+        // O texto do repasse descreve a tarefa com verbos de trabalho mesmo quando ela é só uma pergunta.
+        definition.kind = TaskKind::Conversa;
     }
     // Ember só orquestra: sem agente técnico na troca, nem lê a pasta. Sem cache: ela é relida a cada exchange.
     let ember_only = key.agent == Agent::ember()
@@ -137,6 +143,7 @@ async fn exchange_turns(
         orchestration: orchestration.as_ref(),
         run_id,
         reply_to,
+        awaits_return,
     };
     let result = run_turns(&exchange, sessions, &mut transcript).await;
     let outcome = match &result {

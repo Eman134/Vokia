@@ -4,19 +4,23 @@ use crate::agents::Team;
 use crate::claude::{LimitName, TurnActivity, TurnUsage, UsageLimit};
 use crate::db::DbState;
 use crate::events::VokiaEvent;
-use crate::i18n::locale_from_app;
+use crate::i18n::{self, locale_from_app};
 use crate::session_key::SessionKey;
 use crate::state::{AppState, RequestContext};
 use crate::task::TaskOutcome;
 
+use super::super::delegation_brief::{is_brief_of_kind, PLANNING_KIND};
 use super::super::emit::{emit, emit_backlog_changed, reconcile_waiting};
 use super::super::error::{FlowError, RequestOutcome};
 use super::super::runs::{auto_pause_on_limit, begin_run, end_run, interrupt_paused_run, pause_run};
-use super::batch::{self, finish_item, mark_deferred_failed, register_main_branch, release_branch, seal_batch, settle_or_defer_runs, BranchOutcome};
+use super::batch::{
+    self, close_branch, finish_item, flush_card_settlements_if_settled, mark_deferred_failed,
+    mark_user_order, register_main_branch, release_branch, seal_batch, settle_or_defer_runs, BranchOutcome,
+};
 use super::exchange::{run_exchange, ExchangeRequest};
 use super::job_queue::{combine_queued_jobs, drain_next_jobs_with_db, set_running_item};
 use super::lifecycle::{report_failure, set_agents_idle};
-use super::parallel::run_parallel_item;
+use super::parallel::{run_parallel_item, ParallelItemRequest};
 use super::waiting::drain_waiting;
 
 // Cabeçalho do pedido "Executar" de um card, montado em src/features/backlog/runPrompt.ts (RUN_TITLE_PREFIX):
@@ -78,8 +82,36 @@ pub(super) async fn run_flow(
         let journal = match prepare_job(app, state, &key, &mut job, parallel_run) {
             Ok(journal) => journal,
             Err(error) => {
+                let failed_item = job.item_id().map(str::to_string);
                 fail_job(app, state, &key, &mut job);
-                return Err(error);
+                if let Some(item) = failed_item.as_deref() {
+                    let _ = close_branch(state, key.project_id, item, true);
+                    flush_card_settlements_if_settled(
+                        app,
+                        state,
+                        key.project_id,
+                        item,
+                        Some(RequestOutcome::Failed),
+                    );
+                }
+                if reported.is_ok() {
+                    reported = Err(error);
+                }
+                first.get_or_insert(RequestOutcome::Failed);
+                let drained = drain_next_jobs_with_db(app.state::<DbState>().db(), state, key.clone())?;
+                if drained.is_empty() {
+                    reconcile_waiting(app, state, key.project_id);
+                    batch::flush_deferred_wake(app, state, key.project_id, &key.agent);
+                    drain_waiting(app, state, key.project_id);
+                    return reported.map(|()| first.unwrap_or(RequestOutcome::Failed));
+                }
+                let (next, extra_run_ids) = combine_queued_jobs(locale_from_app(app), drained);
+                job = FlowJob {
+                    request: next.text,
+                    context: next.context,
+                    extra_run_ids,
+                };
+                continue;
             }
         };
         let step = run_step(app, state, &key, &job, parallel_run, team).await;
@@ -107,6 +139,8 @@ pub(super) async fn run_flow(
                 batch: batch_id,
                 parallel_result: step.parallel_result,
                 reply_to: job.context.reply_to.as_ref(),
+                awaits_return: job.context.awaits_return,
+                planning: is_brief_of_kind(&job.request, PLANNING_KIND),
                 feedback: job.context.feedback,
                 interrupted_by_user: verdict.interrupted_by_user,
             },
@@ -139,6 +173,9 @@ fn prepare_job(
     parallel_run: Option<u64>,
 ) -> Result<Option<i64>, FlowError> {
     start_item_work(app, key.project_id, job.item_id(), &job.request)?;
+    if let Some(item_id) = job.item_id().filter(|_| is_explicit_run(&job.request)) {
+        mark_user_order(state, key.project_id, item_id)?;
+    }
     set_running_item(state, key, job.item_id())?;
     register_main_branch(state, key.project_id, job.item_id())?;
     let journal_run = if job.context.parallel {
@@ -146,10 +183,30 @@ fn prepare_job(
     } else {
         job.context.run_id
     };
-    match job.context.resumed_run.take() {
-        Some(id) => Ok(Some(id)),
-        None => begin_run(app, key, &job.request, job.item_id(), journal_run),
+    let journal = match job.context.resumed_run.take() {
+        Some(id) => Some(id),
+        None => begin_run(app, key, &job.request, job.item_id(), journal_run)?,
+    };
+    // O aviso vai só no texto da troca: no registro ele voltaria repetido a cada retomada.
+    if awaits_plan_approval(app, key.project_id, job)? {
+        job.request.push_str("\n\n");
+        job.request.push_str(i18n::text(locale_from_app(app), "orchestrator.wake.planAwaitsApproval"));
     }
+    Ok(journal)
+}
+
+fn awaits_plan_approval(app: &AppHandle, project_id: i64, job: &FlowJob) -> Result<bool, FlowError> {
+    let Some(item_id) = job.item_id() else {
+        return Ok(false);
+    };
+    if is_explicit_run(&job.request) {
+        return Ok(false);
+    }
+    Ok(app.state::<DbState>().require()?.has_proposed_plan(project_id, item_id)?)
+}
+
+fn is_explicit_run(request: &str) -> bool {
+    request.trim_start().starts_with(RUN_ITEM_PREFIX)
 }
 
 fn fail_job(app: &AppHandle, state: &AppState, key: &SessionKey, job: &mut FlowJob) {
@@ -184,6 +241,7 @@ async fn run_step(
                 channel_id: context.channel_id,
                 run_id: context.run_id,
                 reply_to: context.reply_to.as_ref(),
+                awaits_return: context.awaits_return,
                 user_authored: context.user_authored,
             },
         )
@@ -195,7 +253,22 @@ async fn run_step(
         };
     }
     let run_id = context.run_id.or(parallel_run);
-    let item = run_parallel_item(app, state, key.clone(), &job.request, job.item_id(), context.channel_id, run_id, context.batch, team).await;
+    let item = run_parallel_item(
+        app,
+        state,
+        ParallelItemRequest {
+            key: key.clone(),
+            request: &job.request,
+            item_id: job.item_id(),
+            channel_id: context.channel_id,
+            run_id,
+            batch: context.batch,
+            reply_to: context.reply_to.as_ref(),
+            feedback: context.feedback,
+        },
+        team,
+    )
+    .await;
     let in_batch = context.batch.is_some();
     match item {
         Ok((outcome, reply)) if in_batch => StepRun {
@@ -228,7 +301,7 @@ fn judge(
     let stopped = match &exchange {
         Ok(TaskOutcome::Finished) => None,
         Ok(_) => Some(UNFINISHED_EXCHANGE.to_string()),
-        Err(error) => Some(error.user_message().lines().next().unwrap_or_default().to_string()),
+        Err(error) => Some(error.user_message_in(locale_from_app(app)).lines().next().unwrap_or_default().to_string()),
     };
     let (outcome, limit, paused_mid_flow) = match exchange {
         Ok(TaskOutcome::Finished) => (RequestOutcome::Finished, None, false),
@@ -251,7 +324,7 @@ fn judge(
                     project_id: key.project_id,
                     window: limit_info.map(|l| l.window),
                     resets_at: limit_info.map(|l| l.resets_at).filter(|&r| r > 0),
-                    message: error.user_message(),
+                    message: error.user_message_in(locale_from_app(app)),
                     channel_id: job.context.channel_id,
                     item_id: job.context.item_id.clone(),
                 },
@@ -312,11 +385,13 @@ fn start_item_work(
     let state = app.state::<DbState>();
     let db = state.require().map_err(card_start)?;
     if let Ok(card) = db.read_card(project_id, item_id) {
-        let explicit_run = request.trim_start().starts_with(RUN_ITEM_PREFIX);
+        let explicit_run = is_explicit_run(request);
         if card.state == PROPOSED_STATE && explicit_run {
             let _ = db.approve_proposed_plan(project_id, item_id);
         } else {
-            let unapproved = UNAPPROVED_STATES.contains(&card.state.as_str());
+            // O plano gravado por save_item_plan não muda o estado do card: a proposta em aberto está em item_plans.
+            let unapproved = UNAPPROVED_STATES.contains(&card.state.as_str())
+                || (!explicit_run && db.has_proposed_plan(project_id, &card.id).map_err(card_start)?);
             let in_backlog = card.column.as_deref() == Some(BACKLOG_COLUMN);
             if unapproved || (in_backlog && !explicit_run) {
                 return Ok(());

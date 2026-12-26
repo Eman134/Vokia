@@ -1,5 +1,6 @@
 use std::path::{Path, PathBuf};
 use std::sync::atomic::{AtomicU32, Ordering};
+use std::sync::{Mutex, MutexGuard, PoisonError};
 
 use serde_json::{json, Value};
 use tauri::Manager;
@@ -8,9 +9,16 @@ use super::backlog_tests::{world, Caller, World};
 use crate::db::NewProject;
 use crate::orchestrator::command_consent::{COMMAND_CONFIRM_ALLOW, COMMAND_CONFIRM_DENY};
 use crate::permissions::ExecutionMode;
+use crate::session_key::SessionKey;
 use crate::state::AppState;
 
 static NEXT_DIR: AtomicU32 = AtomicU32::new(0);
+static PROJECT_CREATION: Mutex<()> = Mutex::new(());
+
+// O app cria um projeto por vez em todo o processo: dois testes em paralelo recusariam a criação um do outro.
+fn exclusive_creation() -> MutexGuard<'static, ()> {
+    PROJECT_CREATION.lock().unwrap_or_else(PoisonError::into_inner)
+}
 
 const AGENT_REPLY: &str = "Continuei depois da confirmação";
 const NEW_PROJECT: &str = "Projeto confirmado";
@@ -28,7 +36,7 @@ pub(super) struct Sandbox {
 impl Sandbox {
     // CLI falsa que anota cada mensagem recebida (argumento -p ou linha NDJSON no stdin) e responde com sucesso.
     pub(super) fn new() -> Sandbox {
-        let dir = std::env::temp_dir().join(format!(
+        let dir = crate::test_dirs::temp_dir().join(format!(
             "vokia-command-confirmation-{}-{}",
             std::process::id(),
             NEXT_DIR.fetch_add(1, Ordering::SeqCst)
@@ -113,7 +121,7 @@ pub(super) fn setup(world: &World, sandbox: &Sandbox) -> (i64, Caller) {
     let state = world.app.state::<AppState>();
     state
         .permissions
-        .set_mode(world.app.handle(), project, ExecutionMode::Auto)
+        .set_mode(world.app.handle(), crate::permissions::ExecutionOrigin::project(project), ExecutionMode::Auto)
         .expect("modo auto");
     let ember = crate::agents::Agent::ember();
     (project, world.agent(ember.as_str(), "Ember", project))
@@ -164,6 +172,7 @@ fn project_named(world: &World, name: &str) -> bool {
 
 #[test]
 fn aprovar_executa_o_comando_e_o_agente_continua_com_o_resultado() {
+    let _creation = exclusive_creation();
     let world = world();
     let sandbox = Sandbox::new();
     let (_, ember) = setup(&world, &sandbox);
@@ -174,7 +183,7 @@ fn aprovar_executa_o_comando_e_o_agente_continua_com_o_resultado() {
 
     answer(&world, id, COMMAND_CONFIRM_ALLOW);
 
-    assert!(project_named(&world, NEW_PROJECT), "a aprovação executa o comando");
+    assert!(project_named(&world, NEW_PROJECT), "a aprovação executa o comando: {}", sandbox.received());
     let received = sandbox.received();
     assert!(
         received.contains("create_project") && received.contains(NEW_PROJECT),
@@ -198,6 +207,26 @@ fn recusar_nao_executa_e_o_agente_continua_sabendo_da_recusa() {
         received.contains("create_project") && (received.contains("recusou") || received.contains("declined")),
         "o agente deve ser acordado com a recusa: {received}"
     );
+}
+
+// Falha coberta: com o Ember ainda no turno que pediu a confirmação, a recusa ia para uma réplica sem o histórico e o
+// Ember seguia achando que o cartão estava aberto.
+#[test]
+fn recusa_com_o_agente_ocupado_espera_na_fila_de_quem_pediu() {
+    let world = world();
+    let sandbox = Sandbox::new();
+    let (project, ember) = setup(&world, &sandbox);
+    let key = SessionKey { project_id: project, agent: crate::agents::Agent::ember() };
+    let id = request_confirmation(&world, &ember, "create_project", create_project_args(&sandbox.folder("ocupado")));
+    let state = world.app.state::<AppState>();
+    state.flow.lock().unwrap().pending.insert(key.clone(), Default::default());
+
+    answer(&world, id, COMMAND_CONFIRM_DENY);
+
+    let flow = state.flow.lock().unwrap();
+    let queued: Vec<&str> = flow.pending[&key].iter().map(|job| job.text.as_str()).collect();
+    assert!(queued.len() == 1 && queued[0].contains("create_project"), "{queued:?}");
+    assert_eq!(sandbox.received(), "", "nenhuma outra instância é acordada");
 }
 
 #[test]
@@ -227,6 +256,7 @@ fn answered_decisions(world: &World, who: &Caller, arguments: Value) -> Vec<Valu
 
 #[test]
 fn consentimento_respondido_fica_no_historico_e_o_pendente_nao() {
+    let _creation = exclusive_creation();
     let world = world();
     let sandbox = Sandbox::new();
     let (project, ember) = setup(&world, &sandbox);
@@ -253,4 +283,97 @@ fn consentimento_respondido_fica_no_historico_e_o_pendente_nao() {
         "só os respondidos, em ordem, com a resposta gravada"
     );
     assert_eq!(history[0]["kind"], "consentimento");
+}
+
+#[test]
+fn delete_backlog_item_com_cascade_apaga_plano_e_etapas_apos_aprovacao() {
+    let world = world();
+    let sandbox = Sandbox::new();
+    let (project, ember) = setup(&world, &sandbox);
+    let card = world
+        .db()
+        .create_card(
+            project,
+            &crate::db::NewCard {
+                title: "Card em cascata".to_string(),
+                description: None,
+                origin: "usuario".to_string(),
+                links: Vec::new(),
+            },
+        )
+        .unwrap();
+    let plan: crate::db::ItemPlanInput =
+        serde_json::from_value(json!({ "state": "proposto", "proposal": "Resumo\n#lote 1|Base|Meta\n- Tarefa" })).unwrap();
+    world.db().save_item_plan(project, &card.id, &plan).unwrap();
+
+    let arguments = json!({ "projectId": project, "itemId": card.id, "cascade": true });
+    let id = request_confirmation(&world, &ember, "delete_backlog_item", arguments);
+    answer(&world, id, COMMAND_CONFIRM_ALLOW);
+
+    assert!(world.db().list_backlog(project).unwrap().items.is_empty());
+    assert!(world.db().list_artifacts(project).unwrap().is_empty());
+}
+
+#[test]
+fn agente_fixa_um_terminal_aberto_so_depois_da_aprovacao() {
+    let world = world();
+    let sandbox = Sandbox::new();
+    let (_, ember) = setup(&world, &sandbox);
+    let handle = world.app.handle();
+    let request = serde_json::from_value(json!({ "providerId": "shell" })).expect("pedido de terminal");
+    let terminal = crate::commands::pty::pty_spawn_exec(handle, request).expect("terminal");
+    let kept = || world.app.state::<AppState>().pty.list_raw(false)[0].keep_awake;
+
+    let id = request_confirmation(&world, &ember, "pty_set_keep_awake", json!({ "id": terminal.id, "keepAwake": true }));
+    assert!(!kept(), "nada muda antes da confirmação");
+    answer(&world, id, COMMAND_CONFIRM_ALLOW);
+
+    assert!(kept());
+    assert_eq!(world.db().terminals_kept_awake().unwrap(), vec![terminal.id.clone()]);
+    world.app.state::<AppState>().pty.kill(handle, &terminal.id).expect("fechar");
+    assert!(world.db().terminals_kept_awake().unwrap().is_empty(), "terminal fechado não deixa rastro");
+}
+
+#[test]
+fn agente_reordena_terminais_so_depois_da_aprovacao() {
+    let world = world();
+    let sandbox = Sandbox::new();
+    let (_, ember) = setup(&world, &sandbox);
+    let handle = world.app.handle();
+    let req = || serde_json::from_value(json!({ "providerId": "shell" })).expect("pedido de terminal");
+    let first = crate::commands::pty::pty_spawn_exec(handle, req()).expect("primeiro terminal");
+    let second = crate::commands::pty::pty_spawn_exec(handle, req()).expect("segundo terminal");
+    let current_ids = || {
+        world
+            .app
+            .state::<AppState>()
+            .pty
+            .list_raw(false)
+            .into_iter()
+            .map(|s| s.id)
+            .collect::<Vec<_>>()
+    };
+
+    assert_eq!(current_ids(), vec![first.id.clone(), second.id.clone()]);
+    let id = request_confirmation(
+        &world,
+        &ember,
+        "pty_reorder_sessions",
+        json!({ "orderedIds": [second.id.clone(), first.id.clone()] }),
+    );
+    assert_eq!(current_ids(), vec![first.id.clone(), second.id.clone()], "nada muda antes da confirmação");
+    answer(&world, id, COMMAND_CONFIRM_ALLOW);
+
+    assert_eq!(current_ids(), vec![second.id.clone(), first.id.clone()]);
+    let persisted: Vec<String> = world
+        .db()
+        .load_pty_workspace()
+        .unwrap()
+        .sessions
+        .into_iter()
+        .map(|s| s.id)
+        .collect();
+    assert_eq!(persisted, vec![second.id.clone(), first.id.clone()]);
+    world.app.state::<AppState>().pty.kill(handle, &first.id).expect("fechar primeiro");
+    world.app.state::<AppState>().pty.kill(handle, &second.id).expect("fechar segundo");
 }

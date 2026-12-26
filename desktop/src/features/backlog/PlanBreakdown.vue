@@ -478,7 +478,7 @@ function onRowKeydown(event: KeyboardEvent): void {
             <span class="text-tiny font-medium text-muted">{{ t('backlog.plan.breakdown.stepRoutingLabel') }}</span>
             <code
               v-if="stepRouteOf(step.who)?.model"
-              class="rounded-sm bg-surface px-1.5 py-0.5 text-[11px] text-ink"
+              class="rounded-sm bg-surface px-1.5 py-0.5 text-tiny text-ink"
             >
               {{ stepRouteOf(step.who)?.model }}
             </code>

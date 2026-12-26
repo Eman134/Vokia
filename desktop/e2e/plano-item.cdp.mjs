@@ -7,7 +7,7 @@ import { createCdp, selectBaseProject, sleep } from './cdp-comum.mjs'
 import { createKit, sameJson } from './apoio-fases.mjs'
 
 const [MODE, PHASE] = process.argv.slice(2)
-const IDENTIFIER = 'com.vokia.desktop.e2e25'
+const IDENTIFIER = process.env.IDENTIFIER ?? 'com.vokia.desktop.e2e25'
 const OUT_DIR = process.env.PERSIST_OUT_DIR
 const FAKE_DIR = process.env.FAKE_CLAUDE_DIR
 const SETTLE_MS = 250

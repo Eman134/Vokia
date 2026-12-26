@@ -8,7 +8,7 @@ use crate::db::{
 };
 
 use super::args::MemoryGraphSaveArgs;
-use super::compact_context::build_compact_memory_context;
+use super::compact_context::build_compact_memory_context_for_query;
 use super::context_graph::build_context_graph;
 use super::graph_model::{QueryIntent, REL_ARTIFACT_LINK, REL_CONFLICT_RISK, REL_TASK_PATH};
 use super::graph_prepopulate::{prepopulate_card_graph_from_plan, prepopulate_triage_graph_from_work_steps};
@@ -21,7 +21,7 @@ struct TempDbDir(PathBuf);
 
 impl TempDbDir {
     fn new() -> Self {
-        Self(std::env::temp_dir().join(format!(
+        Self(crate::test_dirs::temp_dir().join(format!(
             "vokia-context-graph-test-{}-{}",
             std::process::id(),
             NEXT_DIR.fetch_add(1, Ordering::SeqCst)
@@ -296,6 +296,7 @@ fn e2e_full_card_triage_plan_and_memory_graph_flow() {
     card.micro[0].status = "feito".to_string();
     card.micro[1].status = "em andamento".to_string();
     db.save_backlog_item(project_id, &card).unwrap();
+    db.move_backlog_item(project_id, &card.id, "In progress").unwrap();
 
     // 4. Outro agente consulta o grafo via palavra-chave (2-hop)
     let query_res = query_memory_graph(&db, project_id, "autenticacao", 10, QueryIntent::General)
@@ -305,10 +306,12 @@ fn e2e_full_card_triage_plan_and_memory_graph_flow() {
     assert!(query_res.compact_context.contains("[decisões]"));
 
     // 5. Contexto compacto injetado nas delegações contém decisões, palavras-chave e instruções
-    let compact = build_compact_memory_context(&db, project_id, Some("E2E-1"), Some("flint"), 2200);
+    let compact = build_compact_memory_context_for_query(&db, project_id, Some("E2E-1"), Some("flint"), None, 2200);
     assert!(compact.contains("[núcleo]"));
     assert!(compact.contains("[palavras-chave]"));
     assert!(compact.contains("memory_graph_query"));
+    assert!(compact.contains("find_symbol"));
+    assert!(compact.contains("search_workspace_files"));
 }
 
 #[test]
@@ -353,7 +356,126 @@ fn triage_work_steps_and_plan_prepopulate_card_graph_and_prioritize_context() {
         .iter()
         .any(|e| e.source_node == "card:TRI-1" && e.target_node == "file:src/notify/worker.rs"));
 
-    let compact = build_compact_memory_context(&db, project_id, Some("TRI-1"), Some("flint"), 2200);
+    let compact = build_compact_memory_context_for_query(&db, project_id, Some("TRI-1"), Some("flint"), None, 2200);
     assert!(compact.contains("[prioridade da task] TRI-1 (alta)"));
     assert!(compact.contains("[contexto triagem]"));
+}
+
+#[test]
+fn normalize_graph_path_strips_worktree_root_prefixes_and_temp_files() {
+    use super::file_touches::normalize_graph_path_for_project;
+
+    let root = r"C:\Users\Kayke\Documents\Projetos\Vokia";
+    assert_eq!(
+        normalize_graph_path_for_project(
+            r"create C:\Users\Kayke\AppData\Roaming\com.vokia.desktop\temp\worktrees\1\T18\desktop\src\App.vue",
+            Some(root)
+        ),
+        Some("desktop/src/App.vue".to_string())
+    );
+    assert_eq!(
+        normalize_graph_path_for_project(
+            r"C:\Users\Kayke\Documents\Projetos\Vokia\desktop\src-tauri\src\main.rs",
+            Some(root)
+        ),
+        Some("desktop/src-tauri/src/main.rs".to_string())
+    );
+    assert_eq!(
+        normalize_graph_path_for_project(
+            r"C:/Users/Kayke/Documents/Projetos/Vokia/.vokia/temp/item-165-antes-depois.html",
+            Some(root)
+        ),
+        None
+    );
+}
+
+#[test]
+fn compact_context_for_query_prioritizes_relevant_memories_over_static_pinned_and_honors_locale() {
+    use super::compact_context::build_compact_memory_context_for_query;
+    use crate::db::{MemoryCategory, MemoryOriginType, NewProjectMemory};
+
+    let dir = TempDbDir::new();
+    let db = dir.open();
+    let project_id = create_test_project(&db, "compact-query");
+    db.save_setting("app_language", "en-US").unwrap();
+
+    for i in 0..6 {
+        db.insert_project_memory(&NewProjectMemory {
+            id: &format!("pin-{i}"),
+            project_id,
+            fact: &format!("Macro architecture overview section {i} describing generic layout."),
+            source: "macro",
+            origin_type: MemoryOriginType::Auto,
+            pinned: true,
+            author: Some("ember"),
+            category: Some(MemoryCategory::Architecture),
+            now_ms: 100 + i,
+        })
+        .unwrap();
+    }
+    db.insert_project_memory(&NewProjectMemory {
+        id: "pitfall-migrations",
+        project_id,
+        fact: "SQLite migrations must be idempotent and never rely on creation-only schemas.",
+        source: "review",
+        origin_type: MemoryOriginType::Review,
+        pinned: false,
+        author: None,
+        category: Some(MemoryCategory::Pitfall),
+        now_ms: 200,
+    })
+    .unwrap();
+
+    let compact = build_compact_memory_context_for_query(
+        &db,
+        project_id,
+        None,
+        Some("flint"),
+        Some("SQLite migrations idempotent"),
+        1800,
+    );
+    assert!(compact.contains("[project memory & graph — layers]"), "{compact}");
+    assert!(compact.contains("SQLite migrations must be idempotent"), "{compact}");
+    assert!(!compact.contains("Vokia Tools"), "{compact}");
+}
+
+#[test]
+fn query_memory_graph_omits_vokia_tools_on_domain_queries_and_cleans_edges_on_forget() {
+    let dir = TempDbDir::new();
+    let db = dir.open();
+    let project_id = create_test_project(&db, "graph-tools-filter");
+
+    let saved = save_memory_graph_fact(
+        &db,
+        MemoryGraphSaveArgs {
+            project_id,
+            fact: "Checkout payments use idempotency keys persisted in SQLite.".to_string(),
+            category: Some("decisao".to_string()),
+            files: vec![],
+            card_id: None,
+            author: Some("argo".to_string()),
+            wing: None,
+            room: None,
+            supersede_id: None,
+            keywords: vec!["checkout".to_string(), "idempotency".to_string()],
+            relations: vec![],
+        },
+    )
+    .unwrap();
+
+    let domain_res = query_memory_graph(&db, project_id, "checkout idempotency", 10, QueryIntent::default()).unwrap();
+    assert!(!domain_res.nodes.iter().any(|n| n.id.starts_with("vokia-tool:")));
+    assert!(!domain_res.compact_context.contains("Vokia Tools"));
+
+    let tools_res = query_memory_graph(&db, project_id, "vokia tools", 10, QueryIntent::default()).unwrap();
+    assert!(tools_res.nodes.iter().any(|n| n.id.starts_with("vokia-tool:")));
+
+    assert!(!db.list_memory_edges(project_id).unwrap().is_empty());
+    db.forget_project_memory(project_id, &saved.id).unwrap();
+    assert!(
+        db.list_memory_edges(project_id)
+            .unwrap()
+            .into_iter()
+            .all(|e| e.source_node != format!("memory:{}", saved.id) && e.target_node != format!("memory:{}", saved.id))
+    );
 }

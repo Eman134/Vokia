@@ -7,7 +7,7 @@ use sha2::{Digest, Sha256};
 
 use crate::db::{Db, MemoryEvidence};
 
-use super::learning::normalize_graph_path;
+use super::learning::normalize_graph_path_for_project;
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(rename_all = "lowercase")]
@@ -53,19 +53,30 @@ pub(crate) fn record_memory_evidence(
     project_id: i64,
     memory_id: &str,
     files: &[String],
+    worktree: Option<&Path>,
     now_ms: i64,
 ) -> Result<(), String> {
     let Some(root) = project_root(db, project_id) else {
         return Ok(());
     };
-    for path in files.iter().filter_map(|raw| normalize_graph_path(raw)) {
+    let root_str = root.to_string_lossy().to_string();
+    for path in files
+        .iter()
+        .filter_map(|raw| normalize_graph_path_for_project(raw, Some(&root_str)))
+    {
         if !is_concrete_path(&path) {
             continue;
         }
-        let full = root.join(&path);
-        if !full.is_file() {
-            continue;
-        }
+        let full = match worktree.map(|wt| wt.join(&path)).filter(|p| p.is_file()) {
+            Some(wt_file) => wt_file,
+            None => {
+                let main_file = root.join(&path);
+                if !main_file.is_file() {
+                    continue;
+                }
+                main_file
+            }
+        };
         let bytes = std::fs::read(&full)
             .map_err(|e| format!("{}: {e}", full.display()))?;
         db.record_memory_evidence(

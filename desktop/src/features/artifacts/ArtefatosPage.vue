@@ -1,8 +1,7 @@
 <script setup lang="ts">
-import { ArrowLeft } from 'lucide-vue-next'
-import { computed, ref } from 'vue'
+import { ArrowLeft, FolderPlus, Upload } from 'lucide-vue-next'
+import { computed, ref, watch } from 'vue'
 import { useI18n } from 'vue-i18n'
-import { PAGE_LABELS } from '../../shell/railNav'
 import { useNavigation } from '../../shell/useNavigation'
 import { usePrototypeEditor } from '../prototype/usePrototypeEditor'
 import { DOT_GRID_CLASSES } from '../../ui/dotGrid'
@@ -12,8 +11,8 @@ import UiButton from '../../ui/UiButton.vue'
 import UiCreateButton from '../../ui/UiCreateButton.vue'
 import UiEmpty from '../../ui/UiEmpty.vue'
 import UiIcon from '../../ui/UiIcon.vue'
-import UiPageHeader from '../../ui/UiPageHeader.vue'
 import UiSkeleton from '../../ui/UiSkeleton.vue'
+import UiTooltip from '../../ui/UiTooltip.vue'
 import { useProjects } from '../projects/useProjects'
 import { composerDraftKey, useConversationDrafts } from '../team/useConversationDrafts'
 import { useFeed } from '../team/useFeed'
@@ -21,6 +20,8 @@ import type { ArtifactDocument } from './artifactApi'
 import ArtifactContextMenu from './ArtifactContextMenu.vue'
 import ArtifactDocumentView from './ArtifactDocumentView.vue'
 import PrototypeCanvasView from '../prototype/PrototypeCanvasView.vue'
+import ArtifactDropZone from './drop/ArtifactDropZone.vue'
+import type { DropMode } from './drop/useArtifactDrop'
 import ArtifactEditorDialog from './ArtifactEditorDialog.vue'
 import type { ArtifactGroupId } from './artifactBrowse'
 import { groupLabel, kindTabLabel } from './artifactsCopy'
@@ -28,6 +29,8 @@ import { documentKindOf, FILES_SECTION } from './page/documentSection'
 import ArtifactGroupSection from './page/ArtifactGroupSection.vue'
 import ArtifactGroupsBar from './page/ArtifactGroupsBar.vue'
 import { ALL_GROUPS_FILTER } from './page/artifactGroupFilter'
+import ArtifactsEmptyState from './page/ArtifactsEmptyState.vue'
+import ArtifactTriageConsent from './page/ArtifactTriageConsent.vue'
 import ArtifactsToolbar from './page/ArtifactsToolbar.vue'
 import { useArtifactBrowse } from './page/useArtifactBrowse'
 import { useArtifactCatalog } from './page/useArtifactCatalog'
@@ -40,7 +43,7 @@ import { isTextArtifact } from './artifactEditing'
 import { useArtifacts } from './useArtifacts'
 
 const PROTOTYPE_KIND = 'prototipo'
-const PAGE_CLASSES = `flex min-h-0 min-w-0 flex-1 flex-col gap-4 overflow-hidden ${PAGE_INSET_CLASSES}`
+const PAGE_CLASSES = `flex min-h-0 min-w-0 flex-1 flex-col gap-3 overflow-hidden ${PAGE_INSET_CLASSES}`
 // O canvas do protótipo já tem pan e zoom: ocupa a página inteira, sem margem, cabeçalho nem rolagem própria.
 const FULL_BLEED_PAGE_CLASSES = 'relative flex min-h-0 min-w-0 flex-1 flex-col overflow-hidden'
 const FLOATING_BACK_CLASSES = 'absolute top-3 z-20'
@@ -56,14 +59,23 @@ const drafts = useConversationDrafts()
 const feed = useFeed()
 const { kindLabelOf } = useEntryPresentation()
 const groupFilter = ref<string>(ALL_GROUPS_FILTER)
+const creatingGroup = ref(false)
 const { filter, filterOptions, plans, documents, total, catalog, inTab } = useArtifactCatalog()
 const browse = useArtifactBrowse({ catalog, inTab, groupFilter })
 const { view, showArchived, groups, archivedEntries, filtering, showGroupTitles, stateOptions, stateModel } = browse
 const opened = useOpenedArtifact(plans, groupFilter)
 const { openedPlan, openedDocument, viewingDocument } = opened
 const fullBleedPrototype = computed(() => viewingDocument.value && openedDocument.value?.kind === 'prototipo')
+const showGroupsBar = computed(() => artifacts.groups.length > 0 || creatingGroup.value)
 const editor = ref<{ document?: ArtifactDocument } | null>(null)
 const importing = ref(false)
+const draftOpen = ref(false)
+watch(opened.opened, () => (draftOpen.value = false))
+// Um rascunho aberto e o canvas de protótipo ficam de fora: abrir o artefato novo descartaria o que está em edição.
+const dropMode = computed<DropMode>(() => {
+  if (artifacts.loadedProjectId === null || editor.value || importing.value || draftOpen.value || fullBleedPrototype.value) return 'off'
+  return openedPlan.value || viewingDocument.value ? 'links' : 'all'
+})
 const actions = useArtifactContextActions({
   openEntry: opened.openEntry,
   closeIfOpen: (...ids) => {
@@ -77,6 +89,18 @@ function goBack(): void {
   const origin = navigation.takeArtifactReturnPage()
   opened.back()
   if (origin !== null) navigation.goTo(origin)
+}
+
+function chooseEmptyAction(action: 'document' | 'import' | 'prototype' | 'conversation'): void {
+  if (action === 'document') editor.value = {}
+  else if (action === 'import') importing.value = true
+  else {
+    const projectId = projects.selected?.id
+    if (action === 'prototype' && projectId !== undefined) {
+      drafts.setText(composerDraftKey('conversation', projectId, feed.screen), t('artifacts.prototypeDraft'))
+    }
+    navigation.openConversation()
+  }
 }
 
 function sectionLabel(id: string): string {
@@ -94,6 +118,10 @@ function imported(itemId: string): void {
 function importedDocument(documentId: string): void {
   importing.value = false
   opened.openDocument(documentId)
+}
+
+function dropped(documents: ArtifactDocument[]): void {
+  if (documents.length === 1) opened.openDocument(documents[0].id)
 }
 
 function openEdit(): void {
@@ -125,28 +153,21 @@ function saved(document: ArtifactDocument): void {
       <UiIcon :icon="ArrowLeft" :size="14" class="shrink-0 text-muted" />
       <span>{{ t('common.back') }}</span>
     </button>
-    <UiPageHeader v-else :title="PAGE_LABELS.canvas" class="shrink-0">
-      <template #actions>
-        <button
-          v-if="openedPlan || viewingDocument"
-          type="button"
-          :class="TOOLBAR_BUTTON_CLASSES"
-          :data-testid="viewingDocument ? 'artifacts-back' : 'artifacts-plan-back'"
-          @click="goBack"
-        >
-          <UiIcon :icon="ArrowLeft" :size="14" class="shrink-0 text-muted" />
-          <span>{{ t('common.back') }}</span>
-        </button>
-        <UiButton v-if="!opened.opened.value" variant="quiet" size="lg" data-testid="plan-import-open-dialog" :disabled="!projects.selected" @press="importing = true">
-          {{ t('artifacts.import.button') }}
-        </UiButton>
-        <UiCreateButton v-if="!opened.opened.value" :disabled="!projects.selected" data-testid="artifacts-new" @press="editor = {}">{{ t('artifacts.newArtifact') }}</UiCreateButton>
-      </template>
-    </UiPageHeader>
+    <div v-else-if="openedPlan || viewingDocument" class="flex shrink-0 items-center justify-between gap-2">
+      <button
+        type="button"
+        :class="TOOLBAR_BUTTON_CLASSES"
+        :data-testid="viewingDocument ? 'artifacts-back' : 'artifacts-plan-back'"
+        @click="goBack"
+      >
+        <UiIcon :icon="ArrowLeft" :size="14" class="shrink-0 text-muted" />
+        <span>{{ t('common.back') }}</span>
+      </button>
+    </div>
 
-    <div :class="fullBleedPrototype ? 'flex min-h-0 flex-1' : 'flex min-h-0 flex-1 flex-col gap-4.5 overflow-y-auto'">
+    <div :class="fullBleedPrototype ? 'flex min-h-0 flex-1' : 'flex min-h-0 flex-1 flex-col gap-3 overflow-y-auto'">
       <template v-if="openedPlan">
-        <PlanArtifact :key="openedPlan.item.id" :item="openedPlan.item" :proposal="openedPlan.proposal" :state="openedPlan.state" :stages="openedPlan.stages" @removed="opened.back" />
+        <PlanArtifact :key="openedPlan.item.id" :item="openedPlan.item" :proposal="openedPlan.proposal" :state="openedPlan.state" :stages="openedPlan.stages" @removed="opened.back" @editing="draftOpen = $event" />
       </template>
 
       <template v-else-if="viewingDocument">
@@ -158,6 +179,7 @@ function saved(document: ArtifactDocument): void {
           :document="openedDocument"
           :kind-label="kindLabelOf(openedDocument.kind)"
           @edit="openEdit"
+          @editing="draftOpen = $event"
           @removed="opened.back"
           @back="goBack"
           @open-document="opened.openDocument"
@@ -166,8 +188,38 @@ function saved(document: ArtifactDocument): void {
       </template>
 
       <template v-else>
-      <ArtifactsToolbar v-model:filter="filter" v-model:state="stateModel" v-model:view="view" :filter-options="filterOptions" :state-options="stateOptions" />
-      <ArtifactGroupsBar v-model="groupFilter" :documents="documents" />
+      <ArtifactsToolbar v-model:filter="filter" v-model:state="stateModel" v-model:view="view" :filter-options="filterOptions" :state-options="stateOptions">
+        <template #actions>
+          <UiTooltip v-if="!showGroupsBar" :text="t('artifacts.groups.new')">
+            <UiButton
+              variant="quiet"
+              size="sm"
+              class="px-2"
+              :disabled="!projects.selected || artifacts.saving"
+              :aria-label="t('artifacts.groups.new')"
+              data-testid="artifact-group-new"
+              @press="creatingGroup = true"
+            >
+              <UiIcon :icon="FolderPlus" :size="14" />
+            </UiButton>
+          </UiTooltip>
+          <UiTooltip :text="t('artifacts.import.button')">
+            <UiButton
+              variant="quiet"
+              size="sm"
+              class="px-2"
+              data-testid="plan-import-open-dialog"
+              :aria-label="t('artifacts.import.button')"
+              :disabled="!projects.selected"
+              @press="importing = true"
+            >
+              <UiIcon :icon="Upload" :size="14" />
+            </UiButton>
+          </UiTooltip>
+          <UiCreateButton :disabled="!projects.selected" data-testid="artifacts-new" @press="editor = {}">{{ t('artifacts.newArtifact') }}</UiCreateButton>
+        </template>
+      </ArtifactsToolbar>
+      <ArtifactGroupsBar v-if="showGroupsBar" v-model="groupFilter" v-model:creating="creatingGroup" :documents="documents" />
 
       <div class="relative flex flex-1 flex-col">
         <div aria-hidden="true" :class="DOT_GRID_CLASSES" />
@@ -203,7 +255,7 @@ function saved(document: ArtifactDocument): void {
         </div>
         <div v-else class="relative flex flex-1 items-center justify-center">
           <UiSkeleton v-if="artifacts.loading && total === 0" type="list-item-two-line" :count="4" class="w-full max-w-2xl" />
-          <UiEmpty v-else-if="total === 0" :title="t('artifacts.emptyTitle')" />
+          <ArtifactsEmptyState v-else-if="total === 0" :has-project="projects.selected !== null" @choose="chooseEmptyAction" />
           <UiEmpty v-else :title="t('artifacts.nothingFound')">
             <template #action>
               <UiButton variant="quiet" size="sm" data-testid="artifacts-clear-filters" @press="browse.clearFilters">{{ t('artifacts.clearFilters') }}</UiButton>
@@ -214,6 +266,8 @@ function saved(document: ArtifactDocument): void {
       </template>
     </div>
 
+    <ArtifactDropZone :mode="dropMode" @imported="dropped" />
+    <ArtifactTriageConsent />
     <ArtifactEditorDialog v-if="editor" :document="editor.document" @close="editor = null" @saved="saved" />
     <PlanImportDialog v-if="importing" @close="importing = false" @done="imported" @done-document="importedDocument" />
     <ArtifactContextMenu
@@ -221,10 +275,12 @@ function saved(document: ArtifactDocument): void {
       :x="actions.menu.value.x"
       :y="actions.menu.value.y"
       :can-edit="isTextArtifact(actions.menu.value.entry.document)"
+      :can-rename="Boolean(actions.menu.value.entry.document)"
       :archived="Boolean(actions.menu.value.entry.archivedAt)"
       @close="actions.close"
       @open="actions.open"
       @copy-mention="actions.copyMention"
+      @rename="actions.rename"
       @edit="actions.edit"
       @export="actions.exportMarkdown"
       @archive="actions.toggleArchived"

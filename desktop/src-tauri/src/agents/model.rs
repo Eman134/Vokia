@@ -102,6 +102,49 @@ pub struct AgentProfile {
     pub backup_mode: Option<String>,
 }
 
+impl AgentProfile {
+    // Agente que só existe numa thread: sem provedor próprio, segue o padrão do app.
+    pub fn for_thread(id: &str, cli: &str, model: &str) -> Self {
+        Self {
+            id: Agent::from_stored(id).unwrap_or_else(Agent::ember),
+            name: id.to_string(),
+            role: String::new(),
+            role_id: None,
+            avatar: String::new(),
+            cli: cli.to_string(),
+            model: model.to_string(),
+            model_tier: None,
+            reasoning_effort: None,
+            follow_default_llm: cli.is_empty(),
+            fallback: Vec::new(),
+            command: String::new(),
+            builtin: false,
+            extra_instructions: String::new(),
+            title: None,
+            description: None,
+            chat_color: None,
+            extra_dirs: Vec::new(),
+            notification_mode: None,
+            backup_mode: None,
+        }
+    }
+
+    // Provedor e modelo escolhidos na thread valem no lugar dos do perfil, que nunca se misturam com eles.
+    pub fn running_on(mut self, cli: &str, model: &str) -> Self {
+        self.cli = cli.to_string();
+        self.model = model.to_string();
+        self.model_tier = None;
+        self.reasoning_effort = None;
+        self.follow_default_llm = false;
+        self.command = String::new();
+        self
+    }
+
+    pub fn has_own_llm(&self) -> bool {
+        self.follow_default_llm || !self.cli.trim().is_empty()
+    }
+}
+
 pub(super) fn default_follow_default_llm() -> bool {
     true
 }

@@ -8,6 +8,7 @@ use super::git_parse::{
     clean_git_ref, diff_range, parse_name_status_z, parse_porcelain_z, WorkspaceGitEntry, UNTRACKED,
 };
 use super::git_repo::{trimmed_text, GitRepo};
+use super::git_totals::{diff_totals, WorkspaceDiffTotals};
 
 const PORCELAIN_ALL: [&str; 4] = ["status", "--porcelain=v1", "-z", "-uall"];
 
@@ -22,6 +23,8 @@ pub(crate) struct WorkspaceGitStatusArgs {
     pub base_ref: Option<String>,
     #[serde(default)]
     pub target_ref: Option<String>,
+    #[serde(default)]
+    pub include_totals: bool,
 }
 
 #[derive(Serialize)]
@@ -30,15 +33,17 @@ pub(crate) struct WorkspaceGitStatus {
     pub is_git_repo: bool,
     pub branch: Option<String>,
     pub entries: Vec<WorkspaceGitEntry>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub totals: Option<WorkspaceDiffTotals>,
 }
 
 impl WorkspaceGitStatus {
     fn not_a_repo(branch: Option<String>) -> Self {
-        Self { is_git_repo: false, branch, entries: Vec::new() }
+        Self { is_git_repo: false, branch, entries: Vec::new(), totals: None }
     }
 
     fn repo(branch: Option<String>, entries: Vec<WorkspaceGitEntry>) -> Self {
-        Self { is_git_repo: true, branch, entries }
+        Self { is_git_repo: true, branch, entries, totals: None }
     }
 }
 
@@ -57,10 +62,15 @@ pub(crate) async fn workspace_git_status_exec(
         return Ok(WorkspaceGitStatus::not_a_repo(None));
     }
     let branch = Some(trimmed_text(&branch_out.stdout)).filter(|value| !value.is_empty());
-    match diff_range(base_ref, target_ref) {
-        Some(range) => ref_status(&git, branch, &range, target_ref.is_none()).await,
-        None => worktree_status(&git, branch).await,
+    let range = diff_range(base_ref, target_ref);
+    let mut status = match &range {
+        Some(range) => ref_status(&git, branch, range, target_ref.is_none()).await?,
+        None => worktree_status(&git, branch).await?,
+    };
+    if args.include_totals && status.is_git_repo {
+        status.totals = Some(diff_totals(&root, &git, range.as_deref(), &status.entries).await);
     }
+    Ok(status)
 }
 
 // Comparando com a árvore de trabalho, arquivos novos não aparecem no diff e entram pelo status.

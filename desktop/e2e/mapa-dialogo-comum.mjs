@@ -35,7 +35,7 @@ export function createMapDialog(cdp) {
     await sleep(SETTLE_MS)
   }
   async function openMap() {
-    await evaluate(`${STORE('navigation')}.goTo('conversas')`)
+    await evaluate(`${STORE('navigation')}.openConversation()`)
     await sleep(SETTLE_MS)
     await clickElement(`[...document.querySelectorAll('button')].find((button) => button.getAttribute('aria-label') === 'Mapa do time')`)
     await waitUntil(() => evaluate(`Boolean(document.querySelector('section[aria-label="Mapa"]'))`), 8000)

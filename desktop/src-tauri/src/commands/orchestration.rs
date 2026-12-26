@@ -24,7 +24,7 @@ fn load_team_and_seed(db: &Db, registry: &AgentRegistry) -> Result<crate::agents
     Ok(team)
 }
 
-// Líder fora do elenco é recusado antes da escrita; líder None é válido e limpa o líder do time.
+// Líder fora do elenco é recusado antes da escrita; líder None é válido e limpa o líder do flow.
 fn leader_in_cast(
     registry: &AgentRegistry,
     leader: Option<String>,
@@ -248,7 +248,7 @@ pub(crate) fn save_team_exec(app: &AppHandle, args: SaveTeamArgs) -> Result<Team
     })
 }
 
-// Os agentes do time ficam sem posição; o Ember assume os cards deles, com aviso no feed.
+// Os agentes do flow ficam sem posição; o Ember assume os cards deles, com aviso no feed.
 pub(crate) fn delete_team_exec(app: &AppHandle, args: DeleteTeamArgs) -> Result<(), String> {
     let registry = app.state::<AgentRegistry>();
     let cast = registry.team().map_err(|error| error.to_string())?;

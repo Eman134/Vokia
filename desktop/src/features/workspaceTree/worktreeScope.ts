@@ -33,12 +33,6 @@ export function screenThreadContext(screen: ConversationScreen): {
       parentId: screen.itemId,
     }
   }
-  if (screen.kind === 'copy') {
-    return {
-      itemId: screen.itemId ?? null,
-      parentId: null,
-    }
-  }
   return { itemId: null, parentId: null }
 }
 

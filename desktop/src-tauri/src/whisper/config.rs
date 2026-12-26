@@ -2,10 +2,13 @@ use serde::{Deserialize, Serialize};
 use tauri::{AppHandle, Manager};
 
 use crate::db::{DbState, SETTING_WHISPER_CONFIG};
+use crate::i18n::Locale;
 
 const DEFAULT_MODEL_ID: &str = "base";
-const DEFAULT_LANGUAGE: &str = "auto";
-const VALID_LANGUAGES: &[&str] = &["auto", "pt", "en", "es"];
+/// Acompanha o idioma do Vokia, resolvido a cada transcrição.
+const APP_LANGUAGE: &str = "app";
+const DEFAULT_LANGUAGE: &str = APP_LANGUAGE;
+const VALID_LANGUAGES: &[&str] = &[APP_LANGUAGE, "auto", "pt", "en", "es"];
 
 #[derive(Debug, Clone, Copy)]
 pub struct WhisperModelSpec {
@@ -48,25 +51,66 @@ pub const WHISPER_MODELS: &[WhisperModelSpec] = &[
     },
 ];
 
-#[derive(Debug, Clone, Serialize, Deserialize)]
-#[serde(rename_all = "camelCase")]
-pub struct WhisperConfig {
-    pub model: String,
-    pub language: String,
-    #[serde(default = "default_true")]
-    pub live_preview: bool,
+/// Quanto a chamada de voz espera antes de enviar o que ouviu.
+#[derive(Debug, Clone, Copy, Default, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "lowercase")]
+pub enum CallIntent {
+    Direct,
+    #[default]
+    Balanced,
+    Careful,
 }
 
-fn default_true() -> bool {
-    true
+/// Motor usado para transcrever áudio e voz no Vokia.
+#[derive(Debug, Clone, Copy, Default, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "kebab-case")]
+pub enum TranscriptionEngine {
+    #[default]
+    Whisper,
+    Hex,
+    OpenaiCompatible,
+    Deepgram,
+    CustomCli,
+}
+
+#[derive(Debug, Clone, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase", default)]
+pub struct WhisperConfig {
+    pub engine: TranscriptionEngine,
+    pub model: String,
+    pub language: String,
+    pub live_preview: bool,
+    /// Id do dispositivo no WebView; vazio usa o padrão do sistema.
+    pub microphone_id: String,
+    pub call_intent: CallIntent,
+    /// Caminho opcional do executável do Hex; vazio usa `hex` no PATH.
+    pub hex_path: String,
+    /// Comando externo com `{file}` (e opcional `{language}`).
+    pub custom_cli_command: String,
+    /// Base URL compatível com OpenAI (`/v1` ou `/v1/audio/transcriptions`).
+    pub api_url: String,
+    pub api_model: String,
+    pub api_key: String,
+    pub deepgram_api_key: String,
+    pub deepgram_model: String,
 }
 
 impl Default for WhisperConfig {
     fn default() -> Self {
         Self {
+            engine: TranscriptionEngine::default(),
             model: DEFAULT_MODEL_ID.to_string(),
             language: DEFAULT_LANGUAGE.to_string(),
             live_preview: true,
+            microphone_id: String::new(),
+            call_intent: CallIntent::default(),
+            hex_path: String::new(),
+            custom_cli_command: String::new(),
+            api_url: "https://api.openai.com/v1".to_string(),
+            api_model: "whisper-1".to_string(),
+            api_key: String::new(),
+            deepgram_api_key: String::new(),
+            deepgram_model: "nova-3".to_string(),
         }
     }
 }
@@ -81,6 +125,20 @@ pub fn normalize_language(lang: Option<&str>) -> String {
         candidate
     } else {
         DEFAULT_LANGUAGE.to_string()
+    }
+}
+
+pub fn app_whisper_language(locale: Locale) -> &'static str {
+    let tag = locale.tag();
+    tag.split_once('-').map_or(tag, |(language, _region)| language)
+}
+
+/// Idioma que vai para o whisper-cli, que não conhece a opção `app`.
+pub fn resolve_language(language: &str, locale: Locale) -> &str {
+    if language == APP_LANGUAGE {
+        app_whisper_language(locale)
+    } else {
+        language
     }
 }
 

@@ -15,7 +15,6 @@ let workspaceSnapshot = {
   state: {
     workspaceOpen: false,
     dockMode: true,
-    dockFraction: 0.6,
     layoutMode: 'columns',
     focusedId: 'pty-2',
     zoomedId: null,
@@ -181,7 +180,7 @@ test('workspace que estava aberto ao fechar reabre automaticamente quando o app 
   calls.length = 0
   workspaceSnapshot = {
     ...workspaceSnapshot,
-    state: { ...workspaceSnapshot.state, workspaceOpen: true },
+    state: { ...workspaceSnapshot.state, workspaceOpen: true, dockMode: false },
   }
   setActivePinia(createPinia())
   const { usePtyTerminals } = jiti('../src/features/terminal/usePtyTerminals.ts')
@@ -195,5 +194,20 @@ test('workspace que estava aberto ao fechar reabre automaticamente quando o app 
   assert.equal(calls.filter((c) => c.command === 'pty_restore_workspace').length, 1)
   assert.equal(pty.sessions.length, 2)
 
+  pty.stop()
+})
+
+test('com os terminais no panel, o app não abre a tela cheia ao iniciar', async () => {
+  calls.length = 0
+  workspaceSnapshot = { ...workspaceSnapshot, state: { ...workspaceSnapshot.state, workspaceOpen: true, dockMode: true } }
+  setActivePinia(createPinia())
+  const { usePtyTerminals } = jiti('../src/features/terminal/usePtyTerminals.ts')
+  const pty = usePtyTerminals()
+
+  await pty.start()
+  await pty.setAppReady(true)
+
+  assert.equal(pty.workspaceOpen, false)
+  assert.equal(pty.dockMode, true)
   pty.stop()
 })

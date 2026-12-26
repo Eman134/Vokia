@@ -9,7 +9,7 @@ import { STORE } from './composer-comum.mjs'
 import { BUTTON_BY_TEXT, createMapDialog, DIALOG, HEADER_ADD, SHIFT } from './mapa-dialogo-comum.mjs'
 
 const [MODE, PHASE] = process.argv.slice(2)
-const IDENTIFIER = 'com.vokia.desktop.e2eav4'
+const IDENTIFIER = process.env.IDENTIFIER ?? 'com.vokia.desktop.e2eav4'
 const DATA_DIR = process.env.PERSIST_DATA_DIR
 const OUT_DIR = process.env.PERSIST_OUT_DIR ?? 'e2e/evidencias-av4'
 const SETTING_KEY = 'avatar_profiles'
@@ -239,7 +239,7 @@ async function criar() {
   verify('o fallback por hash de "meu-robo" é outra arte (o teste distingue perfil de fallback)', fallback !== robotArt)
   const mapArt = await evaluate(`[...document.querySelectorAll('section[aria-label="Mapa"] svg[aria-label="Avatar de Bot"] g')].map((g) => g.innerHTML)`)
   verify('crit 3: o mapa mostra a arte da gota verde-água (não o fallback) para o Bot', mapArt.length === 1 && mapArt[0] === robotArt, mapArt.map((art) => art === fallback))
-  await evaluate(`${STORE('navigation')}.goTo('conversas')`)
+  await evaluate(`${STORE('navigation')}.openConversation()`)
   await sleep(SETTLE_MS)
   const listArt = await evaluate(`[...document.querySelectorAll('aside svg[aria-label="Avatar de Bot"] g')].map((g) => g.innerHTML)`)
   verify('crit 3: a lista de agentes (Conversas) mostra a arte do perfil', listArt.length === 1 && listArt[0] === robotArt, listArt.map((art) => art === fallback))

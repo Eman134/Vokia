@@ -17,7 +17,7 @@ import PrototypeHtmlFrame from './PrototypeHtmlFrame.vue'
 import PrototypeInlineEditBox from './PrototypeInlineEditBox.vue'
 import PrototypeLayersPanel, { type OutlineNode } from './PrototypeLayersPanel.vue'
 import PrototypeStageOverlays from './PrototypeStageOverlays.vue'
-import { CODE_DRAWER_WIDTH_REM, SIDE_PANEL_WIDTH_REM, STAGE_PADDING, stageSize } from './prototypeLayout'
+import { autoLayoutFrames, CODE_DRAWER_WIDTH_REM, SIDE_PANEL_WIDTH_REM, STAGE_PADDING, stageBounds } from './prototypeLayout'
 import { prototypeThemeCss } from './prototypeHtmlBridge'
 import { parsePrototypeBody } from './prototypeTypes'
 import { useCanvasCamera } from './useCanvasCamera'
@@ -64,7 +64,7 @@ const { assignee, pick: pickAssignee } = usePrototypeAssignee(documentRef)
 const selection = usePrototypeSelection(stageRef, camera.zoomScale)
 const actions = usePrototypeFrameActions({ document: documentRef, proto, onUpdated: (doc) => emit('updated', doc), showStatus, showError })
 const drag = usePrototypeFrameDrag(proto, camera.zoomScale, (frameId, position) => void actions.moveFrame(frameId, position))
-const stageBox = computed(() => stageSize(proto.value.frames, drag.positions.value))
+const stageBox = computed(() => stageBounds(proto.value.frames, drag.positions.value))
 const overlays = usePrototypeOverlays({ stage: stageRef, zoom: camera.zoomScale, proto, documentId: computed(() => props.document.id) })
 
 const codeFrame = computed(() => proto.value.frames.find((frame) => frame.id === codeFrameId.value) ?? null)
@@ -114,7 +114,7 @@ function sendToAgent(prompt: string): void {
   drafts.setText(composerDraftKey('conversation', projects.selected?.id ?? null, feed.screen), text)
   feed.notify(t('prototype.sentToAssignee', { agent: agentName, layer }))
   selection.clear()
-  navigation.goTo('conversas')
+  navigation.openConversation()
 }
 
 async function addComment(text: string): Promise<void> {
@@ -144,6 +144,13 @@ function requestFrame(preset: DevicePreset): void {
 
 function fitView(): void {
   camera.fitView(stageBox.value)
+}
+
+async function autoArrange(): Promise<void> {
+  const layout = autoLayoutFrames(proto.value.frames)
+  const moved = await actions.arrangeFrames(layout)
+  if (moved > 0) showStatus(t('prototype.autoArranged'))
+  fitWhenLaidOut()
 }
 
 // Espera o layout do canvas assentar para medir a área visível.
@@ -218,6 +225,7 @@ function attachEditor(): void {
       requestFrame,
       createCard: createBacklogCard,
       fitView,
+      autoArrange: () => void autoArrange(),
       closeEditBox: selection.clear,
       exportHtml: () => void actions.exportHtml(),
     },
@@ -231,6 +239,7 @@ onMounted(() => {
 watch(() => [props.document.id, props.document.title], attachEditor)
 watch(() => props.document.id, fitWhenLaidOut)
 watch([assignee, () => editor.active], () => (editor.assignee = assignee.value), { immediate: true })
+watch(selection.elements, (elements) => (editor.selectedElements = elements), { immediate: true })
 onBeforeUnmount(() => {
   editor.detach(editorId)
   if (flashTimer !== null) clearTimeout(flashTimer)
@@ -259,7 +268,7 @@ onBeforeUnmount(() => {
       >
         <PrototypeComparePane v-if="editor.comparing" class="px-10 pt-10" :version="editor.comparing" @close="editor.comparing = null" />
 
-        <div class="relative" :style="{ width: `${stageBox.width}px`, height: `${stageBox.height}px` }">
+        <div class="relative" :style="{ width: `${stageBox.x + stageBox.width}px`, height: `${stageBox.y + stageBox.height}px` }">
           <div
             v-for="frame in proto.frames"
             :key="frame.id"
@@ -277,6 +286,7 @@ onBeforeUnmount(() => {
               :animate="prefs.prototypeAssembleAnimation"
               :theme-css="themeCss"
               :assets="proto.assets"
+              :components="proto.components"
               :tool="editor.tool"
               :highlighted="selection.frameIds.value.has(frame.id)"
               :dragging="drag.dragging.value !== null"
@@ -301,8 +311,7 @@ onBeforeUnmount(() => {
         <PrototypeStageOverlays
           :cursors="overlays.cursors.value"
           :pins="overlays.pins.value"
-          :links="overlays.links.value"
-          :assembly="overlays.assembly.value"
+          :assemblies="overlays.assemblies.value"
           @resolve="actions.changeComment({ action: 'resolve', commentId: $event })"
           @remove="actions.changeComment({ action: 'delete', commentId: $event })"
         />

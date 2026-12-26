@@ -1,7 +1,7 @@
-use std::collections::{HashSet, VecDeque};
+use std::collections::HashSet;
 use std::io::Read;
 use std::path::{Path, PathBuf};
-use std::sync::atomic::{AtomicBool, Ordering};
+use std::sync::atomic::{AtomicBool, AtomicU64, Ordering};
 use std::sync::{Arc, Mutex, PoisonError};
 
 use portable_pty::{native_pty_system, Child, MasterPty, PtySize};
@@ -11,10 +11,12 @@ use crate::db::PersistedPtySession;
 use crate::i18n::{self, locale_from_app, Locale};
 use crate::provider_env;
 use crate::providers::ProviderRegistry;
+use crate::silent_process::lower_priority;
 
 use super::output_pump::OutputPump;
+use super::output_stream::OutputStream;
 use super::registry::PtyManager;
-use super::session::{clamp_size, now_ms, PtyRuntime, PtySession, PtySessionInfo, PtySessionMeta, DEFAULT_COLS, DEFAULT_ROWS};
+use super::session::{clamp_size, now_ms, with_app_db, PtyRuntime, PtySession, PtySessionInfo, PtySessionMeta, DEFAULT_COLS, DEFAULT_ROWS};
 use super::super::command_builder::{
     build_pty_command, parse_provider_program, resolve_provider_command_with_driver, resolve_shell_command,
     PtySessionMode, ResolvedPtyCommand, SHELL_PROVIDER_ID,
@@ -22,8 +24,6 @@ use super::super::command_builder::{
 use super::super::session_resume::{
     new_uuid_v4, resolve_driver, session_exists_on_disk, snapshot_existing_session_ids,
 };
-
-const REPLAY_INITIAL_CAPACITY: usize = 4096;
 
 pub(super) struct SlotLaunchSpec {
     pub(super) id: String,
@@ -81,6 +81,10 @@ impl PtyManager {
         };
         let (cols, rows) = clamp_size(spec.cols.unwrap_or(DEFAULT_COLS), spec.rows.unwrap_or(DEFAULT_ROWS));
         let opened = open_pty(locale, &resolved, cwd_path.as_deref(), cols, rows)?;
+        // O shell é do usuário; os demais terminais são agentes.
+        if let Some(pid) = opened.pid.filter(|_| !spec.provider_id.eq_ignore_ascii_case(SHELL_PROVIDER_ID)) {
+            lower_priority(pid);
+        }
 
         let spawned_at_ms = now_ms();
         let generation = self.next_generation.fetch_add(1, Ordering::SeqCst);
@@ -110,12 +114,15 @@ impl PtyManager {
             cli_session_id: resolved.cli_session_id,
             resumed: resolved.resumed,
             resumable: resolved.session_driver.is_some_and(|d| d.supports_session_resume()),
+            hibernated: false,
+            can_hibernate: resolved.session_driver.is_some_and(|d| d.supports_hibernation()),
+            keep_awake: false,
             replay_base64: None,
         };
         let runtime = Arc::new(PtyRuntime {
-            master: Mutex::new(opened.master),
+            master: Mutex::new(Some(opened.master)),
             writer: Mutex::new(opened.writer),
-            child: Arc::new(Mutex::new(opened.child)),
+            killer: Mutex::new(opened.child.clone_killer()),
             alive: Arc::new(AtomicBool::new(true)),
             exit_code: Arc::new(Mutex::new(None)),
             spawned_at_ms,
@@ -135,7 +142,11 @@ impl PtyManager {
                 existing.adopt_runtime(meta, Arc::clone(&runtime));
                 existing
             }
-            None => self.register_session(&spec.id, meta, Arc::clone(&runtime)),
+            None => {
+                let keep_awake = with_app_db(app, |db| db.terminals_kept_awake().unwrap_or_default())
+                    .is_some_and(|kept| kept.contains(&spec.id));
+                self.register_session(&spec.id, meta, Arc::clone(&runtime), keep_awake)
+            }
         };
         OutputPump {
             app: app.clone(),
@@ -144,7 +155,7 @@ impl PtyManager {
             session_id: spec.id,
             was_resumed: resolved.resumed,
         }
-        .start(opened.reader)?;
+        .start(opened.reader, opened.child)?;
         Ok(session)
     }
 
@@ -191,12 +202,16 @@ impl PtyManager {
         Ok((resolved, roots))
     }
 
-    fn register_session(&self, id: &str, meta: PtySessionMeta, runtime: Arc<PtyRuntime>) -> Arc<PtySession> {
+    fn register_session(&self, id: &str, meta: PtySessionMeta, runtime: Arc<PtyRuntime>, keep_awake: bool) -> Arc<PtySession> {
         let created = Arc::new(PtySession {
             id: id.to_string(),
             meta: Mutex::new(meta),
             runtime: Mutex::new(Some(runtime)),
-            replay: Arc::new(Mutex::new(VecDeque::with_capacity(REPLAY_INITIAL_CAPACITY))),
+            output: OutputStream::default(),
+            hibernated: AtomicBool::new(false),
+            keep_awake: AtomicBool::new(keep_awake),
+            last_input_ms: AtomicU64::new(0),
+            has_draft: AtomicBool::new(false),
         });
         let mut map = self.sessions.lock().unwrap_or_else(PoisonError::into_inner);
         map.insert(id.to_string(), Arc::clone(&created));
@@ -216,10 +231,11 @@ impl PtySession {
         }
         let mut slot = self.runtime.lock().unwrap_or_else(PoisonError::into_inner);
         if let Some(old) = slot.take() {
-            old.alive.store(false, Ordering::SeqCst);
-            let _ = old.child.lock().unwrap_or_else(PoisonError::into_inner).kill();
+            std::thread::spawn(move || old.close());
         }
         *slot = Some(runtime);
+        self.hibernated.store(false, Ordering::SeqCst);
+        self.has_draft.store(false, Ordering::SeqCst);
     }
 }
 

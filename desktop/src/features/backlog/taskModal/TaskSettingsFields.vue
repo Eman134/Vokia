@@ -56,6 +56,10 @@ const workspaceModeOptions = computed<readonly { value: WorkspaceMode; label: st
   { value: 'local', label: t('backlog.workspace.modeLocal') },
 ])
 
+const milestoneOptions = computed(() =>
+  backlog.sprints.filter((entry) => entry.status !== 'encerrada' || entry.id === props.item.sprintId),
+)
+
 function assignOwner(agentId: Agent | null): void {
   if (agentId) backlog.assignOwner(props.item.id, agentId)
 }
@@ -150,14 +154,21 @@ function changeEffort(event: Event): void {
   <dd class="min-w-0">
     <select
       :value="item.sprintId ?? ''"
-      :disabled="backlog.sprints.length === 0 && !item.sprintId"
+      :disabled="milestoneOptions.length === 0 && !item.sprintId"
       :aria-label="t('backlog.modal.selectSprintAria')"
       data-testid="task-sprint-picker"
       :class="SELECT_CLASSES"
       @change="changeSprint"
     >
       <option value="">{{ t('backlog.sprintNone') }}</option>
-      <option v-for="sprint in backlog.sprints" :key="sprint.id" :value="sprint.id">{{ sprint.name }}</option>
+      <option
+        v-for="milestone in milestoneOptions"
+        :key="milestone.id"
+        :value="milestone.id"
+        :disabled="milestone.status === 'encerrada'"
+      >
+        {{ milestone.name }}
+      </option>
     </select>
   </dd>
   <dt class="text-muted">{{ t('backlog.modal.effortLabel') }}</dt>

@@ -36,14 +36,6 @@ export function isPendingState(state: AgentState): state is PendingState {
   return state === 'thinking' || state === 'sending'
 }
 
-// Pedido feito num canal só aparece nele; sem canal de origem (ou fora de canal) aparece em qualquer tela.
-export function isOriginInScreen(channelId: number | undefined, screen: ConversationScreen): boolean {
-  if (screen.kind !== 'channel' || channelId === undefined) {
-    return true
-  }
-  return channelId === (screen.channel === GENERAL_CHANNEL_NAME ? GENERAL_CHANNEL_ID : screen.channel)
-}
-
 export function selectPendingAgents(
   agents: readonly AgentProfile[],
   states: Record<Agent, AgentState>,
@@ -59,31 +51,15 @@ export function isAgentInScreen(
   switch (screen.kind) {
     case 'all':
       return true
-    case 'agent':
-      return (
-        screen.agent === agentId &&
-        context.agentItems?.[agentId] === undefined &&
-        context.agentChannels?.[agentId] === undefined
-      )
-    case 'copy':
-      return (
-        screen.copyId === agentId &&
-        context.agentItems?.[agentId] === undefined &&
-        context.agentChannels?.[agentId] === undefined
-      )
     case 'channel': {
       if (context.agentItems?.[agentId] !== undefined) {
         return false
       }
       const origin = context.agentChannels?.[agentId]
-      if (origin !== undefined) {
-        return origin === (screen.channel === GENERAL_CHANNEL_NAME ? GENERAL_CHANNEL_ID : screen.channel)
+      if (origin === undefined) {
+        return false
       }
-      if (screen.channel === GENERAL_CHANNEL_NAME) {
-        return true
-      }
-      const channel = context.channels.find((item) => item.id === screen.channel)
-      return channel?.members.includes(agentId) ?? false
+      return origin === (screen.channel === GENERAL_CHANNEL_NAME ? GENERAL_CHANNEL_ID : screen.channel)
     }
     case 'thread': {
       const targetItem = screen.subItemId ?? screen.itemId

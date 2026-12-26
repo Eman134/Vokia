@@ -19,7 +19,7 @@ const MAX_REASON = 500
 const SETTLE_MS = 400
 
 const kit = createKit({
-  identifier: 'com.vokia.desktop.e2eapmotivo',
+  identifier: process.env.IDENTIFIER ?? 'com.vokia.desktop.e2eapmotivo',
   dataDir: DATA_DIR,
   outDir: OUT_DIR,
   phase: PHASE,

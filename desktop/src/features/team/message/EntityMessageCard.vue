@@ -2,13 +2,14 @@
 import { computed, ref } from 'vue'
 import { useI18n } from 'vue-i18n'
 import { useNavigation } from '../../../shell/useNavigation'
+import { useOpenTarget } from '../../sidePanel/useOpenTarget'
 import { INK_FOCUS_CLASSES } from '../../../ui/handDrawn'
 import UiIcon from '../../../ui/UiIcon.vue'
 import { persistArtifactFile } from '../../artifacts/artifactApi'
 import { useArtifactPresence } from '../../artifacts/useArtifactPresence'
 import { fileUrlOf, isTemporaryArtifactPath, mediaKindOf } from '../../artifacts/preview/artifactMedia'
 import { useArtifacts } from '../../artifacts/useArtifacts'
-import { attachmentIconPath } from '../../attachments/attachmentBlock'
+import { attachmentIcon } from '../../attachments/attachmentIcons'
 import { useProjects } from '../../projects/useProjects'
 import { useFeed } from '../useFeed'
 import type { EntityCardPayload, EntityCardType } from './entityCardBlock'
@@ -19,7 +20,8 @@ const ICONS: Record<EntityCardType, string> = {
   artifact: 'M7 3h7l5 5v13a1 1 0 0 1-1 1H7a1 1 0 0 1-1-1V4a1 1 0 0 1 1-1Zm7 0v5h5M9 13h6M9 17h4',
   plan: 'M9 5H7a2 2 0 0 0-2 2v12a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2V7a2 2 0 0 0-2-2h-2M9 5a2 2 0 0 0 2 2h2a2 2 0 0 0 2-2M9 5a2 2 0 0 1 2-2h2a2 2 0 0 1 2 2m-6 9 2 2 4-4',
   backlog: 'M4 6a2 2 0 0 1 2-2h12a2 2 0 0 1 2 2v12a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2V6Zm4 4h8M8 14h5',
-  sprint: 'M13 2 3 14h7l-1 8 10-12h-7l1-8Z',
+  sprint: 'M4 15s1-1 4-1 5 2 8 2 4-1 4-1V3s-1 1-4 1-5-2-8-2-4 1-4 1Zm0 0v7',
+  milestone: 'M4 15s1-1 4-1 5 2 8 2 4-1 4-1V3s-1 1-4 1-5-2-8-2-4 1-4 1Zm0 0v7',
   memory: 'M12 3a7 7 0 0 0-4 12.75V18a1 1 0 0 0 1 1h6a1 1 0 0 0 1-1v-2.25A7 7 0 0 0 12 3Zm-2 18h4',
   channel: 'M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2v10Z',
   artifact_group: 'M3 7a2 2 0 0 1 2-2h4l2 2h8a2 2 0 0 1 2 2v8a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V7Z',
@@ -34,6 +36,7 @@ const CARD_BASE =
 
 const { t } = useI18n()
 const navigation = useNavigation()
+const openTarget = useOpenTarget()
 const artifactsStore = useArtifacts()
 const projects = useProjects()
 const feed = useFeed()
@@ -54,10 +57,8 @@ const effectiveFilePath = computed(() => persistedPath.value ?? liveArtifact.val
 const isTempArtifact = computed(() => props.card.type === 'artifact' && isTemporaryArtifactPath(effectiveFilePath.value))
 const fileKind = computed(() => mediaKindOf(effectiveFilePath.value ?? undefined))
 const fileUrl = computed(() => fileUrlOf(effectiveFilePath.value ?? undefined))
-const iconPath = computed(() =>
-  props.card.type === 'artifact' && effectiveFilePath.value
-    ? attachmentIconPath(effectiveFilePath.value)
-    : ICONS[props.card.type],
+const fileIcon = computed(() =>
+  props.card.type === 'artifact' && effectiveFilePath.value ? attachmentIcon(effectiveFilePath.value) : undefined,
 )
 
 const previewLines = computed(() => {
@@ -84,12 +85,12 @@ const badgeText = computed(() => {
   return t(`entityCard.savedBadge.${props.card.type}`)
 })
 
-function openEntity(): void {
+function openEntity(event?: MouseEvent): void {
   if (removed.value) return
   const target = props.card.targetId || props.card.id
   switch (props.card.type) {
     case 'artifact':
-      navigation.openArtifactDocument(target)
+      openTarget.artifact(target, event)
       break
     case 'plan':
       navigation.openPlanArtifact(target)
@@ -98,13 +99,14 @@ function openEntity(): void {
       navigation.openCard(target)
       break
     case 'sprint':
+    case 'milestone':
       navigation.goTo('backlog')
       break
     case 'memory':
       navigation.goTo('memoria')
       break
     case 'channel':
-      navigation.goTo('conversas')
+      navigation.openConversation()
       break
     case 'artifact_group':
       navigation.openArtifactGroup(target)
@@ -210,7 +212,7 @@ function onCardKeydown(event: KeyboardEvent): void {
         isRichPreview || isPrototype ? 'border-t border-line bg-surface-2' : 'bg-surface',
       ]"
     >
-      <UiIcon :path="iconPath" class="mt-0.5 size-4 shrink-0 text-muted" />
+      <UiIcon :icon="fileIcon" :path="ICONS[card.type]" class="mt-0.5 size-4 shrink-0 text-muted" />
       <div class="flex min-w-0 flex-1 flex-col gap-1">
         <span :class="['line-clamp-2 text-label font-semibold leading-snug text-ink', removed && 'line-through']">
           {{ card.title }}

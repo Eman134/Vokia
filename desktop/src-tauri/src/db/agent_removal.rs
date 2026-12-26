@@ -59,15 +59,15 @@ pub(super) fn hand_over_cards(
 fn refuse_if_positioned(tx: &Connection, agent: &Agent, agent_name: &str) -> Result<(), DbError> {
     let mut statement = tx.prepare(
         "SELECT t.name, l.name FROM orch_placements p \
-         JOIN orch_teams t ON t.id = p.team_id \
-         JOIN orch_layers l ON l.id = p.layer_id \
+         JOIN orch_teams t ON t.project_id = p.project_id AND t.id = p.team_id \
+         JOIN orch_layers l ON l.project_id = p.project_id AND l.id = p.layer_id \
          WHERE p.agent_id = ?1 ORDER BY t.position, l.position",
     )?;
     let positions: Vec<String> = statement
         .query_map([agent.as_str()], |row| {
             let team: String = row.get(0)?;
             let layer: String = row.get(1)?;
-            Ok(format!("time {team}, camada {layer}"))
+            Ok(format!("flow {team}, camada {layer}"))
         })?
         .collect::<rusqlite::Result<_>>()?;
     if !positions.is_empty() {
@@ -85,7 +85,7 @@ fn refuse_if_positioned(tx: &Connection, agent: &Agent, agent_name: &str) -> Res
         .optional()?;
     if let Some(team) = led_team {
         return Err(DbError::AgentHasPosition(format!(
-            "{agent_name} é líder do time {team}; troque o líder antes de excluir."
+            "{agent_name} é líder do flow {team}; troque o líder antes de excluir."
         )));
     }
     let leads_project: bool = tx.query_row(
@@ -132,13 +132,14 @@ fn insert_feed_note(
 ) -> Result<(), DbError> {
     tx.execute(
         "INSERT INTO messages(project_id, from_agent, to_agent, text, created_at, channel_id, activity, request_proposal) \
-         VALUES (?1, ?2, ?3, ?4, ?5, NULL, NULL, NULL)",
+         VALUES (?1, ?2, ?3, ?4, ?5, ?6, NULL, NULL)",
         params![
             project_id,
             from.as_str(),
             Speaker::User.as_str(),
             text,
-            time as i64
+            time as i64,
+            super::messages::GENERAL_CHANNEL_ID
         ],
     )?;
     Ok(())

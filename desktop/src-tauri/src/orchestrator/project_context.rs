@@ -182,6 +182,7 @@ pub(super) fn project_context_without_tree(project: &Project) -> String {
 
 // O Claude roda sem setting sources: sem isto, cada sessão nova gastaria uma ida à API lendo esses arquivos.
 pub(crate) fn root_instructions(dir: &Path) -> Vec<(&'static str, String)> {
+    let mut seen = HashSet::new();
     ROOT_INSTRUCTION_FILES
         .iter()
         .filter_map(|file| {
@@ -195,7 +196,7 @@ pub(crate) fn root_instructions(dir: &Path) -> Vec<(&'static str, String)> {
                 }
             };
             let text = text.trim();
-            if text.is_empty() {
+            if text.is_empty() || !seen.insert(text.to_string()) {
                 return None;
             }
             Some((*file, capped_instructions(text)))

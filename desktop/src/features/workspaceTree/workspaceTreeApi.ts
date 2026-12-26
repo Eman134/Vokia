@@ -14,10 +14,17 @@ export interface WorkspaceGitEntry {
   status: WorkspaceGitFileStatus
 }
 
+export interface WorkspaceDiffTotals {
+  additions: number
+  deletions: number
+}
+
 export interface WorkspaceGitStatus {
   isGitRepo: boolean
   branch: string | null
   entries: WorkspaceGitEntry[]
+  /** Só vem com `includeTotals`. */
+  totals?: WorkspaceDiffTotals
 }
 
 export interface WorkspaceDiffLine {
@@ -71,6 +78,7 @@ export function fetchWorkspaceGitStatus(args: {
   rootPath?: string | null
   baseRef?: string | null
   targetRef?: string | null
+  includeTotals?: boolean
 }): Promise<WorkspaceGitStatus> {
   return invoke<WorkspaceGitStatus>('workspace_git_status', { args })
 }

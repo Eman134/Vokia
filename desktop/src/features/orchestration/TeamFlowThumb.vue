@@ -72,7 +72,7 @@ function isLeader(agent: Agent): boolean {
 </script>
 
 <template>
-  <span class="flex h-28 w-full items-center justify-center overflow-hidden rounded-md bg-surface-2 p-2">
+  <span class="flex h-24 w-full items-center justify-center overflow-hidden rounded-md bg-surface-2 p-2">
     <svg
       v-if="layout"
       :viewBox="viewBox"

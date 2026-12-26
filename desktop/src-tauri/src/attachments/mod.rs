@@ -257,7 +257,7 @@ fn is_reserved_device(stem: &str) -> bool {
         })
 }
 
-fn sanitize_name(raw: &str) -> String {
+pub(crate) fn sanitize_name(raw: &str) -> String {
     let last_segment = raw.rsplit(['/', '\\']).next().unwrap_or("");
     let cleaned: String = last_segment
         .chars()
@@ -314,8 +314,15 @@ fn format_size(bytes: u64) -> String {
     }
 }
 
-pub fn read_image_data_url(data_dir: &Path, path: &Path) -> Result<String, AttachmentError> {
-    let attachments_dir = data_dir.join(TEMP_DIR).join(ATTACHMENTS_DIR);
+pub fn read_image_data_url_for_project(
+    data_dir: &Path,
+    project_id: Option<i64>,
+    path: &Path,
+) -> Result<String, AttachmentError> {
+    let mut attachments_dir = data_dir.join(TEMP_DIR).join(ATTACHMENTS_DIR);
+    if let Some(pid) = project_id {
+        attachments_dir = attachments_dir.join(pid.to_string());
+    }
     let attachments_root = fs::canonicalize(&attachments_dir)
         .map_err(|_| AttachmentError::OutsideAttachmentsDir(path.display().to_string()))?;
     let target = fs::canonicalize(path)
@@ -383,58 +390,5 @@ fn encode_base64(input: &[u8]) -> String {
 }
 
 #[cfg(test)]
-mod tests {
-    use super::*;
-    use std::time::{SystemTime, UNIX_EPOCH};
-
-    fn temp_dir(label: &str) -> PathBuf {
-        let nanos = SystemTime::now()
-            .duration_since(UNIX_EPOCH)
-            .unwrap()
-            .as_nanos();
-        let dir = std::env::temp_dir().join(format!("vokia_att_test_{label}_{nanos}"));
-        fs::create_dir_all(&dir).unwrap();
-        dir
-    }
-
-    #[test]
-    fn read_image_data_url_accepts_valid_attachment_image() {
-        let root = temp_dir("valid");
-        let att_dir = root.join(TEMP_DIR).join(ATTACHMENTS_DIR).join("1").join("abc123");
-        fs::create_dir_all(&att_dir).unwrap();
-        let img = att_dir.join("foto.png");
-        fs::write(&img, b"\x89PNG\r\n").unwrap();
-
-        let url = read_image_data_url(&root, &img).unwrap();
-        assert_eq!(url, "data:image/png;base64,iVBORw0K");
-
-        let _ = fs::remove_dir_all(&root);
-    }
-
-    #[test]
-    fn read_image_data_url_rejects_outside_attachments_dir() {
-        let root = temp_dir("outside");
-        fs::create_dir_all(root.join(TEMP_DIR).join(ATTACHMENTS_DIR)).unwrap();
-        let outside = root.join("secret.png");
-        fs::write(&outside, b"\x89PNG").unwrap();
-
-        let err = read_image_data_url(&root, &outside).unwrap_err();
-        assert!(matches!(err, AttachmentError::OutsideAttachmentsDir(_)));
-
-        let _ = fs::remove_dir_all(&root);
-    }
-
-    #[test]
-    fn read_image_data_url_rejects_non_image_extension() {
-        let root = temp_dir("ext");
-        let att_dir = root.join(TEMP_DIR).join(ATTACHMENTS_DIR).join("1").join("abc123");
-        fs::create_dir_all(&att_dir).unwrap();
-        let pdf = att_dir.join("doc.pdf");
-        fs::write(&pdf, b"%PDF-1.4").unwrap();
-
-        let err = read_image_data_url(&root, &pdf).unwrap_err();
-        assert!(matches!(err, AttachmentError::UnsupportedImage(_)));
-
-        let _ = fs::remove_dir_all(&root);
-    }
-}
+#[path = "../../tests/attachments_tests.rs"]
+mod tests;

@@ -13,7 +13,7 @@ const APP_URL_PREFIX = process.env.PERSIST_APP_URL
 const DATA_DIR = process.env.PERSIST_DATA_DIR
 const OUT_DIR = process.env.PERSIST_OUT_DIR ?? 'e2e/evidencias-projetos'
 const GH_DIR = process.env.GH_SHIM_DIR
-const IDENTIFIER = 'com.vokia.desktop.e2e11'
+const IDENTIFIER = process.env.IDENTIFIER ?? 'com.vokia.desktop.e2e11'
 const SETTLE_MS = 300
 const UI_TIMEOUT_MS = 20000
 const UI_POLL_MS = 100
@@ -388,9 +388,9 @@ async function listaInicial() {
   await sleep(SETTLE_MS)
   const selectedBefore = (await invoke('list_projects')).ok.filter((project) => project.selected).map((project) => project.id)
   await click('project-card-open')
-  await waitFor("document.querySelector('#app').__vue_app__.config.globalProperties.$pinia._s.get('navigation').page === 'conversas'", 'navegação para conversas')
+  await waitFor("document.querySelector('#app').__vue_app__.config.globalProperties.$pinia._s.get('navigation').page === 'work-hub'", 'navegação para conversas')
   const selectedAfter = (await invoke('list_projects')).ok.filter((project) => project.selected).map((project) => project.id)
-  check('"Abrir" do cartão real chama select_project e vai para Conversas (projeto 1 segue selecionado)', sameJson(selectedBefore, [1]) && sameJson(selectedAfter, [1]) && (await pageIs('conversas')), { selectedBefore, selectedAfter })
+  check('"Abrir" do cartão real chama select_project e vai para Conversas (projeto 1 segue selecionado)', sameJson(selectedBefore, [1]) && sameJson(selectedAfter, [1]) && (await pageIs('work-hub')), { selectedBefore, selectedAfter })
 }
 
 async function assistentePasso1Erros() {
@@ -469,7 +469,7 @@ async function assistenteFluxoPasta() {
   await click('step-back')
   const back = await wizardState()
   check('Voltar percorre 3 → 2 → 1 e preserva o estado do passo 1', back.step === 1 && back.path === P(ACCENT_REPO) && back.name === ACCENT_REPO, back)
-  await goTo('conversas')
+  await evaluate(`document.querySelector('#app').__vue_app__.config.globalProperties.$pinia._s.get('navigation').openConversation()`)
   await goTo('novo-projeto')
   const kept = await wizardState()
   check('sair pelo trilho e voltar ao assistente preserva o estado', kept.path === P(ACCENT_REPO) && kept.step === 1 && kept.symbol === ICON_PICKED, kept)
@@ -517,7 +517,7 @@ async function assistenteFluxoPasta() {
   await backToList()
   await waitFor(`document.querySelectorAll('${sel('project-card')}').length >= 2`, 'cartões reais carregados')
   await evaluate(`[...document.querySelectorAll('${sel('project-card')}')].at(-1).querySelector('${sel('project-card-open')}').click()`)
-  await waitFor("document.querySelector('#app').__vue_app__.config.globalProperties.$pinia._s.get('navigation').page === 'conversas'", 'conversas')
+  await waitFor("document.querySelector('#app').__vue_app__.config.globalProperties.$pinia._s.get('navigation').page === 'work-hub'", 'conversas')
   const selected = (await invoke('list_projects')).ok.filter((project) => project.selected).map((project) => project.path)
   check('"Abrir" do cartão real selecionado chama select_project do projeto certo e navega para Conversas', sameJson(selected, [P(ACCENT_REPO)]), selected)
   await invoke('select_project', { id: 1 })

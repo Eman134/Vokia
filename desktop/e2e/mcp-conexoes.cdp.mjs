@@ -8,7 +8,7 @@ import { join, resolve } from 'node:path'
 import { STORE } from './composer-comum.mjs'
 
 const [MODE, PHASE] = process.argv.slice(2)
-const IDENTIFIER = 'com.vokia.desktop.e2e-mcp-conexoes'
+const IDENTIFIER = process.env.IDENTIFIER ?? 'com.vokia.desktop.e2e-mcp-conexoes'
 const WAIT_MS = 8000
 const SECRET_VALUE = 'segredo-e2e-nao-vazar'
 const SERVER_ID = 'servidor-falso'

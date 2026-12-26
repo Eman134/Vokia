@@ -84,7 +84,10 @@ impl PtyManager {
         providers: &ProviderRegistry,
         id: &str,
         initial_context: Option<&str>,
+        force: bool,
     ) -> Result<PtySessionInfo, String> {
+        // Duas teclas num terminal hibernado pedem a volta ao mesmo tempo: a segunda encontra o processo já aberto.
+        let _guard = self.restore_lock.lock().unwrap_or_else(PoisonError::into_inner);
         self.refresh_session_ids(app);
 
         let existing = {
@@ -99,7 +102,7 @@ impl PtyManager {
                 .unwrap_or_else(PoisonError::into_inner)
                 .as_ref()
                 .is_some_and(|rt| rt.alive.load(Ordering::SeqCst));
-            if is_alive {
+            if is_alive && !force {
                 return Ok(session.snapshot(false));
             }
             let persisted = session.to_persisted();

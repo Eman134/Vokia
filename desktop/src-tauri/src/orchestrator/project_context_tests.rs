@@ -64,7 +64,7 @@ fn tok2_arvore_respeita_orcamento_total_de_1800_caracteres() {
 }
 
 fn scratch_dir(name: &str) -> PathBuf {
-    let dir = std::env::temp_dir().join(format!("vokia-tree-cache-{}-{name}", std::process::id()));
+    let dir = crate::test_dirs::temp_dir().join(format!("vokia-tree-cache-{}-{name}", std::process::id()));
     let _ = std::fs::remove_dir_all(&dir);
     dir
 }
@@ -142,7 +142,7 @@ fn project_at(dir: &std::path::Path) -> Project {
 }
 
 fn instructions_dir(name: &str, files: &[(&str, &str)]) -> std::path::PathBuf {
-    let dir = std::env::temp_dir().join(format!("vokia-root-instructions-{}-{name}", std::process::id()));
+    let dir = crate::test_dirs::temp_dir().join(format!("vokia-root-instructions-{}-{name}", std::process::id()));
     let _ = std::fs::remove_dir_all(&dir);
     std::fs::create_dir_all(&dir).unwrap();
     for (file, text) in files {
@@ -194,7 +194,7 @@ fn temp_global_dir(label: &str) -> PathBuf {
         .duration_since(std::time::UNIX_EPOCH)
         .unwrap()
         .as_nanos();
-    let dir = std::env::temp_dir().join(format!("vokia-global-instr-{label}-{nanos}"));
+    let dir = crate::test_dirs::temp_dir().join(format!("vokia-global-instr-{label}-{nanos}"));
     std::fs::create_dir_all(&dir).unwrap();
     dir
 }

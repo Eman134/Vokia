@@ -11,11 +11,13 @@ use tokio::time::timeout;
 use crate::claude::{base_command, kill_process_tree};
 use crate::mcp::random_hex;
 use crate::permissions::shell_policy::needs_shell;
+use crate::silent_process::share_build_quota;
 
 pub const DEFAULT_TIMEOUT: Duration = Duration::from_secs(120);
 pub const MAX_TIMEOUT: Duration = Duration::from_secs(600);
-pub const OUTPUT_HEAD_BYTES: u64 = 12 * 1024;
-pub const OUTPUT_TAIL_BYTES: u64 = 4 * 1024;
+// Prioriza o final da saída (onde costumam estar erros e resumos de teste) mantendo o cabeçalho enxuto.
+pub const OUTPUT_HEAD_BYTES: u64 = 4 * 1024;
+pub const OUTPUT_TAIL_BYTES: u64 = 8 * 1024;
 const CAPTURE_DIR: &str = "vokia-shell";
 const CAPTURE_NAME_BYTES: usize = 8;
 const PROMPT_ENV: [(&str, &str); 2] = [("GIT_TERMINAL_PROMPT", "0"), ("GH_PROMPT_DISABLED", "1")];
@@ -59,11 +61,6 @@ pub enum RunError {
 
 // A saída vai para arquivo, não para pipe: o fim do comando é a saída do processo, e um filho em segundo plano
 // que herdou o descritor não segura a resposta até morrer (o que acontece quando se espera o EOF do pipe).
-#[allow(dead_code)]
-pub async fn run(dir: &Path, command: &str, limit: Duration) -> Result<CommandOutcome, RunError> {
-    run_with_env(dir, command, limit, &[]).await
-}
-
 pub async fn run_with_env(
     dir: &Path,
     command: &str,
@@ -132,9 +129,10 @@ fn spawn(
         .envs(extra_env.iter().map(|(k, v)| (k.as_str(), v.as_str())))
         .stdout(Stdio::from(stdout))
         .stderr(Stdio::from(stderr))
-        .kill_on_drop(true)
-        .spawn()
-        .map_err(RunError::Spawn)
+        .kill_on_drop(true);
+    // Prioridade normal: estes comandos têm prazo, e abaixo do normal ficam sem CPU com a máquina cheia.
+    share_build_quota(&mut command);
+    command.spawn().map_err(RunError::Spawn)
 }
 
 #[cfg(windows)]

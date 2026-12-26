@@ -44,7 +44,7 @@ export const useRequestNotices = defineStore('requestNotices', () => {
 
   function buildSentBalloon(info: SentInfo, text: string): BalloonItem {
     const finished = info.progress.phase === 'answered' || info.progress.phase === 'failed'
-    const view = { id: 'view', label: t('balloon.request.viewConversation'), primary: true, run: () => navigation.goTo('conversas') }
+    const view = { id: 'view', label: t('balloon.request.viewConversation'), primary: true, run: () => navigation.openConversation() }
     return {
       id: sentBalloonId(info.id),
       kind: 'request',
@@ -84,7 +84,7 @@ export const useRequestNotices = defineStore('requestNotices', () => {
 
   function announceSent(notice: SentRequestInfo): void {
     // Conversas mostra o feed de todos os agentes: o pedido já aparece ali, o balão seria redundante.
-    if (navigation.page === 'conversas') return
+    if (navigation.conversationOpen) return
     const progress: TrackedRequest = {
       id: notice.id,
       to: notice.to,

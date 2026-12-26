@@ -11,15 +11,15 @@ Ao criar um comando em `desktop/src-tauri/src/commands/*.rs`:
 1. Escreva a lógica em `<nome>_exec(app: &AppHandle, args: <Nome>Args) -> Result<_, String>`, sem depender do runtime Tauri além do `AppHandle`. O `#[tauri::command]` só delega ao `_exec`.
 2. Declare os argumentos com `#[derive(Deserialize)]` e `#[serde(rename_all = "camelCase")]`.
 3. Registre o comando em `commands/dispatcher/mod.rs`, nos dois lugares:
-   - `COMMANDS`: `exposed(...)` (`Read` ou `ProjectWrite`), `confirm_by_user(...)` (ações destrutivas no projeto que exigem cartão de decisão para agentes), ou `ui_only(...)` (diálogo nativo bloqueante);
+   - `COMMANDS`: `read(...)` ou `write(...)` (executam direto), `confirm_by_user(...)` (ações destrutivas no projeto que exigem cartão de decisão para agentes), ou `ui_only(...)` (diálogo nativo bloqueante);
    - `run()`: o braço `"nome" => json_result(modulo::nome_exec(app, parse_args(arguments)?))`.
-   - Comandos com escopo de projeto devem constar em `is_project_scoped` para impor automaticamente o `bound_project_id` do agente.
+   - Cada entrada declara o escopo junto (`commands/dispatcher/scope.rs`): `Project` para quem recebe `projectId` (o `bound_project_id` do agente é imposto), `OwnedById(Owner::...)` para quem recebe só o id de um registro (o projeto do dono é conferido) e `Global` para o resto.
 4. Escreva a descrição em `COMMANDS` com os parâmetros esperados e o que o comando devolve. O `inputSchema` publicado hoje é genérico (`{"type":"object"}`), então a descrição é o que o agente lê para saber chamar.
 5. Depois do registro o comando fica disponível sem código extra:
    - MCP: `commands/list` e `commands/call`, com `tools/call` como fallback pelo prefixo `app:`;
    - CLI: `vokia-cli cmd <nome>` e `vokia-cli commands` para listar.
 
-Comandos `UiOnly` respondem com erro explícito via MCP/CLI. Não os registre como `exposed` só para "completar" a lista.
+Comandos `UiOnly` respondem com erro explícito via MCP/CLI. Não os registre como `read`/`write` só para "completar" a lista.
 
 ## Arquitetura e responsabilidades
 
@@ -46,26 +46,31 @@ Comandos `UiOnly` respondem com erro explícito via MCP/CLI. Não os registre co
 ## Internacionalização (i18n)
 
 - **Sempre use i18n para todos os textos no idioma configurado pelo usuário (`pt-BR` e `en-US`) — nunca deixe strings hardcoded em um único idioma**, seja na interface ou no backend: inclui textos de UI, mensagens de erro/status, decisões/consentimentos, **prompts** do sistema e orquestração (`src-tauri/src/orchestrator/prompts.rs`), descrições/parâmetros/respostas de comandos e tools MCP (`src-tauri/src/commands/dispatcher/mod.rs`, `src-tauri/src/mcp/tools/`) e saídas de `vokia-cli`.
-- **Frontend (`src/`)**: use `useI18n()` / `i18n.global.t()` com chaves em `src/i18n/locales/pt-BR.json` e `en-US.json`.
-- **Backend (`src-tauri/`)**: use `crate::i18n` (`locale_from_app` / `locale_from_db` com `i18n::text`, `i18n::format` e `i18n::command_field`) e armazene os textos localizados em arquivos externos por idioma em `src-tauri/locales/pt-BR.json` e `src-tauri/locales/en-US.json` — não deixe textos localizados hardcoded no código Rust. Em `mcp/tools/`, respeite o teto em bytes de `tools/list` emitindo apenas o idioma ativo; ao localizar erros do dispatcher, mantenha `CommandError::classify_message` (`src-tauri/src/commands/error.rs`) compatível com ambos os idiomas.
+- **Frontend (`src/`)**: use `useI18n()` / `i18n.global.t()` com chaves nos arquivos por domínio de `src/i18n/locales/pt-BR/` e `en-US/`.
+- **Backend (`src-tauri/`)**: use `crate::i18n` (`locale_from_app` / `locale_from_db` com `i18n::text`, `i18n::format` e `i18n::command_field`) e armazene os textos localizados em arquivos externos por idioma por domínio em `src-tauri/locales/pt-BR/` e `src-tauri/locales/en-US/` — não deixe textos localizados hardcoded no código Rust. Em `mcp/tools/`, respeite o teto em bytes de `tools/list` emitindo apenas o idioma ativo; ao localizar erros do dispatcher, mantenha `CommandError::classify_message` (`src-tauri/src/commands/error.rs`) compatível com ambos os idiomas.
 
 ## Mensagens respeitam o escopo do canal
 
-- Tudo que aparece na conversa (decisão, consentimento, permissão, cartão de execução, sugestão, nota do sistema) é uma mensagem e segue a mesma regra de qualquer outra: aparece só na tela em que foi enviada (canal, thread do card, chat direto do agente ou cópia), e na visão `all`.
-- Nenhum tipo de item tem exceção que o faça aparecer em todos os canais. Ao criar ou alterar um item da linha do tempo, ele carrega `channelId`/`itemId`/agente de origem e passa por `decisionMatchesScreen` (`src/features/team/conversation/useScreenInbox.ts`) ou pelo filtro equivalente da tela.
-- Sem origem conhecida, o item vale só para `all` e para o chat do agente dono; nunca para todos os canais.
+- Tudo que aparece na conversa (decisão, consentimento, permissão, cartão de execução, sugestão, nota do sistema) é uma mensagem e segue a mesma regra de qualquer outra: aparece só na tela em que foi enviada (canal ou thread do card), e na visão `all`. Não existe chat direto com agente nem tela por cópia: toda mensagem tem `channelId` ou `itemId`.
+- Nenhum tipo de item tem exceção que o faça aparecer em todos os canais. Ao criar ou alterar um item da linha do tempo, ele carrega `channelId`/`itemId` de origem e passa por `decisionMatchesScreen` (`src/features/team/conversation/useScreenInbox.ts`) ou pelo filtro equivalente da tela.
+- Sem origem conhecida, o item pertence ao #geral (`anchored_channel` no backend); nunca a todos os canais.
 - Toda implementação nova de mensagem valida no navegador, em pelo menos dois canais, que ela não vaza para o canal errado.
 
 ## Frontend (Vue 3 + Vite + Tailwind v4)
 
 - Use os tokens de `src/styles/tokens.css` (`text-ink`, `text-muted`, `bg-surface`, `border-line`, `accent`, `ok`...). Eles usam `light-dark()` e já servem os temas claro e escuro. Não escreva cores fixas.
 - Botão habilitado: `cursor-pointer`. Desabilitado: `disabled:cursor-not-allowed`.
-- Modal e popover: `Escape` fecha, clique fora fecha e o foco é tratado (`focus-within`, devolver o foco a quem abriu). Referências: o popup de limpar conversa em `features/team/conversation/ClearConversationButton.vue` (via `ui/usePopoverMenu.ts`) e o diálogo de canal em `AgentList.vue`.
+- Modal e popover: `Escape` fecha, clique fora fecha e o foco é tratado (`focus-within`, devolver o foco a quem abriu). Referências: o popup de limpar conversa em `features/team/conversation/ClearConversationButton.vue` (via `ui/usePopoverMenu.ts`) e o diálogo de canal em `features/channels/ChannelDialog.vue`.
 - Constantes nomeadas para classes repetidas e textos, como nos componentes existentes.
 - Sem teste de componente para detalhes visuais; valide no navegador.
 
 ## Verificação
 
+- **Antes de iniciar qualquer teste, verifique portas e instâncias do Vokia em execução**, para evitar conflitos:
+  - Processos: `tasklist | grep -i vokia` (inclui binários de teste `vokia-<hash>.exe`) e, para saber de onde cada um veio, `Get-CimInstance Win32_Process -Filter "Name LIKE 'vokia%'" | Select-Object ProcessId, ExecutablePath`.
+  - Portas: `netstat -ano | grep LISTENING | grep -E ":(1420|<VITE_PORT>|<CDP_PORT>) "`, com as portas declaradas no `*-rodar.sh` do roteiro (1420 é o Vite do dev; a suíte usa 1699 no Vite).
+  - Porta ocupada, ou outro teste com o mesmo identificador ou o mesmo alvo do cargo: espere terminar ou use portas e identificador livres. Um Vokia do usuário aberto não impede E2E isolado.
+  - Nunca encerre processo que você não iniciou, muito menos por nome (`taskkill /IM vokia.exe`): pode ser o app em uso pelo usuário. Se ele bloquear o teste, pergunte antes.
 - Rust: `cd desktop/src-tauri && cargo check --bins` e `cargo test --quiet -- --skip live_session`.
 - Frontend: `cd desktop && npm run typecheck`.
 - E2E de app (`desktop/e2e/*-rodar.sh`): todo driver que sobe o app inclui `e2e/limpeza-comum.sh`, chama `e2e_isolar "$IDENTIFIER"` antes do build e registra `e2e_limpar` no `trap EXIT` depois da checagem de portas. Ao terminar ficam só as evidências (`evidencias-*`): o alvo isolado do cargo sai por `cargo clean`, e saem também os shims compilados e os dados do identificador `com.vokia.desktop.e2e*` em `%APPDATA%`/`%LOCALAPPDATA%`. Nunca rode `cargo clean` no `src-tauri/target` compartilhado. Use `E2E_KEEP_ARTIFACTS=1` só para inspecionar dados ou reaproveitar o build.
@@ -74,4 +79,4 @@ Comandos `UiOnly` respondem com erro explícito via MCP/CLI. Não os registre co
 
 - Conventional commits objetivos: `<tipo>(<escopo>): <assunto>` (até 50 caracteres, imperativo).
 - Sem trailers como `Co-Authored-By`.
-- Commits atômicos; não misture mudanças não relacionadas.
+- Commits agrupados: junte num mesmo commit as mudanças de uma mesma entrega (código, testes, i18n e docs), em vez de fragmentar em vários commits pequenos.

@@ -36,7 +36,9 @@ pub use lifecycle::report_failure;
 pub(crate) use lifecycle::forget_project;
 pub(in crate::orchestrator) use lifecycle::{load_orchestration, stop_with_error};
 pub(crate) use metrics::{active_instances, all_active_instances, has_flow, queue_metrics, QueueMetricsSnapshot};
-pub(crate) use persist::{autosave_pending, restore_pending, save_pending, spawn_pending_autosave};
+#[cfg(test)]
+pub(crate) use persist::autosave_pending;
+pub(crate) use persist::{restore_pending, save_pending, spawn_pending_autosave};
 pub(crate) use restore::restore_flow_queue;
 pub(crate) use stop::{stop_agent_turn, stop_task_flow};
 pub(in crate::orchestrator) use waiting::drain_all_waiting;
@@ -52,7 +54,7 @@ use self::{
     channel::{with_channel_note, FoundChannel},
     dispatch::new_delegation,
     instance_pick::pick_ember_instance,
-    job_queue::{combine_queued_jobs, drain_next_jobs_with_db, next_job},
+    job_queue::{combine_queued_jobs, drain_next_jobs_with_db},
     stop::abandon_flow,
     watchdog::{stage_is_moving, sweep_silent_delegations},
     worktree_context::resolve_worktree_context,

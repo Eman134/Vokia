@@ -3,6 +3,7 @@ import { computed } from 'vue'
 import { useI18n } from 'vue-i18n'
 import UiButton from '../../ui/UiButton.vue'
 import UiHandLine from '../../ui/UiHandLine.vue'
+import MarkdownText from '../team/MarkdownText.vue'
 import { HAND_DRAWN_RADIUS, STICKY_INK_VARS } from '../../ui/handDrawn'
 
 const props = defineProps<{ agentName: string; interim?: string; pendingQuestion: boolean }>()
@@ -22,7 +23,7 @@ const tail = computed(() => props.interim?.trim().split('\n').slice(-DRAFT_TAIL_
       <span><b>{{ agentName }}</b> {{ t('backlog.plan.draft.writing') }}</span>
       <UiHandLine variant="scribble" draw class="h-3 w-12 text-graphite" />
     </p>
-    <p v-if="tail" class="max-h-40 overflow-hidden border-l-[1.5px] border-line pl-3 font-mono text-meta whitespace-pre-wrap text-muted">{{ tail }}</p>
+    <div v-if="tail" class="max-h-40 overflow-hidden border-l-[1.5px] border-line pl-3 text-meta text-muted"><MarkdownText :text="tail" /></div>
     <p v-else class="text-caption text-muted">{{ t('backlog.plan.draft.waiting') }}</p>
     <div v-if="pendingQuestion" :class="STICKY_CLASSES">
       <span class="flex-1">{{ t('backlog.plan.draft.question', { agent: agentName }) }}</span>

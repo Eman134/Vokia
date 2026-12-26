@@ -26,7 +26,7 @@ fn needs_user_action(app: &AppHandle) -> bool {
         .decisions
         .lock()
         .is_ok_and(|decisions| !decisions.is_empty());
-    has_decisions || state.permissions.has_any_pending()
+    has_decisions || state.permissions.pending_count() > 0
 }
 
 #[cfg_attr(not(target_os = "windows"), allow(dead_code))]
@@ -73,6 +73,10 @@ pub(crate) fn refresh_window_attention_visuals(app: &AppHandle) {
     ATTENTION_ACTIVE.store(active, Ordering::SeqCst);
     apply_tray_badge(app, active);
     apply_window_overlay(app, active);
+}
+
+pub(super) fn refresh_tray_badge(app: &AppHandle) {
+    apply_tray_badge(app, needs_user_action(app));
 }
 
 pub(crate) fn clear_window_flash(window: &Window) {
@@ -194,30 +198,5 @@ fn blend_pixel(dst: &mut [u8], src: [u8; 4], coverage: f32) {
 }
 
 #[cfg(test)]
-mod tests {
-    use super::{build_taskbar_dot_icon, build_tray_badged_icon, OVERLAY_ICON_SIZE};
-    use tauri::image::Image;
-
-    #[test]
-    fn gera_overlay_com_pixel_vermelho_no_centro() {
-        let icon = build_taskbar_dot_icon();
-        assert_eq!(icon.width(), OVERLAY_ICON_SIZE);
-        assert_eq!(icon.height(), OVERLAY_ICON_SIZE);
-        let center = ((OVERLAY_ICON_SIZE / 2 * OVERLAY_ICON_SIZE + OVERLAY_ICON_SIZE / 2) * 4) as usize;
-        let rgba = icon.rgba();
-        assert!(rgba[center] > 200);
-        assert!(rgba[center + 1] < 100);
-        assert!(rgba[center + 3] > 200);
-    }
-
-    #[test]
-    fn gera_tray_badged_sem_alterar_dimensoes() {
-        let base = Image::new_owned(vec![0u8; 32 * 32 * 4], 32, 32);
-        let badged = build_tray_badged_icon(&base);
-        assert_eq!(badged.width(), 32);
-        assert_eq!(badged.height(), 32);
-        let idx = ((23 * 32 + 23) * 4) as usize;
-        assert!(badged.rgba()[idx] > 200);
-        assert!(badged.rgba()[idx + 3] > 200);
-    }
-}
+#[path = "../../tests/shell_attention_tests.rs"]
+mod tests;

@@ -20,9 +20,7 @@ pub(in crate::orchestrator) fn resolve_card_leader(
     item_id: &str,
     reply_to: Option<&Agent>,
 ) -> Agent {
-    if let Some(requester) = reply_to
-        .filter(|agent| **agent != Agent::ember() && team.profile(&base_agent(agent)).is_some())
-    {
+    if let Some(requester) = reply_to.filter(|agent| team.profile(&base_agent(agent)).is_some()) {
         return base_agent(requester);
     }
     if let Some(db) = app.state::<DbState>().db() {

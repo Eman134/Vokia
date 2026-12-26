@@ -6,6 +6,7 @@ use tauri::AppHandle;
 use crate::commands::dispatcher;
 use crate::commands::entity_card::artifact_entity_card_from_json;
 
+use super::agent_view;
 use super::registry::{Binding, ToolRegistry};
 use super::tools;
 use super::SERVER_NAME;
@@ -140,21 +141,35 @@ async fn dispatch_as_agent(
     name: &str,
     arguments: Value,
 ) -> Option<Result<Value, String>> {
+    let canonical = name.strip_prefix(dispatcher::APP_PREFIX).unwrap_or(name);
+    if let Some(domain) = dispatcher::command_domain(canonical) {
+        if !binding.scope.allows_command(domain, canonical) {
+            let locale = crate::i18n::locale_from_app(app);
+            let denied = crate::i18n::format(
+                locale,
+                "dispatcher.errors.workerCommandDenied",
+                &[("command", canonical), ("domains", &tools::WORKER_COMMAND_DOMAINS.join(", "))],
+            );
+            return Some(Err(denied));
+        }
+    }
+    let requested = arguments.clone();
+    let origin = binding.origin();
     let outcome = dispatcher::dispatch_for_project(
         app,
         Some(&binding.agent),
         Some(binding.project_id),
+        Some(&origin),
         name,
         arguments,
     )
     .await?;
-    let canonical = name.strip_prefix(dispatcher::APP_PREFIX).unwrap_or(name);
     if canonical == CREATE_ARTIFACT_COMMAND {
         if let Some(marker) = outcome.as_ref().ok().and_then(artifact_entity_card_from_json) {
             binding.slot.lock().confirmations.push(marker);
         }
     }
-    Some(outcome)
+    Some(outcome.and_then(|value| agent_view::project(app, binding.project_id, canonical, &requested, value)))
 }
 
 async fn call_meta_app_command(
@@ -220,7 +235,7 @@ fn command_reply(outcome: Result<Value, String>) -> Value {
             let text = match value {
                 Value::Null => "OK".to_string(),
                 Value::String(text) => text,
-                other => serde_json::to_string_pretty(&other).unwrap_or_else(|_| other.to_string()),
+                other => serde_json::to_string(&other).unwrap_or_else(|_| other.to_string()),
             };
             json!({ "content": [{ "type": "text", "text": text }], "isError": false })
         }

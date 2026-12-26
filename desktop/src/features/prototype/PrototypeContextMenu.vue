@@ -1,5 +1,6 @@
 <script setup lang="ts">
-import { onBeforeUnmount, onMounted, ref } from 'vue'
+import { computed, onBeforeUnmount, onMounted, ref } from 'vue'
+import { useDismiss } from '../../ui/useDismiss'
 
 export interface PrototypeMenuItem {
   id: string
@@ -15,28 +16,26 @@ const props = defineProps<{ x: number; y: number; items: PrototypeMenuItem[] }>(
 const emit = defineEmits<{ pick: [id: string]; close: [] }>()
 
 const root = ref<HTMLElement>()
-const left = Math.max(VIEWPORT_MARGIN_PX, Math.min(props.x, window.innerWidth - MENU_WIDTH_PX - VIEWPORT_MARGIN_PX))
-const top = Math.max(VIEWPORT_MARGIN_PX, Math.min(props.y, window.innerHeight - props.items.length * MENU_ITEM_HEIGHT_PX - VIEWPORT_MARGIN_PX))
+const left = computed(() => Math.max(VIEWPORT_MARGIN_PX, Math.min(props.x, window.innerWidth - MENU_WIDTH_PX - VIEWPORT_MARGIN_PX)))
+const top = computed(() => Math.max(VIEWPORT_MARGIN_PX, Math.min(props.y, window.innerHeight - props.items.length * MENU_ITEM_HEIGHT_PX - VIEWPORT_MARGIN_PX)))
 
-function onPointerDown(event: PointerEvent): void {
-  if (root.value && !root.value.contains(event.target as Node | null)) emit('close')
-}
+useDismiss({
+  active: () => true,
+  roots: () => [root.value],
+  onOutside: () => emit('close'),
+  onEscape: () => emit('close'),
+})
 
-function onKeydown(event: KeyboardEvent): void {
-  if (event.key !== 'Escape') return
-  event.stopPropagation()
+function onWindowBlur(): void {
   emit('close')
 }
 
 onMounted(() => {
-  document.addEventListener('pointerdown', onPointerDown, true)
-  document.addEventListener('keydown', onKeydown, true)
-  window.addEventListener('blur', () => emit('close'), { once: true })
+  window.addEventListener('blur', onWindowBlur)
   root.value?.querySelector('button')?.focus()
 })
 onBeforeUnmount(() => {
-  document.removeEventListener('pointerdown', onPointerDown, true)
-  document.removeEventListener('keydown', onKeydown, true)
+  window.removeEventListener('blur', onWindowBlur)
 })
 </script>
 

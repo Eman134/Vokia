@@ -53,7 +53,6 @@ pub enum DbError {
     BacklogItemArchived,
     BacklogItemNotArchived,
     BacklogDeleteInProgress,
-    BacklogDeleteWithPlan,
     BacklogItemData { item_id: String, reason: String },
     MessageActivityData(String),
     MessageProposalData(String),
@@ -65,6 +64,7 @@ pub enum DbError {
     AgentForbiddenColumn(String),
     CardClosed(String),
     CardNotOwned(String),
+    PlanNotApproved(String),
     CardInReady(String),
     InvalidOrchestrationField {
         field: &'static str,
@@ -106,6 +106,9 @@ pub enum DbError {
     EmptyArtifactPatch,
     EmptyArtifactGroupPatch,
     MissingArtifactFilePath,
+    MissingArtifactSourceUrl,
+    InvalidArtifactSourceUrl(String),
+    ArtifactIsNotLink(String),
     PlanNotFound,
     PlanStageStarted(String),
     PlanFileTooLarge { max: usize },
@@ -123,6 +126,7 @@ pub enum DbError {
     TaskExecutionNotFound(String),
     NotPlanStage(String),
     DecisionData(String),
+    Bundle(super::portability::BundleError),
 }
 
 impl DbError {
@@ -141,6 +145,7 @@ impl DbError {
                 | DbError::InvalidClosedBy(_)
                 | DbError::CardClosed(_)
                 | DbError::CardNotOwned(_)
+                | DbError::PlanNotApproved(_)
                 | DbError::CardInReady(_)
                 | DbError::BacklogItemNotFound(_)
                 | DbError::BacklogLabelLength
@@ -155,7 +160,6 @@ impl DbError {
                 | DbError::BacklogItemArchived
                 | DbError::BacklogItemNotArchived
                 | DbError::BacklogDeleteInProgress
-                | DbError::BacklogDeleteWithPlan
                 | DbError::InvalidPlanState(_)
                 | DbError::InvalidPlanAgent(_)
                 | DbError::InvalidBacklogPlan(_)
@@ -170,6 +174,9 @@ impl DbError {
                 | DbError::EmptyArtifactTitle
                 | DbError::EmptyArtifactGroupName
                 | DbError::MissingArtifactFilePath
+                | DbError::MissingArtifactSourceUrl
+                | DbError::InvalidArtifactSourceUrl(_)
+                | DbError::ArtifactIsNotLink(_)
                 | DbError::EmptyArtifactPatch
                 | DbError::EmptyArtifactGroupPatch
                 | DbError::PlanNotFound
@@ -227,6 +234,7 @@ impl DbError {
                 i18n::format(locale, "dbError.projectPathTaken", &[("path", path)])
             }
             DbError::InvalidProject(reason) => (*reason).to_string(),
+            DbError::Bundle(error) => error.display(locale),
             DbError::InvalidAgent(value) => {
                 i18n::format(locale, "dbError.invalidAgent", &[("value", value)])
             }
@@ -323,7 +331,6 @@ impl DbError {
             DbError::BacklogItemArchived => i18n::text(locale, "dbError.backlogItemArchived").to_string(),
             DbError::BacklogItemNotArchived => i18n::text(locale, "dbError.backlogItemNotArchived").to_string(),
             DbError::BacklogDeleteInProgress => i18n::text(locale, "dbError.backlogDeleteInProgress").to_string(),
-            DbError::BacklogDeleteWithPlan => i18n::text(locale, "dbError.backlogDeleteWithPlan").to_string(),
             DbError::BacklogItemData { item_id, reason } => i18n::format(
                 locale,
                 "dbError.backlogItemData",
@@ -351,6 +358,7 @@ impl DbError {
             }
             DbError::CardClosed(id) => i18n::format(locale, "dbError.cardClosed", &[("id", id)]),
             DbError::CardNotOwned(id) => i18n::format(locale, "dbError.cardNotOwned", &[("id", id)]),
+            DbError::PlanNotApproved(id) => i18n::format(locale, "dbError.planNotApproved", &[("id", id)]),
             DbError::CardInReady(id) => i18n::format(locale, "dbError.cardInReady", &[("id", id)]),
             DbError::InvalidOrchestrationField { field, value } => i18n::format(
                 locale,
@@ -432,6 +440,11 @@ impl DbError {
             DbError::EmptyArtifactTitle => i18n::text(locale, "dbError.emptyArtifactTitle").to_string(),
             DbError::EmptyArtifactGroupName => i18n::text(locale, "dbError.emptyArtifactGroupName").to_string(),
             DbError::MissingArtifactFilePath => i18n::text(locale, "dbError.missingArtifactFilePath").to_string(),
+            DbError::MissingArtifactSourceUrl => i18n::text(locale, "dbError.missingArtifactSourceUrl").to_string(),
+            DbError::ArtifactIsNotLink(id) => i18n::format(locale, "dbError.artifactIsNotLink", &[("id", id)]),
+            DbError::InvalidArtifactSourceUrl(url) => {
+                i18n::format(locale, "dbError.invalidArtifactSourceUrl", &[("url", url)])
+            }
             DbError::EmptyArtifactPatch => i18n::text(locale, "dbError.emptyArtifactPatch").to_string(),
             DbError::EmptyArtifactGroupPatch => i18n::text(locale, "dbError.emptyArtifactGroupPatch").to_string(),
             DbError::PlanNotFound => i18n::text(locale, "dbError.planNotFound").to_string(),
@@ -488,6 +501,12 @@ impl DbError {
 impl fmt::Display for DbError {
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
         f.write_str(&self.display(Locale::PtBr))
+    }
+}
+
+impl From<super::portability::BundleError> for DbError {
+    fn from(error: super::portability::BundleError) -> Self {
+        DbError::Bundle(error)
     }
 }
 

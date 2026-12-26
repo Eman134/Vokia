@@ -241,7 +241,27 @@ impl McpSession {
         if let Some(dir) = config_file.path.parent() {
             fs::create_dir_all(dir).map_err(McpError::ConfigFile)?;
         }
-        fs::write(&config_file.path, config.to_string()).map_err(McpError::ConfigFile)
+        write_private_file(&config_file.path, config.to_string().as_bytes())
+            .map_err(McpError::ConfigFile)
+    }
+}
+
+fn write_private_file(path: &std::path::Path, bytes: &[u8]) -> std::io::Result<()> {
+    #[cfg(unix)]
+    {
+        use std::io::Write;
+        use std::os::unix::fs::OpenOptionsExt;
+        let mut file = fs::OpenOptions::new()
+            .write(true)
+            .create(true)
+            .truncate(true)
+            .mode(0o600)
+            .open(path)?;
+        file.write_all(bytes)
+    }
+    #[cfg(not(unix))]
+    {
+        fs::write(path, bytes)
     }
 }
 

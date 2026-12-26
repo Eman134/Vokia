@@ -144,3 +144,81 @@ pub(in crate::commands::dispatcher) fn schema_get_usage_analytics(locale: Locale
         &[],
     )
 }
+
+pub(in crate::commands::dispatcher) fn schema_start_provider_login(_locale: Locale) -> Value {
+    obj_schema(
+        json!({
+            "id": { "type": "string" },
+            "flowId": { "type": ["string", "null"] },
+            "apiKey": { "type": ["string", "null"] },
+        }),
+        &["id"],
+    )
+}
+
+pub(in crate::commands::dispatcher) fn schema_submit_provider_login_code(_locale: Locale) -> Value {
+    obj_schema(
+        json!({
+            "id": { "type": "string" },
+            "code": { "type": "string" },
+        }),
+        &["id", "code"],
+    )
+}
+
+pub(in crate::commands::dispatcher) fn schema_set_provider_env(_locale: Locale) -> Value {
+    obj_schema(
+        json!({
+            "id": { "type": "string" },
+            "key": { "type": "string" },
+            "value": { "type": "string" },
+            "sensitive": { "type": "boolean" },
+        }),
+        &["id", "key", "value"],
+    )
+}
+
+pub(in crate::commands::dispatcher) fn schema_delete_provider_env(_locale: Locale) -> Value {
+    obj_schema(
+        json!({
+            "id": { "type": "string" },
+            "key": { "type": "string" },
+        }),
+        &["id", "key"],
+    )
+}
+
+pub(in crate::commands::dispatcher) fn schema_transcribe_audio(_locale: Locale) -> Value {
+    obj_schema(
+        json!({
+            "projectId": { "type": ["integer", "null"] },
+            "audioBase64": { "type": ["string", "null"] },
+            "filePath": { "type": ["string", "null"] },
+            "attachmentId": { "type": ["string", "null"] },
+            "hintExt": { "type": ["string", "null"] },
+            "model": { "type": ["string", "null"] },
+            "language": { "type": ["string", "null"] },
+        }),
+        &[],
+    )
+}
+
+pub(in crate::commands::dispatcher) fn schema_provider_setup(_locale: Locale) -> Value {
+    obj_schema(
+        json!({
+            "cliName": { "type": "string" },
+            "command": { "type": "string" },
+            "helpText": { "type": "string" },
+        }),
+        &["cliName", "command", "helpText"],
+    )
+}
+
+pub(in crate::commands::dispatcher) fn schema_whisper_model(_locale: Locale) -> Value {
+    obj_schema(
+        json!({
+            "model": { "type": "string" },
+        }),
+        &["model"],
+    )
+}

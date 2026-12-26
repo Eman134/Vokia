@@ -4,9 +4,9 @@ use tauri::{AppHandle, Manager};
 use crate::db::DbState;
 use crate::i18n::{format, locale_from_app, Locale};
 
-use super::history::{snapshot_before_write, UNDO_WRITER};
+use super::history::{snapshot_before_write, writer_id, UNDO_WRITER};
 use super::lint::{ensure_frame_size, lint_frame_html};
-use super::model::{announce_change, load_prototype, save_prototype, PrototypeWrite};
+use super::model::{load_prototype, prototype_from_body, save_prototype, PrototypeWrite};
 
 const BODY_CLOSE: &str = "</body>";
 
@@ -146,7 +146,7 @@ pub(crate) fn prototype_patch_frame_exec(app: &AppHandle, args: PrototypePatchFr
     frame.html = Some(html);
     frame.revision += 1;
     let revision = frame.revision;
-    snapshot_before_write(db, locale, args.project_id, &args.id, args.author.as_deref());
+    snapshot_before_write(app, db, args.project_id, &args.id, args.author.as_deref());
     let write = PrototypeWrite {
         frame_id: Some(&args.frame_id),
         author: args.author.as_deref(),
@@ -162,17 +162,18 @@ pub(crate) fn prototype_undo_turn_exec(app: &AppHandle, args: PrototypeUndoTurnA
     let state = app.state::<DbState>();
     let db = state.require().map_err(|e| e.to_string())?;
     load_prototype(db, locale, args.project_id, &args.id)?;
-    let agent = args.agent.unwrap_or_default();
+    let agent = writer_id(app, &args.agent.unwrap_or_default());
     let versions = db.list_artifact_versions(args.project_id, &args.id).map_err(|e| e.to_string())?;
     let target = versions
         .into_iter()
-        .find(|version| version.author.as_deref() == Some(agent.as_str()))
+        // Versões antigas guardam o nome de exibição no lugar do id.
+        .find(|version| version.author.as_deref().is_some_and(|author| writer_id(app, author) == agent))
         .ok_or_else(|| format(locale, "prototype.errors.noTurnToUndo", &[("agent", &agent)]))?;
     let label = format(locale, "prototype.history.beforeUndo", &[("agent", &agent)]);
     db.save_artifact_version(args.project_id, &args.id, Some(&label), Some(UNDO_WRITER)).map_err(|e| e.to_string())?;
-    db.restore_artifact_version(args.project_id, &args.id, target.id).map_err(|e| e.to_string())?;
-    let (_doc, proto) = load_prototype(db, locale, args.project_id, &args.id)?;
+    let restored = db.restore_artifact_version(args.project_id, &args.id, target.id).map_err(|e| e.to_string())?;
+    let proto = prototype_from_body(locale, &args.id, &restored)?;
     let write = PrototypeWrite { author: Some(UNDO_WRITER), ..PrototypeWrite::new(args.project_id, &args.id) };
-    announce_change(app, &write, &proto);
+    save_prototype(app, db, write, &proto)?;
     Ok(PrototypeUndoResult { id: args.id, restored_version_id: target.id, label: target.label })
 }

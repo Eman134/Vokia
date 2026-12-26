@@ -69,7 +69,7 @@ pub(crate) async fn ask_btw_exec(
     let item_id = args.item_id.as_deref().filter(|id| !id.trim().is_empty());
     let context_block = args
         .project_id
-        .map(|pid| btw_context(app, locale, pid, item_id, profile.id.as_str()))
+        .map(|pid| btw_context(app, locale, pid, item_id, profile.id.as_str(), Some(question)))
         .unwrap_or_default();
 
     let role = i18n::format(
@@ -109,16 +109,18 @@ pub(crate) fn btw_context(
     project_id: i64,
     item_id: Option<&str>,
     agent_id: &str,
+    question: Option<&str>,
 ) -> String {
     let db_state = app.state::<DbState>();
     let Some(db) = db_state.db() else {
         return String::new();
     };
-    let memory = crate::commands::learning::build_compact_memory_context(
+    let memory = crate::commands::learning::build_compact_memory_context_for_query(
         db,
         project_id,
-        None,
+        item_id,
         Some(agent_id),
+        question,
         BTW_MEMORY_BUDGET,
     );
     let (heading, messages) = match item_id {

@@ -5,6 +5,7 @@ use crate::claude::Reply;
 use crate::events::VokiaEvent;
 use crate::providers::ProviderRegistry;
 use crate::session_key::SessionKey;
+use crate::usage::UsageLimitGate;
 
 use super::call::AgentCall;
 use super::failover::Failover;
@@ -42,7 +43,6 @@ pub(super) struct StepRunner<'a> {
 pub(super) struct CandidateRun<'c> {
     pub(super) candidate: &'c ResolvedCandidate,
     pub(super) idx: usize,
-    pub(super) has_backup: bool,
     pub(super) current_provider: (String, String),
     pub(super) previous_provider: Option<(String, String)>,
 }
@@ -55,7 +55,7 @@ pub(super) async fn run_step(
     console: &ConsoleSink<'_>,
 ) -> Result<StepReply, FlowError> {
     let (runner, candidates) = StepRunner::prepare(exchange, agent, prompts, console, sessions.is_per_step())?;
-    let mut failover = Failover::default();
+    let mut failover = Failover::new(exchange.app, exchange.state, agent, runner.profile, runner.global_active.as_ref());
     for (idx, candidate) in candidates.iter().enumerate() {
         let has_backup = idx + 1 < candidates.len();
         if let Some(reply) = runner.try_candidate(sessions, candidate, idx, has_backup, &mut failover).await? {
@@ -159,7 +159,7 @@ impl<'a> StepRunner<'a> {
         candidate: &ResolvedCandidate,
         idx: usize,
         has_backup: bool,
-        failover: &mut Failover,
+        failover: &mut Failover<'_>,
     ) -> Result<Option<StepReply>, FlowError> {
         self.console.reset_acted();
         let Some(mut call) = self.build_call(candidate)? else {
@@ -183,7 +183,7 @@ impl<'a> StepRunner<'a> {
             stored_session.as_deref(),
             &current_provider,
         );
-        let run = CandidateRun { candidate, idx, has_backup, current_provider, previous_provider };
+        let run = CandidateRun { candidate, idx, current_provider, previous_provider };
         let _ = emit(
             self.exchange.app,
             VokiaEvent::AgentRunningOn {
@@ -200,19 +200,13 @@ impl<'a> StepRunner<'a> {
         match self.attempt(&mut held, &mut call, prompts, first).await {
             Ok(reply) => self.complete(&mut held, &call, &run, failover, reply).map(Some),
             Err(_) if self.stopped_by_user() => Err(interrupted_error(self.exchange.app)),
-            Err(error) => self.on_failure(failover, &mut held, &call, &run, error).await.map(|()| None),
+            Err(error) => {
+                let acted = self.console.has_acted() || call.has_collected_actions();
+                failover.on_failure(candidate, UsageLimitGate::can_failover(acted, has_backup), error)?;
+                held.guard.degrade().await;
+                Ok(None)
+            }
         }
-    }
-
-    // Turnos seguintes ao fallback já começam no substituto: sem falha na tentativa, só o desvio registrado o denuncia.
-    fn runs_on_temporary_override(&self, candidate: &ResolvedCandidate) -> bool {
-        self.exchange
-            .state
-            .temporary_overrides
-            .lock()
-            .unwrap_or_else(|e| e.into_inner())
-            .get(self.agent)
-            .is_some_and(|active| active.cli == candidate.cli && active.model == candidate.model)
     }
 
     fn complete(
@@ -220,12 +214,12 @@ impl<'a> StepRunner<'a> {
         held: &mut Held,
         call: &AgentCall,
         run: &CandidateRun<'_>,
-        failover: &Failover,
+        failover: &Failover<'_>,
         reply: Reply,
     ) -> Result<StepReply, FlowError> {
         let exchange = self.exchange;
         let candidate = run.candidate;
-        self.register_override(failover, candidate);
+        failover.register_override(candidate);
         if let (Some(previous), Some(item_id)) = (run.previous_provider.as_ref(), exchange.item_id) {
             record_provider_switch_card_activity(
                 exchange.app,
@@ -252,13 +246,7 @@ impl<'a> StepRunner<'a> {
             .map(|mut collected| std::mem::take(&mut *collected))
             .unwrap_or_default();
         let mut usage = reply.usage.unwrap_or_default();
-        usage.provider = Some(candidate.cli.clone());
-        if failover.reason.is_some() || run.idx > 0 || self.runs_on_temporary_override(candidate) {
-            usage.is_fallback = Some(true);
-        }
-        if usage.model.as_deref().is_none_or(|m| m.trim().is_empty()) {
-            usage.model = Some(candidate.model.clone());
-        }
+        failover.stamp_usage(&mut usage, candidate, run.idx);
         Ok(StepReply {
             text: reply.text,
             outcome,

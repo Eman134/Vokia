@@ -31,7 +31,7 @@ async function clear(): Promise<void> {
 </script>
 
 <template>
-  <div ref="root" class="relative flex items-center" @keydown.escape="popup.onEscape">
+  <div ref="root" class="relative flex items-center">
     <button
       ref="trigger"
       type="button"

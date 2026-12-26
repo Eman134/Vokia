@@ -1,30 +1,45 @@
 use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::{Mutex, PoisonError};
+use std::time::{Duration, Instant};
 
-use tauri::{AppHandle, Manager};
+use serde::Serialize;
+use tauri::{AppHandle, Emitter, Manager};
 
-use crate::claude::{ConsoleKind, ConsoleLine, TurnActivity};
+use crate::claude::{ConsoleKind, ConsoleLine, ToolStatus, TurnActivity};
 use crate::events::{AgentChildNode, VokiaEvent};
 use crate::orchestrator::turn_plan::{next_turn_id, TurnPlan, TurnPlanSnapshot};
 use crate::session_key::SessionKey;
 use crate::state::AppState;
 
 use super::emit::{emit, now_millis};
+use super::ephemeral_progress::ProgressRecorder;
 use super::error::FlowError;
 
 const TURN_STARTED_TEXT: &str = "início do turno";
 const TURN_PAUSED_TEXT: &str = "pausado: limite de uso atingido";
 const TURN_DONE_TEXT: &str = "concluído";
 const TURN_FAILED_PREFIX: &str = "falhou: ";
+const LIVE_ACTIVITY_EMIT_INTERVAL: Duration = Duration::from_millis(100);
+pub const EPHEMERAL_ACTIVITY_EVENT: &str = "ephemeral:activity";
+
+#[derive(Clone, Debug, Serialize)]
+#[serde(rename_all = "camelCase")]
+struct EphemeralActivityEvent {
+    room_id: String,
+    activity: TurnActivity,
+}
 
 pub(crate) struct ConsoleSink<'a> {
     app: &'a AppHandle,
     key: SessionKey,
     item_id: Option<String>,
+    ephemeral_room_id: Option<String>,
+    progress: Option<ProgressRecorder>,
     turn_id: String,
     acted: AtomicBool,
     last_plan: Mutex<Option<TurnPlan>>,
     last_activity: Mutex<Option<TurnActivity>>,
+    last_activity_emit: Mutex<Option<Instant>>,
 }
 
 impl<'a> ConsoleSink<'a> {
@@ -33,16 +48,40 @@ impl<'a> ConsoleSink<'a> {
             app,
             key,
             item_id,
+            ephemeral_room_id: None,
+            progress: None,
             turn_id: next_turn_id(),
             acted: AtomicBool::new(false),
             last_plan: Mutex::new(None),
             last_activity: Mutex::new(None),
+            last_activity_emit: Mutex::new(None),
+        }
+    }
+
+    pub(super) fn for_ephemeral(app: &'a AppHandle, key: SessionKey, room_id: String, progress: Option<ProgressRecorder>) -> Self {
+        Self {
+            app,
+            key,
+            item_id: None,
+            ephemeral_room_id: Some(room_id),
+            progress,
+            turn_id: next_turn_id(),
+            acted: AtomicBool::new(false),
+            last_plan: Mutex::new(None),
+            last_activity: Mutex::new(None),
+            last_activity_emit: Mutex::new(None),
         }
     }
 
     pub(super) fn reset_acted(&self) {
+        if let Some(progress) = &self.progress {
+            progress.reset();
+        }
         self.acted.store(false, Ordering::SeqCst);
         if let Ok(mut guard) = self.last_activity.lock() {
+            *guard = None;
+        }
+        if let Ok(mut guard) = self.last_activity_emit.lock() {
             *guard = None;
         }
     }
@@ -66,7 +105,20 @@ impl<'a> ConsoleSink<'a> {
         let _ = self.try_record(line);
     }
 
-    // Só visual: não grava no banco, e a atividade final segue na mensagem do agente.
+    pub(super) fn reply_delta(&self, delta: &str) {
+        if let Some(progress) = &self.progress {
+            progress.text_delta(delta);
+        }
+    }
+
+    pub(super) fn reply_block(&self, block: &str) {
+        if let Some(progress) = &self.progress {
+            progress.text_block(block);
+        }
+    }
+
+    // Na equipe é só visual; na thread o progresso vai ao banco para sobreviver a uma interrupção.
+    // Aplica throttle de 100ms para evitar tempestade de IPC/clones durante streaming intenso.
     pub(super) fn live_activity(&self, activity: TurnActivity) {
         if !activity.tools.is_empty() {
             self.acted.store(true, Ordering::SeqCst);
@@ -74,18 +126,51 @@ impl<'a> ConsoleSink<'a> {
         if let Some(plan) = activity.plan.clone() {
             self.turn_plan(plan);
         }
-        if let Ok(mut guard) = self.last_activity.lock() {
-            *guard = Some(activity.clone());
+        if let Some(progress) = &self.progress {
+            progress.activity(&activity);
         }
-        let _ = emit(
-            self.app,
-            VokiaEvent::AgentActivity {
-                agent: self.key.agent.clone(),
-                project_id: self.key.project_id,
-                activity,
-                item_id: self.item_id.clone(),
-            },
-        );
+        let has_running_tool = activity
+            .tools
+            .iter()
+            .any(|tool| matches!(tool.status, ToolStatus::Running));
+        let should_emit = if let Ok(mut last_emit) = self.last_activity_emit.lock() {
+            let now = Instant::now();
+            let due = last_emit
+                .map_or(true, |prev| now.duration_since(prev) >= LIVE_ACTIVITY_EMIT_INTERVAL);
+            if due || !has_running_tool {
+                *last_emit = Some(now);
+                true
+            } else {
+                false
+            }
+        } else {
+            true
+        };
+        if should_emit {
+            if let Ok(mut guard) = self.last_activity.lock() {
+                *guard = Some(activity.clone());
+            }
+            if let Some(room_id) = &self.ephemeral_room_id {
+                let _ = self.app.emit(
+                    EPHEMERAL_ACTIVITY_EVENT,
+                    EphemeralActivityEvent {
+                        room_id: room_id.clone(),
+                        activity: activity.clone(),
+                    },
+                );
+            }
+            let _ = emit(
+                self.app,
+                VokiaEvent::AgentActivity {
+                    agent: self.key.agent.clone(),
+                    project_id: self.key.project_id,
+                    activity,
+                    item_id: self.item_id.clone(),
+                },
+            );
+        } else if let Ok(mut guard) = self.last_activity.lock() {
+            *guard = Some(activity);
+        }
     }
 
     pub(super) fn children(&self, children: Vec<AgentChildNode>) {
@@ -192,6 +277,9 @@ impl<'a> ConsoleSink<'a> {
     }
 
     pub(super) fn finished<T>(&self, result: &Result<T, FlowError>) {
+        if let Some(progress) = &self.progress {
+            progress.close();
+        }
         self.app.state::<AppState>().turn_plans.mark_turn_finished(
             self.key.project_id,
             &self.key.agent,

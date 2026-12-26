@@ -9,9 +9,8 @@ import VokiaMascot from '../brand/VokiaMascot.vue'
 const store = useBalloons()
 const { t } = useI18n()
 
-// Centralizado sobre a barra; a largura cabe na tela com 16 px de margem de cada lado.
 const CONTAINER_CLASSES =
-  'pointer-events-none absolute bottom-full left-1/2 mb-3 flex w-80 max-w-[calc(100vw-2rem)] -translate-x-1/2 flex-col items-stretch gap-2'
+  'pointer-events-none flex w-80 max-w-full shrink-0 flex-col items-stretch gap-2'
 const STACK_PILED_CLASSES = 'grid px-1 py-1'
 const STICKY_PILED_CELL_CLASSES = '[grid-area:1/1] transition-transform duration-150 motion-reduce:transition-none'
 const PILE_VISIBLE_DEPTH = 3

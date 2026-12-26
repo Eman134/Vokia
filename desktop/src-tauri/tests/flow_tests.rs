@@ -7,7 +7,11 @@ use crate::db::DbState;
 use crate::events::Speaker;
 use crate::orchestrator::{FlowError, RequestOutcome};
 use crate::session_key::SessionKey;
-use crate::state::{AppState, FlowQueue, RequestContext, WaitingReason};
+use crate::state::{AppState, FlowQueue, QueuedJob, RequestContext, WaitingReason};
+
+pub(super) fn next_job(state: &AppState, key: SessionKey) -> Result<Option<QueuedJob>, FlowError> {
+    Ok(drain_next_jobs_with_db(None, state, key)?.into_iter().next())
+}
 
 #[test]
 fn tok1_interpreter_fast_path_cobre_marcadores_e_variaveis_ativas() {
@@ -31,7 +35,7 @@ fn tok1_fast_definition_trunca_utf8_e_inclui_agente_mencionado_uma_vez() {
     use crate::agents::{Agent, AgentRegistry};
     use crate::task::fast_definition;
 
-    let dir = std::env::temp_dir().join(format!(
+    let dir = crate::test_dirs::temp_dir().join(format!(
         "vokia-fast-definition-test-{}-{}",
         std::process::id(),
         std::time::SystemTime::now()
@@ -118,7 +122,7 @@ mod dispatch {
     }
 
     fn setup() -> Setup {
-        let dir = std::env::temp_dir().join(format!(
+        let dir = crate::test_dirs::temp_dir().join(format!(
             "vokia-flow-dispatch-{}-{}",
             std::process::id(),
             NEXT_DIR.fetch_add(1, Ordering::SeqCst)
@@ -327,6 +331,17 @@ mod dispatch {
     }
 
     #[test]
+    fn pedido_sem_canal_nem_card_roda_no_geral() {
+        use crate::state::RequestContext;
+        let channel = |item: Option<&str>, channel_id| RequestContext::new(None, item.map(str::to_string), channel_id).channel_id;
+
+        assert_eq!(channel(None, None), Some(0));
+        assert_eq!(channel(Some("  "), None), Some(0), "card em branco é o mesmo que nenhum");
+        assert_eq!(channel(Some("PP-1"), None), None);
+        assert_eq!(channel(None, Some(4)), Some(4));
+    }
+
+    #[test]
     fn mensagem_entre_agentes_de_um_fluxo_de_canal_leva_canal_e_task() {
         use crate::orchestrator::emit::{emit_message, MessageScope};
         let setup = setup();
@@ -361,7 +376,7 @@ mod dispatch {
     }
 
     #[test]
-    fn mensagem_de_fluxo_sem_canal_nem_task_continua_sem_os_dois() {
+    fn mensagem_de_fluxo_sem_canal_nem_task_vai_para_o_geral() {
         use crate::orchestrator::emit::{emit_message, MessageScope};
         let setup = setup();
         let project_id = history_project(&setup, "proj-escopo-vazio");
@@ -380,8 +395,8 @@ mod dispatch {
         .expect("deve emitir e gravar");
 
         match history_of(&setup, project_id).as_slice() {
-            [crate::events::VokiaEvent::Message { channel_id: None, item_id: None, .. }] => {}
-            other => panic!("esperava mensagem sem canal e sem task, veio {other:?}"),
+            [crate::events::VokiaEvent::Message { channel_id: Some(0), item_id: None, .. }] => {}
+            other => panic!("esperava mensagem no #geral e sem task, veio {other:?}"),
         }
     }
 }
@@ -416,7 +431,7 @@ mod waiting_reconcile {
     }
 
     fn world() -> World {
-        let dir = std::env::temp_dir().join(format!(
+        let dir = crate::test_dirs::temp_dir().join(format!(
             "vokia-waiting-reconcile-{}-{}",
             std::process::id(),
             NEXT_DIR.fetch_add(1, Ordering::SeqCst)
@@ -506,6 +521,7 @@ mod waiting_reconcile {
                     started: Vec::new(),
                     returned: Vec::new(),
                     counters: Default::default(),
+                    returns_to: None,
                 },
             );
         }
@@ -522,6 +538,7 @@ mod waiting_reconcile {
                 detail: String::new(),
                 questions: Vec::new(),
                 channel_id: None,
+                room_id: None,
             },
         );
 
@@ -613,6 +630,7 @@ mod waiting_reconcile {
                 detail: String::new(),
                 questions: Vec::new(),
                 channel_id: None,
+                room_id: None,
             },
         );
         emit_state(world.app.handle(), project.id, argo, AgentState::Waiting, None).unwrap();
@@ -641,7 +659,7 @@ mod parallel_improvements {
     static NEXT_DIR: AtomicU32 = AtomicU32::new(0);
 
     fn setup() -> (tauri::App, std::path::PathBuf) {
-        let dir = std::env::temp_dir().join(format!(
+        let dir = crate::test_dirs::temp_dir().join(format!(
             "vokia-parallel-improvements-{}-{}",
             std::process::id(),
             NEXT_DIR.fetch_add(1, Ordering::SeqCst)
@@ -1045,7 +1063,7 @@ mod orchestration_continuity {
     }
 
     fn world() -> World {
-        let dir = std::env::temp_dir().join(format!(
+        let dir = crate::test_dirs::temp_dir().join(format!(
             "vokia-orchestration-continuity-{}-{}",
             std::process::id(),
             NEXT_DIR.fetch_add(1, Ordering::SeqCst)
@@ -1283,6 +1301,7 @@ mod orchestration_continuity {
                     detail: String::new(),
                     questions: Vec::new(),
                     channel_id: None,
+                    room_id: None,
                 },
             );
         }
@@ -1330,6 +1349,7 @@ mod orchestration_continuity {
             started: Vec::new(),
             returned: Vec::new(),
             counters: Default::default(),
+            returns_to: None,
         }
     }
 
@@ -1343,6 +1363,8 @@ mod orchestration_continuity {
             batch: None,
             parallel_result: None,
             reply_to,
+            awaits_return: false,
+            planning: false,
             feedback: false,
             interrupted_by_user: false,
         }
@@ -1510,6 +1532,125 @@ mod orchestration_continuity {
         assert_eq!(world.branch_count(project, &item), None);
     }
 
+    #[tokio::test]
+    async fn consulta_do_ember_no_card_volta_para_ele_antes_de_encerrar_o_pedido() {
+        let world = world();
+        let project = world.project();
+        let item = world.card(project, "In progress");
+        let ember = Agent::ember();
+        let scout = Agent::from_stored("scout").expect("scout");
+        world
+            .db()
+            .insert_message(project, Speaker::from(scout.clone()), Speaker::User, "Os arquivos não existem.", 1, None, Some(&item), None, None, None)
+            .expect("resposta do consultado");
+        world.open_branches(project, &item, 1);
+        world.hold_leader_waiting(project, &ember);
+        world.defer(project, &ember, Some(&item), None, &[91], RequestOutcome::Finished);
+        let key = SessionKey { project_id: project, agent: scout };
+        let mut outcome = branch(&item, Some(&ember));
+        outcome.parallel = false;
+        outcome.awaits_return = true;
+
+        release_branch(world.app.handle(), &world.state(), &world.team(), &key, outcome).await;
+
+        let queued = world.wait_wake(project, &ember).await;
+        assert_eq!(queued.len(), 1, "um único wake: {queued:?}");
+        assert!(queued[0].contains("Os arquivos não existem."), "{}", queued[0]);
+        assert!(world.settled().is_empty(), "o pedido só encerra depois do turno de quem consultou");
+    }
+
+    // Falha coberta: o consultado reparte a pergunta em lote e a junção abria uma revisão para o usuário; quem consultou
+    // nunca recebia a resposta.
+    #[tokio::test]
+    async fn lote_aberto_por_quem_foi_consultado_volta_para_quem_consultou() {
+        let world = world();
+        let project = world.project();
+        let item = world.card(project, "In progress");
+        let ember = Agent::ember();
+        let argo = Agent::from_stored("argo").expect("argo");
+        world.hold_leader_waiting(project, &ember);
+        let mut consulted = batch(project, &argo, Some(&item), 1);
+        consulted.returns_to = Some(ember.clone());
+        let id = open_batch(&world.state(), consulted).expect("lote");
+
+        finish_item(world.app.handle(), &world.state(), &world.team(), Some(id), &Agent::from_stored("flint").expect("flint"), "A rota usa cache.".to_string(), None, None);
+
+        let queued = world.wait_wake(project, &ember).await;
+        assert!(queued.iter().any(|request| request.contains("A rota usa cache.")), "{queued:?}");
+        assert!(world.state().decisions.lock().unwrap().is_empty(), "consulta não pede revisão ao usuário");
+    }
+
+    // Falhas cobertas: triagem que morre quando o Ember delega só a pesquisa do plano; Ember acordado à toa quando o
+    // líder já gravou o plano.
+    #[tokio::test]
+    async fn planejamento_delegado_so_volta_ao_ember_quando_nao_deixa_plano() {
+        for saved in [false, true] {
+            let world = world();
+            let project = world.project();
+            let card = NewCard { title: "Triagem".to_string(), description: None, origin: "usuario".to_string(), links: Vec::new() };
+            let item = world.db().create_card(project, &card).expect("card").id;
+            let ember = Agent::ember();
+            if saved {
+                let plan = serde_json::from_value(serde_json::json!({ "state": "proposto", "proposal": "#plano-pronto\n#lote 1|A|B|C" })).unwrap();
+                world.db().save_item_plan(project, &item, &plan).unwrap();
+            }
+            world.open_branches(project, &item, 1);
+            world.hold_leader_waiting(project, &ember);
+            world.defer(project, &ember, Some(&item), None, &[93], RequestOutcome::Finished);
+            let key = SessionKey { project_id: project, agent: Agent::argo() };
+            let mut outcome = branch(&item, Some(&ember));
+            outcome.parallel = false;
+            outcome.planning = true;
+
+            release_branch(world.app.handle(), &world.state(), &world.team(), &key, outcome).await;
+
+            if saved {
+                assert!(world.queue_after_settle(project, &ember).await.is_empty());
+                assert_eq!(world.settled(), [(93, "finished".to_string())]);
+            } else {
+                let queued = world.wait_wake(project, &ember).await;
+                assert!(queued.len() == 1 && queued[0].contains("save_item_plan"), "{queued:?}");
+                assert!(world.settled().is_empty(), "o pedido só encerra depois do turno do Ember");
+            }
+        }
+    }
+
+    #[tokio::test]
+    async fn demanda_repassada_pelo_ember_encerra_sem_acorda_lo() {
+        let world = world();
+        let project = world.project();
+        let item = world.card(project, "In progress");
+        let ember = Agent::ember();
+        world.open_branches(project, &item, 1);
+        world.hold_leader_waiting(project, &ember);
+        world.defer(project, &ember, Some(&item), None, &[92], RequestOutcome::Finished);
+        let key = SessionKey { project_id: project, agent: Agent::argo() };
+        let mut outcome = branch(&item, Some(&ember));
+        outcome.parallel = false;
+
+        release_branch(world.app.handle(), &world.state(), &world.team(), &key, outcome).await;
+
+        assert!(world.queue_after_settle(project, &ember).await.is_empty());
+        assert_eq!(world.settled(), [(92, "finished".to_string())]);
+    }
+
+    #[tokio::test]
+    async fn delegacao_sem_card_que_falha_acorda_o_ember() {
+        let world = world();
+        let project = world.project();
+        let ember = Agent::ember();
+        world.hold_leader_waiting(project, &ember);
+        let key = SessionKey { project_id: project, agent: Agent::argo() };
+        let mut outcome = notice(&ember);
+        outcome.feedback = false;
+        outcome.parallel = false;
+        outcome.stopped = Some("conexão caiu".to_string());
+
+        release_branch(world.app.handle(), &world.state(), &world.team(), &key, outcome).await;
+
+        assert_eq!(world.queue_after_settle(project, &ember).await.len(), 1);
+    }
+
     fn notice<'a>(reply_to: &'a Agent) -> BranchOutcome<'a> {
         BranchOutcome {
             item_id: None,
@@ -1520,6 +1661,8 @@ mod orchestration_continuity {
             batch: None,
             parallel_result: None,
             reply_to: Some(reply_to),
+            awaits_return: false,
+            planning: false,
             feedback: true,
             interrupted_by_user: false,
         }

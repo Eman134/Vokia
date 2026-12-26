@@ -1,6 +1,4 @@
 import { invoke } from '@tauri-apps/api/core'
-import { getCurrentWebview } from '@tauri-apps/api/webview'
-import type { UnlistenFn } from '@tauri-apps/api/event'
 import { formatSize, BYTES_PER_MB } from './attachmentBlock'
 
 const PICK_ATTACHMENT_FILES_COMMAND = 'pick_attachment_files'
@@ -11,7 +9,6 @@ const READ_ATTACHMENT_PREVIEW_COMMAND = 'read_attachment_preview'
 const PROJECT_HEADER = 'x-vokia-project'
 const NAME_HEADER = 'x-vokia-name'
 export const PASTED_IMAGE_NAME = 'imagem-colada.png'
-const DROP_EVENT_TYPE = 'drop'
 // Igual a ATTACHMENT_MAX_BYTES do Rust: recusar antes de ler evita carregar na memória um arquivo que o backend rejeitaria.
 export const ATTACHMENT_MAX_BYTES = 20_971_520
 
@@ -33,6 +30,13 @@ export function saveAttachmentFiles(projectId: number, paths: string[]): Promise
   return invoke<Attachment[]>(SAVE_ATTACHMENT_FILES_COMMAND, { projectId, paths })
 }
 
+// Os bytes vão crus no corpo do IPC; projeto e nome viajam nos cabeçalhos.
+export async function invokeUpload<T>(command: string, projectId: number, name: string, file: File): Promise<T> {
+  return invoke<T>(command, await file.arrayBuffer(), {
+    headers: { [PROJECT_HEADER]: String(projectId), [NAME_HEADER]: encodeURIComponent(name) },
+  })
+}
+
 export async function saveAttachmentBytes(projectId: number, file: File): Promise<Attachment> {
   const name = file.name === '' ? PASTED_IMAGE_NAME : file.name
   if (file.size > ATTACHMENT_MAX_BYTES) {
@@ -40,9 +44,7 @@ export async function saveAttachmentBytes(projectId: number, file: File): Promis
       `O arquivo "${name}" tem ${formatSize(file.size)} e passa do limite de ${ATTACHMENT_MAX_BYTES / BYTES_PER_MB} MB por anexo.`,
     )
   }
-  return invoke<Attachment>(SAVE_ATTACHMENT_BYTES_COMMAND, await file.arrayBuffer(), {
-    headers: { [PROJECT_HEADER]: String(projectId), [NAME_HEADER]: encodeURIComponent(name) },
-  })
+  return invokeUpload<Attachment>(SAVE_ATTACHMENT_BYTES_COMMAND, projectId, name, file)
 }
 
 export function discardAttachment(projectId: number, id: string): Promise<void> {
@@ -58,28 +60,4 @@ export function loadAttachmentPreview(path: string): Promise<string | null> {
   const pending = invoke<string>(READ_ATTACHMENT_PREVIEW_COMMAND, { path }).catch(() => null)
   previewCache.set(path, pending)
   return pending
-}
-
-export function listenFileDrops(onPaths: (paths: string[]) => void): Promise<UnlistenFn> {
-  return getCurrentWebview().onDragDropEvent((event) => {
-    if (event.payload.type === DROP_EVENT_TYPE) {
-      onPaths(event.payload.paths)
-    }
-  })
-}
-
-export function listenFileDropEvents(handlers: {
-  onHover?: (over: boolean) => void
-  onDrop: (paths: string[]) => void
-}): Promise<UnlistenFn> {
-  return getCurrentWebview().onDragDropEvent((event) => {
-    if (event.payload.type === 'enter' || event.payload.type === 'over') {
-      handlers.onHover?.(true)
-    } else if (event.payload.type === 'leave') {
-      handlers.onHover?.(false)
-    } else if (event.payload.type === DROP_EVENT_TYPE) {
-      handlers.onHover?.(false)
-      handlers.onDrop(event.payload.paths)
-    }
-  })
 }

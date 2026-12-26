@@ -1,9 +1,12 @@
 use tauri::{AppHandle, Manager};
 
 use crate::agents::Agent;
+use crate::commands::ephemeral::{
+    resume_ephemeral_after_fallback, resume_ephemeral_from_decision, DecisionReply,
+};
 use crate::db::{DbError, DbState};
 use crate::events::DecisionKind;
-use crate::i18n::locale_from_app;
+use crate::i18n::{self, locale_from_app};
 use crate::state::{AppState, PendingDecision, RequestContext};
 
 use super::super::emit::{emit_message, reconcile_waiting, MessageScope};
@@ -11,18 +14,21 @@ use super::super::error::{FlowError, RequestOutcome};
 use super::super::project_context::project_id_from_choice;
 use super::super::validation::{self, VALIDATION_RETURN};
 use super::super::{
-    advisor, checkpoint, command_consent, decision_store, economy, firecrawl_consent, plan_approval, questionnaire,
-    task_card,
+    advisor, checkpoint, command_consent, decision_store, economy, ephemeral_decision,
+    firecrawl_consent, plan_approval, questionnaire, task_card,
 };
 use super::fast_path::{promote_fast_path, wants_promotion};
 use super::intake::{handle_request, release_held};
-use super::rules::answers_without_motive;
+use super::rules::{answers_without_motive, reply_answers_options};
 
 const DECISION_ANSWERED: &str = "decision_answered";
 const DECISION_DISMISSED: &str = "decision_dismissed";
+const ORIGINAL_REQUEST_MAX_CHARS: usize = 1500;
 
 // Cada tipo de decisão tem um destino próprio para a resposta; a ordem de `classify` decide quem reconhece primeiro.
 enum DecisionRoute {
+    DirectFallback(String),
+    Ephemeral(String),
     Checkpoint,
     Validation,
     Advisor,
@@ -41,7 +47,15 @@ impl DecisionRoute {
         decision: &PendingDecision,
         round_text: Option<String>,
     ) -> Result<Self, FlowError> {
-        let route = if checkpoint::is_checkpoint(&decision.request) {
+        let has_own_effect = decision.kind == DecisionKind::Plano || command_consent::is_pending(state, id)?;
+        let room_id = decision.room_id.clone().filter(|_| !has_own_effect);
+        let route = if let Some(room_id) = room_id {
+            if ephemeral_decision::is_direct_fallback_decision(&decision.request) {
+                Self::DirectFallback(room_id)
+            } else {
+                Self::Ephemeral(room_id)
+            }
+        } else if checkpoint::is_checkpoint(&decision.request) {
             Self::Checkpoint
         } else if decision.kind == DecisionKind::Validacao {
             Self::Validation
@@ -130,7 +144,7 @@ async fn apply_decision_answer(
     if let Some(item_id) = decision.item_id.as_deref() {
         task_card::schedule_publish(app, decision.project_id, item_id);
     }
-    let route = DecisionRoute::classify(state, id, &decision, round_text)?;
+    let route = DecisionRoute::classify(state, id, &decision, round_text.clone())?;
     let recorded = serde_json::json!({ "decisionId": id, "kind": route.recorded_kind(), "answer": answer });
     let project_id = decision.project_id;
     let settled = |result: Result<(), FlowError>| {
@@ -138,6 +152,33 @@ async fn apply_decision_answer(
         result
     };
     match route {
+        DecisionRoute::DirectFallback(room_id) => {
+            if let Some(resolved) = ephemeral_decision::parse_direct_fallback_answer(&decision.request, answer) {
+                let db_state = app.state::<DbState>();
+                let db = db_state.require()?;
+                db.update_ephemeral_room_model(
+                    &room_id,
+                    Some(&resolved.choice.cli),
+                    Some(&resolved.choice.model),
+                    resolved.choice.reasoning_effort.as_deref(),
+                )?;
+                let app_handle = app.clone();
+                tauri::async_runtime::spawn(async move {
+                    let _ = resume_ephemeral_after_fallback(
+                        app_handle,
+                        room_id,
+                        resolved.cwd_override,
+                    )
+                    .await;
+                });
+            }
+            settled(Ok(()))
+        }
+        DecisionRoute::Ephemeral(room_id) => {
+            let shown = round_text.unwrap_or_else(|| answer.to_string());
+            resume_room(app, room_id, &decision.agent, DecisionReply { shown, prompt: None });
+            settled(Ok(()))
+        }
         DecisionRoute::Checkpoint => settled(checkpoint::apply_answer(app, &decision, answer)),
         DecisionRoute::Validation => settled(answer_validation(app, state, &decision, answer).await),
         DecisionRoute::Advisor => {
@@ -150,22 +191,18 @@ async fn apply_decision_answer(
         }
         DecisionRoute::PlanApproval => {
             record_decision_event(app, &decision, DECISION_ANSWERED, recorded);
-            let text = plan_approval::apply_answer(app, project_id, answer)?;
-            resume_agent(app, state, decision, &text).await
+            let text = plan_approval::apply_answer(app, &decision.origin(), answer)?;
+            resume_agent(app, state, decision, answer, &text).await
         }
         DecisionRoute::FastPath => {
             record_decision_event(app, &decision, DECISION_ANSWERED, recorded);
             let text = if wants_promotion(answer) {
                 let promoted_id = promote_fast_path(app, &decision)?;
-                format!(
-                    "Decisão Fast Path: o usuário optou por **Promover para card** (card #{promoted_id}). Siga pelo fluxo normal de card e planejamento."
-                )
+                i18n::format(locale_from_app(app), "orchestrator.wake.fastPathPromotedResume", &[("id", &promoted_id)])
             } else {
-                format!(
-                    "Decisão Fast Path: o usuário optou por **Seguir como Fast Path** ({answer}). Execute diretamente de forma enxuta sem criar card ou breakdown formal."
-                )
+                i18n::format(locale_from_app(app), "orchestrator.wake.fastPathRunResume", &[("answer", answer)])
             };
-            resume_agent(app, state, decision, &text).await
+            resume_agent(app, state, decision, answer, &text).await
         }
         DecisionRoute::Questionnaire(text) => {
             record_decision_event(app, &decision, DECISION_ANSWERED, recorded);
@@ -184,7 +221,8 @@ async fn apply_decision_answer(
                 None,
                 None,
             );
-            resume_agent(app, state, decision, &text).await
+            let text = with_original_request(app, text, &decision.request);
+            resume_agent(app, state, decision, answer, &text).await
         }
         DecisionRoute::CommandConfirmation => {
             let answered = command_consent::apply_answer(app, state, id, answer).await?;
@@ -192,13 +230,25 @@ async fn apply_decision_answer(
             match answered {
                 Some(answered) => {
                     let text = command_consent::resume_text(locale_from_app(app), &answered);
-                    resume_agent(app, state, decision, &text).await
+                    resume_requester(app, state, without_deleted_card(app, decision)?, answer, &text).await
                 }
                 None => settled(Ok(())),
             }
         }
         DecisionRoute::Generic => answer_generic(app, state, id, decision, answer).await,
     }
+}
+
+// O comando aprovado pode ter apagado o card da decisão: retomar dentro dele falharia.
+fn without_deleted_card(app: &AppHandle, mut decision: PendingDecision) -> Result<PendingDecision, FlowError> {
+    let Some(item_id) = decision.item_id.as_deref() else {
+        return Ok(decision);
+    };
+    let db_state = app.state::<DbState>();
+    if let Err(DbError::BacklogItemNotFound(_)) = db_state.require()?.read_card(decision.project_id, item_id) {
+        decision.item_id = None;
+    }
+    Ok(decision)
 }
 
 async fn answer_generic(
@@ -243,24 +293,49 @@ async fn answer_generic(
         None,
         None,
     );
-    let text = if decision.kind == DecisionKind::Aprovacao {
-        format!(
-            "Decisão \"{}\": {answer}. Se a tarefa já foi concluída, apenas confirme e encerre sem reexecutar.",
-            decision.title
-        )
-    } else {
-        format!("Decisão \"{}\": {answer}", decision.title)
-    };
+    let text = answered_text(locale_from_app(app), &decision.kind, &decision.title, &decision.detail, answer);
+    let text = with_original_request(app, text, &decision.request);
     let mut context = RequestContext::new(None, item_id, channel_id);
     context.silent = true;
     let result = handle_request(app, state, &text, decision.agent, project_id, context).await;
     if !matches!(result, Ok(RequestOutcome::Finished)) {
         reconcile_waiting(app, state, project_id);
+        release_held(app, state, project_id);
     }
     result.map(|_| ())
 }
 
+// O título costuma ser só a primeira linha da resposta do agente; o que foi de fato perguntado ou aprovado está no detalhe.
+fn answered_text(locale: i18n::Locale, kind: &DecisionKind, title: &str, detail: &str, answer: &str) -> String {
+    let subject = match detail.trim() {
+        "" => format!("\"{title}\""),
+        detail => format!("\"{title}\" ({detail})"),
+    };
+    let key = if *kind == DecisionKind::Aprovacao {
+        "orchestrator.wake.approvalAnswered"
+    } else {
+        "orchestrator.wake.decisionAnswered"
+    };
+    i18n::format(locale, key, &[("subject", &subject), ("answer", answer)])
+}
+
+// Quem retoma pode ser outra instância do agente, sem o histórico: a resposta leva junto o pedido que gerou a pergunta.
+fn with_original_request(app: &AppHandle, answer: String, request: &str) -> String {
+    let request = request.trim();
+    if request.is_empty() {
+        return answer;
+    }
+    let excerpt: String = request.chars().take(ORIGINAL_REQUEST_MAX_CHARS).collect();
+    let context = i18n::format(
+        locale_from_app(app),
+        "orchestrator.wake.decisionOriginalRequest",
+        &[("request", &excerpt)],
+    );
+    format!("{answer}\n\n{context}")
+}
+
 // Quando o usuário responde diretamente no fio da conversa, fecha a decisão aberta equivalente naquele escopo.
+// Mensagem sobre outro assunto deixa aberta a decisão com opções: ela só fecha com uma das escolhas.
 pub(super) fn resolve_from_user_reply(
     app: &AppHandle,
     state: &AppState,
@@ -280,14 +355,16 @@ pub(super) fn resolve_from_user_reply(
                 d.project_id == project_id
                     && d.item_id.as_deref() == item_id
                     && (d.agent == *recipient || (channel_id.is_some() && d.channel_id == channel_id))
+                    // Plano e FastPath têm efeitos colaterais (sair do modo planejamento / promover card)
+                    // e devem ser respondidos pelo fluxo explícito de decisão, não resolvidos silenciosamente.
                     && matches!(
                         d.kind,
                         DecisionKind::Pergunta
                             | DecisionKind::Escolha
                             | DecisionKind::Aprovacao
-                            | DecisionKind::Plano
-                            | DecisionKind::FastPath
                     )
+                    && d.questions.iter().all(|question| question.options.is_empty())
+                    && reply_answers_options(&d.options, reply)
             })
             .map(|(&id, _)| id)
             .min()
@@ -320,6 +397,7 @@ pub(super) fn resolve_from_user_reply(
             serde_json::json!({ "decisionId": id, "answer": reply, "via": "conversation" }),
         );
         reconcile_waiting(app, state, project_id);
+        release_held(app, state, project_id);
     }
 }
 
@@ -329,8 +407,49 @@ async fn resume_agent(
     app: &AppHandle,
     state: &AppState,
     decision: PendingDecision,
+    answer: &str,
     text: &str,
 ) -> Result<(), FlowError> {
+    let context = RequestContext::new(None, decision.item_id.clone(), decision.channel_id);
+    resume_with(app, state, decision, answer, text, context).await
+}
+
+// Quem pediu a confirmação precisa saber o desfecho: sem ele, a mesma ação pedida de novo parece ainda pendente.
+async fn resume_requester(
+    app: &AppHandle,
+    state: &AppState,
+    decision: PendingDecision,
+    answer: &str,
+    text: &str,
+) -> Result<(), FlowError> {
+    let mut context = RequestContext::new(None, decision.item_id.clone(), decision.channel_id);
+    context.same_instance = true;
+    resume_with(app, state, decision, answer, text, context).await
+}
+
+// Decisão feita numa thread avulsa continua nela: a equipe do projeto não assume o turno.
+fn resume_room(app: &AppHandle, room_id: String, agent: &Agent, reply: DecisionReply) {
+    let app = app.clone();
+    let agent_id = agent.as_str().to_string();
+    tauri::async_runtime::spawn(async move {
+        let _ = resume_ephemeral_from_decision(app, room_id, agent_id, reply).await;
+    });
+}
+
+async fn resume_with(
+    app: &AppHandle,
+    state: &AppState,
+    decision: PendingDecision,
+    answer: &str,
+    text: &str,
+    mut context: RequestContext,
+) -> Result<(), FlowError> {
+    if let Some(room_id) = decision.room_id {
+        let reply = DecisionReply { shown: answer.to_string(), prompt: Some(text.to_string()) };
+        resume_room(app, room_id, &decision.agent, reply);
+        reconcile_waiting(app, state, decision.project_id);
+        return Ok(());
+    }
     let project_gone = matches!(
         app.state::<DbState>().require()?.project(decision.project_id),
         Err(DbError::ProjectNotFound(_))
@@ -339,7 +458,6 @@ async fn resume_agent(
         reconcile_waiting(app, state, decision.project_id);
         return Ok(());
     }
-    let mut context = RequestContext::new(None, decision.item_id, decision.channel_id);
     context.silent = true;
     let result = handle_request(app, state, text, decision.agent, decision.project_id, context).await;
     if !matches!(result, Ok(RequestOutcome::Finished)) {

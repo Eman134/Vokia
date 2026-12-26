@@ -7,6 +7,8 @@ use crate::providers::ModelTier;
 
 const DEFAULT_MAX_CONSULTS_PER_STEP: u32 = 3;
 const MAX_CONSULTS_PER_STEP_LIMIT: u32 = 10;
+const DEFAULT_MAX_REVIEW_ROUNDS: u32 = 2;
+const MAX_REVIEW_ROUNDS_LIMIT: u32 = 5;
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(rename_all = "lowercase")]
@@ -22,12 +24,14 @@ pub enum AdvisorMode {
 pub struct AdvisorSettings {
     pub mode: AdvisorMode,
     pub triage: bool,
+    pub delegation_review: bool,
     pub review: bool,
     pub reevaluate: bool,
     pub handoff_qa: bool,
     pub light_tier: ModelTier,
     pub consult_tier: ModelTier,
     pub max_consults_per_step: u32,
+    pub max_review_rounds: u32,
 }
 
 impl Default for AdvisorSettings {
@@ -35,12 +39,14 @@ impl Default for AdvisorSettings {
         Self {
             mode: AdvisorMode::Off,
             triage: true,
+            delegation_review: true,
             review: true,
             reevaluate: true,
             handoff_qa: true,
             light_tier: ModelTier::Basic,
             consult_tier: ModelTier::Intermediate,
             max_consults_per_step: DEFAULT_MAX_CONSULTS_PER_STEP,
+            max_review_rounds: DEFAULT_MAX_REVIEW_ROUNDS,
         }
     }
 }
@@ -50,6 +56,11 @@ impl AdvisorSettings {
         if !(1..=MAX_CONSULTS_PER_STEP_LIMIT).contains(&self.max_consults_per_step) {
             return Err(format!(
                 "O limite de consultas ao Advisor por etapa fica entre 1 e {MAX_CONSULTS_PER_STEP_LIMIT}."
+            ));
+        }
+        if !(1..=MAX_REVIEW_ROUNDS_LIMIT).contains(&self.max_review_rounds) {
+            return Err(format!(
+                "O limite de rodadas de revisão do Advisor por delegação fica entre 1 e {MAX_REVIEW_ROUNDS_LIMIT}."
             ));
         }
         Ok(())

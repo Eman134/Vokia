@@ -34,7 +34,10 @@ pub(super) async fn handle_permission_request(
         .cloned()
         .unwrap_or_default();
 
-    let verdict = if let Some(g) = gate {
+    // O gate do projeto pode aprovar sozinho (modo automático); um turno isolado nunca ganha ferramenta.
+    let verdict = if matches!(access, Access::Isolated) {
+        PermissionVerdict::Deny(None)
+    } else if let Some(g) = gate {
         g.clone()
             .decide(PermissionRequest {
                 id: call_id,

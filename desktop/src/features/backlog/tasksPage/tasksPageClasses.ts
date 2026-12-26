@@ -2,7 +2,7 @@ import { PAGE_INSET_CLASSES } from '../../../ui/pageLayout'
 
 // Do md para cima a página não rola: cada coluna rola sozinha, e o cabeçalho e o "Novo pedido" ficam à vista.
 // A folga da barra de ação sai da página e vai para o fim de cada coluna.
-export const PAGE_CLASSES = `@container flex min-h-0 min-w-0 flex-1 flex-col gap-2.5 overflow-y-auto @[40rem]:gap-3 @[40rem]:overflow-hidden ${PAGE_INSET_CLASSES} @[40rem]:pb-0`
+export const PAGE_CLASSES = `@container flex min-h-0 min-w-0 flex-1 flex-col gap-2.5 overflow-y-auto @[26rem]:gap-3 @[26rem]:overflow-hidden ${PAGE_INSET_CLASSES} @[26rem]:pb-0`
 export const FILTER_ROW_CLASSES = 'flex flex-wrap items-center justify-between gap-2'
 export const SEARCH_INPUT_CLASSES =
   'h-8 w-full min-w-0 flex-1 rounded-md border border-line bg-surface px-2.5 text-caption text-ink placeholder:text-muted focus:border-ink focus:outline-none @lg/page:max-w-xs'
@@ -16,19 +16,19 @@ export const COLUMN_COUNT_CLASSES = 'shrink-0 text-tiny @[56rem]:text-caption te
 export const COLUMN_UNDERLINE_CLASSES = 'pointer-events-none absolute inset-x-0 bottom-0 h-1.5'
 export const EMPTY_COLUMN_CLASSES = 'font-hand text-annotation text-faint'
 export const GRID_SCROLL_CLASSES =
-  'min-w-0 @[40rem]:min-h-0 @[40rem]:flex-1 @[40rem]:overflow-x-auto @[64rem]:overflow-x-visible'
+  'min-w-0 @[26rem]:min-h-0 @[26rem]:flex-1 @[26rem]:overflow-x-auto @[64rem]:overflow-x-visible'
 const GRID_BASE_CLASSES =
-  'grid min-w-0 grid-cols-1 items-start gap-2.5 @[64rem]:gap-3 @[40rem]:h-full @[40rem]:items-stretch'
-export const GRID_EXPANDED_CLASSES = `${GRID_BASE_CLASSES} @[40rem]:grid-cols-[repeat(5,minmax(12.5rem,1fr))] @[64rem]:grid-cols-5`
-export const GRID_COLLAPSED_CLASSES = `${GRID_BASE_CLASSES} @[40rem]:grid-cols-[repeat(4,minmax(12.5rem,1fr))_2.75rem] @[64rem]:grid-cols-[minmax(0,1fr)_minmax(0,1fr)_minmax(0,1fr)_minmax(0,1fr)_2.75rem]`
+  'grid min-w-0 grid-cols-1 items-start gap-2.5 @[64rem]:gap-3 @[26rem]:h-full @[26rem]:items-stretch'
+export const GRID_EXPANDED_CLASSES = `${GRID_BASE_CLASSES} @[26rem]:grid-cols-[repeat(5,minmax(13rem,1fr))] @[64rem]:grid-cols-5`
+export const GRID_COLLAPSED_CLASSES = `${GRID_BASE_CLASSES} @[26rem]:grid-cols-[repeat(4,minmax(13rem,1fr))_2.75rem] @[64rem]:grid-cols-[minmax(0,1fr)_minmax(0,1fr)_minmax(0,1fr)_minmax(0,1fr)_2.75rem]`
 export const COLUMN_CLASSES =
-  'relative flex min-w-0 flex-col gap-1.5 rounded-md transition-colors @[64rem]:gap-2.5 @[40rem]:min-h-0 @[40rem]:overflow-y-auto @[40rem]:pb-bar-clearance @[40rem]:px-1'
+  'relative flex min-w-0 flex-col gap-1.5 rounded-md transition-colors @[64rem]:gap-2.5 @[26rem]:min-h-0 @[26rem]:overflow-y-auto @[26rem]:pb-bar-clearance @[26rem]:px-1'
 export const COLLAPSED_STRIP_CLASSES =
-  'relative flex min-w-0 rounded-md border border-line/60 bg-surface/60 transition-colors @[40rem]:min-h-0 @[40rem]:pb-bar-clearance'
+  'relative flex min-w-0 rounded-md border border-line/60 bg-surface/60 transition-colors @[26rem]:min-h-0 @[26rem]:pb-bar-clearance'
 export const DROP_ALLOWED_CLASSES = 'bg-accent-soft/25 ring-2 ring-accent/40'
 export const DROP_REFUSED_CLASSES = 'opacity-65'
 export const COLUMN_DIVIDER_CLASSES =
-  'absolute inset-y-2 -left-2 hidden h-[calc(100%-1rem)] text-graphite-soft/75 @[40rem]:block'
+  'absolute inset-y-2 -left-2 hidden h-[calc(100%-1rem)] text-graphite-soft/75 @[26rem]:block'
 export const ICON_BUTTON_CLASSES =
   'relative inline-flex size-6 cursor-pointer items-center justify-center rounded-sm text-muted hover:bg-hover hover:text-ink'
 export const BOARD_AREA_CLASSES = 'relative flex min-h-0 flex-1 flex-col'

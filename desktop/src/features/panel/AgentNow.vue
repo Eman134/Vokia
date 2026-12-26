@@ -29,14 +29,14 @@ import {
   YOU_LABEL,
 } from './nowCopy'
 import QueueCardLink from '../team/QueueCardLink.vue'
+import AgentCopiesList from './AgentCopiesList.vue'
 import { useAgentActivity } from './useAgentActivity'
 import { useAgentControl } from './useAgentControl'
+import { withoutVoiceCall } from '../team/message/voiceCallBlock'
 
 const props = defineProps<{ agent: Agent }>()
 
 const feed = useFeed()
-
-
 const requests = useRequests()
 const decisions = useDecisions()
 const control = useAgentControl()
@@ -99,6 +99,7 @@ async function submit(): Promise<void> {
       :status="turnPlanStatus"
       compact
     />
+    <AgentCopiesList :agent="agent" />
     <section :aria-label="RECENT_TITLE">
       <p class="text-caption text-muted">{{ RECENT_TITLE }}</p>
       <p v-if="recent.length === 0" class="text-label text-faint">{{ NO_RECENT_TEXT }}</p>
@@ -114,7 +115,7 @@ async function submit(): Promise<void> {
       <ol class="flex flex-col gap-0.5">
         <li v-for="(request, index) in queue" :key="request.id" class="flex gap-2 text-label" data-testid="agent-now-queued">
           <span class="shrink-0 text-faint">{{ index + 1 }}</span>
-          <span class="wrap-break-word min-w-0 text-ink">{{ request.text }}</span>
+          <span class="wrap-break-word min-w-0 text-ink">{{ withoutVoiceCall(request.text) }}</span>
           <QueueCardLink v-if="request.itemId" :item-id="request.itemId" class="shrink" />
           <span class="shrink-0 text-muted">{{ YOU_LABEL }}</span>
         </li>

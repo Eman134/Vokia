@@ -2,16 +2,20 @@ use std::collections::{BTreeMap, HashSet};
 use std::fs;
 use std::path::PathBuf;
 use std::sync::atomic::{AtomicU32, Ordering};
-use std::time::{SystemTime, UNIX_EPOCH};
+use std::time::{Duration, Instant, SystemTime, UNIX_EPOCH};
 
 use tauri::Manager;
 
 use super::command_builder::{resolve_provider_command_with_mode, PtySessionMode};
-use super::manager::{PtyManager, PtyWorkspaceStateUpdate};
+use super::manager::{PtyManager, PtySessionInfo, PtySpawnRequest, PtyWorkspaceStateUpdate};
 use super::session_resume::{
     discover_session_id, new_uuid_v4, session_exists_on_disk, snapshot_existing_session_ids,
     PtySessionDriver,
 };
+use crate::claude::process_started_at_ms;
+use crate::commands::pty::{pty_reorder_sessions_exec, pty_write_exec, PtyReorderArgs, PtyWriteArgs};
+use crate::i18n::Locale;
+use crate::provider_env::ProviderEnvRegistry;
 use crate::db::{DbState, PersistedPtySession, PersistedPtyWorkspaceState, LAYOUT_COLUMNS};
 use crate::mcp::support::build_app;
 use crate::orchestrator::graceful_shutdown;
@@ -22,7 +26,7 @@ use crate::state::AppState;
 static NEXT_DIR: AtomicU32 = AtomicU32::new(0);
 
 fn temp_dir(prefix: &str) -> PathBuf {
-    let dir = std::env::temp_dir().join(format!(
+    let dir = crate::test_dirs::temp_dir().join(format!(
         "vokia-pty-ws-{prefix}-{}-{}",
         std::process::id(),
         NEXT_DIR.fetch_add(1, Ordering::SeqCst)
@@ -85,7 +89,6 @@ fn load_workspace_reports_pending_sessions_and_persists_state_across_restart() {
                 PtyWorkspaceStateUpdate {
                     workspace_open: Some(true),
                     dock_mode: Some(true),
-                    dock_fraction: Some(0.65),
                     layout_mode: Some(LAYOUT_COLUMNS.to_string()),
                     focused_id: Some(Some(s2.to_string())),
                     zoomed_id: Some(None),
@@ -121,7 +124,6 @@ fn load_workspace_reports_pending_sessions_and_persists_state_across_restart() {
     );
     assert!(snapshot.state.workspace_open);
     assert!(snapshot.state.dock_mode);
-    assert!((snapshot.state.dock_fraction - 0.65).abs() < 0.001);
     assert_eq!(snapshot.state.layout_mode, LAYOUT_COLUMNS);
     assert_eq!(snapshot.state.focused_id.as_deref(), Some(s2));
 
@@ -157,6 +159,44 @@ fn load_workspace_resets_empty_workspace_open_flag() {
     let snapshot = PtyManager::default().load_workspace(handle, false);
     assert!(snapshot.pending_sessions.is_empty());
     assert!(!snapshot.state.workspace_open);
+
+    let _ = fs::remove_dir_all(&dir);
+}
+
+#[test]
+fn reorder_sessions_persists_new_order_across_restart() {
+    let dir = temp_dir("reorder");
+    let s1 = "pty-11111111-1111-4111-8111-111111111111";
+    let s2 = "pty-22222222-2222-4222-8222-222222222222";
+    let s3 = "pty-33333333-3333-4333-8333-333333333333";
+
+    {
+        let app = build_app(&dir);
+        let handle = app.handle();
+        let db_state = handle.state::<DbState>();
+        let db = db_state.require().unwrap();
+        let state = handle.state::<AppState>();
+
+        db.upsert_pty_session(&saved_session(s1, 0, "claude", None)).unwrap();
+        db.upsert_pty_session(&saved_session(s2, 1, "codex", None)).unwrap();
+        db.upsert_pty_session(&saved_session(s3, 2, "claude", None)).unwrap();
+
+        pty_reorder_sessions_exec(
+            handle,
+            PtyReorderArgs {
+                ordered_ids: vec![s3.to_string(), s1.to_string()],
+            },
+        )
+        .unwrap();
+
+        graceful_shutdown(handle, &state);
+    }
+
+    let app2 = build_app(&dir);
+    let handle2 = app2.handle();
+    let snapshot = handle2.state::<AppState>().pty.load_workspace(handle2, false);
+    let ids: Vec<&str> = snapshot.pending_sessions.iter().map(|s| s.id.as_str()).collect();
+    assert_eq!(ids, vec![s3, s1, s2]);
 
     let _ = fs::remove_dir_all(&dir);
 }
@@ -262,4 +302,213 @@ fn multi_pane_same_cwd_disambiguates_and_skips_missing_sessions_before_resume() 
     // Garante que roots vazio de env não explode.
     let _ = CLAUDE_PTY_DRIVER.storage_roots(&BTreeMap::new());
     let _ = fs::remove_dir_all(&root);
+}
+
+/// Um `claude.exe` falso (cópia do `cmd.exe`) dá ao terminal um processo real, com PID, sem gastar tokens.
+#[cfg(windows)]
+struct FakeClaudeTerminal {
+    dir: PathBuf,
+    config_dir: PathBuf,
+    transcripts: PathBuf,
+    app: tauri::App,
+    spawned: PtySessionInfo,
+}
+
+#[cfg(windows)]
+impl FakeClaudeTerminal {
+    fn open(name: &str) -> Self {
+        let dir = temp_dir(name);
+        let config_dir = dir.join("claude-config");
+        let cwd = dir.join("project");
+        let transcripts = config_dir
+            .join("projects")
+            .join(encode_claude_project_dir(&cwd.to_string_lossy()));
+        fs::create_dir_all(&cwd).unwrap();
+        fs::create_dir_all(&transcripts).unwrap();
+        fs::create_dir_all(config_dir.join("sessions")).unwrap();
+        let fake_claude = dir.join("claude.exe");
+        fs::copy(std::env::var("ComSpec").unwrap(), &fake_claude).unwrap();
+
+        let provider_id = format!("claude-{name}");
+        let app = build_app(&dir);
+        let providers = app.state::<ProviderRegistry>();
+        providers
+            .save_provider(ProviderConfig {
+                id: provider_id.clone(),
+                default_command: fake_claude.to_string_lossy().replace('\\', "/"),
+                ..providers.get("claude").unwrap()
+            })
+            .unwrap();
+        ProviderEnvRegistry::in_memory()
+            .set_var(Locale::PtBr, &provider_id, "CLAUDE_CONFIG_DIR", &config_dir.to_string_lossy(), false)
+            .unwrap();
+
+        let request = PtySpawnRequest {
+            provider_id,
+            model: None,
+            effort: None,
+            cwd: Some(cwd.to_string_lossy().to_string()),
+            cols: None,
+            rows: None,
+            title: None,
+        };
+        let spawned = app.state::<AppState>().pty.spawn(app.handle(), &providers, request, None).unwrap();
+        drop(providers);
+        let terminal = Self { dir, config_dir, transcripts, app, spawned };
+        // O ConPTY pergunta a posição do cursor e só libera o programa depois da resposta, que em uso vem do xterm.
+        std::thread::sleep(Duration::from_millis(300));
+        terminal.type_text("\x1b[1;1R");
+        terminal
+    }
+
+    fn pty(&self) -> &PtyManager {
+        &self.app.state::<AppState>().inner().pty
+    }
+
+    fn current(&self) -> PtySessionInfo {
+        self.pty().list_raw(false).remove(0)
+    }
+
+    fn write_transcript(&self, lines: &str) {
+        let id = self.spawned.cli_session_id.as_deref().unwrap();
+        fs::write(self.transcripts.join(format!("{id}.jsonl")), lines).unwrap();
+        std::thread::sleep(Duration::from_millis(50));
+    }
+
+    fn type_text(&self, data: &str) {
+        pty_write_exec(self.app.handle(), PtyWriteArgs { id: self.spawned.id.clone(), data: data.to_string() }).unwrap();
+        std::thread::sleep(Duration::from_millis(50));
+    }
+
+    fn sweep(&self) -> bool {
+        self.pty().hibernate_idle(self.app.handle(), Duration::ZERO);
+        self.current().hibernated
+    }
+}
+
+#[cfg(windows)]
+impl Drop for FakeClaudeTerminal {
+    fn drop(&mut self) {
+        self.pty().kill_all();
+        let _ = fs::remove_dir_all(&self.dir);
+    }
+}
+
+#[cfg(windows)]
+#[test]
+fn terminal_keeps_its_own_claude_session_when_others_write_in_the_same_folder() {
+    let terminal = FakeClaudeTerminal::open("own-session");
+    let own_id = terminal.spawned.cli_session_id.clone().unwrap();
+    let tracked_id = || {
+        terminal.pty().refresh_session_ids(terminal.app.handle());
+        terminal.current().cli_session_id.unwrap()
+    };
+
+    let foreign_id = new_uuid_v4().unwrap();
+    fs::write(terminal.transcripts.join(format!("{foreign_id}.jsonl")), "{}\n").unwrap();
+    assert_eq!(tracked_id(), own_id, "sessão de outro processo foi adotada");
+
+    // O usuário troca de conversa dentro do próprio terminal (`/clear`, `/resume`).
+    let switched_id = new_uuid_v4().unwrap();
+    let pid = terminal.spawned.pid.unwrap();
+    fs::write(
+        terminal.config_dir.join("sessions").join(format!("{pid}.json")),
+        serde_json::json!({ "pid": pid, "sessionId": switched_id, "startedAt": now_ms() }).to_string(),
+    )
+    .unwrap();
+    assert_eq!(tracked_id(), switched_id, "troca de conversa no terminal não foi seguida");
+}
+
+#[cfg(windows)]
+const FINISHED_TURN: &str = concat!(
+    r#"{"type":"user","message":{"content":"oi"}}"#, "\n",
+    r#"{"type":"assistant","message":{"stop_reason":"end_turn","content":[{"type":"text","text":"ok"}]}}"#, "\n",
+);
+#[cfg(windows)]
+const RUNNING_TURN: &str = concat!(r#"{"type":"user","message":{"content":"oi"}}"#, "\n");
+
+// Falhas possíveis: hibernar com turno aberto, rascunho, terminal fixado ou limite não vencido; processo sobrar vivo;
+// o terminal voltar sem a conversa; resposta automática do xterm acordar o terminal sozinha.
+#[cfg(windows)]
+#[test]
+fn idle_terminal_hibernates_and_typing_brings_the_same_session_back() {
+    let terminal = FakeClaudeTerminal::open("hibernate");
+    let first_pid = terminal.spawned.pid.unwrap();
+    assert!(terminal.spawned.can_hibernate);
+    assert!(!terminal.sweep(), "sem conversa gravada não há o que retomar");
+
+    terminal.write_transcript(RUNNING_TURN);
+    assert!(!terminal.sweep(), "turno em andamento");
+
+    terminal.write_transcript(FINISHED_TURN);
+    terminal.type_text("rascunho");
+    assert!(!terminal.sweep(), "texto digitado e não enviado se perderia");
+    terminal.type_text("\x03");
+
+    terminal.pty().set_keep_awake(terminal.app.handle(), &terminal.spawned.id, true).unwrap();
+    assert!(!terminal.sweep(), "terminal fixado");
+    terminal.pty().set_keep_awake(terminal.app.handle(), &terminal.spawned.id, false).unwrap();
+
+    terminal.pty().hibernate_idle(terminal.app.handle(), Duration::from_secs(60));
+    assert!(!terminal.current().hibernated, "prazo ainda não venceu");
+
+    assert!(terminal.sweep());
+    let asleep = terminal.current();
+    assert!(!asleep.alive && asleep.pid.is_none());
+    let deadline = Instant::now() + Duration::from_secs(10);
+    let still_running = || process_started_at_ms(first_pid).is_some();
+    while still_running() && Instant::now() < deadline {
+        std::thread::sleep(Duration::from_millis(100));
+    }
+    assert!(!still_running(), "o processo ou a leitura do terminal hibernado continuou aberta");
+
+    terminal.type_text("\x1b[O");
+    assert!(terminal.current().hibernated, "perder o foco não é uso");
+
+    terminal.type_text("o");
+    let awake = terminal.current();
+    assert!(awake.alive && awake.resumed && !awake.hibernated);
+    assert_eq!(awake.id, terminal.spawned.id);
+    assert_eq!(awake.cli_session_id, terminal.spawned.cli_session_id);
+    assert!(awake.command.contains("--resume"), "{}", awake.command);
+}
+
+// Um servidor de desenvolvimento aberto pelo agente não pode cair junto com o terminal.
+#[cfg(windows)]
+#[test]
+fn terminal_with_a_program_still_running_does_not_hibernate() {
+    let terminal = FakeClaudeTerminal::open("busy-child");
+    terminal.write_transcript(FINISHED_TURN);
+    // Filhos dos primeiros 20 s contam como servidores MCP da própria CLI.
+    std::thread::sleep(Duration::from_secs(21));
+    terminal.type_text("ping -n 60 127.0.0.1\r");
+    std::thread::sleep(Duration::from_secs(1));
+    assert!(!terminal.sweep());
+}
+
+// Sem fechar o console, a leitura nunca termina: cada terminal encerrado deixaria uma thread e um conhost para trás.
+#[cfg(windows)]
+#[test]
+fn closed_terminal_releases_its_process_and_console() {
+    let terminal = FakeClaudeTerminal::open("close");
+    let pid = terminal.spawned.pid.unwrap();
+    terminal.pty().kill(terminal.app.handle(), &terminal.spawned.id).unwrap();
+    let deadline = Instant::now() + Duration::from_secs(10);
+    while process_started_at_ms(pid).is_some() && Instant::now() < deadline {
+        std::thread::sleep(Duration::from_millis(100));
+    }
+    assert!(process_started_at_ms(pid).is_none());
+}
+
+#[cfg(windows)]
+#[test]
+fn program_that_exits_by_itself_marks_the_terminal_as_ended() {
+    let terminal = FakeClaudeTerminal::open("exit");
+    terminal.type_text("exit\r");
+    let deadline = Instant::now() + Duration::from_secs(10);
+    while terminal.current().alive && Instant::now() < deadline {
+        std::thread::sleep(Duration::from_millis(100));
+    }
+    let ended = terminal.current();
+    assert!(!ended.alive && !ended.hibernated);
 }

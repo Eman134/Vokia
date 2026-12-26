@@ -4,7 +4,7 @@ import UiButton from '../../ui/UiButton.vue'
 import UiField from '../../ui/UiField.vue'
 import UiNotice from '../../ui/UiNotice.vue'
 import UiSegmented from '../../ui/UiSegmented.vue'
-import { HAND_SELECTED_CLASSES, INK_FOCUS_CLASSES } from '../../ui/handDrawn'
+import { HAND_SELECTED_CLASSES, INK_FOCUS_CLASSES, SELECTED_CHOICE_CLASSES } from '../../ui/handDrawn'
 import {
   CANCEL_PROFILE_LABEL,
   EXPRESSION_LABELS,
@@ -284,7 +284,7 @@ async function saveProfile(): Promise<void> {
             :class="[
               INK_FOCUS_CLASSES,
               activePreviewExpression === expression
-                ? 'border-accent bg-accent-soft text-ink font-semibold'
+                ? SELECTED_CHOICE_CLASSES
                 : 'border-line text-muted hover:bg-hover hover:text-ink',
             ]"
             @click="togglePreviewEmotion(expression)"

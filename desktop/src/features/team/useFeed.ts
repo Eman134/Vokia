@@ -13,6 +13,7 @@ import { useConsole } from '../console/useConsole'
 import { useDecisions } from '../decisions/useDecisions'
 import { useBacklog } from '../backlog/useBacklog'
 import { useRequests } from './useRequests'
+import { useTaskCards } from './taskCard/useTaskCards'
 import { useTurnPlans } from './useTurnPlans'
 import { registerFeedEvents } from './feed/feedEvents'
 import { clearScopeFor, mergeHistoryPage } from './feed/historyScope'
@@ -133,6 +134,7 @@ export const useFeed = defineStore('feed', () => {
     const scope = clearScopeFor(current, current.kind === 'triage' ? useBacklog().triagingIds : new Set())
     await clearConversation(project.id, scope)
     history.reset()
+    await useTaskCards().reload(project.id)
     forgetClearedDecisions(project.id, current, scope)
     if (scope.kind === 'all') {
       feed.value = []
@@ -173,7 +175,9 @@ export const useFeed = defineStore('feed', () => {
       }
       screen.value = GENERAL_SCREEN
       feed.value = []
-      if (projectId !== undefined) void restoreHistory()
+      if (projectId !== undefined) {
+        void Promise.all([restorePauses(), loadProjectHistory(projectId)])
+      }
     },
   )
 
@@ -188,6 +192,7 @@ export const useFeed = defineStore('feed', () => {
     itemOf: maps.itemOf,
     activeAgentsForItems: maps.activeAgentsForItems,
     sinceOf: maps.sinceOf,
+    running: maps.running,
     thinkingAgent: presence.thinkingAgent,
     pendingAgent: presence.pendingAgent,
     pendingSince: presence.pendingSince,
@@ -199,7 +204,6 @@ export const useFeed = defineStore('feed', () => {
     waitingFor: presence.waitingFor,
     waitingLabel: presence.waitingLabel,
     timeline: view.timeline,
-    absorbedByExecution: view.absorbedByExecution,
     screen,
     showScreen,
     permissions: permissions.permissions,

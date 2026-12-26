@@ -8,7 +8,7 @@ use crate::task::Change;
 
 use super::passages::record_flow_judgment;
 use super::super::agent_session::StepReply;
-use super::super::continuation::{executed_action_tool, has_verification_evidence};
+use super::super::continuation::{changed_project, executed_action_tool, has_verification_evidence};
 use super::super::error::FlowError;
 use super::super::text_fallback::{read_reply, AppliedCards, TextContext, TextReply};
 use super::super::turn_plan::TurnPlan;
@@ -22,6 +22,7 @@ pub(super) struct TurnEndFacts {
     pub(super) plan: Option<TurnPlan>,
     pub(super) provider: Option<String>,
     pub(super) model: Option<String>,
+    pub(super) activity_summary: Option<String>,
 }
 
 impl TurnEndFacts {
@@ -31,6 +32,7 @@ impl TurnEndFacts {
             plan: activity.and_then(|act| act.plan.clone()),
             provider: usage.and_then(|u| u.provider.clone()),
             model: usage.and_then(|u| u.model.clone()),
+            activity_summary: super::super::advisor::summarize_activity(activity),
         }
     }
 }
@@ -61,9 +63,11 @@ impl TurnLoop<'_, '_> {
         let speaker = self.turn.speaker.clone();
         self.record_telemetry(&speaker, started, activity.as_ref(), usage.as_mut());
         let end = TurnEndFacts::of(activity.as_ref(), usage.as_ref());
+        self.counters.goal.record_tools(speaker.as_str(), end.activity_summary.as_deref());
         if has_verification_evidence(activity.as_ref()) {
             self.chain_verified = true;
         }
+        self.chain_changed_project |= changed_project(activity.as_ref());
         self.counters.task.register_turn(&speaker);
         self.counters.act(&speaker);
         let ExchangeOutcome {

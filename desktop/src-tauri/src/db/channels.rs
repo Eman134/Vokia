@@ -1,8 +1,17 @@
 use rusqlite::{params, ErrorCode, Row};
 use serde::Serialize;
 
+use super::answered_history::clear_answered_history;
 use super::connection::Db;
 use super::error::DbError;
+use super::free_id::FreeId;
+use super::messages::ClearConversationScope;
+
+pub(super) const CHANNEL_NAME_MAX_CHARS: usize = 32;
+const CHANNEL_NAME: FreeId = FreeId::hyphenated(
+    "SELECT EXISTS(SELECT 1 FROM channels WHERE project_id = ?1 AND name = ?2)",
+)
+.capped(CHANNEL_NAME_MAX_CHARS);
 
 #[derive(Clone, Debug, Serialize)]
 #[serde(rename_all = "camelCase")]
@@ -60,49 +69,29 @@ fn slugify_team_channel_name(raw: &str) -> String {
     }
     if slug.chars().count() < 2 || slug == "geral" {
         if slug.is_empty() || slug == "geral" {
-            return "time".to_string();
+            return "flow".to_string();
         }
-        slug.push_str("-time");
+        slug.push_str("-flow");
     }
-    if slug.chars().count() > 32 {
-        slug = slug.chars().take(32).collect();
+    if slug.chars().count() > CHANNEL_NAME_MAX_CHARS {
+        slug = slug.chars().take(CHANNEL_NAME_MAX_CHARS).collect();
         while slug.ends_with('-') {
             slug.pop();
         }
     }
     if slug.chars().count() < 2 {
-        "time".to_string()
+        "flow".to_string()
     } else {
         slug
     }
 }
 
-fn unique_channel_name(
+pub(super) fn unique_channel_name(
     conn: &rusqlite::Connection,
     project_id: i64,
     base: &str,
 ) -> Result<String, DbError> {
-    let exists = |candidate: &str| -> Result<bool, DbError> {
-        let count: i64 = conn.query_row(
-            "SELECT COUNT(1) FROM channels WHERE project_id = ?1 AND name = ?2",
-            params![project_id, candidate],
-            |row| row.get(0),
-        )?;
-        Ok(count > 0)
-    };
-    if !exists(base)? {
-        return Ok(base.to_string());
-    }
-    for n in 2..=999 {
-        let suffix = format!("-{n}");
-        let max_base = 32usize.saturating_sub(suffix.len());
-        let prefix: String = base.chars().take(max_base).collect();
-        let candidate = format!("{prefix}{suffix}");
-        if !exists(&candidate)? {
-            return Ok(candidate);
-        }
-    }
-    Ok(base.to_string())
+    CHANNEL_NAME.next(conn, project_id, base)
 }
 
 fn ensure_team_channels(conn: &rusqlite::Connection, project_id: i64) -> Result<(), DbError> {
@@ -115,10 +104,11 @@ fn ensure_team_channels(conn: &rusqlite::Connection, project_id: i64) -> Result<
         return Ok(());
     }
     let mut team_stmt = conn.prepare(
-        "SELECT id, name, leader_agent, instructions FROM orch_teams ORDER BY position, id",
+        "SELECT id, name, leader_agent, instructions FROM orch_teams \
+         WHERE project_id = ?1 ORDER BY position, id",
     )?;
     let teams: Vec<(String, String, Option<String>, String)> = team_stmt
-        .query_map([], |row| Ok((row.get(0)?, row.get(1)?, row.get(2)?, row.get(3)?)))?
+        .query_map([project_id], |row| Ok((row.get(0)?, row.get(1)?, row.get(2)?, row.get(3)?)))?
         .collect::<Result<_, _>>()?;
     for (team_id, team_name, leader_agent, instructions) in teams {
         let already_exists: i64 = conn.query_row(
@@ -130,10 +120,10 @@ fn ensure_team_channels(conn: &rusqlite::Connection, project_id: i64) -> Result<
             continue;
         }
         let mut members_stmt = conn.prepare(
-            "SELECT agent_id FROM orch_placements WHERE team_id = ?1 ORDER BY agent_id",
+            "SELECT agent_id FROM orch_placements WHERE project_id = ?1 AND team_id = ?2 ORDER BY agent_id",
         )?;
         let mut members: Vec<String> = members_stmt
-            .query_map([&team_id], |row| row.get(0))?
+            .query_map(params![project_id, &team_id], |row| row.get(0))?
             .collect::<Result<_, _>>()?;
         if let Some(leader) = leader_agent {
             if !leader.trim().is_empty() && !members.contains(&leader) {
@@ -207,6 +197,7 @@ impl Db {
         )?)
     }
 
+    #[cfg_attr(not(test), allow(dead_code))]
     pub fn create_channel(
         &self,
         project_id: i64,
@@ -247,6 +238,7 @@ impl Db {
         Ok(channel)
     }
 
+    #[cfg_attr(not(test), allow(dead_code))]
     pub fn update_channel(
         &self,
         project_id: i64,
@@ -288,14 +280,28 @@ impl Db {
     }
 
     pub fn delete_channel(&self, project_id: i64, id: i64) -> Result<(), DbError> {
-        let conn = self.conn()?;
-        let deleted = conn.execute(
+        let mut conn = self.conn()?;
+        let tx = conn.transaction()?;
+        let deleted = tx.execute(
             "DELETE FROM channels WHERE project_id = ?1 AND id = ?2",
             params![project_id, id],
         )?;
         if deleted == 0 {
             return Err(DbError::ChannelNotFound);
         }
+        // Mensagem de card aberto pelo canal fica: ela pertence à thread do card.
+        tx.execute(
+            "DELETE FROM messages WHERE project_id = ?1 AND channel_id = ?2 AND NULLIF(item_id, '') IS NULL",
+            params![project_id, id],
+        )?;
+        let scope = ClearConversationScope {
+            kind: Some("channel".to_string()),
+            channel_id: Some(id),
+            item_id: None,
+            item_ids: Vec::new(),
+        };
+        clear_answered_history(&tx, project_id, Some(&scope))?;
+        tx.commit()?;
         Ok(())
     }
 }

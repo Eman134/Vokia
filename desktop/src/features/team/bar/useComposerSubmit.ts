@@ -33,12 +33,17 @@ import { useComposerAttachments } from '../../attachments/useComposerAttachments
 import { useProviders } from '../../providers/useProviders'
 import type { DeliveryMode } from './deliveryMode'
 import { useArtifacts } from '../../artifacts/useArtifacts'
-import { expandArtifactTokens } from '../artifactToken'
+import { expandDraftTokens } from '../draftTokens'
 import { GENERAL_CHANNEL_ID } from '../../channels/channelRouting'
 import { prototypeBarRoute } from '../../prototype/prototypeAgentRequest'
+import { ensurePrototypeThread } from '../../prototype/prototypeThread'
 import { usePrototypeEditor } from '../../prototype/usePrototypeEditor'
+import { quoteBlock } from '../quote'
+
+const QUOTE_MAX_LINES = 12
 
 // Rascunho é persistido automaticamente por contexto (conversa/barra), sobrevivendo à troca de página sem modal.
+
 export function useComposerSubmit(scope: ComposerScope = 'bar') {
   const connection = useConnection()
   const requests = useRequests()
@@ -76,7 +81,10 @@ export function useComposerSubmit(scope: ComposerScope = 'bar') {
 
   async function submit(): Promise<void> {
     if (isThreadDone.value) return
-    const text = expandArtifactTokens(draft.value.trim(), (id) => artifacts.documents.find((document) => document.id === id)?.title ?? null)
+    const text = expandDraftTokens(draft.value.trim(), {
+      artifact: (id) => artifacts.documents.find((document) => document.id === id)?.title ?? null,
+      group: (id) => artifacts.groups.find((group) => group.id === id)?.name ?? null,
+    })
     if ((text === '' && composerAttachments.attachments.value.length === 0) || connection.checking || composerAttachments.saving.value) {
       return
     }
@@ -90,7 +98,7 @@ export function useComposerSubmit(scope: ComposerScope = 'bar') {
       const mention = parsedBtw.agentId ?? mentionSpans(draft.value, confirmed.value)[0]?.agent ?? null
       const threadAssignee = useThreads().screenAssignee
       const dest = screenDestination(
-        navigation.page,
+        navigation.conversationOpen,
         feed.screen,
         channels.channels,
         roster.agents.map((profile) => profile.id),
@@ -234,7 +242,7 @@ export function useComposerSubmit(scope: ComposerScope = 'bar') {
         }
       : null
     const destination = screenDestination(
-      navigation.page,
+      navigation.conversationOpen,
       feed.screen,
       channels.channels,
       roster.agents.map((profile) => profile.id),
@@ -243,26 +251,38 @@ export function useComposerSubmit(scope: ComposerScope = 'bar') {
       triageTarget,
     )
     const expandedCommand = expandCommand(text)
-    const prototypeRoute =
-      scope === 'bar' && !expandedCommand ? prototypeBarRoute(usePrototypeEditor().barTarget, mention, text) : null
-    const { to, channelId, itemId } = prototypeRoute ? { to: prototypeRoute.to, channelId: destination.channelId ?? GENERAL_CHANNEL_ID, itemId: null } : destination
+    const prototypeEditor = usePrototypeEditor()
+    const prototypeTarget = scope === 'bar' && !expandedCommand ? prototypeEditor.barTarget : null
+    const prototypeRoute = prototypeTarget
+      ? prototypeBarRoute(prototypeTarget, mention, text, prototypeEditor.selectedElements)
+      : null
+    let resolvedChannelId: number | null | undefined = destination.channelId
+    let resolvedItemId: string | null | undefined = destination.itemId
+    let to = destination.to
+    if (prototypeRoute && prototypeTarget) {
+      to = prototypeRoute.to
+      const projectId = projects.selected?.id
+      const threadId =
+        projectId !== undefined
+          ? await ensurePrototypeThread({
+              projectId,
+              documentId: prototypeTarget.documentId,
+              title: prototypeTarget.title,
+              agent: prototypeRoute.to,
+            })
+          : null
+      resolvedItemId = threadId ?? undefined
+      resolvedChannelId = threadId ? undefined : (destination.channelId ?? GENERAL_CHANNEL_ID)
+    }
+    const channelId = resolvedChannelId
+    const itemId = resolvedItemId
     const pending = draft.value
     const pendingQuote = requests.pendingQuote
     // O watch do rascunho esvazia as menções confirmadas; guardá-las antes permite restaurá-las na falha.
     const pendingConfirmed = confirmed.value
     const batch = composerAttachments.take()
     const rawBody = prototypeRoute?.body ?? expandedCommand?.text ?? text
-    const quotedLines = pendingQuote
-      ? pendingQuote.text
-          .trim()
-          .split('\n')
-          .slice(0, 12)
-          .map((line) => `> ${line}`)
-          .join('\n')
-      : ''
-    const finalBody = pendingQuote
-      ? `> **${pendingQuote.author}**${pendingQuote.itemId ? ` (\`${pendingQuote.itemId}\`)` : ''}:\n${quotedLines}\n\n${rawBody}`
-      : rawBody
+    const finalBody = pendingQuote ? `${quoteBlock(pendingQuote, QUOTE_MAX_LINES)}\n\n${rawBody}` : rawBody
     draft.value = ''
     requests.clearPendingQuote()
     // A rejeição do comando chega depois do envio: o usuário pode já ter digitado de novo, e isso não se sobrescreve.
@@ -281,9 +301,9 @@ export function useComposerSubmit(scope: ComposerScope = 'bar') {
     const forceMode = deliveryMode.value === 'auto' ? undefined : deliveryMode.value
     deliveryMode.value = 'auto'
     let resolvedTo = expandedCommand ? (to ?? DEFAULT_RECIPIENT) : to
-    // Complemento de auto-roteamento via Vokia Decision quando não há @menção explícita em canais.
+    // Complemento de auto-roteamento via Vokia Decision quando não há @menção explícita em canais (fora do protótipo).
     const currentScreen = feed.screen
-    if (mention === null && currentScreen.kind === 'channel' && rawBody.trim().length >= 4) {
+    if (!prototypeRoute && mention === null && currentScreen.kind === 'channel' && rawBody.trim().length >= 4) {
       const activeChannel =
         currentScreen.channel !== 'geral'
           ? channels.channels.find((c) => c.id === currentScreen.channel) ?? null

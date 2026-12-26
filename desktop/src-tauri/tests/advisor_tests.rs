@@ -1,3 +1,8 @@
+use crate::claude::{ToolActivity, ToolCategory, ToolStatus, TurnActivity};
+use crate::i18n::Locale;
+use crate::plan_proposal::PlanLot;
+use crate::providers::ModelTier;
+
 use super::*;
 
 const STAGES: [u32; 3] = [1, 2, 3];
@@ -69,4 +74,97 @@ fn picks_need_a_known_executor_outside_the_orchestrator() {
     let picks = picks_for(&parsed, &lots);
     assert_eq!(picks.len(), 1);
     assert_eq!(picks[0].agent, "lumen");
+}
+
+#[test]
+fn delegation_review_parses_approval_in_pt_and_en() {
+    let pt = parse_delegation_review("#veredito aprovar entrega completa e validada").unwrap();
+    assert_eq!(pt.verdict, DelegationVerdict::Approve);
+    assert_eq!(pt.summary, "entrega completa e validada");
+
+    let en = parse_delegation_review("#verdict approve all requirements met").unwrap();
+    assert_eq!(en.verdict, DelegationVerdict::Approve);
+    assert_eq!(en.summary, "all requirements met");
+}
+
+#[test]
+fn delegation_review_parses_bugs_improvements_and_actions() {
+    let raw = "\
+#veredito corrigir Falta tratar erro de rede e o teste falhou
+#bug Retorno 500 causa panic no unwrap
+#melhoria Extrair validação para helper puro
+#ação Substituir unwrap por Result e rodar cargo test";
+    let parsed = parse_delegation_review(raw).unwrap();
+    assert_eq!(parsed.verdict, DelegationVerdict::NeedsFix);
+    assert_eq!(parsed.bugs, vec!["Retorno 500 causa panic no unwrap"]);
+    assert_eq!(parsed.improvements, vec!["Extrair validação para helper puro"]);
+    assert_eq!(parsed.actions, vec!["Substituir unwrap por Result e rodar cargo test"]);
+
+    let pt_feedback = parsed.formatted_feedback(Locale::PtBr);
+    assert!(pt_feedback.contains("Bugs / problemas encontrados:"));
+    assert!(pt_feedback.contains("Retorno 500 causa panic no unwrap"));
+
+    let en_feedback = parsed.formatted_feedback(Locale::EnUs);
+    assert!(en_feedback.contains("Bugs / issues found:"));
+    assert!(en_feedback.contains("Important improvements:"));
+}
+
+#[test]
+fn delegation_review_falls_back_to_plain_lines_when_needs_fix_has_no_finding_markers() {
+    let raw = "#veredito corrigir Incompleto\nFaltou atualizar o schema MCP.\nFaltou teste unitário.";
+    let parsed = parse_delegation_review(raw).unwrap();
+    assert_eq!(parsed.verdict, DelegationVerdict::NeedsFix);
+    assert_eq!(parsed.actions.len(), 2);
+}
+
+#[test]
+fn summarize_activity_highlights_edits_and_failed_commands() {
+    let activity = TurnActivity {
+        tools: vec![
+            ToolActivity {
+                call_id: "1".to_string(),
+                name: "edit_file".to_string(),
+                category: ToolCategory::Edit,
+                target: "src/app.rs".to_string(),
+                status: ToolStatus::Ok,
+                description: None,
+                added: Some(12),
+                removed: Some(3),
+                change: None,
+                duration_ms: None,
+                detail: None,
+                result: None,
+                exit_code: None,
+                args: None,
+            },
+            ToolActivity {
+                call_id: "2".to_string(),
+                name: "cargo test".to_string(),
+                category: ToolCategory::Command,
+                target: "cargo test".to_string(),
+                status: ToolStatus::Failed,
+                description: None,
+                added: None,
+                removed: None,
+                change: None,
+                duration_ms: None,
+                detail: None,
+                result: Some("test failed: assertion_eq".to_string()),
+                exit_code: Some(101),
+                args: None,
+            },
+        ],
+        ..TurnActivity::default()
+    };
+    let summary = summarize_activity(Some(&activity)).unwrap();
+    assert!(summary.contains("[edit:ok] edit_file (src/app.rs) +12/-3"), "{summary}");
+    assert!(summary.contains("[cmd:FAILED] cargo test (cargo test) exit=101 => test failed: assertion_eq"), "{summary}");
+}
+
+#[test]
+fn revision_prompt_carries_requester_round_and_feedback() {
+    let prompt = build_revision_prompt(Locale::PtBr, "Argo", "Corrigir bug X", 1, 2);
+    assert!(prompt.contains("Argo"));
+    assert!(prompt.contains("1/2"));
+    assert!(prompt.contains("Corrigir bug X"));
 }

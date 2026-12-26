@@ -58,6 +58,7 @@ fn pending_of(stored: StoredDecision) -> Option<(u64, PendingDecision)> {
             options: stored.options,
             questions: stored.questions,
             channel_id: stored.channel_id,
+            room_id: None,
         },
     ))
 }

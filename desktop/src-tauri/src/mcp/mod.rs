@@ -1,3 +1,4 @@
+mod agent_view;
 pub mod catalog;
 pub mod connections;
 mod external;
@@ -25,6 +26,7 @@ pub use stdio_relay::{
 };
 pub use tools::ToolScope;
 pub(crate) use tools::MAX_DELEGATIONS_PER_REPLY;
+pub(crate) use slot::is_consult_kind;
 pub use slot::{Delegation, DelegationIntent, ExchangeOutcome, ExchangeSlot, SlotDecision, MAX_QUESTIONS_PER_ROUND};
 
 pub const SERVER_NAME: &str = "vokia";
@@ -108,6 +110,22 @@ mod decision_tests;
 mod firecrawl_tests;
 
 #[cfg(test)]
+#[path = "../../tests/mcp_artifact_link_tests.rs"]
+mod artifact_link_tests;
+
+#[cfg(test)]
+#[path = "../../tests/mcp_artifact_triage_tests.rs"]
+mod artifact_triage_tests;
+
+#[cfg(test)]
+#[path = "../../tests/mcp_code_search_tests.rs"]
+mod code_search_tests;
+
+#[cfg(test)]
+#[path = "../../tests/mcp_agent_sections_tests.rs"]
+mod agent_sections_tests;
+
+#[cfg(test)]
 #[path = "../../tests/mcp_proposal_tests.rs"]
 mod proposal_tests;
 
@@ -130,6 +148,9 @@ mod duplicate_card_tests;
 #[path = "../../tests/mcp_multicard_routing_tests.rs"]
 mod multicard_routing_tests;
 
+#[cfg(test)]
+#[path = "../../tests/mcp_task_card_updates_tests.rs"]
+mod task_card_updates_tests;
 #[cfg(test)]
 #[path = "../../tests/mcp_stage_parity_tests.rs"]
 mod stage_parity_tests;
@@ -175,5 +196,25 @@ mod prototype_tests;
 mod command_confirmation_tests;
 
 #[cfg(test)]
+#[path = "../../tests/mcp_journey_flow_tests.rs"]
+mod journey_flow_tests;
+
+#[cfg(test)]
 #[path = "../../tests/mcp_planning_tests.rs"]
 mod planning_tests;
+
+#[cfg(test)]
+#[path = "../../tests/mcp_search_workspace_tests.rs"]
+mod search_workspace_tests;
+
+#[cfg(test)]
+#[path = "../../tests/mcp_call_recap_tests.rs"]
+mod call_recap_tests;
+
+#[cfg(test)]
+#[path = "../../tests/mcp_unread_tests.rs"]
+mod unread_tests;
+
+#[cfg(test)]
+#[path = "../../tests/mcp_portability_tests.rs"]
+mod portability_tests;

@@ -1,5 +1,6 @@
 <script setup lang="ts">
 import { computed } from 'vue'
+import { useI18n } from 'vue-i18n'
 import { initialOf } from './useUserProfile'
 import { useProfileDraft } from './useProfileDraft'
 import { USER_ICONS, type UserIcon } from './userIcons'
@@ -8,8 +9,8 @@ import UserAvatar from './UserAvatar.vue'
 import { INK_FOCUS_CLASSES } from '../../ui/handDrawn'
 const OPTION_SIZE = 48
 const ENTRY_STAGGER_MS = 40
-const PHOTO_LABEL = 'Sua foto'
 
+const { t } = useI18n()
 const draft = useProfileDraft()
 const initial = computed(() => initialOf(draft.name))
 
@@ -23,7 +24,7 @@ function select(icon: UserIcon): void {
 </script>
 
 <template>
-  <div role="group" :aria-label="PHOTO_LABEL" class="flex w-full flex-wrap justify-center gap-4">
+  <div role="group" :aria-label="t('profile.photoLabel')" class="flex w-full flex-wrap justify-center gap-4">
     <button
       v-for="(icon, index) in USER_ICONS"
       :key="icon.id"

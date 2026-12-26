@@ -30,6 +30,7 @@ fn finished_card_with_plan(world: &World, project: i64) -> String {
     item.worktree_path = Some("C:/wt/login".to_string());
     item.column = Some(DONE_COLUMN.to_string());
     db.save_backlog_item(project, &item).unwrap();
+    db.move_backlog_item(project, &id, DONE_COLUMN).unwrap();
     db.save_item_plan(
         project,
         &id,

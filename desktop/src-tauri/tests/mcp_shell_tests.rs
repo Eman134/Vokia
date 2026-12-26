@@ -28,7 +28,7 @@ impl Drop for Repo {
 }
 
 fn repo() -> Repo {
-    let dir = std::env::temp_dir().join(format!(
+    let dir = crate::test_dirs::temp_dir().join(format!(
         "vokia-mcp-shell-{}-{}",
         std::process::id(),
         NEXT_REPO.fetch_add(1, Ordering::SeqCst)
@@ -53,6 +53,7 @@ fn shell_agent(world: &World, project_id: i64, dir: &Path) -> Caller {
     let token = world
         .server
         .register(Binding {
+            room_id: None,
             project_id,
             agent: Agent::from_stored(AGENT).expect("agente"),
             agent_name: "Dev".to_string(),
@@ -73,7 +74,7 @@ fn bypass(world: &World, project_id: i64) {
         .app
         .state::<AppState>()
         .permissions
-        .set_mode(world.app.handle(), project_id, ExecutionMode::Bypass)
+        .set_mode(world.app.handle(), crate::permissions::ExecutionOrigin::project(project_id), ExecutionMode::Bypass)
         .expect("modo bypass");
 }
 
@@ -172,14 +173,16 @@ fn lote_roda_em_paralelo_e_responde_na_ordem_enviada() {
     let dev = shell_agent(&world, project, &repo.0);
     bypass(&world, project);
 
-    let started = Instant::now();
+    // Cada comando só escreve depois de ver os outros dois rodando: em fila, nenhum escreveria.
+    let command = |own: &str, word: &str| {
+        format!("touch {own}; for i in $(seq 1 100); do [ -f um ] && [ -f dois ] && [ -f tres ] && echo {word} && break; sleep 0.1; done")
+    };
     let outcome = world.call(
         &dev,
         SHELL,
-        json!({ "commands": ["sleep 1 && echo primeiro", "sleep 1 && echo segundo", "sleep 1 && echo terceiro"] }),
+        json!({ "commands": [command("um", "primeiro"), command("dois", "segundo"), command("tres", "terceiro")] }),
     );
 
-    assert!(started.elapsed() < Duration::from_millis(2500), "levou {:?}", started.elapsed());
     assert!(!outcome.is_error, "{}", outcome.text);
     let first = outcome.text.find("primeiro").expect("primeiro");
     let second = outcome.text.find("segundo").expect("segundo");
@@ -211,7 +214,7 @@ fn comando_fora_da_allowlist_espera_o_usuario_e_negado_nao_derruba_o_lote() {
         .app
         .state::<AppState>()
         .permissions
-        .set_mode(world.app.handle(), project, crate::permissions::ExecutionMode::Manual)
+        .set_mode(world.app.handle(), crate::permissions::ExecutionOrigin::project(project), crate::permissions::ExecutionMode::Manual)
         .expect("modo manual");
     let dev = shell_agent(&world, project, &repo.0);
     let handle = world.app.handle().clone();
@@ -338,7 +341,7 @@ fn manual_mode(world: &World, project: i64) {
         .app
         .state::<AppState>()
         .permissions
-        .set_mode(world.app.handle(), project, ExecutionMode::Manual)
+        .set_mode(world.app.handle(), crate::permissions::ExecutionOrigin::project(project), ExecutionMode::Manual)
         .expect("modo manual");
 }
 
@@ -352,13 +355,16 @@ fn save_allowlist(world: &World, patterns: &[&str]) -> Result<(), String> {
 }
 
 #[test]
-fn agente_le_a_allowlist_padrao_pelo_catalogo_e_nao_consegue_altera_la() {
+fn coordenador_le_a_allowlist_padrao_e_nenhum_agente_consegue_altera_la() {
     let world = world();
     let repo = repo();
     let project = world.project("allowlist-read");
     let dev = shell_agent(&world, project, &repo.0);
 
-    let read = world.command(&dev, "get_command_allowlist", json!({}));
+    let argo = world.agent("argo", "Argo", project);
+    assert!(world.command(&dev, "get_command_allowlist", json!({})).is_error, "leitura administrativa é do coordenador");
+
+    let read = world.command(&argo, "get_command_allowlist", json!({}));
     assert!(!read.is_error, "{}", read.text);
     let view: Value = serde_json::from_str(&read.text).expect("json");
     assert_eq!(view["customized"], false);
@@ -366,10 +372,12 @@ fn agente_le_a_allowlist_padrao_pelo_catalogo_e_nao_consegue_altera_la() {
     assert_eq!(view["patterns"], view["defaults"]);
 
     for name in ["set_command_allowlist", "reset_command_allowlist", "add_project_command_rule"] {
-        let denied = world.command(&dev, name, json!({ "patterns": ["rm *"], "projectId": project, "command": "rm *" }));
-        assert!(denied.is_error, "{name}: {}", denied.text);
+        for who in [&dev, &argo] {
+            let denied = world.command(who, name, json!({ "patterns": ["rm *"], "projectId": project, "command": "rm *" }));
+            assert!(denied.is_error, "{name}: {}", denied.text);
+        }
     }
-    let after = world.command(&dev, "get_command_allowlist", json!({}));
+    let after = world.command(&argo, "get_command_allowlist", json!({}));
     assert_eq!(serde_json::from_str::<Value>(&after.text).unwrap()["customized"], false);
 }
 
@@ -380,9 +388,10 @@ fn lista_do_usuario_decide_o_que_roda_sem_pedir_e_restaurar_volta_ao_padrao() {
     let project = world.project("allowlist-custom");
     manual_mode(&world, project);
     let dev = shell_agent(&world, project, &repo.0);
+    let argo = world.agent("argo", "Argo", project);
 
     save_allowlist(&world, &["echo *"]).expect("lista válida");
-    let view: Value = serde_json::from_str(&world.command(&dev, "get_command_allowlist", json!({})).text).unwrap();
+    let view: Value = serde_json::from_str(&world.command(&argo, "get_command_allowlist", json!({})).text).unwrap();
     assert_eq!(view["customized"], true);
     assert_eq!(view["patterns"], json!(["echo *"]));
     let ran = world.call(&dev, SHELL, json!({ "commands": ["echo liberado-pelo-usuario"] }));
@@ -390,7 +399,7 @@ fn lista_do_usuario_decide_o_que_roda_sem_pedir_e_restaurar_volta_ao_padrao() {
     assert!(ran.text.contains("liberado-pelo-usuario"), "{}", ran.text);
 
     crate::commands::command_allowlist::reset_command_allowlist_exec(world.app.handle()).expect("restaurar");
-    let view: Value = serde_json::from_str(&world.command(&dev, "get_command_allowlist", json!({})).text).unwrap();
+    let view: Value = serde_json::from_str(&world.command(&argo, "get_command_allowlist", json!({})).text).unwrap();
     assert_eq!(view["customized"], false);
     assert_eq!(view["patterns"], view["defaults"]);
     let ran = world.call(&dev, SHELL, json!({ "commands": ["git status --short"] }));

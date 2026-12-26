@@ -1,6 +1,6 @@
 use std::collections::HashSet;
 
-use rusqlite::{params, Row};
+use rusqlite::{OptionalExtension, params, Row};
 use serde::Serialize;
 
 use crate::claude::TurnActivity;
@@ -63,7 +63,7 @@ fn run_select() -> String {
     format!(
         "SELECT r.id, r.project_id, r.agent, r.request, r.run_id, r.item_id, r.started_at, \
          r.agent = COALESCE(s.leader_agent, '{DEFAULT_LEADER_AGENT}') \
-         FROM orch_runs r LEFT JOIN orch_settings s ON 1 = 1"
+         FROM orch_runs r LEFT JOIN orch_settings s ON s.project_id = r.project_id"
     )
 }
 
@@ -83,11 +83,15 @@ fn run_from_row(row: &Row<'_>) -> rusqlite::Result<InterruptedRun> {
 impl Db {
     pub fn mark_running_interrupted(&self, ended_at: i64) -> Result<usize, DbError> {
         let conn = self.conn()?;
-        let updated = conn.execute(
+        let updated_orch = conn.execute(
             "UPDATE orch_runs SET state = ?1, ended_at = ?2 WHERE state = ?3",
             params![STATE_INTERRUPTED, ended_at, STATE_RUNNING],
         )?;
-        Ok(updated)
+        let updated_ephemeral = conn.execute(
+            "UPDATE ephemeral_runs SET state = ?1, ended_at = ?2 WHERE state = ?3",
+            params![STATE_INTERRUPTED, ended_at, STATE_RUNNING],
+        )?;
+        Ok(updated_orch + updated_ephemeral)
     }
 
     pub fn start_run(
@@ -135,6 +139,13 @@ impl Db {
         ))?;
         let rows = statement.query_map([STATE_INTERRUPTED], run_from_row)?;
         Ok(rows.collect::<Result<_, _>>()?)
+    }
+
+    pub fn run_project(&self, id: i64) -> Result<Option<i64>, DbError> {
+        Ok(self
+            .conn()?
+            .query_row("SELECT project_id FROM orch_runs WHERE id = ?1", [id], |row| row.get(0))
+            .optional()?)
     }
 
     // Reivindica o pedido de volta para em andamento: o UPDATE condicional barra o segundo clique e, se o app fechar de novo, a abertura o devolve aos interrompidos.

@@ -10,6 +10,10 @@ use crate::claude::{base_command, Access, ClaudeError};
 use crate::mcp::{ExternalMcpServer, RelayEndpoint};
 use crate::providers::ProviderConfig;
 
+pub const FLAVOR_OPENCODE: &str = "opencode";
+pub const FLAVOR_ANTIGRAVITY: &str = "gemini";
+pub const FLAVOR_GEMINI_CLI: &str = "gemini-cli";
+
 pub const OPENCODE_DISABLED_TOOLS: [&str; 3] = [
     "question",
     "opencode_list_mcp_resources",
@@ -34,7 +38,6 @@ pub struct AcpSpawnSpec {
 }
 
 pub trait AcpFlavor: Send + Sync {
-    #[cfg_attr(not(test), allow(dead_code))]
     fn flavor_id(&self) -> &'static str;
 
     fn build_spawn_spec(
@@ -113,7 +116,7 @@ pub struct OpenCodeFlavor;
 
 impl AcpFlavor for OpenCodeFlavor {
     fn flavor_id(&self) -> &'static str {
-        "opencode"
+        FLAVOR_OPENCODE
     }
 
     fn build_spawn_spec(
@@ -262,9 +265,9 @@ pub struct GeminiFlavor {
 impl AcpFlavor for GeminiFlavor {
     fn flavor_id(&self) -> &'static str {
         if self.is_gemini_cli {
-            "gemini-cli"
+            FLAVOR_GEMINI_CLI
         } else {
-            "gemini"
+            FLAVOR_ANTIGRAVITY
         }
     }
 
@@ -286,7 +289,7 @@ impl AcpFlavor for GeminiFlavor {
                 command.arg("acp");
             }
             match access {
-                Access::TextOnly => {
+                Access::TextOnly | Access::Isolated => {
                     if !has_flag(user_args, "--sandbox") {
                         command.arg("--sandbox");
                     }
@@ -428,61 +431,5 @@ fn acp_http_server(name: &str, url: &str, bearer_token: Option<&str>) -> Json {
 }
 
 #[cfg(test)]
-mod tests {
-    use super::*;
-
-    #[test]
-    fn load_opencode_global_instructions_respeita_precedencia_e_ignora_invalidos() {
-        let nanos = std::time::SystemTime::now()
-            .duration_since(std::time::UNIX_EPOCH)
-            .unwrap()
-            .as_nanos();
-        let root = std::env::temp_dir().join(format!("vokia-opencode-{nanos}"));
-        let home = root.join("home");
-        let xdg = root.join("xdg");
-        let explicit = root.join("explicit.json");
-        std::fs::create_dir_all(home.join(".config/opencode")).unwrap();
-        std::fs::create_dir_all(xdg.join("opencode")).unwrap();
-
-        std::fs::write(
-            home.join(".config/opencode/opencode.json"),
-            r#"{"instructions": ["home.md"]}"#,
-        )
-        .unwrap();
-        std::fs::write(
-            xdg.join("opencode/opencode.json"),
-            r#"{"instructions": ["xdg.md"]}"#,
-        )
-        .unwrap();
-        std::fs::write(&explicit, r#"{"instructions": ["explicit.md"]}"#).unwrap();
-
-        assert_eq!(
-            load_opencode_global_instructions_from(Some(&explicit), Some(&xdg), Some(&home)),
-            Some(json!(["explicit.md"]))
-        );
-        assert_eq!(
-            load_opencode_global_instructions_from(None, Some(&xdg), Some(&home)),
-            Some(json!(["xdg.md"]))
-        );
-        assert_eq!(
-            load_opencode_global_instructions_from(None, None, Some(&home)),
-            Some(json!(["home.md"]))
-        );
-
-        let null_cfg = root.join("null.json");
-        std::fs::write(&null_cfg, r#"{"instructions": null}"#).unwrap();
-        assert_eq!(
-            load_opencode_global_instructions_from(Some(&null_cfg), None, None),
-            None
-        );
-
-        let invalid_cfg = root.join("invalid.json");
-        std::fs::write(&invalid_cfg, "{broken").unwrap();
-        assert_eq!(
-            load_opencode_global_instructions_from(Some(&invalid_cfg), None, None),
-            None
-        );
-
-        let _ = std::fs::remove_dir_all(&root);
-    }
-}
+#[path = "../../../../tests/acp_flavor_tests.rs"]
+mod tests;

@@ -1,5 +1,6 @@
 use crate::agents::Agent;
 use crate::events::AgentState;
+use crate::i18n::locale_from_app;
 use crate::orchestration::counters::TaskCounters;
 use crate::task::{TaskKind, TaskOutcome};
 
@@ -81,15 +82,19 @@ pub(super) async fn resolve(
     .await?;
     Ok(match settlement {
         Settlement::Achieved { reason } => {
-            let message = achieved_message(&definition.objetivo, &reason);
+            let message = achieved_message(locale_from_app(app), &definition.objetivo, &reason);
             conclude(exchange, transcript, speaker, &message)?;
             report_task_result(exchange, counters, TaskOutcome::Finished)?;
             Step::End(TaskOutcome::Finished)
         }
         Settlement::Continue { instruction } => {
             counters.reset_stalls();
+            let next = first_speaker(definition, origin);
+            if next != *speaker {
+                emit_state(app, project_id, speaker.clone(), AgentState::Idle, exchange.item_id)?;
+            }
             Step::Continue(Turn::new(
-                first_speaker(definition, origin),
+                next,
                 &instruction,
                 &instruction,
                 Vec::new(),

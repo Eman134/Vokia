@@ -31,6 +31,8 @@ pub enum ClaudeError {
         reason: String,
     },
     Timeout(Duration),
+    // Um turno isolado usou uma ferramenta que deveria estar desligada.
+    UnexpectedTool(String),
     SessionClosed(String),
     Mcp(String),
     ForCli {
@@ -208,10 +210,6 @@ fn is_limit_message(text: &str) -> bool {
 impl ClaudeError {
     // Texto para o usuário: o resumo na primeira linha e, quando a CLI deixou saída técnica, ela vem depois,
     // para a tela mostrar recolhida. O `Display` continua sendo o texto completo, usado em logs e no registro.
-    pub fn user_message(&self) -> String {
-        self.user_message_in(Locale::PtBr)
-    }
-
     pub fn user_message_in(&self, locale: Locale) -> String {
         self.user_message_for("claude", locale)
     }
@@ -281,6 +279,9 @@ impl ClaudeError {
             ),
             ClaudeError::MissingResult => {
                 i18n::format(locale, "claudeError.missingResult", &[("cli", cli)])
+            }
+            ClaudeError::UnexpectedTool(tool) => {
+                i18n::format(locale, "claudeError.unexpectedTool", &[("cli", cli), ("tool", tool)])
             }
             ClaudeError::Timeout(limit) => i18n::format(
                 locale,

@@ -1,5 +1,5 @@
 use std::collections::BTreeMap;
-use std::path::{Path, PathBuf};
+use std::path::PathBuf;
 use std::sync::Arc;
 
 use super::config::{RelayEndpoint, VokiaMcpBridge};
@@ -41,11 +41,6 @@ impl RelaySessionGuard {
 
     pub fn update_vokia_bridge(&self, bridge: Option<VokiaMcpBridge>) {
         self.state.update_vokia_bridge(&self.token, bridge);
-    }
-
-    #[allow(dead_code)]
-    pub fn dir(&self) -> &Path {
-        &self.dir
     }
 
     pub fn vokia_url(&self) -> String {

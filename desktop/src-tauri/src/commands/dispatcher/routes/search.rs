@@ -1,6 +1,6 @@
 use serde_json::Value;
 
-use crate::commands::{command_search, firecrawl, history, search, tweet, web_search};
+use crate::commands::{command_search, firecrawl, history, search, tweet, web_search, workspace_tree};
 
 use super::CommandCall;
 use super::super::dispatch::{DispatchError};
@@ -9,6 +9,10 @@ use super::super::response::{json_result, parse_args};
 pub(super) async fn run(call: CommandCall<'_>) -> Result<Value, DispatchError> {
     let CommandCall { app, caller, bound_project_id, name, arguments } = call;
     match name {
+        "search_workspace_files" => {
+            json_result(workspace_tree::search_code_exec(app, parse_args(arguments)?).await)
+        }
+        "find_symbol" => json_result(workspace_tree::find_symbol_exec(app, parse_args(arguments)?).await),
         "global_search" => json_result(search::global_search_exec(app, parse_args(arguments)?)),
         "command_search" => json_result(command_search::command_search_exec(
             app,

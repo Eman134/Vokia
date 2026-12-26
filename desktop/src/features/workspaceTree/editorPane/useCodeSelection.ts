@@ -84,7 +84,7 @@ export function useCodeSelection(session: EditorSession, body: Ref<HTMLElement |
     const block = snippetBlock(taken.path, taken.snippet)
     drafts.setText(key, existing ? `${existing}\n\n${block}\n` : `${block}\n`)
     if (tree.editorLayout === 'full') tree.setEditorLayout('split')
-    navigation.goTo('conversas')
+    navigation.openConversation()
   }
 
   function createCard(): void {

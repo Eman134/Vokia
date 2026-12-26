@@ -4,6 +4,7 @@ import { useI18n } from 'vue-i18n'
 import { useNavigation } from '../../shell/useNavigation'
 import AttachmentPreviewList from '../attachments/AttachmentPreviewList.vue'
 import { extractAttachments } from '../attachments/attachmentBlock'
+import { withoutVoiceCall } from '../team/message/voiceCallBlock'
 import ContextGraphModal from '../memory/ContextGraphModal.vue'
 import { useProjects } from '../projects/useProjects'
 import MarkdownText from '../team/MarkdownText.vue'
@@ -87,7 +88,7 @@ function openThread(): void {
   if (!item.value) return
   feed.showScreen({ kind: 'thread', itemId: item.value.id })
   backlog.close()
-  navigation.goTo('conversas')
+  navigation.openConversation()
 }
 
 function openBtwThread(): void {
@@ -104,7 +105,7 @@ function duplicateItem(): void {
 
 function openConversations(): void {
   closeModal()
-  navigation.goTo('conversas')
+  navigation.openConversation()
 }
 
 function openPlanArtifact(): void {
@@ -153,6 +154,7 @@ watch(
 </script>
 
 <template>
+  <Teleport to="body">
   <div v-if="item" :class="OVERLAY_CLASSES" @click.self="closeModal()">
     <div :class="FRAME_CLASSES">
       <section
@@ -185,12 +187,12 @@ watch(
             <section v-if="item.userRequest" data-testid="modal-user-request">
               <h3 class="mb-1" :class="SECTION_HEADING_CLASSES">{{ t('backlog.modal.userRequestHeading') }}</h3>
               <p class="mb-1 text-label text-muted">{{ t('backlog.modal.userRequestHint') }}</p>
-              <MarkdownText :text="item.userRequest" />
+              <MarkdownText :text="withoutVoiceCall(item.userRequest)" github-html />
             </section>
 
             <section v-if="item.description">
               <h3 class="mb-1" :class="SECTION_HEADING_CLASSES">{{ t('backlog.modal.descriptionHeading') }}</h3>
-              <MarkdownText v-if="descriptionContent.text" :text="descriptionContent.text" />
+              <MarkdownText v-if="descriptionContent.text" :text="descriptionContent.text" github-html />
               <AttachmentPreviewList
                 v-if="descriptionContent.attachments.length > 0"
                 :attachments="descriptionContent.attachments"
@@ -274,7 +276,7 @@ watch(
       @open-thread="openBtwThread"
     />
 
-    <TaskConfirmDialog v-if="confirm.meta.value" :meta="confirm.meta.value" @cancel="confirm.close()" @accept="confirm.accept()" />
+    <TaskConfirmDialog v-if="confirm.meta.value" :meta="confirm.meta.value" @cancel="confirm.close()" @accept="confirm.accept($event)" />
 
     <CardDiffModal
       v-if="diffModalOpen && projects.selected?.id"
@@ -302,4 +304,5 @@ watch(
       @close="graphModalOpen = false"
     />
   </div>
+  </Teleport>
 </template>

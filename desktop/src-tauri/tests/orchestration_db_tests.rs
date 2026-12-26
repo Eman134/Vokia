@@ -13,7 +13,7 @@ use crate::db::projects::NewProject;
 static NEXT_DIR: AtomicU32 = AtomicU32::new(0);
 
 fn temp_dir() -> PathBuf {
-    std::env::temp_dir().join(format!(
+    crate::test_dirs::temp_dir().join(format!(
         "vokia-orchestration-test-{}-{}-{}",
         std::process::id(),
         NEXT_DIR.fetch_add(1, Ordering::SeqCst),
@@ -30,7 +30,10 @@ impl TempDb {
     fn open() -> TempDb {
         let dir = temp_dir();
         let db = Db::open(&dir).expect("o banco de teste deveria abrir");
-        TempDb { dir, db }
+        let temp = TempDb { dir, db };
+        // A orquestração é por projeto: sem um projeto ativo não há o que ler nem gravar.
+        temp.project("base");
+        temp
     }
 
     fn project(&self, name: &str) -> i64 {
@@ -199,7 +202,7 @@ fn nomes_que_dao_o_mesmo_slug_nao_criam_dois_times() {
 
     assert_eq!(
         error,
-        "Já existe um time com o identificador qualidade-tecnica neste projeto."
+        "Já existe um flow com o identificador qualidade-tecnica neste projeto."
     );
 }
 
@@ -346,7 +349,7 @@ fn agente_so_e_posicionado_em_time_e_camada_que_existem() {
 
     assert_eq!(
         message_of(t.db.place_agent(&placement_draft("lumen", "fantasma", &layer.id))),
-        "O time fantasma não existe neste projeto."
+        "O flow fantasma não existe neste projeto."
     );
     assert_eq!(
         message_of(t.db.place_agent(&placement_draft("lumen", &team.id, "fantasma"))),
@@ -377,6 +380,7 @@ fn apagar_camada_com_agente_posicionado_e_recusado_e_nada_muda() {
 fn apagar_time_com_agente_passa_os_cards_ao_sucessor_e_apaga_as_posicoes() {
     let t = TempDb::open();
     let project = t.project("alfa");
+    t.db.select_project(project).unwrap();
     let team = t.team("Time");
     let layer = t.layer("Implementação");
     t.place("lumen", &team.id, &layer.id);
@@ -437,7 +441,7 @@ fn apagar_time_inexistente_e_recusado() {
 
     assert_eq!(
         message_of(t.db.delete_team("fantasma", &Agent::ember(), "Ember", |_| String::new(), 1)),
-        "O time fantasma não existe neste projeto."
+        "O flow fantasma não existe neste projeto."
     );
 }
 

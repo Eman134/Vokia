@@ -48,6 +48,7 @@ pub struct CodexTurnCollector {
     pub(super) last_event_at: Instant,
     pub(super) item_order: Vec<String>,
     pub(super) text_by_item: HashMap<String, String>,
+    new_text: String,
     pub(super) completed_items: HashMap<String, bool>,
     pub(super) tool_indices: HashMap<String, usize>,
     pub(super) command_outputs: HashMap<String, String>,
@@ -76,6 +77,7 @@ impl CodexTurnCollector {
             last_event_at: Instant::now(),
             item_order: Vec::new(),
             text_by_item: HashMap::new(),
+            new_text: String::new(),
             completed_items: HashMap::new(),
             tool_indices: HashMap::new(),
             command_outputs: HashMap::new(),
@@ -142,8 +144,12 @@ impl CodexTurnCollector {
                     .unwrap_or("agent-msg-default");
                 if let Some(delta) = params.get("delta").and_then(Json::as_str) {
                     if !self.text_by_item.contains_key(item_id) {
+                        if !self.item_order.is_empty() {
+                            self.new_text.push_str("\n\n");
+                        }
                         self.item_order.push(item_id.to_string());
                     }
+                    self.new_text.push_str(delta);
                     self.text_by_item
                         .entry(item_id.to_string())
                         .or_default()
@@ -256,6 +262,11 @@ impl CodexTurnCollector {
             }
             _ => {}
         }
+    }
+
+    // Trecho da resposta recebido desde a última chamada.
+    pub(super) fn take_new_text(&mut self) -> Option<String> {
+        (!self.new_text.is_empty()).then(|| std::mem::take(&mut self.new_text))
     }
 
     pub(super) fn handle_token_usage(&mut self, params: &Json) {

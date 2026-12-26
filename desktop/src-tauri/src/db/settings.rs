@@ -13,6 +13,7 @@ const APP_LANGUAGE_VALUES: &[&str] = &["auto", "pt-BR", "en", "en-US", "es"];
 pub const SETTING_PERMISSION_GRANT: &str = "permission_grant";
 pub const SETTING_AUTO_TRIAGE: &str = "auto_triage";
 pub const SETTING_ACTIVE_LLM: &str = "active_llm";
+pub const SETTING_AGENT_SECTIONS: &str = "agent_sections";
 pub const SETTING_PENDING_ORCHESTRATION: &str = "pending_orchestration";
 pub const SETTING_LLM_FALLBACK: &str = "llm_fallback";
 pub const SETTING_WEB_SEARCH: &str = "web_search";
@@ -27,6 +28,7 @@ pub const SETTING_LEARNING_MODE: &str = "learning_mode";
 pub const SETTING_LEARNING_TURN_CADENCE: &str = "learning_turn_cadence";
 pub const SETTING_MEMORY_GRAPH_DETAIL: &str = "memory_graph_detail";
 const MEMORY_GRAPH_DETAIL_VALUES: &[&str] = &["minimal", "balanced", "detailed"];
+pub const SETTING_ARTIFACT_TRIAGE_OPEN: &str = "artifact_triage_open";
 pub const SETTING_NOTIFICATIONS_ENABLED: &str = "notifications_enabled";
 pub const SETTING_AUTO_COMPACT_PERCENT: &str = "auto_compact_percent";
 pub const AUTO_COMPACT_OFF: &str = "off";
@@ -56,6 +58,10 @@ const LEARNING_MODE_VALUES: &[&str] = &[LEARNING_MODE_ASK, LEARNING_MODE_OFF, LE
 const LEARNING_CADENCE_VALUES: &[&str] = &["10", "20", "40", "0"];
 const CONTINUATION_MAX_COUNT_MIN: u32 = 0;
 const CONTINUATION_MAX_COUNT_MAX: u32 = 50;
+pub const SETTING_TERMINAL_HIBERNATION: &str = "terminal_hibernation_minutes";
+pub const TERMINAL_HIBERNATION_OFF: &str = "off";
+const TERMINAL_HIBERNATION_VALUES: &[&str] = &["15", "30", "60", TERMINAL_HIBERNATION_OFF];
+pub const SETTING_TERMINALS_KEPT_AWAKE: &str = "terminals_kept_awake";
 const BOOL_VALUES: &[&str] = &["true", "false"];
 const USAGE_PAUSE_THRESHOLD_VALUES: &[&str] = &["85", "90", "95", "off"];
 pub const GRANT_SESSION: &str = "session";
@@ -76,6 +82,12 @@ const BALLOON_DURATION_MAX_SEC: u32 = 60;
 const SETTING_AVATAR_PROFILES: &str = "avatar_profiles";
 const SETTING_USER_NAME: &str = "user_name";
 const SETTING_USER_AVATAR: &str = "user_avatar";
+pub const SETTING_DEFAULT_EXECUTION_MODE: &str = "default_execution_mode";
+pub const SETTING_PROJECT_EXECUTION_MODES: &str = "project_execution_modes";
+// Espelha EXECUTION_MODES de src/features/permissions/executionModes.ts.
+const EXECUTION_MODE_VALUES: &[&str] = &["planejamento", "manual", "auto", "bypass"];
+const SETTING_BYPASS_WARNING_ACK: &str = "bypass_warning_acknowledged";
+const BYPASS_WARNING_ACK_VALUES: &[&str] = &["1", "true"];
 // Mesmos limites de NAME_MIN_CHARS/NAME_MAX_CHARS dos agentes (src/agents.rs, onde são privados).
 const USER_NAME_MIN_CHARS: usize = 2;
 const USER_NAME_MAX_CHARS: usize = 20;
@@ -111,6 +123,7 @@ const SETTINGS_SCHEMA: &[(&str, SettingRule)] = &[
     ),
     (SETTING_USER_AVATAR, SettingRule::Json),
     (SETTING_ACTIVE_LLM, SettingRule::Json),
+    (SETTING_AGENT_SECTIONS, SettingRule::Json),
     (SETTING_PENDING_ORCHESTRATION, SettingRule::Json),
     (SETTING_LLM_FALLBACK, SettingRule::Json),
     (SETTING_WEB_SEARCH, SettingRule::Json),
@@ -146,8 +159,11 @@ const SETTINGS_SCHEMA: &[(&str, SettingRule)] = &[
         SettingRule::OneOf(MEMORY_GRAPH_DETAIL_VALUES),
     ),
     (SETTING_NOTIFICATIONS_ENABLED, SettingRule::OneOf(BOOL_VALUES)),
+    (SETTING_ARTIFACT_TRIAGE_OPEN, SettingRule::OneOf(BOOL_VALUES)),
     (SETTING_PROVIDER_AUTO_UPDATE, SettingRule::OneOf(BOOL_VALUES)),
     (SETTING_PROVIDER_AUTO_UPDATE_BLOCKED, SettingRule::Json),
+    (SETTING_TERMINAL_HIBERNATION, SettingRule::OneOf(TERMINAL_HIBERNATION_VALUES)),
+    (SETTING_TERMINALS_KEPT_AWAKE, SettingRule::Json),
     (SETTING_ROUTING_TABLE, SettingRule::Json),
     (SETTING_ECONOMY_CONFIG, SettingRule::Json),
     (SETTING_STEP_OVERRIDES, SettingRule::Json),
@@ -163,6 +179,9 @@ const SETTINGS_SCHEMA: &[(&str, SettingRule)] = &[
     (SETTING_ACTIONBAR_SHOW_FLAME, SettingRule::OneOf(BOOL_VALUES)),
     (SETTING_PROTOTYPE_ASSEMBLE, SettingRule::OneOf(BOOL_VALUES)),
     (SETTING_ACTIONBAR_SHOW_STEPS, SettingRule::OneOf(BOOL_VALUES)),
+    (SETTING_DEFAULT_EXECUTION_MODE, SettingRule::OneOf(EXECUTION_MODE_VALUES)),
+    (SETTING_PROJECT_EXECUTION_MODES, SettingRule::Json),
+    (SETTING_BYPASS_WARNING_ACK, SettingRule::OneOf(BYPASS_WARNING_ACK_VALUES)),
     (
         SETTING_BALLOON_DURATION_SEC,
         SettingRule::Uint {
@@ -183,6 +202,7 @@ const SETTING_DEFAULTS: &[(&str, &str)] = &[
     (SETTING_LEARNING_TURN_CADENCE, "20"),
     (SETTING_NOTIFICATIONS_ENABLED, "true"),
     (SETTING_PROVIDER_AUTO_UPDATE, "true"),
+    (SETTING_TERMINAL_HIBERNATION, "30"),
     (SETTING_ECONOMY_LEVEL, ECONOMY_LEVEL_NORMAL),
     (SETTING_AUTO_COMPACT_PERCENT, "70"),
     (SETTING_ECONOMY_AUTO, ECONOMY_AUTO_ASK),
@@ -294,6 +314,11 @@ impl Db {
             .unwrap_or(20))
     }
 
+    pub fn open_triage_allowed(&self) -> Result<bool, DbError> {
+        let settings = self.load_settings()?;
+        Ok(settings.get(SETTING_ARTIFACT_TRIAGE_OPEN).is_some_and(|value| value == "true"))
+    }
+
     pub fn notifications_enabled(&self) -> Result<bool, DbError> {
         let settings = self.load_settings()?;
         Ok(settings
@@ -346,27 +371,5 @@ fn is_valid_setting(key: &str, value: &str) -> bool {
 }
 
 #[cfg(test)]
-mod tests {
-    use super::{is_valid_setting, SETTING_DEFAULTS};
-
-    #[test]
-    fn preferencias_da_barra_de_acao_sao_aceitas_e_validadas() {
-        assert!(is_valid_setting("actionbar_mode", "always-open"));
-        assert!(is_valid_setting("actionbar_mode", "auto"));
-        assert!(!is_valid_setting("actionbar_mode", "sempre"));
-        assert!(is_valid_setting("actionbar_show_flame", "false"));
-        assert!(is_valid_setting("actionbar_show_steps", "true"));
-        assert!(is_valid_setting("balloon_duration_sec", "8"));
-        assert!(!is_valid_setting("balloon_duration_sec", "2"));
-        assert!(!is_valid_setting("balloon_duration_sec", "61"));
-    }
-
-    #[test]
-    fn atualizacao_automatica_de_provedores_vale_por_padrao_e_valida_os_valores() {
-        assert!(SETTING_DEFAULTS.contains(&("provider_auto_update", "true")));
-        assert!(is_valid_setting("provider_auto_update", "false"));
-        assert!(!is_valid_setting("provider_auto_update", "maybe"));
-        assert!(is_valid_setting("provider_auto_update_blocked", r#"["codex"]"#));
-        assert!(!is_valid_setting("provider_auto_update_blocked", "codex"));
-    }
-}
+#[path = "../../tests/db_settings_tests.rs"]
+mod tests;

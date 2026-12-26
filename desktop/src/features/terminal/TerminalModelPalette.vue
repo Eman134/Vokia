@@ -1,8 +1,9 @@
 <script setup lang="ts">
+import UiSelectionMark from '../../ui/UiSelectionMark.vue'
 import { computed, nextTick, onMounted, onUnmounted, ref, watch } from 'vue'
 import { useI18n } from 'vue-i18n'
 import UiIcon from '../../ui/UiIcon.vue'
-import { INK_FOCUS_CLASSES } from '../../ui/handDrawn'
+import { INK_FOCUS_CLASSES, SELECTED_ROW_CLASSES } from '../../ui/handDrawn'
 import { useProjects } from '../projects/useProjects'
 import { useProviders } from '../providers/useProviders'
 import { computePalettePositionStyle } from './palettePosition'
@@ -13,6 +14,7 @@ import {
 } from './paletteRecents'
 import { SHELL_PROVIDER_ID } from './ptyApi'
 import { usePtyTerminals } from './usePtyTerminals'
+import { useDismiss } from '../../ui/useDismiss'
 
 interface LaunchOption {
   key: string
@@ -129,11 +131,6 @@ async function launch(option: LaunchOption): Promise<void> {
 
 function onInputKeydown(event: KeyboardEvent): void {
   const total = filteredOptions.value.length
-  if (event.key === 'Escape') {
-    event.preventDefault()
-    pty.closePalette()
-    return
-  }
   if (total === 0) return
   if (event.key === 'ArrowDown') {
     event.preventDefault()
@@ -148,14 +145,13 @@ function onInputKeydown(event: KeyboardEvent): void {
   }
 }
 
-function onOutsidePointerDown(event: PointerEvent): void {
-  if (!pty.paletteOpen) return
-  const target = event.target as HTMLElement | null
-  if (!target) return
-  if (panelRef.value?.contains(target)) return
-  if (target.closest('[data-terminal-launcher]')) return
-  pty.closePalette()
-}
+useDismiss({
+  active: () => pty.paletteOpen,
+  roots: () => [panelRef.value],
+  ignore: '[data-terminal-launcher]',
+  onOutside: () => pty.closePalette(),
+  onEscape: () => pty.closePalette(),
+})
 
 watch(
   () => pty.paletteOpen,
@@ -178,11 +174,9 @@ watch(filteredOptions, (next) => {
 })
 
 onMounted(() => {
-  document.addEventListener('pointerdown', onOutsidePointerDown)
   window.addEventListener('resize', updateViewport)
 })
 onUnmounted(() => {
-  document.removeEventListener('pointerdown', onOutsidePointerDown)
   window.removeEventListener('resize', updateViewport)
 })
 </script>
@@ -193,7 +187,7 @@ onUnmounted(() => {
     ref="panelRef"
     role="dialog"
     :aria-label="t('terminal.palette.aria')"
-    class="fixed z-60 flex w-max min-w-[min(21rem,calc(100vw-1.5rem))] flex-col overflow-hidden rounded-md border border-line bg-surface shadow-bar"
+    class="fixed z-60 flex w-max min-w-[min(21rem,calc(100vw-1.5rem))] max-w-[calc(100vw-1.5rem)] flex-col overflow-hidden rounded-md border border-line bg-surface shadow-paper"
     :style="panelStyle"
     data-testid="terminal-model-palette"
   >
@@ -224,17 +218,18 @@ onUnmounted(() => {
           type="button"
           :disabled="pty.spawning"
           :class="[
-            'flex w-full cursor-pointer flex-wrap items-baseline justify-between gap-x-4 gap-y-0.5 rounded-sm px-2 py-1.5 text-left text-label transition-colors disabled:cursor-not-allowed disabled:opacity-50',
+            'relative flex w-full cursor-pointer items-baseline justify-between gap-x-4 rounded-sm px-2 py-1.5 text-left text-label transition-colors disabled:cursor-not-allowed disabled:opacity-50',
             INK_FOCUS_CLASSES,
-            flatIndex === selectedIndex ? 'bg-surface-2 text-ink' : 'text-ink hover:bg-surface-2',
+            flatIndex === selectedIndex ? SELECTED_ROW_CLASSES : 'text-ink hover:bg-hover',
           ]"
           @mouseenter="selectedIndex = flatIndex"
           @click="launch(option)"
         >
-          <span class="min-w-0 max-w-full font-medium break-words">{{ option.label }}</span>
-          <span class="min-w-0 max-w-full truncate font-mono text-tiny text-faint">
+          <span class="min-w-0 truncate font-medium">{{ option.label }}</span>
+          <span class="min-w-0 max-w-[55%] shrink truncate font-mono text-tiny text-faint">
             {{ option.commandPreview }}
           </span>
+          <UiSelectionMark v-if="flatIndex === selectedIndex" />
         </button>
       </template>
     </div>

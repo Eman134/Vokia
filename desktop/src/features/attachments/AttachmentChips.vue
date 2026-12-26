@@ -1,9 +1,11 @@
 <script setup lang="ts">
 import { useI18n } from 'vue-i18n'
 import type { Attachment } from './attachmentsApi'
-import { attachmentIconPath, formatSize } from './attachmentBlock'
+import { formatSize } from './attachmentBlock'
+import { attachmentIcon } from './attachmentIcons'
 import { useAttachmentPreviews } from './useAttachmentPreviews'
 import { isAudioFileName } from '../transcription/wavEncoder'
+import { CHIP_TONE_CLASSES } from '../team/mentionChips'
 import UiIcon from '../../ui/UiIcon.vue'
 import UiImageViewer from '../../ui/UiImageViewer.vue'
 import { INK_FOCUS_CLASSES } from '../../ui/handDrawn'
@@ -32,7 +34,7 @@ const { previews, expanded } = useAttachmentPreviews(() => props.attachments)
       v-for="attachment in attachments"
       :key="attachment.id"
       :data-attachment="attachment.id"
-      class="flex h-6 min-w-0 shrink-0 items-center gap-1 rounded-full bg-surface px-2 pr-1 text-caption text-ink"
+      :class="['flex h-5 min-w-0 shrink-0 items-center gap-1 rounded-sm px-1.5 pr-0.5 text-tiny leading-none font-medium ring-1 ring-inset', CHIP_TONE_CLASSES.attachment]"
     >
       <button
         v-if="previews[attachment.path]"
@@ -46,12 +48,12 @@ const { previews, expanded } = useAttachmentPreviews(() => props.attachments)
         <img
           :src="previews[attachment.path]"
           :alt="attachment.name"
-          class="size-4 shrink-0 rounded-sm object-cover"
+          class="size-3.5 shrink-0 rounded-sm object-cover"
         />
         <span class="max-w-28 truncate">{{ attachment.name }}</span>
       </button>
       <template v-else>
-        <UiIcon :path="attachmentIconPath(attachment.name)" class="size-3.5 shrink-0 text-muted" />
+        <UiIcon :icon="attachmentIcon(attachment.name)" class="size-3 shrink-0 opacity-85" />
         <span class="max-w-28 truncate" :title="`${attachment.name} (${formatSize(attachment.size)})`">
           {{ attachment.name }}
         </span>
@@ -82,7 +84,7 @@ const { previews, expanded } = useAttachmentPreviews(() => props.attachments)
         ×
       </button>
     </li>
-    <li v-if="saving" class="flex h-6 shrink-0 items-center rounded-full bg-surface px-2 text-caption text-muted">
+    <li v-if="saving" class="flex h-5 shrink-0 items-center rounded-sm bg-surface px-1.5 text-tiny text-muted">
       {{ SAVING_LABEL }}
     </li>
     <!-- Dentro da ul para manter raiz única: os pais passam class; o Teleport só deixa âncoras aqui. -->

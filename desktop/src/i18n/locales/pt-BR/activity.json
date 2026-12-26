@@ -1,0 +1,687 @@
+{
+  "activity": {
+    "vokiaCommands": {
+      "chips": {
+        "vokia": "Vokia",
+        "projects": "Projetos",
+        "backlog": "Backlog",
+        "artifacts": "Artefatos",
+        "memory": "Memória",
+        "graph": "Grafo",
+        "memories": "Memórias",
+        "history": "Histórico",
+        "variables": "Variáveis",
+        "orchestration": "Orquestração",
+        "agents": "Agentes",
+        "movements": "Movimentos"
+      },
+      "commands": {
+        "running": "Listando comandos",
+        "done": "Listou comandos",
+        "failed": "Tentou listar comandos"
+      },
+      "tools": {
+        "running": "Listando ferramentas",
+        "done": "Listou ferramentas",
+        "failed": "Tentou listar ferramentas"
+      },
+      "app_commands_list": {
+        "running": "Listando comandos",
+        "done": "Listou comandos",
+        "failed": "Tentou listar comandos"
+      },
+      "app_command_call": {
+        "running": "Executando comando Vokia",
+        "done": "Executou comando Vokia",
+        "failed": "Tentou executar comando Vokia"
+      },
+      "command_search": {
+        "running": "Buscando comando",
+        "done": "Buscou comando",
+        "failed": "Tentou buscar comando"
+      },
+      "list_projects": {
+        "running": "Listando projetos",
+        "done": "Listou projetos",
+        "failed": "Tentou listar projetos"
+      },
+      "create_project": {
+        "running": "Criando projeto",
+        "done": "Criou projeto",
+        "failed": "Tentou criar projeto"
+      },
+      "update_project": {
+        "running": "Atualizando projeto",
+        "done": "Atualizou projeto",
+        "failed": "Tentou atualizar projeto"
+      },
+      "delete_project": {
+        "running": "Removendo projeto",
+        "done": "Removeu projeto",
+        "failed": "Tentou remover projeto"
+      },
+      "list_backlog": {
+        "running": "Listando backlog",
+        "done": "Listou backlog",
+        "failed": "Tentou listar backlog"
+      },
+      "read_card": {
+        "running": "Lendo card",
+        "done": "Leu card",
+        "failed": "Tentou ler card"
+      },
+      "create_card": {
+        "running": "Criando card",
+        "done": "Criou card",
+        "failed": "Tentou criar card"
+      },
+      "move_card": {
+        "running": "Movendo card",
+        "done": "Moveu card",
+        "failed": "Tentou mover card"
+      },
+      "move_backlog_item": {
+        "running": "Movendo card",
+        "done": "Moveu card",
+        "failed": "Tentou mover card"
+      },
+      "update_card": {
+        "running": "Atualizando card",
+        "done": "Atualizou card",
+        "failed": "Tentou atualizar card"
+      },
+      "update_backlog_item": {
+        "running": "Atualizando card",
+        "done": "Atualizou card",
+        "failed": "Tentou atualizar card"
+      },
+      "backlog_add_label": {
+        "running": "Adicionando etiqueta",
+        "done": "Adicionou etiqueta",
+        "failed": "Tentou adicionar etiqueta"
+      },
+      "backlog_remove_label": {
+        "running": "Removendo etiqueta",
+        "done": "Removeu etiqueta",
+        "failed": "Tentou remover etiqueta"
+      },
+      "backlog_set_responsible": {
+        "running": "Definindo responsável",
+        "done": "Definiu responsável",
+        "failed": "Tentou definir responsável"
+      },
+      "backlog_archive_item": {
+        "running": "Arquivando card",
+        "done": "Arquivou card",
+        "failed": "Tentou arquivar card"
+      },
+      "backlog_restore_item": {
+        "running": "Restaurando card",
+        "done": "Restaurou card",
+        "failed": "Tentou restaurar card"
+      },
+      "backlog_delete_item": {
+        "running": "Removendo card",
+        "done": "Removeu card",
+        "failed": "Tentou remover card"
+      },
+      "submit_for_review": {
+        "running": "Enviando para revisão",
+        "done": "Enviou para revisão",
+        "failed": "Tentou enviar para revisão"
+      },
+      "save_item_plan": {
+        "running": "Gravando plano",
+        "done": "Gravou plano",
+        "failed": "Tentou gravar plano"
+      },
+      "update_item_plan": {
+        "running": "Atualizando plano",
+        "done": "Atualizou plano",
+        "failed": "Tentou atualizar plano"
+      },
+      "import_plan": {
+        "running": "Importando plano",
+        "done": "Importou plano",
+        "failed": "Tentou importar plano"
+      },
+      "set_criterion": {
+        "running": "Concluindo critério",
+        "done": "Critério concluído",
+        "failed": "Tentou concluir critério"
+      },
+      "artifact_set_criterion": {
+        "running": "Concluindo critério",
+        "done": "Critério concluído",
+        "failed": "Tentou concluir critério"
+      },
+      "get_artifact": {
+        "running": "Lendo artefato",
+        "done": "Leu artefato",
+        "failed": "Tentou ler artefato"
+      },
+      "list_artifacts": {
+        "running": "Listando artefatos",
+        "done": "Listou artefatos",
+        "failed": "Tentou listar artefatos"
+      },
+      "artifacts": {
+        "running": "Listando artefatos",
+        "done": "Listou artefatos",
+        "failed": "Tentou listar artefatos"
+      },
+      "create_artifact": {
+        "running": "Criando artefato",
+        "done": "Criou artefato",
+        "failed": "Tentou criar artefato"
+      },
+      "update_artifact": {
+        "running": "Atualizando artefato",
+        "done": "Atualizou artefato",
+        "failed": "Tentou atualizar artefato"
+      },
+      "delete_artifact": {
+        "running": "Removendo artefato",
+        "done": "Removeu artefato",
+        "failed": "Tentou remover artefato"
+      },
+      "artifact": {
+        "running": "Gerenciando artefato",
+        "done": "Gerenciou artefato",
+        "failed": "Tentou gerenciar artefato"
+      },
+      "request_decision": {
+        "running": "Pedindo decisão",
+        "done": "Pediu decisão",
+        "failed": "Tentou pedir decisão"
+      },
+      "answer_decision": {
+        "running": "Respondendo decisão",
+        "done": "Respondeu decisão",
+        "failed": "Tentou responder decisão"
+      },
+      "dismiss_decision": {
+        "running": "Descartando decisão",
+        "done": "Descartou decisão",
+        "failed": "Tentou descartar decisão"
+      },
+      "propose_request": {
+        "running": "Propondo card",
+        "done": "Propôs card",
+        "failed": "Tentou propor card"
+      },
+      "memory_graph_query": {
+        "running": "Consultando grafo",
+        "done": "Consultou grafo",
+        "failed": "Tentou consultar grafo"
+      },
+      "memory_graph_save": {
+        "running": "Salvando no grafo",
+        "done": "Salvou no grafo",
+        "failed": "Tentou salvar no grafo"
+      },
+      "get_context_graph": {
+        "running": "Montando grafo de contexto",
+        "done": "Montou grafo de contexto",
+        "failed": "Tentou montar grafo"
+      },
+      "list_project_memories": {
+        "running": "Listando memórias",
+        "done": "Listou memórias",
+        "failed": "Tentou listar memórias"
+      },
+      "save_project_memory": {
+        "running": "Salvando memória",
+        "done": "Salvou memória",
+        "failed": "Tentou salvar memória"
+      },
+      "run_memory_review": {
+        "running": "Revisando memórias",
+        "done": "Revisou memórias",
+        "failed": "Tentou revisar memórias"
+      },
+      "list_learning_suggestions": {
+        "running": "Listando sugestões",
+        "done": "Listou sugestões",
+        "failed": "Tentou listar sugestões"
+      },
+      "apply_learning_suggestion": {
+        "running": "Aplicando sugestão",
+        "done": "Aplicou sugestão",
+        "failed": "Tentou aplicar sugestão"
+      },
+      "dismiss_learning_suggestion": {
+        "running": "Descartando sugestão",
+        "done": "Descartou sugestão",
+        "failed": "Tentou descartar sugestão"
+      },
+      "history_search": {
+        "running": "Buscando no histórico",
+        "done": "Buscou no histórico",
+        "failed": "Tentou buscar no histórico"
+      },
+      "history_read": {
+        "running": "Lendo histórico",
+        "done": "Leu histórico",
+        "failed": "Tentou ler histórico"
+      },
+      "list_turn_work_steps": {
+        "running": "Consultando etapas",
+        "done": "Consultou etapas",
+        "failed": "Tentou consultar etapas"
+      },
+      "web_search": {
+        "running": "Pesquisando na web",
+        "done": "Pesquisou na web",
+        "failed": "Tentou pesquisar na web"
+      },
+      "get_variables": {
+        "running": "Lendo variáveis",
+        "done": "Leu variáveis",
+        "failed": "Tentou ler variáveis"
+      },
+      "set_variable": {
+        "running": "Atualizando variável",
+        "done": "Atualizou variável",
+        "failed": "Tentou atualizar variável"
+      },
+      "get_orchestration": {
+        "running": "Lendo orquestração",
+        "done": "Leu orquestração",
+        "failed": "Tentou ler orquestração"
+      },
+      "list_agents": {
+        "running": "Listando agentes",
+        "done": "Listou agentes",
+        "failed": "Tentou listar agentes"
+      },
+      "list_movements": {
+        "running": "Listando movimentos",
+        "done": "Listou movimentos",
+        "failed": "Tentou listar movimentos"
+      },
+      "post_channel_message": {
+        "running": "Postando no canal",
+        "done": "Postou no canal",
+        "failed": "Tentou postar no canal"
+      },
+      "send_request": {
+        "running": "Enviando pedido",
+        "done": "Enviou pedido",
+        "failed": "Tentou enviar pedido"
+      },
+      "ask_btw": {
+        "running": "Perguntando /btw",
+        "done": "Perguntou /btw",
+        "failed": "Tentou perguntar /btw"
+      }
+    },
+    "fileCount": "{count} arquivo | {count} arquivos",
+    "taskCount": "· {count} tarefa | · {count} tarefas",
+    "verbs": {
+      "found": "Encontrou",
+      "tasksCreated": "Tarefas criadas",
+      "taskCompleted": "Concluiu tarefa",
+      "taskUpdated": "Atualizou tarefa",
+      "taskStarted": "Iniciou tarefa",
+      "cardStarted": "Task iniciada",
+      "delegatedTo": "Delegou a",
+      "delegatedFailed": "Tentou delegar a",
+      "thought": "Pensou",
+      "taskConcluded": "Tarefa concluída",
+      "taskInterrupted": "Tarefa interrompida",
+      "continuation": "Continuação automática"
+    },
+    "delegation": {
+      "waiting": "· aguardando",
+      "answered": "· respondeu",
+      "done": "· concluída"
+    },
+    "clauses": {
+      "andJoin": "{init} e {last}",
+      "read": "leu {count} arquivo | leu {count} arquivos",
+      "search": "buscou {count} vez | buscou {count} vezes",
+      "list": "listou {count} diretório | listou {count} diretórios",
+      "command": "executou {count} comando | executou {count} comandos",
+      "edit": "editou {count} arquivo | editou {count} arquivos",
+      "web": "buscou na web {count} vez | buscou na web {count} vezes",
+      "mcp": "usou {count} integração | usou {count} integrações",
+      "app": "executou {count} ação no Vokia | executou {count} ações no Vokia",
+      "agent": "executou {count} agente | executou {count} agentes",
+      "tool": "usou {count} ferramenta | usou {count} ferramentas"
+    },
+    "rowVerbs": {
+      "read": {
+        "running": "Lendo",
+        "done": "Leu",
+        "failed": "Tentou ler"
+      },
+      "edit": {
+        "running": "Editando",
+        "done": "Editou",
+        "failed": "Tentou editar"
+      },
+      "command": {
+        "running": "Executando",
+        "done": "Executou",
+        "failed": "Tentou executar"
+      },
+      "search": {
+        "running": "Buscando",
+        "done": "Buscou",
+        "failed": "Tentou buscar"
+      },
+      "list": {
+        "running": "Listando",
+        "done": "Listou",
+        "failed": "Tentou listar"
+      },
+      "web": {
+        "running": "Buscando na web",
+        "done": "Buscou na web",
+        "failed": "Tentou buscar na web"
+      },
+      "mcp": {
+        "running": "Usando",
+        "done": "Usou",
+        "failed": "Tentou usar"
+      },
+      "app": {
+        "running": "Usando",
+        "done": "Usou",
+        "failed": "Tentou usar"
+      },
+      "agent": {
+        "running": "Executando agente",
+        "done": "Executou agente",
+        "failed": "Tentou executar agente"
+      },
+      "plan": {
+        "running": "Atualizando o plano",
+        "done": "Atualizou o plano",
+        "failed": "Tentou atualizar o plano"
+      },
+      "other": {
+        "running": "Usando",
+        "done": "Usou",
+        "failed": "Tentou usar"
+      }
+    },
+    "vokiaCli": {
+      "delegate": {
+        "running": "Delegando via Vokia",
+        "done": "Delegou via Vokia",
+        "failed": "Tentou delegar via Vokia"
+      }
+    },
+    "mcp": {
+      "memoryGraphQuery": {
+        "running": "Consultando grafo de memória",
+        "done": "Consultou grafo de memória"
+      },
+      "memoryGraphSave": {
+        "running": "Salvando no grafo de memória",
+        "done": "Salvou no grafo de memória"
+      },
+      "vokiaDelegate": {
+        "running": "Delegando via MCP",
+        "done": "Delegou via MCP",
+        "failed": "Tentou delegar via MCP"
+      },
+      "vokiaShell": {
+        "running": "Executando via Vokia shell",
+        "done": "Executou via Vokia shell",
+        "failed": "Falha no Vokia shell"
+      },
+      "vokiaTool": {
+        "running": "Usando ferramenta Vokia",
+        "done": "Usou ferramenta Vokia",
+        "failed": "Falha na ferramenta Vokia"
+      },
+      "serverTool": {
+        "running": "Usando MCP ({server})",
+        "done": "Usou MCP ({server})",
+        "failed": "Falha no MCP ({server})"
+      }
+    },
+    "protocol": {
+      "triage": "Triagem",
+      "planAdjust": "Ajuste de plano",
+      "planning": "Planejamento",
+      "planFallback": "Plano",
+      "planReady": "Plano pronto"
+    },
+    "confirmations": {
+      "responsibleSet": "Responsável definido",
+      "labelAdded": "Etiqueta adicionada",
+      "labelRemoved": "Etiqueta removida",
+      "effortSet": "Esforço definido",
+      "styleSet": "Modo de execução definido",
+      "stagesCompleted": "Etapas concluídas",
+      "planSaved": "Plano gravado",
+      "criterionUpdated": "Critério atualizado",
+      "summary": "{count} atualizações em cards",
+      "showDetails": "Mostrar detalhes",
+      "hideDetails": "Ocultar detalhes"
+    },
+    "appCommands": {
+      "fallback": {
+        "running": "Usando comando",
+        "done": "Usou comando",
+        "failed": "Tentou usar comando"
+      },
+      "actions": {
+        "create": {
+          "running": "Criando",
+          "done": "Criou",
+          "failed": "Tentou criar"
+        },
+        "update": {
+          "running": "Atualizando",
+          "done": "Atualizou",
+          "failed": "Tentou atualizar"
+        },
+        "delete": {
+          "running": "Removendo",
+          "done": "Removeu",
+          "failed": "Tentou remover"
+        },
+        "save": {
+          "running": "Salvando",
+          "done": "Salvou",
+          "failed": "Tentou salvar"
+        },
+        "set": {
+          "running": "Definindo",
+          "done": "Definiu",
+          "failed": "Tentou definir"
+        },
+        "list": {
+          "running": "Consultando",
+          "done": "Consultou",
+          "failed": "Tentou consultar"
+        },
+        "get": {
+          "running": "Consultando",
+          "done": "Consultou",
+          "failed": "Tentou consultar"
+        }
+      },
+      "entities": {
+        "role": "o papel",
+        "agent": "o agente",
+        "team": "o flow",
+        "layer": "a camada",
+        "channel": "o canal",
+        "project": "o projeto",
+        "provider": "o provedor",
+        "setting": "a configuração",
+        "backlog_item": "o card",
+        "item_plan": "o plano",
+        "artifact": "o artefato"
+      },
+      "overrides": {
+        "set_agent_instructions": {
+          "running": "Definindo instruções do agente",
+          "done": "Definiu instruções do agente",
+          "failed": "Tentou definir instruções do agente"
+        },
+        "send_request": {
+          "running": "Enviando pedido",
+          "done": "Enviou pedido",
+          "failed": "Tentou enviar pedido"
+        },
+        "answer_decision": {
+          "running": "Respondendo decisão",
+          "done": "Respondeu decisão",
+          "failed": "Tentou responder decisão"
+        },
+        "place_agent": {
+          "running": "Posicionando o agente",
+          "done": "Posicionou o agente",
+          "failed": "Tentou posicionar o agente"
+        },
+        "reorder_layers": {
+          "running": "Reordenando as camadas",
+          "done": "Reordenou as camadas",
+          "failed": "Tentou reordenar as camadas"
+        },
+        "global_search": {
+          "running": "Buscando no workspace",
+          "done": "Buscou no workspace",
+          "failed": "Tentou buscar no workspace"
+        }
+      }
+    },
+    "workSteps": {
+      "commandOk": "Executou comando",
+      "commandFailed": "Falha no comando",
+      "editedFiles": "Editou arquivos",
+      "webSearched": "Buscou na web",
+      "vokiaToolOk": "Usou ferramenta Vokia",
+      "vokiaToolFailed": "Falha na ferramenta Vokia",
+      "mcpServerOk": "Usou MCP · {server}",
+      "mcpServerFailed": "Falha MCP · {server}",
+      "toolOk": "Usou ferramenta",
+      "toolFailed": "Falha na ferramenta",
+      "mcp": {
+        "list_backlog": {
+          "ok": "Listou backlog",
+          "failed": "Falha ao listar backlog"
+        },
+        "read_card": {
+          "ok": "Leu card",
+          "failed": "Falha ao ler card"
+        },
+        "create_card": {
+          "ok": "Criou card",
+          "failed": "Falha ao criar card"
+        },
+        "create_backlog_item": {
+          "ok": "Criou card",
+          "failed": "Falha ao criar card"
+        },
+        "move_card": {
+          "ok": "Moveu card",
+          "failed": "Falha ao mover card"
+        },
+        "move_backlog_item": {
+          "ok": "Moveu card",
+          "failed": "Falha ao mover card"
+        },
+        "update_card": {
+          "ok": "Atualizou card",
+          "failed": "Falha ao atualizar card"
+        },
+        "update_backlog_item": {
+          "ok": "Atualizou card",
+          "failed": "Falha ao atualizar card"
+        },
+        "delegate": {
+          "ok": "Delegou tarefa",
+          "failed": "Falha ao delegar tarefa"
+        },
+        "app_command_call": {
+          "ok": "Executou comando Vokia",
+          "failed": "Falha no comando Vokia"
+        },
+        "app_commands_list": {
+          "ok": "Listou comandos Vokia",
+          "failed": "Falha ao listar comandos"
+        },
+        "command_search": {
+          "ok": "Buscou comando",
+          "failed": "Falha ao buscar comando"
+        },
+        "get_orchestration": {
+          "ok": "Consultou orquestração",
+          "failed": "Falha ao consultar orquestração"
+        },
+        "list_agents": {
+          "ok": "Listou agentes",
+          "failed": "Falha ao listar agentes"
+        },
+        "save_item_plan": {
+          "ok": "Gravou plano",
+          "failed": "Falha ao gravar plano"
+        },
+        "update_item_plan": {
+          "ok": "Atualizou plano",
+          "failed": "Falha ao atualizar plano"
+        },
+        "set_criterion": {
+          "ok": "Atualizou critério",
+          "failed": "Falha ao atualizar critério"
+        },
+        "artifact_set_criterion": {
+          "ok": "Atualizou critério",
+          "failed": "Falha ao atualizar critério"
+        },
+        "create_artifact": {
+          "ok": "Criou artefato",
+          "failed": "Falha ao criar artefato"
+        },
+        "get_artifact": {
+          "ok": "Leu artefato",
+          "failed": "Falha ao ler artefato"
+        },
+        "list_artifacts": {
+          "ok": "Listou artefatos",
+          "failed": "Falha ao listar artefatos"
+        },
+        "request_decision": {
+          "ok": "Solicitou decisão",
+          "failed": "Falha ao solicitar decisão"
+        },
+        "propose_request": {
+          "ok": "Propôs demanda",
+          "failed": "Falha ao propor demanda"
+        },
+        "submit_for_review": {
+          "ok": "Enviou para revisão",
+          "failed": "Falha ao enviar para revisão"
+        },
+        "get_variables": {
+          "ok": "Leu variáveis",
+          "failed": "Falha ao ler variáveis"
+        },
+        "set_variable": {
+          "ok": "Definiu variável",
+          "failed": "Falha ao definir variável"
+        },
+        "web_search": {
+          "ok": "Buscou na web",
+          "failed": "Falha na busca web"
+        },
+        "memory_graph_query": {
+          "ok": "Consultou memória",
+          "failed": "Falha ao consultar memória"
+        },
+        "memory_graph_save": {
+          "ok": "Salvou na memória",
+          "failed": "Falha ao salvar na memória"
+        }
+      }
+    }
+  }
+}

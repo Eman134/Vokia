@@ -260,7 +260,7 @@ export function useArtifactDocumentState(
   }
 
   function goToConversation(): void {
-    navigation.goTo('conversas')
+    navigation.openConversation()
   }
 
   return {

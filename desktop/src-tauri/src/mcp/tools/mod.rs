@@ -9,6 +9,7 @@ mod names;
 mod schema;
 mod scope;
 pub(super) mod shell;
+mod shell_distill;
 mod texts;
 
 pub(crate) use backlog::card_text;

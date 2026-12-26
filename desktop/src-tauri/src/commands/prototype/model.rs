@@ -5,7 +5,7 @@ use tauri::AppHandle;
 
 use crate::db::{normalize_prototype_body, ArtifactDocument, ArtifactDocumentPatch, Db, KIND_PROTOTYPE};
 use crate::events::VokiaEvent;
-use crate::i18n::{format, Locale};
+use crate::i18n::{format, locale_from_app, Locale};
 use crate::orchestrator::emit;
 
 use crate::commands::artifacts::notify_artifacts_changed;
@@ -131,19 +131,62 @@ pub struct PrototypeDocument {
     // Nome -> data URI; o HTML referencia como `asset:<nome>`.
     #[serde(default, skip_serializing_if = "BTreeMap::is_empty")]
     pub assets: BTreeMap<String, String>,
+    // Nome -> HTML do componente reutilizável; gravado em components/<Nome>.html e expandido no render.
+    #[serde(default, skip_serializing_if = "BTreeMap::is_empty")]
+    pub components: BTreeMap<String, String>,
 }
 
 fn default_schema_version() -> i32 {
     1
 }
 
-// Espaço entre frames vizinhos no canvas; o frontend usa o mesmo valor para posicionar frames antigos.
-pub(super) const FRAME_GAP: i32 = 40;
+// Espaço entre frames vizinhos no canvas; o frontend usa o mesmo valor para posicionar e auto-organizar telas.
+pub(super) const FRAME_GAP: i32 = 96;
+pub(super) const FRAME_GAP_Y: i32 = 88;
+pub(super) const FRAME_HEADER_HEIGHT: i32 = 38;
+const MAX_ROW_WIDTH: i32 = 2400;
+
+fn frames_overlap(ax: i32, ay: i32, aw: i32, ah: i32, other: &PrototypeFrame) -> bool {
+    let a_bottom = ay + ah + FRAME_HEADER_HEIGHT;
+    let b_bottom = other.y + other.height + FRAME_HEADER_HEIGHT;
+    ax < other.x + other.width + FRAME_GAP / 2
+        && ax + aw + FRAME_GAP / 2 > other.x
+        && ay < b_bottom
+        && a_bottom > other.y
+}
 
 impl PrototypeDocument {
-    // Frame novo sem posição entra à direita do último, em vez de cair por cima do primeiro em (0, 0).
-    pub(super) fn next_free_x(&self) -> i32 {
-        self.frames.iter().map(|f| f.x + f.width + FRAME_GAP).max().unwrap_or(0)
+    // Frame novo sem posição entra na linha atual até MAX_ROW_WIDTH, ou abre nova linha abaixo sem sobrepor ninguém.
+    pub(super) fn next_free_position(&self, width: i32, height: i32) -> (i32, i32) {
+        if self.frames.is_empty() {
+            return (0, 0);
+        }
+        let max_bottom = self
+            .frames
+            .iter()
+            .map(|f| f.y + f.height + FRAME_HEADER_HEIGHT)
+            .max()
+            .unwrap_or(0);
+        let row_y = self.frames.iter().map(|f| f.y).max().unwrap_or(0);
+        let row_next_x = self
+            .frames
+            .iter()
+            .filter(|f| (f.y - row_y).abs() <= FRAME_HEADER_HEIGHT)
+            .map(|f| f.x + f.width + FRAME_GAP)
+            .max()
+            .unwrap_or(0);
+        let (x, mut y) = if row_next_x + width <= MAX_ROW_WIDTH {
+            (row_next_x, row_y)
+        } else {
+            (0, max_bottom + FRAME_GAP_Y)
+        };
+        for _ in 0..=self.frames.len() {
+            let Some(blocker) = self.frames.iter().find(|f| frames_overlap(x, y, width, height, f)) else {
+                break;
+            };
+            y = blocker.y + blocker.height + FRAME_HEADER_HEIGHT + FRAME_GAP_Y;
+        }
+        (x, y)
     }
 
     pub(super) fn frame_mut(&mut self, locale: Locale, frame_id: &str) -> Result<&mut PrototypeFrame, String> {
@@ -171,9 +214,20 @@ pub(super) fn load_prototype(
     if doc.kind != KIND_PROTOTYPE {
         return Err(format(locale, "prototype.errors.wrongKind", &[("id", id), ("kind", &doc.kind)]));
     }
-    let proto: PrototypeDocument = serde_json::from_str(&normalize_prototype_body(&doc.title, &doc.body))
-        .map_err(|err| format(locale, "prototype.errors.invalidJson", &[("id", id), ("error", &err.to_string())]))?;
+    if let Some(ref file_path) = doc.file_path {
+        if let Some(from_disk) = super::storage::read_prototype_files(std::path::Path::new(file_path)) {
+            return Ok((doc, from_disk));
+        }
+    }
+    let proto = prototype_from_body(locale, id, &doc)?;
     Ok((doc, proto))
+}
+
+// Os frames vivem nos arquivos do manifesto; o corpo do documento é a cópia usada quando eles não existem
+// e a fonte do que um restauro de versão devolve.
+pub(super) fn prototype_from_body(locale: Locale, id: &str, doc: &ArtifactDocument) -> Result<PrototypeDocument, String> {
+    serde_json::from_str(&normalize_prototype_body(&doc.title, &doc.body))
+        .map_err(|err| format(locale, "prototype.errors.invalidJson", &[("id", id), ("error", &err.to_string())]))
 }
 
 // Uma gravação de protótipo: quem escreveu e onde, para a tela mostrar o cursor do agente ao vivo.
@@ -191,15 +245,37 @@ impl<'a> PrototypeWrite<'a> {
     }
 }
 
+// A leitura prefere os arquivos ao corpo: quem muda o corpo por outro caminho (restaurar, editar, duplicar)
+// precisa regravá-los, senão o protótipo continua mostrando o conteúdo antigo.
+pub(crate) fn mirror_prototype_body(app: &AppHandle, db: &Db, project_id: i64, doc: ArtifactDocument) -> Result<ArtifactDocument, String> {
+    if doc.kind != KIND_PROTOTYPE {
+        return Ok(doc);
+    }
+    let proto = prototype_from_body(locale_from_app(app), &doc.id, &doc)?;
+    let manifest_path = super::storage::write_prototype_files(app, project_id, &doc.id, &proto)?;
+    let patch = ArtifactDocumentPatch { file_path: Some(manifest_path.to_string_lossy().into_owned()), ..Default::default() };
+    db.update_artifact_document(project_id, &doc.id, patch).map_err(|e| e.to_string())
+}
+
 pub(super) fn save_prototype(
     app: &AppHandle,
     db: &Db,
     write: PrototypeWrite<'_>,
     proto: &PrototypeDocument,
 ) -> Result<ArtifactDocument, String> {
+    let manifest_path = super::storage::write_prototype_files(app, write.project_id, write.id, proto)?;
+    let manifest_str = manifest_path.to_string_lossy().into_owned();
     let body = serde_json::to_string(proto).map_err(|e| e.to_string())?;
     let updated = db
-        .update_artifact_document(write.project_id, write.id, ArtifactDocumentPatch { body: Some(body), ..Default::default() })
+        .update_artifact_document(
+            write.project_id,
+            write.id,
+            ArtifactDocumentPatch {
+                body: Some(body),
+                file_path: Some(manifest_str),
+                ..Default::default()
+            },
+        )
         .map_err(|e| e.to_string())?;
     announce_change(app, &write, proto);
     Ok(updated)

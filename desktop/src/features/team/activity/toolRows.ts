@@ -169,7 +169,7 @@ export function activeToolSummary(activity: TurnActivity | undefined, titleOf: C
   const activeTool = [...activity.tools].reverse().find((tool) => tool.status === 'running') ?? activity.tools.at(-1)
   const row = activeTool ? activityRows([activeTool], titleOf, nameOf)[0] : undefined
   if (row) {
-    const detail = row.chip?.label ?? row.text
+    const detail = row.chip?.label ?? row.text ?? row.command
     return { icon: row.icon, label: detail ? `${row.verb} ${detail}` : row.verb }
   }
   const fallback = activity.currentStepLabel?.trim()

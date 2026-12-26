@@ -25,7 +25,7 @@ const SETTLE_MS = 400
 const UI_TIMEOUT_MS = 8000
 
 const kit = createKit({
-  identifier: 'com.vokia.desktop.e2eanexosciclo3',
+  identifier: process.env.IDENTIFIER ?? 'com.vokia.desktop.e2eanexosciclo3',
   dataDir: DATA_DIR,
   outDir: OUT_DIR,
   phase: PHASE,

@@ -73,8 +73,30 @@ export const useRoster = defineStore('roster', () => {
     agents.value = agents.value.filter((agent) => agent.id !== id)
   }
 
+  // Espelha AGENT_ID_RENAMES em src-tauri/src/agents/catalog.rs para nunca exibir ids legados crus na UI.
+  const LEGACY_AGENT_ID_ALIASES: Readonly<Record<string, string>> = {
+    iara: 'ember',
+    davi: 'lumen',
+    nina: 'flint',
+    teo: 'vigil',
+    rui: 'scout',
+    axiom: 'argo',
+    vexa: 'lumen',
+    kairo: 'flint',
+    sentry: 'vigil',
+    oracle: 'scout',
+  }
+
+  function resolveAlias(id: string): string {
+    const normalized = id.trim().toLowerCase()
+    return LEGACY_AGENT_ID_ALIASES[normalized] ?? id
+  }
+
   function profileOf(id: Agent): AgentProfile | undefined {
-    return agents.value.find((agent) => agent.id === id)
+    const direct = agents.value.find((agent) => agent.id === id)
+    if (direct) return direct
+    const canonical = resolveAlias(id)
+    return canonical !== id ? agents.value.find((agent) => agent.id === canonical) : undefined
   }
 
   // Réplica não está no elenco: o nome de exibição (ex.: "Davi 2") chega do backend pelo evento agent-named, isolado por projeto.

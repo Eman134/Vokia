@@ -35,7 +35,7 @@ pub struct AgentEconomy {
     pub effort_cap: Option<String>,
 }
 
-// Tudo que o modo Econômico muda, sem depender de papel ou camada: vale para o time que a pessoa montou.
+// Tudo que o modo Econômico muda, sem depender de papel ou camada: vale para o flow que a pessoa montou.
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase", default)]
 pub struct EconomyConfig {

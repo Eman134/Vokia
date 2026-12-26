@@ -179,11 +179,19 @@ impl Db {
             params![project_id, old_id, now_ms, new_id],
         )?;
         if updated > 0 {
+            let old_node = format!("memory:{old_id}");
+            let _ = conn.execute(
+                "UPDATE memory_edges SET valid_until = ?3 \
+                 WHERE project_id = ?1 AND valid_until IS NULL \
+                   AND relation <> 'superseded_by' \
+                   AND (source_node = ?2 OR target_node = ?2)",
+                params![project_id, old_node, now_ms],
+            );
             let _ = conn.execute(
                 "INSERT INTO memory_edges (project_id, source_node, target_node, relation, weight, created_at) \
                  VALUES (?1, ?2, ?3, 'superseded_by', 1, ?4) \
                  ON CONFLICT(project_id, source_node, target_node, relation) DO UPDATE SET weight = weight + 1",
-                params![project_id, format!("memory:{old_id}"), format!("memory:{new_id}"), now_ms],
+                params![project_id, old_node, format!("memory:{new_id}"), now_ms],
             );
         }
         Ok(updated > 0)
@@ -254,6 +262,7 @@ impl Db {
         )?;
         drop(conn);
         if deleted > 0 {
+            let _ = self.delete_memory_edges_for_memory(project_id, memory_id);
             self.delete_memory_evidence(project_id, memory_id)?;
         }
         Ok(deleted > 0)
@@ -271,8 +280,23 @@ impl Db {
         )?;
         drop(conn);
         if deleted > 0 {
+            let _ = self.delete_memory_edges_for_memory(project_id, memory_id);
             self.delete_memory_evidence(project_id, memory_id)?;
         }
         Ok(deleted > 0)
+    }
+
+    fn delete_memory_edges_for_memory(
+        &self,
+        project_id: i64,
+        memory_id: &str,
+    ) -> Result<(), DbError> {
+        let conn = self.conn()?;
+        let node = format!("memory:{memory_id}");
+        conn.execute(
+            "DELETE FROM memory_edges WHERE project_id = ?1 AND (source_node = ?2 OR target_node = ?2)",
+            params![project_id, node],
+        )?;
+        Ok(())
     }
 }

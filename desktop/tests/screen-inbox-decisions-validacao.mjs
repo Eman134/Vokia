@@ -24,11 +24,9 @@ const cases = [
     assert.equal(decisionMatchesScreen(channelCard, { kind: 'channel', channel: 'geral' }, null, false), false)
     assert.equal(decisionMatchesScreen(channelCard, { kind: 'all' }, null, false), true)
   }],
-  ['decisão direta de agente aparece na tela do agente e da cópia', () => {
-    assert.equal(decisionMatchesScreen(dmCard, { kind: 'agent', agent: 'ember' }, null, false), true)
-    assert.equal(decisionMatchesScreen(dmCard, { kind: 'agent', agent: 'argo' }, null, false), false)
-    assert.equal(decisionMatchesScreen(dmCard, { kind: 'copy', copyId: 'ember#2', baseAgent: 'ember', number: 2 }, null, false), true)
-    assert.equal(decisionMatchesScreen(dmCard, { kind: 'channel', channel: 'geral' }, null, false), false)
+  ['decisão sem canal nem card é do #geral', () => {
+    assert.equal(decisionMatchesScreen(dmCard, { kind: 'channel', channel: 'geral' }, null, false), true)
+    assert.equal(decisionMatchesScreen(dmCard, { kind: 'channel', channel: 3 }, null, false), false)
   }],
   ['decisão de item só aparece na thread quando não há card vivo', () => {
     assert.equal(decisionMatchesScreen(threadCard, { kind: 'thread', itemId: 'T1' }, 'T1', false), true)
@@ -40,9 +38,9 @@ const cases = [
     assert.equal(decisionMatchesScreen(channelConsent, { kind: 'channel', channel: 3 }, null, false), true)
     assert.equal(decisionMatchesScreen(channelConsent, { kind: 'channel', channel: 7 }, null, false), false)
     assert.equal(decisionMatchesScreen(channelConsent, { kind: 'channel', channel: 'geral' }, null, false), false)
-    assert.equal(decisionMatchesScreen(consentCard, { kind: 'channel', channel: 'geral' }, null, false), false)
+    assert.equal(decisionMatchesScreen(consentCard, { kind: 'channel', channel: 'geral' }, null, false), true)
+    assert.equal(decisionMatchesScreen(consentCard, { kind: 'channel', channel: 7 }, null, false), false)
     assert.equal(decisionMatchesScreen(consentCard, { kind: 'all' }, null, false), true)
-    assert.equal(decisionMatchesScreen(consentCard, { kind: 'agent', agent: 'ember' }, null, false), true)
     assert.equal(decisionMatchesScreen(consentCard, { kind: 'logs' }, null, false), false)
     assert.equal(decisionMatchesScreen(generalCard, { kind: 'logs' }, null, false), false)
   }],

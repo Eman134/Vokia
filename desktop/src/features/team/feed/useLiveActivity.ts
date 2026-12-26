@@ -1,4 +1,4 @@
-import { ref } from 'vue'
+import { markRaw, ref } from 'vue'
 import { useProjects } from '../../projects/useProjects'
 import type { Agent, AgentChildNode, AgentState, TurnActivity, VokiaAgentActivity, VokiaAgentChildren, VokiaAgentState } from '../events'
 import { projectAgentKey } from '../projectAgentKey'
@@ -15,7 +15,7 @@ export function useLiveActivity() {
 
   function recordTurn(event: VokiaAgentActivity): void {
     const key = projectAgentKey(event.projectId, event.agent)
-    liveActivity.value[key] = event.activity
+    liveActivity.value[key] = markRaw(event.activity)
     if (event.itemId !== undefined) liveActivityItem.value[key] = event.itemId
     else delete liveActivityItem.value[key]
   }
@@ -24,7 +24,7 @@ export function useLiveActivity() {
     const projectId = event.projectId ?? lastProject.value[event.agent] ?? null
     if (projectId === null) return
     const key = projectAgentKey(projectId, event.agent)
-    if (event.children.length > 0) liveChildren.value[key] = event.children
+    if (event.children.length > 0) liveChildren.value[key] = markRaw(event.children)
     else delete liveChildren.value[key]
   }
 

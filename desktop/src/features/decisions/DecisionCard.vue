@@ -18,6 +18,8 @@ import { useRoster } from '../team/useRoster'
 import {
   acceptsTypedAnswer,
   actionsFor,
+  answerLabel,
+  choiceOptions,
   chosenAnswer as pickAnswer,
   isCheckpoint,
   KIND_LABELS,
@@ -28,15 +30,26 @@ import {
   type CardAction,
 } from './decisionCopy'
 import QuestionRound from './QuestionRound.vue'
+import { useDismissAlertOnSight } from './useDismissAlertOnSight'
 import { useDecisions, type PanelCard, type ResolvedEntry } from './useDecisions'
 
-const props = defineProps<{ card: PanelCard; compact?: boolean; asMessage?: boolean; resolved?: ResolvedEntry }>()
+const props = defineProps<{
+  card: PanelCard
+  compact?: boolean
+  asMessage?: boolean
+  attached?: boolean
+  previousText?: string
+  resolved?: ResolvedEntry
+  spoken?: { text: string } | null
+}>()
 
 const { t } = useI18n()
 const decisions = useDecisions()
 const backlog = useBacklog()
 const navigation = useNavigation()
 const roster = useRoster()
+const root = ref<HTMLElement | null>(null)
+useDismissAlertOnSight(root, () => props.card.decisionId)
 const selected = ref<string | null>(null)
 const otherText = ref('')
 const motiveAction = ref<CardAction | null>(null)
@@ -48,10 +61,21 @@ const actions = computed(() => actionsFor(props.card.kind, name.value, props.car
 const checkpoint = computed(() => isCheckpoint(props.card.kind, props.card.options))
 const isRound = computed(() => props.card.questions.length > 0)
 const isChoice = computed(() => !isRound.value && acceptsTypedAnswer(props.card.kind, props.card.options.length))
+const options = computed(() => choiceOptions(props.card.kind, props.card.options))
+const resolvedAnswer = computed(() => answerLabel(props.card.questions, props.resolved?.answer ?? ''))
 const subject = computed(() => (props.card.kind === 'permissao' ? props.card.detail : props.card.title))
 const chosenAnswer = computed(() => pickAnswer(selected.value, otherText.value))
 const isAttentionKind = computed(
   () => props.card.kind === 'permissao' || props.card.kind === 'consentimento',
+)
+const normalizedPrevious = computed(() => props.previousText?.trim() ?? '')
+const showTitle = computed(
+  () => !(props.attached && normalizedPrevious.value !== '' && props.card.title.trim() === normalizedPrevious.value),
+)
+const showDetail = computed(
+  () =>
+    Boolean(props.card.detail) &&
+    !(props.attached && normalizedPrevious.value !== '' && props.card.detail.trim() === normalizedPrevious.value),
 )
 const isReviewCard = computed(() => props.card.kind === 'validacao' || props.card.kind === 'revisao')
 const validationTask = computed(() =>
@@ -135,28 +159,44 @@ function dismissChoice(): void {
 
 <template>
   <li
+    ref="root"
     class="min-w-0 list-none"
     :class="
       asMessage
-        ? 'flex items-start gap-2.5'
+        ? attached
+          ? 'pl-[38px] pt-0.5'
+          : 'flex items-start gap-2.5'
         : ['rounded-md border px-3 py-2.5', compact ? 'border-accent/40 bg-accent-soft/30' : 'border-line bg-surface']
     "
     :data-testid="`decision-card-${card.key}`"
     :data-kind="card.kind"
+    :data-attached="attached ? 'true' : undefined"
   >
     <AgentPortrait
-      v-if="asMessage"
+      v-if="asMessage && !attached"
       :who="card.agent"
       :size="PORTRAIT_SIZES.chat"
       emotion="atento"
       animated
       class="mt-0.5 shrink-0"
     />
-    <div :class="asMessage ? 'flex min-w-0 max-w-[80ch] flex-1 flex-col gap-1.5' : 'contents'">
-      <div v-if="asMessage" class="flex flex-wrap items-baseline gap-x-1.5 gap-y-0.5">
+    <div
+      :class="
+        asMessage
+          ? attached
+            ? 'flex min-w-0 max-w-[80ch] flex-1 flex-col gap-1.5 border-l-2 border-line pl-3 py-1'
+            : 'flex min-w-0 max-w-[80ch] flex-1 flex-col gap-1.5'
+          : 'contents'
+      "
+    >
+      <div v-if="asMessage && !attached" class="flex flex-wrap items-baseline gap-x-1.5 gap-y-0.5">
         <span class="text-control font-semibold text-ink">{{ name }}</span>
         <span v-if="role" class="text-small text-muted">{{ role }}</span>
         <span class="text-small" :class="isAttentionKind ? 'text-warn-text' : 'text-muted'">· {{ KIND_LABELS[card.kind] }}</span>
+      </div>
+      <div v-else-if="asMessage && attached" class="flex flex-wrap items-baseline gap-x-1.5 gap-y-0.5">
+        <span class="text-tiny font-medium" :class="isAttentionKind ? 'text-warn-text' : 'text-muted'">{{ KIND_LABELS[card.kind] }}</span>
+        <span v-if="showTitle" class="wrap-break-word text-caption font-medium text-ink">· {{ card.title }}</span>
       </div>
       <div :class="asMessage ? 'flex flex-col gap-1.5' : 'contents'">
         <template v-if="!asMessage">
@@ -166,7 +206,7 @@ function dismissChoice(): void {
             <span class="min-w-0">{{ name }} · {{ card.title }}</span>
           </p>
         </template>
-        <p v-else class="wrap-break-word text-body font-medium text-ink">
+        <p v-else-if="!attached" class="wrap-break-word text-body font-medium text-ink">
           {{ card.title }}
         </p>
     <div
@@ -194,13 +234,13 @@ function dismissChoice(): void {
         {{ validationDescription }}
       </p>
     </div>
-    <MarkdownText v-else-if="card.detail" :text="card.detail" tasks class="text-caption! text-muted" />
+    <MarkdownText v-else-if="showDetail" :text="card.detail" tasks class="text-caption! text-muted" />
     <template v-if="resolved">
       <div v-if="asMessage" class="mt-1 flex flex-wrap items-center gap-2 text-caption">
         <span class="inline-flex items-center gap-1.5 font-medium" :class="resolved.sent ? 'text-ok' : 'text-accent'" :data-testid="resolved.sent ? 'decision-sent-status' : 'decision-sending-status'">
           <UiIcon v-if="resolved.sent" :icon="Check" :size="13" />
           <span v-else class="size-2 rounded-full bg-accent animate-pulse" aria-hidden="true" />
-          <span v-if="resolved.answer">{{ resolved.answer }} ·</span>
+          <span v-if="resolvedAnswer">{{ resolvedAnswer }} ·</span>
           {{ resolved.sent ? t('decisions.sentToAgent') : t('decisions.sendingToAgent') }}
         </span>
         <div v-if="!resolved.sent && resolved.decisionId !== null" class="flex items-center gap-1.5">
@@ -234,11 +274,11 @@ function dismissChoice(): void {
           </div>
         </div>
         <div
-          v-else-if="resolved.answer"
+          v-else-if="resolvedAnswer"
           class="mt-2.5 flex items-center gap-2 rounded-sm border border-ok bg-ok-soft/60 px-2.5 py-1.5 text-small text-ink"
         >
           <UiIcon :icon="Check" :size="13" class="shrink-0 text-ok" />
-          <span class="min-w-0 flex-1 wrap-break-word font-medium">{{ resolved.answer }}</span>
+          <span class="min-w-0 flex-1 wrap-break-word font-medium">{{ resolvedAnswer }}</span>
         </div>
         <div class="mt-2.5 flex flex-wrap items-center justify-between gap-2 border-t border-line/70 pt-2">
           <span
@@ -268,11 +308,11 @@ function dismissChoice(): void {
         </div>
       </template>
     </template>
-    <QuestionRound v-else-if="isRound" :card="card" />
+    <QuestionRound v-else-if="isRound" :card="card" :spoken="spoken" />
     <template v-else-if="isChoice">
-      <div v-if="card.options.length > 0" class="mt-2.5 flex flex-wrap gap-1.5">
+      <div v-if="options.length > 0" class="mt-2.5 flex flex-wrap gap-1.5">
         <UiChip
-          v-for="option in card.options"
+          v-for="option in options"
           :key="option"
           :label="option"
           :selected="selected === option"

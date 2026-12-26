@@ -3,6 +3,7 @@ export type EntityCardType =
   | 'plan'
   | 'backlog'
   | 'sprint'
+  | 'milestone'
   | 'memory'
   | 'channel'
   | 'artifact_group'
@@ -29,6 +30,7 @@ const VALID_TYPES = new Set<EntityCardType>([
   'plan',
   'backlog',
   'sprint',
+  'milestone',
   'memory',
   'channel',
   'artifact_group',

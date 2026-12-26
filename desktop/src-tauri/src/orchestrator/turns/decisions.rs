@@ -52,6 +52,7 @@ pub(in crate::orchestrator) fn open_decision_returning_id(
         options: decision.options,
         questions: decision.questions,
         channel_id,
+        room_id: None,
     };
     let id = super::super::decision_store::persist(app, &pending)?;
     let event = pending.event(id);

@@ -44,14 +44,5 @@ pub(crate) fn notify_decision(app: &AppHandle, decision_id: &str, agent: &str, t
 }
 
 #[cfg(test)]
-mod tests {
-    use super::should_notify;
-
-    #[test]
-    fn notifica_apenas_quando_fora_de_foco_habilitado_e_inedito() {
-        assert!(should_notify(false, true, false));
-        assert!(!should_notify(true, true, false));
-        assert!(!should_notify(false, false, false));
-        assert!(!should_notify(false, true, true));
-    }
-}
+#[path = "../../tests/shell_notify_tests.rs"]
+mod tests;

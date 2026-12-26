@@ -200,6 +200,8 @@ impl Db {
                 summary: Some(source.summary),
                 body: Some(source.body),
                 file_path: source.file_path,
+                source_url: source.source_url,
+                extraction_error: source.extraction_error,
                 tags: source.tags,
                 tabs: Some(source.tabs),
                 author: source.author,

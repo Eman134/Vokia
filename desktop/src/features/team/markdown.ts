@@ -2,25 +2,44 @@
 // então o resultado é seguro para v-html: nada digitado pelo usuário vira tag ou atributo.
 
 import { t } from '../../i18n'
-import { fileUrlToPath } from '../attachments/attachmentBlock'
-import { findAgentMentions } from './agentMentions'
+import { attachmentMarkerRe, fileUrlToPath, type Attachment } from '../attachments/attachmentBlock'
+import {
+  escapeHtml,
+  FILE_ICON_SVG,
+  highlightInlineMentions,
+  highlightMessageRefs,
+  messageRefFromCode,
+  renderArtifactGroupLink,
+  renderArtifactLink,
+  renderAttachmentTag,
+  type InlineMentions,
+  type MentionAgent,
+  type MentionArtifact,
+  type MentionArtifactGroup,
+  type MentionTask,
+} from './markdownMentions'
+import { CHIP_TONE_CLASSES, MESSAGE_CHIP_CLASSES } from './mentionChips'
+import type { MessageLookup } from './messageRef'
 import { parseProposal, PLAN_READY_MARKER } from '../backlog/planProposal'
-
-const HTML_ESCAPES: Record<string, string> = {
-  '&': '&amp;',
-  '<': '&lt;',
-  '>': '&gt;',
-  '"': '&quot;',
-  "'": '&#39;',
-}
+import {
+  githubHeadingSlug,
+  isStandaloneHtmlLine,
+  renderStandaloneHtmlLine,
+  resolveMarkdownImageUrl,
+  startsHtmlInlineBlock,
+  stashSafeInlineHtml,
+  stripHtmlCommentsAndDanger,
+  type AssetResolver,
+} from './markdownHtml'
+import { quotedAuthor } from './quote'
 
 interface FenceRules {
   open: RegExp
   close: RegExp
 }
 
-// No chat a cerca é estrita, para que "```npm run build```" numa linha continue sendo código inline.
-const CHAT_FENCES: FenceRules = { open: /^(```|~~~)\s*([\w+#.-]*)\s*$/, close: /^(```|~~~)\s*$/ }
+// No chat a cerca é estrita no fim da linha, para que "```npm run build```" numa linha continue sendo código inline, mas aceita recuo (ex.: dentro de listas).
+const CHAT_FENCES: FenceRules = { open: /^\s*(```|~~~)\s*([\w+#.-]*)\s*$/, close: /^\s*(```|~~~)\s*$/ }
 // Com taskList vale a regra de toggle_check e de artifactChecks.ts: toda linha que começa com ``` (após espaços) abre ou fecha cerca.
 const TASK_FENCES: FenceRules = { open: /^\s*(```|~~~)\s*([\w+#.-]*).*$/, close: /^\s*(```|~~~)/ }
 const HEADING = /^(#{1,6})\s+(.+?)\s*#*\s*$/
@@ -33,13 +52,11 @@ const TASK_ITEM = /^\s*- \[( |x|X)\](.*)$/
 const TABLE_SEPARATOR_CELL = /^:?-{1,}:?$/
 const CODE_SPAN = /(`+)([^`][\s\S]*?)\1/g
 const IMAGE = /!\[([^\]]*)\]\((https?:\/\/[^\s)]+|file:\/\/[^\s)]+|data:image\/(?:png|jpeg|webp|gif);base64,[^\s)]+)\)/g
+const RELATIVE_IMAGE = /!\[([^\]]*)\]\(([^)\s]+)\)/g
 const LINK = /\[([^\]]+)\]\((https?:\/\/[^\s)]+|mailto:[^\s)]+|file:\/\/[^\s)]+|artifact-group:(?:\/\/)?[^\s)]+|artifact:(?:\/\/)?[^\s)]+)\)/g
+const RELATIVE_LINK = /\[([^\]]+)\]\((#[^\s)]+|(?![a-zA-Z][a-zA-Z0-9+.-]*:)[^\s)]+)\)/g
 const ANGLE_AUTOLINK = /&lt;(https?:\/\/[^\s<>]+)&gt;/g
 const BARE_URL = /(^|[\s(])(https?:\/\/[^\s<>\])"']+)/g
-const FILE_ICON_SVG =
-  '<svg viewBox="0 0 20 20" class="size-3.5 shrink-0 text-muted" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5.5 3.5h6.2l3.8 3.8v9.2a1 1 0 0 1-1 1h-9a1 1 0 0 1-1-1v-12a1 1 0 0 1 1-1Z" /><path d="M11.5 3.5v3.8h4" /></svg>'
-const GROUP_ICON_SVG =
-  '<svg viewBox="0 0 20 20" class="size-3.5 shrink-0 text-muted" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 6.5A1.5 1.5 0 0 1 4.5 5h3.4l1.6 1.5h6A1.5 1.5 0 0 1 17 8v6.5a1.5 1.5 0 0 1-1.5 1.5h-11A1.5 1.5 0 0 1 3 14.5Z" /></svg>'
 const BOLD_ITALIC = /\*\*\*(?=\S)(.+?)(?<=\S)\*\*\*|___(?=\S)(.+?)(?<=\S)___/g
 const BOLD = /\*\*(?=\S)(.+?)(?<=\S)\*\*|__(?=\S)(.+?)(?<=\S)__/g
 const STRIKE = /~~(?=\S)(.+?)(?<=\S)~~/g
@@ -48,103 +65,21 @@ const ITALIC_STAR = /(^|[^*\w])\*(?=\S)([^*]+?)(?<=\S)\*(?!\*)/g
 const ITALIC_UNDER = /(^|[^_\w])_(?=\S)([^_]+?)(?<=\S)_(?![_\w])/g
 const PLACEHOLDER = /\u0000(\d+)\u0000/g
 
-export function escapeHtml(text: string): string {
-  return text.replace(/[&<>"']/g, (char) => HTML_ESCAPES[char])
-}
-
-export interface MentionAgent {
-  id: string
-  name: string
-  icon: string
-}
-
-export interface MentionTask {
-  id: string
-  publicId?: string
-  title: string
-}
-
-export interface MentionArtifact {
-  id: string
-  title: string
-  kind: string
-}
-
-export interface MentionArtifactGroup {
-  id: string
-  name: string
-}
-
-function highlightMentions(html: string, agents: readonly MentionAgent[]): string {
-  let out = ''
-  let cursor = 0
-  for (const { start, end, agent } of findAgentMentions(html, agents)) {
-    const shown = html.slice(start, end).replace(/^@/, '')
-    out += `${html.slice(cursor, start)}<span data-mention="${agent.id}" class="inline-flex cursor-pointer items-center gap-0.5 align-bottom text-accent">${agent.icon}${shown}</span>`
-    cursor = end
-  }
-  return out + html.slice(cursor)
-}
-
-function highlightTaskMentions(html: string, tasks: readonly MentionTask[]): string {
-  if (tasks.length === 0 || !html.includes('#')) return html
-  const byKey = new Map<string, MentionTask>()
-  for (const task of tasks) {
-    byKey.set(task.id.toLowerCase(), task)
-    if (task.publicId) byKey.set(task.publicId.toLowerCase(), task)
-  }
-  return html.replace(/(^|\s)#([\p{L}\p{N}_-]+)(?![\p{L}\p{N}_-])/gu, (full, prefix: string, rawKey: string) => {
-    const task = byKey.get(rawKey.toLowerCase())
-    if (!task) return full
-    const title = escapeHtml(task.title)
-    const shownId = escapeHtml(task.publicId ?? rawKey)
-    return `${prefix}<span data-task-mention="${escapeHtml(task.id)}" class="inline-flex cursor-pointer items-center rounded-sm bg-surface-2 px-1 font-mono text-small font-semibold text-accent hover:underline" title="${title}">#${shownId}</span>`
-  })
-}
-
-function renderArtifactLink(escapedLabel: string, escapedArtifactId: string): string {
-  const label = escapedLabel || escapedArtifactId
-  return `<button type="button" data-artifact-id="${escapedArtifactId}" class="inline-flex max-w-full cursor-pointer items-center gap-1 rounded-sm border border-line bg-surface-2 px-1.5 py-0.5 align-baseline text-small font-medium text-accent hover:bg-hover hover:underline" title="${escapedArtifactId}">${FILE_ICON_SVG}<span class="truncate">${label}</span></button>`
-}
-
-function renderArtifactGroupLink(escapedLabel: string, escapedGroupId: string): string {
-  const label = escapedLabel || escapedGroupId
-  return `<button type="button" data-artifact-group-id="${escapedGroupId}" class="inline-flex max-w-full cursor-pointer items-center gap-1 rounded-sm border border-line bg-surface-2 px-1.5 py-0.5 align-baseline text-small font-medium text-accent hover:bg-hover hover:underline" title="${escapedGroupId}">${GROUP_ICON_SVG}<span class="truncate">${label}</span></button>`
-}
-
-function highlightArtifactMentions(html: string, artifacts: readonly MentionArtifact[]): string {
-  if (artifacts.length === 0) return html
-  const byId = new Map<string, MentionArtifact>()
-  for (const artifact of artifacts) {
-    byId.set(artifact.id.toLowerCase(), artifact)
-  }
-  return html.replace(/(^|[\s(])(?:artifact:(?:\/\/)?|#)?([\p{L}\p{N}_-]+)(?![\p{L}\p{N}_-])/giu, (full, prefix: string, rawId: string) => {
-    const artifact = byId.get(rawId.toLowerCase())
-    if (!artifact) return full
-    const label = `${escapeHtml(artifact.title)} (${escapeHtml(artifact.id)})`
-    return `${prefix}${renderArtifactLink(label, escapeHtml(artifact.id))}`
-  })
-}
-
-function highlightArtifactGroupMentions(html: string, groups: readonly MentionArtifactGroup[]): string {
-  if (groups.length === 0) return html
-  const byId = new Map<string, MentionArtifactGroup>()
-  for (const group of groups) {
-    byId.set(group.id.toLowerCase(), group)
-  }
-  return html.replace(/(^|[\s(])(?:artifact-group:(?:\/\/)?|#)?([\p{L}\p{N}_-]+)(?![\p{L}\p{N}_-])/giu, (full, prefix: string, rawId: string) => {
-    const group = byId.get(rawId.toLowerCase())
-    if (!group) return full
-    const label = `${escapeHtml(group.name)} (${escapeHtml(group.id)})`
-    return `${prefix}${renderArtifactGroupLink(label, escapeHtml(group.id))}`
-  })
-}
-
 export interface MarkdownOptions {
   taskList?: boolean
+  githubHtml?: boolean
+  resolveAsset?: AssetResolver
   taskMentions?: readonly MentionTask[]
   artifactMentions?: readonly MentionArtifact[]
   artifactGroupMentions?: readonly MentionArtifactGroup[]
+  findMessage?: MessageLookup
+  attachments?: readonly Pick<Attachment, 'name'>[]
+}
+
+interface RenderContext {
+  githubHtml: boolean
+  resolveAsset?: AssetResolver
+  attachmentMarker: RegExp | null
 }
 
 interface TaskCounter {
@@ -154,23 +89,27 @@ interface TaskCounter {
 function taskListItem(
   match: RegExpExecArray,
   index: number,
-  mentions: readonly MentionAgent[],
-  taskMentions: readonly MentionTask[],
-  artifactMentions: readonly MentionArtifact[],
-  artifactGroupMentions: readonly MentionArtifactGroup[],
+  mentions: InlineMentions,
+  ctx?: RenderContext,
 ): string {
   const checked = match[1] === ' ' ? '' : ' checked'
-  return `<li class="list-none"><label class="inline-flex cursor-pointer items-start gap-2"><input type="checkbox" class="mt-1 cursor-pointer" data-check-index="${index}"${checked}><span>${formatInline(match[2].trim(), mentions, taskMentions, artifactMentions, artifactGroupMentions)}</span></label></li>`
+  return `<li class="list-none"><label class="inline-flex cursor-pointer items-start gap-2"><input type="checkbox" class="mt-1 cursor-pointer" data-check-index="${index}"${checked}><span>${formatInline(match[2].trim(), mentions, ctx)}</span></label></li>`
 }
 
-function startsBlock(line: string, fences: FenceRules): boolean {
+function renderQuoteMention(author: string, quoted: readonly string[]): string {
+  const label = escapeHtml(t('team.composer.replyingTo', { author }))
+  return `<div><span class="${MESSAGE_CHIP_CLASSES} ${CHIP_TONE_CLASSES.quote}" title="${escapeHtml(quoted.join('\n'))}"><span class="truncate">↩ ${label}</span></span></div>`
+}
+
+function startsBlock(line: string, fences: FenceRules, ctx?: RenderContext): boolean {
   return (
     fences.open.test(line) ||
     HEADING.test(line) ||
     RULE.test(line) ||
     QUOTE.test(line) ||
     UL_ITEM.test(line) ||
-    OL_ITEM.test(line)
+    OL_ITEM.test(line) ||
+    (ctx?.githubHtml === true && (isStandaloneHtmlLine(line) || startsHtmlInlineBlock(line) !== null))
   )
 }
 
@@ -233,13 +172,11 @@ function renderTableCell(
   tag: 'th' | 'td',
   raw: string,
   align: TableAlign,
-  mentions: readonly MentionAgent[],
-  taskMentions: readonly MentionTask[],
-  artifactMentions: readonly MentionArtifact[],
-  artifactGroupMentions: readonly MentionArtifactGroup[],
+  mentions: InlineMentions,
+  ctx?: RenderContext,
 ): string {
   const attr = align ? ` style="text-align:${align}"` : ''
-  return `<${tag}${attr}>${formatInline(raw, mentions, taskMentions, artifactMentions, artifactGroupMentions)}</${tag}>`
+  return `<${tag}${attr}>${formatInline(raw, mentions, ctx)}</${tag}>`
 }
 
 function renderFileLink(label: string, escapedUrl: string): string {
@@ -251,15 +188,13 @@ function renderFileLink(label: string, escapedUrl: string): string {
   const fileName = pathOnly.split(/[\\/]/).filter(Boolean).at(-1) ?? (label || fullPath)
   const anchorHtml = anchor ? `<span class="text-muted">${anchor}</span>` : ''
 
-  return `<span data-file-link class="inline-flex max-w-full items-center gap-1 rounded-sm border border-line bg-surface-2 px-1.5 py-0.5 align-baseline font-mono text-small text-ink" title="${fullPath}">${FILE_ICON_SVG}<span class="truncate">${fileName}</span>${anchorHtml}</span>`
+  return `<span data-file-link class="${MESSAGE_CHIP_CLASSES} ${CHIP_TONE_CLASSES.file}" title="${fullPath}">${FILE_ICON_SVG}<span class="truncate">${fileName}</span>${anchorHtml}</span>`
 }
 
 function formatInline(
   raw: string,
-  mentions: readonly MentionAgent[],
-  taskMentions: readonly MentionTask[] = [],
-  artifactMentions: readonly MentionArtifact[] = [],
-  artifactGroupMentions: readonly MentionArtifactGroup[] = [],
+  mentions: InlineMentions,
+  ctx?: RenderContext,
 ): string {
   // Trechos já prontos (código e links) ficam guardados e só voltam no fim,
   // para que negrito, itálico e menções não mexam dentro deles.
@@ -267,11 +202,26 @@ function formatInline(
   const hold = (html: string): string => `\u0000${stash.push(html) - 1}\u0000`
 
   let text = raw.replace(/\u0000/g, '')
-  text = text.replace(CODE_SPAN, (_, _ticks: string, code: string) => hold(`<code>${escapeHtml(code.trim())}</code>`))
+  text = text.replace(CODE_SPAN, (_, _ticks: string, code: string) =>
+    hold(messageRefFromCode(code.trim(), mentions.findMessage) ?? `<code>${escapeHtml(code.trim())}</code>`),
+  )
+  if (ctx?.githubHtml) {
+    text = stashSafeInlineHtml(text, hold, ctx.resolveAsset)
+  }
+  if (ctx?.attachmentMarker) {
+    text = text.replace(ctx.attachmentMarker, (_, name: string) => hold(renderAttachmentTag(name)))
+  }
   text = escapeHtml(text)
   text = text.replace(IMAGE, (_, alt: string, url: string) =>
     hold(`<img src="${url}" alt="${alt}" class="my-1 max-w-full rounded-md border border-line" loading="lazy" />`),
   )
+  if (ctx?.githubHtml) {
+    text = text.replace(RELATIVE_IMAGE, (full, alt: string, url: string) => {
+      const resolved = resolveMarkdownImageUrl(url, ctx.resolveAsset)
+      if (!resolved) return full
+      return hold(`<img src="${escapeHtml(resolved)}" alt="${alt}" class="my-1 max-w-full rounded-md border border-line" loading="lazy" />`)
+    })
+  }
   text = text.replace(LINK, (_, label: string, url: string) =>
     hold(
       url.startsWith('artifact-group:')
@@ -283,6 +233,11 @@ function formatInline(
             : `<a href="${url}" target="_blank" rel="noopener noreferrer">${label}</a>`,
     ),
   )
+  if (ctx?.githubHtml) {
+    text = text.replace(RELATIVE_LINK, (_, label: string, url: string) =>
+      hold(`<a href="${url}">${label}</a>`),
+    )
+  }
   text = text.replace(ANGLE_AUTOLINK, (_, url: string) =>
     hold(`<a href="${url}" target="_blank" rel="noopener noreferrer">${url}</a>`),
   )
@@ -300,10 +255,8 @@ function formatInline(
     .replace(ITALIC_UNDER, '$1<em>$2</em>')
     .replace(/\\([\\`*_{}[\]()#+\-.!|~])/g, '$1')
     .replace(/\\(&amp;|&lt;|&gt;|&quot;|&#39;)/g, '$1')
-  text = highlightMentions(text, mentions)
-  text = highlightTaskMentions(text, taskMentions)
-  text = highlightArtifactMentions(text, artifactMentions)
-  text = highlightArtifactGroupMentions(text, artifactGroupMentions)
+  text = highlightMessageRefs(text, mentions.findMessage, hold)
+  text = highlightInlineMentions(text, mentions)
   return text.replace(PLACEHOLDER, (_, index: string) => stash[Number(index)])
 }
 
@@ -343,11 +296,9 @@ function renderNestedList(
   lines: readonly string[],
   startIdx: number,
   endIdx: number,
-  mentions: readonly MentionAgent[],
-  taskMentions: readonly MentionTask[],
-  artifactMentions: readonly MentionArtifact[],
-  artifactGroupMentions: readonly MentionArtifactGroup[],
+  mentions: InlineMentions,
   tasks: TaskCounter | null,
+  ctx?: RenderContext,
 ): { html: string; nextIdx: number } {
   const first = parseListLine(lines[startIdx], tasks)
   if (!first) return { html: '', nextIdx: startIdx + 1 }
@@ -363,7 +314,7 @@ function renderNestedList(
       break
     }
     if (parsed.indent > baseIndent) {
-      const nested = renderNestedList(lines, i, endIdx, mentions, taskMentions, artifactMentions, artifactGroupMentions, tasks)
+      const nested = renderNestedList(lines, i, endIdx, mentions, tasks, ctx)
       if (items.length > 0) {
         const last = items[items.length - 1]
         items[items.length - 1] = last.replace(/<\/li>$/, `${nested.html}</li>`)
@@ -375,8 +326,8 @@ function renderNestedList(
     }
     const li =
       parsed.taskMatch && tasks
-        ? taskListItem(parsed.taskMatch, tasks.next++, mentions, taskMentions, artifactMentions, artifactGroupMentions)
-        : `<li>${formatInline(parsed.content, mentions, taskMentions, artifactMentions, artifactGroupMentions)}</li>`
+        ? taskListItem(parsed.taskMatch, tasks.next++, mentions, ctx)
+        : `<li>${formatInline(parsed.content, mentions, ctx)}</li>`
     items.push(li)
     i++
   }
@@ -386,11 +337,9 @@ function renderNestedList(
 
 function renderBlocks(
   lines: readonly string[],
-  mentions: readonly MentionAgent[],
-  taskMentions: readonly MentionTask[] = [],
-  artifactMentions: readonly MentionArtifact[] = [],
-  artifactGroupMentions: readonly MentionArtifactGroup[] = [],
+  mentions: InlineMentions,
   tasks: TaskCounter | null = null,
+  ctx?: RenderContext,
 ): string {
   const html: string[] = []
   const fences = tasks === null ? CHAT_FENCES : TASK_FENCES
@@ -402,17 +351,25 @@ function renderBlocks(
     const fence = fences.open.exec(line)
     if (fence) {
       const marker = fence[1]
+      const indentLen = line.length - line.trimStart().length
       const code: string[] = []
       i++
       while (i < lines.length) {
         const closeMatch = fences.close.exec(lines[i])
         if (closeMatch && closeMatch[1] === marker) break
-        code.push(lines[i])
+        const rawLine = lines[i]
+        const stripped =
+          indentLen > 0 && rawLine.startsWith(' '.repeat(indentLen)) ? rawLine.slice(indentLen) : rawLine
+        code.push(stripped)
         i++
       }
       i++ // pula a cerca de fechamento (ou o fim do texto)
-      const lang = fence[2] ? ` class="language-${escapeHtml(fence[2])}"` : ''
-      html.push(`<pre><code${lang}>${escapeHtml(code.join('\n'))}</code></pre>`)
+      const langName = fence[2] ? escapeHtml(fence[2]) : ''
+      const lang = langName ? ` class="language-${langName}"` : ''
+      const copyLabel = escapeHtml(t('common.copy'))
+      html.push(
+        `<div data-code-block class="my-1 overflow-hidden rounded-md border border-line bg-surface"><div class="flex items-center justify-between gap-2 border-b border-line/70 bg-surface-2/60 px-3 py-1 text-micro text-muted"><span class="font-mono">${langName}</span><button type="button" data-copy-code class="inline-flex cursor-pointer items-center gap-1 rounded-sm px-1.5 py-0.5 text-micro font-medium text-muted transition-colors hover:bg-hover hover:text-ink">${copyLabel}</button></div><pre><code${lang}>${escapeHtml(code.join('\n'))}</code></pre></div>`,
+      )
       continue
     }
 
@@ -421,10 +378,35 @@ function renderBlocks(
       continue
     }
 
+    if (ctx?.githubHtml) {
+      if (isStandaloneHtmlLine(line)) {
+        html.push(renderStandaloneHtmlLine(line, ctx.resolveAsset))
+        i++
+        continue
+      }
+      const inlineBlockTag = startsHtmlInlineBlock(line)
+      if (inlineBlockTag !== null) {
+        const closeRe = new RegExp(`</${inlineBlockTag}\\s*>`, 'i')
+        const blockLines: string[] = [line.trim()]
+        i++
+        if (!closeRe.test(blockLines[0])) {
+          while (i < lines.length) {
+            blockLines.push(lines[i].trim())
+            const done = closeRe.test(lines[i])
+            i++
+            if (done) break
+          }
+        }
+        html.push(formatInline(blockLines.join(' '), mentions, ctx))
+        continue
+      }
+    }
+
     const heading = HEADING.exec(line)
     if (heading) {
-      const level = Math.min(6, heading[1].length + 2)
-      html.push(`<h${level}>${formatInline(heading[2], mentions, taskMentions, artifactMentions, artifactGroupMentions)}</h${level}>`)
+      const level = ctx?.githubHtml ? heading[1].length : Math.min(6, heading[1].length + 2)
+      const idAttr = ctx?.githubHtml ? ` id="${githubHeadingSlug(heading[2])}"` : ''
+      html.push(`<h${level}${idAttr}>${formatInline(heading[2], mentions, ctx)}</h${level}>`)
       i++
       continue
     }
@@ -441,12 +423,17 @@ function renderBlocks(
         quoted.push(QUOTE.exec(lines[i])![1])
         i++
       }
-      html.push(`<blockquote>${renderBlocks(quoted, mentions, taskMentions, artifactMentions, artifactGroupMentions)}</blockquote>`)
+      const author = quotedAuthor(quoted[0])
+      html.push(
+        author === null
+          ? `<blockquote>${renderBlocks(quoted, mentions, null, ctx)}</blockquote>`
+          : renderQuoteMention(author, quoted.slice(1)),
+      )
       continue
     }
 
     if (UL_ITEM.test(line) || OL_ITEM.test(line)) {
-      const list = renderNestedList(lines, i, lines.length, mentions, taskMentions, artifactMentions, artifactGroupMentions, tasks)
+      const list = renderNestedList(lines, i, lines.length, mentions, tasks, ctx)
       html.push(list.html)
       i = list.nextIdx
       continue
@@ -456,14 +443,14 @@ function renderBlocks(
     if (table) {
       const { headers, alignments } = table
       const headerHtml = headers
-        .map((cell, col) => renderTableCell('th', cell, alignments[col], mentions, taskMentions, artifactMentions, artifactGroupMentions))
+        .map((cell, col) => renderTableCell('th', cell, alignments[col], mentions, ctx))
         .join('')
       i += 2
       const bodyRows: string[] = []
-      while (i < lines.length && lines[i].trim() !== '' && lines[i].includes('|') && !startsBlock(lines[i], fences)) {
+      while (i < lines.length && lines[i].trim() !== '' && lines[i].includes('|') && !startsBlock(lines[i], fences, ctx)) {
         const cells = splitTableRow(lines[i])
         const rowHtml = headers
-          .map((_, col) => renderTableCell('td', cells[col] ?? '', alignments[col], mentions, taskMentions, artifactMentions, artifactGroupMentions))
+          .map((_, col) => renderTableCell('td', cells[col] ?? '', alignments[col], mentions, ctx))
           .join('')
         bodyRows.push(`<tr>${rowHtml}</tr>`)
         i++
@@ -477,10 +464,10 @@ function renderBlocks(
     while (
       i < lines.length &&
       lines[i].trim() !== '' &&
-      !startsBlock(lines[i], fences) &&
+      !startsBlock(lines[i], fences, ctx) &&
       !parseTableHeader(lines, i)
     ) {
-      paragraph.push(formatInline(lines[i], mentions, taskMentions, artifactMentions, artifactGroupMentions))
+      paragraph.push(formatInline(lines[i], mentions, ctx))
       i++
     }
     html.push(`<p>${paragraph.join('<br>')}</p>`)
@@ -576,13 +563,23 @@ export function renderMarkdown(
 ): string {
   // Com taskList, "- [ ]" vira checkbox numerado (data-check-index); citações não entram na contagem.
   const tasks = options.taskList ? { next: 0 } : null
-  const normalized = normalizeRichText(source, agents)
+  const prepared = options.githubHtml ? stripHtmlCommentsAndDanger(source) : source
+  const normalized = options.githubHtml ? prepared : normalizeRichText(prepared, agents)
+  const ctx: RenderContext = {
+    githubHtml: options.githubHtml === true,
+    resolveAsset: options.resolveAsset,
+    attachmentMarker: attachmentMarkerRe(options.attachments ?? []),
+  }
   return renderBlocks(
     normalized.replace(/\r\n?/g, '\n').split('\n'),
-    agents,
-    options.taskMentions ?? [],
-    options.artifactMentions ?? [],
-    options.artifactGroupMentions ?? [],
+    {
+      agents,
+      tasks: options.taskMentions ?? [],
+      artifacts: options.artifactMentions ?? [],
+      artifactGroups: options.artifactGroupMentions ?? [],
+      findMessage: options.findMessage ?? (() => null),
+    },
     tasks,
+    ctx,
   )
 }

@@ -39,3 +39,35 @@ fn limite_de_consultas_por_card_barra_a_consulta_antes_de_chamar_o_modelo() {
     assert!(outcome.is_error, "{}", outcome.text);
     assert!(outcome.text.contains("Limite"), "{}", outcome.text);
 }
+
+#[test]
+fn set_and_get_advisor_config_roundtrip_delegation_review_and_max_rounds() {
+    let world = world();
+    let project = world.project("a");
+    let forge = world.agent("forge", "Forge", project);
+
+    let set = world.call(
+        &forge,
+        "app_command_call",
+        json!({
+            "name": "set_advisor_config",
+            "arguments": {
+                "projectId": project,
+                "settings": {
+                    "mode": "auto",
+                    "delegationReview": true,
+                    "maxReviewRounds": 3
+                }
+            }
+        }),
+    );
+    assert!(!set.is_error, "{}", set.text);
+
+    let get = world.call(&forge, "app_command_call", json!({ "name": "get_advisor_config", "arguments": {} }));
+    assert!(!get.is_error, "{}", get.text);
+    let parsed: serde_json::Value = serde_json::from_str(&get.text).unwrap();
+    let proj = &parsed["projects"][project.to_string()];
+    assert_eq!(proj["mode"], "auto");
+    assert_eq!(proj["delegationReview"], true);
+    assert_eq!(proj["maxReviewRounds"], 3);
+}

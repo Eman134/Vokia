@@ -1,3 +1,5 @@
+use crate::agents::{canonical_agent_id, Team};
+
 pub(crate) const PLAN_READY_MARKER: &str = "#plano-pronto";
 
 pub(crate) fn contains_plan_ready(text: &str) -> bool {
@@ -33,7 +35,7 @@ pub(crate) fn contains_plan_lot(text: &str) -> bool {
     })
 }
 
-// Front e backend leem a mesma regra: etapas pelo papel de cada agente do time, `apos:` marca paralelo ou sequência.
+// Front e backend leem a mesma regra: etapas pelo papel de cada agente do flow, `apos:` marca paralelo ou sequência.
 pub fn plan_protocol_hint(locale: crate::i18n::Locale) -> &'static str {
     crate::i18n::text(locale, "planProposal.protocolHint")
 }
@@ -92,6 +94,23 @@ impl PlanDraft {
             Some(format!("A etapa {} depende de apos:{invalid}, que não vem antes dela.", lot.n))
         })
     }
+}
+
+// O agente escreve no roteiro o nome que vê na tela; o plano guarda o id, que é o que as etapas e o flow conhecem.
+pub(crate) fn with_agent_ids(text: &str, team: &Team) -> String {
+    let resolve = |field: &str| {
+        let name = field.trim_start().strip_prefix(SCRIPT_WHO_FIELD)?;
+        Some(format!("{SCRIPT_WHO_FIELD}{}", team.named(name)?.as_str()))
+    };
+    let resolve_line = |line: &str| -> Option<String> {
+        let (head, fields) = line.split_once(LOT_FIELD_SEPARATOR).filter(|(head, _)| head.trim_start().starts_with(SCRIPT_MARKER))?;
+        let fields: Vec<String> = fields.split(SCRIPT_FIELD_SEPARATOR).map(|field| resolve(field).unwrap_or_else(|| field.to_string())).collect();
+        Some(format!("{head}{LOT_FIELD_SEPARATOR}{}", fields.join(&SCRIPT_FIELD_SEPARATOR.to_string())))
+    };
+    text.split(LINE_SEPARATOR)
+        .map(|line| resolve_line(line).unwrap_or_else(|| line.to_string()))
+        .collect::<Vec<_>>()
+        .join(LINE_SEPARATOR)
 }
 
 // Mesmo protocolo do parseProposal do front (planProposal.ts): linha sem marcador vai para o resumo.
@@ -161,7 +180,7 @@ fn parse_script(rest: &str) -> Option<ParsedScript> {
             .collect()
     };
     let field_value = |prefix: &str| values(prefix).into_iter().next();
-    let who = field_value(SCRIPT_WHO_FIELD);
+    let who = field_value(SCRIPT_WHO_FIELD).map(|who| canonical_agent_id(&who));
     let after = field_value(SCRIPT_AFTER_FIELD).map(|value| parse_dependencies(&value));
     let script = LotScript {
         context: field_value(SCRIPT_CONTEXT_FIELD).unwrap_or_default(),

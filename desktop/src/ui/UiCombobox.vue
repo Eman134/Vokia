@@ -1,8 +1,9 @@
 <script setup lang="ts">
+import UiSelectionMark from './UiSelectionMark.vue'
 import { computed, nextTick, onBeforeUnmount, ref, useId, watch } from 'vue'
 import { useI18n } from 'vue-i18n'
 
-import { INK_FOCUS_CLASSES } from './handDrawn'
+import { INK_FOCUS_CLASSES, SELECTED_ROW_CLASSES } from './handDrawn'
 const { t } = useI18n()
 const props = withDefaults(
   defineProps<{
@@ -235,7 +236,7 @@ const REFRESH_CLASSES =
         tabindex="-1"
         :disabled="disabled"
         :aria-label="t('ui.toggleSuggestions')"
-        class="absolute top-1/2 right-1.5 flex size-6 -translate-y-1/2 cursor-pointer items-center justify-center rounded-sm text-muted enabled:hover:text-ink disabled:cursor-default disabled:opacity-40"
+        class="absolute top-1/2 right-1.5 flex size-6 -translate-y-1/2 cursor-pointer items-center justify-center rounded-sm text-muted enabled:hover:text-ink disabled:cursor-not-allowed disabled:opacity-40"
         @mousedown.prevent
         @click="toggleDropdown"
       >
@@ -278,17 +279,15 @@ const REFRESH_CLASSES =
             :aria-selected="option === modelValue"
             :class="[
               'cursor-pointer px-3 py-1.5 text-control',
-              index === activeIndex
-                ? 'bg-hover text-ink'
-                : option === modelValue
-                  ? 'bg-accent-soft text-accent'
-                  : 'text-ink hover:bg-hover',
+              index === activeIndex ? 'bg-surface-2' : 'hover:bg-surface-2',
+              option === modelValue ? SELECTED_ROW_CLASSES : 'text-ink',
             ]"
             @mousedown.prevent
             @mouseenter="activeIndex = index"
             @click="selectOption(option)"
           >
             {{ option }}
+            <UiSelectionMark v-if="option === modelValue" />
           </li>
         </ul>
       </Teleport>

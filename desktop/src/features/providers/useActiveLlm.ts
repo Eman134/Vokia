@@ -191,5 +191,6 @@ export const useActiveLlm = defineStore('activeLlm', () => {
 })
 
 export function registerActiveLlmEvents(): void {
+  onEvent('providers-changed', () => void useActiveLlm().load())
   onEvent('temporary-overrides-changed', (event) => useActiveLlm().syncOverrides(event.overrides))
 }

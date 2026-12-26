@@ -68,8 +68,8 @@ pub(in crate::orchestrator) fn dispatch_flow(
     start_dispatch(app, state, project_id, base, request, context, max_instances, max_parallel, true)
 }
 
-// Aviso roda o agente e devolve a resposta a quem avisou. Vai sem card: o ramo de card exige abertura contada
-// pela cadeia do líder, e um aviso não deve encerrar nem validar o fluxo do card.
+// Aviso roda o agente e devolve a resposta a quem avisou. Mantém o item_id/channel_id para estado e
+// mensagens ficarem na thread/canal certos; `feedback = true` impede que o aviso encerre ou valide o fluxo do card.
 #[allow(clippy::too_many_arguments)]
 pub(in crate::orchestrator) fn dispatch_notice(
     app: &AppHandle,
@@ -80,9 +80,10 @@ pub(in crate::orchestrator) fn dispatch_notice(
     to: &Agent,
     request: &str,
     run_id: Option<u64>,
+    item_id: Option<&str>,
     channel_id: Option<i64>,
 ) -> Result<(), FlowError> {
-    let mut context = RequestContext::new(run_id, None, channel_id);
+    let mut context = RequestContext::new(run_id, item_id.map(str::to_string), channel_id);
     context.reply_to = Some(from.clone());
     context.feedback = true;
     dispatch_request(

@@ -74,10 +74,29 @@ export function createBacklogSync(state: BacklogState) {
     await applySnapshot(projectId, (loadSeq += 1))
   }
 
-  // O agente gravou no banco por fora das filas: esperar as escritas pendentes evita que o snapshot as sobrescreva.
-  async function reloadAfterAgentChange(projectId: number): Promise<void> {
+  const AGENT_RELOAD_DEBOUNCE_MS = 180
+  let agentReloadTimer: ReturnType<typeof setTimeout> | null = null
+  let pendingAgentReloadProject: number | null = null
+  let reloadWaiters: (() => void)[] = []
+
+  // O agente gravou no banco por fora das filas: coalescer rajadas e esperar escritas pendentes evita reloads redundantes.
+  // Quem espera só segue com o quadro já recarregado.
+  function reloadAfterAgentChange(projectId: number): Promise<void> {
+    pendingAgentReloadProject = projectId
+    if (agentReloadTimer !== null) clearTimeout(agentReloadTimer)
+    agentReloadTimer = setTimeout(() => void runAgentReload(), AGENT_RELOAD_DEBOUNCE_MS)
+    return new Promise((resolve) => reloadWaiters.push(resolve))
+  }
+
+  async function runAgentReload(): Promise<void> {
+    const target = pendingAgentReloadProject
+    const waiters = reloadWaiters
+    agentReloadTimer = null
+    pendingAgentReloadProject = null
+    reloadWaiters = []
     while (queues.size > 0) await Promise.all([...queues.values()].map((queue) => queue.tail))
-    await reloadAfterFailure(projectId)
+    if (target !== null) await reloadAfterFailure(target)
+    waiters.forEach((resolve) => resolve())
   }
 
   // Gravações do mesmo item rodam em ordem. Uma falha descarta as que ainda não foram enviadas (geração antiga)

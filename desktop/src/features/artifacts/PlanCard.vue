@@ -54,11 +54,11 @@ const cardColumn = computed(() =>
       </svg>
       {{ t('artifacts.plan.tabLabel') }}
     </span>
-    <span class="flex min-w-0 flex-wrap items-center gap-2.5 pt-1">
-      <span :class="['min-w-0 flex-1 text-lead', finished ? 'text-muted' : 'text-ink', WRAP_CLASSES]">{{ item.title }}</span>
+    <span class="flex min-w-0 flex-wrap items-center gap-2 pt-0.5">
+      <span :class="['min-w-0 flex-1 text-control font-semibold', finished ? 'text-muted' : 'text-ink', WRAP_CLASSES]">{{ item.title }}</span>
       <UiBadge :status="chip.status" :label="chip.label" />
     </span>
-    <span v-if="summary" :class="['text-small text-muted', SUMMARY_LINES_CLASSES, WRAP_CLASSES]">{{ summary }}</span>
+    <span v-if="summary" :class="['text-tiny leading-snug text-muted', SUMMARY_LINES_CLASSES, WRAP_CLASSES]">{{ summary }}</span>
     <span :class="CARD_FOOTER_CLASSES">
       <span v-if="progress" class="flex flex-wrap justify-between gap-x-3">
         <span>{{ progressLabel }}</span>

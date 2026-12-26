@@ -206,6 +206,9 @@ function setDefault(server: McpConnectionView, enabled: boolean): void {
       </div>
     </section>
 
-    <McpConnectDialog v-if="dialog" :entry="dialog.entry" :existing="dialog.existing" @close="dialog = null" />
+    <!-- Fora do modal de Configurações: Escape, Tab e recorte dele não alcançam este diálogo. -->
+    <Teleport to="body">
+      <McpConnectDialog v-if="dialog" :entry="dialog.entry" :existing="dialog.existing" @close="dialog = null" />
+    </Teleport>
   </div>
 </template>

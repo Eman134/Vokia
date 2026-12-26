@@ -5,10 +5,18 @@ use crate::i18n::{self, locale_from_app, Locale};
 
 const MAX_MESSAGE_REFS: usize = 5;
 const REFERENCED_PREVIEW_CHARS: usize = 1200;
+const REF_PREFIX: &str = "msg-";
+// Formato curto copiado pela interface (messageRef.ts): a hora em base 36, sempre com oito caracteres.
+const SHORT_REF_RADIX: u32 = 36;
+const SHORT_REF_CHARS: usize = 8;
 
 pub(crate) fn parse_message_ref(token: &str) -> Option<(i64, Option<i64>)> {
     let trimmed = token.trim().trim_start_matches('#');
-    let rest = trimmed.strip_prefix("msg-")?;
+    let rest = trimmed.strip_prefix(REF_PREFIX)?;
+    if rest.len() == SHORT_REF_CHARS && !rest.contains('-') {
+        let time = i64::from_str_radix(rest, SHORT_REF_RADIX).ok()?;
+        return Some((time, None));
+    }
     if let Some((time_str, id_str)) = rest.split_once('-') {
         let time = time_str.parse::<i64>().ok()?;
         let id = id_str.parse::<i64>().ok()?;
@@ -22,13 +30,13 @@ pub(crate) fn parse_message_ref(token: &str) -> Option<(i64, Option<i64>)> {
 fn extract_message_refs(text: &str) -> Vec<(String, i64, Option<i64>)> {
     let mut found = Vec::new();
     let mut rest = text;
-    while let Some(pos) = rest.find("msg-") {
-        let after_prefix = &rest[pos + 4..];
-        let digits_len = after_prefix
+    while let Some(pos) = rest.find(REF_PREFIX) {
+        let after_prefix = &rest[pos + REF_PREFIX.len()..];
+        let ref_len = after_prefix
             .bytes()
-            .take_while(|b| b.is_ascii_digit() || *b == b'-')
+            .take_while(|b| b.is_ascii_digit() || b.is_ascii_lowercase() || *b == b'-')
             .count();
-        let candidate = &rest[pos..pos + 4 + digits_len];
+        let candidate = &rest[pos..pos + REF_PREFIX.len() + ref_len];
         let trimmed = candidate.trim_end_matches('-');
         if let Some((time, id)) = parse_message_ref(trimmed) {
             if !found.iter().any(|(raw, _, _)| raw == trimmed) {
@@ -38,7 +46,7 @@ fn extract_message_refs(text: &str) -> Vec<(String, i64, Option<i64>)> {
                 }
             }
         }
-        rest = &rest[pos + 4 + digits_len.max(1)..];
+        rest = &rest[pos + REF_PREFIX.len() + ref_len..];
     }
     found
 }
@@ -80,6 +88,7 @@ pub(super) fn append_referenced_messages(app: &AppHandle, project_id: i64, text:
         .filter_map(|(label, time, id)| {
             let msg = db
                 .find_message_by_ref(project_id, time, id)
+                .inspect_err(|error| eprintln!("[message_refs] falha ao buscar {label}: {error}"))
                 .ok()
                 .flatten()?;
             Some(referenced_block(
@@ -94,35 +103,5 @@ pub(super) fn append_referenced_messages(app: &AppHandle, project_id: i64, text:
 }
 
 #[cfg(test)]
-mod message_ref_tests {
-    use super::{extract_message_refs, referenced_block};
-    use crate::i18n::Locale;
-
-    #[test]
-    fn extract_message_refs_parses_timestamp_and_id() {
-        let refs = extract_message_refs("Veja msg-1734130000000-42 e também #msg-1734130000999.");
-        assert_eq!(refs.len(), 2);
-        assert_eq!(
-            refs[0],
-            ("msg-1734130000000-42".to_string(), 1734130000000, Some(42))
-        );
-        assert_eq!(
-            refs[1],
-            ("msg-1734130000999".to_string(), 1734130000999, None)
-        );
-    }
-
-    #[test]
-    fn referenced_block_is_localized() {
-        let en = referenced_block(Locale::EnUs, "msg-1-2", "argo", "user", 1, "hello");
-        assert_eq!(
-            en,
-            "[Referenced message msg-1-2 · from: argo · to: user · time: 1]\nhello"
-        );
-        let pt = referenced_block(Locale::PtBr, "msg-1-2", "argo", "user", 1, "oi");
-        assert_eq!(
-            pt,
-            "[Mensagem referenciada msg-1-2 · de: argo · para: user · time: 1]\noi"
-        );
-    }
-}
+#[path = "../../../tests/message_refs_tests.rs"]
+mod message_ref_tests;

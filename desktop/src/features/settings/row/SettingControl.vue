@@ -1,14 +1,13 @@
 <script setup lang="ts">
 import { computed } from 'vue'
 import { useI18n } from 'vue-i18n'
-import { useRail } from '../../../shell/useRail'
-import UiSegmented from '../../../ui/UiSegmented.vue'
 import UiSelect from '../../../ui/UiSelect.vue'
 import ThemeSwitch from '../../theme/ThemeSwitch.vue'
 import type { UpdateIntervalHours } from '../../updater/updaterSchedule'
 import { useUpdater } from '../../updater/useUpdater'
 import type { SettingsControl } from '../configuracoesSample'
 import ActionBarControl, { type ActionBarControlKind } from './ActionBarControl.vue'
+import AppDataFolderControl from './AppDataFolderControl.vue'
 import AppLanguageControl from './AppLanguageControl.vue'
 import AppVersionControl from './AppVersionControl.vue'
 import ChoiceSettingControl from './ChoiceSettingControl.vue'
@@ -26,12 +25,7 @@ const STATIC_KINDS: readonly string[] = ['code', 'keys'] satisfies StaticControl
 const props = defineProps<{ control: SettingsControl; label: string }>()
 
 const { t } = useI18n()
-const rail = useRail()
 const updater = useUpdater()
-const railModeOptions = computed(() => [
-  { label: t('settings.sections.general.railExpanded'), value: 'expanded' },
-  { label: t('settings.sections.general.railCollapsed'), value: 'collapsed' },
-])
 const updateIntervalOptions = computed(() => [
   { label: t('updater.toast.interval1h'), value: '1' },
   { label: t('updater.toast.interval4h'), value: '4' },
@@ -44,13 +38,6 @@ const kind = computed(() => props.control.kind)
 
 <template>
   <ThemeSwitch v-if="kind === 'theme'" />
-  <UiSegmented
-    v-else-if="kind === 'rail-mode'"
-    :options="railModeOptions"
-    :model-value="rail.requested ? 'expanded' : 'collapsed'"
-    :label="label"
-    @update:model-value="rail.setExpanded($event === 'expanded')"
-  />
   <AppVersionControl v-else-if="kind === 'app-version'" />
   <AppLanguageControl v-else-if="kind === 'app-language'" :label="label" />
   <ActionBarControl v-else-if="ACTION_BAR_KINDS.includes(kind)" :kind="kind as ActionBarControlKind" :label="label" />
@@ -66,6 +53,7 @@ const kind = computed(() => props.control.kind)
   <EconomyControl v-else-if="kind === 'economy-level'" field="level" />
   <EconomyControl v-else-if="kind === 'economy-auto'" field="auto" />
   <ContinuationMaxCountControl v-else-if="kind === 'continuation-max-count'" :label="label" />
+  <AppDataFolderControl v-else-if="kind === 'app-data-folder'" />
   <EraseDataControl v-else-if="kind === 'erase-data'" />
   <SettingActionsControl v-else-if="control.kind === 'actions'" :actions="control.actions" />
   <StaticSettingControl v-else-if="STATIC_KINDS.includes(kind)" :control="control as StaticControl" />

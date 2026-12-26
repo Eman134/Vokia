@@ -4,9 +4,10 @@ use serde::Deserialize;
 use tauri::{AppHandle, Manager};
 
 use super::shared::{
-    absolutize_in_project, notify_artifacts_changed, ArtifactRefArgs, ListArtifactsArgs,
+    absolutize_in_project, notify_artifacts_changed, remove_unused_copy, ArtifactRefArgs, ListArtifactsArgs,
 };
 use crate::commands::blocking::run_blocking;
+use crate::commands::prototype::mirror_prototype_body;
 use crate::db::{
     ArtifactDetail, ArtifactDocument, ArtifactDocumentPatch, ArtifactKind, ArtifactSummary, Db,
     DbState, NewArtifactDocument, ARTIFACT_KINDS,
@@ -83,6 +84,11 @@ pub(crate) fn create_artifact_exec(
 ) -> Result<ArtifactDocument, String> {
     let state = app.state::<DbState>();
     let db = state.require().map_err(|error| error.to_string())?;
+    if args.document.kind == crate::db::KIND_PROTOTYPE {
+        if let Some(ref body) = args.document.body {
+            crate::db::ensure_prototype_body_is_visual(body).map_err(str::to_string)?;
+        }
+    }
     args.document.file_path =
         resolve_project_file_path(db, args.project_id, args.document.file_path);
     let document = db
@@ -101,10 +107,21 @@ pub(crate) fn update_artifact_exec(
 ) -> Result<ArtifactDocument, String> {
     let state = app.state::<DbState>();
     let db = state.require().map_err(|error| error.to_string())?;
+    if let Some(ref body) = args.patch.body {
+        if let Ok(crate::db::ArtifactDetail::Document(existing)) =
+            db.get_artifact(args.project_id, &args.id)
+        {
+            if existing.kind == crate::db::KIND_PROTOTYPE {
+                crate::db::ensure_prototype_body_is_visual(body).map_err(str::to_string)?;
+            }
+        }
+    }
     args.patch.file_path = resolve_project_file_path(db, args.project_id, args.patch.file_path);
+    let body_replaced = args.patch.body.is_some() && args.patch.file_path.is_none();
     let document = db
         .update_artifact_document(args.project_id, &args.id, args.patch)
         .map_err(|error| error.to_string())?;
+    let document = if body_replaced { mirror_prototype_body(app, db, args.project_id, document)? } else { document };
     if let Some(ref file_path) = document.file_path {
         let _ = app.asset_protocol_scope().allow_file(std::path::Path::new(file_path));
     }
@@ -115,13 +132,24 @@ pub(crate) fn update_artifact_exec(
 pub(crate) fn delete_artifact_exec(app: &AppHandle, args: ArtifactRefArgs) -> Result<(), String> {
     let state = app.state::<DbState>();
     let db = state.require().map_err(|error| error.to_string())?;
-    let deleted = if args.id.starts_with(PLAN_ID_PREFIX) {
+    let is_plan = args.id.starts_with(PLAN_ID_PREFIX);
+    let file_path = match db.get_artifact(args.project_id, &args.id) {
+        Ok(ArtifactDetail::Document(document)) => document.file_path,
+        _ => None,
+    };
+    let deleted = if is_plan {
         db.delete_plan_cascade(args.project_id, &args.id)
     } else {
         db.delete_artifact_document(args.project_id, &args.id)
     };
     deleted.map_err(|error| error.to_string())?;
+    if let Some(path) = file_path {
+        remove_unused_copy(app, db, args.project_id, &path);
+    }
     notify_artifacts_changed(app, args.project_id);
+    if is_plan {
+        let _ = crate::orchestrator::emit_backlog_changed(app, args.project_id);
+    }
     Ok(())
 }
 

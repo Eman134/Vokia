@@ -17,7 +17,7 @@ const APP_URL_PREFIX = process.env.PERSIST_APP_URL
 const DATA_DIR = process.env.PERSIST_DATA_DIR
 const OUT_DIR = process.env.PERSIST_OUT_DIR ?? 'e2e/evidencias-permissoes'
 const FAKE_DIR = process.env.FAKE_CLAUDE_DIR
-const IDENTIFIER = 'com.vokia.desktop.e2e53'
+const IDENTIFIER = process.env.IDENTIFIER ?? 'com.vokia.desktop.e2e53'
 const POLL_MS = 250
 const SETTLE_MS = 300
 const QUIET_MS = 1500
@@ -322,7 +322,7 @@ const RUN = {
       check('UI: salvar no formulário grava edicao', (await levelOf(project.id)) === 'edicao', await levelOf(project.id))
 
       resetFake({})
-      await evaluate(`${STORE('navigation')}.goTo('conversas')`)
+      await evaluate(`${STORE('navigation')}.openConversation()`)
       const busyUi = ask(project.id, 'vexa', `demore ${BUSY_DELAY_S}s ui`)
       await waitFor((snap) => !allIdle(snap), 'pedido em voo (UI) começar', REQUEST_TIMEOUT_MS)
       await evaluate(`${STORE('navigation')}.goTo('projetos')`)

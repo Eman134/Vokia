@@ -2,6 +2,7 @@ import { computed, ref } from 'vue'
 import { useNavigation } from '../../../shell/useNavigation'
 import { fetchCardWorkspaceOptions, type CardWorkspaceOptions } from '../../backlog/cardWorkspaceApi'
 import { useProjects } from '../../projects/useProjects'
+import type { DiffTarget } from '../../sidePanel/useSidePanel'
 
 // Escopo do diff: qual worktree e quais refs de base e alvo a página compara.
 export function useDiffScope() {
@@ -40,8 +41,7 @@ export function useDiffScope() {
     targetRef.value = ''
   }
 
-  function applyPendingTarget(): void {
-    const pending = navigation.takePendingDiffTarget()
+  function applyTarget(pending: DiffTarget | null): void {
     if (!pending) return
     if (pending.rootPath !== undefined) rootPath.value = pending.rootPath ?? null
     if (pending.baseRef !== undefined) baseRef.value = pending.baseRef ?? ''
@@ -61,7 +61,8 @@ export function useDiffScope() {
     extraWorktrees,
     loadOptions,
     reset,
-    applyPendingTarget,
+    applyTarget,
+    applyPendingTarget: () => applyTarget(navigation.takePendingDiffTarget()),
   }
 }
 

@@ -8,7 +8,7 @@ import { createKit } from './apoio-fases.mjs'
 import { pageMountModal, pageUnmountModal } from './backlog-montagem.mjs'
 
 const [MODE, PHASE] = process.argv.slice(2)
-const IDENTIFIER = 'com.vokia.desktop.e2e-plano-pedido'
+const IDENTIFIER = process.env.IDENTIFIER ?? 'com.vokia.desktop.e2e-plano-pedido'
 const OUT_DIR = process.env.PERSIST_OUT_DIR
 const FAKE_DIR = process.env.FAKE_CLAUDE_DIR
 const SETTLE_MS = 250

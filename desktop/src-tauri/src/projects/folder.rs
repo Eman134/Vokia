@@ -63,7 +63,8 @@ pub fn pick_folder(app: &AppHandle) -> Option<String> {
 pub async fn inspect_folder(raw: &str) -> Result<FolderInfo, ProjectError> {
     let dir = ensure_directory(raw)?;
     let path = dir.to_string_lossy().into_owned();
-    let (branch, remote_url) = folder_git_details(&path).await;
+    let (branch, raw_remote_url) = folder_git_details(&path).await;
+    let remote_url = raw_remote_url.map(|raw| sanitize_remote_url(&raw));
     let name = dir
         .file_name()
         .map(|name| name.to_string_lossy().into_owned())
@@ -76,6 +77,21 @@ pub async fn inspect_folder(raw: &str) -> Result<FolderInfo, ProjectError> {
         remote_url,
         github_repo,
     })
+}
+
+fn sanitize_remote_url(raw: &str) -> String {
+    let Ok(mut parsed) = url::Url::parse(raw) else {
+        return raw.to_string();
+    };
+    if !matches!(parsed.scheme(), "http" | "https") {
+        return raw.to_string();
+    }
+    if !parsed.username().is_empty() || parsed.password().is_some() {
+        let _ = parsed.set_username("");
+        let _ = parsed.set_password(None);
+        return parsed.to_string();
+    }
+    raw.to_string()
 }
 
 // Pasta local não precisa de git: qualquer falha aqui só deixa ramo e remoto vazios.

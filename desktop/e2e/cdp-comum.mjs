@@ -10,7 +10,7 @@ const DEFAULT_MOUNT_TIMEOUT_MS = 90000
 export const RELOAD_PROJECTS_JS = `document.querySelector('#app').__vue_app__.config.globalProperties.$pinia._s.get('projects').load()`
 
 // Banco novo abre no onboarding, sem barra de pedido: o projeto de base só serve depois de ir para as conversas.
-const OPEN_CONVERSATIONS_JS = `document.querySelector('#app').__vue_app__.config.globalProperties.$pinia._s.get('navigation').goTo('conversas')`
+const OPEN_CONVERSATIONS_JS = `document.querySelector('#app').__vue_app__.config.globalProperties.$pinia._s.get('navigation').openConversation()`
 const COMPOSER_PRESENT_JS = `Boolean(document.querySelector('form input[role=\"combobox\"]'))`
 // O campo só existe com a barra expandida (ComposerField: v-if !composerHidden); o pointerenter do form expande a barra como o mouse faria.
 const HOVER_BAR_JS = `document.querySelector('form')?.dispatchEvent(new PointerEvent('pointerenter'))`
@@ -42,6 +42,10 @@ export async function dismissCornerOverlays(evaluate) {
   await evaluate(`${stores}.get('providers').dismissUpdatePopup()`)
   await evaluate(`${stores}.get('guidedTour')?.skipAll()`)
 }
+
+// Escrever só o `locale` não basta: en-US é carregado sob demanda por quem o app usa para trocar de idioma.
+export const applyLanguage = (evaluate, language) =>
+  evaluate(`import('/src/i18n/index.ts').then((i18n) => i18n.applyAppLanguage(${JSON.stringify(language)}))`)
 
 // Devolve { ok } ou { err }: err é a string rejeitada pelo comando ou, para ProjectError, o objeto { code, message }.
 export const createInvoke = (evaluate) => (cmd, args = {}) =>

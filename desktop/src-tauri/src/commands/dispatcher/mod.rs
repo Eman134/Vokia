@@ -4,6 +4,7 @@ mod routes;
 mod schemas;
 
 mod policy;
+mod scope;
 mod catalog;
 mod dispatch;
 mod response;

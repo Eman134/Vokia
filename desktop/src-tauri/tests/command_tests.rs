@@ -61,7 +61,7 @@ fn mcp_fixture(folder: &str) -> McpFixture {
 
 fn mcp_fixture_for(folder: &str, scope: crate::mcp::ToolScope) -> McpFixture {
     static NEXT: std::sync::atomic::AtomicU32 = std::sync::atomic::AtomicU32::new(0);
-    let dir = std::env::temp_dir().join(format!(
+    let dir = crate::test_dirs::temp_dir().join(format!(
         "vokia-command-mcp-{}-{}",
         std::process::id(),
         NEXT.fetch_add(1, std::sync::atomic::Ordering::SeqCst)
@@ -75,6 +75,7 @@ fn mcp_fixture_for(folder: &str, scope: crate::mcp::ToolScope) -> McpFixture {
             .open_session(
                 &config_dir,
                 crate::mcp::Binding {
+                    room_id: None,
                     project_id: 1,
                     agent: crate::agents::Agent::from_stored("argo").expect("agente"),
                     agent_name: "Argo".to_string(),
@@ -182,9 +183,8 @@ fn em_text_only_o_mcp_e_ignorado_mesmo_quando_fornecido() {
 
     let args = args_of(Access::TextOnly, Some(fixture.session.config().expect("config")));
 
-    assert!(!args
-        .iter()
-        .any(|arg| arg == MCP_CONFIG_FLAG || arg == STRICT_FLAG));
+    assert!(!args.iter().any(|arg| arg == MCP_CONFIG_FLAG));
+    assert!(args.iter().any(|arg| arg == STRICT_FLAG), "os MCP pessoais do usuário também ficam de fora");
     assert!(!args.iter().any(|arg| arg == ALLOWED_FLAG));
     assert!(!args.iter().any(|arg| arg.contains("mcp__")));
 }
@@ -233,7 +233,7 @@ fn comando_base_e_de_agente_definem_no_proxy_para_o_loopback() {
     assert_eq!(no_proxy(&agent).as_deref(), Some("127.0.0.1,localhost"));
 }
 
-const VOKIA_TOOLS: [&str; 30] = [
+const VOKIA_TOOLS: [&str; 28] = [
     "mcp__vokia__list_backlog",
     "mcp__vokia__read_card",
     "mcp__vokia__create_card",
@@ -251,8 +251,6 @@ const VOKIA_TOOLS: [&str; 30] = [
     "mcp__vokia__delegate",
     "mcp__vokia__get_variables",
     "mcp__vokia__set_variable",
-    "mcp__vokia__get_orchestration",
-    "mcp__vokia__list_agents",
     "mcp__vokia__save_item_plan",
     "mcp__vokia__artifact_set_criterion",
     "mcp__vokia__artifact",
@@ -362,12 +360,10 @@ fn command_domain_cobre_todos_os_commands_e_retorna_none_para_desconhecido() {
     assert_eq!(command_domain(""), None);
 }
 
-const COORDINATION_TOOLS: [&str; 6] = [
+const COORDINATION_TOOLS: [&str; 4] = [
     "mcp__vokia__backlog_archive_item",
     "mcp__vokia__backlog_restore_item",
     "mcp__vokia__backlog_delete_item",
-    "mcp__vokia__get_orchestration",
-    "mcp__vokia__list_agents",
     "mcp__vokia__list_movements",
 ];
 
@@ -431,7 +427,7 @@ fn comando_base_preserva_no_proxy() {
 
 #[test]
 fn parse_cmd_shim_resolve_shim_npm_com_dp0_e_espacos_no_caminho() {
-    let temp = std::env::temp_dir().join(format!(
+    let temp = crate::test_dirs::temp_dir().join(format!(
         "vokia-shim-npm-{}-dir com espaco",
         std::process::id()
     ));
@@ -466,7 +462,7 @@ endLocal & goto #_undefined_# 2>NUL || title %COMSPEC% & "%_prog%"  "%dp0%\node_
 
 #[test]
 fn parse_cmd_shim_resolve_wrapper_para_exe_nativo() {
-    let temp = std::env::temp_dir().join(format!("vokia-shim-exe-{}", std::process::id()));
+    let temp = crate::test_dirs::temp_dir().join(format!("vokia-shim-exe-{}", std::process::id()));
     let bin_dir = temp.join("bin");
     std::fs::create_dir_all(&bin_dir).expect("criar dir");
     let target_exe = bin_dir.join("tool.exe");
@@ -483,7 +479,7 @@ fn parse_cmd_shim_resolve_wrapper_para_exe_nativo() {
 
 #[test]
 fn parse_cmd_shim_faz_fallback_seguro_para_batch_complexo() {
-    let temp = std::env::temp_dir().join(format!("vokia-shim-complex-{}", std::process::id()));
+    let temp = crate::test_dirs::temp_dir().join(format!("vokia-shim-complex-{}", std::process::id()));
     let _ = std::fs::create_dir_all(&temp);
 
     let shim = "@echo off\nfor %%i in (%*) do echo %%i\npowershell -Command %1 %*\n";
@@ -495,7 +491,7 @@ fn parse_cmd_shim_faz_fallback_seguro_para_batch_complexo() {
 #[cfg(windows)]
 #[test]
 fn resolve_direct_executable_prefere_exe_irmao_ao_lado_de_cmd() {
-    let temp = std::env::temp_dir().join(format!("vokia-sibling-exe-{}", std::process::id()));
+    let temp = crate::test_dirs::temp_dir().join(format!("vokia-sibling-exe-{}", std::process::id()));
     std::fs::create_dir_all(&temp).expect("criar dir");
     let cmd_path = temp.join("meu-cli.cmd");
     let exe_path = temp.join("meu-cli.exe");

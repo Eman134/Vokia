@@ -115,6 +115,7 @@ pub struct TurnEndInput {
     pub cancelled: bool,
     pub pending_verification_items: Vec<String>,
     pub has_verification_evidence: bool,
+    pub changed_project: bool,
     pub is_leader: bool,
     pub has_pending_plan_criteria: bool,
     pub awaiting_plan_approval: bool,

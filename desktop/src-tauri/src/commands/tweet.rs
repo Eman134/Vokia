@@ -277,6 +277,16 @@ pub(crate) async fn read_tweet_exec(args: ReadTweetArgs) -> Result<TweetContent,
     fetch_tweet_ref(&tref).await
 }
 
+pub(crate) fn is_tweet_url(url: &str) -> bool {
+    parse_tweet_ref(url).is_some()
+}
+
+// Título e corpo de um tweet: a página do x.com não tem texto sem JavaScript.
+pub(crate) async fn tweet_document(url: &str) -> Option<(String, String)> {
+    let tweet = fetch_tweet_ref(&parse_tweet_ref(url)?).await.ok()?;
+    Some((format!("{} (@{})", tweet.author_name, tweet.author_handle), format_tweet_context(&tweet)))
+}
+
 pub(crate) async fn enrich_request_with_tweets(request: &str) -> Option<String> {
     let refs = extract_tweet_refs(request);
     if refs.is_empty() {
@@ -295,24 +305,5 @@ pub(crate) async fn enrich_request_with_tweets(request: &str) -> Option<String> 
 }
 
 #[cfg(test)]
-mod tests {
-    use super::{extract_tweet_refs, parse_tweet_ref};
-
-    #[test]
-    fn extracts_x_and_twitter_urls_deduped() {
-        let input = "Olha isso https://x.com/openai/status/1234567890?s=20 e https://twitter.com/openai/status/1234567890 e (https://x.com/rustlang/status/987654321)";
-        let refs = extract_tweet_refs(input);
-        assert_eq!(refs.len(), 2);
-        assert_eq!(refs[0].user, "openai");
-        assert_eq!(refs[0].id, "1234567890");
-        assert_eq!(refs[1].user, "rustlang");
-        assert_eq!(refs[1].id, "987654321");
-    }
-
-    #[test]
-    fn rejects_non_status_urls() {
-        assert!(parse_tweet_ref("https://x.com/openai").is_none());
-        assert!(parse_tweet_ref("https://github.com/rust-lang/rust").is_none());
-        assert!(parse_tweet_ref("https://x.com/openai/status/notanumber").is_none());
-    }
-}
+#[path = "../../tests/tweet_tests.rs"]
+mod tests;

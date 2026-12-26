@@ -10,7 +10,6 @@ import type {
 } from './events'
 import type { Channel } from '../channels/channelsApi'
 import { channelOf, GENERAL_CHANNEL_ID, GENERAL_CHANNEL_NAME } from '../channels/channelRouting'
-import { isAutomaticPermission } from './permissionSummary'
 import { runTitleOf } from '../backlog/runPrompt'
 import type { LinkedArtifact } from './taskCard/taskCardApi'
 
@@ -27,15 +26,13 @@ export type TimelineItem =
   | { type: 'entry'; key: string; entry: FeedEntry }
   | { type: 'group'; key: string; messages: VokiaMessage[] }
   | { type: 'permissions'; key: string; agent: Agent; results: FeedPermissionResult[] }
-  | { type: 'task-run'; key: string; executionId: number }
   | { type: 'artifact'; key: string; artifact: LinkedArtifact }
   | { type: 'decision'; key: string; decisionId: number }
 
-// Item que não vem do feed (card de execução, artefato gerado, decisão): entra na linha do tempo pela hora dele.
+// Item que não vem do feed (artefato gerado, decisão): entra na linha do tempo pela hora dele.
 export type TimelineExtra =
-  | { time: number; item: { type: 'task-run'; key: string; executionId: number } }
   | { time: number; item: { type: 'artifact'; key: string; artifact: LinkedArtifact } }
-  | { time: number; item: { type: 'decision'; key: string; decisionId: number } }
+  | { time: number; item: { type: 'decision'; key: string; decisionId: number }; agent?: Agent }
 
 export interface ExecutionWindow {
   id: number
@@ -54,8 +51,6 @@ export function isBetweenAgents(message: VokiaMessage): boolean {
 
 export type ConversationScreen =
   | { kind: 'all' }
-  | { kind: 'agent'; agent: Agent }
-  | { kind: 'copy'; copyId: string; baseAgent: Agent; number: number; itemId?: string | null; itemTitle?: string | null }
   | { kind: 'channel'; channel: number | typeof GENERAL_CHANNEL_NAME }
   | { kind: 'thread'; itemId: string; agent?: Agent; subItemId?: string }
   | { kind: 'triage' }
@@ -77,16 +72,6 @@ export function entryInvolves(entry: FeedEntry, agent: Agent): boolean {
     case 'error':
       return false
   }
-}
-
-function entryHasChannel(entry: FeedEntry, channels: readonly Channel[]): boolean {
-  if (entry.type === 'message') {
-    return channelOf(entry, channels) !== null
-  }
-  if (entry.type === 'task-result' || entry.type === 'usage-limit-failed' || entry.type === 'turn-continuation') {
-    return (entry.channelId ?? null) !== null
-  }
-  return false
 }
 
 function belongsTo(itemId: string | null | undefined, itemIds: ReadonlySet<string>): boolean {
@@ -120,7 +105,9 @@ function entryInThreads(entry: FeedEntry, itemIds: ReadonlySet<string>, particip
     return belongsTo(entry.itemId, itemIds)
   }
   if (entry.type === 'permission-result') {
-    return participants.has(entry.agent)
+    // Registros antigos não têm origem: valem para quem participa do card.
+    if (entry.itemId === undefined && entry.channelId === undefined) return participants.has(entry.agent)
+    return belongsTo(entry.itemId, itemIds)
   }
   return false
 }
@@ -134,54 +121,7 @@ function entriesOfItems(
   return feed.filter((entry) => entryInThreads(entry, itemIds, participants))
 }
 
-// Rastreia delegações sem canal originadas pelo agente da tela (e cadeias no mesmo itemId)
-// para exibir a resposta final ao usuário e consumir a pendência após a entrega.
-function agentScreenEntries(
-  feed: readonly FeedEntry[],
-  agent: Agent,
-  channels: readonly Channel[],
-): readonly FeedEntry[] {
-  const pendingByAgent = new Map<Agent, Set<string | null>>()
-  const result: FeedEntry[] = []
-
-  const addPending = (target: Agent, itemKey: string | null) => {
-    let items = pendingByAgent.get(target)
-    if (!items) {
-      items = new Set<string | null>()
-      pendingByAgent.set(target, items)
-    }
-    items.add(itemKey)
-  }
-
-  for (const entry of feed) {
-    if (entryHasChannel(entry, channels)) continue
-
-    if (entryInvolves(entry, agent)) {
-      result.push(entry)
-      if (entry.type === 'message' && entry.from === agent && entry.to !== 'user' && entry.to !== agent) {
-        addPending(entry.to, entry.itemId ?? null)
-      }
-      continue
-    }
-
-    if (entry.type !== 'message' || entry.from === 'user') continue
-    const itemKey = entry.itemId ?? null
-
-    if (entry.to === 'user') {
-      const pending = pendingByAgent.get(entry.from)
-      if (pending?.has(itemKey)) {
-        result.push(entry)
-        pending.delete(itemKey)
-      }
-    } else if (pendingByAgent.get(entry.from)?.has(itemKey) && entry.to !== entry.from) {
-      addPending(entry.to, itemKey)
-    }
-  }
-
-  return result
-}
-
-// Filtra antes de agrupar: na tela de um agente, um grupo misto mostra só as mensagens dele (P4).
+// Filtra antes de agrupar: numa thread filtrada por agente, um grupo misto mostra só as mensagens dele (P4).
 // Em #triagem, `triagingIds` são os cards em triagem e `threadAgents` os agentes ativos neles.
 export function screenEntries(
   feed: readonly FeedEntry[],
@@ -193,10 +133,6 @@ export function screenEntries(
   switch (screen.kind) {
     case 'all':
       return feed
-    case 'agent':
-      return agentScreenEntries(feed, screen.agent, channels)
-    case 'copy':
-      return feed.filter((entry) => entryInvolves(entry, screen.copyId) && !entryHasChannel(entry, channels))
     case 'channel':
       return feed.filter((entry) => entryInChannel(entry, screen.channel, channels))
     case 'thread': {
@@ -216,7 +152,8 @@ function entryHasItem(entry: FeedEntry): boolean {
     (entry.type === 'message' ||
       entry.type === 'task-result' ||
       entry.type === 'usage-limit-failed' ||
-      entry.type === 'turn-continuation') &&
+      entry.type === 'turn-continuation' ||
+      entry.type === 'permission-result') &&
     entry.itemId != null
   )
 }
@@ -225,7 +162,12 @@ function entryInChannel(entry: FeedEntry, target: number | typeof GENERAL_CHANNE
   if (entryHasItem(entry)) {
     return false
   }
-  if (entry.type === 'task-result' || entry.type === 'usage-limit-failed' || entry.type === 'turn-continuation') {
+  if (
+    entry.type === 'task-result' ||
+    entry.type === 'usage-limit-failed' ||
+    entry.type === 'turn-continuation' ||
+    entry.type === 'permission-result'
+  ) {
     const channel = entry.channelId ?? null
     return target === GENERAL_CHANNEL_NAME ? channel === GENERAL_CHANNEL_ID : channel === target
   }
@@ -285,16 +227,13 @@ export function partitionThread(entries: readonly FeedEntry[], windows: readonly
   return { visible, absorbed }
 }
 
-export function executionExtras(windows: readonly ExecutionWindow[], artifacts: readonly LinkedArtifact[]): TimelineExtra[] {
-  const runs: TimelineExtra[] = windows.map((window) => ({
-    time: window.startedAt - EXECUTION_START_GRACE_MS,
-    item: { type: 'task-run', key: `run-${window.id}`, executionId: window.id },
-  }))
-  const produced: TimelineExtra[] = artifacts.map((artifact) => ({
-    time: artifact.createdAt,
-    item: { type: 'artifact', key: `artifact-${artifact.id}`, artifact },
-  }))
-  return [...runs, ...produced].sort((a, b) => a.time - b.time)
+export function artifactExtras(artifacts: readonly LinkedArtifact[]): TimelineExtra[] {
+  return artifacts
+    .map((artifact) => ({
+      time: artifact.createdAt,
+      item: { type: 'artifact' as const, key: `artifact-${artifact.id}`, artifact },
+    }))
+    .sort((a, b) => a.time - b.time)
 }
 
 function stableEntryKey(entry: FeedEntry, occurrence: Map<string, number>): string {
@@ -338,36 +277,45 @@ export function buildTimeline(
   const items: TimelineItem[] = []
   const occurrence = new Map<string, number>()
   let nextExtra = 0
-  const flushExtrasUntil = (time: number) => {
-    while (
-      nextExtra < extras.length &&
-      (extras[nextExtra]!.item.type === 'decision'
-        ? extras[nextExtra]!.time < time
-        : extras[nextExtra]!.time <= time)
-    ) {
-      items.push(extras[nextExtra]!.item)
+  const flushExtrasUntil = (time: number, entry?: FeedEntry): TimelineItem[] => {
+    const afterEntry: TimelineItem[] = []
+    while (nextExtra < extras.length) {
+      const extra = extras[nextExtra]!
+      const isDecision = extra.item.type === 'decision'
+      const due = isDecision ? extra.time < time : extra.time <= time
+      if (!due) break
+      if (
+        extra.item.type === 'decision' &&
+        'agent' in extra &&
+        extra.agent !== undefined &&
+        entry?.type === 'message' &&
+        entry.to === 'user' &&
+        entry.from === extra.agent
+      ) {
+        afterEntry.push(extra.item)
+      } else {
+        items.push(extra.item)
+      }
       nextExtra += 1
     }
+    return afterEntry
   }
   feed.forEach((entry) => {
     // Erros vão para o canal #logs e popup da Actionbar, não para a conversa comum.
     if (entry.type === 'error' && !includeErrors) return
+    // Resultados de permissão (aprovado/negado/expirou/auto) não aparecem mais como linhas na timeline.
+    if (entry.type === 'permission-result') return
     const time = entryTime(entry)
-    if (time !== undefined) flushExtrasUntil(time)
+    const afterEntry = time !== undefined ? flushExtrasUntil(time, entry) : []
     const last = items.at(-1)
-    if (entry.type === 'permission-result' && isAutomaticPermission(entry)) {
-      if (last?.type === 'permissions' && last.agent === entry.agent) {
-        last.results.push(entry)
-      } else {
-        items.push({ type: 'permissions', key: stableEntryKey(entry, occurrence), agent: entry.agent, results: [entry] })
-      }
-    } else if (entry.type !== 'message' || !isBetweenAgents(entry)) {
+    if (entry.type !== 'message' || !isBetweenAgents(entry)) {
       items.push({ type: 'entry', key: stableEntryKey(entry, occurrence), entry })
     } else if (last?.type === 'group') {
       last.messages.push(entry)
     } else {
       items.push({ type: 'group', key: stableEntryKey(entry, occurrence), messages: [entry] })
     }
+    if (afterEntry.length > 0) items.push(...afterEntry)
   })
   flushExtrasUntil(Number.POSITIVE_INFINITY)
   return items

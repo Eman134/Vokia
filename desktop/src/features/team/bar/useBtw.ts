@@ -23,11 +23,12 @@ export interface BtwAsk {
   agent: string | null
   question: string
   itemId?: string | null
+  scope?: string
 }
 
 export function useBtw() {
   async function ask(args: BtwAsk): Promise<void> {
-    const scope = args.itemId ?? GLOBAL_BTW_SCOPE
+    const scope = args.scope ?? args.itemId ?? GLOBAL_BTW_SCOPE
     const id = state.nextId++
     const targetAgent = args.agent ?? DEFAULT_AGENT
     const base = { id, question: args.question }

@@ -1,10 +1,13 @@
 <script setup lang="ts">
-import { computed, nextTick, onMounted, onUnmounted, ref, useId, watch } from 'vue'
+import UiSelectionMark from '../../../ui/UiSelectionMark.vue'
+import { computed, nextTick, onMounted, ref, useId, watch } from 'vue'
 import { useI18n } from 'vue-i18n'
 import { ECONOMY_LEVELS, useEconomy } from '../../usage/useEconomy'
 import type { EconomyLevel } from '../../usage/economyApi'
 import UiButton from '../../../ui/UiButton.vue'
-import { INK_FOCUS_CLASSES } from '../../../ui/handDrawn'
+import { INK_FOCUS_CLASSES, SELECTED_ROW_CLASSES } from '../../../ui/handDrawn'
+import { useAnchoredPopover } from '../../../ui/useAnchoredPopover'
+import { useDismiss } from '../../../ui/useDismiss'
 
 const { t } = useI18n()
 const OPTION_CLASSES = `flex w-full cursor-pointer items-start gap-2 rounded-md px-2.5 py-2 text-left ${INK_FOCUS_CLASSES}`
@@ -14,9 +17,19 @@ const store = useEconomy()
 const open = ref(false)
 const rootRef = ref<HTMLElement>()
 const triggerRef = ref<{ $el: HTMLElement } | null>(null)
+const panelRef = ref<HTMLElement>()
 const optionRefs = ref<HTMLElement[]>([])
 const listId = useId()
 const buttonLabel = computed(() => t('economy.selectorLabel', { label: t(`economy.level.${store.level}.label`) }))
+const anchored = useAnchoredPopover({
+  anchor: () => rootRef.value,
+  panel: panelRef,
+  active: () => open.value,
+  placement: () => 'up',
+  align: () => 'left',
+  gap: 8,
+  estimatedWidth: 288,
+})
 
 watch(open, async (isOpen) => {
   if (!isOpen) return
@@ -43,25 +56,15 @@ function onListKeydown(event: KeyboardEvent): void {
   optionRefs.value[(focused + delta + count) % count]?.focus()
 }
 
-function onKeydown(event: KeyboardEvent): void {
-  if (open.value && event.key === 'Escape' && !event.defaultPrevented) close()
-}
-
-function onDocumentMouseDown(event: MouseEvent): void {
-  if (open.value && event.target instanceof Node && !rootRef.value?.contains(event.target)) {
-    open.value = false
-  }
-}
+useDismiss({
+  active: () => open.value,
+  roots: () => [rootRef.value, panelRef.value],
+  onOutside: () => (open.value = false),
+  onEscape: close,
+})
 
 onMounted(() => {
   void store.load()
-  window.addEventListener('keydown', onKeydown)
-  document.addEventListener('mousedown', onDocumentMouseDown)
-})
-
-onUnmounted(() => {
-  window.removeEventListener('keydown', onKeydown)
-  document.removeEventListener('mousedown', onDocumentMouseDown)
 })
 </script>
 
@@ -86,7 +89,8 @@ onUnmounted(() => {
         <path :d="LEAF_PATH" />
       </svg>
     </UiButton>
-    <div v-if="open" class="absolute left-0 bottom-full z-40 pb-2">
+    <Teleport to="body">
+      <div v-if="open" ref="panelRef" class="fixed z-50" :style="anchored.style.value">
       <ul
         :id="listId"
         role="listbox"
@@ -101,7 +105,7 @@ onUnmounted(() => {
             type="button"
             role="option"
             :aria-selected="level === store.level"
-            :class="[OPTION_CLASSES, level === store.level ? 'bg-hover' : 'hover:bg-hover']"
+            :class="[OPTION_CLASSES, level === store.level ? SELECTED_ROW_CLASSES : 'hover:bg-surface-2']"
             :data-testid="`economy-mode-option-${level}`"
             @click="select(level)"
           >
@@ -109,9 +113,11 @@ onUnmounted(() => {
               <span class="text-caption font-semibold text-ink">{{ t(`economy.level.${level}.label`) }}</span>
               <span class="text-small text-muted">{{ t(`economy.level.${level}.description`) }}</span>
             </span>
+            <UiSelectionMark v-if="level === store.level" />
           </button>
         </li>
       </ul>
     </div>
+    </Teleport>
   </div>
 </template>

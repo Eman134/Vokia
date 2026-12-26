@@ -46,7 +46,7 @@ enum Reply {
 }
 
 fn world() -> World {
-    let dir = std::env::temp_dir().join(format!(
+    let dir = crate::test_dirs::temp_dir().join(format!(
         "vokia-permission-broker-test-{}-{}",
         std::process::id(),
         NEXT_DIR.fetch_add(1, Ordering::SeqCst)
@@ -129,6 +129,7 @@ impl World {
                 agent: Agent::ember(),
                 project_id,
                 item_id: None,
+                room_id: None,
                 granted: &granted,
                 grant_per_session: per_session,
             }
@@ -320,7 +321,7 @@ fn set_mode(world: &World, mode: ExecutionMode) {
         .app
         .state::<AppState>()
         .permissions
-        .set_mode(world.app.handle(), world.project_id, mode)
+        .set_mode(world.app.handle(), crate::permissions::ExecutionOrigin::project(world.project_id), mode)
         .expect("o modo de execução deveria mudar");
 }
 
@@ -359,6 +360,7 @@ fn spawn_pending(world: &World, id: &str, command: &str) -> tauri::async_runtime
             granted: &granted,
             grant_per_session: false,
             item_id: None,
+            room_id: None,
         }
         .decide(request)
         .await
@@ -584,9 +586,9 @@ fn modo_de_execucao_nao_persiste_entre_execucoes_e_comeca_manual() {
     set_mode(&world, ExecutionMode::Bypass);
     let project_id = world.project_id;
 
-    assert_eq!(world.app.state::<AppState>().permissions.mode(project_id), ExecutionMode::Bypass);
+    assert_eq!(world.app.state::<AppState>().permissions.mode(world.app.handle(), &crate::permissions::ExecutionOrigin::project(project_id)), ExecutionMode::Bypass);
     let fresh = PermissionBroker::default();
-    assert_eq!(fresh.mode(project_id), ExecutionMode::Auto, "uma execução nova não pode herdar o modo");
+    assert_eq!(fresh.mode(world.app.handle(), &crate::permissions::ExecutionOrigin::project(project_id)), ExecutionMode::Auto, "uma execução nova não pode herdar o modo");
 }
 
 #[test]
@@ -596,7 +598,59 @@ fn modo_de_execucao_vale_so_para_o_projeto_em_que_foi_definido() {
 
     let broker = &world.app.state::<AppState>().permissions;
 
-    assert_eq!(broker.mode(world.project_id + 1), ExecutionMode::Auto);
+    assert_eq!(broker.mode(world.app.handle(), &crate::permissions::ExecutionOrigin::project(world.project_id + 1)), ExecutionMode::Auto);
+}
+
+fn origin(world: &World) -> ExecutionOrigin {
+    ExecutionOrigin::project(world.project_id)
+}
+
+#[test]
+fn bypass_de_uma_tela_nao_vaza_para_as_outras_nem_para_o_projeto() {
+    let world = world();
+    let project = origin(&world);
+    let channel = |id| ExecutionOrigin { channel_id: Some(id), ..project.clone() };
+    let card = |id: &str| ExecutionOrigin { item_id: Some(id.to_string()), ..project.clone() };
+    let room = |id: &str| ExecutionOrigin::room(world.project_id, id);
+    let broker = &world.app.state::<AppState>().permissions;
+    let screens = [channel(0), channel(7), card("T1"), card("T2"), room("a"), room("b")];
+
+    for screen in &screens {
+        broker.set_mode(world.app.handle(), screen.clone(), ExecutionMode::Bypass).unwrap();
+        for other in screens.iter().filter(|other| *other != screen).chain([&project]) {
+            assert_ne!(broker.mode(world.app.handle(), other), ExecutionMode::Bypass, "{screen:?} vazou para {other:?}");
+        }
+        broker.set_mode(world.app.handle(), screen.clone(), ExecutionMode::Manual).unwrap();
+    }
+}
+
+#[test]
+fn a_tela_vence_o_projeto_e_a_etapa_segue_o_card_e_o_canal() {
+    let world = world();
+    let broker = &world.app.state::<AppState>().permissions;
+    let handle = world.app.handle();
+    let step = ExecutionOrigin { item_id: Some("T1.2".to_string()), channel_id: Some(7), ..origin(&world) };
+    let expect = |mode| assert_eq!(broker.mode(handle, &step), mode);
+
+    set_mode(&world, ExecutionMode::Manual);
+    expect(ExecutionMode::Manual);
+    broker.set_mode(handle, ExecutionOrigin { channel_id: Some(7), ..origin(&world) }, ExecutionMode::Planning).unwrap();
+    expect(ExecutionMode::Planning);
+    broker.set_mode(handle, ExecutionOrigin { item_id: Some("T1".to_string()), ..origin(&world) }, ExecutionMode::Bypass).unwrap();
+    expect(ExecutionMode::Bypass);
+}
+
+#[test]
+fn projeto_sem_modo_escolhido_usa_o_padrao_salvo_dele_e_depois_o_global() {
+    let world = world();
+    let broker = PermissionBroker::default();
+    let mode = |id| broker.mode(world.app.handle(), &ExecutionOrigin::project(id));
+    world.db().save_setting("default_execution_mode", "manual").unwrap();
+    let saved = json!({ world.project_id.to_string(): "planejamento" }).to_string();
+    world.db().save_setting("project_execution_modes", &saved).unwrap();
+
+    assert_eq!(mode(world.project_id), ExecutionMode::Planning);
+    assert_eq!(mode(world.project_id + 1), ExecutionMode::Manual);
 }
 
 fn permission_results(world: &World) -> Vec<Value> {
@@ -625,10 +679,71 @@ fn resposta_do_usuario_a_permissao_fica_no_historico_ate_limpar_a_conversa() {
     assert!(results[0]["detail"].as_str().unwrap().contains("cd /a"));
     assert_eq!(results[0]["agent"], Agent::ember().as_str());
 
-    let other_agent = ClearConversationScope { agent: Some("outro".to_string()), kind: Some("agent".to_string()), ..Default::default() };
-    world.db().clear_messages_scoped(world.project_id, Some(&other_agent)).unwrap();
-    assert_eq!(permission_results(&world).len(), 2, "limpar a conversa de outro agente não apaga estes");
+    assert!(results.iter().all(|result| result["channelId"] == 0), "sem card nem canal, o resultado é do #geral");
+    let other_channel = ClearConversationScope { kind: Some("channel".to_string()), channel_id: Some(7), ..Default::default() };
+    world.db().clear_messages_scoped(world.project_id, Some(&other_channel)).unwrap();
+    assert_eq!(permission_results(&world).len(), 2, "limpar outro canal não apaga estes");
+
+    let direct = json!({ "projectId": world.project_id, "scope": { "kind": "agent", "agent": "ember" } });
+    let refused = tauri::async_runtime::block_on(dispatch(world.app.handle(), None, "clear_conversation", direct))
+        .expect("clear_conversation reconhecido");
+    assert!(refused.is_err(), "escopo desconhecido não pode apagar o projeto inteiro");
+    assert_eq!(permission_results(&world).len(), 2);
 
     world.db().clear_messages_scoped(world.project_id, None).unwrap();
     assert!(permission_results(&world).is_empty());
+}
+
+#[test]
+fn modo_prototipo_libera_tools_artefatos_e_pastas_temporarias_sem_perguntar() {
+    let world = world();
+    set_mode(&world, ExecutionMode::Manual);
+    let broker = &world.app.state::<AppState>().permissions;
+
+    let data_dir = world.app.path().app_data_dir().unwrap();
+    let proto_file = data_dir
+        .join("artifacts")
+        .join(world.project_id.to_string())
+        .join("art-1")
+        .join("frames")
+        .join("home.html");
+    let vokia_temp_file = data_dir.join("temp").join("proto-snippet.html");
+    let sys_temp_file = std::env::temp_dir().join("vokia-proto-tmp.html");
+
+    // Ferramentas de protótipo e pastas de artefatos/temp do Vokia são liberadas mesmo em modo manual.
+    for (tool, input) in [
+        ("mcp__vokia__prototype_put_frame", json!({ "id": "art-1", "frameId": "home" })),
+        ("prototype_patch_frame", json!({ "id": "art-1", "frameId": "home" })),
+        (EDIT, json!({ "file_path": proto_file.to_string_lossy() })),
+        ("Write", json!({ "file_path": vokia_temp_file.to_string_lossy() })),
+    ] {
+        let (verdict, prompt) = world.ask(false, tool, input, Reply::NoPromptExpected);
+        assert!(prompt.is_none(), "não deveria perguntar para {tool}");
+        assert_eq!(verdict, PermissionVerdict::Allow);
+    }
+
+    // Fora do modo protótipo, temp do sistema ainda pede permissão em modo manual.
+    let (_, prompt_before) = world.ask(
+        false,
+        "Write",
+        json!({ "file_path": sys_temp_file.to_string_lossy() }),
+        ALLOW_ONCE,
+    );
+    assert!(prompt_before.is_some());
+
+    // Com modo protótipo ativo, temp do sistema e comandos sobre pasta de protótipo/temp passam sem perguntar.
+    broker.set_prototype_mode(world.project_id, true).unwrap();
+    let (verdict_tmp, prompt_tmp) = world.ask(
+        false,
+        "Write",
+        json!({ "file_path": sys_temp_file.to_string_lossy() }),
+        Reply::NoPromptExpected,
+    );
+    assert!(prompt_tmp.is_none());
+    assert_eq!(verdict_tmp, PermissionVerdict::Allow);
+
+    let cmd = format!("cat \"{}\"", proto_file.to_string_lossy());
+    let (verdict_cmd, prompt_cmd) = world.ask(false, BASH, json!({ "command": cmd }), Reply::NoPromptExpected);
+    assert!(prompt_cmd.is_none());
+    assert_eq!(verdict_cmd, PermissionVerdict::Allow);
 }

@@ -435,7 +435,7 @@ fn comandos_de_uso_estao_expostos_no_dispatcher_e_respeitam_single_flight() {
     assert_eq!(get_meta["domain"], "usage");
     assert!(get_meta["inputSchema"]["properties"]["providerId"].is_object());
 
-    let dir = std::env::temp_dir().join(format!(
+    let dir = crate::test_dirs::temp_dir().join(format!(
         "vokia-usage-cmd-test-{}",
         std::process::id()
     ));

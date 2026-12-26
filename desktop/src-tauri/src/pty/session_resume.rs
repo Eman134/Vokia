@@ -8,7 +8,7 @@ use rusqlite::{Connection, OpenFlags};
 use crate::providers::ProviderProtocol;
 
 const SQLITE_BUSY_TIMEOUT_MS: u64 = 100;
-const CLOCK_SKEW_GRACE_MS: u64 = 5_000;
+pub const CLOCK_SKEW_GRACE_MS: u64 = 5_000;
 
 /// Contrato polimórfico implementado por cada provedor em sua própria pasta.
 /// O núcleo `pty` depende apenas desta abstração (inversão de dependência).
@@ -29,8 +29,20 @@ pub trait PtySessionDriver: Send + Sync {
         false
     }
 
-    fn rechecks_for_newer_session(&self) -> bool {
+    /// Sessão que o processo `pid` tem aberta agora, para CLIs que publicam esse vínculo.
+    fn session_id_of_process(&self, _roots: &[PathBuf], _pid: u32, _spawned_at_ms: u64) -> Option<String> {
+        None
+    }
+
+    /// A CLI implementa `settled_since_ms`.
+    fn supports_hibernation(&self) -> bool {
         false
+    }
+
+    /// Última atividade gravada da sessão, só quando o turno terminou e nada ficou agendado para acordá-la.
+    /// `None` quando a CLI não permite saber: o processo não pode ser fechado sem risco de perder trabalho.
+    fn settled_since_ms(&self, _roots: &[PathBuf], _session_id: &str, _cwd: &str) -> Option<u64> {
+        None
     }
 
     fn model_flag<'a>(&self, _custom_flag: Option<&'a str>) -> &'a str {
@@ -143,7 +155,7 @@ pub fn resolve_driver<'a>(
     fallback
 }
 
-/// Função global única para extrair o ID de resume da saída do PTY delegando ao driver polimórfico.
+/// Extrai o ID de resume da saída do PTY delegando ao driver polimórfico.
 pub fn extract_resume_session_id_from_output(
     driver: &dyn PtySessionDriver,
     raw_output: &str,
@@ -168,7 +180,7 @@ pub fn extract_resume_session_id_from_output(
     None
 }
 
-/// Função global única para verificar se uma sessão salva ainda existe em disco antes de retomar.
+/// Verifica se uma sessão salva ainda existe em disco antes de retomar.
 pub fn session_exists_on_disk(
     driver: &dyn PtySessionDriver,
     roots: &[PathBuf],
@@ -185,7 +197,7 @@ pub fn session_exists_on_disk(
     driver.session_exists(roots, id, cwd)
 }
 
-/// Função global única para tirar o snapshot de sessões já existentes antes do spawn.
+/// Tira o snapshot de sessões já existentes antes do spawn.
 pub fn snapshot_existing_session_ids(
     driver: &dyn PtySessionDriver,
     roots: &[PathBuf],
@@ -197,7 +209,7 @@ pub fn snapshot_existing_session_ids(
     driver.snapshot_existing_ids(roots, cwd)
 }
 
-/// Função global única para descobrir a sessão recém-criada por um terminal no `cwd`.
+/// Descobre a sessão recém-criada por um terminal no `cwd`.
 pub fn discover_session_id(
     driver: &dyn PtySessionDriver,
     roots: &[PathBuf],
@@ -410,127 +422,5 @@ pub fn is_missing_session_error(raw_output: &str) -> bool {
 }
 
 #[cfg(test)]
-mod tests {
-    use super::*;
-    use std::time::SystemTime;
-
-    struct FakeDriver {
-        candidates: Vec<(String, u64)>,
-        exists: bool,
-    }
-
-    impl PtySessionDriver for FakeDriver {
-        fn id(&self) -> &'static str {
-            "fake"
-        }
-
-        fn matches_program(&self, stem: &str) -> bool {
-            stem == "fakecli"
-        }
-
-        fn matches_provider(&self, provider_id: &str, _protocol: ProviderProtocol) -> bool {
-            provider_id == "fake"
-        }
-
-        fn extract_resume_id_from_tokens(&self, tokens: &[&str]) -> Option<String> {
-            extract_flag_value(tokens, &["--fake-resume"]).map(ToString::to_string)
-        }
-
-        fn session_exists(&self, _roots: &[PathBuf], _session_id: &str, _cwd: &str) -> bool {
-            self.exists
-        }
-
-        fn list_session_candidates(
-            &self,
-            _roots: &[PathBuf],
-            _cwd_key: &str,
-            _min_time_ms: Option<u64>,
-        ) -> Vec<(String, u64)> {
-            self.candidates.clone()
-        }
-    }
-
-    struct FallbackDriver;
-
-    impl PtySessionDriver for FallbackDriver {
-        fn id(&self) -> &'static str {
-            "fallback"
-        }
-
-        fn matches_program(&self, _stem: &str) -> bool {
-            false
-        }
-
-        fn matches_provider(&self, _provider_id: &str, _protocol: ProviderProtocol) -> bool {
-            false
-        }
-
-        fn supports_session_resume(&self) -> bool {
-            false
-        }
-    }
-
-    #[test]
-    fn generates_valid_uuid_v4() {
-        let a = new_uuid_v4().unwrap();
-        let b = new_uuid_v4().unwrap();
-        assert_ne!(a, b);
-        assert!(is_uuid_like(&a));
-        assert!(is_uuid_like(&b));
-        assert_eq!(&a[14..15], "4");
-    }
-
-    #[test]
-    fn resolves_driver_polymorphically_and_guards_shell_wrappers() {
-        let fake = FakeDriver {
-            candidates: Vec::new(),
-            exists: false,
-        };
-        let fallback = FallbackDriver;
-        let drivers: [&dyn PtySessionDriver; 1] = [&fake];
-
-        assert_eq!(
-            resolve_driver(&drivers, &fallback, "custom", ProviderProtocol::GenericCli, "fakecli").id(),
-            "fake"
-        );
-        assert_eq!(
-            resolve_driver(&drivers, &fallback, "fake", ProviderProtocol::GenericCli, "other").id(),
-            "fake"
-        );
-        assert_eq!(
-            resolve_driver(&drivers, &fallback, "fake", ProviderProtocol::GenericCli, "pwsh").id(),
-            "fallback"
-        );
-    }
-
-    #[test]
-    fn global_functions_dispatch_to_driver_and_filter_claimed_or_stale_candidates() {
-        let now_ms = SystemTime::now()
-            .duration_since(UNIX_EPOCH)
-            .unwrap()
-            .as_millis() as u64;
-        let fake = FakeDriver {
-            candidates: vec![
-                ("old-id".to_string(), now_ms - 60_000),
-                ("pre-id".to_string(), now_ms + 100),
-                ("claimed-id".to_string(), now_ms + 200),
-                ("winner-id".to_string(), now_ms + 300),
-            ],
-            exists: true,
-        };
-
-        let out = "\x1b[32mResume:\x1b[0m\r\nfakecli --fake-resume \"abc-123\"\r\n";
-        assert_eq!(
-            extract_resume_session_id_from_output(&fake, out).as_deref(),
-            Some("abc-123")
-        );
-        assert!(session_exists_on_disk(&fake, &[], "abc-123", "C:/Vokia"));
-
-        let pre = HashSet::from(["pre-id".to_string()]);
-        let claimed = HashSet::from(["claimed-id".to_string()]);
-        assert_eq!(
-            discover_session_id(&fake, &[], "C:/Vokia", now_ms, &pre, &claimed).as_deref(),
-            Some("winner-id")
-        );
-    }
-}
+#[path = "../../tests/pty_session_resume_tests.rs"]
+mod tests;

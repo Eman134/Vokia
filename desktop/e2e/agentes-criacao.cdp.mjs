@@ -9,7 +9,7 @@ import { createComposer, STORE } from './composer-comum.mjs'
 import { BUTTON_BY_TEXT, CELL_ADD, createMapDialog, DIALOG, HEADER_ADD, SHIFT } from './mapa-dialogo-comum.mjs'
 
 const [MODE, PHASE] = process.argv.slice(2)
-const IDENTIFIER = 'com.vokia.desktop.e2e50c'
+const IDENTIFIER = process.env.IDENTIFIER ?? 'com.vokia.desktop.e2e50c'
 const DATA_DIR = process.env.PERSIST_DATA_DIR
 const OUT_DIR = process.env.PERSIST_OUT_DIR ?? 'e2e/evidencias-50c'
 const FAKE_DIR = process.env.FAKE_CLAUDE_DIR
@@ -250,7 +250,7 @@ async function criar() {
   verify('crit 3: o agents.json em disco tem a Bia com os mesmos dados', same([onDisk?.name, onDisk?.role, onDisk?.avatar, onDisk?.cli, onDisk?.model], ['Bia', 'Designer', 'onix', 'claude', 'sonnet']), onDisk)
 
   // "@Bia" sem reiniciar e pedido com --model sonnet.
-  await evaluate(`${STORE('navigation')}.goTo('conversas')`)
+  await evaluate(`${STORE('navigation')}.openConversation()`)
   await sleep(SETTLE_MS)
   await composer.focus()
   await composer.clear()
@@ -285,7 +285,7 @@ async function reinicio() {
   const profile = (await listed()).agents.find((agent) => agent.id === 'bia')
   verify('crit 5: list_agents devolve os mesmos dados da Bia (Designer, onix, claude, sonnet)', same([profile?.name, profile?.role, profile?.avatar, profile?.cli, profile?.model], ['Bia', 'Designer', 'onix', 'claude', 'sonnet']), profile)
   await composer.installRequestLog()
-  await evaluate(`${STORE('navigation')}.goTo('conversas')`)
+  await evaluate(`${STORE('navigation')}.openConversation()`)
   await sleep(SETTLE_MS)
   fake.reset({})
   const sent = await composer.sendText('@Bia retome')

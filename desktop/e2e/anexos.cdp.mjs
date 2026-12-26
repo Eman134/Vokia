@@ -53,7 +53,7 @@ const SETTLE_MS = 400
 const LABELS = { png: 'imagem', txt: 'arquivo', bin: 'arquivo', pdf: 'PDF' }
 
 const kit = createKit({
-  identifier: 'com.vokia.desktop.e2eanexos',
+  identifier: process.env.IDENTIFIER ?? 'com.vokia.desktop.e2eanexos',
   dataDir: DATA_DIR,
   outDir: OUT_DIR,
   phase: PHASE,

@@ -4,13 +4,19 @@ use serde::{Deserialize, Serialize};
 use crate::claude::{TurnActivity, TurnUsage};
 use crate::events::{Agent, RequestProposal, Speaker, VokiaEvent};
 
+use super::task_card_updates::clear_old_updates;
 use super::answered_history::clear_answered_history;
 use super::connection::Db;
 use super::error::DbError;
 
 const HISTORY_LIMIT: i64 = 500;
-// O #geral é o canal 0; channel_id nulo é a conversa direta com um agente.
+// O #geral é o canal 0; channel_id nulo só existe em mensagem de card ou gravada antes do canal obrigatório.
 pub const GENERAL_CHANNEL_ID: i64 = 0;
+
+/// Não existe conversa individual: sem canal nem card, a mensagem pertence ao #geral.
+pub fn anchored_channel(channel_id: Option<i64>, item_id: Option<&str>) -> Option<i64> {
+    channel_id.or_else(|| item_id.is_none().then_some(GENERAL_CHANNEL_ID))
+}
 
 // O cartão de conclusão vai na própria tabela de mensagens: a ordem por id e o clear_messages valem para ele também.
 #[derive(Clone, Debug, Serialize, Deserialize)]
@@ -26,7 +32,6 @@ pub struct StoredTaskResult {
 #[serde(rename_all = "camelCase")]
 pub struct ClearConversationScope {
     pub kind: Option<String>,
-    pub agent: Option<String>,
     pub channel_id: Option<i64>,
     pub item_id: Option<String>,
     #[serde(default)]
@@ -53,7 +58,7 @@ impl Db {
         if let Some(msg_id) = id {
             return conn
                 .query_row(
-                    "SELECT id, from_agent, to_agent, text, time FROM messages WHERE project_id = ?1 AND id = ?2 LIMIT 1",
+                    "SELECT id, from_agent, to_agent, text, created_at FROM messages WHERE project_id = ?1 AND id = ?2 LIMIT 1",
                     params![project_id, msg_id],
                     |row| {
                         Ok(ReferencedMessage {
@@ -69,7 +74,7 @@ impl Db {
                 .map_err(Into::into);
         }
         conn.query_row(
-            "SELECT id, from_agent, to_agent, text, time FROM messages WHERE project_id = ?1 AND time = ?2 ORDER BY id DESC LIMIT 1",
+            "SELECT id, from_agent, to_agent, text, created_at FROM messages WHERE project_id = ?1 AND created_at = ?2 ORDER BY id DESC LIMIT 1",
             params![project_id, time],
             |row| {
                 Ok(ReferencedMessage {
@@ -85,6 +90,19 @@ impl Db {
         .map_err(Into::into)
     }
 
+    pub fn last_card_reply(&self, project_id: i64, item_id: &str) -> Result<Option<String>, DbError> {
+        Ok(self
+            .conn()?
+            .query_row(
+                "SELECT text FROM messages WHERE project_id = ?1 AND item_id = ?2 AND from_agent <> 'user' \
+                 AND to_agent = 'user' AND trim(text) <> '' ORDER BY id DESC LIMIT 1",
+                params![project_id, item_id],
+                |row| row.get(0),
+            )
+            .optional()?)
+    }
+
+    #[cfg_attr(not(test), allow(dead_code))]
     pub fn clear_messages(&self, project_id: i64) -> Result<(), DbError> {
         self.clear_messages_scoped(project_id, None)
     }
@@ -106,26 +124,6 @@ impl Db {
         }
         let kind = scope.and_then(|s| s.kind.as_deref()).unwrap_or("all");
         match kind {
-            "agent" | "copy" => {
-                if let Some(agent) = scope.and_then(|s| s.agent.as_deref()) {
-                    tx.execute(
-                        "DELETE FROM messages WHERE project_id = ?1 AND channel_id IS NULL AND item_id IS NULL AND (\"from\" = ?2 OR \"to\" = ?2)",
-                        params![project_id, agent],
-                    )?;
-                    tx.execute(
-                        "DELETE FROM agent_sessions WHERE project_id = ?1 AND agent = ?2",
-                        params![project_id, agent],
-                    )?;
-                    tx.execute(
-                        "DELETE FROM agent_card_sessions WHERE project_id = ?1 AND agent = ?2",
-                        params![project_id, agent],
-                    )?;
-                    tx.execute(
-                        "DELETE FROM turn_work_steps WHERE project_id = ?1 AND agent = ?2",
-                        params![project_id, agent],
-                    )?;
-                }
-            }
             "general" => {
                 tx.execute(
                     "DELETE FROM messages WHERE project_id = ?1 AND channel_id = ?2 AND item_id IS NULL",
@@ -150,6 +148,7 @@ impl Db {
                         "DELETE FROM turn_work_steps WHERE project_id = ?1 AND card_id = ?2",
                         params![project_id, item_id],
                     )?;
+                    clear_old_updates(&tx, project_id, Some(item_id))?;
                 }
             }
             "triage" => {
@@ -168,6 +167,7 @@ impl Db {
             }
             _ => {
                 tx.execute("DELETE FROM messages WHERE project_id = ?1", [project_id])?;
+                clear_old_updates(&tx, project_id, None)?;
                 tx.execute(
                     "DELETE FROM agent_sessions WHERE project_id = ?1",
                     [project_id],
@@ -213,6 +213,7 @@ impl Db {
             .map(serde_json::to_string)
             .transpose()
             .map_err(|error| DbError::MessageActivityData(error.to_string()))?;
+        let channel_id = anchored_channel(channel_id, item_id);
         let mut conn = self.conn()?;
         let tx = conn.transaction()?;
         let inserted = tx.execute(
@@ -256,6 +257,7 @@ impl Db {
     ) -> Result<(), DbError> {
         let json = serde_json::to_string(result)
             .map_err(|error| DbError::MessageActivityData(error.to_string()))?;
+        let channel_id = anchored_channel(channel_id, item_id);
         let mut conn = self.conn()?;
         let tx = conn.transaction()?;
         let inserted = tx.execute(
@@ -364,21 +366,6 @@ impl Db {
                 )?;
                 iter.collect::<rusqlite::Result<Vec<_>>>()?
             }
-            HistoryScope::Agent(agent) => {
-                let mut stmt = conn.prepare(
-                    "SELECT id, from_agent, to_agent, text, created_at, channel_id, activity, request_proposal, usage, task_result, item_id \
-                     FROM messages \
-                     WHERE project_id = ?1 AND channel_id IS NULL AND item_id IS NULL \
-                       AND (from_agent = ?2 OR to_agent = ?2) \
-                       AND (?3 IS NULL OR id < ?3) \
-                     ORDER BY id DESC LIMIT ?4",
-                )?;
-                let iter = stmt.query_map(
-                    params![project_id, agent, before_id, fetch_limit],
-                    map_message_row,
-                )?;
-                iter.collect::<rusqlite::Result<Vec<_>>>()?
-            }
         };
 
         let has_more = raw_rows.len() > effective_limit;
@@ -483,7 +470,6 @@ pub enum HistoryScope {
     General,
     Channel(i64),
     Thread(String),
-    Agent(String),
 }
 
 #[derive(Clone, Debug, Serialize)]

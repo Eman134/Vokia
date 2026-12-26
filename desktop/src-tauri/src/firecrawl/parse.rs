@@ -50,6 +50,8 @@ pub async fn parse_file(
 
     crate::tls::install_crypto_provider();
     let client = reqwest::Client::builder()
+        .connect_timeout(std::time::Duration::from_secs(15))
+        .timeout(std::time::Duration::from_secs(120))
         .build()
         .map_err(|error| format!("Falha ao inicializar cliente HTTP: {error}"))?;
     let mut request = client

@@ -87,7 +87,7 @@ pub(in crate::orchestrator) fn interpreter_role(
     )
 }
 
-// Sem times cadastrados, o interpretador vê só o elenco (o líder já está na introdução).
+// Sem flows cadastrados, o interpretador vê só o elenco (o líder já está na introdução).
 pub(super) fn team_map_text(
     team: &Team,
     orchestration: Option<&OrchestrationSnapshot>,

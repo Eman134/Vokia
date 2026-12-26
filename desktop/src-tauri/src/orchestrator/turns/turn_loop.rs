@@ -81,10 +81,13 @@ pub(super) struct TurnLoop<'a, 's> {
     pub(super) locale: Locale,
     has_mcp_server: bool,
     pub(super) chain_verified: bool,
+    pub(super) chain_changed_project: bool,
     // Um lote é a entrega de trabalho até o próximo fim de cadeia; só ele exige revisão, e cada lote novo volta a exigi-la.
     pub(super) lote_open: bool,
     pub(super) rejections: u32,
     pub(super) question_round_asked: bool,
+    pub(super) advisor_review_rounds: u32,
+    pub(super) advisor_last_feedback: Option<String>,
 }
 
 impl<'a, 's> TurnLoop<'a, 's> {
@@ -110,9 +113,12 @@ impl<'a, 's> TurnLoop<'a, 's> {
             continuation,
             locale,
             chain_verified: false,
+            chain_changed_project: false,
             lote_open: false,
             rejections: 0,
             question_round_asked: false,
+            advisor_review_rounds: 0,
+            advisor_last_feedback: None,
         }
     }
 
@@ -180,6 +186,8 @@ impl<'a, 's> TurnLoop<'a, 's> {
         let exchange = self.exchange;
         let project_id = self.project_id();
         let card = exchange.card_context();
+        let (opening_note, follow_up_note) =
+            super::super::plan_approval::mode_notes(exchange.app, &exchange.origin(), tool_mode, self.locale);
         let prompts = with_cache(exchange.state, project_id, |cache| {
             Ok(StepPrompts::build(
                 cache,
@@ -191,7 +199,7 @@ impl<'a, 's> TurnLoop<'a, 's> {
                 self.locale,
             ))
         })?
-        .with_note(super::super::plan_approval::mode_note(exchange.app, project_id, tool_mode, self.locale))
+        .with_mode_notes(opening_note, follow_up_note)
         .with_current_card(exchange.current_card_pointer().as_deref());
         super::super::emit::set_agent_channel(exchange.app, project_id, &self.turn.speaker, exchange.item_id, exchange.channel_id);
         Ok(prompts)
@@ -211,7 +219,7 @@ impl<'a, 's> TurnLoop<'a, 's> {
                 self.project_id(),
                 Speaker::from(self.turn.speaker.clone()),
                 self.exchange.scope(),
-                &error.user_message(),
+                &error.user_message_in(self.locale),
             );
         }
         Err(error)
@@ -234,6 +242,7 @@ impl<'a, 's> TurnLoop<'a, 's> {
             cancelled: self.cancelled(),
             pending_verification_items: Vec::new(),
             has_verification_evidence: self.chain_verified,
+            changed_project: self.chain_changed_project,
             is_leader: false,
             has_pending_plan_criteria: false,
             awaiting_plan_approval: false,

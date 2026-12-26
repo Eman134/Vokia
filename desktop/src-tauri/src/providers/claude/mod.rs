@@ -1,11 +1,13 @@
+mod transcript;
+
 use std::collections::BTreeMap;
 use std::fs;
-use std::path::PathBuf;
+use std::path::{Path, PathBuf};
 
 use crate::providers::ProviderProtocol;
 use crate::pty::session_resume::{
     dirs_home, env_value, extract_flag_value, has_any_flag, is_safe_session_token, is_uuid_like,
-    modified_ms, push_unique, PtySessionDriver,
+    modified_ms, push_unique, PtySessionDriver, CLOCK_SKEW_GRACE_MS,
 };
 
 const APPEND_SYSTEM_PROMPT_FLAG: &str = "--append-system-prompt";
@@ -27,6 +29,26 @@ pub fn encode_project_dir(cwd: &str) -> String {
         .collect()
 }
 
+// Procura primeiro na pasta do cwd; a sessão pode ter sido gravada em outra (worktree, pasta renomeada).
+fn session_file(roots: &[PathBuf], session_id: &str, cwd: &str) -> Option<PathBuf> {
+    let filename = format!("{session_id}.jsonl");
+    let has_content = |path: &Path| path.metadata().is_ok_and(|m| m.is_file() && m.len() > 0);
+    let encoded_cwd = (!cwd.trim().is_empty()).then(|| encode_project_dir(cwd));
+    roots.iter().find_map(|projects_dir| {
+        encoded_cwd
+            .iter()
+            .map(|encoded| projects_dir.join(encoded).join(&filename))
+            .find(|path| has_content(path))
+            .or_else(|| {
+                fs::read_dir(projects_dir)
+                    .ok()?
+                    .flatten()
+                    .map(|entry| entry.path().join(&filename))
+                    .find(|path| has_content(path))
+            })
+    })
+}
+
 impl PtySessionDriver for ClaudePtyDriver {
     fn id(&self) -> &'static str {
         "claude"
@@ -44,8 +66,18 @@ impl PtySessionDriver for ClaudePtyDriver {
         true
     }
 
-    fn rechecks_for_newer_session(&self) -> bool {
-        true
+    // O Claude Code grava `<config>/sessions/<pid>.json` e o atualiza no `/clear` e no `/resume`.
+    fn session_id_of_process(&self, roots: &[PathBuf], pid: u32, spawned_at_ms: u64) -> Option<String> {
+        roots.iter().find_map(|projects_dir| {
+            let path = projects_dir.parent()?.join("sessions").join(format!("{pid}.json"));
+            let entry: serde_json::Value = serde_json::from_str(&fs::read_to_string(path).ok()?).ok()?;
+            // PID reaproveitado pelo sistema: o arquivo de um processo anterior não vale.
+            if entry.get("startedAt")?.as_u64()? < spawned_at_ms.saturating_sub(CLOCK_SKEW_GRACE_MS) {
+                return None;
+            }
+            let id = entry.get("sessionId")?.as_str()?;
+            is_uuid_like(id).then(|| id.to_string())
+        })
     }
 
     fn apply_fresh_session_id(&self, args: &mut Vec<String>, session_id: &str) -> bool {
@@ -94,32 +126,16 @@ impl PtySessionDriver for ClaudePtyDriver {
     }
 
     fn session_exists(&self, roots: &[PathBuf], session_id: &str, cwd: &str) -> bool {
-        let filename = format!("{session_id}.jsonl");
-        let encoded_cwd = (!cwd.trim().is_empty()).then(|| encode_project_dir(cwd));
+        session_file(roots, session_id, cwd).is_some()
+    }
 
-        for projects_dir in roots {
-            if let Some(ref encoded) = encoded_cwd {
-                let candidate = projects_dir.join(encoded).join(&filename);
-                if candidate
-                    .metadata()
-                    .is_ok_and(|m| m.is_file() && m.len() > 0)
-                {
-                    return true;
-                }
-            }
-            if let Ok(entries) = fs::read_dir(projects_dir) {
-                for entry in entries.flatten() {
-                    let candidate = entry.path().join(&filename);
-                    if candidate
-                        .metadata()
-                        .is_ok_and(|m| m.is_file() && m.len() > 0)
-                    {
-                        return true;
-                    }
-                }
-            }
-        }
-        false
+    fn supports_hibernation(&self) -> bool {
+        true
+    }
+
+    fn settled_since_ms(&self, roots: &[PathBuf], session_id: &str, cwd: &str) -> Option<u64> {
+        let path = session_file(roots, session_id, cwd)?;
+        transcript::is_settled(&path).then(|| modified_ms(&path))
     }
 
     fn list_session_candidates(
@@ -168,45 +184,5 @@ impl PtySessionDriver for ClaudePtyDriver {
 }
 
 #[cfg(test)]
-mod tests {
-    use super::*;
-    use std::collections::HashSet;
-    use std::time::{SystemTime, UNIX_EPOCH};
-    use crate::pty::session_resume::{
-        discover_session_id, extract_resume_session_id_from_output, new_uuid_v4,
-        session_exists_on_disk, snapshot_existing_session_ids,
-    };
-
-    #[test]
-    fn extracts_claude_resume_from_output_and_discovers_on_disk() {
-        let out = "\x1b[32mResume this session with:\x1b[0m\r\nclaude --resume 572999ed-9684-4648-b55b-5317cbd989d4\r\n";
-        assert_eq!(
-            extract_resume_session_id_from_output(&CLAUDE_PTY_DRIVER, out).as_deref(),
-            Some("572999ed-9684-4648-b55b-5317cbd989d4")
-        );
-
-        let root = std::env::temp_dir().join(format!("vokia-claude-drv-{}", new_uuid_v4().unwrap()));
-        let cwd = root.join("Vokia");
-        let cwd_str = cwd.to_string_lossy().to_string();
-        let proj = root.join("projects").join(encode_project_dir(&cwd_str));
-        fs::create_dir_all(&proj).unwrap();
-
-        let old_id = "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa";
-        let new_id = "bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb";
-        fs::write(proj.join(format!("{old_id}.jsonl")), "{}\n").unwrap();
-
-        let roots = vec![root.join("projects")];
-        assert!(session_exists_on_disk(&CLAUDE_PTY_DRIVER, &roots, old_id, &cwd_str));
-        assert!(!session_exists_on_disk(&CLAUDE_PTY_DRIVER, &roots, new_id, &cwd_str));
-
-        let pre = snapshot_existing_session_ids(&CLAUDE_PTY_DRIVER, &roots, &cwd_str);
-        let now_ms = SystemTime::now().duration_since(UNIX_EPOCH).unwrap().as_millis() as u64;
-        fs::write(proj.join(format!("{new_id}.jsonl")), "{}\n").unwrap();
-
-        assert_eq!(
-            discover_session_id(&CLAUDE_PTY_DRIVER, &roots, &cwd_str, now_ms, &pre, &HashSet::new()).as_deref(),
-            Some(new_id)
-        );
-        let _ = fs::remove_dir_all(&root);
-    }
-}
+#[path = "../../../tests/claude_provider_tests.rs"]
+mod tests;

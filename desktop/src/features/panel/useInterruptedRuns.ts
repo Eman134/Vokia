@@ -1,5 +1,6 @@
 import { ref } from 'vue'
 import { defineStore } from 'pinia'
+import { useProjectScopedLoad } from '../projects/useProjectScopedLoad'
 import { useFeed } from '../team/useFeed'
 import {
   discardInterruptedRun,
@@ -18,13 +19,18 @@ export const useInterruptedRuns = defineStore('interruptedRuns', () => {
     feed.feed.push({ type: 'error', message: String(error) })
   }
 
-  async function load(): Promise<void> {
-    try {
-      runs.value = await listInterruptedRuns()
-    } catch (error) {
-      reportError(error)
+  const load = useProjectScopedLoad(async (projectId, isCurrent) => {
+    if (projectId === undefined) {
+      runs.value = []
+      return
     }
-  }
+    try {
+      const listed = await listInterruptedRuns()
+      if (isCurrent()) runs.value = listed
+    } catch (error) {
+      if (isCurrent()) reportError(error)
+    }
+  })
 
   // Só na carga do app: abre o painel na aba Agora quando há interrompidos, sem reabri-lo depois que o usuário fechar.
   async function start(): Promise<void> {

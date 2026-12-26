@@ -6,8 +6,8 @@ use tauri::{AppHandle, Manager};
 use crate::db::{ArtifactDocument, DbState};
 use crate::i18n::{format, locale_from_app, Locale};
 
-use super::history::snapshot_before_write;
-use super::lint::{ensure_frame_size, lint_frame_html, MAX_FRAMES};
+use super::history::{snapshot_before_write, writer_id};
+use super::lint::{ensure_frame_size, lint_frame_html};
 use super::model::{
     default_height, default_width, load_prototype, save_prototype, PrototypeDocument, PrototypeFrame, PrototypeNode,
     PrototypeTokens, PrototypeWrite,
@@ -157,9 +157,10 @@ pub(crate) fn prototype_edit_layers_exec(app: &AppHandle, args: PrototypeEditLay
     }
     match args.label.as_deref() {
         Some(label) => {
-            let _ = db.save_artifact_version(args.project_id, &args.id, Some(label), args.author.as_deref());
+            let author = args.author.as_deref().map(|author| writer_id(app, author));
+            let _ = db.save_artifact_version(args.project_id, &args.id, Some(label), author.as_deref());
         }
-        None => snapshot_before_write(db, locale, args.project_id, &args.id, args.author.as_deref()),
+        None => snapshot_before_write(app, db, args.project_id, &args.id, args.author.as_deref()),
     }
     let write = PrototypeWrite {
         frame_id: Some(&args.frame_id),
@@ -185,14 +186,14 @@ fn apply_frame_fields(frame: &mut PrototypeFrame, args: &PrototypePutFrameArgs) 
 }
 
 impl PrototypeFrame {
-    fn from_put(args: &PrototypePutFrameArgs, next_x: i32) -> Self {
+    fn from_put(args: &PrototypePutFrameArgs, fallback_pos: (i32, i32)) -> Self {
         Self {
             id: args.frame_id.clone(),
             title: args.title.clone(),
             width: args.width.unwrap_or_else(default_width),
             height: args.height.unwrap_or_else(default_height),
-            x: args.x.unwrap_or(next_x),
-            y: args.y.unwrap_or(0),
+            x: args.x.unwrap_or(fallback_pos.0),
+            y: args.y.unwrap_or(fallback_pos.1),
             revision: 1,
             root_ids: Vec::new(),
             nodes: BTreeMap::new(),
@@ -208,24 +209,25 @@ pub(crate) fn prototype_put_frame_exec(app: &AppHandle, args: PrototypePutFrameA
     let db = state.require().map_err(|e| e.to_string())?;
     let (_doc, mut proto) = load_prototype(db, locale, args.project_id, &args.id)?;
     if let Some(html) = &args.html {
+        if !crate::db::looks_like_html(html) {
+            return Err("Um frame de protótipo deve conter HTML/CSS/JS visual, não texto ou Markdown. Para inventário/documentação, use um artefato 'documento'.".to_string());
+        }
         ensure_frame_size(locale, &args.frame_id, html)?;
     }
-    let frame_count = proto.frames.len();
     match proto.frames.iter_mut().find(|f| f.id == args.frame_id) {
         Some(frame) => apply_frame_fields(frame, &args),
-        None if frame_count >= MAX_FRAMES => {
-            return Err(format(locale, "prototype.errors.tooManyFrames", &[("limit", &MAX_FRAMES.to_string())]));
-        }
         None => {
-            let next_x = proto.next_free_x();
-            proto.frames.push(PrototypeFrame::from_put(&args, next_x));
+            let width = args.width.unwrap_or_else(default_width);
+            let height = args.height.unwrap_or_else(default_height);
+            let fallback_pos = proto.next_free_position(width, height);
+            proto.frames.push(PrototypeFrame::from_put(&args, fallback_pos));
         }
     }
     let frame_ids = proto.frame_ids();
     let frame = proto.frame_mut(locale, &args.frame_id)?;
     let warnings = lint_frame_html(locale, frame.html.as_deref().unwrap_or_default(), &frame_ids);
     let revision = frame.revision;
-    snapshot_before_write(db, locale, args.project_id, &args.id, args.author.as_deref());
+    snapshot_before_write(app, db, args.project_id, &args.id, args.author.as_deref());
     let write = PrototypeWrite {
         frame_id: Some(&args.frame_id),
         author: args.author.as_deref(),
@@ -244,6 +246,6 @@ pub(crate) fn prototype_delete_frame_exec(app: &AppHandle, args: PrototypeDelete
     proto.frame_mut(locale, &args.frame_id)?;
     proto.frames.retain(|f| f.id != args.frame_id);
     proto.comments.retain(|comment| comment.frame_id != args.frame_id);
-    snapshot_before_write(db, locale, args.project_id, &args.id, None);
+    snapshot_before_write(app, db, args.project_id, &args.id, None);
     save_prototype(app, db, PrototypeWrite::new(args.project_id, &args.id), &proto)
 }

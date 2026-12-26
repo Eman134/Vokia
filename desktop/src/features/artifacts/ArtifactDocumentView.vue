@@ -1,9 +1,13 @@
 <script setup lang="ts">
-import { computed, ref, toRef } from 'vue'
+import { MessageSquare, PanelRight, Share2 } from 'lucide-vue-next'
+import { computed, ref, toRef, watch } from 'vue'
 import { useI18n } from 'vue-i18n'
 import UiButton from '../../ui/UiButton.vue'
 import UiHandLine from '../../ui/UiHandLine.vue'
+import UiIcon from '../../ui/UiIcon.vue'
 import UiMarker from '../../ui/UiMarker.vue'
+import UiTooltip from '../../ui/UiTooltip.vue'
+import { INK_FOCUS_CLASSES } from '../../ui/handDrawn'
 import { useFeed } from '../team/useFeed'
 import { DEFAULT_JITTER, sketchLine } from '../../ui/sketch/sketchPath'
 import { tagLabel, tagMarkerTone } from '../backlog/tags'
@@ -15,6 +19,8 @@ import { openArtifactFile, persistArtifactFile, revealArtifactFile, type Artifac
 import { WRAP_CLASSES } from './artifactCardClasses'
 import ArtifactDocumentOptionsMenu from './document/ArtifactDocumentOptionsMenu.vue'
 import ArtifactDocumentTabs from './document/ArtifactDocumentTabs.vue'
+import ArtifactLinkSource from './document/ArtifactLinkSource.vue'
+import ArtifactTriageButton from './document/ArtifactTriageButton.vue'
 import ArtifactFormatToolbar from './document/ArtifactFormatToolbar.vue'
 import ArtifactVersionsPanel from './document/ArtifactVersionsPanel.vue'
 import { useArtifactDocumentState } from './document/useArtifactDocumentState'
@@ -22,27 +28,29 @@ import { isTextArtifact } from './artifactEditing'
 import { fileNameOf, fileUrlOf, isTemporaryArtifactPath, mediaKindOf } from './preview/artifactMedia'
 import { useArtifactChangeRequest } from './useArtifactChangeRequest'
 import { useArtifacts } from './useArtifacts'
-import { useWorkspaceTree } from '../workspaceTree/useWorkspaceTree'
+import { useSidePanel } from '../sidePanel/useSidePanel'
 
 const MARGIN_HEIGHT = 400
 const MARGIN_SEED = 4
 // A margem de caderno é um traço vertical que estica com a folha; o desenho cabe numa altura fixa.
 const MARGIN_PATH = sketchLine(4, 0, 4, MARGIN_HEIGHT, MARGIN_SEED, DEFAULT_JITTER)
 const SHEET_CLASSES =
-  'relative mx-auto flex w-full min-w-0 max-w-5xl flex-col gap-5 rounded-sm border border-line bg-surface py-6 pr-8 pl-14 shadow-paper'
-const MARGIN_CLASSES = 'pointer-events-none absolute inset-y-0 left-9 h-full w-2 overflow-visible text-danger opacity-40'
+  'relative mx-auto flex w-full min-w-0 max-w-5xl flex-col gap-5 rounded-sm border border-line bg-surface py-6 pr-8 pl-14 shadow-paper max-sm:px-4 max-sm:py-4'
+const MARGIN_CLASSES = 'pointer-events-none absolute inset-y-0 left-9 h-full w-2 overflow-visible text-danger opacity-40 max-sm:hidden'
+const HEADER_ICON_BUTTON_CLASSES = `grid size-7 shrink-0 cursor-pointer place-items-center rounded-sm text-muted transition-colors hover:bg-hover hover:text-ink disabled:cursor-not-allowed disabled:opacity-40 ${INK_FOCUS_CLASSES}`
 const TITLE_CLASSES = `text-card-title text-ink ${WRAP_CLASSES}`
 
 const props = defineProps<{ document: ArtifactDocument; kindLabel: string }>()
-const emit = defineEmits<{ edit: []; removed: []; back: []; openDocument: [id: string] }>()
+const emit = defineEmits<{ edit: []; removed: []; back: []; openDocument: [id: string]; editing: [active: boolean] }>()
 
 const { t, locale } = useI18n()
 const artifacts = useArtifacts()
-const workspaceTree = useWorkspaceTree()
+const sidePanel = useSidePanel()
 const projects = useProjects()
 const feed = useFeed()
 const docRef = toRef(props, 'document')
 const state = useArtifactDocumentState(docRef, (id) => emit('openDocument', id))
+watch(state.inlineEditing, (active) => emit('editing', active))
 // Uma leitura recusada deixa o checkbox marcado no navegador; trocar a chave refaz o HTML a partir do documento.
 const renderKey = ref(0)
 const confirmDelete = ref(false)
@@ -173,15 +181,41 @@ async function remove(): Promise<void> {
               {{ group.name }}
             </option>
           </select>
-          <UiButton variant="quiet" size="sm" :disabled="artifacts.saving" data-testid="artifact-pin-panel" @press="void workspaceTree.openArtifact(document.id, { compact: true })">
-            {{ t('workspaceTree.pinInPanel') }}
-          </UiButton>
-          <UiButton variant="quiet" size="sm" :disabled="artifacts.saving" data-testid="artifact-share" @press="state.copyArtifactLink">
-            {{ t('artifacts.document.share') }}
-          </UiButton>
-          <UiButton variant="quiet" size="sm" data-testid="artifact-open-conversation" @press="state.goToConversation">
-            {{ t('artifacts.document.conversation') }}
-          </UiButton>
+          <UiTooltip :text="t('workspaceTree.pinInPanel')">
+            <button
+              type="button"
+              :disabled="artifacts.saving"
+              data-testid="artifact-pin-panel"
+              :aria-label="t('workspaceTree.pinInPanel')"
+              :class="HEADER_ICON_BUTTON_CLASSES"
+              @click="void sidePanel.openArtifact(document.id)"
+            >
+              <UiIcon :icon="PanelRight" :size="14" />
+            </button>
+          </UiTooltip>
+          <UiTooltip :text="t('artifacts.document.share')">
+            <button
+              type="button"
+              :disabled="artifacts.saving"
+              data-testid="artifact-share"
+              :aria-label="t('artifacts.document.share')"
+              :class="HEADER_ICON_BUTTON_CLASSES"
+              @click="state.copyArtifactLink"
+            >
+              <UiIcon :icon="Share2" :size="14" />
+            </button>
+          </UiTooltip>
+          <UiTooltip :text="t('artifacts.document.conversation')">
+            <button
+              type="button"
+              data-testid="artifact-open-conversation"
+              :aria-label="t('artifacts.document.conversation')"
+              :class="HEADER_ICON_BUTTON_CLASSES"
+              @click="state.goToConversation"
+            >
+              <UiIcon :icon="MessageSquare" :size="14" />
+            </button>
+          </UiTooltip>
           <UiButton v-if="editable" variant="quiet" size="sm" :disabled="artifacts.saving" data-testid="artifact-edit" @press="emit('edit')">
             {{ t('common.edit') }}
           </UiButton>
@@ -230,6 +264,8 @@ async function remove(): Promise<void> {
       </div>
     </header>
 
+    <ArtifactLinkSource v-if="document.sourceUrl" :document="document" />
+
     <ArtifactVersionsPanel
       v-if="state.versionsOpen.value"
       :versions="state.versions.value"
@@ -262,9 +298,12 @@ async function remove(): Promise<void> {
             {{ t('common.save') }}
           </UiButton>
         </template>
-        <UiButton v-else-if="editable" variant="quiet" size="sm" :disabled="artifacts.saving" data-testid="artifact-inline-edit" @press="state.startInlineEdit">
-          {{ t('artifacts.document.editTabContent') }}
-        </UiButton>
+        <template v-else>
+          <ArtifactTriageButton :document="document" />
+          <UiButton v-if="editable" variant="quiet" size="sm" :disabled="artifacts.saving" data-testid="artifact-inline-edit" @press="state.startInlineEdit">
+            {{ t('artifacts.document.editTabContent') }}
+          </UiButton>
+        </template>
       </div>
     </div>
 
@@ -303,7 +342,7 @@ async function remove(): Promise<void> {
         data-testid="artifact-inline-textarea"
         @keydown.ctrl.s.prevent="state.saveInlineEdit"
       />
-      <MarkdownText v-else-if="state.activeBody.value.trim()" :key="`${state.activeTabId.value}-${renderKey}`" :text="state.activeBody.value" tasks @toggle="toggle" />
+      <MarkdownText v-else-if="state.activeBody.value.trim()" :key="`${state.activeTabId.value}-${renderKey}`" :text="state.activeBody.value" :base-path="document.filePath || undefined" tasks github-html @toggle="toggle" />
       <p v-else-if="!document.filePath" class="text-small text-muted">{{ t('artifacts.document.emptyBody') }}</p>
     </section>
   </article>

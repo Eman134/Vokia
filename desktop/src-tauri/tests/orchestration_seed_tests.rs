@@ -5,7 +5,7 @@ use std::sync::Arc;
 
 use super::*;
 use crate::agents::{AgentDraft, AgentError, AgentRegistry};
-use crate::db::{Db, DbError, OrchestrationSettings};
+use crate::db::{Db, DbError, NewProject, OrchestrationSettings};
 use crate::providers::ProviderRegistry;
 
 static NEXT_DIR: AtomicU32 = AtomicU32::new(0);
@@ -14,7 +14,7 @@ struct TempDir(PathBuf);
 
 impl TempDir {
     fn new() -> TempDir {
-        let dir = std::env::temp_dir().join(format!(
+        let dir = crate::test_dirs::temp_dir().join(format!(
             "vokia-orch-seed-test-{}-{}",
             std::process::id(),
             NEXT_DIR.fetch_add(1, Ordering::SeqCst)
@@ -28,6 +28,21 @@ impl Drop for TempDir {
     fn drop(&mut self) {
         let _ = fs::remove_dir_all(&self.0);
     }
+}
+
+// A orquestração é por projeto: sem um projeto ativo a semente não grava nada.
+fn open_db(dir: &TempDir) -> Db {
+    let db = Db::open(&dir.0).unwrap();
+    db.insert_project(&NewProject {
+        name: "base",
+        symbol: "folder",
+        description: "",
+        path: "C:/projetos/base",
+        origin_kind: "folder",
+        origin_repo: None,
+    })
+    .unwrap();
+    db
 }
 
 fn full_team(dir: &TempDir) -> Team {
@@ -121,7 +136,7 @@ fn semente_do_elenco_padrao_cria_tres_camadas_um_time_e_uma_posicao_por_agente()
             ("Revisão", "testa e aprova", "revisar", ""),
         ]
     );
-    assert_eq!((seed.team.id, seed.team.name.as_str()), (None, "Time"));
+    assert_eq!((seed.team.id, seed.team.name.as_str()), (None, "Flow"));
     assert_eq!(seed.settings, OrchestrationSettings::default());
     let placed: Vec<(&str, &str, &str, i64)> = seed
         .placements
@@ -138,11 +153,11 @@ fn semente_do_elenco_padrao_cria_tres_camadas_um_time_e_uma_posicao_por_agente()
     assert_eq!(
         placed,
         vec![
-            (leader.as_str(), "time", "lideranca", 2),
-            ("lumen", "time", "implementacao", 3),
-            ("flint", "time", "implementacao", 3),
-            ("vigil", "time", "revisao", 2),
-            ("scout", "time", "implementacao", 3),
+            (leader.as_str(), "flow", "lideranca", 2),
+            ("lumen", "flow", "implementacao", 3),
+            ("flint", "flow", "implementacao", 3),
+            ("vigil", "flow", "revisao", 2),
+            ("scout", "flow", "implementacao", 3),
         ]
     );
 }
@@ -151,7 +166,7 @@ fn semente_do_elenco_padrao_cria_tres_camadas_um_time_e_uma_posicao_por_agente()
 fn semente_sem_sentry_no_elenco_nao_posiciona_sentry_e_deixa_revisao_sem_agente() {
     let dir = TempDir::new();
     let leader = Agent::argo();
-    let db = Db::open(&dir.0).unwrap();
+    let db = open_db(&dir);
 
     db.seed_orchestration(&build(&team_without(&dir, "vigil")))
         .unwrap();
@@ -171,7 +186,7 @@ fn semente_sem_sentry_no_elenco_nao_posiciona_sentry_e_deixa_revisao_sem_agente(
 #[test]
 fn semente_gravada_duas_vezes_no_mesmo_projeto_nao_duplica_nada() {
     let dir = TempDir::new();
-    let db = Db::open(&dir.0).unwrap();
+    let db = open_db(&dir);
     let seed = build(&full_team(&dir));
 
     let first = db.seed_orchestration(&seed).unwrap();
@@ -184,16 +199,83 @@ fn semente_gravada_duas_vezes_no_mesmo_projeto_nao_duplica_nada() {
             snapshot.layers.len(),
             snapshot.teams.len(),
             snapshot.placements.len(),
+            snapshot.gateways.len(),
             snapshot.edges.len()
         ),
-        (3, 1, 5, 0)
+        (3, 1, 5, 2, 10)
     );
+}
+
+#[test]
+fn semente_padrao_passa_em_todas_as_regras_de_validacao_v1_a_v7() {
+    use crate::db::{FlowEdgeDraft, FlowGatewayDraft, FlowNodeDraft, FlowPoint, TeamFlowDraft};
+    use crate::orchestration::flow_validation::validate_flow;
+
+    let check = |team: &Team| {
+        let dir = TempDir::new();
+        let db = open_db(&dir);
+        db.seed_orchestration(&build(team)).unwrap();
+        let snap = db.orchestration().unwrap();
+        let flow = snap.teams.first().expect("flow padrão deve existir");
+        assert!(flow.leader_agent.is_some(), "flow padrão deve ter líder");
+
+        let draft = TeamFlowDraft {
+            nodes: snap
+                .placements
+                .iter()
+                .map(|p| FlowNodeDraft {
+                    agent_id: p.agent_id.clone(),
+                    layer_id: p.layer_id.clone(),
+                    pos_x: p.pos_x,
+                    pos_y: p.pos_y,
+                })
+                .collect(),
+            gateways: snap
+                .gateways
+                .iter()
+                .map(|g| FlowGatewayDraft {
+                    id: g.id.clone(),
+                    kind: g.kind.clone(),
+                    pos_x: g.pos_x,
+                    pos_y: g.pos_y,
+                })
+                .collect(),
+            edges: snap
+                .edges
+                .iter()
+                .map(|e| FlowEdgeDraft {
+                    from_node: e.from_node.clone(),
+                    to_node: e.to_node.clone(),
+                    link: e.link.clone(),
+                    sync_mode: e.sync_mode.clone(),
+                    when_event: e.when_event.clone(),
+                    is_default: e.is_default,
+                    action: e.action.clone(),
+                    kind: e.kind.clone(),
+                    turn_limit: e.turn_limit,
+                    curve: e.curve,
+                    instructions: e.instructions.clone(),
+                })
+                .collect(),
+            start: flow.start_x.zip(flow.start_y).map(|(x, y)| FlowPoint { x, y }),
+            end: flow.end_x.zip(flow.end_y).map(|(x, y)| FlowPoint { x, y }),
+        };
+        let problems = validate_flow(&draft, &|id| id.to_string());
+        assert!(
+            problems.is_empty(),
+            "flow padrão não deveria ter problemas de validação: {problems:?}"
+        );
+    };
+
+    let dir = TempDir::new();
+    check(&full_team(&dir));
+    check(&team_without(&dir, "vigil"));
 }
 
 #[test]
 fn semente_nao_roda_em_projeto_que_ja_tem_linha_de_configuracao() {
     let dir = TempDir::new();
-    let db = Db::open(&dir.0).unwrap();
+    let db = open_db(&dir);
     let custom = OrchestrationSettings {
         enforcement: "on".to_string(),
         ..OrchestrationSettings::default()
@@ -213,7 +295,7 @@ fn semente_nao_roda_em_projeto_que_ja_tem_linha_de_configuracao() {
 #[test]
 fn duas_threads_semeando_o_mesmo_projeto_gravam_uma_unica_vez() {
     let dir = TempDir::new();
-    let db = Arc::new(Db::open(&dir.0).unwrap());
+    let db = Arc::new(open_db(&dir));
     let seed = Arc::new(build(&full_team(&dir)));
 
     let handles: Vec<_> = (0..2)
@@ -233,7 +315,7 @@ fn duas_threads_semeando_o_mesmo_projeto_gravam_uma_unica_vez() {
 #[test]
 fn semente_com_instrucoes_do_time_acima_do_limite_falha_e_nao_grava_nada() {
     let dir = TempDir::new();
-    let db = Db::open(&dir.0).unwrap();
+    let db = open_db(&dir);
     let mut seed = build(&full_team(&dir));
     seed.team.instructions = Some("x".repeat(4001));
 
@@ -256,7 +338,7 @@ fn semente_com_instrucoes_do_time_acima_do_limite_falha_e_nao_grava_nada() {
 #[test]
 fn semente_que_falha_no_meio_desfaz_tudo_inclusive_a_linha_de_configuracao() {
     let dir = TempDir::new();
-    let db = Db::open(&dir.0).unwrap();
+    let db = open_db(&dir);
     let mut seed = build(&full_team(&dir));
     seed.placements[0].layer_id = "inexistente".to_string();
 
@@ -280,7 +362,7 @@ fn semente_que_falha_no_meio_desfaz_tudo_inclusive_a_linha_de_configuracao() {
 #[test]
 fn agente_novo_criado_depois_da_semente_fica_sem_posicao_ate_alguem_posicionar() {
     let dir = TempDir::new();
-    let db = Db::open(&dir.0).unwrap();
+    let db = open_db(&dir);
     let registry = AgentRegistry::load(&dir.0);
     db.seed_orchestration(&build(&registry.team().unwrap()))
         .unwrap();
@@ -470,7 +552,7 @@ fn axiom_e_vexa_sao_editaveis_e_ember_recusa_alteracao_com_builtin_locked() {
 #[test]
 fn remocao_de_axiom_bloqueada_enquanto_lider_ativo_com_posicao_no_banco() {
     let dir = TempDir::new();
-    let db = Db::open(&dir.0).unwrap();
+    let db = open_db(&dir);
     let registry = AgentRegistry::load(&dir.0);
     let team = registry.team().unwrap();
     db.seed_orchestration(&build(&team)).unwrap();
@@ -500,7 +582,7 @@ fn remocao_de_axiom_bloqueada_enquanto_lider_ativo_com_posicao_no_banco() {
 #[test]
 fn remocao_de_vexa_sem_posicao_no_banco_tem_sucesso() {
     let dir = TempDir::new();
-    let db = Db::open(&dir.0).unwrap();
+    let db = open_db(&dir);
     let registry = AgentRegistry::load(&dir.0);
 
     // Sem semear orquestração, Lumen não possui posições nem liderança

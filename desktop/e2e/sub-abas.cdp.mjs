@@ -9,7 +9,7 @@ import { STORE } from './store-acessor.mjs'
 
 const [MODE, PHASE] = process.argv.slice(2)
 const OUT_DIR = process.env.PERSIST_OUT_DIR ?? 'e2e/evidencias-sub-abas'
-const IDENTIFIER = 'com.vokia.desktop.e2esubabas'
+const IDENTIFIER = process.env.IDENTIFIER ?? 'com.vokia.desktop.e2esubabas'
 const FAKE_CONFIG = join(OUT_DIR, 'fake', 'fake-config.json')
 
 const TABS_LABEL = 'Abas da conversa'
@@ -99,7 +99,7 @@ const RUN = {
     resetFake()
     await selectBaseProject(evaluate)
     await send('Emulation.setDeviceMetricsOverride', WIDE)
-    await evaluate(`${STORE('navigation')}.goTo('conversas')`)
+    await evaluate(`${STORE('navigation')}.openConversation()`)
     await waitFor(`document.querySelector('[data-testid="conversation-screen"]')`)
     await sleep(SETTLE_MS)
 
@@ -237,7 +237,7 @@ const RUN = {
     await waitForAppMount()
     await selectBaseProject(evaluate)
     await send('Emulation.setDeviceMetricsOverride', WIDE)
-    await evaluate(`${STORE('navigation')}.goTo('conversas')`)
+    await evaluate(`${STORE('navigation')}.openConversation()`)
     await waitFor(`document.querySelector('[data-testid="conversation-screen"]')`)
     await openScreen('Ember')
     await openTab('Terminal')

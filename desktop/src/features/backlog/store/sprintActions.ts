@@ -59,9 +59,26 @@ export function createSprintActions(state: BacklogState, sync: BacklogSync) {
   }
 
   return {
-    createSprint: (draft: SprintDraft): Promise<Sprint | null> => withReload((projectId) => createSprintApi(projectId, draft), null),
+    createSprint: (draft: SprintDraft): Promise<Sprint | null> =>
+      withReload(async (projectId) => {
+        if (draft.status === 'ativa') {
+          const currentActive = state.sprints.value.find((sprint) => sprint.status === 'ativa')
+          if (currentActive) {
+            await updateSprintApi(projectId, currentActive.id, { status: 'planejada' })
+          }
+        }
+        return createSprintApi(projectId, draft)
+      }, null),
     updateSprint: (id: string, patch: SprintPatch): Promise<Sprint | null> =>
       withReload((projectId) => updateSprintApi(projectId, id, patch), null),
+    activateSprint: (id: string): Promise<Sprint | null> =>
+      withReload(async (projectId) => {
+        const currentActive = state.sprints.value.find((sprint) => sprint.status === 'ativa' && sprint.id !== id)
+        if (currentActive) {
+          await updateSprintApi(projectId, currentActive.id, { status: 'planejada' })
+        }
+        return updateSprintApi(projectId, id, { status: 'ativa' })
+      }, null),
     closeSprint: (id: string, movePendingToSprintId?: string | null): Promise<Sprint | null> =>
       withReload((projectId) => closeSprintApi(projectId, id, movePendingToSprintId), null),
     deleteSprint: (id: string): Promise<boolean> =>
@@ -71,6 +88,13 @@ export function createSprintActions(state: BacklogState, sync: BacklogSync) {
       }, false),
     setItemSprint: (itemId: string, sprintId: string | null) =>
       setOptimistic({ itemId, field: 'sprintId', next: sprintId, reload: true, persist: (projectId) => setItemSprintApi(projectId, itemId, sprintId) }),
+    setItemsSprint: (itemIds: readonly string[], sprintId: string | null): Promise<boolean> =>
+      withReload(async (projectId) => {
+        for (const itemId of itemIds) {
+          await setItemSprintApi(projectId, itemId, sprintId)
+        }
+        return true
+      }, false),
     setItemEffort: (itemId: string, effort: number | null) =>
       setOptimistic({ itemId, field: 'effort', next: effort, reload: true, persist: (projectId) => setItemEffortApi(projectId, itemId, effort) }),
     setItemExecutionStyle: (itemId: string, executionStyle: TaskExecutionStyle | null) =>

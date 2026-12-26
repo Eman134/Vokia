@@ -126,6 +126,10 @@ impl ContextGraphNode {
     }
 }
 
+pub(super) fn is_vokia_tool_node(id: &str) -> bool {
+    id == VOKIA_TOOLS_HUB_ID || id.starts_with(VOKIA_TOOL_NODE_PREFIX)
+}
+
 pub(super) fn append_default_vokia_tools(
     nodes: &mut Vec<ContextGraphNode>,
     edges: &mut Vec<ContextGraphEdge>,

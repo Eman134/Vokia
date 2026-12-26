@@ -1,12 +1,12 @@
 <script setup lang="ts">
-import { CircleAlert, Code2, Copy, Files, Play, Trash2 } from 'lucide-vue-next'
+import { CircleAlert, Code2, Copy, Files, Trash2 } from 'lucide-vue-next'
 import { computed, onMounted, onUnmounted, ref, watch } from 'vue'
 import { useI18n } from 'vue-i18n'
 import UiIcon from '../../ui/UiIcon.vue'
 import { INK_FOCUS_CLASSES } from '../../ui/handDrawn'
 import { requestFrame } from './frameChannel'
 import { assembleDelays, type AssemblePiece } from './prototypeAssemble'
-import { buildPrototypeSrcdoc, inlineAssets, scriptsOf, type FrameSelectEvent, type HtmlElementSelection } from './prototypeHtmlBridge'
+import { buildPrototypeSrcdoc, expandPrototypeComponents, inlineAssets, scriptsOf, type FrameSelectEvent, type HtmlElementSelection } from './prototypeHtmlBridge'
 import { DEVICE_PRESETS, type PrototypeDevice, type PrototypeFrame } from './prototypeTypes'
 import type { PrototypeTool } from './usePrototypeEditor'
 import { usePrototypeLive } from './usePrototypeLive'
@@ -17,6 +17,7 @@ const props = defineProps<{
   animate: boolean
   themeCss: string
   assets: Record<string, string>
+  components?: Record<string, string>
   tool: PrototypeTool
   highlighted: boolean
   dragging: boolean
@@ -46,7 +47,7 @@ const assembling = ref(false)
 const live = usePrototypeLive()
 let assemblyRun = 0
 
-const html = computed(() => inlineAssets(props.frame.html ?? '', props.assets))
+const html = computed(() => inlineAssets(expandPrototypeComponents(props.frame.html ?? '', props.components), props.assets))
 const srcdoc = ref(buildPrototypeSrcdoc(props.frame.id, html.value, props.themeCss))
 let loadedScripts = scriptsOf(html.value)
 
@@ -57,14 +58,22 @@ watch(html, async (next) => {
   assemblyRun += 1
   assembling.value = false
   const staged = props.animate && !prefersReducedMotion() && live.takeAssembly(props.documentId, props.frame.id)
-  const applied = scripts === loadedScripts ? await requestFrame<true | { pieces: AssemblePiece[] }>(iframeRef.value, 'html', { html: next, assemble: Boolean(staged) }) : null
+  const applied = scripts === loadedScripts
+    ? await requestFrame<true | { pieces: AssemblePiece[] }>(iframeRef.value, 'html', {
+        html: next,
+        assemble: Boolean(staged),
+        diffOnly: true,
+      })
+    : null
   if (!applied) {
     loadedScripts = scripts
     runtimeErrors.value = []
     srcdoc.value = buildPrototypeSrcdoc(props.frame.id, next, props.themeCss)
     return
   }
-  if (typeof applied === 'object' && staged) void playAssembly(applied.pieces, staged.author)
+  if (typeof applied === 'object' && staged && applied.pieces.length > 0) {
+    void playAssembly(applied.pieces, staged.author)
+  }
 })
 
 function prefersReducedMotion(): boolean {
@@ -94,12 +103,6 @@ async function finishAssembly(): Promise<void> {
   assembling.value = false
   emit('assembly', { frameId: props.frame.id, author: null, rect: null })
   await requestFrame(iframeRef.value, 'assemble-end')
-}
-
-async function replayAssembly(): Promise<void> {
-  if (assembling.value) return
-  const applied = await requestFrame<{ pieces: AssemblePiece[] }>(iframeRef.value, 'html', { html: html.value, assemble: true })
-  if (applied && typeof applied === 'object') void playAssembly(applied.pieces, live.lastAuthorOf(props.documentId))
 }
 
 function onWindowKeydown(event: KeyboardEvent): void {
@@ -146,10 +149,28 @@ function emitSelection(data: Record<string, unknown>): void {
   if (payload) emit('select', payload)
 }
 
+async function startPendingAssemblyOnReady(): Promise<void> {
+  if (!props.animate || prefersReducedMotion()) return
+  const staged = live.takeAssembly(props.documentId, props.frame.id)
+  if (!staged) return
+  const applied = await requestFrame<true | { pieces: AssemblePiece[] }>(iframeRef.value, 'html', {
+    html: html.value,
+    assemble: true,
+    diffOnly: false,
+  })
+  if (applied && typeof applied === 'object') {
+    void playAssembly(applied.pieces, staged.author)
+  }
+}
+
 function onMessage(event: MessageEvent): void {
   const data = event.data as Record<string, unknown> | null
   if (!data || typeof data !== 'object' || event.source !== iframeRef.value?.contentWindow) return
-  if (data.type === 'vokia-proto-pan') emit('pan', { dx: Number(data.dx) || 0, dy: Number(data.dy) || 0 })
+  if (data.type === 'vokia-proto-ready') {
+    postMode()
+    void startPendingAssemblyOnReady()
+  }
+  else if (data.type === 'vokia-proto-pan') emit('pan', { dx: Number(data.dx) || 0, dy: Number(data.dy) || 0 })
   else if (data.type === 'vokia-proto-zoom') emitZoom(data)
   else if (data.type === 'vokia-proto-select') emitSelection(data)
   else if (data.type === 'vokia-proto-deselect') emit('deselect', { frameId: props.frame.id, path: String(data.path ?? '') })
@@ -196,11 +217,12 @@ onMounted(() => {
 })
 onUnmounted(() => {
   assemblyRun += 1
+  emit('assembly', { frameId: props.frame.id, author: null, rect: null })
   window.removeEventListener('message', onMessage)
   window.removeEventListener('keydown', onWindowKeydown)
 })
 
-defineExpose({ selectBySelector, hoverBySelector, loadOutline, replayAssembly })
+defineExpose({ selectBySelector, hoverBySelector, loadOutline })
 </script>
 
 <template>
@@ -208,14 +230,14 @@ defineExpose({ selectBySelector, hoverBySelector, loadOutline, replayAssembly })
     <div
       data-no-pan
       data-testid="prototype-frame-handle"
-      class="flex cursor-grab items-center justify-between gap-2 px-0.5 text-[11.5px] font-medium text-muted active:cursor-grabbing"
+      class="flex cursor-grab items-center justify-between gap-2 px-0.5 text-meta font-medium text-muted active:cursor-grabbing"
       @pointerdown="onHeaderPointerDown"
     >
       <div class="flex min-w-0 items-center gap-2">
         <span class="truncate font-semibold text-ink">{{ frame.title }}</span>
         <span
           v-if="runtimeErrors.length"
-          class="inline-flex items-center gap-1 rounded-sm bg-danger/10 px-1.5 py-0.5 font-mono text-[10.5px] text-danger"
+          class="inline-flex items-center gap-1 rounded-sm bg-danger/10 px-1.5 py-0.5 font-mono text-micro text-danger"
           :title="runtimeErrors.join('\n')"
           data-testid="prototype-frame-errors"
         >
@@ -224,7 +246,7 @@ defineExpose({ selectBySelector, hoverBySelector, loadOutline, replayAssembly })
         </span>
         <select
           :value="frame.device ?? 'custom'"
-          class="cursor-pointer rounded-sm border border-line bg-surface px-1.5 py-0.5 font-mono text-[10.5px] text-muted outline-none hover:text-ink"
+          class="cursor-pointer rounded-sm border border-line bg-surface px-1.5 py-0.5 font-mono text-micro text-muted outline-none hover:text-ink"
           :aria-label="frame.title"
           @change="onDeviceChange"
         >
@@ -236,7 +258,7 @@ defineExpose({ selectBySelector, hoverBySelector, loadOutline, replayAssembly })
       <div class="flex shrink-0 items-center gap-0.5">
         <button
           type="button"
-          class="inline-flex h-6 cursor-pointer items-center gap-1 rounded-sm px-1.5 text-[11px] transition-colors"
+          class="inline-flex h-6 cursor-pointer items-center gap-1 rounded-sm px-1.5 text-tiny transition-colors"
           :class="[codeOpen ? 'bg-accent-soft text-accent' : 'text-muted hover:bg-hover hover:text-ink', INK_FOCUS_CLASSES]"
           :title="t('prototype.editCode')"
           data-testid="prototype-frame-code"
@@ -244,18 +266,6 @@ defineExpose({ selectBySelector, hoverBySelector, loadOutline, replayAssembly })
         >
           <UiIcon :icon="Code2" :size="13" />
           <span>HTML</span>
-        </button>
-        <button
-          type="button"
-          class="grid size-6 cursor-pointer place-items-center rounded-sm text-muted hover:bg-hover hover:text-ink disabled:cursor-not-allowed disabled:opacity-40"
-          :class="INK_FOCUS_CLASSES"
-          :title="t('prototype.replayAssembly')"
-          :aria-label="t('prototype.replayAssembly')"
-          :disabled="assembling"
-          data-testid="prototype-frame-replay"
-          @click="replayAssembly"
-        >
-          <UiIcon :icon="Play" :size="12.5" />
         </button>
         <button
           type="button"
@@ -302,7 +312,7 @@ defineExpose({ selectBySelector, hoverBySelector, loadOutline, replayAssembly })
         :srcdoc="srcdoc"
         @load="postMode"
         sandbox="allow-scripts allow-forms allow-popups"
-        class="h-full w-full border-0 bg-white"
+        class="h-full w-full border-0 bg-[#ffffff]"
         :class="dragging || assembling ? 'pointer-events-none' : ''"
       />
       <button

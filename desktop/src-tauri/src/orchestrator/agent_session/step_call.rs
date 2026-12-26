@@ -9,18 +9,18 @@ use crate::providers::ToolTransport;
 use crate::roles::RoleRegistry;
 
 use super::call::AgentCall;
-use super::mcp_launch::{McpLaunch, offers_shell, shell_dir};
+use super::mcp_launch::{McpLaunch, offers_shell, ProjectShell};
 use super::preload::global_instructions;
 use super::settings::{auto_triage_enabled, paused_agents};
 use super::step_runner::StepRunner;
 use super::super::adapters::{resolve_vokia_cli_path, ProviderAdapter};
 use super::super::error::FlowError;
-use super::super::fallback::{resolve_program_for, ResolvedCandidate};
+use super::super::fallback::ResolvedCandidate;
 use super::super::project_context::project_choices;
 use super::super::prompts::{firecrawl_prompt_hint, maestro_role, role_with_options, shell_prompt_hint, ToolPromptMode};
 use super::tool_access::tool_scope;
 
-fn tool_mode_for(adapter: &ProviderAdapter, has_mcp: bool) -> ToolPromptMode {
+pub(in crate::orchestrator) fn tool_mode_for(adapter: &ProviderAdapter, has_mcp: bool) -> ToolPromptMode {
     match adapter.tool_transport() {
         ToolTransport::McpNative if has_mcp => ToolPromptMode::Mcp,
         ToolTransport::VokiaCli if has_mcp && resolve_vokia_cli_path().is_some() => ToolPromptMode::VokiaCli,
@@ -39,25 +39,19 @@ impl StepRunner<'_> {
         }
         let scope = tool_scope(exchange.orchestration, agent);
         let mcp = if adapter.has_tools() {
-            McpLaunch::new(
+            McpLaunch::for_agent(
                 app,
-                self.project_id(),
+                ProjectShell { id: self.project_id(), dir: exchange.project.dir, level: exchange.project.level },
                 agent,
                 &crate::orchestration::instances::display_name(exchange.team, agent),
-                scope,
-                shell_dir(exchange.project.level, exchange.project.dir),
+                exchange.orchestration,
             )?
         } else {
             None
         };
         let tool_mode = tool_mode_for(&adapter, mcp.is_some());
         let role = self.role(candidate, tool_mode, scope, mcp.as_ref())?;
-        let (program, mut user_args) = resolve_program_for(crate::i18n::locale_from_app(app), agent, &candidate.command)?;
-        user_args.extend(
-            candidate
-                .provider
-                .resolve_effort_args(&candidate.model, candidate.reasoning_effort.as_deref()),
-        );
+        let (program, user_args) = candidate.program(crate::i18n::locale_from_app(app), agent)?;
         super::super::emit::set_agent_channel(app, self.project_id(), agent, exchange.item_id, exchange.channel_id);
         Ok(Some(AgentCall {
             adapter,
@@ -91,6 +85,12 @@ impl StepRunner<'_> {
             .map_err(FlowError::Roles)?;
         let locale = crate::i18n::locale_from_app(app);
         let web_search_configured = super::super::web_search::is_web_search_configured_for_app(app);
+        let is_ember = agent == &Agent::ember();
+        let global = if is_ember {
+            None
+        } else {
+            global_instructions(app, candidate.provider.protocol, &candidate.provider.id)
+        };
         let base = role_with_options(
             self.profile,
             registered_role.as_ref(),
@@ -99,7 +99,7 @@ impl StepRunner<'_> {
             exchange.project_context,
             tool_mode,
             scope,
-            global_instructions(app, candidate.provider.protocol, &candidate.provider.id).as_deref(),
+            global.as_deref(),
             candidate.provider.has_native_web_search,
             web_search_configured,
             locale,

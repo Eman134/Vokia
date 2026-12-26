@@ -1,4 +1,6 @@
 <script setup lang="ts">
+import UiSelectionMark from '../../../ui/UiSelectionMark.vue'
+import { SELECTED_ROW_CLASSES } from '../../../ui/handDrawn'
 import { computed } from 'vue'
 import { useI18n } from 'vue-i18n'
 import type { ReasoningEffort } from '../../team/teamApi'
@@ -15,8 +17,8 @@ const { t } = useI18n()
 const enabled = computed(() => props.item.selectable && !props.busy)
 const stateClasses = computed(() => {
   if (!enabled.value) return 'cursor-not-allowed opacity-45'
-  if (props.highlighted) return 'cursor-pointer bg-hover text-ink'
-  return props.item.isActive ? 'cursor-pointer bg-accent-soft/60 text-ink' : 'cursor-pointer text-ink hover:bg-hover'
+  const hover = props.highlighted ? 'bg-surface-2' : 'hover:bg-surface-2'
+  return ['cursor-pointer', hover, props.item.isActive ? SELECTED_ROW_CLASSES : 'text-ink']
 })
 </script>
 
@@ -70,5 +72,6 @@ const stateClasses = computed(() => {
         </svg>
       </span>
     </div>
+    <UiSelectionMark v-if="item.isActive" />
   </div>
 </template>

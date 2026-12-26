@@ -12,7 +12,7 @@ import { fakeCli } from './fake-cli-comum.mjs'
 import { STORE } from './store-acessor.mjs'
 
 const [MODE, PHASE] = process.argv.slice(2)
-const IDENTIFIER = 'com.vokia.desktop.e2eorq'
+const IDENTIFIER = process.env.IDENTIFIER ?? 'com.vokia.desktop.e2eorq'
 const OUT_DIR = process.env.PERSIST_OUT_DIR ?? 'e2e/evidencias-orquestracao'
 const FAKE_DIR = process.env.FAKE_CLAUDE_DIR ?? join(OUT_DIR, 'fake')
 

@@ -27,11 +27,39 @@ pub struct ModelTiers {
     pub advanced: String,
 }
 
+pub(super) const BASIC_MODEL_KEYWORDS: &[&str] = &["flash-lite", "flash", "haiku", "mini", "fast", "low"];
+pub(super) const INTERMEDIATE_MODEL_KEYWORDS: &[&str] = &["sonnet", "pro", "medium"];
+pub(super) const ADVANCED_MODEL_KEYWORDS: &[&str] = &["opus", "fable", "max", "high", "ultra"];
+
+// Só a palavra inteira conta: "mini" está dentro de "gemini", e "max", dentro de "minimax".
+pub(super) fn names_family(model: &str, keyword: &str) -> bool {
+    model.match_indices(keyword).any(|(start, found)| {
+        let before = model[..start].chars().next_back();
+        let after = model[start + found.len()..].chars().next();
+        ![before, after].into_iter().flatten().any(char::is_alphabetic)
+    })
+}
+
+fn tier_by_family(model: &str) -> Option<ModelTier> {
+    let name = model.to_ascii_lowercase();
+    [
+        (ModelTier::Basic, BASIC_MODEL_KEYWORDS),
+        (ModelTier::Intermediate, INTERMEDIATE_MODEL_KEYWORDS),
+        (ModelTier::Advanced, ADVANCED_MODEL_KEYWORDS),
+    ]
+    .into_iter()
+    .find(|(_, keywords)| keywords.iter().any(|keyword| names_family(&name, keyword)))
+    .map(|(tier, _)| tier)
+}
+
 impl ModelTiers {
+    // O apelido ("haiku") não é igual ao id cadastrado, e a lista pode nem ter sido baixada: aí vale a família do nome.
     pub fn tier_of(&self, model: &str) -> Option<ModelTier> {
+        let name = model.trim();
         [ModelTier::Basic, ModelTier::Intermediate, ModelTier::Advanced]
             .into_iter()
-            .find(|tier| self.get(*tier) == model.trim())
+            .find(|tier| self.get(*tier) == name)
+            .or_else(|| tier_by_family(name))
     }
 
     pub fn get(&self, tier: ModelTier) -> &str {

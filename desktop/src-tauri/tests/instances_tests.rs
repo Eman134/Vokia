@@ -54,7 +54,7 @@ fn max_instances_um_nunca_cria_replica() {
 
 #[test]
 fn replica_mostra_o_nome_do_perfil_base_seguido_do_numero() {
-    let dir = std::env::temp_dir().join(format!(
+    let dir = crate::test_dirs::temp_dir().join(format!(
         "vokia-instances-{}-{}",
         std::process::id(),
         NEXT_DIR.fetch_add(1, Ordering::SeqCst)

@@ -76,7 +76,7 @@ pub(super) fn commit(dir: &Path, message: &str) {
 
 pub(super) fn scenario() -> Scenario {
     let serial = WORKTREES_LOCK.lock().unwrap_or_else(PoisonError::into_inner);
-    let path = std::env::temp_dir().join(format!(
+    let path = crate::test_dirs::temp_dir().join(format!(
         "vokia-card-workspace-{}-{}",
         std::process::id(),
         NEXT_REPO.fetch_add(1, Ordering::SeqCst)

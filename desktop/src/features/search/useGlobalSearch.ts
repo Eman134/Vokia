@@ -1,7 +1,6 @@
 import { computed, ref, watch } from 'vue'
 import { defineStore } from 'pinia'
 import { useNavigation } from '../../shell/useNavigation'
-import { useRail } from '../../shell/useRail'
 import { useProjects } from '../projects/useProjects'
 import { useRoster } from '../team/useRoster'
 import { buildActionCatalog } from './palette/actionCatalog'
@@ -35,7 +34,6 @@ export const useGlobalSearch = defineStore('global-search', () => {
   const recents = ref(readRecents())
 
   const navigation = useNavigation()
-  const rail = useRail()
   const projects = useProjects()
   const roster = useRoster()
   const targets = usePaletteTargets()
@@ -51,7 +49,7 @@ export const useGlobalSearch = defineStore('global-search', () => {
   const hasQuery = computed(() => effectiveTerm.value.length > 0)
   const scopeProjectId = () => (currentProjectOnly.value ? (projects.selected?.id ?? null) : null)
 
-  const actionCatalog = computed(() => buildActionCatalog({ page: navigation.page, projects, railExpanded: rail.expanded }))
+  const actionCatalog = computed(() => buildActionCatalog({ page: navigation.page, projects }))
 
   function filterActions(): PaletteItem[] {
     if (!hasQuery.value) return effectiveChip.value === 'actions' ? actionCatalog.value : actionCatalog.value.slice(0, ACTIONS_WITHOUT_QUERY)

@@ -66,6 +66,14 @@ export function useArtifactContextActions(handlers: ContextHandlers) {
     }
   }
 
+  async function rename(): Promise<void> {
+    const entry = take()
+    if (!entry?.document) return
+    const next = window.prompt(t('artifacts.contextMenu.renamePrompt'), entry.title)?.trim()
+    if (!next || next === entry.title) return
+    await artifacts.save(entry.document.id, { title: next })
+  }
+
   async function edit(): Promise<void> {
     const entry = take()
     if (!entry?.document || artifacts.loadedProjectId === null) return
@@ -98,5 +106,5 @@ export function useArtifactContextActions(handlers: ContextHandlers) {
     await artifacts.remove(artifactIdOf(entry))
   }
 
-  return { menu, openAt, close: () => (menu.value = null), open, copyMention, edit, exportMarkdown, toggleArchived, remove }
+  return { menu, openAt, close: () => (menu.value = null), open, copyMention, rename, edit, exportMarkdown, toggleArchived, remove }
 }

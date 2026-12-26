@@ -6,7 +6,6 @@ import { useUpdater } from '../../updater/useUpdater'
 import type { SettingsAction, SettingsActionId } from '../configuracoesSample'
 
 export const ONBOARDING_PAGE = 'onboarding'
-const STATISTICS_PAGE = 'estatisticas'
 export const CHECK_UPDATES_ACTION: SettingsActionId = 'verificar-atualizacoes'
 
 // Ações dos botões de configuração: o que cada uma faz e quando fica indisponível.
@@ -21,7 +20,6 @@ export function useSettingActions() {
       useGuidedTour().resetTour()
       navigation.goTo(ONBOARDING_PAGE)
     },
-    'abrir-estatisticas': () => navigation.goTo(STATISTICS_PAGE),
     'verificar-atualizacoes': () => void updater.check({ silent: false, presentation: 'modal' }),
     'reindexar-grafo': () => {
       if (projects.selected) void graphScan.startScan(projects.selected)

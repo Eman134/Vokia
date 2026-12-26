@@ -14,20 +14,23 @@ const permission = (outcome, detail = 'git status', agent = 'axiom') => ({ type:
 const reply = { type: 'message', from: 'axiom', to: 'user', text: 'As duas tasks estão finalizadas', time: ++clock }
 const kinds = (timeline) => timeline.map((item) => (item.type === 'permissions' ? `grupo:${item.results.length}` : item.type === 'entry' ? item.entry.type : item.type))
 
-test('aprovações automáticas seguidas do mesmo agente viram um grupo antes da resposta', () => {
-  const feed = [...Array.from({ length: 7 }, () => permission('bypass')), reply]
-  assert.deepEqual(kinds(buildTimeline(feed)), ['grupo:7', 'message'])
+test('todos os permission-result ficam fora da timeline', () => {
+  const feed = [
+    permission('auto'),
+    permission('project-rule'),
+    permission('allowed'),
+    permission('bypass'),
+    permission('denied'),
+    permission('expired'),
+    reply,
+  ]
+  assert.deepEqual(kinds(buildTimeline(feed)), ['message'])
 })
 
-test('modo auto e regra do projeto entram no grupo; aprovação do usuário e negação ficam à vista e separam', () => {
-  const feed = [permission('auto'), permission('project-rule'), permission('allowed'), permission('bypass'), permission('denied'), permission('bypass')]
-  assert.deepEqual(kinds(buildTimeline(feed)), ['grupo:2', 'permission-result', 'grupo:1', 'permission-result', 'grupo:1'])
-})
-
-test('agentes diferentes e mensagem no meio não juntam grupos; erro oculto não separa', () => {
+test('erros ocultos continuam fora e permission-result não separa mensagens', () => {
   const error = { type: 'error', message: 'falha', time: ++clock }
-  const feed = [permission('bypass'), permission('bypass', 'ls', 'vexa'), permission('bypass'), reply, permission('bypass'), error, permission('bypass')]
-  assert.deepEqual(kinds(buildTimeline(feed)), ['grupo:1', 'grupo:1', 'grupo:1', 'message', 'grupo:2'])
+  const feed = [permission('bypass'), reply, permission('allowed'), error, permission('denied')]
+  assert.deepEqual(kinds(buildTimeline(feed)), ['message'])
 })
 
 test('a frase resume os comandos sem repetir e corta nos três primeiros', () => {

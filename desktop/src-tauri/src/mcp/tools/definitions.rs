@@ -2,7 +2,7 @@ use super::names::{
     APP_COMMANDS_LIST, APP_COMMAND_CALL, ARTIFACT, ARTIFACT_OPS, ARTIFACT_SET_CRITERION,
     BACKLOG_ADD_LABEL, BACKLOG_ARCHIVE_ITEM, BACKLOG_DELETE_ITEM, BACKLOG_REMOVE_LABEL,
     BACKLOG_RESTORE_ITEM, BACKLOG_SET_RESPONSIBLE, COMMAND_DOMAINS, CREATE_CARD, DELEGATE,
-    FIRECRAWL, GET_ORCHESTRATION, GET_VARIABLES, LIST_AGENTS, LIST_BACKLOG, LIST_MOVEMENTS,
+    FIRECRAWL, GET_VARIABLES, LIST_BACKLOG, LIST_MOVEMENTS,
     MEMORY_GRAPH_QUERY, MEMORY_GRAPH_SAVE, MOVE_CARD, OP_APPEND, OP_SET, POST_CHANNEL_MESSAGE,
     PROPOSE_REQUEST, READ_CARD, REPORT_PROBLEM, REQUEST_DECISION, SAVE_ITEM_PLAN, SET_VARIABLE,
     SHELL, SUBMIT_FOR_REVIEW, UPDATE_CARD,
@@ -11,8 +11,9 @@ use super::texts::{
     MAX_DELEGATIONS_PER_REPLY, MAX_TITLE_CHARS, PROBLEM_MAX_CHARS, TOOL_TEXT_PREFIX,
 };
 use crate::db::AGENT_FORBIDDEN_COLUMNS;
-use crate::db::ARTIFACT_KINDS;
+use crate::db::{ARTIFACT_KINDS, KIND_LINK};
 use crate::db::BACKLOG_LABEL_MAX_CHARS;
+use crate::db::BACKLOG_PRIORITIES;
 use crate::db::BOARD_COLUMNS;
 use crate::db::PLAN_STATES;
 use crate::db::REQUEST_KIND_VALUES;
@@ -69,7 +70,8 @@ pub(super) fn backlog_tools(locale: Locale) -> Vec<Value> {
             json!({
                 "title": { "type": "string", "maxLength": MAX_TITLE_CHARS },
                 "description": { "type": "string" },
-                "team": { "type": "string", "description": param(locale, CREATE_CARD, "team") },
+                "priority": { "type": "string", "enum": BACKLOG_PRIORITIES },
+                "flow": { "type": "string", "description": param(locale, CREATE_CARD, "flow") },
             }),
             &["title"],
         ),
@@ -169,7 +171,13 @@ pub(super) fn coordination_tools(locale: Locale) -> Vec<Value> {
                     "type": "array",
                     "items": {
                         "type": "object",
-                        "properties": { "title": { "type": "string" } },
+                        "properties": {
+                            "title": { "type": "string" },
+                            "options": { "type": "array", "items": { "type": "string" } },
+                            "multi": { "type": "boolean" },
+                            "recommended": { "type": "string" },
+                        },
+                        "required": ["title"],
                     },
                 },
             }),
@@ -188,7 +196,7 @@ pub(super) fn coordination_tools(locale: Locale) -> Vec<Value> {
             locale,
             DELEGATE,
             json!({
-                "agent": { "type": "string" },
+                "agent": { "type": "string", "description": param(locale, DELEGATE, "agent") },
                 "what": { "type": "string", "maxLength": WHAT_MAX_CHARS },
                 "why": { "type": "string", "maxLength": WHY_MAX_CHARS },
                 "where": { "type": "string", "maxLength": WHERE_MAX_CHARS },
@@ -217,13 +225,13 @@ pub(super) fn coordination_tools(locale: Locale) -> Vec<Value> {
             }),
             &["name", "op", "value"],
         ),
-        tool(locale, GET_ORCHESTRATION, json!({}), &[]),
-        tool(locale, LIST_AGENTS, json!({}), &[]),
     ]
 }
 
 pub(super) fn artifact_tools(locale: Locale) -> Vec<Value> {
-    let artifact_kinds: Vec<&str> = ARTIFACT_KINDS.iter().map(|kind| kind.kind).collect();
+    // Link nasce de import_artifact_link, que extrai a página; esta ferramenta não recebe URL.
+    let artifact_kinds: Vec<&str> =
+        ARTIFACT_KINDS.iter().map(|kind| kind.kind).filter(|kind| *kind != KIND_LINK).collect();
     vec![
         tool(
             locale,

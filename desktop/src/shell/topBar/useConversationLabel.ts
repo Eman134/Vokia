@@ -2,7 +2,6 @@ import { computed, type Ref } from 'vue'
 import { useI18n } from 'vue-i18n'
 import { GENERAL_CHANNEL_NAME, LOGS_CHANNEL_NAME } from '../../features/channels/channelRouting'
 import { useChannels } from '../../features/channels/useChannels'
-import { agentName } from '../../features/team/agents'
 import { splitThreads } from '../../features/team/threadStatus'
 import { useFeed } from '../../features/team/useFeed'
 import { useThreads } from '../../features/team/useThreads'
@@ -49,7 +48,7 @@ export function useConversationLabel(terminalsActive: Ref<boolean>) {
   }
 
   const label = computed(() => {
-    if (terminalsActive.value || navigation.page !== 'conversas') return null
+    if (terminalsActive.value || !navigation.conversationOpen) return null
     const screen = feed.screen
     switch (screen.kind) {
       case 'channel': {
@@ -61,10 +60,6 @@ export function useConversationLabel(terminalsActive: Ref<boolean>) {
         return t('nav.backlog')
       case 'logs':
         return LOGS_CHANNEL_NAME
-      case 'agent':
-        return `@${agentName(screen.agent)}`
-      case 'copy':
-        return `@${agentName(screen.baseAgent)}`
       case 'thread':
         return threadScreenLabel(screen.itemId, screen.subItemId)
       default:

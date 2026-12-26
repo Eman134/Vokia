@@ -247,7 +247,7 @@ fn criterion_3_no_backend_configured_returns_actionable_error_and_persists_setti
     ));
 
     // Persistência em SQLite via SETTING_WEB_SEARCH
-    let db_dir = std::env::temp_dir().join(format!("vokia-web-search-test-{}", std::process::id()));
+    let db_dir = crate::test_dirs::temp_dir().join(format!("vokia-web-search-test-{}", std::process::id()));
     let _ = std::fs::remove_dir_all(&db_dir);
     let db = Db::open(&db_dir).unwrap();
     let mcp_settings = WebSearchSettings {

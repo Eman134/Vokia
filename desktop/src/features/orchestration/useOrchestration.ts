@@ -1,13 +1,15 @@
 import { ref } from 'vue'
 import { defineStore } from 'pinia'
+import { useProjectScopedLoad } from '../projects/useProjectScopedLoad'
 import { onEvent } from '../team/eventRegistry'
 import { useFeed } from '../team/useFeed'
 import type { Agent, VokiaBatchProgress } from '../team/events'
 import { syncFlowDrafts } from './flowSync'
 import * as orchestrationApi from './orchestrationApi'
 import type { FlowProblem, OrchPlacementDraft, OrchTaskStage, OrchTeamDraft, OrchestrationSnapshot, TeamFlowDraft } from './orchestrationTypes'
+import { forgetFlowDraft } from './useFlowDraft'
 
-// A orquestração é global: um só snapshot para todos os projetos, recarregado a cada evento de mudança.
+// A orquestração é por projeto: recarregada a cada evento de mudança e ao trocar de projeto selecionado.
 function parseProblems(error: unknown): FlowProblem[] {
   try {
     const parsed: unknown = JSON.parse(errorText(error))
@@ -49,26 +51,38 @@ export const useOrchestration = defineStore('orchestration', () => {
     current.taskStages = [...others, stage]
   }
   const feed = useFeed()
-  let loadSeq = 0
+  let loadedProjectId: number | null = null
 
   function reportError(error: unknown): void {
     feed.feed.push({ type: 'error', message: errorText(error) })
   }
 
-  // Resposta de carga anterior é descartada pela sequência; a tela não é limpa entre cargas.
-  async function load(): Promise<boolean> {
-    const seq = (loadSeq += 1)
-    try {
-      const next = await orchestrationApi.fetchOrchestration()
-      if (seq !== loadSeq) return false
-      const previousTeamIds = snapshot.value?.teams.map((team) => team.id) ?? []
-      snapshot.value = next
-      syncFlowDrafts(next, previousTeamIds)
-      return true
-    } catch (error) {
-      if (seq === loadSeq) reportError(error)
-      return false
-    }
+  // Os rascunhos são do projeto em que foram abertos: na troca eles saem junto com o snapshot anterior.
+  const load = useProjectScopedLoad(
+    async (projectId, isCurrent) => {
+      if (projectId === undefined) {
+        forgetDrafts()
+        snapshot.value = null
+        return
+      }
+      try {
+        const next = await orchestrationApi.fetchOrchestration()
+        if (!isCurrent()) return
+        const sameProject = loadedProjectId === projectId
+        const previousTeamIds = sameProject ? (snapshot.value?.teams.map((team) => team.id) ?? []) : []
+        if (!sameProject) forgetDrafts()
+        loadedProjectId = projectId
+        snapshot.value = next
+        syncFlowDrafts(next, previousTeamIds)
+      } catch (error) {
+        if (isCurrent()) reportError(error)
+      }
+    },
+    { immediate: true },
+  )
+
+  function forgetDrafts(): void {
+    for (const team of snapshot.value?.teams ?? []) forgetFlowDraft(team.id)
   }
 
   // Escrita não mexe no estado: a tela muda quando o evento orchestration-changed recarregar.
@@ -105,8 +119,6 @@ export const useOrchestration = defineStore('orchestration', () => {
       return { saved: false, problems }
     }
   }
-
-  void load()
 
   return {
     snapshot,

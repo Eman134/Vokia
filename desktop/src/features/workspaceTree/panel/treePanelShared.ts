@@ -1,6 +1,5 @@
 import type { InjectionKey, Ref } from 'vue'
 import { INK_FOCUS_CLASSES } from '../../../ui/handDrawn'
-import type { ArtifactSummary } from '../../artifacts/artifactApi'
 import type { WorkspaceGitFileStatus } from '../workspaceTreeApi'
 import type { TreeMenuAction } from './treeMenuActions'
 
@@ -14,10 +13,8 @@ export interface TreeMenuTarget {
 
 export type OpenTreeContextMenu = (event: MouseEvent, target: TreeMenuTarget) => void
 
-// Árvore, lista de alterados e editores abertos compartilham o menu de contexto e o contêiner da navegação por teclado.
+// Árvore e lista de alterados compartilham o menu de contexto e o contêiner da navegação por teclado.
 export const OPEN_TREE_CONTEXT_MENU: InjectionKey<OpenTreeContextMenu> = Symbol('openTreeContextMenu')
-export type OpenArtifactContextMenu = (event: MouseEvent, document: ArtifactSummary) => void
-export const OPEN_ARTIFACT_CONTEXT_MENU: InjectionKey<OpenArtifactContextMenu> = Symbol('openArtifactContextMenu')
 export const TREE_LIST_CONTAINER: InjectionKey<Ref<HTMLElement | undefined>> = Symbol('treeListContainer')
 
 // Letras do git: iguais em qualquer idioma.
@@ -47,5 +44,3 @@ export const ICON_BTN_CLASSES = `inline-flex size-6.5 cursor-pointer items-cente
 export const ICON_BTN_ACTIVE_CLASSES = 'bg-accent-soft text-accent'
 export const ICON_STROKE = { fill: 'none', stroke: 'currentColor', 'stroke-width': '1.5', 'stroke-linecap': 'round', 'stroke-linejoin': 'round' } as const
 
-// O menu de contexto é teleportado para o body: clicar nele não é "clique fora" do painel.
-export const TREE_MENU_SELECTOR = '[data-testid="workspace-tree-context-menu"]'

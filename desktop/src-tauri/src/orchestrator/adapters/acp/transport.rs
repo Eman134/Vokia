@@ -15,6 +15,7 @@ use crate::silent_process::SilentChildStdin;
 use super::flavor::AcpSpawnSpec;
 
 const STDERR_TAIL_LINES: usize = 20;
+const CHANNEL_CLOSED: &str = "canal RPC ACP fechado";
 
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct AcpRpcError {
@@ -49,6 +50,35 @@ impl From<TransportError> for ClaudeError {
     }
 }
 
+type RpcReply = Result<Json, AcpRpcError>;
+type PendingReplies = Arc<StdMutex<HashMap<u64, oneshot::Sender<RpcReply>>>>;
+
+// Resposta esperada de um pedido já enviado; desistir dela retira a pendência.
+pub struct PendingReply<'a> {
+    transport: &'a AcpTransport,
+    id: u64,
+    rx: oneshot::Receiver<RpcReply>,
+}
+
+impl PendingReply<'_> {
+    pub async fn wait(&mut self) -> Result<Json, TransportError> {
+        match (&mut self.rx).await {
+            Ok(reply) => reply.map_err(TransportError::Rpc),
+            Err(_) => Err(TransportError::Io(self.transport.with_stderr(CHANNEL_CLOSED))),
+        }
+    }
+}
+
+impl Drop for PendingReply<'_> {
+    fn drop(&mut self) {
+        self.transport
+            .pending
+            .lock()
+            .unwrap_or_else(PoisonError::into_inner)
+            .remove(&self.id);
+    }
+}
+
 #[derive(Clone, Debug)]
 pub enum IncomingRpc {
     Notification {
@@ -64,7 +94,7 @@ pub enum IncomingRpc {
 
 pub struct AcpTransport {
     stdin: AsyncMutex<SilentChildStdin>,
-    pending: Arc<StdMutex<HashMap<u64, oneshot::Sender<Result<Json, AcpRpcError>>>>>,
+    pending: PendingReplies,
     incoming_rx: AsyncMutex<mpsc::UnboundedReceiver<IncomingRpc>>,
     next_id: AtomicU64,
     pid: AtomicU32,
@@ -90,8 +120,7 @@ impl AcpTransport {
         })?;
         let stderr = child.stderr.take();
 
-        let pending: Arc<StdMutex<HashMap<u64, oneshot::Sender<Result<Json, AcpRpcError>>>>> =
-            Arc::new(StdMutex::new(HashMap::new()));
+        let pending = PendingReplies::default();
         let (incoming_tx, incoming_rx) = mpsc::unbounded_channel();
         let alive = Arc::new(AtomicBool::new(true));
         let stderr_tail = Arc::new(StdMutex::new(VecDeque::with_capacity(STDERR_TAIL_LINES)));
@@ -225,70 +254,38 @@ impl AcpTransport {
         params: Json,
         timeout_dur: Duration,
     ) -> Result<Json, TransportError> {
-        let id = self.next_id.fetch_add(1, Ordering::Relaxed);
-        let (tx, rx) = oneshot::channel();
-        {
-            let mut map = self.pending.lock().unwrap_or_else(PoisonError::into_inner);
-            map.insert(id, tx);
-        }
-
-        let payload = json!({
-            "jsonrpc": "2.0",
-            "id": id,
-            "method": method,
-            "params": params,
-        });
-        if let Err(err) = self.write_json(&payload).await {
-            let mut map = self.pending.lock().unwrap_or_else(PoisonError::into_inner);
-            map.remove(&id);
-            return Err(err);
-        }
-
-        match tokio::time::timeout(timeout_dur, rx).await {
-            Ok(Ok(Ok(result))) => Ok(result),
-            Ok(Ok(Err(rpc))) => Err(TransportError::Rpc(rpc)),
-            Ok(Err(_)) => Err(TransportError::Io(
-                self.with_stderr("canal RPC ACP fechado"),
-            )),
-            Err(_) => {
-                let mut map = self.pending.lock().unwrap_or_else(PoisonError::into_inner);
-                map.remove(&id);
-                Err(TransportError::Timeout(timeout_dur))
-            }
-        }
+        let mut reply = self.start_request(method, params).await?;
+        tokio::time::timeout(timeout_dur, reply.wait())
+            .await
+            .unwrap_or(Err(TransportError::Timeout(timeout_dur)))
     }
 
-    pub async fn request_unbounded(
+    // Volta só com o pedido todo escrito: quem espera a resposta junto com outros eventos não segura o stdin, que o
+    // atendimento desses eventos também usa.
+    pub async fn start_request(
         &self,
         method: &str,
         params: Json,
-    ) -> Result<Json, TransportError> {
+    ) -> Result<PendingReply<'_>, TransportError> {
         let id = self.next_id.fetch_add(1, Ordering::Relaxed);
         let (tx, rx) = oneshot::channel();
-        {
-            let mut map = self.pending.lock().unwrap_or_else(PoisonError::into_inner);
-            map.insert(id, tx);
+        self.pending
+            .lock()
+            .unwrap_or_else(PoisonError::into_inner)
+            .insert(id, tx);
+        let reply = PendingReply { transport: self, id, rx };
+        // O leitor falha as pendências ao encerrar; um pedido registrado depois disso nunca teria resposta.
+        if !self.is_alive() {
+            return Err(TransportError::Io(self.with_stderr(CHANNEL_CLOSED)));
         }
-
-        let payload = json!({
+        self.write_json(&json!({
             "jsonrpc": "2.0",
             "id": id,
             "method": method,
             "params": params,
-        });
-        if let Err(err) = self.write_json(&payload).await {
-            let mut map = self.pending.lock().unwrap_or_else(PoisonError::into_inner);
-            map.remove(&id);
-            return Err(err);
-        }
-
-        match rx.await {
-            Ok(Ok(result)) => Ok(result),
-            Ok(Err(rpc)) => Err(TransportError::Rpc(rpc)),
-            Err(_) => Err(TransportError::Io(
-                self.with_stderr("canal RPC ACP fechado"),
-            )),
-        }
+        }))
+        .await?;
+        Ok(reply)
     }
 
     pub async fn notify(&self, method: &str, params: Json) -> Result<(), TransportError> {

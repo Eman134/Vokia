@@ -11,6 +11,7 @@ mod text;
 pub use collector::WorkStepCollector;
 pub use budget::HandoffBudgets;
 pub use handoff::{build_handoff_packet, build_handoff_packet_with, HandoffInput, HandoffMessage};
+pub(in crate::orchestrator) use sections::recent_section;
 pub use text::preserve_head_and_tail;
 #[cfg(test)]
 pub use step::WorkStep;

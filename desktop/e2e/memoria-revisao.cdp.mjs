@@ -11,7 +11,7 @@ import { createKit } from './apoio-fases.mjs'
 import { createApoio, jsonLines, STEP_TIMEOUT_MS } from './orq-aceite-comum.mjs'
 
 const [COMMAND, PHASE] = process.argv.slice(2)
-const IDENTIFIER = 'com.vokia.desktop.e2ememrev'
+const IDENTIFIER = process.env.IDENTIFIER ?? 'com.vokia.desktop.e2ememrev'
 const OUT_DIR = process.env.PERSIST_OUT_DIR ?? 'e2e/evidencias-memoria-revisao'
 const FOLDER_NAME = 'vokia-e2e-memrev'
 const ACTIVE_MODEL = 'claude-haiku-5-5'

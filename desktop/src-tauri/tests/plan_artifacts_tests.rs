@@ -4,7 +4,8 @@ use std::sync::atomic::{AtomicU32, Ordering};
 
 use rusqlite::Connection;
 
-use crate::db::backlog::{Children, LinkedPlan};
+use super::{read_plan_artifacts, Artifact};
+use crate::db::backlog::{ensure_project, Children, LinkedPlan};
 use crate::db::{BacklogItem, Db, DbError, ItemPlanInput, NewCard, NewProject};
 
 static NEXT_DIR: AtomicU32 = AtomicU32::new(0);
@@ -20,11 +21,20 @@ const PROPOSAL: &str = "Entrega o login completo.\n\
 const ADJUSTED_PROPOSAL: &str = "Plano ajustado.\n#lote 1|Só a base|Base mínima|Criar tabela";
 const SINGLE_LOT_PROPOSAL: &str = "Resumo\n#lote 1|Único|Meta única";
 
+// A tela e o MCP leem por list_artifact_summaries; os testes conferem o plano inteiro.
+impl Db {
+    pub fn list_artifacts(&self, project_id: i64) -> Result<Vec<Artifact>, DbError> {
+        let conn = self.conn()?;
+        ensure_project(&conn, project_id)?;
+        read_plan_artifacts(&conn, project_id, None)
+    }
+}
+
 struct TempDir(PathBuf);
 
 impl TempDir {
     fn new() -> TempDir {
-        TempDir(std::env::temp_dir().join(format!(
+        TempDir(crate::test_dirs::temp_dir().join(format!(
             "vokia-plan-artifacts-test-{}-{}",
             std::process::id(),
             NEXT_DIR.fetch_add(1, Ordering::SeqCst)
@@ -383,9 +393,6 @@ fn excluir_o_item_depois_de_desvincular_nao_deixa_artefato_orfao() {
     db.save_item_plan(project_id, &item_id, &linked(&item_id, &item_id, Some(SINGLE_LOT_PROPOSAL)))
         .unwrap();
 
-    let blocked = db.delete_backlog_item(project_id, &item_id).unwrap_err();
-    assert!(matches!(blocked, DbError::BacklogDeleteWithPlan), "{blocked:?}");
-
     db.save_item_plan(project_id, &item_id, &empty()).unwrap();
     db.delete_backlog_item(project_id, &item_id).unwrap();
 
@@ -431,66 +438,6 @@ fn criterio_de_outro_projeto_ou_inexistente_e_recusado_e_marcar_duas_vezes_nao_f
     db.set_artifact_criterion(project_a, &plan_id, "c2", false).unwrap();
     assert_eq!(criteria(&db, project_a)[1], ("c2".to_string(), false));
     assert!(criteria(&db, project_b).is_empty());
-}
-
-#[test]
-fn migracao_converte_plano_e_micro_tarefas_sem_criar_etapas_e_nao_repete_ao_reabrir() {
-    let dir = TempDir::new();
-    let (project_id, planned, with_micro) = {
-        let db = dir.open();
-        let project_id = project(&db, "a");
-        let planned = card(&db, project_id, "Login");
-        let with_micro = card(&db, project_id, "Cadastro");
-        (project_id, planned, with_micro)
-    };
-    let raw = dir.raw();
-    raw.execute(
-        "INSERT INTO item_plans (project_id, item_id, state, text, plan_id, plan_name, plan_meta, agent, linked_at) \
-         VALUES (?1, ?2, 'vinculado', ?3, ?2, 'Plano', 'meta', 'argo', 0)",
-        rusqlite::params![project_id, planned, PROPOSAL],
-    )
-    .unwrap();
-    raw.execute(
-        "UPDATE backlog_items SET tasks = ?3 WHERE project_id = ?1 AND id = ?2",
-        rusqlite::params![
-            project_id,
-            with_micro,
-            r#"[{"title":"Micro A","status":"feito","who":"lumen"},{"title":"Micro B","status":"ready"},{"title":"  "}]"#
-        ],
-    )
-    .unwrap();
-    raw.execute("DELETE FROM schema_version WHERE version >= 20", [])
-        .unwrap();
-    drop(raw);
-
-    let db = dir.open();
-
-    let artifacts = db.list_artifacts(project_id).unwrap();
-    assert_eq!(artifacts.len(), 1);
-    assert_eq!(artifacts[0].id, format!("plano-{planned}"));
-    assert_eq!(artifacts[0].points, ["Base", "Tela"]);
-    assert_eq!(criteria(&db, project_id).len(), 2);
-    assert!(plan_card_ids(&db, project_id, &planned).is_empty());
-    assert_eq!(progress(&db, project_id, &planned), None);
-    let micro_a = item(&db, project_id, &format!("micro-{with_micro}.1"));
-    assert_eq!(micro_a.title, "Micro A");
-    assert_eq!(micro_a.column.as_deref(), Some("Done"));
-    assert_eq!(micro_a.parent.as_deref(), Some(with_micro.as_str()));
-    assert_eq!(micro_a.who, "lumen");
-    assert_eq!(
-        item(&db, project_id, &format!("micro-{with_micro}.2")).column.as_deref(),
-        Some("Ready")
-    );
-    assert_eq!(progress(&db, project_id, &with_micro), Some((2, 1)));
-    let cards_before = items(&db, project_id).len();
-    drop(db);
-
-    let reopened = dir.open();
-
-    assert_eq!(items(&reopened, project_id).len(), cards_before);
-    assert_eq!(reopened.list_artifacts(project_id).unwrap().len(), 1);
-    assert_eq!(progress(&reopened, project_id, &with_micro), Some((2, 1)));
-    assert!(item(&reopened, project_id, &with_micro).micro.is_empty());
 }
 
 const RENAMED_PROPOSAL: &str = "Entrega o login completo.\n\
@@ -902,11 +849,6 @@ fn excluir_o_item_com_cascade_remove_item_plano_e_etapas_filhas() {
     db.save_item_plan(project_id, &item_id, &linked(&item_id, &item_id, Some(SINGLE_LOT_PROPOSAL)))
         .unwrap();
 
-    let blocked = db
-        .delete_backlog_item_with_cascade(project_id, &item_id, false)
-        .unwrap_err();
-    assert!(matches!(blocked, DbError::BacklogDeleteWithPlan), "{blocked:?}");
-
     db.delete_backlog_item_with_cascade(project_id, &item_id, true)
         .unwrap();
 
@@ -1045,3 +987,35 @@ fn etapas_sem_agente_alocam_o_lider_ao_iniciar_plano_ou_execucao() {
 
     assert_eq!(item(&db, project_id, &format!("{plan_id}.1")).who, "argo");
 }
+
+#[test]
+fn start_card_e_advance_card_nao_rebaixam_etapas_concluidas_nem_desincronizam_criterios() {
+    let dir = TempDir::new();
+    let db = dir.open();
+    let project_id = project(&db, "a");
+    let item_id = card(&db, project_id, "Login");
+    let plan_id = format!("plano-{item_id}");
+    db.save_item_plan(project_id, &item_id, &linked(&item_id, &item_id, Some(PROPOSAL)))
+        .unwrap();
+
+    db.set_artifact_criterion(project_id, &plan_id, "c1", true).unwrap();
+    db.set_artifact_criterion(project_id, &plan_id, "c2", true).unwrap();
+    assert_eq!(item(&db, project_id, &item_id).column.as_deref(), Some("In review"));
+    assert_eq!(progress(&db, project_id, &item_id), Some((2, 2)));
+
+    // Nova mensagem/notificação na thread chama start_card: card em In review não volta para In progress
+    // e as etapas concluídas não voltam para Ready.
+    db.start_card(project_id, &item_id).unwrap();
+    assert_eq!(item(&db, project_id, &item_id).column.as_deref(), Some("In review"));
+    assert_eq!(item(&db, project_id, &format!("{plan_id}.1")).column.as_deref(), Some("In review"));
+    assert_eq!(item(&db, project_id, &format!("{plan_id}.2")).column.as_deref(), Some("In review"));
+    assert_eq!(progress(&db, project_id, &item_id), Some((2, 2)));
+
+    // Mesmo quando o pai volta explicitamente para In progress, as etapas concluídas permanecem consistentes com os critérios.
+    db.advance_card(project_id, &item_id, "In progress").unwrap();
+    assert_eq!(item(&db, project_id, &item_id).column.as_deref(), Some("In progress"));
+    assert_eq!(item(&db, project_id, &format!("{plan_id}.1")).column.as_deref(), Some("In review"));
+    assert_eq!(item(&db, project_id, &format!("{plan_id}.2")).column.as_deref(), Some("In review"));
+    assert_eq!(progress(&db, project_id, &item_id), Some((2, 2)));
+}
+

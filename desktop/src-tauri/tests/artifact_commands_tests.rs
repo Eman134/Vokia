@@ -15,12 +15,16 @@ fn todo_comando_do_dominio_artifacts_responde_a_dispatch_e_recusa_argumentos_vaz
 
     assert_eq!(
         artifact_cmds.len(),
-        31,
-        "devem existir 31 comandos no domínio artifacts"
+        35,
+        "devem existir 35 comandos no domínio artifacts"
     );
     for expected in [
         "update_item_plan",
         "import_plan",
+        "import_artifact_link",
+        "refresh_artifact_link",
+        "triage_artifact",
+        "get_artifact_triage_access",
         "list_artifact_versions",
         "save_artifact_version",
         "restore_artifact_version",
@@ -43,7 +47,7 @@ fn todo_comando_do_dominio_artifacts_responde_a_dispatch_e_recusa_argumentos_vaz
             "{expected} deveria estar exposto no domínio artifacts"
         );
     }
-    for ui_only in ["save_plan_markdown", "pick_plan_file", "prototype_submit_inspection"] {
+    for ui_only in ["save_plan_markdown", "pick_plan_file", "import_artifact_file", "prototype_submit_inspection"] {
         assert!(
             !artifact_cmds.iter().any(|cmd| cmd["name"] == ui_only),
             "{ui_only} abre diálogo nativo e não pode ser exposto"
@@ -55,7 +59,10 @@ fn todo_comando_do_dominio_artifacts_responde_a_dispatch_e_recusa_argumentos_vaz
         let result =
             tauri::async_runtime::block_on(dispatch(world.app.handle(), None, name, json!({})));
 
-        if name == "list_artifact_kinds" {
+        if name == "get_artifact_triage_access" {
+            // Sem parâmetros; a resposta depende dos provedores instalados na máquina.
+            assert!(result.is_some(), "{name} deve ser reconhecido pelo dispatcher");
+        } else if name == "list_artifact_kinds" {
             let inner = result.expect("list_artifact_kinds deve ser reconhecido pelo dispatcher");
             assert!(
                 inner.is_ok(),

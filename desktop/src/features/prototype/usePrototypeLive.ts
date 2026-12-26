@@ -26,7 +26,6 @@ export const usePrototypeLive = defineStore('prototypeLive', () => {
   const cursors = ref<Record<string, AgentCursor[]>>({})
   const timers = new Map<string, ReturnType<typeof setTimeout>>()
   const pendingAssemblies = new Map<string, PendingAssembly>()
-  const lastAuthors = new Map<string, string>()
 
   const assemblyKey = (id: string, frameId: string | null): string => `${id}\u0000${frameId ?? ''}`
 
@@ -39,7 +38,6 @@ export const usePrototypeLive = defineStore('prototypeLive', () => {
     const author = event.author
     if (!author || PASSIVE_AUTHORS.has(author)) return
     pendingAssemblies.set(assemblyKey(event.id, event.frameId ?? null), { author, at: Date.now() })
-    lastAuthors.set(event.id, author)
     const cursor: AgentCursor = { author, frameId: event.frameId ?? null, focus: event.focus ?? null, revision: event.revision ?? null, at: Date.now() }
     const others = (cursors.value[event.id] ?? []).filter((entry) => entry.author !== author)
     cursors.value = { ...cursors.value, [event.id]: [...others, cursor] }
@@ -64,9 +62,5 @@ export const usePrototypeLive = defineStore('prototypeLive', () => {
     return null
   }
 
-  function lastAuthorOf(id: string): string | null {
-    return lastAuthors.get(id) ?? null
-  }
-
-  return { cursors, onChanged, cursorsOf, takeAssembly, lastAuthorOf }
+  return { cursors, onChanged, cursorsOf, takeAssembly }
 })

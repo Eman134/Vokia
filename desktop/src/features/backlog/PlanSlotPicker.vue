@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import { nextTick, onMounted, onUnmounted, ref, useId } from 'vue'
 import { HAND_DRAWN_RADIUS, INK_FOCUS_CLASSES } from '../../ui/handDrawn'
+import { useDismiss } from '../../ui/useDismiss'
 
 defineProps<{ label: string }>()
 
@@ -56,25 +57,25 @@ async function toggle(): Promise<void> {
   popover.value?.querySelector<HTMLElement>('[aria-checked="true"], button')?.focus()
 }
 
-function onPointerDown(event: PointerEvent): void {
-  if (!open.value) return
-  if (event.target instanceof Node && !wrap.value?.contains(event.target)) open.value = false
-}
+useDismiss({
+  active: () => open.value,
+  roots: () => [wrap.value],
+  onOutside: () => (open.value = false),
+  onEscape: close,
+})
 
 onMounted(() => {
-  document.addEventListener('pointerdown', onPointerDown)
   window.addEventListener('resize', place)
   window.addEventListener('scroll', place, true)
 })
 onUnmounted(() => {
-  document.removeEventListener('pointerdown', onPointerDown)
   window.removeEventListener('resize', place)
   window.removeEventListener('scroll', place, true)
 })
 </script>
 
 <template>
-  <span ref="wrap" class="inline-block" @keydown.esc.stop.prevent="close">
+  <span ref="wrap" class="inline-block">
     <button
       ref="trigger"
       type="button"

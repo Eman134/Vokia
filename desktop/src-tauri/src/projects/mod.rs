@@ -13,5 +13,8 @@ pub use error::ProjectError;
 pub(crate) use folder::ensure_directory;
 pub use folder::{inspect_folder, list_git_refs, pick_folder, FolderInfo, GitRefs};
 pub use github::{inspect_github_repo, GithubRepoInfo};
-pub use manage::{create_project, pin_project, update_project, NewProjectInput, ProjectEdit};
+pub use manage::{
+    create_project, patch_project, pin_project, update_project, NewProjectInput, ProjectEdit,
+    ProjectPatch,
+};
 pub(crate) use tree::{folder_tree, FolderTree};

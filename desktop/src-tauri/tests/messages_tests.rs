@@ -12,7 +12,7 @@ struct TempDir(PathBuf);
 
 impl TempDir {
     fn new() -> TempDir {
-        TempDir(std::env::temp_dir().join(format!(
+        TempDir(crate::test_dirs::temp_dir().join(format!(
             "vokia-messages-test-{}-{}",
             std::process::id(),
             NEXT_DIR.fetch_add(1, Ordering::SeqCst)
@@ -62,7 +62,7 @@ fn channel_of(event: &VokiaEvent) -> Option<i64> {
 }
 
 #[test]
-fn marca_de_canal_sobrevive_a_reabrir_o_banco_e_mensagem_sem_canal_continua_sem() {
+fn marca_de_canal_sobrevive_a_reabrir_o_banco_e_mensagem_sem_canal_fica_no_geral() {
     let dir = TempDir::new();
     let project_id = {
         let db = dir.open();
@@ -80,7 +80,7 @@ fn marca_de_canal_sobrevive_a_reabrir_o_banco_e_mensagem_sem_canal_continua_sem(
 
     assert_eq!(
         history.iter().map(channel_of).collect::<Vec<_>>(),
-        vec![Some(7), Some(7), None]
+        vec![Some(7), Some(7), Some(0)]
     );
 }
 
@@ -91,7 +91,7 @@ fn json_do_evento_traz_channel_id_so_com_canal_e_nunca_null() {
     let project_id = project(&db, "a");
     db.insert_message(project_id, Speaker::User, agent("lumen"), "com", 1, Some(3), None, None, None, None)
         .unwrap();
-    db.insert_message(project_id, Speaker::User, agent("lumen"), "sem", 2, None, None, None, None, None)
+    db.insert_message(project_id, Speaker::User, agent("lumen"), "no card", 2, None, Some("item-1"), None, None, None)
         .unwrap();
 
     let json: Vec<serde_json::Value> = db
@@ -104,7 +104,7 @@ fn json_do_evento_traz_channel_id_so_com_canal_e_nunca_null() {
     assert_eq!(json[0]["channelId"], serde_json::json!(3));
     assert!(
         json[1].as_object().unwrap().get("channelId").is_none(),
-        "sem canal o campo não pode sair, nem como null: {}",
+        "no card, sem canal, o campo não pode sair, nem como null: {}",
         json[1]
     );
 }
@@ -122,7 +122,7 @@ fn historico_de_um_projeto_nao_traz_a_marca_de_outro() {
 
     let history = db.load_history(second).unwrap();
 
-    assert_eq!(history.iter().map(channel_of).collect::<Vec<_>>(), vec![None]);
+    assert_eq!(history.iter().map(channel_of).collect::<Vec<_>>(), vec![Some(0)]);
 }
 
 #[test]
@@ -266,7 +266,7 @@ fn task_result_persiste_ordem_canal_e_clear_messages() {
     assert_eq!(history.len(), 2);
     assert!(matches!(
         &history[0],
-        VokiaEvent::TaskResult { objective, channel_id: None, .. } if objective == "Sem canal"
+        VokiaEvent::TaskResult { objective, channel_id: Some(0), .. } if objective == "Sem canal"
     ));
     assert!(matches!(
         &history[1],
@@ -305,7 +305,7 @@ fn task_result_com_json_corrompido_faz_fallback_para_mensagem_sem_derrubar_histo
     assert_eq!(history.len(), 1);
     assert!(matches!(
         &history[0],
-        VokiaEvent::Message { text, channel_id: None, .. } if text.is_empty()
+        VokiaEvent::Message { text, channel_id: Some(0), .. } if text.is_empty()
     ));
 }
 
@@ -365,36 +365,6 @@ fn task_da_mensagem_e_do_resultado_sobrevive_a_reabrir_o_banco() {
         &history[2],
         VokiaEvent::TaskResult { item_id: Some(item), .. } if item == "PP-1"
     ));
-}
-
-#[test]
-fn banco_sem_a_coluna_item_id_migra_e_mantem_as_mensagens() {
-    let dir = TempDir::new();
-    let project_id = {
-        let db = dir.open();
-        let project_id = project(&db, "migra-item-id");
-        db.insert_message(project_id, Speaker::User, agent("ember"), "antiga", 1, None, None, None, None, None)
-            .unwrap();
-        project_id
-    };
-    let raw = rusqlite::Connection::open(dir.0.join("vokia.db")).unwrap();
-    raw.execute_batch(
-        "DROP INDEX IF EXISTS messages_by_item;
-         DROP INDEX IF EXISTS messages_by_project_item;
-         ALTER TABLE messages DROP COLUMN item_id;
-         DELETE FROM schema_version WHERE version >= 20;",
-    )
-    .unwrap();
-    drop(raw);
-
-    let db = dir.open();
-    db.insert_message(project_id, agent("ember"), agent("lumen"), "nova", 2, None, Some("PP-9"), None, None, None)
-        .unwrap();
-
-    let history = db.load_history(project_id).unwrap();
-    assert_eq!(history.len(), 2);
-    assert!(matches!(&history[0], VokiaEvent::Message { text, item_id: None, .. } if text == "antiga"));
-    assert!(matches!(&history[1], VokiaEvent::Message { item_id: Some(item), .. } if item == "PP-9"));
 }
 
 #[test]

@@ -1,4 +1,6 @@
 <script setup lang="ts">
+import UiSelectionMark from '../../ui/UiSelectionMark.vue'
+import { SELECTED_ROW_CLASSES } from '../../ui/handDrawn'
 import { computed, onMounted, onUnmounted, ref, watch } from 'vue'
 import { useI18n } from 'vue-i18n'
 import UiButton from '../../ui/UiButton.vue'
@@ -170,43 +172,45 @@ async function acceptReview() {
 </script>
 
 <template>
-  <div
-    v-if="open"
-    class="fixed inset-0 z-50 flex items-center justify-center bg-overlay p-4"
-    role="dialog"
-    aria-modal="true"
-    @mousedown.self="emit('close')"
-    @keydown.esc.window="emit('close')"
-  >
-    <div class="flex h-[82vh] w-full max-w-5xl flex-col overflow-hidden rounded-md border border-line bg-surface shadow-paper">
-      <header class="flex items-center justify-between border-b border-line px-4 py-3">
-        <div class="flex items-center gap-3">
-          <h2 class="text-card-title font-semibold text-ink">
-            {{ t('delivery.diff.title', { id: itemId }) }}
-          </h2>
-          <span v-if="report" class="font-mono text-caption text-muted">
-            +{{ report.totalAdditions }} / -{{ report.totalDeletions }}
-          </span>
-        </div>
-        <div class="flex items-center gap-1.5">
-          <button
-            v-for="item in scopes"
-            :key="item.id"
-            type="button"
-            class="cursor-pointer rounded-md px-2.5 py-1 text-caption transition-colors"
-            :class="scope === item.id ? 'bg-accent text-accent-ink' : 'bg-surface-2 text-muted hover:text-ink'"
-            @click="scope = item.id"
-          >
-            {{ t(item.labelKey) }}
-          </button>
-          <UiButton size="sm" variant="quiet" @press="emit('close')">
-            {{ t('common.close') }}
-          </UiButton>
-        </div>
-      </header>
+  <Teleport to="body">
+    <div
+      v-if="open"
+      class="fixed inset-0 z-60 flex items-center justify-center bg-overlay p-4"
+      @mousedown.self="emit('close')"
+    >
+      <section
+        role="dialog"
+        aria-modal="true"
+        class="flex h-[82vh] max-h-[90vh] w-full max-w-5xl flex-col overflow-hidden rounded-md border border-line bg-surface shadow-paper"
+      >
+        <header class="flex flex-wrap items-center justify-between gap-2 border-b border-line px-5 py-3.5">
+          <div class="flex min-w-0 items-center gap-3">
+            <h2 class="truncate text-control font-bold text-ink">
+              {{ t('delivery.diff.title', { id: itemId }) }}
+            </h2>
+            <span v-if="report" class="shrink-0 whitespace-nowrap font-mono text-caption text-muted">
+              +{{ report.totalAdditions }} / -{{ report.totalDeletions }}
+            </span>
+          </div>
+          <div class="flex flex-wrap items-center gap-1.5">
+            <button
+              v-for="item in scopes"
+              :key="item.id"
+              type="button"
+              class="cursor-pointer rounded-md px-2.5 py-1 text-caption transition-colors"
+              :class="scope === item.id ? 'bg-accent text-accent-ink' : 'bg-surface-2 text-muted hover:text-ink'"
+              @click="scope = item.id"
+            >
+              {{ t(item.labelKey) }}
+            </button>
+            <UiButton size="sm" variant="quiet" @press="emit('close')">
+              {{ t('common.close') }}
+            </UiButton>
+          </div>
+        </header>
 
-      <div class="flex min-h-0 flex-1">
-        <aside class="w-64 shrink-0 overflow-y-auto border-r border-line bg-surface-2 p-2">
+        <div class="flex min-h-0 flex-1 flex-col md:flex-row">
+          <aside class="max-h-48 shrink-0 overflow-y-auto border-b border-line bg-surface-2 p-2 md:max-h-none md:w-64 md:border-r md:border-b-0">
           <p v-if="loading" class="p-2 text-caption text-muted">{{ t('delivery.diff.loading') }}</p>
           <p v-else-if="report?.reason" class="p-2 text-caption text-muted">{{ report.reason }}</p>
           <p v-else-if="!report?.files.length" class="p-2 text-caption text-muted">
@@ -217,7 +221,7 @@ async function acceptReview() {
             :key="file.path"
             type="button"
             class="flex w-full cursor-pointer items-center justify-between gap-2 rounded-sm px-2 py-1.5 text-left text-caption transition-colors"
-            :class="selectedFile?.path === file.path ? 'bg-accent-soft text-ink font-medium' : 'text-muted hover:bg-surface hover:text-ink'"
+            :class="selectedFile?.path === file.path ? SELECTED_ROW_CLASSES : 'text-muted hover:bg-surface-2 hover:text-ink'"
             @click="selectedPath = file.path"
           >
             <span class="truncate font-mono">{{ file.path }}</span>
@@ -225,6 +229,7 @@ async function acceptReview() {
               <span class="text-ok">+{{ file.additions }}</span>
               <span class="ml-1 text-danger">-{{ file.deletions }}</span>
             </span>
+            <UiSelectionMark v-if="selectedFile?.path === file.path" />
           </button>
         </aside>
 
@@ -307,11 +312,11 @@ async function acceptReview() {
         </main>
       </div>
 
-      <footer class="flex items-center justify-between border-t border-line px-4 py-2.5">
-        <span class="text-caption text-muted">
+      <footer class="flex flex-wrap items-center justify-between gap-2 border-t border-line px-5 py-3">
+        <span class="min-w-0 truncate text-caption text-muted">
           {{ itemTitle }}
         </span>
-        <div class="flex items-center gap-2">
+        <div class="flex shrink-0 items-center gap-2">
           <UiButton
             size="sm"
             variant="danger"
@@ -330,6 +335,7 @@ async function acceptReview() {
           </UiButton>
         </div>
       </footer>
+      </section>
     </div>
-  </div>
+  </Teleport>
 </template>

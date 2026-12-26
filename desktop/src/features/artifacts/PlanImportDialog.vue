@@ -254,7 +254,7 @@ function cancelTriage(): void {
 }
 
 function deleteCard(): void {
-  if (createdId.value !== null) backlog.remove(createdId.value)
+  if (createdId.value !== null) backlog.remove(createdId.value, true)
   emit('close')
 }
 
@@ -269,6 +269,7 @@ function requestClose(): void {
 </script>
 
 <template>
+  <Teleport to="body">
   <div :class="OVERLAY_CLASSES" @click.self="requestClose">
     <div :class="FRAME_CLASSES">
       <UiCloseButton class="absolute right-3 top-3 z-10" @press="requestClose" />
@@ -459,4 +460,5 @@ function requestClose(): void {
     </section>
     </div>
   </div>
+  </Teleport>
 </template>

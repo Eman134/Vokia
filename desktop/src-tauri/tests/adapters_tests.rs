@@ -603,7 +603,7 @@ fn tok4_flags_de_retomada_e_extracao_de_sessao_em_opencode_e_antigravity() {
 
 #[test]
 fn llm1_seed_de_providers_json_em_diretorio_vazio_cria_quatro_provedores_iniciais() {
-    let dir = std::env::temp_dir().join(format!(
+    let dir = crate::test_dirs::temp_dir().join(format!(
         "vokia-llm1-seed-test-{}-{}",
         std::process::id(),
         std::time::SystemTime::now()
@@ -642,7 +642,7 @@ fn llm1_seed_de_providers_json_em_diretorio_vazio_cria_quatro_provedores_iniciai
 
 #[test]
 fn llm1_adicao_de_provedor_customizado_sem_recompilar_e_persistencia() {
-    let dir = std::env::temp_dir().join(format!(
+    let dir = crate::test_dirs::temp_dir().join(format!(
         "vokia-llm1-custom-test-{}-{}",
         std::process::id(),
         std::time::SystemTime::now()
@@ -729,7 +729,7 @@ fn llm1_adicao_de_provedor_customizado_sem_recompilar_e_persistencia() {
 
 #[test]
 fn llm1_modelo_livre_valido_aceito_vs_invalid_model_em_vazio_ou_com_quebra() {
-    let dir = std::env::temp_dir().join(format!(
+    let dir = crate::test_dirs::temp_dir().join(format!(
         "vokia-llm1-model-test-{}-{}",
         std::process::id(),
         std::time::SystemTime::now()
@@ -1151,7 +1151,7 @@ async fn llm3_inspect_cli_sem_shell_cli_ausente_e_truncamento_8kb() {
 
 #[test]
 fn llm3_remover_provedor_em_uso_por_agente_e_recusado() {
-    let dir = std::env::temp_dir().join(format!(
+    let dir = crate::test_dirs::temp_dir().join(format!(
         "vokia-llm3-delete-test-{}-{}",
         std::process::id(),
         std::time::SystemTime::now()
@@ -1646,7 +1646,7 @@ fn llm4_expiracao_automatica_vs_clear_temporary_override() {
 
 #[test]
 fn agentes_embutidos_tem_titulo_e_descricao_e_seguem_o_principal_por_escolha() {
-    let dir = std::env::temp_dir().join(format!(
+    let dir = crate::test_dirs::temp_dir().join(format!(
         "vokia-builtin-follow-{}-{}",
         std::process::id(),
         std::time::SystemTime::now()
@@ -1705,7 +1705,7 @@ fn agentes_embutidos_tem_titulo_e_descricao_e_seguem_o_principal_por_escolha() {
 
 #[test]
 fn llm4_update_builtin_llm_aceita_mcp_e_recusa_sem_mcp() {
-    let dir = std::env::temp_dir().join(format!(
+    let dir = crate::test_dirs::temp_dir().join(format!(
         "vokia-llm4-ember-test-{}-{}",
         std::process::id(),
         std::time::SystemTime::now()
@@ -1880,7 +1880,7 @@ fn req085_declarative_effort_mapping_and_suffix_resolution_across_providers() {
 
 #[test]
 fn req085_reasoning_effort_persists_in_agent_profile_and_llm_target() {
-    let dir = std::env::temp_dir().join(format!(
+    let dir = crate::test_dirs::temp_dir().join(format!(
         "vokia-req085-effort-test-{}-{}",
         std::process::id(),
         std::time::SystemTime::now()
@@ -2013,7 +2013,7 @@ fn req085_evaluate_provider_status_abstract_probe() {
 
 #[test]
 fn billing_or_auth_error_disables_provider_and_excludes_from_candidates() {
-    let dir = std::env::temp_dir().join(format!(
+    let dir = crate::test_dirs::temp_dir().join(format!(
         "vokia-provider-disable-{}-{}",
         std::process::id(),
         std::time::SystemTime::now()
@@ -2141,5 +2141,95 @@ fn em_text_only_nenhuma_cli_herda_a_pasta_do_app() {
     for (name, command) in commands {
         let dir = command.as_std().get_current_dir();
         assert!(dir.is_some_and(|dir| dir != app_dir && dir.is_dir()), "{name} em text-only: {dir:?}");
+    }
+}
+
+// Saída real do agy 1.6.1 numa conversa retomada: o `result` acumula a conversa inteira, o passo traz só a chamada.
+#[test]
+fn antigravity_conversa_retomada_conta_so_o_turno_e_informa_o_tamanho_do_contexto() {
+    let stdout = r#"
+{"event":"init","conversation_id":"c1","init":{"model":"gemini-4-hydrogen-low"}}
+{"event":"step_update","step_update":{"conversation_id":"c1","step_index":7,"state":"ACTIVE","step_type":"agent_response","text_delta":"ok"}}
+{"event":"step_update","step_update":{"conversation_id":"c1","step_index":7,"state":"DONE","step_type":"agent_response","usage":{"input_tokens":2417,"output_tokens":14,"thinking_tokens":12,"cache_read_tokens":11975,"total_tokens":2431}}}
+{"event":"step_update","step_update":{"conversation_id":"c1","step_index":9,"state":"DONE","step_type":"agent_response","usage":{"input_tokens":2280,"output_tokens":22,"thinking_tokens":19,"cache_read_tokens":12351,"total_tokens":2302}}}
+{"event":"result","result":{"conversation_id":"c1","status":"SUCCESS","response":"ok","usage":{"input_tokens":18874,"output_tokens":64,"thinking_tokens":56,"cache_read_tokens":24328,"total_tokens":18938}}}
+"#;
+    let usage = antigravity::parse_stream_output(stdout.as_bytes()).unwrap().usage.expect("uso");
+
+    assert_eq!(usage.input_tokens, Some(2417 + 2280));
+    assert_eq!(usage.output_tokens, Some(14 + 22));
+    assert_eq!(usage.cached_input_tokens, Some(11975 + 12351));
+    assert_eq!(usage.context_tokens, Some(2280 + 12351), "o contexto é o da última chamada");
+}
+
+#[test]
+fn antigravity_sem_uso_por_passo_mantem_o_uso_do_resultado() {
+    let stdout = r#"{"event":"result","result":{"status":"SUCCESS","response":"ok","usage":{"input_tokens":100,"output_tokens":5}}}"#;
+    let usage = antigravity::parse_stream_output(stdout.as_bytes()).unwrap().usage.expect("uso");
+
+    assert_eq!((usage.input_tokens, usage.output_tokens, usage.context_tokens), (Some(100), Some(5), None));
+}
+
+// Visto na jornada com o Claude real: com a cota alta o Econômico trocava o haiku escolhido pelo padrão da CLI, mais caro.
+#[test]
+fn economico_nao_troca_o_modelo_do_usuario_por_nivel_sem_modelo() {
+    use crate::orchestrator::economy::{apply_level, EconomyLevel, ModelPolicy};
+    use crate::orchestrator::fallback::{resolve_candidates_with, LlmTarget};
+    use crate::providers::ProviderRegistry;
+    use tauri::Manager;
+
+    let data_dir = crate::test_dirs::temp_dir().join(format!("vokia-economy-model-{}", std::process::id()));
+    std::fs::create_dir_all(&data_dir).unwrap();
+    let app = crate::mcp::support::build_app(&data_dir);
+    apply_level(app.handle(), EconomyLevel::Economic, true).expect("modo econômico");
+    let state = app.state::<crate::state::AppState>();
+    let agent = crate::agents::Agent::ember();
+    let team = app.state::<crate::agents::AgentRegistry>().team().expect("time");
+    let mut profile = team.profile(&agent).expect("perfil").clone();
+    profile.follow_default_llm = true;
+    profile.model_tier = None;
+    let resolved = |providers: &ProviderRegistry, model: &str| {
+        let active = LlmTarget {
+            cli: "claude".to_string(),
+            model_tier: None,
+            model: Some(model.to_string()),
+            reasoning_effort: None,
+        };
+        let policy = ModelPolicy { agent: Some(agent.clone()), route: None };
+        let first = resolve_candidates_with(&agent, &profile, providers, &state, Some(&active), &[], None, &policy)
+            .into_iter()
+            .next()
+            .expect("candidato");
+        (first.model, first.reasoning_effort)
+    };
+    let providers = app.state::<ProviderRegistry>();
+    let medium = Some("medium".to_string());
+
+    assert_eq!(resolved(&providers, "haiku"), ("haiku".to_string(), medium.clone()));
+    assert_eq!(resolved(&providers, "opus"), ("opus".to_string(), medium.clone()), "sem nível cadastrado só o esforço baixa");
+
+    let mut claude = providers.get("claude").expect("preset claude");
+    claude.tiers.basic = "claude-haiku-5-5".to_string();
+    claude.tiers.intermediate = "claude-sonnet-5-6".to_string();
+    claude.tiers.advanced = "claude-opus-5-6".to_string();
+    providers.save_provider(claude).expect("níveis");
+    assert_eq!(resolved(&providers, "haiku").0, "haiku", "apelido barato não sobe para o teto");
+    assert_eq!(resolved(&providers, "opus").0, "claude-sonnet-5-6", "caro desce para o teto");
+    let _ = std::fs::remove_dir_all(&data_dir);
+}
+
+#[test]
+fn nivel_do_modelo_vem_da_palavra_inteira_do_nome() {
+    use crate::providers::{ModelTier, ModelTiers};
+    let tiers = ModelTiers { basic: String::new(), intermediate: String::new(), advanced: String::new() };
+    for (model, expected) in [
+        ("gemini-3-pro", Some(ModelTier::Intermediate)),
+        ("gemini-3-flash", Some(ModelTier::Basic)),
+        ("gpt-5-mini", Some(ModelTier::Basic)),
+        ("claude-opus-5-6", Some(ModelTier::Advanced)),
+        ("haiku", Some(ModelTier::Basic)),
+        ("minimax-m2", None),
+    ] {
+        assert_eq!(tiers.tier_of(model), expected, "{model}");
     }
 }

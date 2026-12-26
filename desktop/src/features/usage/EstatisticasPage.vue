@@ -1,13 +1,17 @@
 <script setup lang="ts">
+import { RefreshCw } from 'lucide-vue-next'
 import { onMounted, ref } from 'vue'
 import { storeToRefs } from 'pinia'
 import { useI18n } from 'vue-i18n'
 import UiBadge from '../../ui/UiBadge.vue'
 import UiButton from '../../ui/UiButton.vue'
 import UiEmpty from '../../ui/UiEmpty.vue'
+import UiIcon from '../../ui/UiIcon.vue'
 import UiNotice from '../../ui/UiNotice.vue'
 import UiPageHeader from '../../ui/UiPageHeader.vue'
 import UiSkeleton from '../../ui/UiSkeleton.vue'
+import UiTooltip from '../../ui/UiTooltip.vue'
+import { INK_FOCUS_CLASSES } from '../../ui/handDrawn'
 import { PAGE_INSET_CLASSES } from '../../ui/pageLayout'
 import { useProjects } from '../projects/useProjects'
 import { useProviders } from '../providers/useProviders'
@@ -48,9 +52,17 @@ onMounted(async () => {
       <UiPageHeader :title="t('usage.analytics.pageTitle')" :subtitle="t('usage.analytics.pageSubtitle')">
         <template #actions>
           <UiBadge status="lote" :label="t('usage.analytics.costBadge')" />
-          <UiButton variant="quiet" size="sm" :disabled="loading" @press="analytics.load()">
-            {{ loading ? t('usage.analytics.refreshing') : t('usage.analytics.refresh') }}
-          </UiButton>
+          <UiTooltip :text="loading ? t('usage.analytics.refreshing') : t('usage.analytics.refresh')">
+            <button
+              type="button"
+              :disabled="loading"
+              :aria-label="loading ? t('usage.analytics.refreshing') : t('usage.analytics.refresh')"
+              :class="`grid size-7 shrink-0 cursor-pointer place-items-center rounded-sm text-muted transition-colors hover:bg-hover hover:text-ink disabled:cursor-not-allowed disabled:opacity-40 ${INK_FOCUS_CLASSES}`"
+              @click="analytics.load()"
+            >
+              <UiIcon :icon="RefreshCw" :size="14" :class="loading && 'animate-spin'" />
+            </button>
+          </UiTooltip>
         </template>
       </UiPageHeader>
 

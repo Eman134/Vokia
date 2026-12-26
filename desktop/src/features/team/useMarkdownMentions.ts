@@ -4,7 +4,7 @@ import { planArtifactId } from '../artifacts/artifactApi'
 import { useArtifacts } from '../artifacts/useArtifacts'
 import { useBacklog } from '../backlog/useBacklog'
 import { agentIconSvg } from './agentArt'
-import type { MentionAgent, MentionArtifact, MentionArtifactGroup, MentionTask } from './markdown'
+import type { MentionAgent, MentionArtifact, MentionArtifactGroup, MentionTask } from './markdownMentions'
 import { useRoster } from './useRoster'
 
 const MENTION_ICON_SIZE = 14

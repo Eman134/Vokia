@@ -22,7 +22,7 @@ const TOO_BIG_NAME = 'gigante.bin'
 const ERROR_TOO_LARGE = `O arquivo "${TOO_BIG_NAME}" tem 20,0 MB e passa do limite de 20 MB por anexo.`
 
 const kit = createKit({
-  identifier: 'com.vokia.desktop.e2eanexoscorr',
+  identifier: process.env.IDENTIFIER ?? 'com.vokia.desktop.e2eanexoscorr',
   dataDir: DATA_DIR,
   outDir: OUT_DIR,
   phase: PHASE,

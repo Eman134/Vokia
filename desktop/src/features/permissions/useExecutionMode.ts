@@ -4,11 +4,25 @@ import { onEvent } from '../team/eventRegistry'
 import { t } from '../../i18n'
 import type { VokiaExecutionModeChanged } from '../team/events'
 import { fetchExecutionMode, saveExecutionMode } from './executionModeApi'
-import { DEFAULT_EXECUTION_MODE, EXECUTION_MODE_INFO, type ExecutionMode } from './executionModes'
-import { BYPASS_WARNING_ACK_SETTING_KEY, fetchSettings, saveSetting } from '../settings/settingsApi'
+import { executionTargetKey, executionTargetKeys, roomExecutionTarget, type ExecutionTarget } from './executionTarget'
+import { DRAFT_ROOM_ID } from '../workHub/ephemeral/useEphemeral'
+import { DEFAULT_EXECUTION_MODE, EXECUTION_MODES, EXECUTION_MODE_INFO, type ExecutionMode } from './executionModes'
+import {
+  BYPASS_WARNING_ACK_SETTING_KEY,
+  DEFAULT_EXECUTION_MODE_SETTING_KEY,
+  PROJECT_EXECUTION_MODES_SETTING_KEY,
+  fetchSettings,
+  saveSetting,
+} from '../settings/settingsApi'
 
 // A chave antiga continua valendo: quem já aceitou o aviso do bypass não o vê de novo.
 const WARNING_ACK_KEY = 'vokia.bypass.warning-acknowledged'
+const GLOBAL_MODE_STORAGE_KEY = 'vokia.executionMode.globalDefault'
+const PROJECT_MODES_STORAGE_KEY = 'vokia.executionMode.projectDefaults'
+
+function isExecutionMode(value: unknown): value is ExecutionMode {
+  return typeof value === 'string' && (EXECUTION_MODES as readonly string[]).includes(value)
+}
 
 function readAcknowledged(): boolean {
   try {
@@ -18,42 +32,193 @@ function readAcknowledged(): boolean {
   }
 }
 
-// Estado só em memória no backend, por projeto: o app abre sempre no modo manual.
+function readGlobalDefault(): ExecutionMode {
+  try {
+    const raw = localStorage.getItem(GLOBAL_MODE_STORAGE_KEY)
+    return isExecutionMode(raw) ? raw : DEFAULT_EXECUTION_MODE
+  } catch {
+    return DEFAULT_EXECUTION_MODE
+  }
+}
+
+function parseProjectDefaults(raw: string | null | undefined): Record<number, ExecutionMode> {
+  if (!raw) return {}
+  try {
+    const parsed = JSON.parse(raw) as Record<string, unknown>
+    const out: Record<number, ExecutionMode> = {}
+    for (const [key, value] of Object.entries(parsed ?? {})) {
+      const id = Number(key)
+      if (Number.isInteger(id) && isExecutionMode(value)) {
+        out[id] = value
+      }
+    }
+    return out
+  } catch {
+    return {}
+  }
+}
+
+function readProjectDefaults(): Record<number, ExecutionMode> {
+  try {
+    return parseProjectDefaults(localStorage.getItem(PROJECT_MODES_STORAGE_KEY))
+  } catch {
+    return {}
+  }
+}
+
+// Prioridade: tela (thread, card ou canal) > projeto > global > padrão (auto).
 export const useExecutionMode = defineStore('execution-mode', () => {
+  const globalDefaultMode = ref<ExecutionMode>(readGlobalDefault())
+  const projectDefaultByProject = ref<Record<number, ExecutionMode>>(readProjectDefaults())
   const modeByProject = ref<Record<number, ExecutionMode>>({})
+  const modeByScreen = ref<Record<string, ExecutionMode>>({})
   const warningAcknowledged = ref(readAcknowledged())
   const error = ref<string | null>(null)
   let ackTouched = false
+  let globalTouched = false
+  let projectsTouched = false
 
-  async function loadAcknowledgedFromDb(): Promise<void> {
+  async function loadSettingsFromDb(): Promise<void> {
     try {
       const settings = await fetchSettings()
-      if (ackTouched) return
-      const stored = settings[BYPASS_WARNING_ACK_SETTING_KEY]
-      if (stored === '1' || stored === 'true') {
-        warningAcknowledged.value = true
-        try {
-          localStorage.setItem(WARNING_ACK_KEY, '1')
-        } catch {
-          // ignora erro de armazenamento local
+      if (!ackTouched) {
+        const stored = settings[BYPASS_WARNING_ACK_SETTING_KEY]
+        if (stored === '1' || stored === 'true') {
+          warningAcknowledged.value = true
+          try {
+            localStorage.setItem(WARNING_ACK_KEY, '1')
+          } catch {
+            // ignora erro de armazenamento local
+          }
+        } else if (stored === undefined && warningAcknowledged.value) {
+          void saveSetting(BYPASS_WARNING_ACK_SETTING_KEY, '1').catch(() => {})
         }
-      } else if (stored === undefined && warningAcknowledged.value) {
-        void saveSetting(BYPASS_WARNING_ACK_SETTING_KEY, '1').catch(() => {})
+      }
+      if (!globalTouched) {
+        const storedGlobal = settings[DEFAULT_EXECUTION_MODE_SETTING_KEY]
+        if (isExecutionMode(storedGlobal)) {
+          globalDefaultMode.value = storedGlobal
+          try {
+            localStorage.setItem(GLOBAL_MODE_STORAGE_KEY, storedGlobal)
+          } catch {
+            // ignora erro de armazenamento local
+          }
+        }
+      }
+      if (!projectsTouched) {
+        const storedProjects = settings[PROJECT_EXECUTION_MODES_SETTING_KEY]
+        if (storedProjects !== undefined) {
+          const parsed = parseProjectDefaults(storedProjects)
+          projectDefaultByProject.value = parsed
+          try {
+            localStorage.setItem(PROJECT_MODES_STORAGE_KEY, JSON.stringify(parsed))
+          } catch {
+            // ignora erro de armazenamento local
+          }
+        }
       }
     } catch {
       // ignora falha fora do runtime Tauri
     }
   }
 
-  void loadAcknowledgedFromDb()
+  void loadSettingsFromDb()
+
+  function projectOverrideOf(projectId: number | null | undefined): ExecutionMode | null {
+    return projectId != null ? (projectDefaultByProject.value[projectId] ?? null) : null
+  }
 
   function modeOf(projectId: number | null | undefined): ExecutionMode {
-    return (projectId != null && modeByProject.value[projectId]) || DEFAULT_EXECUTION_MODE
+    if (projectId != null) {
+      const override = projectDefaultByProject.value[projectId]
+      if (override) return override
+      const runtime = modeByProject.value[projectId]
+      if (runtime) return runtime
+    }
+    return globalDefaultMode.value
+  }
+
+  function modeForTarget(target: ExecutionTarget): ExecutionMode {
+    const own = executionTargetKeys(target).find((key) => modeByScreen.value[key])
+    return own ? modeByScreen.value[own] : modeOf(target.projectId)
+  }
+
+  // Vale só na tela: o backend aplica o modo ali e já libera o que esperava permissão nela.
+  function setForTarget(target: ExecutionTarget, mode: ExecutionMode): void {
+    modeByScreen.value = { ...modeByScreen.value, [executionTargetKey(target)]: mode }
+    // O rascunho ainda não existe no backend; o modo dele segue com a thread em `transferRoomMode`.
+    if (target.roomId === DRAFT_ROOM_ID) return
+    void save(target, mode)
+  }
+
+  function transferRoomMode(fromRoomId: string, toRoomId: string): void {
+    const from = executionTargetKey(roomExecutionTarget(fromRoomId, null))
+    const existing = modeByScreen.value[from]
+    if (fromRoomId === toRoomId || !existing) return
+    const next = { ...modeByScreen.value, [executionTargetKey(roomExecutionTarget(toRoomId, null))]: existing }
+    delete next[from]
+    modeByScreen.value = next
+  }
+
+  async function setGlobalDefault(mode: ExecutionMode): Promise<void> {
+    globalTouched = true
+    globalDefaultMode.value = mode
+    try {
+      localStorage.setItem(GLOBAL_MODE_STORAGE_KEY, mode)
+    } catch {
+      // ignora erro de armazenamento local
+    }
+    try {
+      await saveSetting(DEFAULT_EXECUTION_MODE_SETTING_KEY, mode)
+      error.value = null
+    } catch (failure) {
+      error.value = t('permissions.executionMode.setError', { label: EXECUTION_MODE_INFO[mode].label, error: String(failure) })
+    }
+    // Atualiza no backend os projetos já carregados que herdam o padrão global.
+    for (const rawId of Object.keys(modeByProject.value)) {
+      const pid = Number(rawId)
+      if (!projectDefaultByProject.value[pid]) {
+        modeByProject.value[pid] = mode
+        void saveExecutionMode({ projectId: pid }, mode).catch(() => {})
+      }
+    }
+  }
+
+  async function setProjectDefault(projectId: number, mode: ExecutionMode | null): Promise<void> {
+    projectsTouched = true
+    const next = { ...projectDefaultByProject.value }
+    if (mode === null) {
+      delete next[projectId]
+    } else {
+      next[projectId] = mode
+    }
+    projectDefaultByProject.value = next
+    const serialized = JSON.stringify(next)
+    try {
+      localStorage.setItem(PROJECT_MODES_STORAGE_KEY, serialized)
+    } catch {
+      // ignora erro de armazenamento local
+    }
+    try {
+      await saveSetting(PROJECT_EXECUTION_MODES_SETTING_KEY, serialized)
+    } catch {
+      // ignora falha de persistência fora do runtime Tauri
+    }
+    const effective = mode ?? globalDefaultMode.value
+    modeByProject.value[projectId] = effective
+    await set(projectId, effective)
   }
 
   async function load(projectId: number): Promise<void> {
     try {
-      modeByProject.value[projectId] = await fetchExecutionMode(projectId)
+      const desired = projectDefaultByProject.value[projectId] ?? globalDefaultMode.value
+      const current = await fetchExecutionMode({ projectId })
+      if (current !== desired) {
+        await saveExecutionMode({ projectId }, desired)
+        modeByProject.value[projectId] = desired
+      } else {
+        modeByProject.value[projectId] = current
+      }
     } catch (failure) {
       error.value = t('permissions.executionMode.readError', { error: String(failure) })
     }
@@ -70,9 +235,13 @@ export const useExecutionMode = defineStore('execution-mode', () => {
     void saveSetting(BYPASS_WARNING_ACK_SETTING_KEY, '1').catch(() => {})
   }
 
-  async function set(projectId: number, mode: ExecutionMode): Promise<void> {
+  function set(projectId: number, mode: ExecutionMode): Promise<void> {
+    return save({ projectId }, mode)
+  }
+
+  async function save(target: ExecutionTarget, mode: ExecutionMode): Promise<void> {
     try {
-      await saveExecutionMode(projectId, mode)
+      await saveExecutionMode(target, mode)
       error.value = null
     } catch (failure) {
       error.value = t('permissions.executionMode.setError', { label: EXECUTION_MODE_INFO[mode].label, error: String(failure) })
@@ -81,10 +250,29 @@ export const useExecutionMode = defineStore('execution-mode', () => {
 
   // O evento do backend é a fonte da verdade: vale para qualquer origem da mudança.
   function apply(event: VokiaExecutionModeChanged): void {
-    modeByProject.value[event.projectId] = event.mode
+    const key = executionTargetKey(event)
+    if (key === executionTargetKey({ projectId: event.projectId })) modeByProject.value[event.projectId] = event.mode
+    else modeByScreen.value = { ...modeByScreen.value, [key]: event.mode }
   }
 
-  return { modeByProject, warningAcknowledged, error, modeOf, load, set, acknowledgeWarning, apply }
+  return {
+    globalDefaultMode,
+    projectDefaultByProject,
+    modeByProject,
+    warningAcknowledged,
+    error,
+    projectOverrideOf,
+    modeOf,
+    modeForTarget,
+    setForTarget,
+    transferRoomMode,
+    setGlobalDefault,
+    setProjectDefault,
+    load,
+    set,
+    acknowledgeWarning,
+    apply,
+  }
 })
 
 export function registerExecutionModeEvents(): void {

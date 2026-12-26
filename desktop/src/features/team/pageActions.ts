@@ -13,6 +13,7 @@ export const ACTION_SHORTCUT_MODIFIER = 'Alt'
 
 const PAGE_ACTION_DEFS: Record<RailPage, Array<{ id: string; size?: ComposeSize }>> = {
   inbox: [],
+  'work-hub': [],
   projetos: [{ id: 'novo-projeto' }],
   mapa: [
     { id: 'pausar-time' },
@@ -21,10 +22,6 @@ const PAGE_ACTION_DEFS: Record<RailPage, Array<{ id: string; size?: ComposeSize 
   backlog: [
     { id: 'novo-pedido', size: 'feature' },
     { id: 'triar-pendentes' },
-  ],
-  conversas: [
-    { id: 'nova-conversa' },
-    { id: 'pausar-todos' },
   ],
   canvas: [
     { id: 'novo-artefato' },

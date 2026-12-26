@@ -44,6 +44,14 @@ export interface TaskCardStage {
   reviewGate: boolean
 }
 
+export interface TaskCardCriterion {
+  id: string
+  text: string
+  done: boolean
+  blocked: boolean
+  blockedReason?: string
+}
+
 export interface TaskCardAgent {
   agent: Agent
   itemId: string
@@ -85,18 +93,33 @@ export interface TaskCardMilestone {
   at: number
 }
 
-export interface TaskCardSnapshot {
-  execution: TaskExecution
+export type TaskCardMoment = 'andamento' | 'pergunta' | 'pausada' | 'revisao' | 'concluida' | 'parada' | 'falhou'
+
+export interface TaskCardFace {
   phase: TaskPhase
   title: string
-  column: BacklogColumn | null
   criteriaDone: number
   criteriaTotal: number
+  criteria: TaskCardCriterion[]
   stages: TaskCardStage[]
+}
+
+export interface TaskCardUpdate {
+  id: number
+  sentAt: number
+  agent: Agent
+  moment: TaskCardMoment
+  face: TaskCardFace
+}
+
+export interface TaskCardSnapshot extends TaskCardFace {
+  execution: TaskExecution
+  column: BacklogColumn | null
   active: TaskCardAgent[]
   decisions: StoredDecision[]
   artifacts: LinkedArtifact[]
   milestones: TaskCardMilestone[]
+  updates: TaskCardUpdate[]
 }
 
 export function getTaskCard(projectId: number, itemId: string): Promise<TaskCardSnapshot | null> {

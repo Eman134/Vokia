@@ -1,5 +1,6 @@
 import { computed, onBeforeUnmount, ref } from 'vue'
 import { useRoster } from '../../team/useRoster'
+import { isPinnedAgent } from '../agentSections'
 import { useAgentSections } from '../useAgentSections'
 
 export const UNCATEGORIZED_DROP_KEY = '__uncategorized__'
@@ -51,7 +52,7 @@ export function useAgentSectionDrag() {
   }
 
   function start(agentId: string, event: PointerEvent): void {
-    if (event.button !== 0) return
+    if (event.button !== 0 || isPinnedAgent(agentId)) return
     const rect = (event.currentTarget as HTMLElement).getBoundingClientRect()
     pending = {
       agentId,

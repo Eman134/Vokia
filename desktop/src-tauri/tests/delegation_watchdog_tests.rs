@@ -8,6 +8,7 @@ use tauri::{Listener, Manager};
 
 use super::*;
 use super::super::emit::emit_state;
+use super::tests::next_job;
 use crate::agents::Agent;
 use crate::session_key::SessionKey;
 use crate::events::{AgentState, EVENT_NAME};
@@ -36,7 +37,7 @@ impl Drop for World {
 }
 
 fn world() -> World {
-    let dir = std::env::temp_dir().join(format!(
+    let dir = crate::test_dirs::temp_dir().join(format!(
         "vokia-watchdog-test-{}-{}",
         std::process::id(),
         NEXT_DIR.fetch_add(1, Ordering::SeqCst)

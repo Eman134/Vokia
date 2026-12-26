@@ -1,6 +1,6 @@
 import { computed, ref, useId, watch, type Ref } from 'vue'
 import { planArtifactId, type ArtifactGroup } from '../../artifacts/artifactApi'
-import { artifactToken } from '../artifactToken'
+import { artifactToken, fileToken, groupToken } from '../draftTokens'
 import { useArtifacts } from '../../artifacts/useArtifacts'
 import { useBacklog } from '../../backlog/useBacklog'
 import type { BacklogItem } from '../../backlog/backlogTypes'
@@ -19,7 +19,6 @@ import {
   type TriggerMatch,
 } from '../composerMentions'
 import { COMMAND_TRIGGER, findCommandTrigger, SLASH_COMMANDS, type SlashCommand } from '../slashCommands'
-import { useFeed } from '../useFeed'
 
 const MAX_TASK_MENTION_RESULTS = 8
 const MAX_GROUPED_AGENTS = 6
@@ -220,7 +219,7 @@ export function useComposerMenus({ draft, caret, confirmed, locked, placeCaret }
     if (trigger === null || !command.enabled) {
       return
     }
-    const suffix = command.id === 'btw' && useFeed().screen.kind !== 'agent' ? ' @' : ' '
+    const suffix = command.id === 'btw' ? ' @' : ' '
     const next = replaceTrigger(draft.value, trigger, caret.value, `${COMMAND_TRIGGER}${command.id}${suffix}`)
     draft.value = next.text
     caret.value = next.caret
@@ -242,9 +241,9 @@ export function useComposerMenus({ draft, caret, confirmed, locked, placeCaret }
     } else if (item.kind === 'artifact') {
       token = `${artifactToken(item.artifact.id)} `
     } else if (item.kind === 'artifactGroup') {
-      token = `[${item.group.name}](artifact-group:${item.group.id}) `
+      token = `${groupToken(item.group.id)} `
     } else {
-      token = `[${item.file.path}](file://${item.file.path}) `
+      token = `${fileToken(item.file.path)} `
     }
     const next = replaceTrigger(draft.value, trigger, caret.value, token)
     draft.value = next.text

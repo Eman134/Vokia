@@ -7,6 +7,7 @@ import { i18n, loadAppLanguage } from './i18n'
 import { useTheme } from './features/theme/useTheme'
 import { useAvatarProfiles } from './features/identities/useAvatarProfiles'
 import { useUserProfile } from './features/profile/useUserProfile'
+import { installWindowDropGuard } from './features/attachments/windowFileDrops'
 import './styles/main.css'
 
 async function bootstrap(): Promise<void> {
@@ -20,4 +21,5 @@ async function bootstrap(): Promise<void> {
   createApp(root).use(pinia).use(i18n).mount('#app')
 }
 
+installWindowDropGuard()
 void bootstrap()

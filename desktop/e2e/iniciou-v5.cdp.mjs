@@ -11,7 +11,7 @@ const [MODE, PHASE] = process.argv.slice(2)
 const OUT_DIR = process.env.PERSIST_OUT_DIR ?? 'e2e/evidencias-iniciou-v5'
 const SHOTS_DIR = resolve('e2e/evidencias-visual')
 const SHOT_SUFFIX = '-final'
-const IDENTIFIER = 'com.vokia.desktop.e2einiciouv5'
+const IDENTIFIER = process.env.IDENTIFIER ?? 'com.vokia.desktop.e2einiciouv5'
 const FAKE_CONFIG = join(OUT_DIR, 'fake', 'fake-config.json')
 
 const SETTLE_MS = 450
@@ -108,7 +108,7 @@ async function run() {
   await evaluate(`${PROJECTS}.load()`)
   await waitFor(`${PROJECTS}.selected?.name === ${JSON.stringify(SECOND_PROJECT)}`)
   check('troca de projeto: o projeto selecionado é o segundo', created.err === undefined && selected.err === undefined && (await evaluate(`${PROJECTS}.selected.name`)) === SECOND_PROJECT, { created, selected })
-  await evaluate(`${NAVIGATION}.goTo('conversas')`)
+  await evaluate(`${NAVIGATION}.openConversation()`)
   await sleep(SETTLE_MS * 2)
   await startedIn(SECOND_TITLE, 'projeto 2', 'atividade-iniciou-projeto-2.png')
 

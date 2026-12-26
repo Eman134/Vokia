@@ -1,6 +1,6 @@
 import { i18n } from '../../../i18n'
 import type { ModelTier } from '../../team/teamApi'
-import type { ProviderConfig, ProviderWithStatus, TestProviderResult, ToolTransport } from '../providersApi'
+import type { GenericCliSpec, ProviderConfig, ProviderWithStatus, TestProviderResult, ToolTransport } from '../providersApi'
 
 const t = (key: string, params: Record<string, unknown> = {}) => i18n.global.t(key, params)
 const MCP_NATIVE_PROTOCOLS: readonly ProviderConfig['protocol'][] = ['claude-live', 'codex-app-server', 'codex-jsonl', 'acp']
@@ -48,6 +48,31 @@ export function cloneConfig(provider: ProviderWithStatus): ProviderConfig {
         }
       : null,
   }
+}
+
+// Espelha ISOLATED_SANDBOX_KEY de src-tauri/src/orchestrator/adapters/isolation.rs.
+const ISOLATED_SANDBOX_KEY = 'isolated'
+// O mesmo que o backend assume quando a CLI personalizada não descreve o formato.
+const EMPTY_GENERIC_SPEC: GenericCliSpec = {
+  promptArgs: [],
+  promptViaStdin: false,
+  jsonOutputArgs: [],
+  textJsonPaths: [],
+  errorJsonPaths: [],
+  sandboxArgs: {},
+}
+const ARGUMENT_PATTERN = /"([^"]*)"|\S+/g
+
+export function isolatedArgsText(config: ProviderConfig): string {
+  const args = config.generic?.sandboxArgs?.[ISOLATED_SANDBOX_KEY] ?? []
+  return args.map((arg) => (arg === '' || /\s/.test(arg) ? `"${arg}"` : arg)).join(' ')
+}
+
+export function setIsolatedArgs(config: ProviderConfig, text: string): void {
+  const args = [...text.matchAll(ARGUMENT_PATTERN)].map((match) => match[1] ?? match[0])
+  if (!config.generic && args.length === 0) return
+  const generic = config.generic ?? EMPTY_GENERIC_SPEC
+  config.generic = { ...generic, sandboxArgs: { ...generic.sandboxArgs, [ISOLATED_SANDBOX_KEY]: args } }
 }
 
 export function mergeIntoEmpty(config: Partial<ProviderConfig>): ProviderConfig {

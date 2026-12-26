@@ -1,9 +1,10 @@
-import { computed, ref, watch } from 'vue'
+import { computed, ref } from 'vue'
 import { defineStore } from 'pinia'
 import { t } from '../../i18n'
 import { archiveChannel, createChannel, deleteChannel, listChannels, updateChannel, type Channel } from './channelsApi'
 import type { Agent } from '../team/events'
 import { useProjects } from '../projects/useProjects'
+import { useProjectScopedLoad } from '../projects/useProjectScopedLoad'
 
 export const useChannels = defineStore('channels', () => {
   const allChannels = ref<Channel[]>([])
@@ -16,24 +17,20 @@ export const useChannels = defineStore('channels', () => {
     return allChannels.value.find((channel) => channel.id === id)
   }
 
-  async function load(): Promise<void> {
-    const projectId = projects.selected?.id
-    allChannels.value = []
-    loadError.value = null
-    if (projectId === undefined) {
-      return
-    }
-    try {
-      const listed = await listChannels(projectId)
-      if (projects.selected?.id === projectId) {
-        allChannels.value = listed
+  const load = useProjectScopedLoad(
+    async (projectId, isCurrent) => {
+      allChannels.value = []
+      loadError.value = null
+      if (projectId === undefined) return
+      try {
+        const listed = await listChannels(projectId)
+        if (isCurrent()) allChannels.value = listed
+      } catch (error) {
+        if (isCurrent()) loadError.value = String(error)
       }
-    } catch (error) {
-      if (projects.selected?.id === projectId) {
-        loadError.value = String(error)
-      }
-    }
-  }
+    },
+    { immediate: true },
+  )
 
   async function create(name: string, members: readonly Agent[], instructions = ''): Promise<Channel> {
     const projectId = requireProject()
@@ -69,8 +66,6 @@ export const useChannels = defineStore('channels', () => {
     }
     return projectId
   }
-
-  watch(() => projects.selected?.id, load, { immediate: true })
 
   return {
     allChannels,

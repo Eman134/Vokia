@@ -8,7 +8,7 @@ import { STORE } from './store-acessor.mjs'
 
 const [MODE, PHASE] = process.argv.slice(2)
 const OUT_DIR = process.env.PERSIST_OUT_DIR ?? 'e2e/evidencias-atividade'
-const IDENTIFIER = 'com.vokia.desktop.e2eatividade'
+const IDENTIFIER = process.env.IDENTIFIER ?? 'com.vokia.desktop.e2eatividade'
 const RESULT_PATH = process.env.E2E_RESULT || 'e2e/RESULTADO-atividade.md'
 const FAKE_CONFIG = join(OUT_DIR, 'fake', 'fake-config.json')
 
@@ -125,7 +125,7 @@ async function reloadToConversations() {
   await sleep(SETTLE_MS * 4)
   await waitForAppMount()
   await waitFor(`${PROJECTS}.projects.some((project) => project.selected)`, RELOAD_TIMEOUT_MS)
-  await evaluate(`${NAVIGATION}.goTo('conversas')`)
+  await evaluate(`${NAVIGATION}.openConversation()`)
   await waitFor(`${RUNS_JS}.length > 0`, RELOAD_TIMEOUT_MS)
   await sleep(SETTLE_MS)
   await dismissProfileDialog()
@@ -189,7 +189,7 @@ async function run() {
     throw error
   }
   await dismissProfileDialog()
-  await evaluate(`${NAVIGATION}.goTo('conversas')`)
+  await evaluate(`${NAVIGATION}.openConversation()`)
   await sleep(SETTLE_MS)
 
   const captureSamples = await runTurn(CAPTURE_REQUEST)

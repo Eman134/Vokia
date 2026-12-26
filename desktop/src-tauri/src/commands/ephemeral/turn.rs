@@ -1,0 +1,219 @@
+use std::time::{SystemTime, UNIX_EPOCH};
+
+use tauri::{AppHandle, Emitter, Manager};
+
+use crate::db::DbState;
+use crate::i18n::{self, locale_from_app};
+use crate::orchestrator::ephemeral_progress::{resume_prompt, settle_unfinished_turn};
+use crate::orchestrator::ephemeral_runtime::{
+    clear_ephemeral_in_flight, discard_interrupted_ephemeral_turn, list_active_ephemeral_turns_state,
+    list_interrupted_ephemeral_turns_state, mark_ephemeral_in_flight, take_interrupted_ephemeral_turn,
+    InFlightEphemeralTurn,
+};
+use crate::permissions::{ExecutionMode, ExecutionOrigin};
+use crate::state::AppState;
+
+use super::room_turn::{RoomMessage, RoomTurn};
+use super::{EphemeralTurnFinishedEvent, EphemeralTurnResult, EPHEMERAL_TURN_FINISHED_EVENT};
+
+// `shown` é o que o usuário respondeu; `prompt`, quando existe, é o texto que o agente recebe no lugar dele.
+pub(crate) struct DecisionReply {
+    pub shown: String,
+    pub prompt: Option<String>,
+}
+
+fn now_millis() -> i64 {
+    SystemTime::now()
+        .duration_since(UNIX_EPOCH)
+        .map(|d| d.as_millis() as i64)
+        .unwrap_or(0)
+}
+
+pub(crate) async fn resume_ephemeral_from_decision(
+    app: AppHandle,
+    room_id: String,
+    agent_id: String,
+    reply: DecisionReply,
+) -> Result<EphemeralTurnResult, String> {
+    let is_direct = app
+        .state::<DbState>()
+        .db()
+        .and_then(|db| db.read_ephemeral_room(&room_id).ok().flatten())
+        .is_some_and(|room| room.is_direct_provider());
+    let text = if is_direct {
+        reply.shown
+    } else {
+        format!("@{agent_id} {}", reply.shown)
+    };
+    let message = RoomMessage {
+        room_id,
+        text,
+        prompt: reply.prompt,
+        cwd_override: None,
+        recorded: false,
+    };
+    execute_ephemeral_turn(&app, message, None).await
+}
+
+pub(crate) async fn resume_ephemeral_after_fallback(
+    app: AppHandle,
+    room_id: String,
+    cwd_override: Option<String>,
+) -> Result<EphemeralTurnResult, String> {
+    let db_state = app.state::<DbState>();
+    let db = db_state.require().map_err(|error| error.to_string())?;
+    let messages = db
+        .list_ephemeral_messages(&room_id, 24)
+        .map_err(|error| error.to_string())?;
+    let last_user_text = messages
+        .iter()
+        .rev()
+        .find(|m| m.from_agent == "user")
+        .map(|m| m.text.clone())
+        .unwrap_or_default();
+    if last_user_text.trim().is_empty() {
+        return Err(i18n::text(locale_from_app(&app), "ephemeral.emptyMessage").to_string());
+    }
+    let message = RoomMessage {
+        room_id,
+        text: last_user_text,
+        prompt: None,
+        cwd_override,
+        recorded: true,
+    };
+    execute_ephemeral_turn(&app, message, None).await
+}
+
+pub(crate) async fn resume_interrupted_ephemeral_turn(
+    app: AppHandle,
+    turn: InFlightEphemeralTurn,
+    prompt: Option<String>,
+) -> Result<EphemeralTurnResult, String> {
+    let message = RoomMessage {
+        room_id: turn.room_id,
+        text: turn.text,
+        prompt,
+        cwd_override: turn.cwd_override,
+        recorded: true,
+    };
+    execute_ephemeral_turn(&app, message, turn.execution_mode).await
+}
+
+#[tauri::command]
+pub fn list_active_ephemeral_turns(app: AppHandle) -> Vec<InFlightEphemeralTurn> {
+    list_active_ephemeral_turns_state(&app)
+}
+
+#[tauri::command]
+pub fn list_interrupted_ephemeral_turns(app: AppHandle) -> Vec<InFlightEphemeralTurn> {
+    list_interrupted_ephemeral_turns_state(&app)
+}
+
+#[tauri::command]
+pub async fn resume_ephemeral_turn(
+    app: AppHandle,
+    room_id: String,
+) -> Result<EphemeralTurnResult, String> {
+    let progress = {
+        let state = app.state::<DbState>();
+        let db = state.require().map_err(|error| error.to_string())?;
+        db.ephemeral_progress(&room_id).map_err(|error| error.to_string())?
+    };
+    let Some(turn) = take_interrupted_ephemeral_turn(&app, &room_id) else {
+        return Err(i18n::format(
+            locale_from_app(&app),
+            "ephemeral.roomNotFound",
+            &[("id", &room_id)],
+        ));
+    };
+    let agent = turn.agent_name.as_deref().or(turn.agent_id.as_deref()).unwrap_or_default();
+    let prompt = resume_prompt(locale_from_app(&app), agent, &turn.text, &progress);
+    resume_interrupted_ephemeral_turn(app, turn, prompt).await
+}
+
+#[tauri::command]
+pub fn discard_ephemeral_interrupted_turn(app: AppHandle, room_id: String) -> bool {
+    discard_interrupted_ephemeral_turn(&app, &room_id)
+}
+
+#[tauri::command]
+pub async fn send_ephemeral_turn(
+    app: AppHandle,
+    room_id: String,
+    text: String,
+    cwd_override: Option<String>,
+    execution_mode: Option<ExecutionMode>,
+) -> Result<EphemeralTurnResult, String> {
+    let message = RoomMessage { room_id, text, prompt: None, cwd_override, recorded: false };
+    execute_ephemeral_turn(&app, message, execution_mode).await
+}
+
+pub(super) async fn execute_ephemeral_turn(
+    app: &AppHandle,
+    mut message: RoomMessage,
+    execution_mode: Option<ExecutionMode>,
+) -> Result<EphemeralTurnResult, String> {
+    message.text = message.text.trim().to_string();
+    if message.text.is_empty() {
+        return Err(i18n::text(locale_from_app(app), "ephemeral.emptyMessage").to_string());
+    }
+    let db_state = app.state::<DbState>();
+    let db = db_state.require().map_err(|error| error.to_string())?;
+    let room_id = message.room_id.clone();
+    let turn = RoomTurn::open(app, db, &message)?;
+
+    // O modo escolhido vale só para esta thread; sem escolha, ela segue o do projeto.
+    let permissions = &app.state::<AppState>().permissions;
+    let origin = ExecutionOrigin::room(turn.project_id(), &room_id);
+    if let Some(mode) = execution_mode {
+        permissions.set_mode(app, origin.clone(), mode).map_err(|error| error.to_string())?;
+    }
+    mark_ephemeral_in_flight(
+        app,
+        InFlightEphemeralTurn {
+            room_id: room_id.clone(),
+            text: message.text.clone(),
+            cwd_override: message.cwd_override.clone(),
+            execution_mode: Some(permissions.mode(app, &origin)),
+            agent_id: Some(turn.member.agent_id.clone()),
+            agent_name: Some(turn.member.agent_name.clone()),
+            provider_id: turn
+                .room
+                .provider_id
+                .clone()
+                .or_else(|| Some(turn.member.profile.cli.clone())),
+            model: (!turn.member.profile.model.is_empty())
+                .then(|| turn.member.profile.model.clone())
+                .or_else(|| turn.room.model.clone()),
+            started_at: now_millis(),
+        },
+    );
+    let stop = turn.stop.clone();
+    let mut result = turn.run(&message).await;
+    let mut interrupted = None;
+    if matches!(&result, Ok(done) if done.error.is_none()) {
+        clear_ephemeral_in_flight(app, &room_id);
+    } else {
+        let settled = settle_unfinished_turn(app, db, &room_id, stop.is_stopped());
+        interrupted = settled.interrupted;
+        if let Ok(done) = &mut result {
+            done.room_title = done.room_title.take().or(settled.title);
+            if interrupted.is_some() {
+                done.error = None;
+            }
+        }
+    }
+    let finished_error = match &result {
+        Ok(res) => res.error.clone(),
+        Err(err) => Some(err.clone()),
+    };
+    let _ = app.emit(
+        EPHEMERAL_TURN_FINISHED_EVENT,
+        EphemeralTurnFinishedEvent {
+            room_id,
+            error: finished_error,
+            interrupted,
+        },
+    );
+    result
+}

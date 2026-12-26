@@ -22,7 +22,7 @@ const REQUEST = `Crie um card para: criar o arquivo ${TARGET_FILE} na raiz do pr
 const IN_REVIEW_OR_DONE = ['In review', 'Done']
 
 const kit = createKit({
-  identifier: 'com.vokia.desktop.e2efluxocompleto',
+  identifier: process.env.IDENTIFIER ?? 'com.vokia.desktop.e2efluxocompleto',
   dataDir: process.env.PERSIST_DATA_DIR,
   outDir: OUT_DIR,
   phase: PHASE,

@@ -149,7 +149,7 @@ watch(isOpen, async (open) => {
     return
   }
   previousFocus ??= document.activeElement instanceof HTMLElement ? document.activeElement : null
-  openThreadAfter.value = navigation.page === 'conversas'
+  openThreadAfter.value = navigation.conversationOpen
   resetSource()
   workspaceOptions.value = null
   workspace.value = emptyWorkspaceForm(null)
@@ -173,12 +173,13 @@ async function submit(): Promise<void> {
     workspace: input && input.mode !== 'auto' ? input : undefined,
   })
   if (created && shouldOpenThread) {
-    navigation.goTo('conversas')
+    navigation.openConversation()
   }
 }
 </script>
 
 <template>
+  <Teleport to="body">
   <div v-if="draft" :class="OVERLAY_CLASSES" @click.self="backlog.cancelRequest()">
     <div :class="FRAME_CLASSES">
       <UiCloseButton class="absolute right-3 top-3 z-10" @press="backlog.cancelRequest()" />
@@ -285,4 +286,5 @@ async function submit(): Promise<void> {
     </section>
     </div>
   </div>
+  </Teleport>
 </template>

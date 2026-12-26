@@ -127,7 +127,7 @@ onBeforeUnmount(() => {
               <path d="M3 5.7v7.1c0 .5.4.9.9.9h8.2c.5 0 .9-.4.9-.9V5.7" />
               <path d="M6.3 8.8h3.4" />
             </svg>
-            <h2 class="text-balance text-card-title font-semibold text-ink">{{ t('backlog.archived.title') }}</h2>
+            <h2 class="text-balance text-control font-bold text-ink">{{ t('backlog.archived.title') }}</h2>
             <span class="rounded-full bg-surface-2 px-2 py-0.5 text-caption text-muted tabular-nums">
               {{ items.length }}
             </span>

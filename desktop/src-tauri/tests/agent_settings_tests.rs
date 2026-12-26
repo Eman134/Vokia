@@ -20,7 +20,7 @@ use crate::providers::ProviderRegistry;
 static NEXT_DIR: AtomicU32 = AtomicU32::new(0);
 
 fn temp_dir(prefix: &str) -> PathBuf {
-    let dir = std::env::temp_dir().join(format!(
+    let dir = crate::test_dirs::temp_dir().join(format!(
         "vokia-{prefix}-{}-{}",
         std::process::id(),
         NEXT_DIR.fetch_add(1, Ordering::SeqCst)
@@ -409,7 +409,7 @@ fn notification_mode_controls_native_notification_eligibility() {
 
 #[test]
 fn sequential_unique_agent_ids_and_indicative_names() {
-    let dir = std::env::temp_dir().join(format!(
+    let dir = crate::test_dirs::temp_dir().join(format!(
         "vokia-agent-seq-ids-{}-{}",
         std::process::id(),
         std::time::SystemTime::now()
@@ -474,7 +474,7 @@ fn sequential_unique_agent_ids_and_indicative_names() {
 
 #[test]
 fn loads_agents_json_when_id_differs_from_name() {
-    let dir = std::env::temp_dir().join(format!(
+    let dir = crate::test_dirs::temp_dir().join(format!(
         "vokia-agent-id-name-{}-{}",
         std::process::id(),
         std::time::SystemTime::now()

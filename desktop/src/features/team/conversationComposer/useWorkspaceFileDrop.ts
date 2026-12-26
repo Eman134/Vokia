@@ -1,10 +1,9 @@
 import { computed, onMounted, onUnmounted, ref } from 'vue'
-import { listenFileDropEvents } from '../../attachments/attachmentsApi'
+import { listenFileDrops } from '../../attachments/windowFileDrops'
 import { useProjects } from '../../projects/useProjects'
 import { fileBasename, fileIconSpec } from '../../workspaceTree/filePresentation'
-import { ARTIFACT_DROP_PREFIX } from '../../workspaceTree/store/useFileDrag'
 import { useWorkspaceTree } from '../../workspaceTree/useWorkspaceTree'
-import { artifactToken } from '../artifactToken'
+import { fileToken } from '../draftTokens'
 import type { ComposerAttachments } from '../composer/composerTypes'
 
 const VOKIA_FILE_MIME = 'application/x-vokia-file'
@@ -20,7 +19,7 @@ function toPosix(path: string): string {
   return path.replace(/\\/g, '/')
 }
 
-// Arquivo do projeto vira menção `[nome](file://caminho)`; arquivo de fora do app vira anexo.
+// Arquivo do projeto vira menção `[/ caminho]`; arquivo de fora do app vira anexo.
 export function useWorkspaceFileDrop({ attachments, disabled, insertText }: FileDropInput) {
   const workspaceTree = useWorkspaceTree()
   const projects = useProjects()
@@ -39,7 +38,7 @@ export function useWorkspaceFileDrop({ attachments, disabled, insertText }: File
 
   function insertFileMention(absolutePath: string, relativePath?: string): void {
     const relative = (relativePath && toPosix(relativePath)) || relativeToProject(absolutePath)
-    insertText(`[${fileBasename(relative)}](file://${relative})`)
+    insertText(fileToken(relative))
   }
 
   function isFileDrag(event: DragEvent): boolean {
@@ -82,40 +81,24 @@ export function useWorkspaceFileDrop({ attachments, disabled, insertText }: File
   }
 
   let unregisterDropHandler: (() => void) | null = null
-  let stopNativeDrops: (() => void) | undefined
-  let unmounted = false
+  let stopWindowDrops: (() => void) | undefined
 
   onMounted(() => {
-    unregisterDropHandler = workspaceTree.registerComposerDropHandler(async (payload) => {
-      if (disabled()) return
-      if (payload.startsWith(ARTIFACT_DROP_PREFIX)) {
-        const rest = payload.slice(ARTIFACT_DROP_PREFIX.length)
-        const sep = rest.indexOf('|')
-        const id = sep >= 0 ? rest.slice(0, sep) : rest
-        insertText(artifactToken(id))
-        return
-      }
-      insertFileMention(payload)
+    unregisterDropHandler = workspaceTree.registerComposerDropHandler((absolutePath) => {
+      if (!disabled()) insertFileMention(absolutePath)
     })
-    void listenFileDropEvents({
+    stopWindowDrops = listenFileDrops({
       onHover(over) {
         if (!disabled()) dragOverFile.value = over
       },
-      onDrop(paths) {
+      onDrop(files) {
         dragOverFile.value = false
-        if (!disabled() && paths.length > 0) void attachments.addPaths(paths)
+        if (!disabled()) void attachments.addFiles(files)
       },
     })
-      .then((stop) => {
-        // O listener nativo pode chegar depois de o campo já ter saído da tela.
-        if (unmounted) stop()
-        else stopNativeDrops = stop
-      })
-      .catch(() => {})
   })
   onUnmounted(() => {
-    unmounted = true
-    stopNativeDrops?.()
+    stopWindowDrops?.()
     unregisterDropHandler?.()
   })
 

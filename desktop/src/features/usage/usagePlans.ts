@@ -99,6 +99,16 @@ export function providerShortName(
   return display.split(/\s+/)[0] || usage.providerId
 }
 
+// O Antigravity publica o uso como Gemini.
+const GEMINI_CLIS: readonly string[] = ['antigravity', 'gemini']
+
+export function isUsageOfCli(providerId: string, cli: string): boolean {
+  const provider = providerId.trim().toLowerCase()
+  const wanted = cli.trim().toLowerCase()
+  if (wanted === '') return false
+  return provider === wanted || (GEMINI_CLIS.includes(provider) && GEMINI_CLIS.includes(wanted))
+}
+
 export function windowKindLabel(kind: UsageWindowKind, customLabel?: string): string {
   const trimmed = customLabel?.trim()
   if (trimmed) return trimmed

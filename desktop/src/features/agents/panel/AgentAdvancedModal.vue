@@ -47,7 +47,7 @@ onUnmounted(() => opener?.focus())
         @keydown.tab="trapFocus($event, dialog)"
       >
         <header class="flex items-center justify-between gap-2">
-          <h2 class="text-control font-semibold text-ink">{{ t('agents.panel.advancedTitle', { name: agent.name }) }}</h2>
+          <h2 class="text-control font-bold text-ink">{{ t('agents.panel.advancedTitle', { name: agent.name }) }}</h2>
           <UiCloseButton @press="emit('close')" />
         </header>
         <section class="flex flex-col gap-1.5">

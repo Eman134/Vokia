@@ -16,11 +16,14 @@ mod teams;
 mod placements;
 mod handoffs;
 
-pub(crate) use constants::{FLOW_START, FLOW_END, LINK_FLOW, LINK_COMMUNICATION, GATEWAY_PARALLEL, GATEWAY_EXCLUSIVE, START_EDGE_EVENT, DEFAULT_LEADER_AGENT, REQUEST_KIND_VALUES, WHEN_EVENT_VALUES};
+pub(crate) use constants::{FLOW_START, FLOW_END, LINK_FLOW, LINK_COMMUNICATION, GATEWAY_PARALLEL, GATEWAY_EXCLUSIVE, DEFAULT_LEADER_AGENT, REQUEST_KIND_VALUES, WHEN_EVENT_VALUES};
 pub use model::{OrchestrationSettings, RoutingOutcome, Layer, Team, Placement, FlowEdge, FlowGateway, Handoff, TaskStage, OrchestrationSnapshot};
-pub use drafts::{LayerDraft, TeamDraft, PlacementDraft, FlowEdgeDraft, TeamFlowDraft, FlowProblem, HandoffDraft, OrchestrationSeed};
-pub(super) use sql::INSERT_EDGE_SQL;
-pub(super) use queries::read_snapshot;
+pub use drafts::{LayerDraft, TeamDraft, PlacementDraft, FlowGatewayDraft, FlowEdgeDraft, FlowPoint, TeamFlowDraft, FlowProblem, HandoffDraft, OrchestrationSeed};
+#[cfg(test)]
+pub use drafts::FlowNodeDraft;
+pub(in crate::db) use queries::{ensure_project, read_snapshot};
+pub(in crate::db) use queries::read_snapshot_for_project;
+pub(in crate::db) use writes::{copy_missing_settings, ensure_settings};
 pub(super) use stages::{transition_stage, write_stage_state, reopen_finished_stage, forget_stage};
 
 #[cfg(test)]

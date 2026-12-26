@@ -7,9 +7,9 @@ import type { Project } from '../../features/projects/projectsApi'
 import { useProjects } from '../../features/projects/useProjects'
 import { INK_FOCUS_CLASSES } from '../../ui/handDrawn'
 import UiIcon from '../../ui/UiIcon.vue'
-import { isProjectPage, PROJECT_LIST_PAGE } from '../railNav'
+import { isWorkspaceUnifiedPage } from '../railNav'
 import { useNavigation } from '../useNavigation'
-import { CHEVRON_SIZE, MENU_DIVIDER_CLASSES, MENU_PANEL_CLASSES } from './topBarClasses'
+import { CHEVRON_SIZE, MENU_PANEL_CLASSES } from './topBarClasses'
 import TopBarMenuItem from './TopBarMenuItem.vue'
 import { useTopBarPopover } from './useTopBarPopover'
 
@@ -26,12 +26,14 @@ const menu = useTopBarPopover()
 async function selectProject(projectId: number): Promise<void> {
   menu.open.value = false
   if (projects.selected?.id !== projectId) await projects.select(projectId)
-  if (!isProjectPage(navigation.page) || props.terminalsActive) navigation.goTo(navigation.rememberedPage(projectId))
+  if (!isWorkspaceUnifiedPage(navigation.page) || props.terminalsActive) {
+    navigation.goTo(navigation.rememberedPage(projectId))
+  }
 }
 </script>
 
 <template>
-  <div :ref="menu.root" class="relative min-w-0" @keydown.esc="menu.onEscape">
+  <div :ref="menu.root" class="relative min-w-0">
     <button
       :ref="menu.trigger"
       type="button"
@@ -51,15 +53,6 @@ async function selectProject(projectId: number): Promise<void> {
         <ProjectIcon :icon="item.symbol" :color="projectColorOf(item)" class="size-3.5 shrink-0" />
         <span class="min-w-0 flex-1 truncate">{{ item.name }}</span>
       </TopBarMenuItem>
-      <div :class="MENU_DIVIDER_CLASSES" aria-hidden="true" />
-      <button
-        type="button"
-        role="menuitem"
-        :class="`flex w-full cursor-pointer items-center justify-between rounded-sm px-2 py-1.5 text-left text-tiny font-medium text-muted transition-colors hover:bg-hover hover:text-ink ${INK_FOCUS_CLASSES}`"
-        @click="menu.closeAfter(() => navigation.goTo(PROJECT_LIST_PAGE))"
-      >
-        <span>{{ t('app.topBar.allProjects') }}</span>
-      </button>
     </div>
   </div>
 </template>

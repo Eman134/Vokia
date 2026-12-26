@@ -19,7 +19,7 @@ const tree = useWorkspaceTree()
     >
       <UiIcon :path="fileIconSpec(tree.draggingFilePath).path" :size="14" :class="['shrink-0', fileIconSpec(tree.draggingFilePath).colorClass]" />
       <span class="truncate">{{ fileBasename(tree.draggingFilePath) }}</span>
-      <span v-if="tree.dragOverComposer" class="shrink-0 rounded-sm bg-accent-soft px-1 text-[10px] font-bold text-ink-pen">+</span>
+      <span v-if="tree.dragOverComposer" class="shrink-0 rounded-sm bg-accent-soft px-1 text-micro font-bold text-ink-pen">+</span>
     </div>
   </Teleport>
 </template>

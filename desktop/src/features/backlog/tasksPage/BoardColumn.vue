@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { computed } from 'vue'
+import { computed, ref } from 'vue'
 import { useI18n } from 'vue-i18n'
 import UiHandDivider from '../../../ui/UiHandDivider.vue'
 import UiHandLine from '../../../ui/UiHandLine.vue'
@@ -30,6 +30,7 @@ import type { TriageSelection } from './useTriageSelection'
 
 const CARD_GHOST_MAX_HEIGHT = 84
 const SKELETON_CARDS = 2
+const INITIAL_VISIBLE_CARDS = 6
 
 const props = defineProps<{
   column: ColumnMeta
@@ -46,9 +47,17 @@ const sort = defineModel<ColumnSortKey>('sort', { required: true })
 const emit = defineEmits<{ open: [itemId: string]; action: [itemId: string, action: TaskCardAction] }>()
 
 const { t } = useI18n()
+const expanded = ref(false)
 const label = computed(() => COLUMN_LABEL[props.column.name])
 const isBacklog = computed(() => props.column.name === DEFAULT_COLUMN)
 const rendered = computed(() => props.drag.cardsFor(props.column.name, props.cards))
+const visibleCards = computed(() =>
+  expanded.value || rendered.value.length <= INITIAL_VISIBLE_CARDS
+    ? rendered.value
+    : rendered.value.slice(0, INITIAL_VISIBLE_CARDS),
+)
+const hiddenCount = computed(() => Math.max(0, rendered.value.length - visibleCards.value.length))
+const canCollapse = computed(() => expanded.value && rendered.value.length > INITIAL_VISIBLE_CARDS)
 const collapseLabel = computed(() => t('backlog.page.collapseColumn', { column: label.value }))
 </script>
 
@@ -95,7 +104,7 @@ const collapseLabel = computed(() => t('backlog.page.collapseColumn', { column: 
       @action="(itemId, action) => emit('action', itemId, action)"
     />
     <template v-else>
-      <template v-for="(item, slot) in rendered" :key="item.id">
+      <template v-for="(item, slot) in visibleCards" :key="item.id">
         <DropGhost
           v-if="drag.showsGhostAt(column.name, slot)"
           :item="drag.draggingItem.value"
@@ -116,11 +125,20 @@ const collapseLabel = computed(() => t('backlog.page.collapseColumn', { column: 
         />
       </template>
       <DropGhost
-        v-if="drag.showsGhostAt(column.name, rendered.length)"
+        v-if="drag.showsGhostAt(column.name, visibleCards.length) || (!expanded && drag.showsGhostAt(column.name, rendered.length))"
         :item="drag.draggingItem.value"
         :card-height="drag.cardSize.value.height"
         :max-height="CARD_GHOST_MAX_HEIGHT"
       />
+      <button
+        v-if="hiddenCount > 0 || canCollapse"
+        type="button"
+        data-testid="column-toggle-more"
+        class="mt-0.5 inline-flex w-full cursor-pointer items-center justify-center rounded-md border border-dashed border-line bg-surface/60 px-2.5 py-1.5 text-tiny font-medium text-muted transition-colors hover:border-graphite hover:bg-hover hover:text-ink"
+        @click="expanded = !expanded"
+      >
+        {{ hiddenCount > 0 ? t('sidebar.seeMore', { count: hiddenCount }) : t('sidebar.showLess') }}
+      </button>
     </template>
     <UiSkeleton v-if="loading" type="card" :count="SKELETON_CARDS" />
   </section>

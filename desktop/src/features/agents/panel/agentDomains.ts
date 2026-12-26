@@ -16,7 +16,7 @@ export const DOMAIN_FILTERS: readonly { id: DomainFilter; labelKey: string }[] =
   { id: 'custom', labelKey: 'agents.panel.filterCustom' },
 ]
 
-// Agente próprio é sempre "custom"; os embutidos se dividem pelo time a que pertencem, com núcleo como padrão.
+// Agente próprio é sempre "custom"; os embutidos se dividem pelo flow a que pertencem, com núcleo como padrão.
 export function agentDomainOf(agent: AgentProfile): AgentDomain {
   if (!agent.builtin) return 'custom'
   if (ENG_AGENT_IDS.has(agent.id)) return 'eng'

@@ -17,13 +17,13 @@ import { i18n } from '../i18n'
 
 export type RailPage =
   | 'inbox'
+  | 'work-hub'
   | 'projetos'
   | 'agentes'
   | 'estatisticas'
   | 'skills'
   | 'mapa'
   | 'backlog'
-  | 'conversas'
   | 'canvas'
   | 'diff'
   | 'memoria'
@@ -43,6 +43,9 @@ export const PAGE_LABELS: Record<AppPage, string> = {
   get inbox() {
     return i18n.global.t('nav.inbox')
   },
+  get 'work-hub'() {
+    return i18n.global.t('nav.workHub')
+  },
   get projetos() {
     return i18n.global.t('nav.projetos')
   },
@@ -60,9 +63,6 @@ export const PAGE_LABELS: Record<AppPage, string> = {
   },
   get backlog() {
     return i18n.global.t('nav.backlog')
-  },
-  get conversas() {
-    return i18n.global.t('nav.conversas')
   },
   get canvas() {
     return i18n.global.t('nav.canvas')
@@ -84,14 +84,13 @@ export const PAGE_LABELS: Record<AppPage, string> = {
   },
 }
 
-export const DEFAULT_PAGE: AppPage = 'conversas'
+export const WORK_PAGE: AppPage = 'work-hub'
 
-export const PROJECT_LIST_PAGE: AppPage = 'projetos'
+export const PROJECT_LIST_PAGE: AppPage = WORK_PAGE
 
 export const BACKLOG_ICON_PATH = 'M2.8 3.6 Q3.5 3.1 4.4 3.6 M2.7 8 Q3.5 7.5 4.4 8 M2.8 12.4 Q3.5 11.9 4.4 12.4 M6.8 3.5 Q10 3.1 13.4 3.6 M6.8 8 Q10.2 7.6 13.3 8.1 M6.8 12.4 Q9.8 12 13.2 12.4'
 
-export const RAIL_COLLAPSED_WIDTH = 64
-export const RAIL_EXPANDED_WIDTH = 204
+export const SIDEBAR_WIDTH = 252
 
 // Skills e Memória ficam fora do trilho até terem persistência completa; Diff entra como ferramenta de projeto.
 export const WORKSPACE_ITEMS: readonly RailItem[] = [
@@ -104,20 +103,21 @@ export const WORKSPACE_ITEMS: readonly RailItem[] = [
     icon: Inbox,
   },
   {
+    page: 'work-hub',
+    get label() {
+      return PAGE_LABELS['work-hub']
+    },
+    path: 'M2.3 3.9 Q8 2.9 13.6 3.8 Q14.1 8 13.5 12.1 Q8 13 2.4 12.1 Q1.9 8 2.3 3.9 M8.8 5.1 L6.4 8.1 L8.3 8.1 L7.2 10.9 L9.9 7.6 L8 7.6 Z',
+    icon: MessagesSquare,
+  },
+  {
     page: 'projetos',
+    hidden: true,
     get label() {
       return PAGE_LABELS.projetos
     },
     path: 'M2.3 2.7 Q4.6 2.2 6.8 2.8 Q7.1 4.9 6.7 6.9 Q4.5 7.3 2.4 6.8 Q2.1 4.8 2.3 2.7 M9.1 2.5 Q11.4 2.1 13.6 2.7 Q13.9 4.8 13.5 6.8 Q11.3 7.2 9.2 6.7 Q8.9 4.7 9.1 2.5 M2.4 9.5 Q4.7 9.1 6.8 9.6 Q7 11.6 6.6 13.4 Q4.5 13.8 2.5 13.3 Q2.1 11.4 2.4 9.5 M9.2 9.4 Q11.4 9 13.5 9.6 Q13.8 11.5 13.4 13.3 Q11.3 13.7 9.3 13.2 Q8.9 11.3 9.2 9.4',
     icon: FolderKanban,
-  },
-  {
-    page: 'agentes',
-    get label() {
-      return PAGE_LABELS.agentes
-    },
-    path: 'M6 7.4 C4.4 7.4 3.4 6.3 3.5 4.8 C3.6 3.3 4.6 2.3 6 2.3 C7.4 2.3 8.4 3.4 8.3 4.9 C8.2 6.4 7.3 7.4 6 7.4 M1.8 13.8 C1.9 11.1 3.7 9.7 6 9.8 C8.3 9.9 10 11.2 10.1 13.7 M10.9 3.1 C12.4 3.3 13.1 4.3 13 5.5 C12.9 6.6 12.1 7.2 11 7.3 M12.1 9.9 C13.5 10.5 14.3 11.8 14.3 13.7',
-    icon: Users,
   },
   {
     page: 'estatisticas',
@@ -160,12 +160,12 @@ export const PROJECT_TOOLS: readonly RailItem[] = [
     icon: ListTodo,
   },
   {
-    page: 'conversas',
+    page: 'agentes',
     get label() {
-      return PAGE_LABELS.conversas
+      return PAGE_LABELS.agentes
     },
-    path: 'M2.3 3.9 Q8 2.9 13.6 3.8 Q14.1 8 13.5 12.1 Q8 13 2.4 12.1 Q1.9 8 2.3 3.9 M8.8 5.1 L6.4 8.1 L8.3 8.1 L7.2 10.9 L9.9 7.6 L8 7.6 Z',
-    icon: MessagesSquare,
+    path: 'M6 7.4 C4.4 7.4 3.4 6.3 3.5 4.8 C3.6 3.3 4.6 2.3 6 2.3 C7.4 2.3 8.4 3.4 8.3 4.9 C8.2 6.4 7.3 7.4 6 7.4 M1.8 13.8 C1.9 11.1 3.7 9.7 6 9.8 C8.3 9.9 10 11.2 10.1 13.7 M10.9 3.1 C12.4 3.3 13.1 4.3 13 5.5 C12.9 6.6 12.1 7.2 11 7.3 M12.1 9.9 C13.5 10.5 14.3 11.8 14.3 13.7',
+    icon: Users,
   },
   {
     page: 'canvas',
@@ -196,10 +196,10 @@ export const PROJECT_TOOLS: readonly RailItem[] = [
 
 export const VISIBLE_PROJECT_TOOLS: readonly RailItem[] = PROJECT_TOOLS.filter((item) => !item.hidden)
 
-const GIT_ONLY_PAGES: ReadonlySet<AppPage> = new Set(['diff'])
+const WORKSPACE_UNIFIED_PAGES: ReadonlySet<AppPage> = new Set(['inbox', 'work-hub', 'backlog', 'agentes', 'canvas', 'diff'])
 
-export function projectToolsFor(hasGit: boolean): readonly RailItem[] {
-  return hasGit ? VISIBLE_PROJECT_TOOLS : VISIBLE_PROJECT_TOOLS.filter((item) => !GIT_ONLY_PAGES.has(item.page))
+export function isWorkspaceUnifiedPage(page: AppPage): boolean {
+  return WORKSPACE_UNIFIED_PAGES.has(page)
 }
 
 const PROJECT_PAGES: ReadonlySet<AppPage> = new Set(PROJECT_TOOLS.map((item) => item.page))

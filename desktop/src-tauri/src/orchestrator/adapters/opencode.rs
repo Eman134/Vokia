@@ -57,6 +57,9 @@ pub(crate) fn build_command_with_resume(
         }
         command.arg("--dir").arg(project.dir);
     }
+    if matches!(access, Access::Isolated) {
+        super::isolation::lock_opencode(&mut command);
+    }
     command.current_dir(access.working_dir());
     Ok(command)
 }
@@ -115,12 +118,12 @@ pub(super) async fn run_turn(
                 .get("type")
                 .and_then(Json::as_str)
                 .unwrap_or("");
-            if matches!(kind, "reasoning" | "thinking") || part_type == "reasoning" {
-                let text = value["part"]["text"]
-                    .as_str()
-                    .or_else(|| value["text"].as_str())
-                    .or_else(|| value["content"].as_str());
-                if let Some(t) = text.filter(|s| !s.is_empty()) {
+            if kind == "text" {
+                if let Some(text) = event_text(&value) {
+                    console.reply_block(text);
+                }
+            } else if matches!(kind, "reasoning" | "thinking") || part_type == "reasoning" {
+                if let Some(t) = event_text(&value).filter(|s| !s.is_empty()) {
                     match &mut activity.thinking_text {
                         Some(existing) => {
                             existing.push('\n');
@@ -149,6 +152,13 @@ pub(super) async fn run_turn(
     activity.current_step_label = None;
     reply.activity = activity;
     Ok(reply)
+}
+
+fn event_text(value: &Json) -> Option<&str> {
+    value["part"]["text"]
+        .as_str()
+        .or_else(|| value["text"].as_str())
+        .or_else(|| value["content"].as_str())
 }
 
 fn extract_opencode_tool_plan(
@@ -229,11 +239,7 @@ pub(crate) fn parse_json_output_with_provider(
         };
         match kind {
             "text" => {
-                let text = value["part"]["text"]
-                    .as_str()
-                    .or_else(|| value["text"].as_str())
-                    .or_else(|| value["content"].as_str());
-                if let Some(text) = text {
+                if let Some(text) = event_text(&value) {
                     if !text.trim().is_empty() {
                         texts.push(text.to_string());
                     }
@@ -358,15 +364,5 @@ pub(crate) fn parse_json_output_with_provider(
 }
 
 #[cfg(test)]
-mod resume_prompt_tests {
-    use super::build_stdin_content;
-
-    #[test]
-    fn opencode_resume_omits_role_and_fresh_includes_role() {
-        let fresh = build_stdin_content("Você é dev.", "Nova tarefa", None);
-        assert_eq!(fresh, "Você é dev.\n\nNova tarefa");
-
-        let resumed = build_stdin_content("Você é dev.", "Nova tarefa", Some("ses_123"));
-        assert_eq!(resumed, "Nova tarefa");
-    }
-}
+#[path = "../../../tests/opencode_adapter_tests.rs"]
+mod resume_prompt_tests;

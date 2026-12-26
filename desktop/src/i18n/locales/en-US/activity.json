@@ -1,0 +1,687 @@
+{
+  "activity": {
+    "vokiaCommands": {
+      "chips": {
+        "vokia": "Vokia",
+        "projects": "Projects",
+        "backlog": "Backlog",
+        "artifacts": "Artifacts",
+        "memory": "Memory",
+        "graph": "Graph",
+        "memories": "Memories",
+        "history": "History",
+        "variables": "Variables",
+        "orchestration": "Orchestration",
+        "agents": "Agents",
+        "movements": "Movements"
+      },
+      "commands": {
+        "running": "Listing commands",
+        "done": "Listed commands",
+        "failed": "Tried to list commands"
+      },
+      "tools": {
+        "running": "Listing tools",
+        "done": "Listed tools",
+        "failed": "Tried to list tools"
+      },
+      "app_commands_list": {
+        "running": "Listing commands",
+        "done": "Listed commands",
+        "failed": "Tried to list commands"
+      },
+      "app_command_call": {
+        "running": "Running Vokia command",
+        "done": "Ran Vokia command",
+        "failed": "Tried to run Vokia command"
+      },
+      "command_search": {
+        "running": "Searching command",
+        "done": "Searched command",
+        "failed": "Tried to search command"
+      },
+      "list_projects": {
+        "running": "Listing projects",
+        "done": "Listed projects",
+        "failed": "Tried to list projects"
+      },
+      "create_project": {
+        "running": "Creating project",
+        "done": "Created project",
+        "failed": "Tried to create project"
+      },
+      "update_project": {
+        "running": "Updating project",
+        "done": "Updated project",
+        "failed": "Tried to update project"
+      },
+      "delete_project": {
+        "running": "Removing project",
+        "done": "Removed project",
+        "failed": "Tried to remove project"
+      },
+      "list_backlog": {
+        "running": "Listing backlog",
+        "done": "Listed backlog",
+        "failed": "Tried to list backlog"
+      },
+      "read_card": {
+        "running": "Reading card",
+        "done": "Read card",
+        "failed": "Tried to read card"
+      },
+      "create_card": {
+        "running": "Creating card",
+        "done": "Created card",
+        "failed": "Tried to create card"
+      },
+      "move_card": {
+        "running": "Moving card",
+        "done": "Moved card",
+        "failed": "Tried to move card"
+      },
+      "move_backlog_item": {
+        "running": "Moving card",
+        "done": "Moved card",
+        "failed": "Tried to move card"
+      },
+      "update_card": {
+        "running": "Updating card",
+        "done": "Updated card",
+        "failed": "Tried to update card"
+      },
+      "update_backlog_item": {
+        "running": "Updating card",
+        "done": "Updated card",
+        "failed": "Tried to update card"
+      },
+      "backlog_add_label": {
+        "running": "Adding label",
+        "done": "Added label",
+        "failed": "Tried to add label"
+      },
+      "backlog_remove_label": {
+        "running": "Removing label",
+        "done": "Removed label",
+        "failed": "Tried to remove label"
+      },
+      "backlog_set_responsible": {
+        "running": "Setting assignee",
+        "done": "Set assignee",
+        "failed": "Tried to set assignee"
+      },
+      "backlog_archive_item": {
+        "running": "Archiving card",
+        "done": "Archived card",
+        "failed": "Tried to archive card"
+      },
+      "backlog_restore_item": {
+        "running": "Restoring card",
+        "done": "Restored card",
+        "failed": "Tried to restore card"
+      },
+      "backlog_delete_item": {
+        "running": "Deleting card",
+        "done": "Deleted card",
+        "failed": "Tried to delete card"
+      },
+      "submit_for_review": {
+        "running": "Submitting for review",
+        "done": "Submitted for review",
+        "failed": "Tried to submit for review"
+      },
+      "save_item_plan": {
+        "running": "Saving plan",
+        "done": "Saved plan",
+        "failed": "Tried to save plan"
+      },
+      "update_item_plan": {
+        "running": "Updating plan",
+        "done": "Updated plan",
+        "failed": "Tried to update plan"
+      },
+      "import_plan": {
+        "running": "Importing plan",
+        "done": "Imported plan",
+        "failed": "Tried to import plan"
+      },
+      "set_criterion": {
+        "running": "Completing criterion",
+        "done": "Completed criterion",
+        "failed": "Tried to complete criterion"
+      },
+      "artifact_set_criterion": {
+        "running": "Completing criterion",
+        "done": "Completed criterion",
+        "failed": "Tried to complete criterion"
+      },
+      "get_artifact": {
+        "running": "Reading artifact",
+        "done": "Read artifact",
+        "failed": "Tried to read artifact"
+      },
+      "list_artifacts": {
+        "running": "Listing artifacts",
+        "done": "Listed artifacts",
+        "failed": "Tried to list artifacts"
+      },
+      "artifacts": {
+        "running": "Listing artifacts",
+        "done": "Listed artifacts",
+        "failed": "Tried to list artifacts"
+      },
+      "create_artifact": {
+        "running": "Creating artifact",
+        "done": "Created artifact",
+        "failed": "Tried to create artifact"
+      },
+      "update_artifact": {
+        "running": "Updating artifact",
+        "done": "Updated artifact",
+        "failed": "Tried to update artifact"
+      },
+      "delete_artifact": {
+        "running": "Deleting artifact",
+        "done": "Deleted artifact",
+        "failed": "Tried to delete artifact"
+      },
+      "artifact": {
+        "running": "Managing artifact",
+        "done": "Managed artifact",
+        "failed": "Tried to manage artifact"
+      },
+      "request_decision": {
+        "running": "Requesting decision",
+        "done": "Requested decision",
+        "failed": "Tried to request decision"
+      },
+      "answer_decision": {
+        "running": "Answering decision",
+        "done": "Answered decision",
+        "failed": "Tried to answer decision"
+      },
+      "dismiss_decision": {
+        "running": "Dismissing decision",
+        "done": "Dismissed decision",
+        "failed": "Tried to dismiss decision"
+      },
+      "propose_request": {
+        "running": "Proposing card",
+        "done": "Proposed card",
+        "failed": "Tried to propose card"
+      },
+      "memory_graph_query": {
+        "running": "Querying memory graph",
+        "done": "Queried memory graph",
+        "failed": "Tried to query memory graph"
+      },
+      "memory_graph_save": {
+        "running": "Saving to memory graph",
+        "done": "Saved to memory graph",
+        "failed": "Tried to save to memory graph"
+      },
+      "get_context_graph": {
+        "running": "Building context graph",
+        "done": "Built context graph",
+        "failed": "Tried to build context graph"
+      },
+      "list_project_memories": {
+        "running": "Listing memories",
+        "done": "Listed memories",
+        "failed": "Tried to list memories"
+      },
+      "save_project_memory": {
+        "running": "Saving memory",
+        "done": "Saved memory",
+        "failed": "Tried to save memory"
+      },
+      "run_memory_review": {
+        "running": "Reviewing memories",
+        "done": "Reviewed memories",
+        "failed": "Tried to review memories"
+      },
+      "list_learning_suggestions": {
+        "running": "Listing suggestions",
+        "done": "Listed suggestions",
+        "failed": "Tried to list suggestions"
+      },
+      "apply_learning_suggestion": {
+        "running": "Applying suggestion",
+        "done": "Applied suggestion",
+        "failed": "Tried to apply suggestion"
+      },
+      "dismiss_learning_suggestion": {
+        "running": "Dismissing suggestion",
+        "done": "Dismissed suggestion",
+        "failed": "Tried to dismiss suggestion"
+      },
+      "history_search": {
+        "running": "Searching history",
+        "done": "Searched history",
+        "failed": "Tried to search history"
+      },
+      "history_read": {
+        "running": "Reading history",
+        "done": "Read history",
+        "failed": "Tried to read history"
+      },
+      "list_turn_work_steps": {
+        "running": "Checking work steps",
+        "done": "Checked work steps",
+        "failed": "Tried to check work steps"
+      },
+      "web_search": {
+        "running": "Searching the web",
+        "done": "Searched the web",
+        "failed": "Tried to search the web"
+      },
+      "get_variables": {
+        "running": "Reading variables",
+        "done": "Read variables",
+        "failed": "Tried to read variables"
+      },
+      "set_variable": {
+        "running": "Updating variable",
+        "done": "Updated variable",
+        "failed": "Tried to update variable"
+      },
+      "get_orchestration": {
+        "running": "Reading orchestration",
+        "done": "Read orchestration",
+        "failed": "Tried to read orchestration"
+      },
+      "list_agents": {
+        "running": "Listing agents",
+        "done": "Listed agents",
+        "failed": "Tried to list agents"
+      },
+      "list_movements": {
+        "running": "Listing movements",
+        "done": "Listed movements",
+        "failed": "Tried to list movements"
+      },
+      "post_channel_message": {
+        "running": "Posting in channel",
+        "done": "Posted in channel",
+        "failed": "Tried to post in channel"
+      },
+      "send_request": {
+        "running": "Sending request",
+        "done": "Sent request",
+        "failed": "Tried to send request"
+      },
+      "ask_btw": {
+        "running": "Asking /btw",
+        "done": "Asked /btw",
+        "failed": "Tried to ask /btw"
+      }
+    },
+    "fileCount": "{count} file | {count} files",
+    "taskCount": "· {count} task | · {count} tasks",
+    "verbs": {
+      "found": "Found",
+      "tasksCreated": "Tasks created",
+      "taskCompleted": "Completed task",
+      "taskUpdated": "Updated task",
+      "taskStarted": "Started task",
+      "cardStarted": "Task started",
+      "delegatedTo": "Delegated to",
+      "delegatedFailed": "Tried to delegate to",
+      "thought": "Thought",
+      "taskConcluded": "Task completed",
+      "taskInterrupted": "Task interrupted",
+      "continuation": "Auto-continuation"
+    },
+    "delegation": {
+      "waiting": "· waiting",
+      "answered": "· replied",
+      "done": "· completed"
+    },
+    "clauses": {
+      "andJoin": "{init} and {last}",
+      "read": "read {count} file | read {count} files",
+      "search": "searched {count} time | searched {count} times",
+      "list": "listed {count} directory | listed {count} directories",
+      "command": "ran {count} command | ran {count} commands",
+      "edit": "edited {count} file | edited {count} files",
+      "web": "searched the web {count} time | searched the web {count} times",
+      "mcp": "used {count} integration | used {count} integrations",
+      "app": "ran {count} Vokia action | ran {count} Vokia actions",
+      "agent": "ran {count} agent | ran {count} agents",
+      "tool": "used {count} tool | used {count} tools"
+    },
+    "rowVerbs": {
+      "read": {
+        "running": "Reading",
+        "done": "Read",
+        "failed": "Tried to read"
+      },
+      "edit": {
+        "running": "Editing",
+        "done": "Edited",
+        "failed": "Tried to edit"
+      },
+      "command": {
+        "running": "Running",
+        "done": "Ran",
+        "failed": "Tried to run"
+      },
+      "search": {
+        "running": "Searching",
+        "done": "Searched",
+        "failed": "Tried to search"
+      },
+      "list": {
+        "running": "Listing",
+        "done": "Listed",
+        "failed": "Tried to list"
+      },
+      "web": {
+        "running": "Searching web",
+        "done": "Searched web",
+        "failed": "Tried web search"
+      },
+      "mcp": {
+        "running": "Using",
+        "done": "Used",
+        "failed": "Tried to use"
+      },
+      "app": {
+        "running": "Using",
+        "done": "Used",
+        "failed": "Tried to use"
+      },
+      "agent": {
+        "running": "Running agent",
+        "done": "Ran agent",
+        "failed": "Tried to run agent"
+      },
+      "plan": {
+        "running": "Updating plan",
+        "done": "Updated plan",
+        "failed": "Tried to update plan"
+      },
+      "other": {
+        "running": "Using",
+        "done": "Used",
+        "failed": "Tried to use"
+      }
+    },
+    "vokiaCli": {
+      "delegate": {
+        "running": "Delegating via Vokia",
+        "done": "Delegated via Vokia",
+        "failed": "Tried to delegate via Vokia"
+      }
+    },
+    "mcp": {
+      "memoryGraphQuery": {
+        "running": "Querying memory graph",
+        "done": "Queried memory graph"
+      },
+      "memoryGraphSave": {
+        "running": "Saving to memory graph",
+        "done": "Saved to memory graph"
+      },
+      "vokiaDelegate": {
+        "running": "Delegating via MCP",
+        "done": "Delegated via MCP",
+        "failed": "Tried to delegate via MCP"
+      },
+      "vokiaShell": {
+        "running": "Running via Vokia shell",
+        "done": "Ran via Vokia shell",
+        "failed": "Vokia shell failed"
+      },
+      "vokiaTool": {
+        "running": "Using Vokia tool",
+        "done": "Used Vokia tool",
+        "failed": "Vokia tool failed"
+      },
+      "serverTool": {
+        "running": "Using MCP ({server})",
+        "done": "Used MCP ({server})",
+        "failed": "MCP failed ({server})"
+      }
+    },
+    "protocol": {
+      "triage": "Triage",
+      "planAdjust": "Plan adjustment",
+      "planning": "Planning",
+      "planFallback": "Plan",
+      "planReady": "Plan ready"
+    },
+    "confirmations": {
+      "responsibleSet": "Responsible set",
+      "labelAdded": "Label added",
+      "labelRemoved": "Label removed",
+      "effortSet": "Effort set",
+      "styleSet": "Execution mode set",
+      "stagesCompleted": "Stages completed",
+      "planSaved": "Plan saved",
+      "criterionUpdated": "Criterion updated",
+      "summary": "{count} card updates",
+      "showDetails": "Show details",
+      "hideDetails": "Hide details"
+    },
+    "appCommands": {
+      "fallback": {
+        "running": "Using command",
+        "done": "Used command",
+        "failed": "Tried to use command"
+      },
+      "actions": {
+        "create": {
+          "running": "Creating",
+          "done": "Created",
+          "failed": "Tried to create"
+        },
+        "update": {
+          "running": "Updating",
+          "done": "Updated",
+          "failed": "Tried to update"
+        },
+        "delete": {
+          "running": "Deleting",
+          "done": "Deleted",
+          "failed": "Tried to delete"
+        },
+        "save": {
+          "running": "Saving",
+          "done": "Saved",
+          "failed": "Tried to save"
+        },
+        "set": {
+          "running": "Setting",
+          "done": "Set",
+          "failed": "Tried to set"
+        },
+        "list": {
+          "running": "Listing",
+          "done": "Listed",
+          "failed": "Tried to list"
+        },
+        "get": {
+          "running": "Getting",
+          "done": "Got",
+          "failed": "Tried to get"
+        }
+      },
+      "entities": {
+        "role": "role",
+        "agent": "agent",
+        "team": "flow",
+        "layer": "layer",
+        "channel": "channel",
+        "project": "project",
+        "provider": "provider",
+        "setting": "setting",
+        "backlog_item": "card",
+        "item_plan": "plan",
+        "artifact": "artifact"
+      },
+      "overrides": {
+        "set_agent_instructions": {
+          "running": "Setting agent instructions",
+          "done": "Set agent instructions",
+          "failed": "Tried to set agent instructions"
+        },
+        "send_request": {
+          "running": "Sending request",
+          "done": "Sent request",
+          "failed": "Tried to send request"
+        },
+        "answer_decision": {
+          "running": "Answering decision",
+          "done": "Answered decision",
+          "failed": "Tried to answer decision"
+        },
+        "place_agent": {
+          "running": "Placing agent",
+          "done": "Placed agent",
+          "failed": "Tried to place agent"
+        },
+        "reorder_layers": {
+          "running": "Reordering layers",
+          "done": "Reordered layers",
+          "failed": "Tried to reorder layers"
+        },
+        "global_search": {
+          "running": "Searching workspace",
+          "done": "Searched workspace",
+          "failed": "Tried to search workspace"
+        }
+      }
+    },
+    "workSteps": {
+      "commandOk": "Ran command",
+      "commandFailed": "Command failed",
+      "editedFiles": "Edited files",
+      "webSearched": "Searched web",
+      "vokiaToolOk": "Used Vokia tool",
+      "vokiaToolFailed": "Vokia tool failed",
+      "mcpServerOk": "Used MCP · {server}",
+      "mcpServerFailed": "MCP failed · {server}",
+      "toolOk": "Used tool",
+      "toolFailed": "Tool failed",
+      "mcp": {
+        "list_backlog": {
+          "ok": "Listed backlog",
+          "failed": "Failed to list backlog"
+        },
+        "read_card": {
+          "ok": "Read card",
+          "failed": "Failed to read card"
+        },
+        "create_card": {
+          "ok": "Created card",
+          "failed": "Failed to create card"
+        },
+        "create_backlog_item": {
+          "ok": "Created card",
+          "failed": "Failed to create card"
+        },
+        "move_card": {
+          "ok": "Moved card",
+          "failed": "Failed to move card"
+        },
+        "move_backlog_item": {
+          "ok": "Moved card",
+          "failed": "Failed to move card"
+        },
+        "update_card": {
+          "ok": "Updated card",
+          "failed": "Failed to update card"
+        },
+        "update_backlog_item": {
+          "ok": "Updated card",
+          "failed": "Failed to update card"
+        },
+        "delegate": {
+          "ok": "Delegated task",
+          "failed": "Failed to delegate task"
+        },
+        "app_command_call": {
+          "ok": "Ran Vokia command",
+          "failed": "Vokia command failed"
+        },
+        "app_commands_list": {
+          "ok": "Listed Vokia commands",
+          "failed": "Failed to list commands"
+        },
+        "command_search": {
+          "ok": "Searched command",
+          "failed": "Failed to search command"
+        },
+        "get_orchestration": {
+          "ok": "Checked orchestration",
+          "failed": "Failed to check orchestration"
+        },
+        "list_agents": {
+          "ok": "Listed agents",
+          "failed": "Failed to list agents"
+        },
+        "save_item_plan": {
+          "ok": "Saved plan",
+          "failed": "Failed to save plan"
+        },
+        "update_item_plan": {
+          "ok": "Updated plan",
+          "failed": "Failed to update plan"
+        },
+        "set_criterion": {
+          "ok": "Updated criterion",
+          "failed": "Failed to update criterion"
+        },
+        "artifact_set_criterion": {
+          "ok": "Updated criterion",
+          "failed": "Failed to update criterion"
+        },
+        "create_artifact": {
+          "ok": "Created artifact",
+          "failed": "Failed to create artifact"
+        },
+        "get_artifact": {
+          "ok": "Read artifact",
+          "failed": "Failed to read artifact"
+        },
+        "list_artifacts": {
+          "ok": "Listed artifacts",
+          "failed": "Failed to list artifacts"
+        },
+        "request_decision": {
+          "ok": "Requested decision",
+          "failed": "Failed to request decision"
+        },
+        "propose_request": {
+          "ok": "Proposed request",
+          "failed": "Failed to propose request"
+        },
+        "submit_for_review": {
+          "ok": "Submitted for review",
+          "failed": "Failed to submit for review"
+        },
+        "get_variables": {
+          "ok": "Read variables",
+          "failed": "Failed to read variables"
+        },
+        "set_variable": {
+          "ok": "Set variable",
+          "failed": "Failed to set variable"
+        },
+        "web_search": {
+          "ok": "Searched web",
+          "failed": "Web search failed"
+        },
+        "memory_graph_query": {
+          "ok": "Queried memory",
+          "failed": "Failed to query memory"
+        },
+        "memory_graph_save": {
+          "ok": "Saved to memory",
+          "failed": "Failed to save to memory"
+        }
+      }
+    }
+  }
+}

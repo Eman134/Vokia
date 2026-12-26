@@ -15,7 +15,7 @@ pub struct ThreadParams<'a> {
 
 pub(super) fn sandbox_mode_for(access: Access<'_>) -> &'static str {
     match access {
-        Access::TextOnly => "read-only",
+        Access::TextOnly | Access::Isolated => "read-only",
         Access::Project(project) => match project.level {
             PermissionLevel::Leitura => "read-only",
             PermissionLevel::Edicao => "workspace-write",
@@ -47,7 +47,7 @@ pub(super) fn build_thread_common_params(
     }
     let mut config_obj = serde_json::Map::new();
     match params.access {
-        Access::TextOnly => {
+        Access::TextOnly | Access::Isolated => {
             map.insert("approvalPolicy".to_string(), json!("never"));
         }
         Access::Project(project) => {

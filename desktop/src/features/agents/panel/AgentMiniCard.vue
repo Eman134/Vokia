@@ -12,8 +12,8 @@ import NoFallbackBadge from '../NoFallbackBadge.vue'
 import TemporaryOverrideBadge from '../TemporaryOverrideBadge.vue'
 import { FRAME_CLASSES } from './agentPanelClasses'
 
-const PORTRAIT_SIZE = 28
-const NAME_CLASSES = 'truncate text-control font-semibold text-ink'
+const PORTRAIT_SIZE = 24
+const NAME_CLASSES = 'truncate text-label font-semibold text-ink'
 
 // Conteúdo do cartão de agente da lista. Na prévia de soltar e no fantasma do arrasto vai só o essencial (`plain`).
 const props = defineProps<{ agent: AgentProfile; plain?: boolean }>()
@@ -41,7 +41,7 @@ const override = computed(() => (props.plain ? null : overrides.byAgent(props.ag
         :restoring="Boolean(overrides.restoring[agent.id])"
         @restore="overrides.restore(agent.id)"
       />
-      <span v-if="!agent.followDefaultLlm" class="ml-auto shrink-0 rounded-sm bg-surface-2 px-1.5 py-0.5 text-[10px] font-medium text-muted">
+      <span v-if="!agent.followDefaultLlm" class="ml-auto shrink-0 rounded-sm bg-surface-2 px-1.5 py-0.5 text-micro font-medium text-muted">
         {{ t('agents.panel.customModelBadge') }}
       </span>
     </span>

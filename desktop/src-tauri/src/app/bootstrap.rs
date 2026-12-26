@@ -66,13 +66,19 @@ pub(crate) fn setup(app: &mut App) -> Result<(), Box<dyn Error>> {
     tauri::async_runtime::spawn(crate::orchestrator::restore_flow_queue(
         app.handle().clone(),
     ));
+    tauri::async_runtime::spawn(
+        crate::orchestrator::ephemeral_runtime::restore_ephemeral_runtime(app.handle().clone()),
+    );
     // Depois do MCP e das decisões: os pedidos reapresentados podem abrir turnos. Falha aqui não impede a abertura.
     tolerate("restore_pending", crate::orchestrator::restore_pending(app.handle()));
     crate::orchestrator::spawn_pending_autosave(app.handle().clone());
     crate::orchestrator::spawn_idle_reaper(app.handle().clone());
     crate::orchestrator::spawn_dead_worktree_sweeper(app.handle().clone());
     crate::orchestrator::pr_watch::spawn_watcher(app.handle().clone());
+    spawn_ephemeral_cleanup(app.handle().clone());
     crate::pty::manager::spawn_session_tracker(app.handle().clone());
+    crate::pty::manager::spawn_hibernation(app.handle().clone());
+    crate::silent_process::spawn_quota_recovery();
     tolerate("setup_tray", shell::setup_tray(app));
     shell::sync_user_attention(app.handle(), false);
     Ok(())
@@ -96,6 +102,17 @@ fn restore_persisted_state(app: &App) {
     let Some(db) = db_state.db() else {
         return;
     };
+    if let Ok(projects) = db.list_projects() {
+        let legacy_roles = app
+            .state::<roles::RoleRegistry>()
+            .list()
+            .unwrap_or_default();
+        let legacy_agents = team.profiles().to_vec();
+        for project in projects {
+            let _ = db.seed_project_roles_if_empty(project.id, &legacy_roles);
+            let _ = db.seed_project_agents_if_empty(project.id, &legacy_agents);
+        }
+    }
     tolerate("fill_missing_leaders", orchestration::seed::fill_missing_leaders(db, &team));
     if let (Ok(threshold), Some(state)) = (db.usage_pause_threshold(), app.try_state::<crate::state::AppState>()) {
         state.usage.set_pause_threshold(threshold);
@@ -106,30 +123,9 @@ fn restore_persisted_state(app: &App) {
 }
 
 fn restore_awake_from_settings(db: &crate::db::Db, app: &tauri::AppHandle) {
-    let Ok(settings) = db.load_settings() else {
-        return;
-    };
-    let Some(raw) = settings.get("awake_config") else {
-        return;
-    };
-    let Ok(parsed) = serde_json::from_str::<serde_json::Value>(raw) else {
-        return;
-    };
-    let mode = parsed.get("mode").and_then(|v| v.as_str()).unwrap_or("");
-    let should_activate = match mode {
-        "full" => true,
-        "timed" => {
-            let now_ms = std::time::SystemTime::now()
-                .duration_since(std::time::UNIX_EPOCH)
-                .map(|d| d.as_millis() as f64)
-                .unwrap_or(0.0);
-            parsed
-                .get("expiresAt")
-                .and_then(|v| v.as_f64())
-                .is_some_and(|exp| exp > now_ms)
-        }
-        _ => false,
-    };
+    let mode = crate::awake::AwakeConfig::load(db).mode;
+    // O modo "tasks" depende de haver tarefas, o que só o frontend sabe.
+    let should_activate = matches!(mode.as_str(), "full" | "timed");
     if should_activate {
         if let Some(state) = app.try_state::<crate::state::AppState>() {
             let _ = state.awake.set_active(true);
@@ -165,4 +161,26 @@ fn register_asset_protocol_scopes(
             }
         }
     }
+}
+
+fn spawn_ephemeral_cleanup(app: tauri::AppHandle) {
+    tauri::async_runtime::spawn(async move {
+        let interval = std::time::Duration::from_secs(30 * 60);
+        loop {
+            if let (Some(db_state), Ok(data_dir)) = (
+                app.try_state::<DbState>(),
+                app.path().app_data_dir(),
+            ) {
+                if let Some(db) = db_state.db() {
+                    let now_ms = chrono::Utc::now().timestamp_millis();
+                    if let Ok(expired) = db.cleanup_expired_ephemeral_rooms(now_ms) {
+                        for room_id in expired {
+                            let _ = std::fs::remove_dir_all(data_dir.join("ephemeral").join(room_id));
+                        }
+                    }
+                }
+            }
+            tokio::time::sleep(interval).await;
+        }
+    });
 }

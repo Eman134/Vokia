@@ -4,10 +4,9 @@ import type { TeamStatus } from './status'
 
 export const PAGE_PLACEHOLDER: Partial<Record<RailPage, (project: string) => string>> = {
   projetos: () => i18n.global.t('team.composer.placeholderProjects'),
-  conversas: (project) => (project ? i18n.global.t('team.composer.placeholderChannel', { project }) : ''),
+  'work-hub': (project) => (project ? i18n.global.t('team.composer.placeholderChannel', { project }) : ''),
 }
 
-export const QUEUE_SUFFIX = '' // kept for compatibility; use queueSuffix()
 export function queueSuffix(): string {
   return i18n.global.t('team.composer.queueSuffix')
 }

@@ -1,5 +1,6 @@
 import { computed, reactive, ref } from 'vue'
 import type { Agent } from '../team/events'
+import { computeAutoLayout, computeNextFreePoint } from './flowAutoLayout'
 import {
   canLink,
   clampEndpoint,
@@ -83,7 +84,7 @@ const DEFAULT_NODE_CONFIG: FlowNodeConfig = {
   worktrees: DEFAULT_WORKTREES,
 }
 
-// Rascunho do fluxo de um time: nada é gravado até o Salvar fluxo; `load` traz o que o backend guarda.
+// Rascunho do desenho de um flow: nada é gravado até o Salvar fluxo; `load` traz o que o backend guarda.
 function createFlowDraft() {
   const agents = ref<Agent[]>([])
   const edges = ref<FlowEdge[]>([])
@@ -307,6 +308,19 @@ function createFlowDraft() {
     }
   }
 
+  function nextFreePoint(): FlowPoint {
+    return computeNextFreePoint(positions, endpoints)
+  }
+
+  function autoLayout(): void {
+    const layout = computeAutoLayout(nodeIds.value, edges.value, leader.value, endpoints)
+    if (!layout) return
+    endpoints.start = layout.start
+    endpoints.end = layout.end
+    for (const [id, point] of layout.positions) positions.set(id, point)
+    curves.clear()
+  }
+
   function configOf(agent: Agent): FlowNodeConfig {
     return configs.get(agent) ?? DEFAULT_NODE_CONFIG
   }
@@ -351,6 +365,8 @@ function createFlowDraft() {
     setCurve,
     setLeader,
     alignAgents,
+    nextFreePoint,
+    autoLayout,
     configOf,
     setConfig,
   }
@@ -358,7 +374,7 @@ function createFlowDraft() {
 
 export type FlowDraft = ReturnType<typeof createFlowDraft>
 
-// Cada time tem o seu fluxo: o desenho fica guardado por time enquanto a tela estiver aberta.
+// Cada flow tem o seu fluxo: o desenho fica guardado por flow enquanto a tela estiver aberta.
 const flowDrafts = new Map<string, FlowDraft>()
 
 export function useFlowDraft(teamId: string): FlowDraft {
@@ -369,7 +385,7 @@ export function useFlowDraft(teamId: string): FlowDraft {
   return draft
 }
 
-// Leitura sem criar: a lista de times mostra o fluxo só de quem já foi aberto nesta sessão.
+// Leitura sem criar: a lista de flows mostra o fluxo só de quem já foi aberto nesta sessão.
 export function peekFlowDraft(teamId: string): FlowDraft | undefined {
   return flowDrafts.get(teamId)
 }

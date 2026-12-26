@@ -3,19 +3,14 @@ use std::process::Command;
 
 #[cfg(windows)]
 pub(crate) fn spawn_os_open(path: &Path, reveal: bool) -> Result<(), String> {
-    use std::os::windows::process::CommandExt;
-
     let mut command = if reveal {
         let mut explorer = Command::new("explorer");
         explorer.arg(format!("/select,{}", path.display()));
         explorer
     } else {
-        let mut start = Command::new("cmd");
-        start
-            .args(["/C", "start", ""])
-            .arg(path)
-            .creation_flags(crate::silent_process::CREATE_NO_WINDOW);
-        start
+        let mut explorer = Command::new("explorer");
+        explorer.arg(path);
+        explorer
     };
     command.spawn().map(drop).map_err(|error| error.to_string())
 }

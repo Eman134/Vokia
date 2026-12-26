@@ -1,8 +1,12 @@
 <script setup lang="ts">
-import { computed, onBeforeUnmount, onMounted, ref } from 'vue'
+import { computed, ref } from 'vue'
 import { useI18n } from 'vue-i18n'
+import { useArtifacts } from '../../artifacts/useArtifacts'
+import { useFeed } from '../../team/useFeed'
+import { panelTabKind, parseArtifactTabId } from '../store/panelTabs'
 import { useWorkspaceTree } from '../useWorkspaceTree'
 import type { EditorSession } from './useEditorSession'
+import { useDismiss } from '../../../ui/useDismiss'
 
 export interface TabMenuAnchor {
   path: string
@@ -10,7 +14,7 @@ export interface TabMenuAnchor {
   y: number
 }
 
-type TabMenuAction = 'close' | 'closeOthers' | 'closeRight' | 'closeLeft' | 'closeSaved' | 'closeAll' | 'pin' | 'copyPath' | 'copyRelative' | 'reveal'
+type TabMenuAction = 'close' | 'closeOthers' | 'closeRight' | 'closeLeft' | 'closeSaved' | 'closeAll' | 'keep' | 'pin' | 'copyPath' | 'copyRelative' | 'reveal' | 'copyMention'
 
 const ITEM_CLASSES =
   'flex w-full cursor-pointer items-center rounded-sm px-2 py-1.5 text-left text-ink transition-colors hover:bg-hover disabled:cursor-not-allowed disabled:opacity-40'
@@ -20,27 +24,50 @@ const emit = defineEmits<{ close: [] }>()
 
 const { t } = useI18n()
 const tree = useWorkspaceTree()
+const artifacts = useArtifacts()
+const feed = useFeed()
 const root = ref<HTMLElement>()
 
+const kind = computed(() => panelTabKind(props.anchor.path))
 const index = computed(() => tree.openFiles.indexOf(props.anchor.path))
 const pinned = computed(() => tree.pinnedFiles.has(props.anchor.path))
+const isPreview = computed(() => tree.previewFilePath === props.anchor.path)
 
-const groups = computed<{ action: TabMenuAction; label: string; disabled?: boolean }[][]>(() => [
-  [
-    { action: 'close', label: t('workspaceTree.tabMenu.close') },
-    { action: 'closeOthers', label: t('workspaceTree.tabMenu.closeOthers'), disabled: tree.openFiles.length <= 1 },
-    { action: 'closeRight', label: t('workspaceTree.tabMenu.closeRight'), disabled: index.value === -1 || index.value >= tree.openFiles.length - 1 },
-    { action: 'closeLeft', label: t('workspaceTree.tabMenu.closeLeft'), disabled: index.value <= 0 },
-    { action: 'closeSaved', label: t('workspaceTree.tabMenu.closeSaved') },
-    { action: 'closeAll', label: t('workspaceTree.tabMenu.closeAll') },
-  ],
-  [{ action: 'pin', label: pinned.value ? t('workspaceTree.tabMenu.unpin') : t('workspaceTree.tabMenu.pin') }],
-  [
-    { action: 'copyPath', label: t('workspaceTree.tabMenu.copyPath') },
-    { action: 'copyRelative', label: t('workspaceTree.tabMenu.copyRelativePath') },
-    { action: 'reveal', label: t('workspaceTree.tabMenu.reveal') },
-  ],
-])
+const groups = computed<{ action: TabMenuAction; label: string; disabled?: boolean }[][]>(() => {
+  const result: { action: TabMenuAction; label: string; disabled?: boolean }[][] = [
+    [
+      { action: 'close', label: t('workspaceTree.tabMenu.close') },
+      { action: 'closeOthers', label: t('workspaceTree.tabMenu.closeOthers'), disabled: tree.openFiles.length <= 1 },
+      { action: 'closeRight', label: t('workspaceTree.tabMenu.closeRight'), disabled: index.value === -1 || index.value >= tree.openFiles.length - 1 },
+      { action: 'closeLeft', label: t('workspaceTree.tabMenu.closeLeft'), disabled: index.value <= 0 },
+      { action: 'closeSaved', label: t('workspaceTree.tabMenu.closeSaved') },
+      { action: 'closeAll', label: t('workspaceTree.tabMenu.closeAll') },
+    ],
+    [
+      { action: 'keep', label: t('workspaceTree.tabMenu.keep'), disabled: !isPreview.value },
+      { action: 'pin', label: pinned.value ? t('workspaceTree.tabMenu.unpin') : t('workspaceTree.tabMenu.pin') },
+    ],
+  ]
+
+  if (kind.value === 'file') {
+    result.push([
+      { action: 'copyPath', label: t('workspaceTree.tabMenu.copyPath') },
+      { action: 'copyRelative', label: t('workspaceTree.tabMenu.copyRelativePath') },
+      { action: 'reveal', label: t('workspaceTree.tabMenu.reveal') },
+    ])
+  } else if (kind.value === 'artifact') {
+    result.push([{ action: 'copyMention', label: t('artifacts.contextMenu.copyMention') }])
+  }
+
+  return result
+})
+
+async function copyArtifactMention(path: string): Promise<void> {
+  const id = parseArtifactTabId(path) ?? path
+  const doc = artifacts.documents.find((item) => item.id === id)
+  const title = doc?.title ?? id
+  if (await props.session.copyText(`[${title}](artifact:${id})`)) feed.notify(t('artifacts.contextMenu.mentionCopied'))
+}
 
 const ACTIONS: Record<TabMenuAction, (path: string) => Promise<unknown> | void> = {
   close: (path) => tree.closeOpenFile(path),
@@ -49,10 +76,12 @@ const ACTIONS: Record<TabMenuAction, (path: string) => Promise<unknown> | void> 
   closeLeft: (path) => tree.closeFilesToLeft(path),
   closeSaved: () => tree.closeSavedFiles(),
   closeAll: () => tree.closeAllFiles(),
+  keep: (path) => tree.keepFileOpen(path),
   pin: (path) => tree.togglePinTab(path),
   copyPath: (path) => props.session.copyText(tree.absolutePathOf(path)),
   copyRelative: (path) => props.session.copyText(path),
   reveal: (path) => props.session.runExternal(() => tree.revealPath(path)),
+  copyMention: (path) => copyArtifactMention(path),
 }
 
 async function run(action: TabMenuAction): Promise<void> {
@@ -61,23 +90,11 @@ async function run(action: TabMenuAction): Promise<void> {
   await ACTIONS[action](path)
 }
 
-function onPointerDown(event: PointerEvent): void {
-  if (!root.value?.contains(event.target as Node | null)) emit('close')
-}
-
-function onKeydown(event: KeyboardEvent): void {
-  if (event.key !== 'Escape') return
-  event.stopPropagation()
-  emit('close')
-}
-
-onMounted(() => {
-  document.addEventListener('pointerdown', onPointerDown)
-  document.addEventListener('keydown', onKeydown)
-})
-onBeforeUnmount(() => {
-  document.removeEventListener('pointerdown', onPointerDown)
-  document.removeEventListener('keydown', onKeydown)
+useDismiss({
+  active: () => true,
+  roots: () => [root.value],
+  onOutside: () => emit('close'),
+  onEscape: () => emit('close'),
 })
 </script>
 

@@ -22,7 +22,7 @@ export function useQueueCard() {
 
   function open(itemId: string): void {
     feed.showScreen({ kind: 'thread', itemId })
-    navigation.goTo('conversas')
+    navigation.openConversation()
   }
 
   return { cardOf, open }

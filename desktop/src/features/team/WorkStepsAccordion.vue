@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import UiCloseButton from '../../ui/UiCloseButton.vue'
 import { computed, onBeforeUnmount, onMounted, ref, useId, watch } from 'vue'
 import { useI18n } from 'vue-i18n'
 import type { Agent, TurnActivity } from './events'
@@ -246,19 +247,12 @@ onBeforeUnmount(() => {
         >
           <header class="flex items-center justify-between gap-3">
             <div class="flex min-w-0 items-center gap-2">
-              <h2 class="text-lead text-ink">{{ toggleLabel }}</h2>
+              <h2 class="text-control font-bold text-ink">{{ toggleLabel }}</h2>
               <span v-if="isFallback && effectiveProvider" :class="BADGE_HANDOFF_CLASSES" data-testid="work-steps-handoff">
                 Handoff · {{ effectiveProvider }}
               </span>
             </div>
-            <button
-              type="button"
-              class="inline-flex size-7 cursor-pointer items-center justify-center rounded-md text-muted hover:bg-hover hover:text-ink"
-              :aria-label="t('common.close')"
-              @click="close"
-            >
-              ×
-            </button>
+            <UiCloseButton @press="close" />
           </header>
           <div v-if="omittedCount > 0 || (isFallback && effectiveProvider)" class="flex flex-wrap items-center gap-1.5">
             <span v-if="omittedCount > 0" :class="BADGE_OMITTED_CLASSES" data-testid="work-steps-omitted">

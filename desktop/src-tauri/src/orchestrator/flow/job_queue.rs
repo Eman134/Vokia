@@ -179,11 +179,6 @@ pub(super) fn combine_queued_jobs(locale: Locale, mut jobs: Vec<QueuedJob>) -> (
     (primary, extra_run_ids)
 }
 
-#[cfg(test)]
-pub(super) fn next_job(state: &AppState, key: SessionKey) -> Result<Option<QueuedJob>, FlowError> {
-    Ok(drain_next_jobs_with_db(None, state, key)?.into_iter().next())
-}
-
 pub(super) fn set_running_item(
     state: &AppState,
     key: &SessionKey,

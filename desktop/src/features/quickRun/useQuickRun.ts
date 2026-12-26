@@ -12,6 +12,7 @@ import {
 import { useProjects } from '../projects/useProjects'
 import { useFeed } from '../team/useFeed'
 import { useNavigation } from '../../shell/useNavigation'
+import { useOpenTarget } from '../sidePanel/useOpenTarget'
 
 export const useQuickRun = defineStore('quick-run', () => {
   const isOpen = ref(false)
@@ -23,6 +24,7 @@ export const useQuickRun = defineStore('quick-run', () => {
   const projects = useProjects()
   const feed = useFeed()
   const navigation = useNavigation()
+  const openTarget = useOpenTarget()
 
   function open(prompt = ''): void {
     initialPrompt.value = prompt
@@ -61,7 +63,7 @@ export const useQuickRun = defineStore('quick-run', () => {
       await refresh()
       isOpen.value = false
       feed.showScreen({ kind: 'thread', itemId: result.quickRun.id })
-      navigation.goTo('conversas')
+      navigation.openConversation()
       return result.quickRun
     } catch (cause) {
       error.value = cause instanceof Error ? cause.message : String(cause)
@@ -115,10 +117,7 @@ export const useQuickRun = defineStore('quick-run', () => {
 
   function openDiff(run: QuickRunRecord): void {
     isOpen.value = false
-    navigation.openDiff({
-      rootPath: run.worktreePath,
-      baseRef: run.baseRef,
-    })
+    openTarget.diff({ rootPath: run.worktreePath, baseRef: run.baseRef })
   }
 
   return {

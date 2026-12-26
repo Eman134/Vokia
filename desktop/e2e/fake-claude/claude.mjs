@@ -107,6 +107,13 @@ const RESUME_NOT_FOUND = 'No conversation found with session ID:'
 
 const args = process.argv.slice(2)
 
+// Aberta num terminal, a CLI real espera o usuário até ser encerrada; sem isto o painel fecharia na hora.
+if (process.stdin.isTTY) {
+  process.stdout.write(`claude falso ${args.join(' ')}\r\n> `)
+  await new Promise((resolve) => process.stdin.resume().once('end', resolve))
+  process.exit(0)
+}
+
 function option(name) {
   const index = args.indexOf(name)
   return index === -1 ? null : args[index + 1]
@@ -290,6 +297,12 @@ function passThrough(message, role) {
   process.exit(result.status ?? 1)
 }
 
+// Sondagem de versão não é turno de agente: registrada, ela gastaria uma entrada de `script`.
+if (args[0] === '--version') {
+  process.stdout.write('2.1.0 (Claude Code)\n')
+  process.exit(0)
+}
+
 if (args[0] === 'auth') {
   if (REAL_CLI) {
     const result = spawnSync(REAL_CLI, args, { stdio: 'inherit' })
@@ -300,7 +313,7 @@ if (args[0] === 'auth') {
 }
 
 const LIVE_MODE = option('--input-format') === 'stream-json'
-const role = option('--append-system-prompt')
+const role = option('--append-system-prompt') ?? ''
 
 // Linhas do prompt que carregam o pedido: o objetivo também vale, porque a continuação automática depois de uma queda troca a linha do pedido mas mantém o objetivo.
 function requestLines(message) {

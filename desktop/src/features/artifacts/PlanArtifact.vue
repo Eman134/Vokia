@@ -48,7 +48,7 @@ const props = defineProps<{
   state: BacklogState
   stages: BacklogItem[]
 }>()
-const emit = defineEmits<{ removed: [] }>()
+const emit = defineEmits<{ removed: []; editing: [active: boolean] }>()
 
 const { t } = useI18n()
 const backlog = useBacklog()
@@ -62,6 +62,7 @@ const loadError = ref<string | null>(null)
 const notice = ref<string | null>(null)
 const downloading = ref(false)
 const editing = ref(false)
+watch(editing, (active) => emit('editing', active))
 const activeTab = ref(OVERVIEW_TAB)
 let loadSeq = 0
 

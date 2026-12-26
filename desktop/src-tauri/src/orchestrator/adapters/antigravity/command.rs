@@ -3,6 +3,7 @@ use std::path::Path;
 use tokio::process::Command;
 
 use crate::claude::{base_command_for_provider, Access};
+use crate::orchestrator::adapters::isolation::lock_antigravity;
 use crate::permissions::PermissionLevel;
 
 #[cfg_attr(not(test), allow(dead_code))] // usado só nos testes
@@ -60,6 +61,7 @@ pub(crate) fn build_command_with_resume(
         Access::TextOnly => {
             command.args(["--sandbox", "--mode", "plan"]);
         }
+        Access::Isolated => lock_antigravity(&mut command),
         Access::Project(project) => {
             command.arg("--add-dir").arg(project.dir);
             command.arg("--add-dir").arg(project.attachments);

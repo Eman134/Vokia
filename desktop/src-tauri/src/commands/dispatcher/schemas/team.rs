@@ -4,6 +4,10 @@ use crate::i18n::{text, Locale};
 
 use super::common::obj_schema;
 
+pub(in crate::commands::dispatcher) fn schema_list_agents(_locale: Locale) -> Value {
+    obj_schema(json!({ "agent": { "type": "string" } }), &[])
+}
+
 pub(in crate::commands::dispatcher) fn schema_set_advisor_config(_locale: Locale) -> Value {
     obj_schema(
         json!({
@@ -163,6 +167,39 @@ pub(in crate::commands::dispatcher) fn schema_delete_channel(_locale: Locale) ->
     )
 }
 
+pub(in crate::commands::dispatcher) fn schema_post_call_recap(_locale: Locale) -> Value {
+    let request = obj_schema(
+        json!({
+            "text": { "type": "string" },
+            "sentAt": { "type": "integer" },
+            "status": { "type": "string", "enum": ["done", "waiting", "running", "failed"] },
+            "outcome": { "type": "string" },
+        }),
+        &["text", "sentAt", "status"],
+    );
+    let recap = obj_schema(
+        json!({
+            "startedAt": { "type": "integer" },
+            "endedAt": { "type": "integer" },
+            "documentId": { "type": "string" },
+            "documentTitle": { "type": "string" },
+            "requests": { "type": "array", "items": request },
+        }),
+        &["startedAt", "endedAt", "requests"],
+    );
+    obj_schema(
+        json!({
+            "agent": { "type": "string" },
+            "projectId": { "type": "integer" },
+            "channelId": { "type": "integer" },
+            "itemId": { "type": "string" },
+            "roomId": { "type": "string" },
+            "recap": recap,
+        }),
+        &["agent", "recap"],
+    )
+}
+
 pub(in crate::commands::dispatcher) fn schema_ask_btw(locale: Locale) -> Value {
     obj_schema(
         json!({
@@ -184,5 +221,186 @@ pub(in crate::commands::dispatcher) fn schema_ack_inbox_item(_locale: Locale) ->
             "detail": { "type": "string" },
         }),
         &["projectId", "kind", "reference"],
+    )
+}
+
+pub(in crate::commands::dispatcher) fn schema_send_request(_locale: Locale) -> Value {
+    obj_schema(
+        json!({
+            "projectId": { "type": "integer" },
+            "to": { "type": "string" },
+            "text": { "type": "string" },
+            "runId": { "type": ["integer", "null"] },
+            "itemId": { "type": ["string", "null"] },
+            "channelId": { "type": ["integer", "null"] },
+            "attachments": { "type": ["array", "null"], "items": { "type": "string" } },
+            "steer": { "type": "boolean" },
+            "userAuthored": { "type": "boolean" },
+        }),
+        &["projectId", "to", "text"],
+    )
+}
+
+pub(in crate::commands::dispatcher) fn schema_enqueue_queued_request(_locale: Locale) -> Value {
+    obj_schema(
+        json!({
+            "projectId": { "type": "integer" },
+            "to": { "type": "string" },
+            "text": { "type": "string" },
+            "channelId": { "type": ["integer", "null"] },
+            "itemId": { "type": ["string", "null"] },
+            "attachments": { "type": ["array", "null"], "items": { "type": "string" } },
+            "userAuthored": { "type": "boolean" },
+        }),
+        &["projectId", "to", "text"],
+    )
+}
+
+pub(in crate::commands::dispatcher) fn schema_update_queued_request(_locale: Locale) -> Value {
+    obj_schema(
+        json!({
+            "id": { "type": "integer" },
+            "text": { "type": "string" },
+        }),
+        &["id", "text"],
+    )
+}
+
+pub(in crate::commands::dispatcher) fn schema_move_queued_request(_locale: Locale) -> Value {
+    obj_schema(
+        json!({
+            "id": { "type": "integer" },
+            "direction": { "type": "string" },
+        }),
+        &["id", "direction"],
+    )
+}
+
+pub(in crate::commands::dispatcher) fn schema_remove_queued_request(_locale: Locale) -> Value {
+    obj_schema(json!({ "id": { "type": "integer" } }), &["id"])
+}
+
+pub(in crate::commands::dispatcher) fn schema_answer_permission(_locale: Locale) -> Value {
+    obj_schema(
+        json!({
+            "id": { "type": "string" },
+            "allow": { "type": "boolean" },
+            "always": { "type": "boolean" },
+            "root": { "type": "boolean" },
+            "reason": { "type": ["string", "null"] },
+        }),
+        &["id", "allow", "always"],
+    )
+}
+
+pub(in crate::commands::dispatcher) fn schema_answer_decision(_locale: Locale) -> Value {
+    obj_schema(
+        json!({
+            "id": { "type": "integer" },
+            "answer": { "type": "string" },
+        }),
+        &["id", "answer"],
+    )
+}
+
+pub(in crate::commands::dispatcher) fn schema_set_agent_paused(_locale: Locale) -> Value {
+    obj_schema(
+        json!({
+            "projectId": { "type": "integer" },
+            "agent": { "type": "string" },
+            "paused": { "type": "boolean" },
+        }),
+        &["projectId", "agent", "paused"],
+    )
+}
+
+pub(in crate::commands::dispatcher) fn schema_assign_agent_section(_locale: Locale) -> Value {
+    obj_schema(
+        json!({
+            "agent": { "type": "string" },
+            "section": { "type": ["string", "null"] },
+            "createIfMissing": { "type": "boolean" },
+        }),
+        &["agent"],
+    )
+}
+
+pub(in crate::commands::dispatcher) fn schema_save_project_memory(_locale: Locale) -> Value {
+    obj_schema(
+        json!({
+            "projectId": { "type": "integer" },
+            "fact": { "type": "string" },
+            "source": { "type": ["string", "null"] },
+            "category": { "type": ["string", "null"] },
+        }),
+        &["projectId", "fact"],
+    )
+}
+
+pub(in crate::commands::dispatcher) fn schema_memory_graph_query(_locale: Locale) -> Value {
+    obj_schema(
+        json!({
+            "projectId": { "type": "integer" },
+            "query": { "type": "string" },
+            "limit": { "type": ["integer", "null"] },
+            "compact": { "type": "boolean" },
+            "intent": { "type": "string" },
+        }),
+        &["projectId"],
+    )
+}
+
+pub(in crate::commands::dispatcher) fn schema_memory_graph_save(_locale: Locale) -> Value {
+    obj_schema(
+        json!({
+            "projectId": { "type": "integer" },
+            "fact": { "type": "string" },
+            "category": { "type": ["string", "null"] },
+            "files": { "type": "array", "items": { "type": "string" } },
+            "cardId": { "type": ["string", "null"] },
+            "author": { "type": ["string", "null"] },
+            "wing": { "type": ["string", "null"] },
+        }),
+        &["projectId", "fact"],
+    )
+}
+
+pub(in crate::commands::dispatcher) fn schema_request_target(_locale: Locale) -> Value {
+    obj_schema(
+        json!({
+            "projectId": { "type": "integer" },
+            "to": { "type": "string" },
+            "itemId": { "type": ["string", "null"] },
+        }),
+        &["projectId", "to"],
+    )
+}
+
+pub(in crate::commands::dispatcher) fn schema_agent_console(_locale: Locale) -> Value {
+    obj_schema(
+        json!({
+            "projectId": { "type": "integer" },
+            "agent": { "type": "string" },
+        }),
+        &["projectId", "agent"],
+    )
+}
+
+pub(in crate::commands::dispatcher) fn schema_save_agent_sections(_locale: Locale) -> Value {
+    obj_schema(
+        json!({
+            "sections": {
+                "type": "array",
+                "items": {
+                    "type": "object",
+                    "properties": { "id": { "type": "string" }, "name": { "type": "string" }, "collapsed": { "type": "boolean" } },
+                    "required": ["id", "name", "collapsed"],
+                },
+            },
+            "assignments": { "type": "object" },
+            "uncategorizedCollapsed": { "type": "boolean" },
+            "defaultSeeded": { "type": "boolean" },
+        }),
+        &["sections", "assignments"],
     )
 }

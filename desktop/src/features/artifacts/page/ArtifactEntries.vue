@@ -8,7 +8,7 @@ import { useArtifacts } from '../useArtifacts'
 import type { CatalogEntry } from './catalogEntry'
 import { useEntryPresentation } from './useEntryPresentation'
 
-const GRID_CLASSES = 'relative grid grid-cols-[repeat(auto-fill,minmax(min(280px,100%),1fr))] gap-3.5 p-2'
+const GRID_CLASSES = 'relative grid grid-cols-[repeat(auto-fill,minmax(min(210px,100%),1fr))] gap-2.5 p-0.5'
 const LIST_CLASSES = 'relative flex flex-col rounded-md border border-line bg-surface'
 
 defineProps<{ entries: readonly CatalogEntry[]; layout: ArtifactsLayout }>()

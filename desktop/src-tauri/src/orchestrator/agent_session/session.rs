@@ -28,6 +28,7 @@ pub(in crate::orchestrator) struct AgentSession {
     pub(in crate::orchestrator) messages: u32,
     pub(in crate::orchestrator) context: ContextLoad,
     pub(in crate::orchestrator) compact_percent: Option<u8>,
+    pub(in crate::orchestrator) economic: bool,
     pub(in crate::orchestrator) recoveries: u32,
     pub(in crate::orchestrator) fresh_only: bool,
     pub(in crate::orchestrator) last_used: Option<Instant>,
@@ -47,7 +48,12 @@ impl AgentSession {
     }
 
     pub(in crate::orchestrator) fn rotation_due(&self) -> bool {
-        super::super::session_policy::rotation_due(self.messages, &self.context, self.compact_percent)
+        super::super::session_policy::rotation_due_for_economy(
+            self.messages,
+            &self.context,
+            self.compact_percent,
+            self.economic,
+        )
     }
 
     pub(in crate::orchestrator) fn forget_grants(&self) {
@@ -308,6 +314,14 @@ impl AgentSession {
 
     pub(in crate::orchestrator) fn is_unused_preload(&self) -> bool {
         self.live.is_some() && self.last_used.is_none()
+    }
+
+    // Processo vivo que já conversou sobre o mesmo assunto. O pré-carregado ainda não ouviu nada, e o de outro card é
+    // fechado ao receber este pedido: os dois respondem com uma sessão nova.
+    pub(in crate::orchestrator) fn continues_conversation_of(&self, item_id: Option<&str>) -> bool {
+        self.live.is_some()
+            && !self.is_unused_preload()
+            && self.place.as_ref().is_some_and(|place| place.item_id.as_deref() == item_id)
     }
 
     // A sessão usada conta desde a última resposta; a pré-carregada, desde a abertura.

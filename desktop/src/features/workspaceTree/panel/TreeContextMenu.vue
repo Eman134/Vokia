@@ -115,7 +115,6 @@ defineExpose({ openAt })
       :style="{ left: `${target.x}px`, top: `${target.y}px` }"
       class="fixed z-60 flex w-52 flex-col gap-0.5 rounded-md border border-line bg-surface p-1.5 text-small shadow-paper"
       @keydown="onKeydown"
-      @keydown.esc="popover.onEscape"
     >
       <div v-if="confirmingDelete" class="flex flex-col gap-2 p-1">
         <p class="text-pretty text-caption text-ink">{{ t('workspaceTree.treeMenu.deleteConfirm', { name: fileName }) }}</p>

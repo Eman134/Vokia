@@ -2,7 +2,9 @@ mod agent_removal;
 mod agent_sessions;
 mod answered_history;
 mod approvals;
+mod artifact_document_insert;
 mod artifact_documents;
+mod artifact_links;
 mod artifact_groups;
 mod artifact_kinds;
 mod artifact_versions;
@@ -12,16 +14,23 @@ mod backlog;
 mod card_settings;
 mod channels;
 mod connection;
+mod conversation_reads;
 mod decisions;
 mod error;
+mod ephemeral;
+mod ephemeral_runs;
+mod free_id;
 mod inbox_acks;
 pub mod history;
 pub mod learning;
 mod messages;
-mod migrations;
+mod bootstrap;
 mod orch_events;
 mod orchestration;
 mod permission_rules;
+mod portability;
+mod project_agents;
+mod project_roles;
 mod projects;
 mod prototype_body;
 mod prototype_design;
@@ -32,6 +41,7 @@ mod runs;
 pub mod search;
 mod settings;
 mod sprints;
+mod task_card_updates;
 mod task_executions;
 pub mod usage_analytics;
 pub mod usage_pricing;
@@ -45,45 +55,57 @@ pub(crate) use artifacts::artifact_id;
 pub(crate) use backlog::{parse_activity_timestamp_ms, plan_stage_number};
 pub use artifact_documents::{
     ArtifactDetail, ArtifactDocument, ArtifactDocumentPatch, ArtifactSummary, ArtifactTab, LinkedArtifact,
-    NewArtifactDocument,
+    NewArtifactDocument, BODY_MAX_CHARS as ARTIFACT_BODY_MAX_CHARS, KIND_FILE,
 };
+pub use artifact_links::{required_source_url, AgentComplement, LinkExtraction};
 pub use artifact_versions::ArtifactVersion;
 pub use artifact_groups::{ArtifactGroup, ArtifactGroupPatch, NewArtifactGroup};
-pub use artifact_kinds::{ArtifactKind, ARTIFACT_KINDS, KIND_PLAN};
-pub use messages::{ClearConversationScope, HistoryPage, HistoryScope, StoredTaskResult, ThreadSummary, GENERAL_CHANNEL_ID};
+pub use artifact_kinds::{ArtifactKind, ARTIFACT_KINDS, KIND_LINK, KIND_PLAN};
+pub use messages::{ClearConversationScope, HistoryPage, HistoryScope, StoredTaskResult, ThreadSummary, anchored_channel, GENERAL_CHANNEL_ID};
 pub use orch_events::OrchEventRecord;
 pub use permission_rules::{root_command, PermissionRule};
 pub use backlog::{
     board_column, is_stage_finished, is_unstarted, AgentActor, BacklogItem, BacklogSnapshot, CardOperation, CardOutcome, CardResponsible,
-    CardResult, GitRefLinkInput, ItemPlanInput, Link, NewCard, AGENT_FORBIDDEN_COLUMNS, BACKLOG_LABEL_MAX_CHARS,
-    BOARD_COLUMNS, PLAN_STATES,
+    CardResult, Criterion, GitRefLinkInput, ItemPlanInput, Link, NewCard, AGENT_FORBIDDEN_COLUMNS, BACKLOG_LABEL_MAX_CHARS,
+    BACKLOG_PRIORITIES, BOARD_COLUMNS, PLAN_STATES,
 };
 pub use sprints::{NewSprint, Sprint, SprintPatch};
 pub use decisions::{NewDecision, StoredDecision};
 pub use inbox_acks::{InboxAck, InboxKind};
-pub use prototype_body::{normalize_prototype_body, KIND_PROTOTYPE};
+pub use prototype_body::{ensure_prototype_body_is_visual, looks_like_html, normalize_prototype_body, KIND_PROTOTYPE};
 pub use prototype_design::{design_tokens_css, DESIGN_FRAME_ID};
+pub use task_card_updates::TaskCardUpdate;
 pub use task_executions::{TaskExecution, OUTCOME_DONE, OUTCOME_FAILED};
 #[cfg(test)]
 pub use backlog::{MicroTask, ScriptBlock};
 pub use channels::Channel;
+pub use ephemeral::{
+    EphemeralMember, EphemeralMessage, EphemeralRoom, NewEphemeralRoom, PromoteEphemeralResult,
+};
+pub use ephemeral_runs::{
+    EphemeralProgress, InFlightEphemeralTurn, EPHEMERAL_RUN_INTERRUPTED, EPHEMERAL_RUN_RUNNING,
+};
+pub use portability::{CloneKind, ImportPreview, ImportResult, ImportStrategy, ProjectCatalogSummary};
 pub use connection::{Db, DbState};
+pub use conversation_reads::{ConversationKind, UnreadConversation};
 pub use error::{DbError, DbProblem};
 pub use orchestration::{
-    FlowEdge, FlowEdgeDraft, FlowGateway, FlowProblem,
+    FlowEdge, FlowEdgeDraft, FlowGateway, FlowGatewayDraft, FlowPoint, FlowProblem,
     Handoff, HandoffDraft, Layer, LayerDraft, OrchestrationSeed, RoutingOutcome, OrchestrationSettings,
     OrchestrationSnapshot, Placement, PlacementDraft, Team, TeamDraft,
     TaskStage, TeamFlowDraft,
 };
+#[cfg(test)]
+pub use orchestration::FlowNodeDraft;
 pub(crate) use orchestration::{
     FLOW_END, FLOW_START, GATEWAY_EXCLUSIVE, GATEWAY_PARALLEL, LINK_COMMUNICATION, LINK_FLOW,
-    REQUEST_KIND_VALUES, START_EDGE_EVENT, WHEN_EVENT_VALUES,
+    REQUEST_KIND_VALUES, WHEN_EVENT_VALUES,
 };
 pub use projects::{NewProject, Project, ORIGIN_FOLDER, ORIGIN_GITHUB};
 pub use quick_run::{CardUsageSummary, NewQuickRun, QuickRunRecord};
 pub use pty_workspace::{
-    PersistedPtySession, PersistedPtyWorkspaceState, DEFAULT_DOCK_FRACTION, LAYOUT_AUTO,
-    LAYOUT_COLUMNS, MAX_DOCK_FRACTION, MIN_DOCK_FRACTION,
+    PersistedPtySession, PersistedPtyWorkspaceState, LAYOUT_AUTO,
+    LAYOUT_COLUMNS,
 };
 pub use queued_requests::{PersistedFlowJob, QueuedRequestRecord};
 pub use runs::{InterruptedRun, RunHandoff, RunMessage, RunProgress};
@@ -94,12 +116,13 @@ pub use learning::{
 };
 pub use settings::{
     parse_usage_pause_threshold, GRANT_SESSION, LEARNING_MODE_ASK, LEARNING_MODE_AUTO,
-    LEARNING_MODE_OFF, SETTING_ACTIVE_LLM, SETTING_AUTO_TRIAGE, SETTING_CONTINUATION_ENABLED,
+    LEARNING_MODE_OFF, SETTING_ACTIVE_LLM, SETTING_AGENT_SECTIONS, SETTING_AUTO_TRIAGE, SETTING_CONTINUATION_ENABLED,
     SETTING_CONTINUATION_MAX_COUNT, SETTING_FIRECRAWL, SETTING_LLM_FALLBACK, SETTING_PERMISSION_GRANT,
     SETTING_WHISPER_CONFIG,
     SETTING_USAGE_PAUSE_THRESHOLD, SETTING_WEB_SEARCH, SETTING_COMMAND_ALLOWLIST, ECONOMY_AUTO_OFF, ECONOMY_AUTO_ON,
     ECONOMY_LEVEL_ECONOMIC, ECONOMY_LEVEL_NORMAL, SETTING_ECONOMY_AUTO,
     SETTING_ECONOMY_CONFIG, SETTING_STEP_OVERRIDES, SETTING_ADVISOR_CONFIG, SETTING_MCP_CONNECTIONS, SETTING_ECONOMY_ENGAGED_BY_AUTO, SETTING_ECONOMY_LEVEL, SETTING_ROUTING_TABLE,
+    SETTING_DEFAULT_EXECUTION_MODE, SETTING_PROJECT_EXECUTION_MODES,
     SETTING_MEMORY_GRAPH_DETAIL, SETTING_PENDING_ORCHESTRATION, AUTO_COMPACT_DEFAULT_PERCENT,
 };
 pub use usage_analytics::{

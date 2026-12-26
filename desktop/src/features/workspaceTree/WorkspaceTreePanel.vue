@@ -1,39 +1,44 @@
 <script setup lang="ts">
+import { Search } from 'lucide-vue-next'
 import { computed, provide, ref } from 'vue'
 import { useI18n } from 'vue-i18n'
 import { moveFocusInContainer } from '../../ui/keyboardNav'
 import { HIDDEN_SCROLLBAR_CLASSES } from '../../ui/pageLayout'
-import ChangedFilesList from './panel/ChangedFilesList.vue'
+import UiIcon from '../../ui/UiIcon.vue'
+import UiTooltip from '../../ui/UiTooltip.vue'
+import DiffSidebar from '../diff/page/DiffSidebar.vue'
+import { usePanelDiff } from '../diff/page/usePanelDiff'
+import { useSidePanel } from '../sidePanel/useSidePanel'
 import FileDragGhost from './panel/FileDragGhost.vue'
-import OpenEditorsList from './panel/OpenEditorsList.vue'
-import PanelArtifactMenu from './panel/PanelArtifactMenu.vue'
-import PanelArtifactsList from './panel/PanelArtifactsList.vue'
 import TreeContextMenu from './panel/TreeContextMenu.vue'
 import TreePanelHeader from './panel/TreePanelHeader.vue'
-import { OPEN_ARTIFACT_CONTEXT_MENU, OPEN_TREE_CONTEXT_MENU, TREE_LIST_CONTAINER } from './panel/treePanelShared'
+import TreePanelModeTabs from './panel/TreePanelModeTabs.vue'
+import { OPEN_TREE_CONTEXT_MENU, TREE_LIST_CONTAINER } from './panel/treePanelShared'
 import { usePanelResize } from './panel/usePanelResize'
-import { usePopupDismiss } from './panel/usePopupDismiss'
-import WorkspaceScopeSelector from './panel/WorkspaceScopeSelector.vue'
 import WorkspaceSearchResults from './panel/WorkspaceSearchResults.vue'
+import { AUTO_WIDTH_STYLE } from './store/usePanelLayout'
 import { useWorkspaceTree } from './useWorkspaceTree'
 import WorkspaceTreeNode from './WorkspaceTreeNode.vue'
 
-const PINNED_CLASSES = 'relative flex h-full min-h-0 max-w-[45vw] shrink-0 flex-col border-l border-line bg-surface max-sm:max-w-[55vw]'
-const POPUP_CLASSES = 'fixed right-3 top-14 bottom-16 z-40 flex max-w-[calc(100vw-1.5rem)] flex-col rounded-md border border-line bg-surface shadow-paper'
+const COLUMN_CLASSES = 'relative flex h-full min-h-0 max-w-[45vw] shrink-0 flex-col border-l border-line bg-surface max-sm:max-w-[55vw]'
 
 const { t } = useI18n()
 const tree = useWorkspaceTree()
-const panel = ref<HTMLElement>()
+const sidePanel = useSidePanel()
+const panelDiff = usePanelDiff()
 const treeContainer = ref<HTMLElement>()
 const contextMenu = ref<InstanceType<typeof TreeContextMenu>>()
-const artifactMenu = ref<InstanceType<typeof PanelArtifactMenu>>()
 const { startResize } = usePanelResize()
-usePopupDismiss(panel)
 
 provide(TREE_LIST_CONTAINER, treeContainer)
 provide(OPEN_TREE_CONTEXT_MENU, (event, target) => void contextMenu.value?.openAt(event, target))
-provide(OPEN_ARTIFACT_CONTEXT_MENU, (event, document) => artifactMenu.value?.openAt(event, document))
 
+const widthStyle = computed(() => (tree.width === null ? AUTO_WIDTH_STYLE : { width: `${tree.width}px` }))
+const isChangesMode = computed(() => tree.onlyChanged && !tree.dirError && panelDiff.page.tab.value === 'changes')
+const isHistoryMode = computed(() => tree.onlyChanged && !tree.dirError && panelDiff.page.tab.value === 'history')
+const someSelected = computed(
+  () => panelDiff.page.changes.selectedForCommit.value.size > 0 && !panelDiff.page.changes.allSelected.value,
+)
 const rootEntries = computed(() => {
   const list = tree.childrenByDir[''] ?? []
   const query = tree.filterQuery.trim().toLowerCase()
@@ -48,68 +53,67 @@ function onFilterKeydown(event: KeyboardEvent): void {
 </script>
 
 <template>
-  <aside v-if="tree.visible && !tree.compact" ref="panel" data-testid="workspace-tree-panel" :style="{ width: `${tree.width}px` }" :class="tree.pinned ? PINNED_CLASSES : POPUP_CLASSES">
-    <div v-if="tree.pinned" class="absolute top-0 bottom-0 left-0 z-10 w-1 cursor-col-resize hover:bg-accent/40" aria-hidden="true" @pointerdown="startResize" />
+  <aside v-if="sidePanel.filesShown" data-testid="workspace-tree-panel" :style="widthStyle" :class="COLUMN_CLASSES">
+    <div class="absolute top-0 bottom-0 left-0 z-10 w-1 cursor-col-resize hover:bg-accent/40" aria-hidden="true" @pointerdown="startResize" @dblclick="tree.resetWidth" />
 
-    <TreePanelHeader />
+    <!-- `w-0 min-w-full`: cabeçalho e trechos de busca não ditam a largura automática. -->
+    <TreePanelHeader class="w-0 min-w-full" />
+    <TreePanelModeTabs class="w-0 min-w-full" />
 
-    <div class="flex flex-col gap-1.5 border-b border-line px-2.5 py-2">
-      <div role="tablist" :aria-label="t('workspaceTree.panelTitle')" class="grid grid-cols-2 gap-0.5 rounded-md border border-line bg-surface-2 p-0.5">
-        <button
-          type="button"
-          role="tab"
-          :aria-selected="tree.panelCategory === 'arquivos'"
-          data-testid="panel-switch-files"
-          class="h-6.5 cursor-pointer rounded-sm text-caption font-medium transition-colors focus:outline-none focus-visible:outline-2 focus-visible:outline-solid focus-visible:outline-ink"
-          :class="tree.panelCategory === 'arquivos' ? 'bg-surface font-semibold text-ink shadow-seg' : 'text-muted hover:text-ink'"
-          @click="tree.setPanelCategory('arquivos')"
-        >
-          {{ t('workspaceTree.filesTab') }}
-        </button>
-        <button
-          type="button"
-          role="tab"
-          :aria-selected="tree.panelCategory === 'artefatos'"
-          data-testid="panel-switch-artifacts"
-          class="h-6.5 cursor-pointer rounded-sm text-caption font-medium transition-colors focus:outline-none focus-visible:outline-2 focus-visible:outline-solid focus-visible:outline-ink"
-          :class="tree.panelCategory === 'artefatos' ? 'bg-surface font-semibold text-ink shadow-seg' : 'text-muted hover:text-ink'"
-          @click="tree.setPanelCategory('artefatos')"
-        >
-          {{ t('workspaceTree.artifactsTab') }}
-        </button>
+    <div v-if="!isHistoryMode" class="flex shrink-0 items-center gap-2 border-b border-line px-2 py-1.5">
+      <UiTooltip v-if="isChangesMode" :text="t('diffPage.selectAllFiles')">
+        <input
+          type="checkbox"
+          :checked="panelDiff.page.changes.allSelected.value"
+          :indeterminate="someSelected"
+          :aria-label="t('diffPage.selectAllFiles')"
+          data-testid="diff-select-all"
+          class="ml-1 size-3.5 shrink-0 cursor-pointer accent-accent"
+          @change="panelDiff.page.changes.toggleAll"
+        />
+      </UiTooltip>
+      <div class="relative flex min-w-0 flex-1 items-center">
+        <UiIcon :icon="Search" :size="13" class="pointer-events-none absolute left-2 text-muted" />
+        <input
+          v-model="tree.filterQuery"
+          type="search"
+          :placeholder="t('workspaceTree.filterShortPlaceholder')"
+          :aria-label="t('workspaceTree.filterPlaceholder')"
+          data-testid="workspace-tree-filter"
+          class="h-7 w-full rounded-sm border border-line bg-paper pl-7 pr-2 text-caption text-ink placeholder:text-muted focus:border-accent focus:outline-none"
+          @keydown="onFilterKeydown"
+        />
       </div>
-      <WorkspaceScopeSelector v-if="tree.panelCategory === 'arquivos'" />
-      <input
-        v-model="tree.filterQuery"
-        type="search"
-        :placeholder="tree.panelCategory === 'artefatos' ? t('workspaceTree.filterArtifactsPlaceholder') : t('workspaceTree.filterPlaceholder')"
-        :aria-label="tree.panelCategory === 'artefatos' ? t('workspaceTree.filterArtifactsPlaceholder') : t('workspaceTree.filterPlaceholder')"
-        data-testid="workspace-tree-filter"
-        class="h-7 w-full rounded-sm border border-line bg-paper px-2 text-caption text-ink placeholder:text-muted focus:border-accent focus:outline-none"
-        @keydown="onFilterKeydown"
-      />
     </div>
 
-    <OpenEditorsList />
-
+    <div v-if="tree.onlyChanged && !tree.dirError" ref="treeContainer" class="flex min-h-0 flex-1 flex-col">
+      <DiffSidebar
+        :page="panelDiff.page"
+        flush
+        :filter-query="tree.filterQuery"
+        enable-file-drag
+      />
+    </div>
     <div
+      v-else
       ref="treeContainer"
-      :role="tree.panelCategory === 'artefatos' || tree.onlyChanged ? 'listbox' : 'tree'"
-      :aria-label="tree.panelCategory === 'artefatos' ? t('workspaceTree.artifactsTab') : tree.onlyChanged ? t('workspaceTree.onlyChanged') : t('workspaceTree.title')"
+      role="tree"
+      :aria-label="t('workspaceTree.title')"
       :class="`min-h-0 flex-1 overflow-y-auto py-1.5 ${HIDDEN_SCROLLBAR_CLASSES}`"
     >
-      <PanelArtifactsList v-if="tree.panelCategory === 'artefatos'" />
-      <p v-else-if="tree.dirError" class="px-3 py-2 text-caption text-danger">{{ tree.dirError }}</p>
-      <ChangedFilesList v-else-if="tree.onlyChanged" />
-      <WorkspaceSearchResults v-else-if="tree.filterQuery.trim().length >= 2" :query="tree.filterQuery" />
+      <p v-if="tree.dirError" class="px-3 py-2 text-caption text-danger">{{ tree.dirError }}</p>
+      <div v-else-if="tree.filterQuery.trim().length >= 2" class="w-0 min-w-full">
+        <WorkspaceSearchResults :query="tree.filterQuery" />
+      </div>
       <template v-else>
         <p v-if="rootEntries.length === 0" class="px-3 py-4 text-center text-caption text-muted">{{ t('workspaceTree.emptyDir') }}</p>
         <WorkspaceTreeNode v-for="entry in rootEntries" v-else :key="entry.relativePath" :entry="entry" :depth="0" :filter="tree.filterQuery" />
       </template>
     </div>
 
+    <slot name="footer" />
+
     <TreeContextMenu ref="contextMenu" />
-    <PanelArtifactMenu ref="artifactMenu" />
     <FileDragGhost />
   </aside>
 </template>

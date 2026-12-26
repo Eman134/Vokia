@@ -1,11 +1,19 @@
 import { computed, ref } from 'vue'
 import { useProjects } from '../../projects/useProjects'
 import type { Agent, AgentState, VokiaAgentState } from '../events'
-import { projectAgentKey } from '../projectAgentKey'
+import { projectAgentKey, splitProjectAgentKey } from '../projectAgentKey'
 
 const IDLE: AgentState = 'idle'
 
 // Estado de cada agente por projeto (chave "projeto:agente") e o global, vistos pelo projeto aberto.
+export interface RunningAgent {
+  projectId: number
+  agent: Agent
+  state: AgentState
+  itemId: string | undefined
+  channelId: number | undefined
+}
+
 export function useAgentStateMaps() {
   const projects = useProjects()
   const statesByKey = ref<Record<string, AgentState>>({})
@@ -32,6 +40,15 @@ export function useAgentStateMaps() {
   const stateSince = computed<Partial<Record<Agent, number>>>(() => forSelectedProject(stateSinceByKey.value, globalStateSince.value as Record<string, number>))
   const stateItem = computed<Record<Agent, string | undefined>>(() => forSelectedProject(stateItemByKey.value, globalStateItem.value))
   const stateChannel = computed<Record<Agent, number | undefined>>(() => forSelectedProject(stateChannelByKey.value, {}))
+
+  const running = computed<RunningAgent[]>(() =>
+    Object.entries(statesByKey.value)
+      .filter(([, state]) => state !== IDLE)
+      .map(([key, state]) => {
+        const { projectId, agent } = splitProjectAgentKey(key)
+        return { projectId, agent, state, itemId: stateItemByKey.value[key], channelId: stateChannelByKey.value[key] }
+      }),
+  )
 
   function stateOf(agent: Agent): AgentState {
     return states.value[agent] ?? IDLE
@@ -77,7 +94,7 @@ export function useAgentStateMaps() {
     setOrDrop(stateItemByKey.value, key, itemId, state)
   }
 
-  return { states, stateSince, stateItem, stateChannel, stateOf, itemOf, sinceOf, activeAgentsForItems, record }
+  return { states, stateSince, stateItem, stateChannel, stateOf, itemOf, sinceOf, activeAgentsForItems, running, record }
 }
 
 export type AgentStateMaps = ReturnType<typeof useAgentStateMaps>

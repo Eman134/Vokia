@@ -5,6 +5,8 @@ pub(super) const ITEM_COLUMNS: &str = "id, public_id, title, \"type\", state, st
     closed_by, closed_at, auto_attempts, plan_note, sprint_id, cycle_started_at, user_request, review_gate, execution_style, \
     workspace_mode";
 
+// Em card existente a coluna fica como está: a tela grava o card inteiro e, com ele desatualizado, desfaria o movimento do agente.
+// Quem move é move_backlog_item ou advance_card.
 pub(super) const UPSERT_ITEM_SQL: &str = "INSERT INTO backlog_items (project_id, id, public_id, title, \"type\", state, \
     stage, triage_step, parent, feature, description, plan, who, \"by\", is_new, \"column\", \
     priority, estimate, effort, tags, tasks, criteria, questions, links, activity, children_total, \
@@ -20,22 +22,14 @@ pub(super) const UPSERT_ITEM_SQL: &str = "INSERT INTO backlog_items (project_id,
     stage = excluded.stage, triage_step = excluded.triage_step, parent = excluded.parent, \
     feature = excluded.feature, description = excluded.description, plan = excluded.plan, \
     who = excluded.who, \"by\" = excluded.\"by\", is_new = excluded.is_new, \
-    \"column\" = excluded.\"column\", priority = excluded.priority, estimate = excluded.estimate, \
+    priority = excluded.priority, estimate = excluded.estimate, \
     effort = COALESCE(excluded.effort, backlog_items.effort), \
     tags = excluded.tags, tasks = excluded.tasks, criteria = excluded.criteria, \
     questions = excluded.questions, links = excluded.links, activity = excluded.activity, \
     children_total = excluded.children_total, children_done = excluded.children_done, \
     plan_note = excluded.plan_note, \
     sprint_id = COALESCE(excluded.sprint_id, backlog_items.sprint_id), \
-    execution_style = COALESCE(excluded.execution_style, backlog_items.execution_style), \
-    closed_at = CASE \
-        WHEN excluded.\"column\" = 'Done' THEN \
-            CASE \
-                WHEN backlog_items.\"column\" = 'Done' AND backlog_items.closed_at IS NOT NULL THEN backlog_items.closed_at \
-                ELSE COALESCE(excluded.closed_at, CAST(unixepoch('subsec') * 1000 AS INTEGER)) \
-            END \
-        ELSE NULL \
-    END";
+    execution_style = COALESCE(excluded.execution_style, backlog_items.execution_style)";
 
 pub(super) const INSERT_CARD_SQL: &str = "INSERT INTO backlog_items (project_id, id, title, \"type\", state, \
     is_new, \"column\", who, \"by\", description, origin, activity, links, position, user_request) \

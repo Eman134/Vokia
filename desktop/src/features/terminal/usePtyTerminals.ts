@@ -2,19 +2,20 @@ import { computed, ref } from 'vue'
 import { defineStore } from 'pinia'
 import type { UnlistenFn } from '@tauri-apps/api/event'
 import {
-  decodeBase64Bytes,
   listenPtyExit,
-  listenPtyOutput,
   listenPtySessionUpdated,
   ptyKill,
   ptyLoadWorkspace,
+  ptyReorderSessions,
   ptyResize,
   ptyRestoreWorkspace,
   ptyResume,
   ptySaveWorkspaceState,
+  ptySetKeepAwake,
   ptySetSessionTitle,
   ptySpawn,
   ptyWrite,
+  SHELL_PROVIDER_ID,
   type PtySessionInfo,
   type PtySpawnRequest,
   type PtyWorkspaceStateUpdate,
@@ -25,19 +26,11 @@ import type { PaletteAnchorRect } from './palettePosition'
 
 export type TerminalSplitMode = 'auto' | 'columns'
 
-const DOCK_DEFAULT_FRACTION = 0.52
-const DOCK_MIN_FRACTION = 0.2
-const DOCK_MAX_FRACTION = 0.85
-const STATE_SAVE_DEBOUNCE_MS = 200
-
-type OutputListener = (chunk: Uint8Array) => void
-
 export const usePtyTerminals = defineStore('ptyTerminals', () => {
   const sessions = ref<PtySessionInfo[]>([])
   const pendingSessions = ref<SavedPtySession[]>([])
   const workspaceOpen = ref(false)
   const dockMode = ref(false)
-  const dockFraction = ref(DOCK_DEFAULT_FRACTION)
   const layoutMode = ref<TerminalSplitMode>('auto')
   const zoomedId = ref<string | null>(null)
   const detachedIds = ref<string[]>([])
@@ -49,9 +42,6 @@ export const usePtyTerminals = defineStore('ptyTerminals', () => {
   const restoring = ref(false)
   const error = ref<string | null>(null)
 
-  const outputListeners = new Map<string, Set<OutputListener>>()
-  const pendingChunks = new Map<string, Uint8Array[]>()
-  let stopOutput: UnlistenFn | null = null
   let stopExit: UnlistenFn | null = null
   let stopSessionUpdated: UnlistenFn | null = null
   let started = false
@@ -59,13 +49,12 @@ export const usePtyTerminals = defineStore('ptyTerminals', () => {
   let appReady = false
   let desiredOpenOnReady = false
   let restorePromise: Promise<void> | null = null
-  let dockFractionTimer: ReturnType<typeof setTimeout> | undefined
+  // Um terminal pedido de dentro do panel nasce nele; de qualquer outro lugar, em tela cheia.
+  let spawnInPanel = false
 
   const activeCount = computed(() => sessions.value.filter((s) => s.alive).length)
   const totalCount = computed(() => sessions.value.length + pendingSessions.value.length)
   const attachedSessions = computed(() => sessions.value.filter((s) => !detachedIds.value.includes(s.id)))
-  const docked = computed(() => workspaceOpen.value && dockMode.value)
-  const dockHeight = computed(() => `${(dockFraction.value * 100).toFixed(2)}vh`)
 
   function persistState(patch: PtyWorkspaceStateUpdate): void {
     if (!hydrated) return
@@ -99,48 +88,50 @@ export const usePtyTerminals = defineStore('ptyTerminals', () => {
   async function start(): Promise<void> {
     if (started) return
     started = true
-    stopOutput = await listenPtyOutput((event) => {
-      const bytes = decodeBase64Bytes(event.dataBase64)
-      const listeners = outputListeners.get(event.id)
-      if (listeners && listeners.size > 0) {
-        for (const listener of listeners) {
-          listener(bytes)
+    try {
+      const unsubExit = await listenPtyExit((event) => {
+        const target = sessions.value.find((s) => s.id === event.id)
+        if (target) {
+          target.alive = false
+          target.exitCode = event.exitCode
         }
-      } else {
-        const queue = pendingChunks.get(event.id) ?? []
-        queue.push(bytes)
-        if (queue.length > 200) queue.shift()
-        pendingChunks.set(event.id, queue)
+      })
+      if (!started) {
+        unsubExit()
+        stop()
+        return
       }
-    })
-    stopExit = await listenPtyExit((event) => {
-      const target = sessions.value.find((s) => s.id === event.id)
-      if (target) {
-        target.alive = false
-        target.exitCode = event.exitCode
+      stopExit = unsubExit
+
+      const unsubUpdated = await listenPtySessionUpdated((updated) => {
+        const idx = sessions.value.findIndex((s) => s.id === updated.id)
+        if (idx >= 0) {
+          const next = [...sessions.value]
+          next[idx] = updated
+          sessions.value = next
+        } else {
+          sessions.value = [...sessions.value, updated]
+        }
+        mergeLiveTitles([updated])
+      })
+      if (!started) {
+        unsubUpdated()
+        stop()
+        return
       }
-    })
-    stopSessionUpdated = await listenPtySessionUpdated((updated) => {
-      const idx = sessions.value.findIndex((s) => s.id === updated.id)
-      if (idx >= 0) {
-        const next = [...sessions.value]
-        next[idx] = updated
-        sessions.value = next
-      } else {
-        sessions.value = [...sessions.value, updated]
-      }
-      mergeLiveTitles([updated])
-    })
-    await syncFromBackend()
-    await maybeAutoOpenWorkspace()
+      stopSessionUpdated = unsubUpdated
+
+      await syncFromBackend()
+      await maybeAutoOpenWorkspace()
+    } catch (error) {
+      stop()
+      throw error
+    }
   }
 
   function stop(): void {
-    clearTimeout(dockFractionTimer)
-    stopOutput?.()
     stopExit?.()
     stopSessionUpdated?.()
-    stopOutput = null
     stopExit = null
     stopSessionUpdated = null
     started = false
@@ -157,17 +148,13 @@ export const usePtyTerminals = defineStore('ptyTerminals', () => {
 
   async function syncFromBackend(): Promise<void> {
     try {
-      const snapshot = await ptyLoadWorkspace(true)
+      const snapshot = await ptyLoadWorkspace()
       sessions.value = snapshot.sessions
       pendingSessions.value = snapshot.pendingSessions
       mergeLiveTitles(snapshot.sessions)
       mergeLiveTitles(snapshot.pendingSessions)
 
       dockMode.value = snapshot.state.dockMode
-      dockFraction.value = Math.min(
-        DOCK_MAX_FRACTION,
-        Math.max(DOCK_MIN_FRACTION, snapshot.state.dockFraction || DOCK_DEFAULT_FRACTION),
-      )
       layoutMode.value = snapshot.state.layoutMode === 'columns' ? 'columns' : 'auto'
 
       const allIds = new Set([
@@ -186,7 +173,8 @@ export const usePtyTerminals = defineStore('ptyTerminals', () => {
           ? snapshot.state.zoomedId
           : null
 
-      desiredOpenOnReady = snapshot.state.workspaceOpen
+      // Com os terminais no panel não há tela cheia a reabrir.
+      desiredOpenOnReady = snapshot.state.workspaceOpen && !snapshot.state.dockMode
       hydrated = true
     } catch {
       // Backend ainda pode estar inicializando.
@@ -221,7 +209,7 @@ export const usePtyTerminals = defineStore('ptyTerminals', () => {
           persistState({ workspaceOpen: false })
         }
       } catch (cause) {
-        error.value = cause instanceof Error ? cause.message : String(cause)
+        reportError(cause)
       } finally {
         restoring.value = false
         restorePromise = null
@@ -229,27 +217,6 @@ export const usePtyTerminals = defineStore('ptyTerminals', () => {
     })()
 
     return restorePromise
-  }
-
-  function subscribeOutput(id: string, listener: OutputListener): () => void {
-    const set = outputListeners.get(id) ?? new Set<OutputListener>()
-    set.add(listener)
-    outputListeners.set(id, set)
-
-    const queued = pendingChunks.get(id)
-    if (queued && queued.length > 0) {
-      for (const chunk of queued) {
-        listener(chunk)
-      }
-      pendingChunks.delete(id)
-    }
-
-    return () => {
-      const current = outputListeners.get(id)
-      if (!current) return
-      current.delete(listener)
-      if (current.size === 0) outputListeners.delete(id)
-    }
   }
 
   async function spawn(request: PtySpawnRequest): Promise<PtySessionInfo | null> {
@@ -263,22 +230,25 @@ export const usePtyTerminals = defineStore('ptyTerminals', () => {
       sessions.value = [...sessions.value, info]
       focusedId.value = info.id
       zoomedId.value = null
-      workspaceOpen.value = true
       paletteOpen.value = false
-      persistState({ workspaceOpen: true, focusedId: info.id, zoomedId: null })
+      if (!spawnInPanel) {
+        workspaceOpen.value = true
+        persistState({ workspaceOpen: true })
+      }
+      persistState({ focusedId: info.id, zoomedId: null })
       return info
     } catch (cause) {
-      error.value = cause instanceof Error ? cause.message : String(cause)
+      reportError(cause)
       return null
     } finally {
       spawning.value = false
     }
   }
 
-  async function resumeSession(id: string): Promise<PtySessionInfo | null> {
+  async function resumeSession(id: string, options?: { force?: boolean }): Promise<PtySessionInfo | null> {
     error.value = null
     try {
-      const updated = await ptyResume(id)
+      const updated = await ptyResume(id, options?.force ?? false)
       const idx = sessions.value.findIndex((s) => s.id === id)
       if (idx >= 0) {
         const next = [...sessions.value]
@@ -292,16 +262,85 @@ export const usePtyTerminals = defineStore('ptyTerminals', () => {
       persistState({ focusedId: updated.id })
       return updated
     } catch (cause) {
-      error.value = cause instanceof Error ? cause.message : String(cause)
+      reportError(cause)
       return null
     }
+  }
+
+  async function replaceWithSystemShell(
+    session: PtySessionInfo,
+    title: string,
+  ): Promise<PtySessionInfo | null> {
+    spawning.value = true
+    error.value = null
+    const oldId = session.id
+    const wasZoomed = zoomedId.value === oldId
+    const slotIndex = sessions.value.findIndex((s) => s.id === oldId)
+    try {
+      const created = await ptySpawn({
+        providerId: SHELL_PROVIDER_ID,
+        cwd: session.cwd || undefined,
+        cols: session.cols,
+        rows: session.rows,
+        title,
+      })
+      const next = sessions.value.filter((s) => s.id !== oldId && s.id !== created.id)
+      if (slotIndex >= 0 && slotIndex <= next.length) {
+        next.splice(slotIndex, 0, created)
+      } else {
+        next.push(created)
+      }
+      sessions.value = next
+      pendingSessions.value = pendingSessions.value.filter((s) => s.id !== oldId)
+      const { [oldId]: _removed, ...remainingTitles } = liveTitles.value
+      liveTitles.value = remainingTitles
+      focusedId.value = created.id
+      zoomedId.value = wasZoomed ? created.id : zoomedId.value === oldId ? null : zoomedId.value
+      persistState({ focusedId: focusedId.value, zoomedId: zoomedId.value })
+      if (hydrated) {
+        void ptyReorderSessions(next.map((s) => s.id)).catch(() => {
+          // Falha pontual de gravação não interrompe o uso local.
+        })
+      }
+      void ptyKill(oldId).catch(() => {
+        // Sessão anterior pode já ter sido encerrada.
+      })
+      return created
+    } catch (cause) {
+      reportError(cause)
+      return null
+    } finally {
+      spawning.value = false
+    }
+  }
+
+  // Retoma um terminal hibernado sem mexer no foco; o painel se atualiza pelo evento de sessão.
+  async function wake(session: PtySessionInfo): Promise<void> {
+    if (session.hibernated) replaceSession(await runReporting(() => ptyResume(session.id)))
+  }
+
+  async function setKeepAwake(id: string, keepAwake: boolean): Promise<void> {
+    replaceSession(await runReporting(() => ptySetKeepAwake(id, keepAwake)))
+  }
+
+  async function runReporting<T>(action: () => Promise<T>): Promise<T | null> {
+    try {
+      return await action()
+    } catch (cause) {
+      reportError(cause)
+      return null
+    }
+  }
+
+  function replaceSession(updated: PtySessionInfo | null): void {
+    if (updated) sessions.value = sessions.value.map((session) => (session.id === updated.id ? updated : session))
   }
 
   async function write(id: string, data: string): Promise<void> {
     try {
       await ptyWrite(id, data)
     } catch (cause) {
-      error.value = cause instanceof Error ? cause.message : String(cause)
+      reportError(cause)
     }
   }
 
@@ -322,8 +361,6 @@ export const usePtyTerminals = defineStore('ptyTerminals', () => {
     }
     sessions.value = sessions.value.filter((s) => s.id !== id)
     pendingSessions.value = pendingSessions.value.filter((s) => s.id !== id)
-    pendingChunks.delete(id)
-    outputListeners.delete(id)
     const { [id]: _removed, ...remainingTitles } = liveTitles.value
     liveTitles.value = remainingTitles
     if (zoomedId.value === id) zoomedId.value = null
@@ -357,10 +394,28 @@ export const usePtyTerminals = defineStore('ptyTerminals', () => {
     persistState({ workspaceOpen: false })
   }
 
+  // Leva os terminais para a aba do panel, sem encerrar nem recriar nenhum.
+  async function moveToPanel(): Promise<void> {
+    workspaceOpen.value = false
+    dockMode.value = true
+    persistState({ workspaceOpen: false, dockMode: true })
+    if (pendingSessions.value.length > 0) await restorePendingSessions()
+  }
+
+  function leavePanel(): void {
+    dockMode.value = false
+    persistState({ dockMode: false })
+  }
+
+  async function openFullScreen(): Promise<void> {
+    if (totalCount.value === 0) return openPalette()
+    await openWorkspace()
+  }
+
   function toggleWorkspace(): void {
     if (totalCount.value === 0) {
-      paletteAnchor.value = null
-      paletteOpen.value = !paletteOpen.value
+      if (paletteOpen.value) closePalette()
+      else openPalette()
       return
     }
     if (workspaceOpen.value) {
@@ -379,7 +434,8 @@ export const usePtyTerminals = defineStore('ptyTerminals', () => {
     return anchor as PaletteAnchorRect
   }
 
-  function openPalette(anchor?: HTMLElement | PaletteAnchorRect | null): void {
+  function openPalette(anchor?: HTMLElement | PaletteAnchorRect | null, options?: { inPanel: boolean }): void {
+    spawnInPanel = options?.inPanel ?? false
     paletteAnchor.value = toAnchorRect(anchor)
     paletteOpen.value = true
   }
@@ -437,19 +493,6 @@ export const usePtyTerminals = defineStore('ptyTerminals', () => {
     persistState({ zoomedId: zoomedId.value })
   }
 
-  function toggleDock(): void {
-    dockMode.value = !dockMode.value
-    persistState({ dockMode: dockMode.value })
-  }
-
-  function setDockFraction(next: number): void {
-    dockFraction.value = Math.min(DOCK_MAX_FRACTION, Math.max(DOCK_MIN_FRACTION, next))
-    clearTimeout(dockFractionTimer)
-    dockFractionTimer = setTimeout(() => {
-      persistState({ dockFraction: dockFraction.value })
-    }, STATE_SAVE_DEBOUNCE_MS)
-  }
-
   function setLayoutMode(next: TerminalSplitMode): void {
     layoutMode.value = next
     persistState({ layoutMode: next })
@@ -461,6 +504,25 @@ export const usePtyTerminals = defineStore('ptyTerminals', () => {
     persistState({ focusedId: id })
   }
 
+  function reorderSessions(fromId: string, toId: string): void {
+    const fromIndex = sessions.value.findIndex((s) => s.id === fromId)
+    const toIndex = sessions.value.findIndex((s) => s.id === toId)
+    if (fromIndex < 0 || toIndex < 0 || fromIndex === toIndex) return
+    const next = [...sessions.value]
+    const [moved] = next.splice(fromIndex, 1)
+    next.splice(toIndex, 0, moved)
+    sessions.value = next
+    if (hydrated) {
+      void ptyReorderSessions(next.map((s) => s.id)).catch(() => {
+        // Falha pontual de gravação não interrompe o uso local.
+      })
+    }
+  }
+
+  function reportError(cause: unknown): void {
+    error.value = cause instanceof Error ? cause.message : String(cause)
+  }
+
   function dismissError(): void {
     error.value = null
   }
@@ -470,9 +532,6 @@ export const usePtyTerminals = defineStore('ptyTerminals', () => {
     pendingSessions,
     workspaceOpen,
     dockMode,
-    dockFraction,
-    docked,
-    dockHeight,
     layoutMode,
     zoomedId,
     focusedId,
@@ -490,24 +549,29 @@ export const usePtyTerminals = defineStore('ptyTerminals', () => {
     stop,
     setAppReady,
     syncFromBackend,
-    subscribeOutput,
     spawn,
     resumeSession,
+    replaceWithSystemShell,
+    wake,
+    setKeepAwake,
     write,
     resize,
     kill,
     openWorkspace,
     closeWorkspace,
+    moveToPanel,
+    leavePanel,
+    openFullScreen,
     toggleWorkspace,
     openPalette,
     closePalette,
     toggleZoom,
     isDetached,
     detach,
-    toggleDock,
-    setDockFraction,
     setLayoutMode,
     focusPane,
+    reorderSessions,
     dismissError,
+    reportError,
   }
 })

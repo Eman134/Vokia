@@ -50,7 +50,7 @@ const run = createVisualRun({
   scriptName: 'frontend-planos-artefatos.cdp.mjs',
   runCommand: 'cd desktop && bash e2e/frontend-planos-artefatos-rodar.sh',
 })
-const { cdp, check, info, navigate, viewport, pageText, buttonByLabel, screenshot, sleep } = run
+const { cdp, check, info, navigate, openConversation, viewport, pageText, buttonByLabel, screenshot, sleep } = run
 const { evaluate, invoke, clickElement } = cdp
 
 async function ok(command, args) {
@@ -66,7 +66,7 @@ const project = await selectBaseProject(evaluate)
 await sleep(SETTLE_MS)
 
 // (a) trilho sem Planos
-await navigate('conversas')
+await openConversation()
 await sleep(SETTLE_MS)
 const labels = await evaluate(`[...document.querySelectorAll('button')].map((b) => (b.getAttribute('aria-label') || b.title || '').trim()).filter(Boolean)`)
 check('(a) trilho sem item "Planos" e com "Artefatos"', !labels.some((label) => /^planos?$/i.test(label)) && labels.includes('Artefatos'), labels)

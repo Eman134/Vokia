@@ -11,18 +11,20 @@ import { useRequests } from './useRequests'
 import { useDecisions } from '../decisions/useDecisions'
 import { useAgentControl } from '../panel/useAgentControl'
 import { useUsageLimit } from '../usage/useUsageLimit'
+import { useGlobalWork } from '../workHub/now/useGlobalWork'
 import { useAppPreferences } from '../settings/useAppPreferences'
-import { useThreads } from './useThreads'
-import { GENERAL_CHANNEL_NAME } from '../channels/channelRouting'
 import PermissionInline from './PermissionInline.vue'
 import PausedAgents from './PausedAgents.vue'
 import UsageLimitNotice from './UsageLimitNotice.vue'
 import FlowSteps from './FlowSteps.vue'
-import Balloon from '../balloon/Balloon.vue'
-import BtwWindow from './bar/BtwWindow.vue'
+import BarNotices from './bar/BarNotices.vue'
 import { useErrorNotices } from '../balloon/useErrorNotices'
 import PanelShell from '../panel/PanelShell.vue'
-import { BAR_COLLAPSE_TOTAL_MS, BAR_FADE_CLASSES, BAR_SPRING, BAR_WRAP_CLASSES, PILL_CLASSES, PILL_ULTRA_CLASSES } from './bar/barClasses'
+import { BAR_COLLAPSE_TOTAL_MS, BAR_ELEVATED_WRAP_CLASSES, BAR_FADE_ABOVE_SCROLLBAR_CLASSES, BAR_FADE_CLASSES, BAR_FADE_EDGE_CLASSES, BAR_POPUPS_CLASSES, BAR_PROTOTYPE_WRAP_CLASSES, BAR_SPRING, BAR_WRAP_CLASSES, PILL_CLASSES, PILL_ULTRA_CLASSES } from './bar/barClasses'
+import { useProjectPages } from '../../shell/pagesIsland/useProjectPages'
+import { useNavigation } from '../../shell/useNavigation'
+import { useShellLayout } from '../../shell/useShellLayout'
+import { usePrototypeEditor } from '../prototype/usePrototypeEditor'
 import ComposerField from './bar/ComposerField.vue'
 import type { FieldSelection } from './bar/composerFocus'
 import PromptEditorModal from './bar/PromptEditorModal.vue'
@@ -30,7 +32,11 @@ import { wantsExpandedComposer } from './bar/expandedDraft'
 import { usePromptDecision } from './usePromptDecision'
 import EconomyModeSelector from './bar/EconomyModeSelector.vue'
 import ExecutionModeSelector from './bar/ExecutionModeSelector.vue'
+import ThreadStepsBar from './bar/ThreadStepsBar.vue'
+import type { TaskCardSnapshot } from './taskCard/taskCardApi'
 import DecisionsButton from './bar/DecisionsButton.vue'
+import GlobalStatus from './bar/GlobalStatus.vue'
+import PendingQuoteMention from './PendingQuoteMention.vue'
 import MemorySuggestionsButton from './bar/MemorySuggestionsButton.vue'
 import OfflineNotice from './bar/OfflineNotice.vue'
 import QueueButton from './bar/QueueButton.vue'
@@ -38,16 +44,25 @@ import StatusRing from './bar/StatusRing.vue'
 import { useLearningSuggestions } from '../memory/useLearningSuggestions'
 import { useComposerSubmit } from './bar/useComposerSubmit'
 import { hasComposerContent, showsInlinePermission } from './bar/inlinePermission'
+import { useInlinePermissions } from './bar/useInlinePermissions'
 import { usePageActions } from './bar/usePageActions'
+import { useBarHover } from './bar/useBarHover'
+import { useBarPlacement } from './bar/useBarPlacement'
 import { useBarPopovers } from './bar/useBarPopovers'
-import { listenFileDrops } from '../attachments/attachmentsApi'
+import { listenFileDrops } from '../attachments/windowFileDrops'
 import SubActionsBar from './bar/SubActionsBar.vue'
+import { setBarStackSlot } from './bar/barStackSlot'
+import { useVoiceCallStore } from './bar/voiceCall/useVoiceCallStore'
+import MicrophoneSilencePopover from '../transcription/MicrophoneSilencePopover.vue'
+import VoiceCallCard from './bar/voiceCall/VoiceCallCard.vue'
+import VoiceCallIsland from './bar/voiceCall/VoiceCallIsland.vue'
+import StartVoiceCallButton from './bar/voiceCall/StartVoiceCallButton.vue'
+import { voiceCallSession } from './bar/voiceCall/voiceCallSession'
 
 const COMPACT_WIDTH_CLASS = 'w-fit max-w-[min(32rem,100%)]'
 const COLLAPSE_MS = BAR_COLLAPSE_TOTAL_MS
-const HOVER_LINGER_MS = 1400
-const EXPANDED_WIDTH_CLASS = 'w-full max-w-full'
-const ULTRA_EXPANDED_WIDTH_CLASS = 'w-full max-w-3xl'
+const EXPANDED_WIDTH_CLASS = 'w-full max-w-[min(var(--container-bar),100%)]'
+const ULTRA_EXPANDED_WIDTH_CLASS = 'w-full max-w-[min(var(--container-bar),100%)]'
 // Em janelas estreitas os controles ao redor do campo tomam a largura toda; menos espaço entre eles devolve o mínimo ao campo.
 const NARROW_GAP_CLASS = 'max-sm:gap-1.5'
 // Abaixo de sm a coluna do trilho deixaria a pílula estreita demais para os controles: ela passa a ocupar a janela com 16 px de margem.
@@ -57,30 +72,56 @@ const STACK_CLASS = 'flex-col items-center gap-2'
 const CONVERSATION_EXPANDED_WIDTH_CLASS = 'w-fit max-w-full'
 const CONTENT_WIDTH_CLASS = 'w-fit max-w-full'
 
+const props = defineProps<{
+  docked?: boolean
+  stepsCard?: TaskCardSnapshot | null
+  roomId?: string | null
+  // Pasta escolhida no compositor da conversa livre: a chamada iniciada aqui trabalha nela.
+  roomCwd?: string | null
+}>()
 const emit = defineEmits<{
   compose: [size: ComposeSize]
 }>()
 
 const { t } = useI18n()
+const globalStatusOpen = ref(false)
 const connection = useConnection()
+const navigation = useNavigation()
 const feed = useFeed()
 const flow = useFlow()
+const shellLayout = useShellLayout()
+const projectPages = useProjectPages()
+const prototypeEditor = usePrototypeEditor()
+const hasSubActions = computed(
+  () => !flow.active && (prototypeEditor.active || (shellLayout.pagesPlacement === 'subbar' && projectPages.available)),
+)
 const pillRef = ref<ComponentPublicInstance | null>(null)
 const pillElement = computed(() => pillRef.value?.$el ?? null)
 const { draft, confirmed, deliveryMode, attachments, submit } = useComposerSubmit()
 const { thinking: decisionThinking, result: decisionResult } = usePromptDecision(() => draft.value)
-const hovered = ref(false)
+const { hovered, onPointerEnter, onPointerLeave } = useBarHover(() => pillElement.value)
 const collapsing = ref(false)
 let collapseTimer: ReturnType<typeof setTimeout> | undefined
-let hoverLingerTimer: ReturnType<typeof setTimeout> | undefined
 const focusWithin = ref(false)
 const { queueOpen, memoryOpen, menuOpen, modeOpen, agentPickerOpen, decisionsCrowded } = useBarPopovers()
 const fieldHandoff = ref<FieldSelection | null>(null)
 const promptModalOpen = ref(false)
 const dictating = ref(false)
+const voiceCall = useVoiceCallStore()
 const { railPage } = usePageActions((size) => emit('compose', size))
 
-const isConversationPage = computed(() => railPage.value === 'conversas')
+const { overPrototype } = useBarPlacement()
+const isConversationPage = computed(() => props.docked || (railPage.value === 'work-hub' && !overPrototype.value))
+// A conversa ao lado do protótipo já recebe os arquivos soltos na janela; a barra não os anexa de novo.
+const conversationTakesDrops = computed(() => props.docked || railPage.value === 'work-hub' || navigation.conversationOpen)
+// A faixa atravessa a página inteira: com a barra no panel, ela cobriria o compositor da conversa.
+const showsFade = computed(() => connection.online && !props.docked && !isConversationPage.value && !overPrototype.value)
+const fadeEdgeClasses = computed(() => (railPage.value === 'backlog' ? BAR_FADE_ABOVE_SCROLLBAR_CLASSES : BAR_FADE_EDGE_CLASSES))
+const wrapClasses = computed(() => {
+  if (props.docked) return 'relative z-40 flex w-full flex-col items-center gap-1.5'
+  if (overPrototype.value) return [BAR_PROTOTYPE_WRAP_CLASSES, STACK_CLASS]
+  return [hasSubActions.value ? BAR_WRAP_CLASSES : BAR_ELEVATED_WRAP_CLASSES, NARROW_WRAP_CLASS, STACK_CLASS]
+})
 const hasDraft = computed(() => hasComposerContent(draft.value, attachments.attachments.value.length, confirmed.value.size))
 const activeDraft = computed(() => !isConversationPage.value && hasDraft.value)
 const interacting = computed(
@@ -90,15 +131,20 @@ const interacting = computed(
     focusWithin.value ||
     menuOpen.value ||
     queueOpen.value ||
+    memoryOpen.value ||
     modeOpen.value ||
+    globalStatusOpen.value ||
     agentPickerOpen.value ||
     promptModalOpen.value ||
-    dictating.value,
+    dictating.value ||
+    decisions.open ||
+    voiceCall.target !== null,
 )
+const inlinePermissions = useInlinePermissions(() => props.docked)
 const inlinePermission = computed(() =>
   showsInlinePermission({
     flowActive: flow.active,
-    pendingCount: feed.projectPermissions.length,
+    pendingCount: inlinePermissions.value.length,
     hasContent: activeDraft.value,
   }),
 )
@@ -106,13 +152,6 @@ const prefs = useAppPreferences()
 // Sempre aberta vale para a pílula inteira: largura, campo de texto e controles, sem passar pelo modo compacto.
 const composerOpen = computed(() => prefs.actionBarMode === 'always-open' || interacting.value)
 const pillExpanded = computed(() => composerOpen.value || inlinePermission.value)
-const threadsStore = useThreads()
-const quickThreads = computed(() => {
-  const priority = (status: string) => (status === 'needs-you' ? 0 : status === 'working' ? 1 : 2)
-  return [...threadsStore.threads]
-    .sort((a, b) => priority(a.status) - priority(b.status) || b.lastActivity - a.lastActivity)
-    .slice(0, 3)
-})
 const expanded = computed(() => flow.active || pillExpanded.value)
 // O botão de decisões só existe fora do fluxo; sem ele, ou na barra compacta, o painel centraliza.
 const panelAnchoredToIcon = computed(() => expanded.value && !flow.active)
@@ -120,6 +159,8 @@ const canAsk = computed(() => flow.flow !== 'onboarding')
 const ultraExpanded = computed(
   () =>
     !isConversationPage.value &&
+    !voiceCall.target &&
+    !dictating.value &&
     !promptModalOpen.value &&
     canAsk.value &&
     expanded.value &&
@@ -132,6 +173,7 @@ const requests = useRequests()
 const decisions = useDecisions()
 const control = useAgentControl()
 const usageLimit = useUsageLimit()
+const globalWork = useGlobalWork()
 const learningSuggestions = useLearningSuggestions()
 useErrorNotices()
 // Com layoutDependency o Motion só remede quando esta chave muda: hover, fluxo e conteúdo dos filhos entram aqui.
@@ -149,13 +191,20 @@ const layoutKey = computed(() =>
     requests.projectQueue.length,
     control.pausedList.length,
     usageLimit.visible,
-    feed.projectPermissions.length,
+    globalWork.needsYou.length,
+    globalWork.runningElsewhere,
+    inlinePermissions.value.length,
     feed.activeAgents.length,
     attachments.attachments.value.length,
     attachments.saving.value,
+    dictating.value,
+    voiceCall.target !== null,
   ].join('|'),
 )
 const pillWidthClass = computed(() => {
+  if (voiceCall.target) {
+    return 'w-fit min-w-[min(22rem,100%)] max-w-[min(34rem,100%)]'
+  }
   if (ultraExpanded.value) {
     return ULTRA_EXPANDED_WIDTH_CLASS
   }
@@ -181,37 +230,22 @@ watch(pillExpanded, (active) => {
   }
 })
 
-// O pointerleave se perde quando a pílula muda sob o cursor parado; sem reconciliar, hovered fica true e a barra não recolhe.
-watch(hovered, (isHovered, _previous, onCleanup) => {
-  if (!isHovered) {
-    return
-  }
-  document.addEventListener('pointermove', reconcileHover)
-  onCleanup(() => document.removeEventListener('pointermove', reconcileHover))
-})
-
 // O ouvinte vive o tempo do componente: a barra é desmontada offline e remontada, e um ouvinte esquecido duplicaria anexos.
 let stopFileDrops: (() => void) | undefined
-let unmounted = false
 
-onMounted(async () => {
-  const stop = await listenFileDrops((paths) => {
-    if (!isConversationPage.value && canAsk.value && connection.online) {
-      void attachments.addPaths(paths)
-    }
+onMounted(() => {
+  stopFileDrops = listenFileDrops({
+    onDrop(files) {
+      if (!conversationTakesDrops.value && canAsk.value && connection.online) {
+        void attachments.addFiles(files)
+      }
+    },
   })
-  if (unmounted) {
-    stop()
-  } else {
-    stopFileDrops = stop
-  }
 })
 
 onUnmounted(() => {
-  unmounted = true
   stopFileDrops?.()
   clearTimeout(collapseTimer)
-  clearTimeout(hoverLingerTimer)
 })
 
 function onFocusOut(event: FocusEvent): void {
@@ -219,36 +253,25 @@ function onFocusOut(event: FocusEvent): void {
     focusWithin.value = false
   }
 }
-
-function onPointerEnter(): void {
-  clearTimeout(hoverLingerTimer)
-  hovered.value = true
-}
-
-function scheduleHoverCollapse(): void {
-  clearTimeout(hoverLingerTimer)
-  hoverLingerTimer = setTimeout(() => {
-    hovered.value = false
-  }, HOVER_LINGER_MS)
-}
-
-function reconcileHover(): void {
-  if (!pillElement.value?.matches(':hover')) {
-    scheduleHoverCollapse()
-  }
-}
-
-function onPointerLeave(): void {
-  scheduleHoverCollapse()
-}
 </script>
 
 <template>
-  <div v-if="connection.online" :class="BAR_FADE_CLASSES" aria-hidden="true" data-testid="action-bar-fade" />
-  <div v-if="connection.online" :class="[BAR_WRAP_CLASSES, NARROW_WRAP_CLASS, STACK_CLASS]">
-    <BtwWindow />
-    <Balloon />
-    <PanelShell v-if="!panelAnchoredToIcon" />
+  <div v-if="showsFade" :class="[BAR_FADE_CLASSES, fadeEdgeClasses]" aria-hidden="true" data-testid="action-bar-fade" />
+  <div
+    v-if="connection.online"
+    :class="wrapClasses"
+  >
+    <div :class="BAR_POPUPS_CLASSES" data-testid="action-bar-popups">
+      <template v-if="voiceCall.target">
+        <MicrophoneSilencePopover v-if="voiceCall.noSignal" inline />
+        <VoiceCallCard :target="voiceCall.target" />
+      </template>
+      <template v-else>
+        <BarNotices :docked="props.docked" />
+        <PanelShell v-if="!panelAnchoredToIcon" />
+      </template>
+    </div>
+    <div v-if="!props.docked" :ref="setBarStackSlot" class="contents" />
     <SubActionsBar />
     <motion.form
       ref="pillRef"
@@ -268,7 +291,8 @@ function onPointerLeave(): void {
         aria-hidden="true"
         data-testid="action-bar-safe-hover-zone"
       />
-      <template v-if="ultraExpanded">
+      <VoiceCallIsland v-if="voiceCall.target && voiceCallSession" :target="voiceCall.target" :session="voiceCallSession" />
+      <template v-else-if="ultraExpanded">
         <ComposerField
           v-if="!isConversationPage"
           v-model:draft="draft"
@@ -300,27 +324,15 @@ function onPointerLeave(): void {
               :decision-thinking="decisionThinking"
               :decision-suggestion="decisionResult?.suggestions[0] ?? null"
             />
+            <GlobalStatus @toggle="globalStatusOpen = $event" />
             <ExecutionModeSelector v-model:open="modeOpen" />
             <EconomyModeSelector />
             <PausedAgents />
             <UsageLimitNotice />
-            <div
-              v-if="requests.pendingQuote"
-              class="flex max-w-48 shrink-0 items-center gap-1 rounded-full border border-line bg-surface px-2 py-0.5 text-tiny text-ink"
-              data-testid="composer-quote-chip"
-            >
-              <span class="truncate">{{ t('team.composer.quotingShort', { author: requests.pendingQuote.author }) }}</span>
-              <button
-                type="button"
-                class="cursor-pointer text-muted hover:text-ink"
-                :aria-label="t('team.composer.removeQuote')"
-                @click="requests.clearPendingQuote()"
-              >
-                ×
-              </button>
-            </div>
+            <PendingQuoteMention />
           </div>
           <div class="flex shrink-0 items-center gap-1">
+            <StartVoiceCallButton v-if="!flow.active" />
             <MemorySuggestionsButton v-model:open="memoryOpen" />
             <DecisionsButton :expanded="expanded" @crowded="decisionsCrowded = $event" />
             <QueueButton v-model:open="queueOpen" />
@@ -347,7 +359,8 @@ function onPointerLeave(): void {
           :decision-thinking="decisionThinking"
           :decision-suggestion="decisionResult?.suggestions[0] ?? null"
         />
-        <PermissionInline v-if="inlinePermission" />
+        <GlobalStatus v-if="!flow.active" @toggle="globalStatusOpen = $event" />
+        <PermissionInline v-if="inlinePermission" :permissions="inlinePermissions" />
         <PausedAgents />
         <UsageLimitNotice />
         <FlowSteps v-if="flow.active && prefs.actionBarShowSteps" />
@@ -355,21 +368,7 @@ function onPointerLeave(): void {
           <ExecutionModeSelector v-if="canAsk && expanded && !flow.active && !inlinePermission" v-model:open="modeOpen" />
           <EconomyModeSelector v-if="canAsk && expanded && !flow.active && !inlinePermission" />
         </div>
-        <div
-          v-if="requests.pendingQuote && expanded"
-          class="flex max-w-48 shrink-0 items-center gap-1 rounded-full border border-line bg-surface px-2 py-0.5 text-tiny text-ink"
-          data-testid="composer-quote-chip"
-        >
-          <span class="truncate">{{ t('team.composer.quotingShort', { author: requests.pendingQuote.author }) }}</span>
-          <button
-            type="button"
-            class="cursor-pointer text-muted hover:text-ink"
-            :aria-label="t('team.composer.removeQuote')"
-            @click="requests.clearPendingQuote()"
-          >
-            ×
-          </button>
-        </div>
+        <PendingQuoteMention v-if="expanded" />
         <ComposerField
           v-if="!isConversationPage"
           v-model:draft="draft"
@@ -387,68 +386,14 @@ function onPointerLeave(): void {
           @submit="submit"
           @dictating="dictating = $event"
         />
-        <div
-          v-else-if="expanded && !flow.active && !inlinePermission"
-          class="flex min-w-0 flex-1 items-center gap-1 overflow-hidden"
-          data-testid="action-bar-conversation-tools"
-        >
-          <span class="mx-0.5 h-4 w-px shrink-0 bg-line" aria-hidden="true" />
-          <button
-            type="button"
-            class="h-7 shrink-0 cursor-pointer rounded-full px-2.5 text-tiny font-medium transition-colors"
-            :class="
-              feed.screen.kind === 'channel' && feed.screen.channel === GENERAL_CHANNEL_NAME
-                ? 'bg-surface-2 text-ink shadow-seg'
-                : 'text-muted hover:bg-hover hover:text-ink'
-            "
-            :title="t('team.conversationBar.general')"
-            @click="feed.showScreen({ kind: 'channel', channel: GENERAL_CHANNEL_NAME })"
-          >
-            {{ t('team.conversationBar.general') }}
-          </button>
-          <template v-if="quickThreads.length > 0">
-            <span class="mx-0.5 h-4 w-px shrink-0 bg-line max-md:hidden" aria-hidden="true" />
-            <div class="hidden min-w-0 items-center gap-1 overflow-hidden md:flex">
-              <button
-                v-for="thread in quickThreads"
-                :key="thread.itemId"
-                type="button"
-                class="inline-flex h-7 min-w-14 max-w-36 shrink cursor-pointer items-center gap-1.5 rounded-full border px-2.5 text-tiny font-medium transition-colors"
-              :class="
-                feed.screen.kind === 'thread' && feed.screen.itemId === thread.itemId
-                  ? 'border-ink/25 bg-surface-2 text-ink shadow-seg'
-                  : 'border-line/70 bg-surface/70 text-muted hover:bg-hover hover:text-ink'
-              "
-              :title="thread.title"
-              @click="feed.showScreen({ kind: 'thread', itemId: thread.itemId })"
-            >
-              <span
-                class="size-1.5 shrink-0 rounded-full"
-                :class="
-                  thread.status === 'working'
-                    ? 'bg-accent motion-safe:animate-pulse'
-                    : thread.status === 'needs-you'
-                      ? 'bg-danger'
-                      : thread.status === 'idle'
-                        ? 'bg-warn'
-                        : 'bg-ok'
-                "
-                aria-hidden="true"
-              />
-                <span class="truncate">{{ thread.title }}</span>
-              </button>
-            </div>
-          </template>
-          <span class="mx-0.5 h-4 w-px shrink-0 bg-line" aria-hidden="true" />
-          <button
-            type="button"
-            class="inline-flex h-7 shrink-0 cursor-pointer items-center gap-1 rounded-full border border-ink bg-ink px-2.5 text-tiny font-medium text-bg transition-opacity hover:opacity-90"
-            :title="t('team.conversationBar.newRequest')"
-            @click="emit('compose', 'feature')"
-          >
-            <span>+ {{ t('team.conversationBar.newRequest') }}</span>
-          </button>
-        </div>
+        <ThreadStepsBar
+          v-else-if="!flow.active && !inlinePermission"
+          :card="props.stepsCard"
+          :room-id="props.roomId"
+          :expanded="expanded"
+          @new-request="emit('compose', 'feature')"
+        />
+        <StartVoiceCallButton v-if="expanded && !flow.active" :room-cwd="props.roomCwd" />
         <MemorySuggestionsButton v-model:open="memoryOpen" />
         <DecisionsButton :expanded="expanded" @crowded="decisionsCrowded = $event" />
         <QueueButton v-model:open="queueOpen" />

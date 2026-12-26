@@ -8,7 +8,7 @@ use crate::db::{HistoryScope, NewProject, ORIGIN_FOLDER};
 static NEXT_DIR: AtomicU32 = AtomicU32::new(0);
 
 fn temp_dir(prefix: &str) -> PathBuf {
-    let dir = std::env::temp_dir().join(format!(
+    let dir = crate::test_dirs::temp_dir().join(format!(
         "vokia-db-rel-{prefix}-{}-{}",
         std::process::id(),
         NEXT_DIR.fetch_add(1, Ordering::SeqCst)
@@ -58,7 +58,7 @@ fn wal_mode_and_concurrent_reader_work_while_writer_holds_transaction() {
 }
 
 #[test]
-fn versioned_migrations_record_latest_version_and_recover_runs_on_reopen() {
+fn schema_version_is_recorded_and_recover_runs_on_reopen() {
     let dir = temp_dir("migrations");
     let project_id = {
         let db = Db::open(&dir).expect("abrir banco 1");
@@ -67,7 +67,7 @@ fn versioned_migrations_record_latest_version_and_recover_runs_on_reopen() {
             .unwrap()
             .query_row("SELECT MAX(version) FROM schema_version", [], |r| r.get(0))
             .unwrap();
-        assert_eq!(version, 41);
+        assert_eq!(version, 1);
 
         let project = db
             .insert_project(&NewProject {
@@ -89,7 +89,7 @@ fn versioned_migrations_record_latest_version_and_recover_runs_on_reopen() {
         project.id
     };
 
-    // Reabrir o banco já na versão 21: migrações não reexecutam, mas recovery de startup marca como interrompido.
+    // Reabrir o banco já atualizado: o esquema não é recriado, mas o recovery de startup marca como interrompido.
     let state = DbState::open(&dir);
     let db = state.require().expect("reabrir banco 2");
     let run_state: String = db
@@ -228,7 +228,6 @@ fn pty_workspace_persists_sessions_state_and_erases_cleanly() {
         db.save_pty_workspace_state(&PersistedPtyWorkspaceState {
             workspace_open: true,
             dock_mode: true,
-            dock_fraction: 0.72,
             layout_mode: LAYOUT_COLUMNS.to_string(),
             focused_id: Some("pty-b".to_string()),
             zoomed_id: Some("pty-a".to_string()),

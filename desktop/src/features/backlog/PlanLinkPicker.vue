@@ -7,7 +7,8 @@ import { HAND_SELECTED_CLASSES, INK_FOCUS_CLASSES } from '../../ui/handDrawn'
 import { planProgress, stagesOf } from '../artifacts/planProgress'
 import { parseProposal } from './planProposal'
 import { useBacklog } from './useBacklog'
-import { useItemPlan, type LinkedPlan } from './useItemPlan'
+import type { LinkedPlan } from './itemPlanState'
+import { useItemPlan } from './useItemPlan'
 
 const { t } = useI18n()
 const props = defineProps<{ itemId: string }>()

@@ -94,15 +94,15 @@ export function useAgentEditing(selected: Ref<AgentProfile | null>) {
   }
 
   // Quem segue o provedor principal escolhe só o nível; o modelo sai da tabela de níveis do provedor ativo.
-  async function setFollowTier(tier: ModelTier | null): Promise<void> {
+  async function setFollowTier(tier: ModelTier): Promise<void> {
     const agent = selected.value
     if (!agent) return
-    if (!agent.builtin) return patch({ modelTier: tier, model: tier ? '' : agent.model })
+    if (!agent.builtin) return patch({ modelTier: tier, model: '' })
     await run(() =>
       roster.updateBuiltin(agent.id, {
         cli: agent.cli,
         modelTier: tier,
-        model: tier ? null : agent.model,
+        model: null,
         reasoningEffort: agent.reasoningEffort ?? null,
         fallback: agent.fallback,
         followDefaultLlm: true,

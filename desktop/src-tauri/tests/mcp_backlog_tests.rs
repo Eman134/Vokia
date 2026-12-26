@@ -26,6 +26,7 @@ pub(super) struct World {
 
 impl Drop for World {
     fn drop(&mut self) {
+        super::support::remove_app_data(&self.app);
         let _ = std::fs::remove_dir_all(&self.dir);
     }
 }
@@ -42,7 +43,7 @@ pub(super) struct Outcome {
 }
 
 pub(super) fn world() -> World {
-    let dir = std::env::temp_dir().join(format!(
+    let dir = crate::test_dirs::temp_dir().join(format!(
         "vokia-mcp-backlog-{}-{}",
         std::process::id(),
         NEXT_DIR.fetch_add(1, Ordering::SeqCst)
@@ -133,6 +134,7 @@ impl World {
         let token = self
             .server
             .register(Binding {
+                room_id: None,
                 project_id,
                 agent: Agent::from_stored(id).expect("agente"),
                 agent_name: name.to_string(),
@@ -562,8 +564,6 @@ fn tools_list_traz_as_ferramentas_e_move_card_nao_oferece_ready() {
             "delegate",
             "get_variables",
             "set_variable",
-            "get_orchestration",
-            "list_agents",
             "save_item_plan",
             "artifact_set_criterion",
             "artifact",
@@ -577,7 +577,7 @@ fn tools_list_traz_as_ferramentas_e_move_card_nao_oferece_ready() {
             "app_command_call"
         ]
     );
-    assert_eq!(names.len(), 30);
+    assert_eq!(names.len(), 28);
     assert!(tools
         .iter()
         .all(|tool| tool["inputSchema"]["additionalProperties"] == json!(false)));
@@ -608,8 +608,6 @@ fn tools_list_traz_as_ferramentas_e_move_card_nao_oferece_ready() {
             "mcp__vokia__delegate",
             "mcp__vokia__get_variables",
             "mcp__vokia__set_variable",
-            "mcp__vokia__get_orchestration",
-            "mcp__vokia__list_agents",
             "mcp__vokia__save_item_plan",
             "mcp__vokia__artifact_set_criterion",
             "mcp__vokia__artifact",
@@ -978,7 +976,7 @@ fn meta_tools_e_commands_list_e_commands_call_sem_regressao_nas_tools_existentes
     let tool_names = world.server.tool_names(ToolScope::Coordinator, false);
     assert!(tool_names.iter().any(|name| name == "mcp__vokia__app_commands_list"));
     assert!(tool_names.iter().any(|name| name == "mcp__vokia__app_command_call"));
-    assert_eq!(tool_names.len(), 30);
+    assert_eq!(tool_names.len(), 28);
 
     // 2. commands/list aceita filtro por domínio
     let body_list = json!({
@@ -1157,9 +1155,10 @@ fn worker_lista_so_as_ferramentas_de_trabalho_e_coordenador_lista_todas() {
     let worker = names_for(&world.agent_with_scope("flint", "Flint", project, ToolScope::Worker));
     let coordinator = names_for(&world.agent("argo", "Argo", project));
 
+    for on_demand in ["get_orchestration", "list_agents"] {
+        assert!(!coordinator.iter().any(|name| name == on_demand), "{on_demand} só por app_command_call");
+    }
     for admin in [
-        "get_orchestration",
-        "list_agents",
         "list_movements",
         "backlog_archive_item",
         "backlog_restore_item",
@@ -1175,7 +1174,7 @@ fn worker_lista_so_as_ferramentas_de_trabalho_e_coordenador_lista_todas() {
         assert!(worker.iter().any(|name| name == work), "worker perdeu {work}");
     }
     assert_eq!(worker.len(), 24);
-    assert_eq!(coordinator.len(), 30);
+    assert_eq!(coordinator.len(), 28);
 }
 
 #[test]
@@ -1262,7 +1261,7 @@ fn save_item_plan_pelo_mcp_grava_na_memoria_so_a_referencia_ao_plano() {
     assert_eq!(facts.len(), 1, "{facts:?}");
     let fact = &facts[0];
     assert!(fact.contains(&format!("plano-{card}")), "{fact}");
-    assert!(fact.contains("get_artifact"), "{fact}");
+    assert!(fact.contains("artifact(op=\"read\""), "{fact}");
     assert!(fact.contains("Login com refresh token"), "{fact}");
     assert!(!fact.contains("#lote") && !fact.contains("Criar tabela"), "{fact}");
 }
@@ -1282,7 +1281,7 @@ fn memory_graph_save_pelo_mcp_recusa_copia_de_plano_e_orienta_a_referencia() {
 
     assert!(outcome.is_error, "{}", outcome.text);
     assert!(outcome.text.contains(&format!("plano-{card}")), "{}", outcome.text);
-    assert!(outcome.text.contains("get_artifact"), "{}", outcome.text);
+    assert!(outcome.text.contains("artifact(op=\"read\""), "{}", outcome.text);
     assert!(memory_facts(&world, project).is_empty());
 }
 
@@ -1428,6 +1427,20 @@ fn comandos_de_projeto_listam_arquivos_ranqueados_sem_pastas_ignoradas_e_validam
 }
 
 #[test]
+fn escopo_de_chat_direto_deixou_de_existir_no_historico() {
+    let world = world();
+    let project = world.project("a");
+    let argo = world.agent("argo", "Argo", project);
+    let locale = crate::i18n::locale_from_app(world.app.handle());
+
+    let history = world.command(&argo, "load_history_page", json!({ "projectId": project, "scopeKind": "agent", "agent": "argo" }));
+
+    assert!(history.is_error);
+    let expected = crate::i18n::format(locale, "commandsExt.projects.unknownScope", &[("scope", "agent")]);
+    assert!(history.text.contains(&expected), "{}", history.text);
+}
+
+#[test]
 fn web_search_pelo_commands_call_rejeita_consulta_vazia_com_erro_localizado() {
     let world = world();
     let project = world.project("a");
@@ -1521,4 +1534,42 @@ fn comandos_de_equipe_enfileiram_e_pausam_pelo_commands_call_com_erros_localizad
     let pauses = world.command(&argo, "list_agent_pauses", json!({}));
     assert!(pauses.text.contains("argo"), "{}", pauses.text);
     assert!(record["id"].is_number(), "{record}");
+}
+
+#[test]
+fn backlog_delete_item_apaga_so_o_card_com_plano_e_preserva_etapas_e_texto() {
+    let world = world();
+    let project = world.project("delete-so-card");
+    world
+        .app
+        .state::<crate::state::AppState>()
+        .permissions
+        .set_mode(world.app.handle(), crate::permissions::ExecutionOrigin::project(project), crate::permissions::ExecutionMode::Bypass)
+        .expect("modo bypass");
+    let argo = world.agent("argo", "Argo", project);
+    let card_id = world.create(&argo, "Card com plano");
+    let plan: crate::db::ItemPlanInput =
+        serde_json::from_value(json!({
+            "state": "vinculado",
+            "proposal": "Resumo\n#lote 1|Base|Meta|Tarefa",
+            "plan": { "id": card_id, "name": "Plano", "meta": "proposta aceita" }
+        }))
+        .unwrap();
+    world.db().save_item_plan(project, &card_id, &plan).unwrap();
+
+    let outcome = world.call(&argo, "backlog_delete_item", json!({ "item_id": card_id }));
+    assert!(!outcome.is_error, "{}", outcome.text);
+
+    let snapshot = world.db().list_backlog(project).unwrap();
+    assert!(snapshot.items.iter().all(|item| item.id != card_id));
+    let stage = snapshot.items.iter().find(|item| item.title == "Base").expect("etapa mantida");
+    assert_eq!(stage.parent, None);
+    assert!(snapshot.items.iter().any(|item| item.parent.as_deref() == Some(stage.id.as_str())));
+    let documents = world.db().list_artifacts(project).unwrap();
+    assert!(documents.is_empty(), "o artefato de plano sai junto com o card");
+    let kept = world.command(&argo, "list_artifacts", json!({ "projectId": project }));
+    assert!(kept.text.contains("documento-1"), "{}", kept.text);
+
+    let next = world.create(&argo, "Card seguinte");
+    assert_ne!(next, card_id, "as etapas soltas seguram o id antigo");
 }

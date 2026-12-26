@@ -18,9 +18,11 @@ import {
 const APP_SCOPE = 'app'
 const MODE_VALUES: readonly AdvisorMode[] = ['off', 'ask', 'auto']
 const TIER_VALUES: readonly ModelTier[] = ['basic', 'intermediate', 'advanced']
-const ROLE_KEYS = ['triage', 'review', 'reevaluate', 'handoffQa'] as const
+const ROLE_KEYS = ['delegationReview', 'review', 'handoffQa', 'reevaluate', 'triage'] as const
 const MIN_CONSULTS = 1
 const MAX_CONSULTS = 10
+const MIN_REVIEW_ROUNDS = 1
+const MAX_REVIEW_ROUNDS = 5
 const NUMBER_INPUT_CLASSES =
   'w-24 rounded-sm border border-line bg-surface px-2 py-1 text-small text-ink focus-visible:outline-2 focus-visible:outline-ink'
 const LABEL_CLASSES = 'w-52 text-caption font-semibold text-ink'
@@ -70,6 +72,12 @@ function readConsults(event: Event): number {
   const value = Math.floor(Number((event.target as HTMLInputElement).value))
   const fallback = current.value?.maxConsultsPerStep ?? MIN_CONSULTS
   return Number.isFinite(value) ? Math.min(MAX_CONSULTS, Math.max(MIN_CONSULTS, value)) : fallback
+}
+
+function readReviewRounds(event: Event): number {
+  const value = Math.floor(Number((event.target as HTMLInputElement).value))
+  const fallback = current.value?.maxReviewRounds ?? MIN_REVIEW_ROUNDS
+  return Number.isFinite(value) ? Math.min(MAX_REVIEW_ROUNDS, Math.max(MIN_REVIEW_ROUNDS, value)) : fallback
 }
 </script>
 
@@ -151,6 +159,19 @@ function readConsults(event: Event): number {
         data-testid="advisor-max-consults"
         @change="(event) => patch({ maxConsultsPerStep: readConsults(event) })"
       />
+    </label>
+    <label class="flex flex-wrap items-center gap-2">
+      <span :class="LABEL_CLASSES">{{ t('advisor.maxReviewRounds') }}</span>
+      <input
+        :value="current.maxReviewRounds"
+        type="number"
+        :min="MIN_REVIEW_ROUNDS"
+        :max="MAX_REVIEW_ROUNDS"
+        :class="NUMBER_INPUT_CLASSES"
+        data-testid="advisor-max-review-rounds"
+        @change="(event) => patch({ maxReviewRounds: readReviewRounds(event) })"
+      />
+      <span class="text-caption text-muted">{{ t('advisor.maxReviewRoundsHint') }}</span>
     </label>
     <p v-if="error" role="alert" class="text-caption text-danger">{{ error }}</p>
   </div>

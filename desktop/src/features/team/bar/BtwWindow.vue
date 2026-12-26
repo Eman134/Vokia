@@ -39,7 +39,7 @@ onUnmounted(() => window.removeEventListener('keydown', onKeydown))
   <aside
     v-if="active"
     data-testid="btw-window"
-    class="pointer-events-auto absolute bottom-full left-1/2 mb-3 w-[min(540px,calc(100vw-2rem))] -translate-x-1/2 rounded-md border border-line bg-surface p-3.5 shadow-paper"
+    class="pointer-events-auto flex min-h-20 w-[min(540px,100%)] flex-col rounded-md border border-line bg-surface p-3.5 shadow-paper"
     role="status"
     aria-live="polite"
   >
@@ -81,7 +81,7 @@ onUnmounted(() => window.removeEventListener('keydown', onKeydown))
 
     <div
       v-if="active.status === 'done'"
-      class="mt-2 max-h-64 overflow-y-auto border-t border-line pt-2 text-small text-ink"
+      class="mt-2 max-h-64 min-h-0 overflow-y-auto border-t border-line pt-2 text-small text-ink"
     >
       <MarkdownText :text="active.answer || t('team.btw.noAnswer')" agent-mentions />
     </div>

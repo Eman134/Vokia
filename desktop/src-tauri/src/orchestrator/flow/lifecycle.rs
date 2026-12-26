@@ -70,7 +70,7 @@ pub fn report_failure(
     if error.is_interrupted() {
         return Ok(());
     }
-    stop_with_error(app, project_id, error.user_message())
+    stop_with_error(app, project_id, error.user_message_in(crate::i18n::locale_from_app(app)))
 }
 
 pub(in crate::orchestrator) fn stop_with_error(

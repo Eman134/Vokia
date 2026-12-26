@@ -14,7 +14,7 @@ struct TempDir(PathBuf);
 
 impl TempDir {
     fn new() -> TempDir {
-        TempDir(std::env::temp_dir().join(format!(
+        TempDir(crate::test_dirs::temp_dir().join(format!(
             "vokia-plan-note-test-{}-{}",
             std::process::id(),
             NEXT_DIR.fetch_add(1, Ordering::SeqCst)
@@ -126,26 +126,3 @@ fn nota_sem_valor_nao_aparece_no_json_do_item() {
     assert_eq!(json["planNote"], "Expira em 30 min.");
 }
 
-#[test]
-fn banco_sem_a_coluna_ganha_plan_note_ao_reabrir_e_mantem_os_itens() {
-    let dir = TempDir::new();
-    let (project_id, id) = {
-        let db = dir.open();
-        let project_id = project(&db);
-        (project_id, card(&db, project_id).id)
-    };
-    dir.raw()
-        .execute_batch(
-            "ALTER TABLE backlog_items DROP COLUMN plan_note;
-             DELETE FROM schema_version WHERE version >= 20;",
-        )
-        .unwrap();
-
-    let db = dir.open();
-
-    let item = stored(&db, project_id, &id);
-    assert_eq!(item.title, "Checkout com Pix");
-    assert_eq!(item.plan_note, None);
-    let saved = save_note(&db, project_id, item, Some("Expira em 30 min."));
-    assert_eq!(saved.plan_note.as_deref(), Some("Expira em 30 min."));
-}

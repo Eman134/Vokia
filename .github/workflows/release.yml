@@ -30,6 +30,7 @@ jobs:
           #   target: aarch64-apple-darwin
           #   cli_bin: vokia-cli
     runs-on: ${{ matrix.os }}
+    timeout-minutes: 45
     steps:
       - name: Otimizar Windows Defender para build
         if: matrix.os == 'windows-latest'
@@ -79,7 +80,8 @@ jobs:
         with:
           workspaces: desktop/src-tauri
           shared-key: release-${{ matrix.target }}
-          cache-on-failure: true
+          # Quem grava é o release-cache.yml, na main; um cache salvo por uma tag nunca seria lido por outra.
+          save-if: false
 
       - name: Cache de node_modules
         id: node-modules
@@ -95,9 +97,10 @@ jobs:
         working-directory: desktop
         run: npm ci --prefer-offline --no-audit --no-fund
 
+      # Mesma feature que o `tauri build` ativa: sem ela as dependências seriam compiladas duas vezes.
       - name: Compilar vokia-cli
         working-directory: desktop
-        run: cargo build --release --bin vokia-cli --target ${{ matrix.target }} --manifest-path src-tauri/Cargo.toml
+        run: cargo build --release --bin vokia-cli --features tauri/custom-protocol --target ${{ matrix.target }} --manifest-path src-tauri/Cargo.toml
 
       - name: Configurar assinatura Apple (quando secrets existirem)
         if: matrix.os == 'macos-latest'
@@ -112,7 +115,9 @@ jobs:
         run: |
           if [ -n "$_APPLE_CERTIFICATE" ]; then
             {
-              echo "APPLE_CERTIFICATE=$_APPLE_CERTIFICATE"
+              echo "APPLE_CERTIFICATE<<EOF"
+              echo "$_APPLE_CERTIFICATE"
+              echo "EOF"
               echo "APPLE_CERTIFICATE_PASSWORD=$_APPLE_CERTIFICATE_PASSWORD"
               echo "APPLE_SIGNING_IDENTITY=$_APPLE_SIGNING_IDENTITY"
               echo "APPLE_ID=$_APPLE_ID"

@@ -65,10 +65,15 @@ pub(crate) struct SetBacklogResponsibleArgs {
 
 pub(crate) fn move_backlog_item_exec(
     app: &AppHandle,
+    caller: Option<&Agent>,
     args: MoveBacklogItemArgs,
 ) -> Result<(), String> {
     let state = app.state::<DbState>();
     let db = state.require().map_err(|error| error.to_string())?;
+    if caller.is_some() {
+        db.ensure_agent_can_move(args.project_id, &args.id, &args.column)
+            .map_err(|error| error.to_string())?;
+    }
     let stage = db
         .move_backlog_item(args.project_id, &args.id, &args.column)
         .map_err(|error| error.to_string())?;
@@ -187,6 +192,7 @@ pub fn move_backlog_item(
 ) -> Result<(), String> {
     move_backlog_item_exec(
         &app,
+        None,
         MoveBacklogItemArgs {
             project_id,
             id,

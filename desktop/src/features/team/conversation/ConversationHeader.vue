@@ -2,7 +2,6 @@
 import { useI18n } from 'vue-i18n'
 import { agentName } from '../agents'
 import AgentPortrait from '../AgentPortrait.vue'
-import { PORTRAIT_SIZES } from '../portraitArt'
 import { useFeed } from '../useFeed'
 import ClearConversationButton from './ClearConversationButton.vue'
 import { ICON_BUTTON_CLASSES } from './conversationClasses'
@@ -25,15 +24,8 @@ const feed = useFeed()
 <template>
   <header :class="HEADER_CLASSES">
     <div class="flex min-w-0 items-center gap-3">
-      <AgentPortrait
-        v-if="feed.screen.kind === 'agent' || feed.screen.kind === 'copy'"
-        :who="feed.screen.kind === 'copy' ? feed.screen.baseAgent : feed.screen.agent"
-        :size="PORTRAIT_SIZES.chat"
-        live
-        animated
-      />
       <div
-        v-else-if="(title.customChannel.value?.members.length ?? 0) > 0"
+        v-if="(title.customChannel.value?.members.length ?? 0) > 0"
         class="flex shrink-0 items-center -space-x-1.5"
         :title="title.customChannel.value!.members.map((id) => agentName(id)).join(PARTICIPANTS_SEPARATOR)"
         data-testid="channel-participants-avatars"

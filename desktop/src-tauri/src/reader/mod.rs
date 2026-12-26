@@ -2,7 +2,7 @@ mod document;
 mod html;
 mod web;
 
-pub use document::{document_to_markdown, resolve_project_file};
+pub use document::{document_to_markdown, ensure_supported, file_to_text, locate_project_file, resolve_project_file};
 pub use web::scrape;
 
 // Leitura feita no próprio Vokia: nada sai da máquina além do GET da página pedida.

@@ -100,6 +100,9 @@ impl CodexIdleSessions {
                         on_console: &mut on_console,
                     };
                     collector.process_notification(&msg, usage_now_millis(), &mut callbacks);
+                    if let (Some(sink), Some(text)) = (console, collector.take_new_text()) {
+                        sink.reply_delta(&text);
+                    }
                     if collector.completion.is_some() {
                         break;
                     }

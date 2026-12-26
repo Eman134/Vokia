@@ -3,8 +3,7 @@ import { Trash2 } from 'lucide-vue-next'
 import { computed, ref } from 'vue'
 import { useI18n } from 'vue-i18n'
 import { ICON_BUTTON_DANGER_CLASSES } from './handDrawn'
-import UiButton from './UiButton.vue'
-import UiCloseButton from './UiCloseButton.vue'
+import UiConfirmDialog from './UiConfirmDialog.vue'
 import UiIcon from './UiIcon.vue'
 
 const { t } = useI18n()
@@ -59,24 +58,12 @@ function confirm(): void {
     <UiIcon :icon="Trash2" :size="15" />
   </button>
 
-  <Teleport to="body">
-    <div
-      v-if="confirming"
-      class="fixed inset-0 z-60 flex items-center justify-center bg-overlay p-4"
-      @mousedown.self="confirming = false"
-      @keydown.esc.window="confirming = false"
-    >
-      <div role="dialog" aria-modal="true" class="flex w-full max-w-sm flex-col gap-4 rounded-md border border-line bg-surface p-5 shadow-paper">
-        <div class="flex items-start justify-between gap-2">
-          <h3 class="text-balance text-control font-bold text-ink">{{ confirmTitle ?? resolvedLabel }}</h3>
-          <UiCloseButton @press="confirming = false" />
-        </div>
-        <p class="text-pretty text-caption text-muted">{{ confirmMessage }}</p>
-        <div class="flex justify-end gap-2">
-          <UiButton variant="quiet" size="sm" @press="confirming = false">{{ t('common.cancel') }}</UiButton>
-          <UiButton variant="danger" size="sm" @press="confirm">{{ resolvedConfirmLabel }}</UiButton>
-        </div>
-      </div>
-    </div>
-  </Teleport>
+  <UiConfirmDialog
+    :open="confirming"
+    :title="confirmTitle ?? resolvedLabel"
+    :message="confirmMessage"
+    :confirm-label="resolvedConfirmLabel"
+    @close="confirming = false"
+    @confirm="confirm"
+  />
 </template>

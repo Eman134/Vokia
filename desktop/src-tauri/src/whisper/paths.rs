@@ -11,6 +11,11 @@ pub(super) const WHISPER_CLI_BIN_NAME: &str = "whisper-cli.exe";
 #[cfg(not(windows))]
 pub(super) const WHISPER_CLI_BIN_NAME: &str = "whisper-cli";
 
+#[cfg(windows)]
+pub(super) const WHISPER_SERVER_BIN_NAME: &str = "whisper-server.exe";
+#[cfg(not(windows))]
+pub(super) const WHISPER_SERVER_BIN_NAME: &str = "whisper-server";
+
 pub(super) fn whisper_root_dir(app: &AppHandle) -> Result<PathBuf, String> {
     app.path()
         .app_data_dir()
@@ -36,4 +41,12 @@ pub(super) fn locate_binary(root: &Path) -> Option<PathBuf> {
         return Some(local);
     }
     which::which("whisper-cli").ok()
+}
+
+pub(super) fn locate_server_binary(root: &Path) -> Option<PathBuf> {
+    let local = bin_dir(root).join(WHISPER_SERVER_BIN_NAME);
+    if local.is_file() {
+        return Some(local);
+    }
+    which::which("whisper-server").ok()
 }

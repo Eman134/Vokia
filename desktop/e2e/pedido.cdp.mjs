@@ -9,7 +9,6 @@ import { createComposer, STORE } from './composer-comum.mjs'
 const OUT_DIR = process.argv[2] ?? 'e2e/evidencias-pedido'
 const SETTLE_MS = 400
 const DEFAULT_RECIPIENT = 'ember'
-const CONVERSATIONS_PAGE = 'conversas'
 const DELEGATION_LINE = /^\s*@(Ember|Vexa|Kairo|Sentry|Oracle)\s*:/im
 
 const cdp = createCdp({ port: 9222, appUrlPrefix: 'http://localhost:1420' })
@@ -48,7 +47,7 @@ async function main() {
   await cdp.connect()
   await cdp.waitForAppMount()
   await composer.installRequestLog()
-  await evaluate(`${STORE('navigation')}.goTo('${CONVERSATIONS_PAGE}')`)
+  await evaluate(`${STORE('navigation')}.openConversation()`)
   await sleep(SETTLE_MS)
 
   await scenario('1', () => routingCases('1', [['Oi', 'ember', 'Ember']]))

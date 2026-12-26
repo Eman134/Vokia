@@ -4,15 +4,24 @@ import { useI18n } from 'vue-i18n'
 import { useNavigation } from '../../../shell/useNavigation'
 import { useLearningSuggestions } from '../../memory/useLearningSuggestions'
 import UiButton from '../../../ui/UiButton.vue'
-import { useViewportClamp } from '../../../ui/useViewportClamp'
+import { useAnchoredPopover } from '../../../ui/useAnchoredPopover'
 
+const props = defineProps<{ anchor?: HTMLElement | null }>()
 const emit = defineEmits<{ close: [] }>()
 
 const { t } = useI18n()
 const learning = useLearningSuggestions()
 const navigation = useNavigation()
 const popover = ref<HTMLElement>()
-const clamp = useViewportClamp(popover)
+const anchored = useAnchoredPopover({
+  anchor: () => props.anchor,
+  panel: popover,
+  active: () => true,
+  placement: () => 'up',
+  align: () => 'right',
+  gap: 8,
+  estimatedWidth: 352,
+})
 
 function onKeydown(event: KeyboardEvent): void {
   if (event.key === 'Escape' && !event.defaultPrevented) {
@@ -38,7 +47,8 @@ onUnmounted(() => window.removeEventListener('keydown', onKeydown))
 </script>
 
 <template>
-  <div ref="popover" class="absolute bottom-full right-0 z-50 pb-2" :style="clamp.style.value">
+  <Teleport to="body">
+    <div ref="popover" class="fixed z-50" :style="anchored.style.value">
     <div
       class="w-88 max-w-[calc(100vw-2rem)] rounded-md border border-line bg-surface p-2 shadow-paper"
       role="dialog"
@@ -96,4 +106,5 @@ onUnmounted(() => window.removeEventListener('keydown', onKeydown))
       </ul>
     </div>
   </div>
+  </Teleport>
 </template>

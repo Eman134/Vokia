@@ -37,7 +37,7 @@ async function sendBack(): Promise<void> {
       <h3 :class="SECTION_HEADING_CLASSES">{{ t('backlog.modal.reviewResultHeading') }}</h3>
       <span class="text-tiny text-muted">{{ decision.title }}</span>
     </div>
-    <MarkdownText v-if="decision.detail" :text="decision.detail" tasks class="text-caption text-ink" />
+    <MarkdownText v-if="decision.detail" :text="decision.detail" tasks github-html class="text-caption text-ink" />
     <div class="flex flex-wrap items-center gap-2 pt-1">
       <UiButton variant="approve" size="sm" data-testid="card-review-approve" @press="void approve()">
         {{ t('decisions.approve') }}

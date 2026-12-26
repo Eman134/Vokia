@@ -1,14 +1,15 @@
 use serde::Deserialize;
 use serde_json::{json, Value};
-use tauri::{AppHandle, Manager};
+use tauri::AppHandle;
 
 use crate::events::Agent;
 use crate::i18n::{format, locale_from_app, text, Locale};
 use crate::orchestrator::command_consent;
-use crate::state::AppState;
+use crate::permissions::ExecutionOrigin;
 
 use super::catalog::COMMANDS;
-use super::policy::{CommandMeta, CommandPolicy, is_project_scoped};
+use super::policy::{CommandMeta, CommandPolicy};
+use super::scope::Scope;
 use super::routes;
 
 pub(crate) const APP_PREFIX: &str = "app:";
@@ -53,14 +54,16 @@ pub async fn dispatch(
     name: &str,
     arguments: Value,
 ) -> Option<Result<Value, String>> {
-    dispatch_for_project(app, caller, None, name, arguments).await
+    dispatch_for_project(app, caller, None, None, name, arguments).await
 }
 
 // Variante usada pelo servidor MCP para impor o `project_id` vinculado ao token do agente chamador.
+// `origin` é a tela em que o agente conversa: a confirmação aparece ali, não no card que o comando altera.
 pub async fn dispatch_for_project(
     app: &AppHandle,
     caller: Option<&Agent>,
     bound_project_id: Option<i64>,
+    origin: Option<&ExecutionOrigin>,
     name: &str,
     mut arguments: Value,
 ) -> Option<Result<Value, String>> {
@@ -70,7 +73,7 @@ pub async fn dispatch_for_project(
     if command.policy == CommandPolicy::UiOnly {
         return Some(Err(ui_only_error(locale).to_string()));
     }
-    if let Err(error) = enforce_project_binding(command, bound_project_id, &mut arguments, locale) {
+    if let Err(error) = enforce_project_binding(app, command, bound_project_id, &mut arguments, locale) {
         return Some(Err(error));
     }
     if let Some(agent) = caller {
@@ -78,36 +81,13 @@ pub async fn dispatch_for_project(
             let project_id = bound_project_id
                 .or_else(|| arguments.get("projectId").and_then(Value::as_i64))
                 .unwrap_or(0);
-            let state = app.state::<AppState>();
-            let is_bypass =
-                state.permissions.mode(project_id) == crate::permissions::ExecutionMode::Bypass;
-            let has_approved_retry =
-                !is_bypass && command_consent::consume_approved_retry(&state, project_id, canonical, &arguments);
-            if !is_bypass && !has_approved_retry {
-                let outcome = command_consent::request_confirmation(
-                    app,
-                    &state,
-                    agent,
-                    project_id,
-                    canonical,
-                    arguments,
-                )
-                .map(|decision_id| {
-                    json!({
-                        "status": "awaiting_user_confirmation",
-                        "decisionId": decision_id,
-                        "command": canonical,
-                        "message": text(locale, "dispatcher.errors.confirmPending"),
-                    })
-                })
-                .map_err(|error| error.to_string());
-                return Some(outcome);
+            let origin = ExecutionOrigin { project_id, ..origin.cloned().unwrap_or_default() };
+            if let Some(pending) =
+                command_consent::pending_confirmation(app, agent, &origin, canonical, &arguments)
+            {
+                return Some(pending);
             }
-            let result = run(app, caller, bound_project_id, canonical, arguments.clone()).await;
-            if has_approved_retry && result.is_err() {
-                command_consent::grant_approved_retry(&state, project_id, canonical, &arguments);
-            }
-            return Some(result);
+            return Some(run(app, caller, bound_project_id, canonical, arguments).await);
         }
     }
     Some(run(app, caller, bound_project_id, canonical, arguments).await)
@@ -135,6 +115,7 @@ pub(super) fn cross_project_error(locale: Locale, command_name: &str, bound: i64
 }
 
 pub(super) fn enforce_project_binding(
+    app: &AppHandle,
     command: &CommandMeta,
     bound_project_id: Option<i64>,
     arguments: &mut Value,
@@ -147,14 +128,23 @@ pub(super) fn enforce_project_binding(
         *arguments = json!({});
     }
     let Some(obj) = arguments.as_object_mut() else {
-        return Ok(());
+        return Err(format(
+            locale,
+            "dispatcher.errors.invalidArgs",
+            &[("error", "expected JSON object")],
+        ));
     };
     if let Some(pid) = obj.get("projectId").and_then(Value::as_i64) {
         if pid != bound {
             return Err(cross_project_error(locale, command.name, bound, pid));
         }
-    } else if is_project_scoped(command.name) {
+    } else if command.scope == Scope::Project {
         obj.insert("projectId".into(), json!(bound));
+    }
+    if let Scope::OwnedById(owner) = command.scope {
+        if let Some(pid) = owner.project_id(app, obj.get("id"))?.filter(|pid| *pid != bound) {
+            return Err(cross_project_error(locale, command.name, bound, pid));
+        }
     }
     if command.domain == "projects" {
         if let Some(pid) = obj.get("id").and_then(Value::as_i64) {
@@ -176,7 +166,31 @@ pub(super) async fn run(
     let locale = locale_from_app(app);
     run_inner(app, caller, bound_project_id, name, arguments)
         .await
-        .map_err(|error| error.localized(locale))
+        .map_err(|error| {
+            let misused = matches!(error, DispatchError::Parse(_));
+            let message = error.localized(locale);
+            if misused { attach_schema_context(message, name, locale) } else { message }
+        })
+}
+
+fn attach_schema_context(message: String, name: &str, locale: Locale) -> String {
+    let Some(cmd) = COMMANDS.iter().find(|cmd| cmd.name == name) else {
+        return message;
+    };
+    let schema = (cmd.schema)(locale);
+    let has_props = schema
+        .get("properties")
+        .and_then(Value::as_object)
+        .is_some_and(|props| !props.is_empty());
+    if !has_props {
+        return message;
+    }
+    let schema_json = serde_json::to_string_pretty(&schema).unwrap_or_else(|_| schema.to_string());
+    let header = match locale {
+        Locale::PtBr => format!("Schema esperado para `{name}` (envie apenas os campos necessários):"),
+        Locale::EnUs => format!("Expected schema for `{name}` (send only the fields you need):"),
+    };
+    format!("{message}\n\n{header}\n{schema_json}")
 }
 
 pub(super) async fn run_inner(

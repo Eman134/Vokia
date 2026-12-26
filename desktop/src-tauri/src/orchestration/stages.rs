@@ -17,7 +17,7 @@ pub(crate) const SKIPPABLE_LAYER_KIND: &str = "revisar";
 const JUDGMENT_MARK: &str = "#fluxo";
 const JUDGMENT_SEPARATOR: char = '|';
 
-pub(crate) const JUDGMENT_RULE: &str = "Você lidera este time com o julgamento de fluxo ligado: antes de delegar uma task nova, avalie a complexidade e escreva uma linha exatamente assim: #fluxo completo|<motivo> ou #fluxo reduzido|<motivo>. O reduzido pula só a camada de Revisão; use o completo quando a task precisar de todas as etapas. Não escreva nada depois dessa linha.";
+pub(crate) const JUDGMENT_RULE: &str = "Você lidera este flow com o julgamento de fluxo ligado: antes de delegar uma task nova, avalie a complexidade e escreva uma linha exatamente assim: #fluxo completo|<motivo> ou #fluxo reduzido|<motivo>. O reduzido pula só a camada de Revisão; use o completo quando a task precisar de todas as etapas. Não escreva nada depois dessa linha.";
 
 // Julgamento do líder: o modo ("completo" ou "reduzido") e o motivo, que fica só como registro.
 #[derive(Debug, PartialEq, Eq)]
@@ -99,7 +99,7 @@ pub(crate) fn skip_motive(
     ))
 }
 
-// Roteiro de um plano com time: cada responsável precisa estar no time. Quem abre o fluxo e a ordem das camadas
+// Roteiro de um plano com flow: cada responsável precisa estar no flow. Quem abre o fluxo e a ordem das camadas
 // ficam a critério do plano. Lote sem quem não é checado.
 pub(crate) fn plan_script_refusal(
     snapshot: &OrchestrationSnapshot,
@@ -116,7 +116,7 @@ pub(crate) fn plan_script_refusal(
             .any(|placement| placement.agent_id == *who && placement.team_id == team.id)
         {
             return Some(format!(
-                "A etapa {n} é de {who}, que não está no time {}.",
+                "A etapa {n} é de {who}, que não está no flow {}.",
                 team.name
             ));
         }
@@ -124,7 +124,7 @@ pub(crate) fn plan_script_refusal(
     None
 }
 
-// O líder com a opção de julgar o fluxo ligada, quando o agente é líder desse time.
+// O líder com a opção de julgar o fluxo ligada, quando o agente é líder desse flow.
 pub(crate) fn judging_team<'a>(
     snapshot: &'a OrchestrationSnapshot,
     agent: &Agent,
@@ -139,7 +139,7 @@ pub(crate) fn judging_team<'a>(
 pub(crate) enum StallAction {
     // Reenvia a task ao nó da etapa, que retoma de onde parou.
     Resend,
-    // Esgotadas as tentativas: a task sobe ao líder do time.
+    // Esgotadas as tentativas: a task sobe ao líder do flow.
     Escalate,
 }
 

@@ -1,6 +1,8 @@
 <script setup lang="ts">
-import { computed, nextTick, onMounted, onUnmounted, ref } from 'vue'
+import { SELECTED_CHOICE_CLASSES } from '../../ui/handDrawn'
+import { computed, nextTick, ref } from 'vue'
 import { useI18n } from 'vue-i18n'
+import { useAnchoredPopover } from '../../ui/useAnchoredPopover'
 import ProjectIcon from './ProjectIcon.vue'
 import { isHexColor, PROJECT_COLOR_KEYS, PROJECT_COLORS, projectColorCss, resolveProjectColor } from './projectColors'
 import {
@@ -9,11 +11,20 @@ import {
   PROJECT_ICON_KEYS,
   PROJECT_ICONS,
 } from './projectIcons'
+import { useDismiss } from '../../ui/useDismiss'
 
-const props = defineProps<{
-  symbol: string
-  color: string
-}>()
+const props = withDefaults(
+  defineProps<{
+    symbol: string
+    color: string
+    align?: 'left' | 'right'
+    size?: 'sm' | 'md'
+  }>(),
+  {
+    align: 'left',
+    size: 'md',
+  },
+)
 
 const emit = defineEmits<{
   'update:symbol': [value: string]
@@ -28,6 +39,8 @@ const triggerRef = ref<HTMLButtonElement | null>(null)
 const fileInputRef = ref<HTMLInputElement | null>(null)
 const hexInputRef = ref<HTMLInputElement | null>(null)
 const uploadError = ref<string | null>(null)
+const popoverRef = ref<HTMLElement | null>(null)
+const { style: popoverStyle } = useAnchoredPopover(triggerRef, popoverRef, () => props.align)
 
 const resolvedColor = computed(() => resolveProjectColor(props.color))
 const hasCustomImage = computed(() => isCustomProjectImage(props.symbol))
@@ -63,28 +76,14 @@ function closePopover() {
   void nextTick(() => triggerRef.value?.focus())
 }
 
-function handleKeydown(event: KeyboardEvent) {
-  if (event.key === 'Escape' && open.value) {
-    event.stopPropagation()
-    closePopover()
-  }
-}
-
-function handleOutsideClick(event: MouseEvent) {
-  if (open.value && rootRef.value && !rootRef.value.contains(event.target as Node)) {
+useDismiss({
+  active: () => open.value,
+  roots: () => [rootRef.value, popoverRef.value],
+  onOutside: () => {
     open.value = false
     uploadError.value = null
-  }
-}
-
-onMounted(() => {
-  window.addEventListener('keydown', handleKeydown)
-  window.addEventListener('mousedown', handleOutsideClick)
-})
-
-onUnmounted(() => {
-  window.removeEventListener('keydown', handleKeydown)
-  window.removeEventListener('mousedown', handleOutsideClick)
+  },
+  onEscape: closePopover,
 })
 
 function selectIcon(key: string) {
@@ -145,7 +144,8 @@ function clearCustomImage() {
     <button
       ref="triggerRef"
       type="button"
-      class="group relative grid size-10 cursor-pointer place-items-center overflow-hidden rounded-full border border-line transition-colors hover:border-accent focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent"
+      class="group relative grid cursor-pointer place-items-center overflow-hidden rounded-full border border-line transition-colors hover:border-accent focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent"
+      :class="size === 'sm' ? 'size-8' : 'size-10'"
       :style="triggerStyle"
       :title="t('projects.avatar.triggerHint')"
       :aria-label="t('projects.avatar.triggerHint')"
@@ -153,14 +153,21 @@ function clearCustomImage() {
       data-testid="project-avatar-trigger"
       @click="togglePopover"
     >
-      <ProjectIcon :icon="symbol" :color="resolvedColor" :class="hasCustomImage ? 'size-full' : 'size-5'" />
+      <ProjectIcon
+        :icon="symbol"
+        :color="resolvedColor"
+        :class="hasCustomImage ? 'size-full' : size === 'sm' ? 'size-4' : 'size-5'"
+      />
     </button>
 
+    <Teleport to="body">
     <div
       v-if="open"
+      ref="popoverRef"
       role="dialog"
       :aria-label="t('projects.avatar.popoverLabel')"
-      class="absolute top-full left-0 z-40 mt-2 w-72 rounded-md border border-line bg-surface p-3 shadow-bar"
+      class="fixed z-[60] w-72 overflow-y-auto rounded-md border border-line bg-surface p-3 shadow-paper"
+      :style="popoverStyle"
       data-testid="project-avatar-popover"
     >
       <div class="mb-2.5">
@@ -182,7 +189,7 @@ function clearCustomImage() {
           <button
             type="button"
             class="grid size-6 cursor-pointer place-items-center rounded-full border border-dashed text-small font-semibold leading-none transition-transform hover:scale-110"
-            :class="customHexActive ? 'border-ink ring-2 ring-ink/25 text-white' : 'border-line text-muted hover:border-accent hover:text-ink'"
+            :class="customHexActive ? 'border-ink ring-2 ring-ink/25 text-accent-ink' : 'border-line text-muted hover:border-accent hover:text-ink'"
             :style="customHexActive ? { backgroundColor: resolvedColor } : undefined"
             :title="t('projects.avatar.customColor')"
             :aria-label="t('projects.avatar.customColor')"
@@ -212,7 +219,7 @@ function clearCustomImage() {
             :key="key"
             type="button"
             class="grid size-7 cursor-pointer place-items-center rounded-md border transition-colors"
-            :class="symbol === key ? 'border-accent bg-accent-soft text-ink' : 'border-transparent text-muted hover:bg-surface-2 hover:text-ink'"
+            :class="symbol === key ? SELECTED_CHOICE_CLASSES : 'border-transparent text-muted hover:bg-surface-2 hover:text-ink'"
             :title="PROJECT_ICONS[key].label"
             :aria-label="PROJECT_ICONS[key].label"
             @click="selectIcon(key)"
@@ -252,5 +259,6 @@ function clearCustomImage() {
         <p v-if="uploadError" class="mt-1 text-tiny text-danger">{{ uploadError }}</p>
       </div>
     </div>
+    </Teleport>
   </div>
 </template>

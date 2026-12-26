@@ -62,9 +62,19 @@ pub(super) fn abandon_pre_flow(
 // O fluxo não chegou a rodar: solta a reserva da sessão e o ramo do card, para não prender open_branches nem pending.
 pub(super) fn abandon_flow(app: &AppHandle, state: &AppState, key: &SessionKey, item_id: Option<&str>) {
     let mut queued_settlements = Vec::new();
+    let mut dropped_branches = Vec::new();
+    let mut dropped_batches = Vec::new();
     if let Ok(mut flow) = state.flow.lock() {
-        for run_id in flow.pending.remove(key).into_iter().flatten().filter_map(|job| job.context.run_id) {
-            upsert_deferred(&mut queued_settlements, DeferredSettlement::failed(run_id, key.project_id));
+        for job in flow.pending.remove(key).into_iter().flatten() {
+            if let Some(run_id) = job.context.run_id {
+                upsert_deferred(&mut queued_settlements, DeferredSettlement::failed(run_id, key.project_id));
+            }
+            if let Some(item) = job.context.item_id {
+                dropped_branches.push(item);
+            }
+            if let Some(batch) = job.context.batch {
+                dropped_batches.push(batch);
+            }
         }
         flow.running.remove(key);
         flow.active_delegations
@@ -72,6 +82,14 @@ pub(super) fn abandon_flow(app: &AppHandle, state: &AppState, key: &SessionKey, 
     }
     if let Some(db) = app.state::<DbState>().db() {
         let _ = db.clear_flow_queue_for_session(key.project_id, &key.agent);
+    }
+    for batch in dropped_batches {
+        mark_deferred_failed(state, key.project_id, None, Some(batch));
+        seal_batch(app, state, batch);
+    }
+    for dropped_item in dropped_branches {
+        close_branch(state, key.project_id, &dropped_item, true);
+        flush_card_settlements_if_settled(app, state, key.project_id, &dropped_item, Some(RequestOutcome::Failed));
     }
     match item_id {
         Some(item) => {

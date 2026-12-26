@@ -43,7 +43,7 @@ pub(crate) fn spawn_delegation_watchdog(app: AppHandle) {
 }
 
 // Task parada: a etapa ficou sem movimento além do intervalo de ping, sem delegação pendente nem fluxo rodando no projeto.
-// Reenvia ao nó da etapa enquanto houver tentativas; esgotadas, sobe ao líder do time desse nó.
+// Reenvia ao nó da etapa enquanto houver tentativas; esgotadas, sobe ao líder do flow desse nó.
 // Bem acima do ping de delegação: cada reenvio reabre o contexto inteiro do agente, então só vale para etapa parada de fato.
 const STALL_AFTER_SECS: i64 = 180;
 const STALL_AFTER_MS: i64 = STALL_AFTER_SECS * 1000;
@@ -141,7 +141,7 @@ pub(super) fn held_by_user(app: &AppHandle, db: &crate::db::Db, project_id: i64,
         .is_ok_and(|card| card.column.as_deref() == Some(COLUMN_IN_PROGRESS))
 }
 
-// Líder do time em que o agente está posicionado.
+// Líder do flow em que o agente está posicionado.
 fn stage_leader(snapshot: &OrchestrationSnapshot, agent: &Agent) -> Option<Agent> {
     let placement = snapshot
         .placements

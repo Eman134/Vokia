@@ -18,8 +18,9 @@ export const LIMIT_MASCOT: Record<LimitNoticeKind, MascotLook> = {
 }
 
 export interface LimitContext {
-  fiveHourPercent: number
-  sevenDayPercent: number
+  provider: string
+  window: string
+  percent: number
   resetsAt: number
   nowMs: number
 }
@@ -32,8 +33,8 @@ export function levelOf(percent: number | null): LimitLevel {
 }
 
 export function buildLimitBalloon(kind: LimitNoticeKind, context: LimitContext): BalloonItem {
-  const { fiveHourPercent, sevenDayPercent, resetsAt, nowMs } = context
-  const id = `limit:${kind}:${resetsAt}`
+  const { provider, window, percent, resetsAt, nowMs } = context
+  const id = `limit:${kind}:${provider}:${resetsAt}`
   const mascot = LIMIT_MASCOT[kind]
   const source = 'uso do plano' as const
 
@@ -44,7 +45,9 @@ export function buildLimitBalloon(kind: LimitNoticeKind, context: LimitContext):
       source,
       title: '75%',
       text: t('usage.notice.warn75Text', {
-        percent: fiveHourPercent,
+        provider,
+        window,
+        percent,
         renews: renewsLabel(resetsAt, nowMs),
       }),
       mascot,
@@ -70,7 +73,9 @@ export function buildLimitBalloon(kind: LimitNoticeKind, context: LimitContext):
       source,
       title: t('usage.notice.pause90Title'),
       text: t('usage.notice.pause90Text', {
-        percent: fiveHourPercent,
+        provider,
+        window,
+        percent,
         renews: renewsLabel(resetsAt, nowMs),
       }),
       mascot,
@@ -93,10 +98,7 @@ export function buildLimitBalloon(kind: LimitNoticeKind, context: LimitContext):
     kind: 'limit',
     source,
     title: t('usage.notice.renewedTitle'),
-    text: t('usage.notice.renewedText', {
-      fiveHour: fiveHourPercent,
-      sevenDay: sevenDayPercent,
-    }),
+    text: t('usage.notice.renewedText', { provider, window, percent }),
     mascot,
     actions: [{ id: 'ok', label: 'Ok' }],
   }

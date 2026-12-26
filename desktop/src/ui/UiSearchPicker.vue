@@ -8,9 +8,11 @@ export interface SearchPickerOption {
 </script>
 
 <script setup lang="ts" generic="T extends SearchPickerOption">
+import UiSelectionMark from './UiSelectionMark.vue'
 import { computed, nextTick, onMounted, onUnmounted, ref, useId, watch } from 'vue'
 import { useI18n } from 'vue-i18n'
-import { INK_FOCUS_CLASSES } from './handDrawn'
+import { INK_FOCUS_CLASSES, SELECTED_ROW_CLASSES } from './handDrawn'
+import { useDismiss } from './useDismiss'
 
 const { t } = useI18n()
 
@@ -251,12 +253,6 @@ function onTriggerKeydown(event: KeyboardEvent): void {
   if (event.key === 'ArrowDown' || event.key === 'ArrowUp') {
     event.preventDefault()
     void openPicker()
-    return
-  }
-  if (event.key === 'Escape' && open.value) {
-    event.preventDefault()
-    event.stopPropagation()
-    void close(true)
   }
 }
 
@@ -291,23 +287,17 @@ function onSearchKeydown(event: KeyboardEvent): void {
     }
     return
   }
-  if (event.key === 'Escape') {
-    event.preventDefault()
-    event.stopPropagation()
-    void close(true)
-    return
-  }
   if (event.key === 'Tab') {
     void close(false)
   }
 }
 
-function onDocumentPointerDown(event: PointerEvent): void {
-  if (!open.value) return
-  if (event.target instanceof Node && !rootRef.value?.contains(event.target)) {
-    void close(false)
-  }
-}
+useDismiss({
+  active: () => open.value,
+  roots: () => [rootRef.value],
+  onOutside: () => void close(false),
+  onEscape: () => void close(true),
+})
 
 watch(open, async (isOpen) => {
   if (!isOpen) {
@@ -345,13 +335,11 @@ watch(
 )
 
 onMounted(() => {
-  document.addEventListener('pointerdown', onDocumentPointerDown)
   window.addEventListener('resize', placePopover)
   window.addEventListener('scroll', placePopover, true)
 })
 
 onUnmounted(() => {
-  document.removeEventListener('pointerdown', onDocumentPointerDown)
   window.removeEventListener('resize', placePopover)
   window.removeEventListener('scroll', placePopover, true)
 })
@@ -410,7 +398,6 @@ defineExpose({
         floating === 'fixed' ? 'fixed z-60' : absolutePositionClasses,
       ]"
       :style="floating === 'fixed' ? { top: `${fixedPos.top}px`, left: `${fixedPos.left}px` } : undefined"
-      @keydown.esc.stop.prevent="close(true)"
     >
       <div class="border-b border-line p-2">
         <div class="relative flex items-center">
@@ -476,11 +463,8 @@ defineExpose({
           :data-testid="testId ? `${testId}-option-${item.id}` : undefined"
           :class="[
             OPTION_BASE_CLASSES,
-            index === activeIndex
-              ? 'bg-hover text-ink'
-              : isSelected(item)
-                ? 'bg-accent-soft/60 text-ink'
-                : 'text-ink enabled:hover:bg-hover',
+            index === activeIndex ? 'bg-surface-2' : 'enabled:hover:bg-surface-2',
+            isSelected(item) ? SELECTED_ROW_CLASSES : 'text-ink',
           ]"
           @mousedown.prevent
           @mouseenter="!item.disabled && (activeIndex = index)"
@@ -517,6 +501,7 @@ defineExpose({
               </svg>
             </span>
           </span>
+          <UiSelectionMark v-if="isSelected(item)" />
         </button>
       </div>
     </div>

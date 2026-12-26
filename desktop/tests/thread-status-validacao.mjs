@@ -6,7 +6,7 @@ import { test } from 'node:test'
 import { createJiti } from 'jiti'
 
 const jiti = createJiti(import.meta.url)
-const { threadStatus, splitThreads, showsAsThread, categorizeThreads, isScreenThreadDone, DONE_THREAD_RETENTION_MS } = jiti('../src/features/team/threadStatus.ts')
+const { threadStatus, splitThreads, showsAsThread, isScreenThreadDone, DONE_THREAD_RETENTION_MS } = jiti('../src/features/team/threadStatus.ts')
 
 const base = { column: 'In progress', isTriaging: false, hasOpenQuestion: false, hasPendingPermission: false, hasWorkingAgent: false }
 
@@ -36,18 +36,6 @@ test('Backlog em triagem abre como thread; Backlog vazio fica fora; Ready aparec
   assert.equal(showsAsThread({ column: 'Backlog', isTriaging: true, messageCount: 0 }, now), true)
   assert.equal(showsAsThread({ column: 'Backlog', isTriaging: false, messageCount: 0 }, now), false)
   assert.equal(showsAsThread({ column: 'Ready', isTriaging: false, messageCount: 0 }, now), true)
-})
-
-test('categorias de threads: recentes primeiro, depois em andamento, prontas e concluídas por último', () => {
-  const categories = categorizeThreads([
-    { status: 'done', column: 'Done', lastActivity: 300 },
-    { status: 'idle', column: 'Ready', lastActivity: 200 },
-    { status: 'working', column: 'In progress', lastActivity: 500 },
-  ])
-  assert.deepEqual(
-    categories.map((c) => c.key),
-    ['recent', 'in-progress', 'ready', 'done'],
-  )
 })
 
 test('isScreenThreadDone bloqueia envio apenas quando thread ou subthread está concluída', () => {

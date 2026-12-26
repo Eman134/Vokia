@@ -9,6 +9,7 @@ use crate::db::{ArtifactDocument, ArtifactVersion, Db, DbState, NewArtifactDocum
 use crate::i18n::{self, locale_from_app};
 
 use super::artifacts::notify_artifacts_changed;
+use super::prototype::mirror_prototype_body;
 use super::entity_card::artifact_entity_card;
 
 const TEXT_ATTACHMENT_MAX_BYTES: u64 = 64 * 1024;
@@ -83,6 +84,7 @@ pub(crate) fn restore_artifact_version_exec(
     let document = db
         .restore_artifact_version(args.project_id, &args.id, args.version_id)
         .map_err(|error| error.to_string())?;
+    let document = mirror_prototype_body(app, db, args.project_id, document)?;
     notify_artifacts_changed(app, args.project_id);
     Ok(document)
 }
@@ -98,6 +100,7 @@ pub(crate) fn duplicate_artifact_exec(
     let document = db
         .duplicate_artifact_document(args.project_id, &args.id, suffix)
         .map_err(|error| error.to_string())?;
+    let document = mirror_prototype_body(app, db, args.project_id, document)?;
     notify_artifacts_changed(app, args.project_id);
     Ok(document)
 }
@@ -173,13 +176,10 @@ pub(crate) fn save_attachments_as_artifacts(
             NewArtifactDocument {
                 kind: "arquivo".to_string(),
                 title: attachment.name.clone(),
-                summary: None,
                 body,
                 file_path: Some(attachment.path.clone()),
-                tags: Vec::new(),
-                tabs: None,
                 author: Some("user".to_string()),
-                group_id: None,
+                ..NewArtifactDocument::default()
             },
         );
         if let Ok(document) = created {

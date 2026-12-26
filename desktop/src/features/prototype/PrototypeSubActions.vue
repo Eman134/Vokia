@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { Download, History, Layers, Minus, MousePointer2, Play, Plus, SquarePlus } from 'lucide-vue-next'
+import { Download, History, LayoutGrid, Layers, Minus, MousePointer2, Play, Plus, SquarePlus } from 'lucide-vue-next'
 import { computed, ref } from 'vue'
 import { useI18n } from 'vue-i18n'
 import { INK_FOCUS_CLASSES } from '../../ui/handDrawn'
@@ -51,7 +51,7 @@ function requestFrame(preset: (typeof DEVICE_PRESETS)[number]): void {
 </script>
 
 <template>
-  <div class="contents" data-testid="prototype-sub-actions" @keydown.escape="addMenu.onEscape">
+  <div class="contents" data-testid="prototype-sub-actions">
     <div :class="GROUP_CLASSES">
       <button
         v-for="item in TOOLS"
@@ -78,7 +78,7 @@ function requestFrame(preset: (typeof DEVICE_PRESETS)[number]): void {
       </button>
       <button
         type="button"
-        class="h-7 min-w-11 shrink-0 cursor-pointer rounded-full px-1 font-mono text-[11px] text-muted tabular-nums hover:bg-hover hover:text-ink"
+        class="h-7 min-w-11 shrink-0 cursor-pointer rounded-full px-1 font-mono text-tiny text-muted tabular-nums hover:bg-hover hover:text-ink"
         :class="INK_FOCUS_CLASSES"
         :title="t('prototype.fitView')"
         data-testid="prototype-fit-view"
@@ -88,6 +88,16 @@ function requestFrame(preset: (typeof DEVICE_PRESETS)[number]): void {
       </button>
       <button type="button" :class="[ICON_BUTTON_CLASSES, IDLE_CLASSES, INK_FOCUS_CLASSES]" :title="t('prototype.zoomIn')" :aria-label="t('prototype.zoomIn')" @click="editor.zoomBy(ZOOM_STEP)">
         <UiIcon :icon="Plus" :size="13" />
+      </button>
+      <button
+        type="button"
+        :class="[ICON_BUTTON_CLASSES, IDLE_CLASSES, INK_FOCUS_CLASSES]"
+        :title="t('prototype.autoArrange')"
+        :aria-label="t('prototype.autoArrange')"
+        data-testid="prototype-auto-arrange"
+        @click="editor.actions?.autoArrange()"
+      >
+        <UiIcon :icon="LayoutGrid" :size="13" />
       </button>
     </div>
 

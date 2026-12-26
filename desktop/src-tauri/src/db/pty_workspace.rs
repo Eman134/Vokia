@@ -3,10 +3,8 @@ use serde::{Deserialize, Serialize};
 
 use super::connection::Db;
 use super::error::DbError;
+use super::settings::{SETTING_TERMINALS_KEPT_AWAKE, SETTING_TERMINAL_HIBERNATION};
 
-pub const DEFAULT_DOCK_FRACTION: f64 = 0.52;
-pub const MIN_DOCK_FRACTION: f64 = 0.2;
-pub const MAX_DOCK_FRACTION: f64 = 0.85;
 pub const LAYOUT_AUTO: &str = "auto";
 pub const LAYOUT_COLUMNS: &str = "columns";
 
@@ -36,7 +34,6 @@ pub struct PersistedPtySession {
 pub struct PersistedPtyWorkspaceState {
     pub workspace_open: bool,
     pub dock_mode: bool,
-    pub dock_fraction: f64,
     pub layout_mode: String,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub focused_id: Option<String>,
@@ -49,7 +46,6 @@ impl Default for PersistedPtyWorkspaceState {
         Self {
             workspace_open: false,
             dock_mode: false,
-            dock_fraction: DEFAULT_DOCK_FRACTION,
             layout_mode: LAYOUT_AUTO.to_string(),
             focused_id: None,
             zoomed_id: None,
@@ -72,14 +68,6 @@ fn normalize_layout_mode(raw: &str) -> String {
     }
 }
 
-fn clamp_dock_fraction(value: f64) -> f64 {
-    if value.is_finite() {
-        value.clamp(MIN_DOCK_FRACTION, MAX_DOCK_FRACTION)
-    } else {
-        DEFAULT_DOCK_FRACTION
-    }
-}
-
 fn normalize_optional(value: Option<&str>) -> Option<String> {
     value
         .map(str::trim)
@@ -88,22 +76,50 @@ fn normalize_optional(value: Option<&str>) -> Option<String> {
 }
 
 impl Db {
+    // Minutos parado até o terminal hibernar; None = desligado.
+    pub fn terminal_hibernation_minutes(&self) -> Result<Option<u64>, DbError> {
+        Ok(self
+            .load_settings()?
+            .get(SETTING_TERMINAL_HIBERNATION)
+            .and_then(|value| value.parse().ok()))
+    }
+
+    pub fn terminals_kept_awake(&self) -> Result<Vec<String>, DbError> {
+        Ok(self
+            .load_settings()?
+            .get(SETTING_TERMINALS_KEPT_AWAKE)
+            .and_then(|raw| serde_json::from_str(raw).ok())
+            .unwrap_or_default())
+    }
+
+    pub fn set_terminal_keep_awake(&self, id: &str, keep_awake: bool) -> Result<(), DbError> {
+        let mut kept = self.terminals_kept_awake()?;
+        if kept.iter().any(|known| known == id) == keep_awake {
+            return Ok(());
+        }
+        if keep_awake {
+            kept.push(id.to_string());
+        } else {
+            kept.retain(|known| known != id);
+        }
+        self.save_setting(SETTING_TERMINALS_KEPT_AWAKE, &serde_json::json!(kept).to_string())
+    }
+
     pub fn load_pty_workspace(&self) -> Result<PersistedPtyWorkspace, DbError> {
         let conn = self.read_conn()?;
         let state = conn
             .query_row(
-                "SELECT workspace_open, dock_mode, dock_fraction, layout_mode, focused_id, zoomed_id \
+                "SELECT workspace_open, dock_mode, layout_mode, focused_id, zoomed_id \
                  FROM pty_workspace_state WHERE id = 1",
                 [],
                 |row| {
-                    let layout_raw: String = row.get(3)?;
+                    let layout_raw: String = row.get(2)?;
                     Ok(PersistedPtyWorkspaceState {
                         workspace_open: row.get::<_, i64>(0)? != 0,
                         dock_mode: row.get::<_, i64>(1)? != 0,
-                        dock_fraction: clamp_dock_fraction(row.get::<_, f64>(2)?),
                         layout_mode: normalize_layout_mode(&layout_raw),
-                        focused_id: row.get(4)?,
-                        zoomed_id: row.get(5)?,
+                        focused_id: row.get(3)?,
+                        zoomed_id: row.get(4)?,
                     })
                 },
             )
@@ -237,6 +253,43 @@ impl Db {
         Ok(())
     }
 
+    pub fn reorder_pty_sessions(
+        &self,
+        ordered_ids: &[String],
+        updated_at: u64,
+    ) -> Result<(), DbError> {
+        let mut conn = self.conn()?;
+        let tx = conn.transaction()?;
+        let existing_ids: Vec<String> = {
+            let mut stmt = tx.prepare(
+                "SELECT id FROM pty_workspace_sessions ORDER BY position ASC, created_at ASC",
+            )?;
+            let rows = stmt.query_map([], |row| row.get(0))?;
+            rows.collect::<rusqlite::Result<Vec<_>>>()?
+        };
+        let mut final_order: Vec<&str> = Vec::with_capacity(existing_ids.len());
+        for id in ordered_ids {
+            if existing_ids.iter().any(|known| known == id)
+                && !final_order.iter().any(|added| *added == id.as_str())
+            {
+                final_order.push(id.as_str());
+            }
+        }
+        for id in &existing_ids {
+            if !final_order.iter().any(|added| *added == id.as_str()) {
+                final_order.push(id.as_str());
+            }
+        }
+        for (position, id) in final_order.iter().enumerate() {
+            tx.execute(
+                "UPDATE pty_workspace_sessions SET position = ?1, updated_at = ?2 WHERE id = ?3",
+                params![position as i64, updated_at as i64, id],
+            )?;
+        }
+        tx.commit()?;
+        Ok(())
+    }
+
     pub fn delete_pty_session(&self, id: &str) -> Result<(), DbError> {
         let mut conn = self.conn()?;
         let tx = conn.transaction()?;
@@ -265,19 +318,17 @@ impl Db {
         let conn = self.conn()?;
         conn.execute(
             "INSERT INTO pty_workspace_state \
-             (id, workspace_open, dock_mode, dock_fraction, layout_mode, focused_id, zoomed_id) \
-             VALUES (1, ?1, ?2, ?3, ?4, ?5, ?6) \
+             (id, workspace_open, dock_mode, layout_mode, focused_id, zoomed_id) \
+             VALUES (1, ?1, ?2, ?3, ?4, ?5) \
              ON CONFLICT(id) DO UPDATE SET \
                 workspace_open = excluded.workspace_open, \
                 dock_mode = excluded.dock_mode, \
-                dock_fraction = excluded.dock_fraction, \
                 layout_mode = excluded.layout_mode, \
                 focused_id = excluded.focused_id, \
                 zoomed_id = excluded.zoomed_id",
             params![
                 i64::from(state.workspace_open),
                 i64::from(state.dock_mode),
-                clamp_dock_fraction(state.dock_fraction),
                 normalize_layout_mode(&state.layout_mode),
                 normalize_optional(state.focused_id.as_deref()),
                 normalize_optional(state.zoomed_id.as_deref()),

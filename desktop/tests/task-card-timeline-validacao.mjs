@@ -1,10 +1,10 @@
-// Card vivo de execução: o que sai da conversa para o card e onde o card entra na thread.
+// Linha do tempo da thread: filtragem de ruído de execução, artefatos produzidos e ordenação de decisões.
 // Execução: cd desktop && node tests/task-card-timeline-validacao.mjs
 import assert from 'node:assert/strict'
 import { createJiti } from 'jiti'
 
 const jiti = createJiti(import.meta.url)
-const { buildTimeline, executionExtras, partitionThread } = jiti('../src/features/team/timeline.ts')
+const { artifactExtras, buildTimeline, partitionThread } = jiti('../src/features/team/timeline.ts')
 
 const results = []
 
@@ -25,8 +25,8 @@ const runPrompt = (time) => message('user', 'lead', 'Execute o item "Vídeo".\n\
 const result = (time) => ({ type: 'task-result', projectId: 1, objective: 'Vídeo', concluded: true, turns: 3, agents: [], time })
 const artifact = (id, createdAt) => ({ id, kind: 'documento', title: id, summary: '', itemId: 'item-1', createdAt, updatedAt: createdAt })
 
-const first = { id: 1, startedAt: 10 * MINUTE, endedAt: 20 * MINUTE }
-const second = { id: 2, startedAt: 30 * MINUTE, endedAt: null }
+const first = { id: 1, startedAt: 10 * MINUTE, endedAt: 20 * MINUTE, sentAt: [10 * MINUTE] }
+const second = { id: 2, startedAt: 30 * MINUTE, endedAt: null, sentAt: [30 * MINUTE] }
 
 test('troca entre agentes, pedido de execução e resultado vão para o card da execução', () => {
   const entries = [
@@ -69,26 +69,68 @@ test('o resultado gravado logo após o fim da execução ainda entra no card del
   assert.equal(visible.length, 0)
 })
 
-test('o card entra antes do pedido do usuário que abriu a execução e o artefato na hora em que foi criado', () => {
+test('artefato produzido entra na linha do tempo na hora em que foi criado', () => {
   const ask = message('user', 'lead', 'Bora fazer o vídeo', 9 * MINUTE)
   const reply = message('lead', 'user', 'Roteiro pronto', 18 * MINUTE)
-  const extras = executionExtras([first], [artifact('roteiro', 15 * MINUTE)])
+  const extras = artifactExtras([artifact('roteiro', 15 * MINUTE)])
   const items = buildTimeline([ask, reply], false, extras)
   assert.deepEqual(
     items.map((item) => item.type),
-    ['entry', 'task-run', 'artifact', 'entry'],
+    ['entry', 'artifact', 'entry'],
   )
-  assert.equal(items[1].executionId, 1)
+  assert.equal(items[1].key, 'artifact-roteiro')
 })
 
 test('extras depois da última mensagem ainda aparecem e as chaves não se repetem', () => {
-  const extras = executionExtras([second], [artifact('pdf', 40 * MINUTE)])
+  const extras = artifactExtras([artifact('pdf', 40 * MINUTE)])
   const items = buildTimeline([message('user', 'lead', 'oi', MINUTE)], false, extras)
   assert.deepEqual(
     items.map((item) => item.type),
-    ['entry', 'task-run', 'artifact'],
+    ['entry', 'artifact'],
   )
   assert.equal(new Set(items.map((item) => item.key)).size, items.length)
+})
+
+const decisionExtra = (decisionId, agent, time) => ({
+  time,
+  agent,
+  item: { type: 'decision', key: `decisao-${decisionId}`, decisionId },
+})
+
+test('decisão/consent criada durante o turno do agente aparece depois da mensagem dele ao usuário', () => {
+  const m1 = message('ember', 'user', 'Aguarda confirmação no card nº 31', 10 * MINUTE + 15_000)
+  const r1 = result(10 * MINUTE + 16_000)
+  const m2 = message('ember', 'user', 'Reenviei (decisão nº 32)', 11 * MINUTE + 15_000)
+  const r2 = result(11 * MINUTE + 16_000)
+  const extras = [
+    decisionExtra(31, 'ember', 10 * MINUTE + 10_000),
+    decisionExtra(32, 'ember', 11 * MINUTE + 10_000),
+  ]
+  const items = buildTimeline([m1, r1, m2, r2], false, extras)
+  assert.deepEqual(
+    items.map((item) => (item.type === 'decision' ? `decision:${item.decisionId}` : item.entry.type)),
+    ['message', 'decision:31', 'task-result', 'message', 'decision:32', 'task-result'],
+  )
+})
+
+test('decisão sem mensagem do agente antes da fala do usuário permanece antes da fala do usuário', () => {
+  const ask = message('user', 'ember', 'Nova pergunta', 10 * MINUTE + 20_000)
+  const extras = [decisionExtra(40, 'ember', 10 * MINUTE + 10_000)]
+  const items = buildTimeline([ask], false, extras)
+  assert.deepEqual(
+    items.map((item) => item.type),
+    ['decision', 'entry'],
+  )
+})
+
+test('decisão ainda aberta sem mensagem final do agente aparece ao final da linha do tempo', () => {
+  const ask = message('user', 'ember', 'Atualiza o projeto', 10 * MINUTE)
+  const extras = [decisionExtra(50, 'ember', 10 * MINUTE + 5_000)]
+  const items = buildTimeline([ask], false, extras)
+  assert.deepEqual(
+    items.map((item) => item.type),
+    ['entry', 'decision'],
+  )
 })
 
 const failed = results.filter((r) => !r.passed)

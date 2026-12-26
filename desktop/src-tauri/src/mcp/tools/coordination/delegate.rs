@@ -1,4 +1,5 @@
 use super::super::super::registry::Binding;
+use super::super::super::slot::is_consult_kind;
 use super::super::super::slot::Delegation;
 use super::super::super::slot::DelegationIntent;
 use super::super::backlog::ember_delegation_to_leader;
@@ -18,6 +19,7 @@ use super::super::DELEGATION_TO_SELF;
 use super::super::MAX_DELEGATIONS_PER_REPLY;
 use super::super::SYSTEM_FAILURE;
 use super::args::DelegateArgs;
+use super::broadcast::delegate_to_everyone;
 use super::snapshot::orchestration_snapshot;
 use crate::agents::Agent;
 use crate::agents::AgentRegistry;
@@ -58,6 +60,23 @@ pub(in crate::mcp::tools) fn delegate(
         .team()
         .map_err(|_| SYSTEM_FAILURE.get(locale).to_string())?;
     let name = args.agent.trim();
+    if team.addresses_everyone(name) {
+        let intent = DelegationIntent {
+            kind: optional_choice(
+                args.kind.as_deref(),
+                REQUEST_KIND_VALUES,
+                KIND_INVALID,
+                locale,
+            )?
+            .map(str::to_string),
+            event: None,
+            item_id: informed_or_current_item(args.item_id.as_deref(), binding),
+            ping_seconds: args.ping_seconds,
+            notify,
+        };
+        check_item(app, binding.project_id, intent.item_id.as_deref())?;
+        return delegate_to_everyone(app, binding, &team, brief, intent);
+    }
     let Some(helper) = team.named(name) else {
         let colleagues: Vec<&str> = team
             .profiles()
@@ -86,34 +105,16 @@ pub(in crate::mcp::tools) fn delegate(
         EVENT_INVALID,
         locale,
     )?;
-    let item_id = args
-        .item_id
-        .as_deref()
-        .map(str::trim)
-        .filter(|item| !item.is_empty())
-        .map(str::to_string)
-        .or_else(|| binding.slot.lock().item_id.clone());
+    let item_id = informed_or_current_item(args.item_id.as_deref(), binding)
+        .or_else(|| infer_unique_card_id(app, binding.project_id, &brief));
     if item_id.is_some() && !notify {
-        // O provedor efetivo pode vir do LLM padrão escolhido pelo usuário, não só do perfil do agente.
-        let provider = crate::orchestrator::fallback::effective_provider_for(
-            app,
-            &app.state::<crate::state::AppState>(),
-            &team,
-            &helper,
-            None,
-        );
-        let missing = match provider {
-            None => Some(DELEGATION_NO_PROVIDER),
-            Some(provider) if !provider.has_tools() => Some(DELEGATION_NO_TOOLS),
-            Some(_) => None,
-        };
-        if let Some(key) = missing {
+        if let Some(key) = missing_card_provider(app, &team, &helper) {
             return Err(format(locale, key, &[("agent", team.name_of(&helper))]));
         }
     }
     check_item(app, binding.project_id, item_id.as_deref())?;
     let solo_mode = is_solo_card(app, binding.project_id, item_id.as_deref());
-    let is_observer_consult = matches!(kind, Some("revisar") | Some("pesquisar"));
+    let is_observer_consult = is_consult_kind(kind);
     if solo_mode && !notify && binding.agent != Agent::ember() && !is_observer_consult {
         return Err(text(locale, DELEGATION_SOLO_CARD).to_string());
     }
@@ -162,24 +163,15 @@ pub(in crate::mcp::tools) fn delegate(
     };
     let mut slot = binding.slot.lock();
     // Reenviar ao mesmo agente, tipo e item costuma ser correção do pedido: vale o último.
-    let headline = match slot
-        .delegations
-        .iter()
-        .position(|registered| registered.same_slot(&delegation.agent, &delegation.intent))
-    {
-        Some(index) => {
-            let headline = format(
-                locale,
-                DELEGATION_REPLACED,
-                &[("agent", team.name_of(&delegation.agent))],
-            );
-            slot.delegations[index] = delegation;
-            headline
-        }
-        None => {
-            slot.delegations.push(delegation);
-            DELEGATION_REGISTERED.get(locale).to_string()
-        }
+    let target = delegation.agent.clone();
+    let headline = if register_delegation(&mut slot.delegations, delegation) {
+        format(
+            locale,
+            DELEGATION_REPLACED,
+            &[("agent", team.name_of(&target))],
+        )
+    } else {
+        DELEGATION_REGISTERED.get(locale).to_string()
     };
     Ok(delegation_registered(
         &headline,
@@ -187,6 +179,52 @@ pub(in crate::mcp::tools) fn delegate(
         &team,
         locale,
     ))
+}
+
+fn informed_or_current_item(informed: Option<&str>, binding: &Binding) -> Option<String> {
+    informed
+        .map(str::trim)
+        .filter(|item| !item.is_empty())
+        .map(str::to_string)
+        .or_else(|| binding.slot.lock().item_id.clone())
+}
+
+// Motivo pelo qual o agente não pode receber trabalho de card. O provedor efetivo pode vir do LLM padrão
+// escolhido pelo usuário, não só do perfil do agente.
+pub(super) fn missing_card_provider(
+    app: &AppHandle,
+    team: &Team,
+    agent: &Agent,
+) -> Option<&'static str> {
+    let provider = crate::orchestrator::fallback::effective_provider_for(
+        app,
+        &app.state::<crate::state::AppState>(),
+        team,
+        agent,
+        None,
+    );
+    match provider {
+        None => Some(DELEGATION_NO_PROVIDER),
+        Some(provider) if !provider.has_tools() => Some(DELEGATION_NO_TOOLS),
+        Some(_) => None,
+    }
+}
+
+// Devolve true quando a delegação substituiu outra da mesma vaga.
+pub(super) fn register_delegation(registered: &mut Vec<Delegation>, delegation: Delegation) -> bool {
+    match registered
+        .iter()
+        .position(|current| current.same_slot(&delegation.agent, &delegation.intent))
+    {
+        Some(index) => {
+            registered[index] = delegation;
+            true
+        }
+        None => {
+            registered.push(delegation);
+            false
+        }
+    }
 }
 
 pub(super) const SOLO_OBSERVER_BANNER: &str = "mcpResults.soloObserverBanner";
@@ -204,6 +242,43 @@ pub(super) fn is_solo_card(app: &AppHandle, project_id: i64, item_id: Option<&st
         .flatten()
         .as_deref()
         == Some("solo")
+}
+
+// Quando o agente esquece `item_id` no `delegate`, mas o briefing cita um único card existente (ex.: "T1" ou "plano-T1"),
+// vincula automaticamente a delegação a esse card para que mensagens e estados fiquem na thread correta.
+fn infer_unique_card_id(app: &AppHandle, project_id: i64, brief: &BriefFields) -> Option<String> {
+    let state = app.state::<DbState>();
+    let db = state.require().ok()?;
+    let snapshot = db.list_backlog(project_id).ok()?;
+    if snapshot.items.is_empty() {
+        return None;
+    }
+    let haystack = format!(
+        "{} {} {}",
+        brief.what.as_deref().unwrap_or(""),
+        brief.why.as_deref().unwrap_or(""),
+        brief.task
+    );
+    let tokens: std::collections::HashSet<&str> = haystack
+        .split(|c: char| !(c.is_ascii_alphanumeric() || c == '-' || c == '_'))
+        .filter(|tok| !tok.is_empty())
+        .map(|tok| tok.strip_prefix("plano-").unwrap_or(tok))
+        .collect();
+    let mut matched: Option<String> = None;
+    for item in snapshot.items {
+        let hit = tokens.contains(item.id.as_str())
+            || item
+                .public_id
+                .as_deref()
+                .is_some_and(|pub_id| tokens.contains(pub_id));
+        if hit {
+            if matched.is_some() {
+                return None;
+            }
+            matched = Some(item.id);
+        }
+    }
+    matched
 }
 
 // Substituir não ocupa vaga nova; o teto é só de pedidos de trabalho, para um aviso não tomar a vaga de uma delegação.

@@ -6,7 +6,7 @@ use crate::commands::attachments;
 use crate::db::{DbError, DbState, Project};
 use crate::orchestrator;
 use crate::projects::{
-    self, FolderInfo, GithubRepoInfo, NewProjectInput, ProjectEdit, ProjectError,
+    self, FolderInfo, GithubRepoInfo, NewProjectInput, ProjectEdit, ProjectError, ProjectPatch,
 };
 use crate::state::AppState;
 
@@ -39,6 +39,16 @@ pub(crate) struct CreateProjectArgs {
 pub(crate) struct UpdateProjectArgs {
     pub id: i64,
     pub input: ProjectEdit,
+}
+
+#[derive(Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub(crate) struct UpdateProjectPatchArgs {
+    pub id: i64,
+    #[serde(default)]
+    pub input: Option<ProjectPatch>,
+    #[serde(flatten)]
+    pub flat: ProjectPatch,
 }
 
 #[derive(Deserialize)]
@@ -127,6 +137,16 @@ pub(crate) fn update_project_exec(
     let state = app.state::<DbState>();
     let db = state.require()?;
     projects::update_project(db, args.id, args.input)
+}
+
+pub(crate) fn patch_project_exec(
+    app: &AppHandle,
+    args: UpdateProjectPatchArgs,
+) -> Result<Project, ProjectError> {
+    let state = app.state::<DbState>();
+    let db = state.require()?;
+    let patch = args.input.unwrap_or(args.flat);
+    projects::patch_project(db, args.id, patch)
 }
 
 pub(crate) fn pin_project_exec(app: &AppHandle, args: PinProjectArgs) -> Result<(), ProjectError> {

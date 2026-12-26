@@ -1,7 +1,9 @@
 mod audio;
 mod config;
+mod engines;
 mod install;
 mod paths;
+mod server;
 mod transcribe;
 
 #[cfg(test)]

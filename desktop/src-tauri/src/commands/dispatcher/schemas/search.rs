@@ -40,6 +40,39 @@ pub(in crate::commands::dispatcher) fn schema_firecrawl(locale: Locale) -> Value
     )
 }
 
+pub(in crate::commands::dispatcher) fn schema_search_workspace_files(locale: Locale) -> Value {
+    obj_schema(
+        json!({
+            "projectId": { "type": "integer" },
+            "rootPath": { "type": ["string", "null"] },
+            "query": {
+                "type": "string",
+                "description": text(locale, "dispatcher.schemas.workspaceSearchQuery"),
+            },
+            "maxResults": {
+                "type": "integer",
+                "minimum": 1,
+                "maximum": 100,
+                "description": text(locale, "dispatcher.schemas.workspaceSearchMaxResults"),
+            },
+        }),
+        &["projectId", "query"],
+    )
+}
+
+pub(in crate::commands::dispatcher) fn schema_find_symbol(_locale: Locale) -> Value {
+    obj_schema(
+        json!({
+            "projectId": { "type": "integer" },
+            "rootPath": { "type": ["string", "null"] },
+            "symbol": { "type": "string" },
+            "maxResults": { "type": ["integer", "null"] },
+            "maxFiles": { "type": ["integer", "null"] },
+        }),
+        &["projectId", "symbol"],
+    )
+}
+
 pub(in crate::commands::dispatcher) fn schema_global_search(locale: Locale) -> Value {
     obj_schema(
         json!({
@@ -150,6 +183,10 @@ pub(in crate::commands::dispatcher) fn schema_history_read(locale: Locale) -> Va
             "messageId": {
                 "type": "integer",
                 "description": text(locale, "dispatcher.schemas.historyReadMessageId"),
+            },
+            "messageRef": {
+                "type": "string",
+                "description": text(locale, "dispatcher.schemas.historyReadMessageRef"),
             },
             "beforeMessageId": {
                 "type": "integer",

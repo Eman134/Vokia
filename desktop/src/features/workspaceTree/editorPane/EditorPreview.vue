@@ -44,12 +44,12 @@ watch(() => props.path, () => (zoomed.value = false))
     :srcdoc="text"
     :title="path"
     sandbox="allow-scripts"
-    class="h-full w-full border-0 bg-white"
+    class="h-full w-full border-0 bg-[#ffffff]"
     data-testid="file-modal-preview-html"
   />
 
   <div v-else-if="kind === 'markdown'" :class="SCROLL_PAGE_CLASSES" data-testid="file-modal-preview-markdown">
-    <MarkdownText :text="text" class="mx-auto max-w-4xl" />
+    <MarkdownText :text="text" :base-path="file.absolutePath" github-html class="mx-auto max-w-4xl" />
   </div>
 
   <div v-else-if="kind === 'document' && file.previewMarkdown" :class="SCROLL_PAGE_CLASSES" data-testid="file-modal-preview-document">

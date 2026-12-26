@@ -3,6 +3,7 @@ import { computed, nextTick, onBeforeUnmount, onMounted, onUnmounted, ref, watch
 import type { RailPage } from '../../../shell/railNav'
 import UiImageViewer from '../../../ui/UiImageViewer.vue'
 import AttachmentChips from '../../attachments/AttachmentChips.vue'
+import { useErrorBalloon } from '../../balloon/useErrorBalloon'
 import DictationWordStream from '../../transcription/DictationWordStream.vue'
 import MicrophoneButton from '../../transcription/MicrophoneButton.vue'
 import CommandMenu from '../CommandMenu.vue'
@@ -100,6 +101,8 @@ const voice = useComposerVoice(draftState)
 const inline = useInlineAttachments({ draft, placeCaret, attachments: props.attachments, field: inputRef, disabled: () => false })
 const highlightSegments = useHighlightSegments(draft, props.attachments)
 const { placeholder, recipient } = useBarPlaceholder(() => props.railPage, recipientPicker.spans)
+// O corretor do navegador sublinharia o rótulo dos chips.
+const hasChips = computed(() => highlightSegments.value.some((segment) => segment.kind !== 'text'))
 const composerHidden = computed(() => !props.interacting || (props.inlinePermission && draft.value === ''))
 const showDeliveryToggle = computed(() => {
   const trimmed = draft.value.trim()
@@ -116,13 +119,25 @@ const queueHint = computed(() => {
   return onlyMentions ? queueSuffix() : null
 })
 
+const { reportError } = useErrorBalloon()
+
 watch(
   () => voice.voice.state.value !== 'idle' || voice.voice.needsSetup.value,
   (active) => emit('dictating', active),
 )
+watch(
+  () => voice.voice.error.value,
+  (err) => {
+    if (err) reportError(err)
+  },
+)
 // O campo é desmontado offline; sem o false final o pai ficaria com o menu aberto sem menu visível.
 watch(menuOpen, (open) => emit('menu-open', open), { immediate: true })
-onUnmounted(() => emit('menu-open', false))
+// A chamada de voz desmonta o campo no meio de um ditado: sem o false a barra ficaria presa aberta.
+onUnmounted(() => {
+  emit('menu-open', false)
+  emit('dictating', false)
+})
 
 watch(draft, (text) => {
   const present = new Set(mentionSpans(text, confirmed.value).map((span) => span.agent))
@@ -265,6 +280,7 @@ defineExpose({ isFocused, selectRecipient: recipientPicker.select })
         :aria-controls="menuOpen && menus.menuCount.value > 0 ? menus.listboxId : undefined"
         :aria-activedescendant="menus.activeOptionId.value"
         :class="INPUT_CLASSES"
+        :spellcheck="!hasChips"
         :placeholder="voice.voice.liveWords.value.length > 0 ? '' : placeholder"
         :disabled="locked"
         @keydown="menus.onKeydown"
@@ -282,6 +298,7 @@ defineExpose({ isFocused, selectRecipient: recipientPicker.select })
       :state="voice.voice.state.value"
       :elapsed-seconds="voice.voice.elapsedSeconds.value"
       :needs-setup="voice.voice.needsSetup.value"
+      :no-signal="voice.voice.noSignal.value"
       :error="voice.voice.error.value"
       :disabled="locked"
       test-id="action-bar-mic"

@@ -132,10 +132,43 @@ async function checkRenameSection(id) {
   await sleep(SETTLE_MS)
   const field = await evaluate(`(() => { const e = document.activeElement; return { tag: e?.tagName, value: e?.value, start: e?.selectionStart, end: e?.selectionEnd } })()`)
   check('renomear põe o nome atual num campo já selecionado', field.tag === 'INPUT' && field.value === SECTION_NAME && field.start === 0 && field.end === SECTION_NAME.length, field)
-  await typeText(SECTION_RENAMED)
+  // Tecla a tecla: inserir o nome de uma vez não revela um campo que reseleciona o texto a cada caractere.
+  for (const char of SECTION_RENAMED) await send('Input.dispatchKeyEvent', { type: 'char', text: char })
+  await sleep(SETTLE_MS)
+  const typed = await evaluate(`document.activeElement?.value ?? null`)
+  check('digitar tecla a tecla mantém o nome inteiro', typed === SECTION_RENAMED, typed)
   await pressEnter()
   const shown = await evaluate(`${section}.querySelector('header button span:nth-child(2)')?.textContent.trim() ?? null`)
   check('Enter grava o novo nome da seção', shown === SECTION_RENAMED, shown)
+}
+
+async function checkVokiaTeam(otherSectionId) {
+  const team = `document.querySelector('[data-testid=agent-section-time-padrao]')`
+  const name = await evaluate(`${team}?.querySelector('header button span:nth-child(2)')?.textContent.trim() ?? null`)
+  check('a seção fixa se chama "Vokia Team"', name === 'Vokia Team', name)
+  const actions = await evaluate(`[...${team}.querySelectorAll('header button[aria-label]')].map((b) => b.getAttribute('aria-label'))`)
+  const rename = await translate('agents.sections.rename')
+  const remove = await translate('agents.sections.delete')
+  check('o Vokia Team não oferece renomear nem excluir', !actions.includes(rename) && !actions.includes(remove), actions)
+  for (const agent of ['Ember', 'Advisor']) {
+    check(`${agent} começa no Vokia Team`, (await evaluate(SECTION_OF_CARD(agent))) === 'time-padrao', await evaluate(SECTION_OF_CARD(agent)))
+  }
+  const from = await centerOf(CARD('Ember'))
+  const to = await centerOf(`document.querySelector('[data-testid=agent-section-${otherSectionId}] header')`)
+  await mouse('mouseMoved', from.x, from.y)
+  await mouse('mousePressed', from.x, from.y)
+  for (let step = 1; step <= DRAG_STEPS; step += 1) {
+    await mouse('mouseMoved', from.x + ((to.x - from.x) * step) / DRAG_STEPS, from.y + ((to.y - from.y) * step) / DRAG_STEPS, { buttons: 1 })
+  }
+  await mouse('mouseReleased', to.x, to.y)
+  await sleep(SETTLE_MS)
+  check('arrastar o Ember não o tira do Vokia Team', (await evaluate(SECTION_OF_CARD('Ember'))) === 'time-padrao', await evaluate(SECTION_OF_CARD('Ember')))
+  await clickElement(CARD('Ember'))
+  await sleep(SETTLE_MS)
+  await clickElement(`document.querySelector('[data-testid=agent-more-options-toggle]')`)
+  await sleep(SETTLE_MS)
+  check('a ficha do Ember não oferece trocar de seção', !(await exists(`document.querySelector('[data-testid=agent-section-select]')`)))
+  await screenshot('agentes-vokia-team')
 }
 
 async function checkDragBetweenSections(id) {
@@ -283,15 +316,18 @@ await evaluate(`${I18N_JS}.locale = 'pt-BR'`)
 await evaluate(`window.__errs = []; window.addEventListener('error', (e) => window.__errs.push(String(e.message))); window.addEventListener('unhandledrejection', (e) => window.__errs.push(String(e.reason)))`)
 await navigate('agentes')
 await sleep(SETTLE_MS * 2)
+// A página abre em Fluxos; o painel testado é a aba Agentes.
+await clickByText(await translate('agents.tabAgents'))
 const agentId = await createCustomAgent()
 await sleep(SETTLE_MS)
 await waitUntil(() => evaluate(`Boolean(${LIST})`), 5000)
-info('seções carregadas', await evaluate(`(() => { const s = ${GLOBALS_JS}.$pinia._s.get('agentSections'); return s ? { count: s.sections?.length, has: s.hasSections } : 'sem store agentSections' })()`))
-check('a lista vem dividida em seções, com a seção padrão semeada', await evaluate(`Boolean(${LIST})`))
+info('seções carregadas', await evaluate(`(() => { const s = ${GLOBALS_JS}.$pinia._s.get('agentSections'); return s ? { count: s.sections?.length } : 'sem store agentSections' })()`))
+check('a lista vem dividida em seções, com o Vokia Team', await evaluate(`Boolean(${LIST})`))
 await screenshot('agentes-inicial')
 await checkDomainFiltersAndSearch()
 const sectionId = await checkCreateSection()
 await checkRenameSection(sectionId)
+await checkVokiaTeam(sectionId)
 await checkDragBetweenSections(sectionId)
 await checkSheetAutosave(agentId)
 await checkModelPicker()

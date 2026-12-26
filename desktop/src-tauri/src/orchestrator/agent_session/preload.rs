@@ -14,7 +14,7 @@ use crate::roles::RoleRegistry;
 use crate::session_key::SessionKey;
 use crate::state::AppState;
 
-use super::mcp_launch::{McpLaunch, offers_shell, shell_dir};
+use super::mcp_launch::{McpLaunch, offers_shell, ProjectShell};
 use super::session_store::{Place, SessionStore};
 use super::settings::auto_triage_enabled;
 use super::super::error::FlowError;
@@ -96,15 +96,15 @@ pub(in crate::orchestrator) fn open_preloaded_session(
     project_context: &str,
     candidate: &ResolvedCandidate,
 ) -> Result<PreloadedSession, FlowError> {
+    let is_ember = agent == &Agent::ember();
     let scope = tool_scope(orchestration, agent);
     let mcp = if candidate.provider.has_tools() {
-        McpLaunch::new(
+        McpLaunch::for_agent(
             app,
-            project_id,
+            ProjectShell { id: project_id, dir: project_dir, level: permission_level },
             agent,
             &display_name(team, agent),
-            scope,
-            shell_dir(permission_level, project_dir),
+            orchestration,
         )?
     } else {
         None
@@ -121,6 +121,11 @@ pub(in crate::orchestrator) fn open_preloaded_session(
         .map_err(FlowError::Roles)?;
     let locale = crate::i18n::locale_from_app(app);
     let web_search_configured = super::super::web_search::is_web_search_configured_for_app(app);
+    let global = if is_ember {
+        None
+    } else {
+        global_instructions(app, candidate.provider.protocol, &candidate.provider.id)
+    };
     let base = role_with_options(
         profile,
         registered_role.as_ref(),
@@ -129,8 +134,7 @@ pub(in crate::orchestrator) fn open_preloaded_session(
         project_context,
         tool_mode,
         scope,
-        global_instructions(app, candidate.provider.protocol, &candidate.provider.id)
-            .as_deref(),
+        global.as_deref(),
         candidate.provider.has_native_web_search,
         web_search_configured,
         locale,

@@ -43,9 +43,8 @@ test('termo vazio ou só com espaços não acha nada', () => {
   assert.deepEqual(findMatchKeys(timeline, '   '), [])
 })
 
-test('cards de execução, decisões e entradas sem texto de mensagem não entram', () => {
+test('decisões e entradas sem texto de mensagem não entram', () => {
   const timeline = [
-    { type: 'task-run', key: 'r1', executionId: 1 },
     { type: 'decision', key: 'd1', decisionId: 1 },
     entry({ type: 'notice', time: 5, text: 'deploy em notice' }),
     entry(message(6, 'ember', 'deploy real')),

@@ -21,7 +21,7 @@ pub(super) async fn run_fresh(
         &call.role,
         &call.model,
         access,
-        None,
+        call.resume_session.as_deref(),
         open_mcp(call)?,
     )?;
     pid.store(live.pid().unwrap_or(NO_PID), Ordering::SeqCst);

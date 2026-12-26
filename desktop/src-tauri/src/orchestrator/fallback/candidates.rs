@@ -210,6 +210,7 @@ pub fn resolve_candidates_with(
             effort: reasoning_effort,
         };
         let is_free_pick = provider.free_models.contains(&chosen.model);
+        let preferred = chosen.model.clone();
         let ModelChoice {
             tier,
             model: model_raw,
@@ -231,7 +232,10 @@ pub fn resolve_candidates_with(
                     .constrain(policy.agent.as_ref(), explicit_tier, routed)
             }
         };
-        let base_model = resolve_model_for_provider(&provider, tier, &model_raw);
+        // Nível sem modelo cadastrado não substitui a escolha do usuário: o padrão da CLI pode até custar mais.
+        let tier_is_empty = tier.is_some_and(|tier| provider.tiers.get(tier).trim().is_empty());
+        let explicit = if model_raw.trim().is_empty() && tier_is_empty { &preferred } else { &model_raw };
+        let base_model = resolve_model_for_provider(&provider, tier, explicit);
         let model = provider.resolve_model_with_effort(&base_model, reasoning_effort.as_deref());
         if !seen.insert((cli.clone(), model.clone())) {
             continue;

@@ -8,7 +8,7 @@ import { trapFocus } from '../backlog/dialogFocus'
 import { normalizeTag } from '../backlog/tags'
 import { useProjects } from '../projects/useProjects'
 import MarkdownText from '../team/MarkdownText.vue'
-import { pickArtifactFile, type ArtifactDocument, type ArtifactKindId, type ArtifactKindInfo } from './artifactApi'
+import { LINK_KIND, pickArtifactFile, type ArtifactDocument, type ArtifactKindId, type ArtifactKindInfo } from './artifactApi'
 import { EDITOR_TITLE_MAX_CHARS } from './artifactsCopy'
 import { useArtifacts } from './useArtifacts'
 
@@ -50,7 +50,7 @@ const dialog = ref<HTMLElement>()
 let previousFocus: HTMLElement | null = null
 
 const editing = computed(() => props.document !== undefined)
-const kindOptions = computed(() => artifacts.kinds.map((info) => ({ label: info.label, value: info.kind })))
+const kindOptions = computed(() => artifacts.kinds.filter((info) => info.kind !== LINK_KIND).map((info) => ({ label: info.label, value: info.kind })))
 const initialKind = props.document?.kind ?? artifacts.kinds[0]?.kind ?? 'documento'
 
 function templateOf(kind: ArtifactKindId): string {
@@ -195,6 +195,7 @@ async function reload(): Promise<void> {
 </script>
 
 <template>
+  <Teleport to="body">
   <div :class="OVERLAY_CLASSES" @click.self="requestClose">
     <div :class="FRAME_CLASSES">
       <UiCloseButton class="absolute right-3 top-3 z-10" @press="requestClose" />
@@ -313,7 +314,7 @@ async function reload(): Promise<void> {
           :class="CONTROL_CLASSES"
         />
         <div v-else class="max-h-96 min-h-40 overflow-y-auto rounded-md border border-line bg-surface p-3" data-testid="artifact-preview">
-          <MarkdownText v-if="body.trim()" :text="body" />
+          <MarkdownText v-if="body.trim()" :text="body" github-html />
           <p v-else class="text-small text-muted">{{ t('artifacts.editor.previewEmpty') }}</p>
         </div>
       </div>
@@ -341,4 +342,5 @@ async function reload(): Promise<void> {
     </section>
     </div>
   </div>
+  </Teleport>
 </template>

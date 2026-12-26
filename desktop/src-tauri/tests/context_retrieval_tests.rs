@@ -32,7 +32,7 @@ fn flint() -> Agent {
 
 fn temp_dir(tag: &str) -> PathBuf {
     static NEXT: AtomicU32 = AtomicU32::new(0);
-    std::env::temp_dir().join(format!(
+    crate::test_dirs::temp_dir().join(format!(
         "vokia-ctx-ret-{tag}-{}-{}",
         std::process::id(),
         NEXT.fetch_add(1, Ordering::SeqCst)
@@ -666,6 +666,16 @@ fn history_read_e_history_search_recusam_acesso_cross_project() {
         )
         .expect("id msg B");
 
+    let by_id = db
+        .find_message_by_ref(proj_b, 0, Some(msg_b_id))
+        .expect("busca por id")
+        .expect("mensagem B");
+    assert_eq!(by_id.time, 1_700_000_002_000);
+    assert!(db
+        .find_message_by_ref(proj_a, 0, Some(msg_b_id))
+        .expect("busca por id")
+        .is_none());
+
     // 1. Db::history_read com project_id = A e message_id pertencente a B -> CrossProjectAccess.
     let err = db
         .history_read(&HistoryReadQuery {
@@ -714,6 +724,7 @@ fn history_read_e_history_search_recusam_acesso_cross_project() {
         app.handle(),
         Some(&Agent::argo()),
         Some(proj_a),
+        None,
         "history_search",
         json!({ "projectId": proj_b, "query": "termo_comum" }),
     ))
@@ -725,6 +736,7 @@ fn history_read_e_history_search_recusam_acesso_cross_project() {
         app.handle(),
         Some(&Agent::argo()),
         Some(proj_a),
+        None,
         "history_read",
         json!({ "projectId": proj_b }),
     ))
@@ -739,6 +751,7 @@ fn history_read_e_history_search_recusam_acesso_cross_project() {
         let port = crate::mcp::support::port_of(&server);
         let token = server
             .register(Binding {
+                room_id: None,
                 project_id: proj_a,
                 agent: Agent::argo(),
                 agent_name: "Argo".to_string(),
@@ -773,6 +786,33 @@ fn history_read_e_history_search_recusam_acesso_cross_project() {
         assert_eq!(parsed["projectId"], proj_a);
         assert_eq!(parsed["results"].as_array().unwrap().len(), 1);
         assert!(!text.contains("projeto B"));
+
+        // A referência curta copiada pela interface (hora em base 36) abre a mensagem, nas duas grafias.
+        for message_ref in ["msg-loyw3vu0", "msg-1700000001000"] {
+            let ref_reply = crate::mcp::support::send(
+                port,
+                &crate::mcp::support::Request::post(
+                    port,
+                    &token,
+                    json!({
+                        "jsonrpc": "2.0",
+                        "id": 3,
+                        "method": "commands/call",
+                        "params": {
+                            "name": "history_read",
+                            "arguments": { "messageRef": message_ref }
+                        }
+                    }),
+                ),
+            )
+            .await;
+            let result = &ref_reply.json()["result"];
+            assert_eq!(result["isError"], false, "{message_ref}: {result}");
+            assert!(result["content"][0]["text"]
+                .as_str()
+                .unwrap_or_default()
+                .contains("Mensagem do projeto A com termo_comum"));
+        }
 
         // Tentar ler messageId do projeto B pelo MCP vinculado ao projeto A -> isError: true.
         let cross_reply = crate::mcp::support::send(

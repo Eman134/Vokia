@@ -3,7 +3,7 @@ use serde::{Deserialize, Deserializer, Serialize, Serializer};
 use crate::claude::{ConsoleKind, LimitName, TurnActivity, TurnUsage};
 use crate::orchestrator::fallback::TemporaryOverride;
 use crate::orchestrator::RequestOutcome;
-use crate::permissions::ExecutionMode;
+use crate::permissions::{ExecutionMode, ExecutionOrigin};
 
 pub use crate::agents::Agent;
 
@@ -307,6 +307,10 @@ pub enum VokiaEvent {
         root_command: Option<String>,
         #[serde(default, skip_serializing_if = "Option::is_none")]
         channel_id: Option<i64>,
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        item_id: Option<String>,
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        room_id: Option<String>,
     },
     #[serde(rename_all = "camelCase")]
     PermissionClosed {
@@ -325,6 +329,10 @@ pub enum VokiaEvent {
         // Modo de execução que aprovou o pedido; ausente quando foi uma regra salva.
         #[serde(default, skip_serializing_if = "Option::is_none")]
         mode: Option<ExecutionMode>,
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        channel_id: Option<i64>,
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        item_id: Option<String>,
     },
     // O contexto de um agente foi compactado (sessão rotacionada com pacote de passagem); tamanhos em tokens, o "depois" estimado.
     #[serde(rename_all = "camelCase")]
@@ -358,7 +366,8 @@ pub enum VokiaEvent {
     // Modo de execução do projeto mudou: a interface atualiza a Actionbar e o aviso ao vivo.
     #[serde(rename_all = "camelCase")]
     ExecutionModeChanged {
-        project_id: i64,
+        #[serde(flatten)]
+        origin: ExecutionOrigin,
         mode: ExecutionMode,
     },
     #[serde(rename_all = "camelCase")]
@@ -375,6 +384,8 @@ pub enum VokiaEvent {
         item_id: Option<String>,
         #[serde(default, skip_serializing_if = "Option::is_none")]
         channel_id: Option<i64>,
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        room_id: Option<String>,
     },
     #[serde(rename_all = "camelCase")]
     DecisionResolved {

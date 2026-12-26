@@ -4,6 +4,7 @@ import { useI18n } from 'vue-i18n'
 import UiButton from '../../ui/UiButton.vue'
 import UiSegmented from '../../ui/UiSegmented.vue'
 import AgentPortrait from '../team/AgentPortrait.vue'
+import MarkdownText from '../team/MarkdownText.vue'
 import type { Agent } from '../team/events'
 import { useRoster } from '../team/useRoster'
 import { DEFAULT_RECIPIENT } from '../team/agents'
@@ -171,7 +172,7 @@ function onCardAction(action: TaskCardAction): void {
             {{ index < PLAN_STEPS.length - 1 ? '✓' : '…' }} {{ step }}
           </li>
         </ol>
-        <p v-if="current.interim" class="whitespace-pre-wrap text-caption text-muted">{{ current.interim }}</p>
+        <MarkdownText v-if="current.interim" class="text-caption text-muted" :text="current.interim" />
         <template v-if="pendingQuestion">
           <p class="text-control text-ink">{{ t('backlog.plan.panel.pendingQuestion') }}</p>
           <UiButton class="self-start" variant="approve" size="sm" @press="decisions.setOpen(true)">{{ t('decisions.answer') }}</UiButton>

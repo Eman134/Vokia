@@ -1,11 +1,23 @@
+use tauri::{AppHandle, Manager};
+
+use crate::agents::AgentRegistry;
 use crate::db::Db;
-use crate::i18n::{format, text, Locale};
+use crate::i18n::{format, locale_from_app, text};
 use crate::orchestrator::now_millis;
 
 pub(super) const USER_WRITER: &str = "user";
 pub(super) const UNDO_WRITER: &str = "undo";
 // Gravações seguidas do mesmo autor dentro desta janela são um turno só: um snapshot "antes" por turno.
 const TURN_WINDOW_MS: i64 = 15 * 60 * 1000;
+
+// O agente assina com o nome de exibição; o turno é encerrado e desfeito pelo id.
+pub(super) fn writer_id(app: &AppHandle, writer: &str) -> String {
+    app.state::<AgentRegistry>()
+        .team()
+        .ok()
+        .and_then(|team| team.named(writer))
+        .map_or_else(|| writer.to_string(), |agent| agent.as_str().to_string())
+}
 
 // O turno continua se o último snapshot é do mesmo autor e recente; qualquer outro autor no meio abre um novo.
 // Snapshot que já recebeu a conversa é de um turno encerrado: a próxima gravação do agente abre outro.
@@ -20,9 +32,11 @@ fn continues_turn(db: &Db, project_id: i64, id: &str, writer: &str) -> bool {
 }
 
 // Guarda o estado anterior na primeira gravação de cada turno, para "desfazer o turno" voltar a ele inteiro.
-pub(super) fn snapshot_before_write(db: &Db, locale: Locale, project_id: i64, id: &str, author: Option<&str>) {
+pub(super) fn snapshot_before_write(app: &AppHandle, db: &Db, project_id: i64, id: &str, author: Option<&str>) {
+    let locale = locale_from_app(app);
     let writer = author.unwrap_or(USER_WRITER);
-    if continues_turn(db, project_id, id, writer) {
+    let writer_id = writer_id(app, writer);
+    if continues_turn(db, project_id, id, &writer_id) {
         return;
     }
     let label = if writer == USER_WRITER {
@@ -30,5 +44,5 @@ pub(super) fn snapshot_before_write(db: &Db, locale: Locale, project_id: i64, id
     } else {
         format(locale, "prototype.history.beforeTurn", &[("agent", writer)])
     };
-    let _ = db.save_artifact_version(project_id, id, Some(&label), Some(writer));
+    let _ = db.save_artifact_version(project_id, id, Some(&label), Some(&writer_id));
 }

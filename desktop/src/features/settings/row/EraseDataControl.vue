@@ -5,6 +5,7 @@ import { useNavigation } from '../../../shell/useNavigation'
 import UiConfirm from '../../../ui/UiConfirm.vue'
 import { useConsole } from '../../console/useConsole'
 import { useAvatarProfiles } from '../../identities/useAvatarProfiles'
+import { useGuidedTour } from '../../onboarding/useGuidedTour'
 import { useProjects } from '../../projects/useProjects'
 import { useFeed } from '../../team/useFeed'
 import { useTheme } from '../../theme/useTheme'
@@ -26,6 +27,7 @@ async function reloadAfterErase(): Promise<void> {
   await useFeed().restoreHistory()
   await useTheme().load()
   await useAvatarProfiles().load()
+  useGuidedTour().resetTour()
   useNavigation().goTo(ONBOARDING_PAGE)
 }
 

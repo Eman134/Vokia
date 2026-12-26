@@ -213,7 +213,7 @@ impl PlanContinuation {
     // Critérios sem evidência, ou líder encerrando com critérios do plano abertos; pergunta real ao usuário não é cobrada.
     fn pending_verification(&mut self, input: &TurnEndInput) -> Option<ContinuationDecision> {
         let leader_with_open_criteria = input.is_leader && input.has_pending_plan_criteria;
-        let unverified_turn = input.executed_action_tool && !input.has_verification_evidence;
+        let unverified_turn = input.executed_action_tool && input.changed_project && !input.has_verification_evidence;
         if input.pending_verification_items.is_empty()
             || !(leader_with_open_criteria || unverified_turn)
             || is_waiting_for_human(&input.reply_text)

@@ -2,7 +2,7 @@
 
 Requisitos que **ainda não estão implementados** ou estão parciais. O backlog é temporário: quando um requisito fica pronto, o arquivo sai de `backlog/` e o comportamento passa a ser descrito em [vokia-visao-de-produto.md](vokia-visao-de-produto.md), que é a referência do produto.
 
-Revisado no código em 2026-12-19 (v0.40.2). Os requisitos concluídos (001–009, 011–017, 021–032, 035–040, 042, 044, 045, 052–056, 058, 062–070, 072–075, 077–101, 104, 105, 115, 132, 133, 141, 147, 149, 151) foram removidos; `019` e `020` foram movidos para plano futuro em [IDEIAS.md](IDEIAS.md).
+Revisado no código em 2026-12-23. Os requisitos concluídos (001–009, 011–018, 021–040, 042, 044, 045, 048, 052–056, 058, 062–070, 072–075, 077–101, 104, 105, 115, 122, 123, 125, 132, 133, 139, 141, 147, 149, 151, 155) foram removidos; `019` e `020` foram movidos para plano futuro em [IDEIAS.md](IDEIAS.md).
 
 ## A · Barra de ação
 
@@ -12,15 +12,12 @@ Revisado no código em 2026-12-19 (v0.40.2). Os requisitos concluídos (001–00
 
 ## B · Fora do app
 
-| ID | Nome | Situação | Documento |
-| --- | --- | --- | --- |
-| 018 | Barra fora do app: ícone na bandeja | A bandeja tem "Abrir Vokia" e "Sair"; falta o painel com estado, decisões e limites. *(Widgets `019` e `020` movidos para plano futuro.)* | [018](backlog/018.md) |
+Todos os itens desta seção foram concluídos ou movidos para plano futuro (`018` concluído; widgets `019` e `020` em [IDEIAS.md](IDEIAS.md)).
 
 ## C · Telas de sistema e conversa
 
 | ID | Nome | Situação | Documento |
 | --- | --- | --- | --- |
-| 033 | Telas de sistema: splash, atualização, vazio e CLI ausente | Splash e atualização prontos; `EmptyBoardGuide` cobre o quadro vazio e o seletor de modelo avisa CLI ausente; falta a tela de sistema de CLI ausente na abertura do app. | [033](backlog/033.md) |
 | 034 | Menção @todos e reações nas mensagens *(baixa prioridade)* | Pendente (`todos` é só um nome reservado). | [034](backlog/034.md) |
 
 ## G · Entrega e orquestração
@@ -31,7 +28,6 @@ Revisado no código em 2026-12-19 (v0.40.2). Os requisitos concluídos (001–00
 | 043 | Dependência entre cards | Pendente (só existe dependência entre etapas do mesmo plano). | [043](backlog/043.md) |
 | 046 | Comparar agentes na mesma tarefa | Pendente. | [046](backlog/046.md) |
 | 047 | Automações e gatilhos | Pendente. | [047](backlog/047.md) |
-| 048 | Issues do GitHub e do Linear no backlog | Pendente. | [048](backlog/048.md) |
 | 049 | Limite de trabalho em andamento e tempo de ciclo | Pendente. | [049](backlog/049.md) |
 | 050 | Separar decisão e efeito na orquestração | Pendente (o `decision/` atual é o Vokia Decision, outro assunto). | [050](backlog/050.md) |
 | 051 | Acesso remoto e celular | Pendente. Fora do marco 1.0.0. | [051](backlog/051.md) |
@@ -44,7 +40,6 @@ Revisado no código em 2026-12-19 (v0.40.2). Os requisitos concluídos (001–00
 | 059 | Visão em lista para consulta | Pendente no quadro de Tasks (Artefatos já tem lista). | [059](backlog/059.md) |
 | 060 | Limite de trabalho visível na coluna | Pendente; depende de 049. | [060](backlog/060.md) |
 | 061 | Painel lateral no lugar do modal do card | Pendente. | [061](backlog/061.md) |
-| 155 | Work global com threads agrupadas por projeto | Torna a lista do Work global, agrupada por projeto com "Precisa de você" e selos, mantendo cada conversa presa a um projeto. | [155](backlog/155.md) |
 
 ## I · Contexto e memória
 
@@ -83,10 +78,7 @@ Concluída: os itens 104 a 108 já estão no produto (ver `vokia-visao-de-produt
 | ID | Nome | O que faz | Documento |
 | --- | --- | --- | --- |
 | 121 | Renderização rica no chat | Mostra fórmulas, diagramas, HTML e colagens grandes de forma legível, offline. | [121](backlog/121.md) |
-| 122 | Estado Enviando e feedback fora de Conversas | Entregue: o balão do pedido da barra fica fixo e acompanha Enviando → Trabalhando → resposta resumida (ou falha) com "Ver conversa"; fora da página Conversas. | [122](backlog/122.md) |
-| 123 | Rolagem virtual e busca na conversa | Entregue: rolagem virtual e busca `Ctrl+F` na conversa aberta (sem caixa/acento, contagem, Enter/Shift+Enter, carrega histórico antigo sob demanda). | [123](backlog/123.md) |
 | 124 | Bash com ! no composer | Roda um comando direto pelo composer, com o resultado visível para o usuário e para o agente. | [124](backlog/124.md) |
-| 125 | Menu nas threads | Dá ações às threads de card na barra lateral das Conversas. | [125](backlog/125.md) |
 
 ### Etapa 4 · Quadro e projetos
 
@@ -114,7 +106,6 @@ Concluída: os itens 104 a 108 já estão no produto (ver `vokia-visao-de-produt
 | 136 | Skills dentro de Agentes | Pendente: a página Skills ainda usa `skillsSample.ts` (exemplos). | [136](backlog/136.md) |
 | 137 | Skills do Vokia | Ensina os agentes a usar o Vokia por skills versionadas, em vez de prompts fixos longos. | [137](backlog/137.md) |
 | 138 | Regras globais dos provedores | Aproveita as regras que o usuário já mantém nas CLIs. | [138](backlog/138.md) |
-| 139 | Allowlist de comandos configurável | Entregue: lista editável em Configurações › Permissões (adicionar, remover, restaurar), regras por projeto e leitura por `get_command_allowlist` (MCP/CLI); só o usuário altera. | [139](backlog/139.md) |
 | 140 | Modo computador | Permite que agentes trabalhem fora da pasta do projeto quando o usuário autoriza. | [140](backlog/140.md) |
 
 ### Etapa 7 · Integrações
@@ -132,7 +123,7 @@ Concluída: os itens 104 a 108 já estão no produto (ver `vokia-visao-de-produt
 | --- | --- | --- | --- |
 | 148 | Fast Path / Quick Run | Parcial: modal em `Ctrl+Shift+K`, worktree descartável, Promover e Descartar prontos; falta `vokia-cli quick-run` e comando no dispatcher. | [148](backlog/148.md) |
 | 150 | Preview web e console do dev server por worktree | Sobe dev server na porta da worktree (`4100–4999`) com logs separados e preview integrado no card. | [150](backlog/150.md) |
-| 152 | Orçamento e handoff de modelo por card | Parcial: telemetria, orçamento e modelo preferido por card prontos; falta pausar ao estourar o teto e o handoff na troca de modelo. | [152](backlog/152.md) |
+| 152 | Orçamento e handoff de modelo por card | Parcial: telemetria (`CardTokensPanel`) pronta; orçamento e modelo preferido por card foram removidos de propósito (`4cc6766a`). Falta o handoff compacto na troca de modelo durante o card. | [152](backlog/152.md) |
 | 153 | Edição interativa do plano vivo (`TurnPlan`) | Permite editar, reordenar ou remover passos pendentes do plano do agente em tempo real. | [153](backlog/153.md) |
 
 ### Etapa 9 · Distribuição e licenciamento

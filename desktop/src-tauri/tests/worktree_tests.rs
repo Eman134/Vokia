@@ -5,7 +5,7 @@ use std::sync::atomic::{AtomicU32, Ordering};
 
 use std::collections::HashSet;
 use super::copy::{WORKTREE_INCLUDE_FILE, worktree_include_entries};
-use super::create::{CopySource, WorktreeRequest, create, create_with, create_with_options};
+use super::create::{CopySource, WorktreeRequest, create_with_options};
 use super::error::WorktreeError;
 use super::git::{can_branch, is_git_repo};
 use super::lifecycle::{CleanupOutcome, KeepReason, RemoveOutcome, Worktree, ensure, remove, sweep_dead_worktrees};
@@ -25,7 +25,7 @@ struct Sandbox {
 
 impl Sandbox {
     fn new() -> Sandbox {
-        let root = std::env::temp_dir().join(format!(
+        let root = crate::test_dirs::temp_dir().join(format!(
             "vokia-worktree-{}-{}",
             std::process::id(),
             NEXT_DIR.fetch_add(1, Ordering::SeqCst)
@@ -88,7 +88,7 @@ fn commit(dir: &Path, message: &str) {
 }
 
 fn create_item(sandbox: &Sandbox, item: &str) -> Result<Worktree, WorktreeError> {
-    tauri::async_runtime::block_on(create(&sandbox.project, &sandbox.worktrees, item, None))
+    create_request(sandbox, item, &WorktreeRequest::default())
 }
 
 fn ensure_item(sandbox: &Sandbox, item: &str) -> Result<Worktree, WorktreeError> {
@@ -422,12 +422,13 @@ fn create_request(
     item: &str,
     request: &WorktreeRequest,
 ) -> Result<Worktree, WorktreeError> {
-    tauri::async_runtime::block_on(create_with(
+    tauri::async_runtime::block_on(create_with_options(
         &sandbox.project,
         &sandbox.worktrees,
         item,
         request,
         None,
+        &WorktreeAccelerate::default(),
     ))
 }
 

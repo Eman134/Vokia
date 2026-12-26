@@ -1,6 +1,6 @@
 use std::collections::HashSet;
 use std::sync::atomic::{AtomicBool, Ordering};
-use std::sync::Mutex;
+use std::sync::{Mutex, PoisonError};
 use std::time::Duration;
 
 use serde::{Deserialize, Serialize};
@@ -8,8 +8,8 @@ use tauri::{AppHandle, Manager};
 
 use crate::agents::Agent;
 use crate::db::{
-    parse_activity_timestamp_ms, plan_stage_number, BacklogItem, Db, DbState, LinkedArtifact, StoredDecision,
-    TaskExecution, OUTCOME_DONE, OUTCOME_FAILED,
+    parse_activity_timestamp_ms, plan_stage_number, BacklogItem, Criterion, Db, DbState, LinkedArtifact, StoredDecision,
+    TaskCardUpdate, TaskExecution, OUTCOME_DONE, OUTCOME_FAILED,
 };
 use crate::events::{AgentState, Speaker, VokiaEvent};
 use crate::session_key::SessionKey;
@@ -17,10 +17,11 @@ use crate::state::{AppState, RequestContext};
 
 use super::emit::{emit, now_millis};
 use super::error::FlowError;
+use super::task_card_updates;
 
 // Agrupa as rajadas de eventos de um mesmo card (estado de agente, etapa, quadro) num único card publicado.
 const PUBLISH_DEBOUNCE: Duration = Duration::from_millis(150);
-const IN_REVIEW_COLUMN: &str = "In review";
+pub(super) const IN_REVIEW_COLUMN: &str = "In review";
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize)]
 #[serde(rename_all = "snake_case")]
@@ -63,20 +64,30 @@ pub struct TaskCardMilestone {
     pub at: i64,
 }
 
+// O que o card mostra da task e fica guardado quando ele congela na conversa.
+#[derive(Clone, Debug, Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct TaskCardFace {
+    pub phase: TaskPhase,
+    pub title: String,
+    pub criteria_done: usize,
+    pub criteria_total: usize,
+    pub criteria: Vec<Criterion>,
+    pub stages: Vec<TaskCardStage>,
+}
+
 #[derive(Clone, Debug, Serialize)]
 #[serde(rename_all = "camelCase")]
 pub struct TaskCardSnapshot {
     pub execution: TaskExecution,
-    pub phase: TaskPhase,
-    pub title: String,
+    #[serde(flatten)]
+    pub face: TaskCardFace,
     pub column: Option<String>,
-    pub criteria_done: usize,
-    pub criteria_total: usize,
-    pub stages: Vec<TaskCardStage>,
     pub active: Vec<TaskCardAgent>,
     pub decisions: Vec<StoredDecision>,
     pub artifacts: Vec<LinkedArtifact>,
     pub milestones: Vec<TaskCardMilestone>,
+    pub updates: Vec<TaskCardUpdate>,
 }
 
 // Pedido automático (etapa seguinte, junção de lote) segurado enquanto o card está pausado.
@@ -95,6 +106,7 @@ pub struct PausedRequest {
 pub struct TaskCardQueue {
     dirty: Mutex<HashSet<(i64, String)>>,
     scheduled: AtomicBool,
+    publishing: Mutex<()>,
     paused: Mutex<Vec<PausedRequest>>,
 }
 
@@ -135,6 +147,8 @@ pub(crate) fn schedule_publish(app: &AppHandle, project_id: i64, item_id: &str) 
         let Some(db) = db_state.db() else {
             return;
         };
+        // Duas rodadas ao mesmo tempo gravariam o mesmo envio duas vezes na conversa.
+        let _publishing = state.task_cards.publishing.lock().unwrap_or_else(PoisonError::into_inner);
         let mut roots = HashSet::new();
         for (project_id, item_id) in items {
             let root = execution_root(db, project_id, &item_id);
@@ -169,7 +183,8 @@ fn publish_now(app: &AppHandle, project_id: i64, root: &str) -> Result<(), FlowE
     let Some(execution) = db.executions_of(project_id, root)?.pop() else {
         return Ok(());
     };
-    let card = build_task_card(db, &app.state::<AppState>(), execution)?;
+    let mut card = build_task_card(db, &app.state::<AppState>(), execution)?;
+    task_card_updates::record(db, &mut card, now_millis()? as i64)?;
     emit(
         app,
         VokiaEvent::TaskCardUpdated {
@@ -305,19 +320,25 @@ pub(crate) fn build_task_card(
     } else {
         card.criteria.iter().map(|criterion| criterion.done).collect()
     };
-    Ok(TaskCardSnapshot {
-        phase,
-        title: card.title.clone(),
+    let mut snapshot = TaskCardSnapshot {
+        face: TaskCardFace {
+            phase,
+            title: card.title.clone(),
+            criteria_done: criteria.iter().filter(|done| **done).count(),
+            criteria_total: criteria.len(),
+            criteria: card.criteria.clone(),
+            stages,
+        },
         column: card.column.clone(),
-        criteria_done: criteria.iter().filter(|done| **done).count(),
-        criteria_total: criteria.len(),
-        stages,
         active: live.active,
         decisions,
         artifacts,
         milestones,
+        updates: Vec::new(),
         execution,
-    })
+    };
+    snapshot.updates = task_card_updates::updates_of(db, &card, &snapshot)?;
+    Ok(snapshot)
 }
 
 pub(crate) fn is_item_paused(app: &AppHandle, project_id: i64, item_id: Option<&str>) -> bool {

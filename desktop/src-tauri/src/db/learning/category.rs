@@ -12,15 +12,6 @@ pub enum MemoryCategory {
 }
 
 impl MemoryCategory {
-    pub const ALL: [Self; 6] = [
-        Self::Decision,
-        Self::Architecture,
-        Self::Convention,
-        Self::Domain,
-        Self::Pitfall,
-        Self::Preference,
-    ];
-
     pub fn as_str(self) -> &'static str {
         match self {
             Self::Decision => "decision",

@@ -1,7 +1,7 @@
 use serde::Deserialize;
 use tauri::{AppHandle, Manager};
 
-use crate::agents::{canonical_agent_id, Agent, AgentRegistry};
+use crate::agents::{canonical_agent_id, replica_of, Agent, AgentRegistry};
 use crate::db::{Channel, DbState, GENERAL_CHANNEL_ID};
 use crate::events::Speaker;
 use crate::i18n::{self, locale_from_app, Locale};
@@ -273,6 +273,8 @@ pub(crate) fn post_agent_message(
     let channel_id = if name == GENERAL_CHANNEL {
         Some(GENERAL_CHANNEL_ID)
     } else {
+        // A réplica (flint-2) participa dos canais do agente de que ela saiu.
+        let base = replica_of(agent.as_str()).map_or(agent.as_str(), |(base, _)| base);
         let state = app.state::<DbState>();
         let db = state.require().map_err(|_| post_failed())?;
         let channels = db.list_channels(project_id).map_err(|_| post_failed())?;
@@ -282,7 +284,7 @@ pub(crate) fn post_agent_message(
             .ok_or_else(|| {
                 i18n::format(locale, "commands.channels.channelNotFound", &[("name", &name)])
             })?;
-        if !found.members.iter().any(|member| member == agent.as_str()) {
+        if !found.members.iter().any(|member| member == base) {
             return Err(i18n::text(locale, "commands.channels.notMember").to_string());
         }
         Some(found.id)

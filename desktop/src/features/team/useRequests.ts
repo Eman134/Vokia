@@ -284,9 +284,10 @@ export const useRequests = defineStore('requests', () => {
   }
 
   watch(
-    [() => control.paused, () => feed.pausesLoaded, loaded, () => feed.activity],
-    () => void drain(),
-    { deep: true },
+    [() => control.paused, () => feed.pausesLoaded, loaded, () => Object.keys(feed.activity).length],
+    () => {
+      if (queue.value.length > 0) void drain()
+    },
   )
 
   function startEdit(id: number): boolean {
@@ -348,8 +349,15 @@ export const useRequests = defineStore('requests', () => {
     void removeQueuedRequest(id).catch((error) => {
       feed.feed.push({ type: 'error', message: t('team.requests.removeError', { error: String(error) }) })
     })
-    void dispatch({ ...request, editing: false }, true)
-    void drain()
+    const lane = laneKey(request.projectId, request.to)
+    const sending = { ...request, editing: false }
+    inFlightByLane.set(lane, sending)
+    void dispatch(sending, true).finally(() => {
+      if (inFlightByLane.get(lane)?.id === sending.id) {
+        inFlightByLane.delete(lane)
+      }
+      void drain()
+    })
   }
 
   function removeQueued(id: number): void {
@@ -466,9 +474,10 @@ export const useRequests = defineStore('requests', () => {
       feed.notify(t('team.requests.attachmentsOtherProject'))
       return false
     }
-    // Um id de canal só vale no projeto da tela; texto que aponta outro projeto vai sem canal.
-    const channelId = projectId === screenProjectId ? options?.channelId : undefined
-    const itemId = projectId === screenProjectId ? options?.itemId : undefined
+    // Canal e card valem no projeto informado junto deles ou, sem ele, no da tela; texto que aponta outro projeto vai sem canal.
+    const scopeProjectId = options?.projectId ?? screenProjectId
+    const channelId = projectId === scopeProjectId ? options?.channelId : undefined
+    const itemId = projectId === scopeProjectId ? options?.itemId : undefined
 
     // Ember nunca entra em fila; e mensagens com force === 'now' furam a fila e entram imediatamente (steer).
     if (recipient === DEFAULT_RECIPIENT || options?.force === 'now') {

@@ -10,7 +10,7 @@ const [MODE, PHASE] = process.argv.slice(2)
 const CDP_PORT = process.env.PERSIST_CDP_PORT
 const APP_URL_PREFIX = process.env.PERSIST_APP_URL
 const OUT_DIR = process.env.PERSIST_OUT_DIR ?? 'e2e/evidencias-permissao-inline-conteudo'
-const IDENTIFIER = 'com.vokia.desktop.e2e45'
+const IDENTIFIER = process.env.IDENTIFIER ?? 'com.vokia.desktop.e2e45'
 
 const VOKIA_EVENT = 'vokia://event'
 const SETTLE_MS = 300

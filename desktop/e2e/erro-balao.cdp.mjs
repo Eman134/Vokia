@@ -21,7 +21,7 @@ const DESKTOP = { width: 1440, height: 900, mobile: false, scale: 1 }
 const PHONE = { width: 375, height: 812, mobile: true, scale: 2 }
 
 const kit = createKit({
-  identifier: 'com.vokia.desktop.e2eerrobalao',
+  identifier: process.env.IDENTIFIER ?? 'com.vokia.desktop.e2eerrobalao',
   dataDir: DATA_DIR,
   outDir: OUT_DIR,
   phase: PHASE,

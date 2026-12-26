@@ -44,6 +44,6 @@ export async function selectFolderProject(evaluate, { name, folder, storeJs }) {
     return evaluate(`${storeJs('projects')}.selected?.id === ${created.ok.id}`)
   }, SELECT_TIMEOUT_MS)
   if (!seen) throw new Error(`a store de projetos não selecionou o projeto ${name}`)
-  await evaluate(`${storeJs('navigation')}.goTo('conversas')`)
+  await evaluate(`${storeJs('navigation')}.openConversation()`)
   await sleep(SETTLE_MS)
 }

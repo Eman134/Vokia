@@ -1,4 +1,56 @@
 use std::sync::Mutex;
+use std::time::{SystemTime, UNIX_EPOCH};
+
+use crate::db::Db;
+
+const AWAKE_CONFIG_SETTING_KEY: &str = "awake_config";
+/// Mesmos atalhos oferecidos pela barra superior (`useAwake.ts`).
+pub(crate) const AWAKE_PRESET_MINUTES: [u32; 4] = [15, 30, 60, 120];
+
+/// Modo escolhido pelo usuário, gravado pelo frontend; um timer vencido conta como desligado.
+#[derive(Debug, PartialEq)]
+pub(crate) struct AwakeConfig {
+    pub mode: String,
+    pub timed_minutes: Option<u32>,
+}
+
+impl Default for AwakeConfig {
+    fn default() -> Self {
+        Self { mode: "off".to_string(), timed_minutes: None }
+    }
+}
+
+impl AwakeConfig {
+    pub(crate) fn load(db: &Db) -> Self {
+        let now_ms = SystemTime::now()
+            .duration_since(UNIX_EPOCH)
+            .map(|elapsed| elapsed.as_millis() as f64)
+            .unwrap_or(0.0);
+        db.load_settings()
+            .ok()
+            .and_then(|settings| settings.get(AWAKE_CONFIG_SETTING_KEY).map(|raw| Self::parse(raw, now_ms)))
+            .unwrap_or_default()
+    }
+
+    fn parse(raw: &str, now_ms: f64) -> Self {
+        let Ok(parsed) = serde_json::from_str::<serde_json::Value>(raw) else {
+            return Self::default();
+        };
+        let mode = parsed.get("mode").and_then(|value| value.as_str()).unwrap_or("off");
+        let expired = mode == "timed"
+            && parsed.get("expiresAt").and_then(|value| value.as_f64()).is_none_or(|at| at <= now_ms);
+        if expired {
+            return Self::default();
+        }
+        Self {
+            mode: mode.to_string(),
+            timed_minutes: parsed
+                .get("timedMinutes")
+                .and_then(|value| value.as_u64())
+                .and_then(|minutes| u32::try_from(minutes).ok()),
+        }
+    }
+}
 
 #[derive(Default)]
 pub struct AwakeManager {

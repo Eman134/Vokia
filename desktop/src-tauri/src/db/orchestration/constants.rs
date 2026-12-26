@@ -5,7 +5,7 @@ pub(super) const VOCE_NODE: &str = "voce";
 pub(super) const INSTRUCTIONS_MAX_CHARS: usize = 4000;
 pub(super) const MOVEMENTS_MIN_LIMIT: i64 = 1;
 
-// Pontas do fluxo de um time: não são agentes, só o início e o fim da linha.
+// Pontas do desenho de um flow: não são agentes, só o início e o fim da linha.
 pub(crate) const FLOW_START: &str = "__inicio";
 pub(crate) const FLOW_END: &str = "__fim";
 pub(crate) const LINK_FLOW: &str = "fluxo";

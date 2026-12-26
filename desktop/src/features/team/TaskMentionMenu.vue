@@ -2,6 +2,9 @@
 import { ref } from 'vue'
 import { useI18n } from 'vue-i18n'
 import { COLUMN_LABEL, type BacklogItem } from '../backlog/backlogTypes'
+import { SELECTED_ROW_CLASSES } from '../../ui/handDrawn'
+import UiSelectionMark from '../../ui/UiSelectionMark.vue'
+import ComposerMenuFrame from './ComposerMenuFrame.vue'
 import { useMenuActiveScroll } from './bar/useMenuActiveScroll'
 
 const { t } = useI18n()
@@ -22,32 +25,39 @@ useMenuActiveScroll(containerRef, () => props.activeIndex, () => props.tasks.len
 </script>
 
 <template>
-  <div
-    ref="containerRef"
-    class="absolute bottom-full z-30 mb-2 max-h-60 w-80 max-w-full overflow-y-auto rounded-md border border-line bg-surface p-1.5 shadow-paper"
-    :style="{ left: `${left}px` }"
+  <ComposerMenuFrame
+    class="w-[23rem]" :style="{ left: `${left}px` }"
+    symbol="#"
+    :title="t('team.menus.tasksAria')"
+    :count="tasks.length"
+    :action="t('team.menus.hintLink')"
   >
-    <ul v-if="tasks.length > 0" :id="id" role="listbox" :aria-label="t('team.menus.tasksAria')" class="flex flex-col gap-px">
-      <li
-        v-for="(task, index) in tasks"
-        :id="`${id}-${task.id}`"
-        :key="task.id"
-        role="option"
-        :aria-selected="index === activeIndex"
-        class="flex cursor-pointer items-center gap-2 rounded-md px-2 py-1.5"
-        :class="index === activeIndex ? 'bg-accent-soft' : 'hover:bg-hover'"
-        @mousedown.prevent
-        @click="emit('choose', task)"
-      >
-        <span class="shrink-0 rounded-sm bg-surface-2 px-1.5 py-0.5 font-mono text-tiny font-bold text-ink">
-          {{ task.publicId ?? task.id }}
-        </span>
-        <span class="min-w-0 flex-1 truncate text-label text-ink">{{ task.title }}</span>
-        <span v-if="task.column" class="shrink-0 text-tiny text-muted">
-          {{ COLUMN_LABEL[task.column] }}
-        </span>
-      </li>
-    </ul>
-    <p v-else class="px-2 py-1.5 text-caption text-muted">{{ t('team.menus.noTasks') }}</p>
-  </div>
+    <div ref="containerRef" class="max-h-60 overflow-y-auto p-1">
+      <ul v-if="tasks.length > 0" :id="id" role="listbox" :aria-label="t('team.menus.tasksAria')" class="flex flex-col gap-0.5">
+        <li
+          v-for="(task, index) in tasks"
+          :id="`${id}-${task.id}`"
+          :key="task.id"
+          role="option"
+          :aria-selected="index === activeIndex"
+          :class="[
+            'flex cursor-pointer items-center gap-2 rounded-sm px-2 py-1.5 transition-colors duration-100',
+            index === activeIndex ? SELECTED_ROW_CLASSES : 'text-ink hover:bg-surface-2',
+          ]"
+          @mousedown.prevent
+          @click="emit('choose', task)"
+        >
+          <span class="shrink-0 rounded-sm border border-line bg-paper px-1.5 py-0.5 font-mono text-micro font-semibold text-ink">
+            {{ task.publicId ?? task.id }}
+          </span>
+          <span class="min-w-0 flex-1 truncate text-label">{{ task.title }}</span>
+          <span v-if="task.column" class="shrink-0 text-micro text-faint">
+            {{ COLUMN_LABEL[task.column] }}
+          </span>
+          <UiSelectionMark v-if="index === activeIndex" />
+        </li>
+      </ul>
+      <p v-else class="px-2.5 py-3 text-center text-caption text-muted">{{ t('team.menus.noTasks') }}</p>
+    </div>
+  </ComposerMenuFrame>
 </template>

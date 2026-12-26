@@ -6,6 +6,7 @@ use crate::permissions::PermissionGate;
 
 use super::call::AgentCall;
 use super::handoff::{build_handoff_prompts, handoff_reason_label};
+use super::opening::build_opening_prompts;
 use super::provider_session::fresh_reply;
 use super::settings::compact_percent;
 use super::step_runner::{CandidateRun, StepRunner};
@@ -29,9 +30,15 @@ impl StepRunner<'_> {
     ) -> Result<Option<StepPrompts>, FlowError> {
         let provider_switched = run.previous_provider.is_some();
         held.guard.compact_percent = compact_percent(self.exchange.app);
+        held.guard.economic = matches!(
+            self.exchange.state.economy.level(),
+            crate::orchestrator::economy::EconomyLevel::Economic
+        );
         let rotating = (held.guard.live.is_some() || has_stored_session) && held.guard.rotation_due();
         let handoff = if provider_switched || rotating {
             Some(self.handoff_prompts(held, run, reason, rotating)?)
+        } else if call.resume_session.is_none() && !held.guard.continues_conversation_of(self.exchange.item_id) {
+            build_opening_prompts(self.exchange, self.agent, self.prompts)
         } else {
             None
         };
@@ -103,6 +110,7 @@ impl StepRunner<'_> {
             granted: &granted,
             grant_per_session: self.grant_per_session,
             item_id: exchange.item_id.map(str::to_string),
+            room_id: None,
         };
         let access = if call.adapter.has_tools() {
             Access::Project(ProjectAccess {

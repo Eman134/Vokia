@@ -1,5 +1,6 @@
 import { i18n } from '../../../i18n'
 import {
+  ARTIFACT_TRIAGE_OPEN_SETTING_KEY,
   AUTO_COMPACT_PERCENT_SETTING_KEY,
   AUTO_PAUSE_ON_LIMIT_SETTING_KEY,
   CONTINUATION_ENABLED_SETTING_KEY,
@@ -8,6 +9,7 @@ import {
   MEMORY_GRAPH_DETAIL_SETTING_KEY,
   NOTIFICATIONS_ENABLED_SETTING_KEY,
   PROVIDER_AUTO_UPDATE_SETTING_KEY,
+  TERMINAL_HIBERNATION_SETTING_KEY,
   USAGE_PAUSE_THRESHOLD_SETTING_KEY,
 } from '../settingsApi'
 import type { PersistedSettingSpec } from './usePersistedSetting'
@@ -56,6 +58,8 @@ const PERMISSION_GRANT_KEY = 'permission_grant'
 const GRANT_CHOICES = ['session', 'once'] as const
 const PAUSE_THRESHOLD_CHOICES = ['85', '90', '95', OFF] as const
 const AUTO_COMPACT_CHOICES = ['50', '60', '70', '80', '90', OFF] as const
+// Espelha TERMINAL_HIBERNATION_VALUES de src-tauri/src/db/settings.rs.
+const HIBERNATION_CHOICES = ['15', '30', '60', OFF] as const
 const LEARNING_MODES = ['ask', OFF, 'auto'] as const
 const LEARNING_CADENCES = ['10', '20', '40', '0'] as const
 const LEARNING_CADENCE_OFF = '0'
@@ -66,6 +70,7 @@ export const CHOICE_SETTINGS = {
   'auto-pause-on-limit': switchSpec(AUTO_PAUSE_ON_LIMIT_SETTING_KEY, false, 'AutoPause', 'settings.autoPauseOnLimitLabel', 'auto-pause-on-limit-switch'),
   'continuation-enabled': switchSpec(CONTINUATION_ENABLED_SETTING_KEY, true, 'Continuation', 'settings.continuationEnabledLabel', 'continuation-enabled-switch'),
   'provider-auto-update': switchSpec(PROVIDER_AUTO_UPDATE_SETTING_KEY, true, 'ProviderAutoUpdate', 'settings.providerAutoUpdateLabel', 'provider-auto-update-switch'),
+  'artifact-triage-open': switchSpec(ARTIFACT_TRIAGE_OPEN_SETTING_KEY, false, 'ArtifactTriageOpen', 'settings.artifactTriageOpenLabel', 'artifact-triage-open-switch'),
   'permission-grant': {
     widget: 'segmented',
     key: PERMISSION_GRANT_KEY,
@@ -100,6 +105,17 @@ export const CHOICE_SETTINGS = {
     labelKey: 'settings.autoCompactLabel',
     testId: 'auto-compact-segmented',
     options: percentOptions(AUTO_COMPACT_CHOICES),
+  },
+  'terminal-hibernation': {
+    widget: 'segmented',
+    key: TERMINAL_HIBERNATION_SETTING_KEY,
+    initial: '30',
+    parse: oneOf(HIBERNATION_CHOICES),
+    readErrorKey: 'settings.errors.readTerminalHibernation',
+    saveErrorKey: 'settings.errors.saveTerminalHibernation',
+    labelKey: 'settings.terminalHibernationLabel',
+    testId: 'terminal-hibernation-segmented',
+    options: () => HIBERNATION_CHOICES.map((value) => ({ label: value === OFF ? t('common.off') : `${value} min`, value })),
   },
   'learning-mode': {
     widget: 'segmented',

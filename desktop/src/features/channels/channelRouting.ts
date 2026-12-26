@@ -6,7 +6,7 @@ export const GENERAL_CHANNEL_ID = 0
 export const TRIAGE_CHANNEL_NAME = 'triagem'
 export const LOGS_CHANNEL_NAME = 'logs'
 
-// Mensagem com o usuário fica em #geral (channelId = 0) ou na tela do agente (channelId = null), nunca em canal específico (P6).
+// Mensagem com o usuário sem canal próprio é do #geral: não existe conversa individual (P6).
 export function channelOf(message: VokiaMessage, channels: readonly Channel[]): number | null {
   if (message.channelId === GENERAL_CHANNEL_ID) {
     return GENERAL_CHANNEL_ID
@@ -15,7 +15,7 @@ export function channelOf(message: VokiaMessage, channels: readonly Channel[]): 
     return channels.some((channel) => channel.id === message.channelId) ? message.channelId : null
   }
   if (message.from === 'user' || message.to === 'user') {
-    return null
+    return GENERAL_CHANNEL_ID
   }
   const participants: readonly Agent[] = [message.from, message.to]
   let best: Channel | null = null

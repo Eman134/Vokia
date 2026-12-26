@@ -34,18 +34,12 @@ export const useGraphScan = defineStore('graphScan', () => {
         await projectsStore.select(project.id)
       }
       feed.showScreen({ kind: 'all' })
-      navigation.goTo('conversas')
+      navigation.openConversation()
       feed.notify(t('memory.graphScan.started', { name: project.name }))
 
       const outcome = await scanProjectGraph(project.id)
-      const summary = t('memory.graphScan.completed', {
-        name: project.name,
-        agent: outcome.agent,
-        memories: outcome.createdMemories,
-        files: outcome.linkedFiles,
-      })
-      lastResult.value = { projectId: project.id, text: summary }
-      feed.notify(summary)
+      lastResult.value = { projectId: project.id, text: outcome.summary }
+      feed.notify(outcome.summary)
     } catch (cause) {
       const message = cause instanceof Error ? cause.message : String(cause)
       lastError.value = { projectId: project.id, text: message }

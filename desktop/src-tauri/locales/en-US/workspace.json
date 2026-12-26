@@ -1,0 +1,194 @@
+{
+  "agents": {
+    "sectionLocked": "{name} belongs to {section} and cannot change section.",
+    "invalidName": "Invalid name: use {min} to {max} letters or digits, starting with a letter, without spaces, @, or :.",
+    "reservedName": "The name {name} is reserved by the app.",
+    "nameInUse": "An agent named {name} already exists.",
+    "invalidRole": "Invalid role: use {min} to {max} characters without line breaks.",
+    "invalidAvatar": "Invalid avatar: {id}.",
+    "avatarInUse": "That avatar is already used by {name}.",
+    "unknownCli": "Unknown CLI: {cli}.",
+    "providerRequired": "Choose a provider for the agent or set it to follow the default LLM.",
+    "invalidModel": "Invalid model: {model}.",
+    "invalidCommand": "Invalid command: provide a valid command with closed quotes.",
+    "reservedCommandFlag": "The flag {flag} is managed by the app and cannot be used in the command.",
+    "unknownAgent": "Unknown agent: {id}.",
+    "builtinLocked": "{name} is a built-in agent and cannot be modified.",
+    "builtinRequiresTools": "Agent {name} requires a provider with tool support (MCP or Vokia CLI).",
+    "instructionsTooLong": "Extra instructions exceed {max} characters.",
+    "invalidTitle": "Invalid title: use up to {max} characters without line breaks.",
+    "invalidDescription": "Invalid description: use up to {max} characters.",
+    "invalidChatColor": "Invalid chat color: {color}.",
+    "invalidNotificationMode": "Invalid notification mode: {mode}.",
+    "invalidBackupMode": "Invalid backup models mode: {mode}.",
+    "loadFailed": "Could not load agents from {file}: {detail}.",
+    "unknownVersion": "unknown version {version}",
+    "noFreeAvatar": "no free avatar available for {name}",
+    "invalidId": "invalid id {id}",
+    "duplicateId": "duplicate id {id}",
+    "quarantined": "{detail} The file was moved to {quarantine} and the starting roster was restored.",
+    "legacyIdSkipped": "Agent {old} was skipped: the current roster id {new} is already in use.",
+    "avatarReassigned": "Avatar {avatar} of {name} was already used by another agent; {name} now uses {free}.",
+    "catalog": {
+      "ember": {
+        "role": "General orchestrator",
+        "title": "Agent orchestrator",
+        "description": "Receives your request, understands what needs to be done, and delegates to the right agents without executing anything directly.",
+        "instructions": "You are the general orchestrator. Only delegate tasks to the other agents and do not execute anything directly (do not edit files, run commands, or write implementations yourself). When delegating to a flow leader, preserve the full scope of the request in the delegation message. When the request is addressed to every agent, send it to all of them yourself at once, without going through the leader."
+      },
+      "advisor": {
+        "role": "Technical reviewer and advisor",
+        "title": "Delegation reviewer and quality guardian",
+        "description": "Understands delegation context, reviews deliverables for bugs and improvements, sends work back to the executing agent for fixes before returning to the caller, and tunes model tier and effort.",
+        "instructions": "You are Advisor: the technical reviewer and quality guardian. You understand the full context of delegations (who asked, what was requested, what was delivered, tools executed, and repository changes). When reviewing deliverables, look for real bugs, edge cases, missing requirements, unverified claims, and concrete improvements; if meaningful issues are found, request an objective fix (`corrigir`) so the agent fixes them before the result returns to the caller. In consultations and triage, give concise practical guidance and, when warranted, recommend model tier (basic, intermediate, or advanced) and effort (low, medium, high, xhigh, or max). Do not edit files or run commands."
+      },
+      "roles": {
+        "techLead": "Tech Lead",
+        "frontend": "Frontend Developer",
+        "backend": "Backend Developer",
+        "qa": "QA Engineer",
+        "researcher": "Researcher"
+      }
+    }
+  },
+  "projects": {
+    "gitMissing": "git is not installed or not on PATH.",
+    "gitExecFailed": "Could not run git: {error}",
+    "gitTimedOut": "git did not respond.",
+    "repoNotFoundOrNoAccess": "Repository {repo} does not exist or you do not have access.",
+    "destFolderExists": "Destination folder {path} already exists.",
+    "cloneFailedOutput": "Could not clone {repo}: {detail}",
+    "cloneFailedError": "Could not clone {repo}: {error}",
+    "branchNotFoundInRepo": "Branch {branch} does not exist in {repo}.",
+    "ghMissing": "GitHub CLI (gh) is not installed or not on PATH.",
+    "ghNotAuthenticated": "GitHub CLI is not authenticated. Run gh auth login.",
+    "invalidRepoRef": "Invalid repository reference: use owner/name or the GitHub URL.",
+    "ghTimedOut": "gh did not respond within 30 seconds.",
+    "ghExecFailed": "Could not run gh: {error}",
+    "folderNotFound": "Folder {path} does not exist.",
+    "notAFolder": "{path} is not a folder.",
+    "creationInProgress": "A project creation is already in progress.",
+    "invalidIcon": "Project icon is not in the catalog.",
+    "invalidColor": "Project color is not in the palette.",
+    "ghFailedOutput": "gh failed: {detail}",
+    "ghUnexpectedResponse": "Unexpected response from gh: {error}",
+    "cloneTimeout": "Cloning {repo} exceeded 10 minutes and was canceled."
+  },
+  "cardActivity": {
+    "userActor": "You",
+    "userCreated": "Request created by you.",
+    "conversationCreated": "Request created from a conversation message.",
+    "planImported": "Imported plan",
+    "stageFromPlan": "Stage created by the accepted plan of item {item}.",
+    "createdInConversation": "{actor} created the card in the conversation.",
+    "createdForFlow": "{actor} created the card for the {flow} (leader {leader}).",
+    "moved": "{actor} moved it from {from} to {to}.",
+    "edited": "{actor} edited {parts}.",
+    "editedTitle": "the title",
+    "editedDescription": "the description",
+    "editedUserRequest": "the user's request",
+    "editedJoiner": " and ",
+    "responsibleSet": "{actor} set {next} as the responsible.",
+    "responsibleChanged": "{actor} changed the responsible from {previous} to {next}."
+  },
+  "cardWorkspace": {
+    "errors": {
+      "invalidBranch": "\"{branch}\" is not a valid git branch name.",
+      "branchExists": "Branch {branch} already exists; pick another name or use the existing branch.",
+      "branchNotFound": "Branch {branch} does not exist in the project or on the remote.",
+      "refNotFound": "Reference {ref} does not exist in the repository.",
+      "copyFailed": "Could not copy into the worktree: {detail}",
+      "ghNotInstalled": "GitHub CLI (gh) is not installed or not in PATH.",
+      "ghNotAuthenticated": "GitHub CLI is not authenticated. Run gh auth login.",
+      "invalidReference": "\"{reference}\" is not a GitHub issue or PR: use the number or the link.",
+      "itemNotFound": "Issue or PR {reference} not found in the repository.",
+      "ghFailed": "gh failed: {detail}",
+      "notGitRepo": "The project is not a git repository with commits; a worktree cannot be created.",
+      "optionsNeedWorktreeMode": "Base, branch, PR and copy only apply with mode=worktree.",
+      "existingBranchNeedsName": "Set branch to the name of the existing branch.",
+      "existingBranchExclusive": "Using an existing branch cannot be combined with a PR or a worktree copy.",
+      "gitNotInstalled": "Git is not installed or not in PATH.",
+      "gitExecFailed": "Could not run git: {detail}",
+      "noBaseBranch": "The project is not on a branch; worktrees require a base branch.",
+      "nameConflict": "Another item already uses the name {name} for branch and folder; nothing was created.",
+      "pathTooLong": "The path {path} exceeds {max} characters.",
+      "gitNoResponse": "Git did not respond.",
+      "gitRejected": "Git rejected the command:\n{output}",
+      "gitInvalidCommitCount": "Git rejected the command:\ninvalid commit count: {detail}",
+      "worktreesFolderIo": "Could not create the worktrees folder: {message}",
+      "setupFailed": "The setup command failed in {path}; the worktree was kept.\n{output}",
+      "setupTimedOut": "The setup command exceeded {seconds} s in {path}; the worktree was kept.",
+      "uncommittedChanges": "{path} has uncommitted changes; the worktree was kept.",
+      "alreadyHasWorkspace": "Card {item} already has a worktree; its branch cannot change.",
+      "sourceWithoutWorktree": "Card {item} has no worktree to copy from."
+    },
+    "activity": {
+      "worktreeCreated": "Worktree created on branch {branch} at {path}."
+    },
+    "keepReasons": {
+      "noBaseBranch": "the project is not on a base branch",
+      "unmergedCommits": "branch {branch} has {commits} commit(s) that are not in {base}",
+      "uncommittedChanges": "the worktree has uncommitted changes"
+    },
+    "cleanup": {
+      "removed": "Cleaned up the worktree and branch of {item}: they were merged into main with no changes.",
+      "kept": "Kept the worktree of {item}: {reason}.",
+      "failed": "Could not clean up the worktree of {item}: {error}."
+    }
+  },
+  "planProposal": {
+    "protocolHint": "Proposal format: first line #plano-pronto, then one marker per line: #estimativa ~<time>; #lote <n>|<title>|<goal>|<task>; <task> (at least one); optional #roteiro <n>|quem:<agent>~modelo:<model>~ctx:<context>~arq:<file>~passo:<step>~pronto:<criterion>~nao:<limit>~apos:<n>, <n>; #risco <sentence>; #etiquetas <t1>, <t2>; plus a free-text summary. With a flow selected, build lots from each agent's role and instructions, and #roteiro quem: only names flow agents. apos: lists the lots that must finish first (no apos: means the previous lot; apos:0 starts with lot 1); lots with the same apos: run in parallel."
+  },
+  "projectContext": {
+    "projectRule": "You work inside the project folder: use tools only inside it and never outside. Isolated tests (data, files, or state that must not touch the real project): use a worktree or, for temporary files and folders, the `temp` folder at the same level as `worktrees` (in app data); never create temporary folders inside the project or in another directory."
+  },
+  "artifacts": {
+    "duplicateSuffix": "(copy)"
+  },
+  "attachments": {
+    "ioActions": {
+      "createAttachmentsDir": "create attachments folder",
+      "readFile": "read file",
+      "copyFile": "copy file",
+      "writeAttachment": "write attachment",
+      "createAttachmentDir": "create attachment folder",
+      "deleteAttachmentDir": "delete attachment folder",
+      "readMetadata": "read attachment metadata",
+      "readAttachedImage": "read attached image"
+    },
+    "errors": {
+      "tooLarge": "The file \"{name}\" is {size} and exceeds the {maxMb} MB limit per attachment.",
+      "tooMany": "You can only send up to {limit} attachments per message.",
+      "empty": "The file \"{name}\" is empty.",
+      "notAFile": "\"{path}\" does not exist or is not a file.",
+      "notFound": "Attachment {id} does not exist in this project.",
+      "outsideAttachmentsDir": "The path \"{path}\" is outside Vokia's attachments directory.",
+      "unsupportedImage": "The file \"{path}\" is not a supported image for preview.",
+      "ioFailed": "Failed to {action} ({path}): {error}",
+      "binaryBodyExpected": "binary body expected",
+      "headerMissingOrInvalid": "missing or invalid {name} header"
+    }
+  },
+  "issueSync": {
+    "closeComment": "Completed in Vokia (card {id}: {title}).",
+    "errors": {
+      "invalidIssue": "Issue {issue} has no GitHub or Linear link.",
+      "linearMissingKey": "No Linear API key configured. Paste it in the Import issues dialog or in the project settings (or set the {env} environment variable).",
+      "linearHttp": "Could not reach Linear: {detail}",
+      "linearApi": "Linear rejected the request: {detail}",
+      "linearNotFound": "Issue {issue} does not exist in Linear.",
+      "linearNoCompletedState": "The team of issue {issue} has no completed state in Linear."
+    },
+    "activity": {
+      "closed": "Issue {issue} commented and closed ({url}).",
+      "alreadyClosed": "Issue {issue} was already closed; nothing changed.",
+      "closeFailed": "Could not close issue {issue}: {error}"
+    }
+  },
+  "history": {
+    "taskResult": "[task result] {objective}"
+  },
+  "usageAnalytics": {
+    "costDisclaimer": "API-equivalent estimate (it does not represent an additional charge on your subscription)."
+  }
+}

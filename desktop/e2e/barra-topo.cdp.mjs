@@ -5,7 +5,6 @@ import { createVisualRun } from './frontend-visual-comum.mjs'
 
 const OUT_DIR = process.env.OUT_DIR
 const SETTLE_MS = 400
-const CONVERSATIONS_PAGE = 'conversas'
 const GLOBALS_JS = `document.querySelector('#app').__vue_app__.config.globalProperties`
 const I18N_JS = `${GLOBALS_JS}.$i18n`
 const STORE = (id) => `${GLOBALS_JS}.$pinia._s.get('${id}')`
@@ -28,7 +27,7 @@ const run = createVisualRun({
   scriptName: 'barra-topo.cdp.mjs',
   runCommand: 'cd desktop && bash e2e/barra-topo-rodar.sh',
 })
-const { cdp, check, info, navigate, viewport, screenshot, sleep } = run
+const { cdp, check, info, openConversation, viewport, screenshot, sleep } = run
 const { evaluate, send, clickElement } = cdp
 
 const exists = (js) => evaluate(`Boolean(${js})`)
@@ -78,20 +77,20 @@ async function checkPageMenu() {
   await sleep(SETTLE_MS)
   const after = await evaluate(`${STORE('navigation')}.page`)
   check('escolher outra página no menu navega e fecha o menu', after !== before && (await openMenus()) === 0, { before, after })
-  await navigate(CONVERSATIONS_PAGE)
+  await openConversation()
   await sleep(SETTLE_MS)
 }
 
 async function checkConversationMenu() {
   check('na conversa o breadcrumb mostra o canal geral', (await evaluate(`${CONVERSATION_TRIGGER}?.textContent.trim() ?? null`)) === '#geral', await evaluate(`${CONVERSATION_TRIGGER}?.textContent.trim() ?? null`))
+  const channel = await evaluate(`${STORE('channels')}.create('dev', ['ember', 'lumen']).then(({ id, name }) => ({ id, name }))`)
   await open(CONVERSATION_TRIGGER)
-  const agent = await evaluate(`JSON.parse(JSON.stringify(${STORE('roster')}.agents[0] ?? null))`)
   const items = `[...document.querySelectorAll('[data-testid=breadcrumb-conversation-menu] [role=menuitem]')]`
-  await clickElement(`${items}.find((b) => b.textContent.trim() === ${JSON.stringify(`@${agent.name}`)})`)
+  await clickElement(`${items}.find((b) => b.textContent.trim() === ${JSON.stringify(`#${channel.name}`)})`)
   await sleep(SETTLE_MS)
   const screen = await evaluate(`JSON.parse(JSON.stringify(${STORE('feed')}.screen))`)
-  check('escolher um agente no menu abre a conversa com ele', screen.kind === 'agent' && screen.agent === agent.id && (await openMenus()) === 0, screen)
-  check('o breadcrumb passa a mostrar o agente', (await evaluate(`${CONVERSATION_TRIGGER}?.textContent.trim()`)) === `@${agent.name}`)
+  check('escolher um canal no menu abre a conversa dele', screen.kind === 'channel' && screen.channel === channel.id && (await openMenus()) === 0, screen)
+  check('o breadcrumb passa a mostrar o canal', (await evaluate(`${CONVERSATION_TRIGGER}?.textContent.trim()`)) === `#${channel.name}`)
   await evaluate(`${STORE('feed')}.showScreen({ kind: 'channel', channel: 'geral' })`)
   await sleep(SETTLE_MS)
 }
@@ -138,7 +137,7 @@ await cdp.waitForAppMount()
 await viewport(1440, 900)
 await evaluate(`window.__errs = []; window.addEventListener('error', (e) => window.__errs.push(String(e.message))); window.addEventListener('unhandledrejection', (e) => window.__errs.push(String(e.reason)))`)
 await selectBaseProject(evaluate, { composer: false })
-await navigate(CONVERSATIONS_PAGE)
+await openConversation()
 await sleep(SETTLE_MS * 2)
 info('barra montada', { project: await exists(PROJECT_TRIGGER), page: await exists(PAGE_TRIGGER), conversation: await exists(CONVERSATION_TRIGGER) })
 await screenshot('barra-topo')

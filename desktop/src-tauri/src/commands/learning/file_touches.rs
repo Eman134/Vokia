@@ -17,13 +17,73 @@ pub(super) struct FileTouch {
     pub(super) recency_rank: usize,
 }
 
-pub(crate) fn normalize_graph_path(raw: &str) -> Option<String> {
-    let normalized = raw.trim().replace('\\', "/");
-    let trimmed = normalized.trim_start_matches("./").trim();
+const ACTION_PREFIXES: [&str; 5] = ["create ", "edit ", "delete ", "read ", "write "];
+const IGNORED_TEMP_SEGMENTS: [&str; 2] = [".vokia/temp/", "/.vokia/temp/"];
+
+pub(crate) fn normalize_graph_path_for_project(
+    raw: &str,
+    project_root: Option<&str>,
+) -> Option<String> {
+    let mut cleaned = raw.trim();
+    for prefix in ACTION_PREFIXES {
+        if let Some(rest) = cleaned.strip_prefix(prefix) {
+            cleaned = rest.trim();
+            break;
+        }
+    }
+    let mut normalized = cleaned.replace('\\', "/");
+    if let Some(rel) = strip_worktree_prefix(&normalized) {
+        normalized = rel.to_string();
+    } else if let Some(root) = project_root {
+        let root_norm = root.trim().replace('\\', "/");
+        let root_trimmed = root_norm.trim_end_matches('/');
+        if !root_trimmed.is_empty() {
+            if let Some(rel) = strip_prefix_case_aware(&normalized, root_trimmed) {
+                normalized = rel.to_string();
+            }
+        }
+    }
+    let trimmed = normalized
+        .trim()
+        .trim_start_matches("./")
+        .trim_start_matches('/')
+        .trim();
     if trimmed.is_empty() {
+        return None;
+    }
+    let lower = trimmed.to_ascii_lowercase();
+    if IGNORED_TEMP_SEGMENTS.iter().any(|seg| lower.contains(seg)) {
+        return None;
+    }
+    Some(trimmed.to_string())
+}
+
+fn strip_worktree_prefix(path: &str) -> Option<&str> {
+    let lower = path.to_ascii_lowercase();
+    let marker = "/temp/worktrees/";
+    let idx = lower.find(marker)?;
+    let after = &path[idx + marker.len()..];
+    // Layout: <project_id>/<card_id>/<relative_path>
+    let (_, after_pid) = after.split_once('/')?;
+    let (_, rel) = after_pid.split_once('/')?;
+    (!rel.trim().is_empty()).then_some(rel)
+}
+
+fn strip_prefix_case_aware<'a>(path: &'a str, root: &str) -> Option<&'a str> {
+    if cfg!(windows) {
+        let path_lower = path.to_ascii_lowercase();
+        let root_lower = root.to_ascii_lowercase();
+        if path_lower.starts_with(&root_lower) {
+            let rest = &path[root.len()..];
+            if rest.is_empty() || rest.starts_with('/') {
+                return Some(rest.trim_start_matches('/'));
+            }
+        }
         None
     } else {
-        Some(trimmed.to_string())
+        path.strip_prefix(root)
+            .filter(|rest| rest.is_empty() || rest.starts_with('/'))
+            .map(|rest| rest.trim_start_matches('/'))
     }
 }
 
@@ -39,7 +99,10 @@ pub(super) fn file_display_label(path: &str) -> String {
     }
 }
 
-pub(super) fn extract_files_from_work_step_block(block: &str) -> Vec<String> {
+pub(super) fn extract_files_from_work_step_block(
+    block: &str,
+    project_root: Option<&str>,
+) -> Vec<String> {
     let mut files = Vec::new();
     for line in block.lines() {
         let trimmed = line.trim();
@@ -50,13 +113,7 @@ pub(super) fn extract_files_from_work_step_block(block: &str) -> Vec<String> {
             continue;
         };
         for entry in rest.split(',') {
-            let entry = entry.trim();
-            let raw_path = entry
-                .strip_prefix("edit ")
-                .or_else(|| entry.strip_prefix("create "))
-                .or_else(|| entry.strip_prefix("delete "))
-                .unwrap_or(entry);
-            if let Some(path) = normalize_graph_path(raw_path) {
+            if let Some(path) = normalize_graph_path_for_project(entry, project_root) {
                 files.push(path);
             }
         }
@@ -91,10 +148,11 @@ pub(super) fn record_file_touch(
 pub(super) fn collect_file_touches(
     work_steps: &[TurnWorkStepsRecord],
     active_cards: &[&BacklogItem],
+    project_root: Option<&str>,
 ) -> BTreeMap<String, FileTouch> {
     let mut touches = BTreeMap::new();
     for (idx, step) in work_steps.iter().enumerate() {
-        for path in extract_files_from_work_step_block(&step.block) {
+        for path in extract_files_from_work_step_block(&step.block, project_root) {
             record_file_touch(
                 &mut touches,
                 path,
@@ -113,7 +171,7 @@ pub(super) fn collect_file_touches(
                 micro.who.as_str()
             };
             for raw_file in &micro.script.files {
-                if let Some(path) = normalize_graph_path(raw_file) {
+                if let Some(path) = normalize_graph_path_for_project(raw_file, project_root) {
                     record_file_touch(
                         &mut touches,
                         path,

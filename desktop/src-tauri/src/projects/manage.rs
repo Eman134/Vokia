@@ -99,6 +99,22 @@ pub struct ProjectEdit {
     verification_max_attempts: i64,
 }
 
+#[derive(Debug, Default, Deserialize)]
+#[serde(rename_all = "camelCase", default)]
+pub struct ProjectPatch {
+    pub name: Option<String>,
+    pub symbol: Option<String>,
+    pub description: Option<String>,
+    pub color: Option<String>,
+    pub setup_command: Option<String>,
+    pub teardown_command: Option<String>,
+    pub worktree_copy_paths: Option<String>,
+    pub worktree_cache_node: Option<bool>,
+    pub worktree_cache_rust: Option<bool>,
+    pub verification_commands: Option<String>,
+    pub verification_max_attempts: Option<i64>,
+}
+
 fn default_verification_max_attempts() -> i64 {
     3
 }
@@ -203,7 +219,7 @@ pub fn update_project(db: &Db, id: i64, edit: ProjectEdit) -> Result<Project, Pr
         &edit.name,
         symbol,
         &edit.description,
-        &edit.color,
+        Some(&edit.color),
         setup_command.as_deref(),
         teardown_command.as_deref(),
         worktree_copy_paths.as_deref(),
@@ -211,6 +227,68 @@ pub fn update_project(db: &Db, id: i64, edit: ProjectEdit) -> Result<Project, Pr
         edit.worktree_cache_rust,
         verification_commands.as_deref(),
         edit.verification_max_attempts,
+    )?)
+}
+
+pub fn patch_project(db: &Db, id: i64, patch: ProjectPatch) -> Result<Project, ProjectError> {
+    let existing = db.project(id)?;
+    let name = patch.name.unwrap_or(existing.name);
+    let symbol = match patch.symbol {
+        Some(raw) => {
+            let trimmed = raw.trim().to_string();
+            ensure_known_icon(&trimmed)?;
+            trimmed
+        }
+        None => existing.symbol,
+    };
+    let description = patch.description.unwrap_or(existing.description);
+    let color = match patch.color {
+        Some(raw) => {
+            let trimmed = raw.trim().to_string();
+            if trimmed.is_empty() {
+                None
+            } else {
+                ensure_known_color(&trimmed)?;
+                Some(trimmed)
+            }
+        }
+        None => existing.color,
+    };
+    let setup_command = match patch.setup_command {
+        Some(raw) => normalize_lifecycle_command(Some(raw), "preparo")?,
+        None => existing.setup_command,
+    };
+    let teardown_command = match patch.teardown_command {
+        Some(raw) => normalize_lifecycle_command(Some(raw), "encerramento")?,
+        None => existing.teardown_command,
+    };
+    let worktree_copy_paths = match patch.worktree_copy_paths {
+        Some(raw) => {
+            let trimmed = raw.trim();
+            (!trimmed.is_empty()).then(|| trimmed.to_string())
+        }
+        None => existing.worktree_copy_paths,
+    };
+    let verification_commands = match patch.verification_commands {
+        Some(raw) => {
+            let trimmed = raw.trim();
+            (!trimmed.is_empty()).then(|| trimmed.to_string())
+        }
+        None => existing.verification_commands,
+    };
+    Ok(db.update_project(
+        id,
+        &name,
+        &symbol,
+        &description,
+        color.as_deref(),
+        setup_command.as_deref(),
+        teardown_command.as_deref(),
+        worktree_copy_paths.as_deref(),
+        patch.worktree_cache_node.unwrap_or(existing.worktree_cache_node),
+        patch.worktree_cache_rust.unwrap_or(existing.worktree_cache_rust),
+        verification_commands.as_deref(),
+        patch.verification_max_attempts.unwrap_or(existing.verification_max_attempts),
     )?)
 }
 
@@ -250,7 +328,7 @@ pub async fn create_project(db: &Db, input: NewProjectInput) -> Result<Project, 
             &project.name,
             &project.symbol,
             &project.description,
-            color,
+            Some(color),
             None,
             None,
             None,

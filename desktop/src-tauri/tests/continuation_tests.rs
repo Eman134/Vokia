@@ -49,7 +49,7 @@ fn plan_with(steps: Vec<TurnPlanStep>) -> TurnPlan {
 }
 
 fn setup_app(name: &str) -> (tauri::App, std::path::PathBuf) {
-    let dir = std::env::temp_dir().join(format!(
+    let dir = crate::test_dirs::temp_dir().join(format!(
         "vokia-continuation-{name}-{}-{}",
         std::process::id(),
         NEXT_DIR.fetch_add(1, Ordering::SeqCst)
@@ -338,6 +338,7 @@ fn finish_check_dispara_ate_3_vezes_sem_evidencia_e_conclui_com_evidencia() {
             reply_text: "Implementação finalizada.".to_string(),
             pending_verification_items: criteria.clone(),
             executed_action_tool: true,
+            changed_project: true,
             has_verification_evidence: false,
             ..Default::default()
         });
@@ -358,6 +359,7 @@ fn finish_check_dispara_ate_3_vezes_sem_evidencia_e_conclui_com_evidencia() {
             reply_text: "Implementação finalizada.".to_string(),
             pending_verification_items: criteria.clone(),
             executed_action_tool: true,
+            changed_project: true,
             has_verification_evidence: false,
             ..Default::default()
         }),

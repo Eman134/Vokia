@@ -1,3 +1,5 @@
+use std::collections::BTreeMap;
+
 use serde_json::Value as Json;
 
 use super::usage::TokenCounts;
@@ -74,6 +76,8 @@ struct StreamParse<'a> {
     assistant_model: Option<String>,
     usage: Option<TurnUsage>,
     session_id: Option<String>,
+    // Uso de cada chamada deste turno, por (conversa, passo): o `result` acumula a conversa retomada inteira.
+    steps: BTreeMap<(String, u64), TokenCounts>,
 }
 
 impl<'a> StreamParse<'a> {
@@ -88,6 +92,7 @@ impl<'a> StreamParse<'a> {
             assistant_model: None,
             usage: None,
             session_id: None,
+            steps: BTreeMap::new(),
         }
     }
 
@@ -143,6 +148,7 @@ impl<'a> StreamParse<'a> {
                         self.delta_text.push_str(delta);
                     }
                 }
+                self.record_step_usage(step);
                 Ok(())
             }
             "result" => self.on_event_result(&value["result"]),
@@ -165,13 +171,39 @@ impl<'a> StreamParse<'a> {
                 self.result_text = Some(text.trim_end().to_string());
             }
         }
-        let tokens = TokenCounts::from_event_result(result);
+        let context_tokens = self.context_tokens();
+        let tokens = match self.steps.values().fold(TokenCounts::default(), TokenCounts::add) {
+            turn if turn.any() => turn,
+            _ => TokenCounts::from_event_result(result),
+        };
         if tokens.any() {
             let model = self.requested_model();
             let cost = tokens.estimate_cost_usd(model.as_deref());
-            self.usage = Some(tokens.into_usage(self.provider, model, cost));
+            self.usage = Some(TurnUsage {
+                context_tokens,
+                ..tokens.into_usage(self.provider, model, cost)
+            });
         }
         Ok(())
+    }
+
+    fn record_step_usage(&mut self, step: &Json) {
+        let tokens = TokenCounts::from_event_result(step);
+        let Some(index) = step.get("step_index").and_then(Json::as_u64).filter(|_| tokens.any()) else {
+            return;
+        };
+        let conversation = non_empty_trimmed(step.get("conversation_id")).unwrap_or_default();
+        self.steps.insert((conversation, index), tokens);
+    }
+
+    // Subagentes reportam na própria conversa; só a principal diz o tamanho do contexto desta sessão.
+    fn context_tokens(&self) -> Option<u64> {
+        let main = self.session_id.clone().unwrap_or_default();
+        self.steps
+            .iter()
+            .rev()
+            .find(|((conversation, _), _)| *conversation == main)
+            .map(|(_, tokens)| tokens.prompt_tokens())
     }
 
     fn on_type_result(&mut self, value: &Json) -> Result<(), ClaudeError> {

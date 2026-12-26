@@ -5,6 +5,12 @@
 # E2E_KEEP_ARTIFACTS=1 pula a limpeza (inspecionar dados ou reaproveitar o build); as evidências nunca são apagadas.
 E2E_IDENTIFIER_PREFIX="com.vokia.desktop.e2e"
 E2E_TARGET_ROOT="$LOCALAPPDATA/Temp/vokia-e2e-target"
+# Na suíte, identificador e porta do Vite são os mesmos em todos os roteiros: os dois vão compilados no app, e trocá-los recompilaria a cada um.
+if [ -n "${E2E_SUITE_IDENTIFIER:-}" ]; then
+  IDENTIFIER="$E2E_SUITE_IDENTIFIER"
+  VITE_PORT="$E2E_SUITE_VITE_PORT"
+  export IDENTIFIER VITE_PORT
+fi
 
 e2e_isolar() {
   E2E_LIMPEZA_ID="${1:?e2e_isolar exige o identificador do app de teste}"

@@ -27,6 +27,10 @@
   --color-warn-text: light-dark(#a55917, #ffa257);
   --color-warn-soft: light-dark(#fdf0e4, #38281c);
   --color-danger: light-dark(#be3c2f, #ff7f70);
+  /* Status do git em listas de arquivos: mais vivos que ok/warn/danger, que escurecem demais no claro. */
+  --color-git-modified: light-dark(#e8710a, #ffa257);
+  --color-git-added: light-dark(#16a34a, #5fd08e);
+  --color-git-deleted: light-dark(#e5252a, #ff7f70);
   --color-dot: light-dark(#e3e3e8, #2c2a27);
   --color-sticky: light-dark(#fff1a8, #e8dc8f);
   /* Marca-texto é sempre pastel: o texto sobre ele usa mark-ink nos dois temas, senão o tema escuro perde contraste. */
@@ -133,6 +137,8 @@
   --text-meta--line-height: normal;
   --text-tiny: 11px;
   --text-tiny--line-height: normal;
+  --text-micro: 10px;
+  --text-micro--line-height: normal;
   --leading-note: 1.45;
 
   --font-sans: 'Geist', system-ui, sans-serif;

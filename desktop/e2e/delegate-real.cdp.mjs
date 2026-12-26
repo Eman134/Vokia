@@ -29,7 +29,7 @@ const BRIEF_REFUSAL = 'Informe o campo'
 const GREETING_REQUEST = 'Peça a todos os agentes para me dar um oi, utilize o delegate'
 
 const kit = createKit({
-  identifier: 'com.vokia.desktop.e2edelegatereal',
+  identifier: process.env.IDENTIFIER ?? 'com.vokia.desktop.e2edelegatereal',
   dataDir: process.env.PERSIST_DATA_DIR,
   outDir: OUT_DIR,
   phase: PHASE,

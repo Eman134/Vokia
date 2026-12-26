@@ -16,6 +16,7 @@ import {
   fetchPlanArtifactById,
   isArtifactConflict,
   PLAN_KIND,
+  refreshArtifactLink,
   setArtifactCheck,
   updateArtifact,
   updateArtifactGroup,
@@ -247,16 +248,23 @@ export const useArtifacts = defineStore('artifacts', () => {
   async function write<T>(action: (projectId: number) => Promise<T>): Promise<T | null> {
     const projectId = loadedProjectId.value
     if (projectId === null || saving.value) return null
+    try {
+      return await commit(projectId, action)
+    } catch (cause) {
+      fail(cause)
+      return null
+    }
+  }
+
+  // Lança o erro em vez de publicá-lo em `error`, que a página limpa ao avisar: quem chama mostra o motivo no lugar certo.
+  async function commit<T>(projectId: number, action: (projectId: number) => Promise<T>): Promise<T> {
     saving.value = true
     clearFeedback()
     try {
       const result = await action(projectId)
-      // A gravação já valeu: devolver null aqui levaria a um novo clique em "Criar" e a um artefato duplicado.
+      // A gravação já valeu: falhar aqui levaria a um novo clique em "Criar" e a um artefato duplicado.
       await refreshList(projectId).catch(fail)
       return result
-    } catch (cause) {
-      fail(cause)
-      return null
     } finally {
       saving.value = false
     }
@@ -264,6 +272,11 @@ export const useArtifacts = defineStore('artifacts', () => {
 
   async function create(input: NewArtifactInput): Promise<ArtifactDocument | null> {
     return write((projectId) => createArtifact(projectId, input))
+  }
+
+  async function refreshLink(id: string): Promise<void> {
+    const document = await write((projectId) => refreshArtifactLink(projectId, id))
+    if (document) replaceCurrent(document)
   }
 
   async function save(id: string, patch: ArtifactPatch): Promise<ArtifactDocument | null> {
@@ -362,6 +375,8 @@ export const useArtifacts = defineStore('artifacts', () => {
     replaceCurrent,
     closeDocument,
     create,
+    commit,
+    refreshLink,
     save,
     remove,
     setArchived,

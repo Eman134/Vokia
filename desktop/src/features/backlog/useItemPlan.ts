@@ -9,7 +9,7 @@ import { agentName, DEFAULT_RECIPIENT } from '../team/agents'
 import { useBalloons } from '../balloon/useBalloons'
 import { useFeed } from '../team/useFeed'
 import { importPlan, updateItemPlan, type PlanArtifactDetail } from '../artifacts/artifactApi'
-import { createBacklogItem, EMPTY_PLAN_STATE, type ItemPlanEntry, type ItemPlanInput } from './backlogApi'
+import { createBacklogItem, EMPTY_PLAN_STATE, type ItemPlanInput } from './backlogApi'
 import {
   DECISION_QUESTION_PREFIX,
   DEFAULT_COLUMN,
@@ -22,6 +22,7 @@ import {
 } from './backlogTypes'
 import { useBacklog } from './useBacklog'
 import { useTriage } from './useTriage'
+import { EMPTY_PLAN, isAwaiting, keepsAwaiting, linkedPlansOf, toItemPlan, type ItemPlan, type LinkedPlan } from './itemPlanState'
 import { linkedPlanLine, PLAN_LINE_SEPARATOR } from './planLine'
 import {
   buildAdjustPrompt,
@@ -57,36 +58,6 @@ const PLAN_LINE_PROPOSED = t('backlog.plan.lineProposed')
 export const PLAN_LINE_GENERATING = t('backlog.plan.lineGenerating')
 const NO_REPLY_ERROR = t('backlog.plan.noReplyError')
 const NO_PROJECT_ERROR = t('backlog.plan.noProjectError')
-
-export interface LinkedPlan {
-  id: string
-  name: string
-  meta: string
-}
-
-export interface ItemPlan {
-  state: BacklogState
-  proposal?: string
-  plan?: LinkedPlan
-  agent?: Agent
-  error?: string
-  cancelled?: boolean
-  interim?: string
-}
-
-const EMPTY_PLAN: ItemPlan = { state: 'vazio' }
-
-function toItemPlan(entry: ItemPlanEntry): ItemPlan {
-  return { state: entry.state, proposal: entry.proposal, plan: entry.plan, agent: entry.agent }
-}
-
-function linkedPlansOf(entries: ItemPlanEntry[]): LinkedPlan[] {
-  const byId = new Map<string, LinkedPlan>()
-  entries.forEach((entry) => {
-    if (entry.plan) byId.set(entry.plan.id, entry.plan)
-  })
-  return [...byId.values()]
-}
 
 export const useItemPlan = defineStore('itemPlan', () => {
   const states = ref<Record<string, ItemPlan>>({})
@@ -156,13 +127,12 @@ export const useItemPlan = defineStore('itemPlan', () => {
     delete states.value[itemId]
   }
 
-  // Item cancelado continua esperando a resposta do agente, que é descartada ao chegar.
-  function isAwaiting(current: ItemPlan | undefined, agent?: Agent): boolean {
-    return (
-      current?.agent !== undefined &&
-      (agent === undefined || current.agent === agent) &&
-      (current.state === 'gerando' || current.cancelled === true)
-    )
+  // Pedido que termina sem resposta útil não apaga o plano que o agente já gravou no card.
+  function restore(itemId: string, error?: string): void {
+    const saved = backlog.planEntries.find((entry) => entry.itemId === itemId)
+    if (saved) states.value[itemId] = toItemPlan(saved)
+    else if (error !== undefined) states.value[itemId] = { state: 'vazio', error }
+    else reset(itemId)
   }
 
   // Em ordem de pedido: com dois itens esperando o mesmo agente, a resposta é do mais antigo.
@@ -185,6 +155,18 @@ export const useItemPlan = defineStore('itemPlan', () => {
     persist(itemId)
   }
 
+  // Recado do agente não é plano: sem etapas no texto, vale o que ele gravou pela ferramenta; sem nenhum, o pedido falhou.
+  async function settlePlan(itemId: string, projectId: number): Promise<void> {
+    const interim = states.value[itemId]?.interim
+    if (interim !== undefined && parseProposal(interim).lots.length > 0) {
+      promoteInterim(itemId)
+      return
+    }
+    await backlog.reloadAfterAgentChange(projectId)
+    if (states.value[itemId]?.state !== 'gerando') return
+    restore(itemId, NO_REPLY_ERROR)
+  }
+
   function selectedProjectId(): number {
     const projectId = projects.selected?.id
     if (projectId === undefined) throw new Error(NO_PROJECT_ERROR)
@@ -199,7 +181,7 @@ export const useItemPlan = defineStore('itemPlan', () => {
   ): Promise<boolean> {
     const projectId = selectedProjectId()
     const itemId = item.id
-    states.value[itemId] = { state: 'gerando', agent }
+    states.value[itemId] = { state: 'gerando', agent, replaced: states.value[itemId]?.proposal }
     const tracked = states.value[itemId]
     const accepted = await requests.send(prompt, agent, {
       projectId,
@@ -210,17 +192,28 @@ export const useItemPlan = defineStore('itemPlan', () => {
         try {
           if (states.value[itemId] !== tracked) return
           if (tracked.cancelled || result === 'cancelled' || result === 'paused' || result === 'failed') {
-            reset(itemId)
+            restore(itemId)
             return
           }
-          if (result === 'finished' && !hasPendingQuestion(itemId)) promoteInterim(itemId)
+          if (result !== 'finished') return
+          if (hasPendingQuestion(itemId)) {
+            tracked.asked = true
+            await backlog.reloadAfterAgentChange(projectId)
+          } else await settlePlan(itemId, projectId)
         } finally {
           onDone?.(result)
         }
       },
     })
-    if (!accepted && states.value[itemId] === tracked) reset(itemId)
+    if (!accepted && states.value[itemId] === tracked) restore(itemId)
     return accepted
+  }
+
+  // O líder só escolhe o responsável depois do plano pronto: em paralelo os dois gravavam planos diferentes no mesmo card.
+  function assignAfterPlan(itemId: string): void {
+    const item = backlog.items.find((current) => current.id === itemId)
+    const hasPlan = states.value[itemId]?.state === 'proposto' || states.value[itemId]?.state === 'vinculado'
+    if (item && hasPlan) void triage.requestTriage(item, { planned: true })
   }
 
   async function request(
@@ -237,8 +230,7 @@ export const useItemPlan = defineStore('itemPlan', () => {
     if (executionStyle !== undefined && executionStyle !== (item.executionStyle ?? null)) {
       await backlog.setItemExecutionStyle(itemId, executionStyle)
     }
-    void triage.requestTriage(item)
-    const accepted = await dispatch(item, agent, buildPlanPrompt(item, depth, detailLevel, executionStyle))
+    const accepted = await dispatch(item, agent, buildPlanPrompt(item, depth, detailLevel, executionStyle), () => assignAfterPlan(itemId))
     if (accepted) {
       balloons.alert(PLAN_STARTED_TITLE, t('backlog.plan.startedBody', { agent: agentName(agent), title: item.title }))
     }
@@ -255,9 +247,11 @@ export const useItemPlan = defineStore('itemPlan', () => {
     const item = backlog.items.find((current) => current.id === itemId)
     if (!item) return 'rejected'
     if (note !== '') backlog.setPlanNote(itemId, note)
-    void triage.requestTriage(item)
     return new Promise<RunResult | 'rejected'>((resolve) => {
-      dispatch(item, agent, buildPlanPrompt(item, depth, detailLevel), resolve)
+      dispatch(item, agent, buildPlanPrompt(item, depth, detailLevel), (result) => {
+        assignAfterPlan(itemId)
+        resolve(result)
+      })
         .then((accepted) => {
           if (!accepted) resolve('rejected')
         })
@@ -343,7 +337,7 @@ export const useItemPlan = defineStore('itemPlan', () => {
     states.value[itemId] = { state: 'vinculado', plan, agent: states.value[planId]?.agent }
     persist(itemId)
     const item = backlog.items.find((current) => current.id === itemId)
-    if (item) void triage.requestTriage(item)
+    if (item) void triage.requestTriage(item, { planned: true })
     if (plan.meta === REVIEWED_PLAN_META) promoteToReady(itemId)
   }
 
@@ -360,7 +354,7 @@ export const useItemPlan = defineStore('itemPlan', () => {
   function receive(entry: (typeof feed.feed)[number]): void {
     if (entry.type === 'error') {
       const id = oldestAwaiting()
-      if (id !== undefined) states.value[id] = states.value[id]?.cancelled ? { state: 'vazio' } : { state: 'vazio', error: entry.message }
+      if (id !== undefined) restore(id, states.value[id]?.cancelled ? undefined : entry.message)
       return
     }
     if (entry.type !== 'message') return
@@ -368,7 +362,7 @@ export const useItemPlan = defineStore('itemPlan', () => {
     const id = oldestAwaiting(entry.from)
     if (id === undefined) return
     if (states.value[id]?.cancelled) {
-      states.value[id] = { state: 'vazio' }
+      restore(id)
       return
     }
     if (isFinalReply(entry.text)) {
@@ -390,10 +384,9 @@ export const useItemPlan = defineStore('itemPlan', () => {
   watch(
     () => backlog.planEntries,
     (entries) => {
+      const saved = new Map(entries.map((entry) => [entry.itemId, entry]))
       const awaiting = Object.entries(states.value).filter(
-        ([itemId, current]) =>
-          (current.state === 'gerando' || current.cancelled === true) &&
-          backlog.items.some((item) => item.id === itemId),
+        ([itemId, current]) => keepsAwaiting(current, saved.get(itemId)) && backlog.items.some((item) => item.id === itemId),
       )
       states.value = {
         ...Object.fromEntries(entries.map((entry) => [entry.itemId, toItemPlan(entry)])),

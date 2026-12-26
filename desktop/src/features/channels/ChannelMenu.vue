@@ -1,9 +1,10 @@
 <script setup lang="ts">
-import { onMounted, onUnmounted, ref } from 'vue'
+import { ref } from 'vue'
 import { useI18n } from 'vue-i18n'
 import UiButton from '../../ui/UiButton.vue'
 
 import { INK_FOCUS_CLASSES } from '../../ui/handDrawn'
+import { useDismiss } from '../../ui/useDismiss'
 defineProps<{ name: string; archived?: boolean }>()
 const emit = defineEmits<{ edit: []; archive: []; remove: [] }>()
 
@@ -51,25 +52,11 @@ function close(): void {
   confirming.value = false
 }
 
-function onKeydown(event: KeyboardEvent): void {
-  if (open.value && event.key === 'Escape') {
-    close()
-  }
-}
-
-function onPointerDown(event: PointerEvent): void {
-  if (open.value && event.target instanceof Node && !root.value?.contains(event.target)) {
-    close()
-  }
-}
-
-onMounted(() => {
-  window.addEventListener('keydown', onKeydown)
-  window.addEventListener('pointerdown', onPointerDown)
-})
-onUnmounted(() => {
-  window.removeEventListener('keydown', onKeydown)
-  window.removeEventListener('pointerdown', onPointerDown)
+useDismiss({
+  active: () => open.value,
+  roots: () => [root.value],
+  onOutside: close,
+  onEscape: close,
 })
 </script>
 

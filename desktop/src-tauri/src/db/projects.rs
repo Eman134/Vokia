@@ -30,6 +30,14 @@ const PROJECT_CHILD_TABLES: &[&str] = &[
     "queued_requests",
     "flow_queue",
     "project_card_settings",
+    "orch_flow_edges",
+    "orch_flow_gateways",
+    "orch_placements",
+    "orch_teams",
+    "orch_layers",
+    "orch_settings",
+    "project_agents",
+    "project_roles",
 ];
 
 pub const ORIGIN_FOLDER: &str = "folder";
@@ -130,7 +138,7 @@ impl NewProject<'_> {
 
 impl Db {
     pub fn list_projects(&self) -> Result<Vec<Project>, DbError> {
-        let conn = self.conn()?;
+        let conn = self.read_conn()?;
         let mut statement = conn.prepare(&format!(
             "SELECT {PROJECT_COLUMNS} FROM projects ORDER BY id"
         ))?;
@@ -141,7 +149,7 @@ impl Db {
     }
 
     pub fn selected_project(&self) -> Result<Project, DbError> {
-        let conn = self.conn()?;
+        let conn = self.read_conn()?;
         conn.query_row(
             &format!("SELECT {PROJECT_COLUMNS} FROM projects WHERE selected = 1"),
             [],
@@ -154,7 +162,7 @@ impl Db {
     }
 
     pub fn project(&self, id: i64) -> Result<Project, DbError> {
-        let conn = self.conn()?;
+        let conn = self.read_conn()?;
         conn.query_row(
             &format!("SELECT {PROJECT_COLUMNS} FROM projects WHERE id = ?1"),
             [id],
@@ -200,7 +208,7 @@ impl Db {
         name: &str,
         symbol: &str,
         description: &str,
-        color: &str,
+        color: Option<&str>,
         setup_command: Option<&str>,
         teardown_command: Option<&str>,
         worktree_copy_paths: Option<&str>,

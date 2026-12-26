@@ -13,7 +13,7 @@ struct TempDb {
 
 impl TempDb {
     fn open() -> TempDb {
-        let dir = std::env::temp_dir().join(format!(
+        let dir = crate::test_dirs::temp_dir().join(format!(
             "vokia-project-color-test-{}-{}",
             std::process::id(),
             NEXT_DIR.fetch_add(1, Ordering::SeqCst)
@@ -98,6 +98,57 @@ fn cor_fora_da_paleta_e_recusada_e_a_gravada_continua() {
         temp.db.project(id).unwrap().color.as_deref(),
         Some("blue")
     );
+}
+
+#[test]
+fn patch_de_descricao_preserva_campos_omitidos_incluindo_cor_nula() {
+    let temp = TempDb::open();
+    let project = temp.project();
+    assert_eq!(project.color, None);
+
+    let updated = patch_project(
+        &temp.db,
+        project.id,
+        ProjectPatch {
+            description: Some("Nisruksha V3".into()),
+            ..ProjectPatch::default()
+        },
+    )
+    .expect("patch apenas de descrição deveria funcionar sem exigir cor/nome/símbolo");
+
+    assert_eq!(updated.name, project.name);
+    assert_eq!(updated.symbol, project.symbol);
+    assert_eq!(updated.color, None);
+    assert_eq!(updated.description, "Nisruksha V3");
+}
+
+#[test]
+fn patch_aceita_cor_valida_e_preserva_em_patch_seguinte() {
+    let temp = TempDb::open();
+    let id = temp.project().id;
+
+    let with_color = patch_project(
+        &temp.db,
+        id,
+        ProjectPatch {
+            color: Some("purple".into()),
+            ..ProjectPatch::default()
+        },
+    )
+    .unwrap();
+    assert_eq!(with_color.color.as_deref(), Some("purple"));
+
+    let with_desc = patch_project(
+        &temp.db,
+        id,
+        ProjectPatch {
+            description: Some("nova desc".into()),
+            ..ProjectPatch::default()
+        },
+    )
+    .unwrap();
+    assert_eq!(with_desc.color.as_deref(), Some("purple"));
+    assert_eq!(with_desc.description, "nova desc");
 }
 
 #[test]

@@ -28,6 +28,13 @@ impl Drop for World {
 }
 
 fn world_in(dir: PathBuf) -> World {
+    let world = world_without_project(dir);
+    // A orquestração é por projeto: sem um projeto ativo não há o que ler nem gravar.
+    world.project("base");
+    world
+}
+
+fn world_without_project(dir: PathBuf) -> World {
     let app = build_app(&dir);
     let events: Arc<Mutex<Vec<Value>>> = Arc::default();
     let sink = events.clone();
@@ -40,14 +47,18 @@ fn world_in(dir: PathBuf) -> World {
 }
 
 fn world() -> World {
-    let dir = std::env::temp_dir().join(format!(
+    world_in(temp_dir())
+}
+
+fn temp_dir() -> PathBuf {
+    let dir = crate::test_dirs::temp_dir().join(format!(
         "vokia-orch-commands-test-{}-{}-{}",
         std::process::id(),
         NEXT_DIR.fetch_add(1, Ordering::SeqCst),
         std::time::SystemTime::now().duration_since(std::time::UNIX_EPOCH).map_or(0, |time| time.as_nanos())
     ));
     fs::create_dir_all(&dir).unwrap();
-    world_in(dir)
+    dir
 }
 
 impl World {
@@ -120,7 +131,7 @@ fn sorted<'a>(mut list: Vec<(&'a str, &'a str)>) -> Vec<(&'a str, &'a str)> {
 fn orphan() -> PlacementDraft {
     PlacementDraft {
         agent_id: "fantasma".to_string(),
-        team_id: "time".to_string(),
+        team_id: "flow".to_string(),
         layer_id: "implementacao".to_string(),
         instructions: String::new(),
         max_instances: 1,
@@ -154,7 +165,7 @@ fn primeira_leitura_semeia_e_a_segunda_devolve_o_mesmo_sem_emitir_evento() {
             ("vigil", "revisao"),
         ])
     );
-    assert!(first.edges.is_empty());
+    assert!(!first.edges.is_empty(), "o flow padrão nasce ligado");
     assert_eq!(first.settings, OrchestrationSettings::default());
     assert_eq!(
         serde_json::to_value(&first).unwrap(),
@@ -257,12 +268,12 @@ fn comandos_de_escrita_recusam_faixas_invalidas_com_a_frase_do_banco() {
 }
 
 #[test]
-fn leitura_sem_nenhum_projeto_cadastrado_semeia_e_devolve_a_orquestracao_global() {
-    let world = world();
+fn leitura_sem_nenhum_projeto_cadastrado_nao_semeia_e_devolve_a_orquestracao_vazia() {
+    let world = world_without_project(temp_dir());
 
     let snapshot = world.get().unwrap();
 
-    assert_eq!(snapshot.placements.len(), 5);
+    assert!(snapshot.layers.is_empty() && snapshot.teams.is_empty() && snapshot.placements.is_empty());
     assert!(world.events().is_empty());
 }
 
@@ -360,13 +371,7 @@ fn list_movements_devolve_os_20_mais_recentes_sem_semear_nem_emitir() {
 
 #[test]
 fn elenco_ilegivel_vai_para_quarentena_e_os_comandos_seguem_com_o_elenco_inicial() {
-    let dir = std::env::temp_dir().join(format!(
-        "vokia-orch-commands-test-{}-{}-{}",
-        std::process::id(),
-        NEXT_DIR.fetch_add(1, Ordering::SeqCst),
-        std::time::SystemTime::now().duration_since(std::time::UNIX_EPOCH).map_or(0, |time| time.as_nanos())
-    ));
-    fs::create_dir_all(&dir).unwrap();
+    let dir = temp_dir();
     fs::write(dir.join("agents.json"), "{ isto não é json").unwrap();
     let world = world_in(dir.clone());
 

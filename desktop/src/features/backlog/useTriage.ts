@@ -97,7 +97,7 @@ export const useTriage = defineStore('triage', () => {
   }
 
   // Só o líder recebe o pedido: a ferramenta backlog_set_responsible grava o responsável, não o líder direto.
-  async function requestTriage(item: BacklogItem): Promise<void> {
+  async function requestTriage(item: BacklogItem, { planned = false }: { planned?: boolean } = {}): Promise<void> {
     const project = projects.selected
     if (project === null || !isUnassigned(item)) return
     try {
@@ -106,7 +106,7 @@ export const useTriage = defineStore('triage', () => {
       setWithoutLeader(item.id, leader === undefined)
       if (leader === undefined) return
       const roles = await listRoles()
-      await requests.send(buildTriagePrompt(item, snapshot, roster.agents, roles), leader.id, { projectId: project.id })
+      await requests.send(buildTriagePrompt(item, snapshot, roster.agents, roles, planned), leader.id, { projectId: project.id, itemId: item.id })
     } catch (error) {
       feed.feed.push({ type: 'error', message: error instanceof Error ? error.message : String(error) })
     }

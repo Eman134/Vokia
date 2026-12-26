@@ -1,6 +1,7 @@
 import { computed, type Ref } from 'vue'
 import { insertAttachmentMarkers, removeAttachmentMarker, unplacedAttachments } from '../../attachments/useComposerAttachments'
 import { useAttachmentPreviews } from '../../attachments/useAttachmentPreviews'
+import { tokenStartEndingAt } from '../composerMentions'
 import type { ComposerAttachments, ComposerDraft } from './composerTypes'
 
 interface InlineAttachmentsInput extends Pick<ComposerDraft, 'draft' | 'placeCaret'> {
@@ -55,7 +56,13 @@ export function useInlineAttachments({ draft, placeCaret, attachments, field, di
 
   function onBackspace(event: KeyboardEvent): void {
     const input = field.value
-    if (!input || input.selectionStart !== 0 || input.selectionEnd !== 0) return
+    if (!input || input.selectionStart === null || input.selectionStart !== input.selectionEnd) return
+    if (input.selectionStart > 0) {
+      // Só seleciona o token: o Backspace nativo apaga e o desfazer do campo continua funcionando.
+      const start = tokenStartEndingAt(draft.value, input.selectionStart)
+      if (start !== null) input.setSelectionRange(start, input.selectionStart)
+      return
+    }
     const last = items().at(-1)
     if (!last) return
     event.preventDefault()

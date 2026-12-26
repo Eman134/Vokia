@@ -7,7 +7,7 @@ import type { AgentProfile } from '../team/teamApi'
 import { useRoster } from '../team/useRoster'
 import AgentSettingsSubpanel, { type AgentSubpanelId } from './AgentSettingsSubpanel.vue'
 import NewAgentDialog from './NewAgentDialog.vue'
-import { DEFAULT_SECTION_ID } from './agentSections'
+import { VOKIA_SECTION_ID } from './agentSections'
 import AgentListPane from './panel/AgentListPane.vue'
 import AgentMiniCard from './panel/AgentMiniCard.vue'
 import { ROW_BASE_CLASSES } from './panel/agentPanelClasses'
@@ -21,11 +21,21 @@ const COLUMNS_CLASSES =
   'grid min-h-0 min-w-0 flex-1 grid-cols-1 items-start gap-4 overflow-y-auto pb-16 @3xl/page:grid-cols-[minmax(0,1fr)_minmax(0,360px)] @5xl/page:grid-cols-[minmax(0,1fr)_minmax(0,440px)]'
 const DRAG_GHOST_CLASSES = 'pointer-events-none fixed z-50 rotate-1 rounded-md bg-surface opacity-90 shadow-paper'
 
+const props = defineProps<{ focusAgentId?: string | null }>()
+const emit = defineEmits<{ openFlow: [teamId: string]; openRole: [roleName: string] }>()
+
 const { t } = useI18n()
 const roster = useRoster()
 const sections = useAgentSections()
 
-const selectedId = ref<string | null>(null)
+const selectedId = ref<string | null>(props.focusAgentId ?? null)
+
+watch(
+  () => props.focusAgentId,
+  (next) => {
+    if (next) selectedId.value = next
+  },
+)
 const selected = computed(() => roster.agents.find((agent) => agent.id === selectedId.value) ?? roster.agents[0] ?? null)
 const drag = useAgentSectionDrag()
 const summaries = useAgentSummaries(selected)
@@ -35,18 +45,6 @@ const dialog = ref<{ agent?: AgentProfile } | null>(null)
 const modelPickerOpen = ref(false)
 const activeSubpanel = ref<AgentSubpanelId | null>(null)
 let subpanelTrigger: HTMLElement | null = null
-
-watch(
-  () => roster.agents,
-  (agents) => {
-    if (agents.length === 0) return
-    sections.seedDefaultSection(
-      t('agents.sections.defaultName'),
-      agents.filter((agent) => agent.builtin).map((agent) => agent.id),
-    )
-  },
-  { immediate: true },
-)
 
 watch(
   () => selected.value?.id,
@@ -67,7 +65,7 @@ function closeSubpanel(): void {
 }
 
 function onSaved(profile: AgentProfile): void {
-  if (!dialog.value?.agent) sections.assignAgent(profile.id, DEFAULT_SECTION_ID)
+  if (!dialog.value?.agent) sections.assignAgent(profile.id, VOKIA_SECTION_ID)
   selectedId.value = profile.id
 }
 
@@ -83,7 +81,6 @@ async function removeSelected(): Promise<void> {
     <AgentListPane
       :selected-id="selected?.id ?? null"
       :drag="drag"
-      :summaries="summaries"
       @select="selectedId = $event"
       @new-agent="dialog = {}"
     />
@@ -95,6 +92,8 @@ async function removeSelected(): Promise<void> {
       :summaries="summaries"
       @subpanel="openSubpanel"
       @pick-model="modelPickerOpen = true"
+      @open-flow="emit('openFlow', $event)"
+      @open-role="emit('openRole', $event)"
     />
 
     <AgentSettingsSubpanel

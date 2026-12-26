@@ -7,6 +7,7 @@ pub use cache::{
     CONVERSATION_VAR, RECOVERY_CONVERSATION_ITEMS,
 };
 pub use terminal_summary::summarize_terminal_output;
+pub(crate) use definition::mentioned_agents;
 pub use definition::{
     fast_definition, long_request_text, needs_llm_interpreter, parse_definition, ActiveTask, TaskDefinition,
     TaskKind, TaskOutcome, TaskRecord,

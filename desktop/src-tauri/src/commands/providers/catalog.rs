@@ -70,6 +70,10 @@ pub(crate) async fn set_active_llm_exec(
             }
         }
     }
+    let _ = app.emit(
+        crate::events::EVENT_NAME,
+        crate::events::VokiaEvent::ProvidersChanged,
+    );
     Ok(target)
 }
 

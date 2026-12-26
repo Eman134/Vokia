@@ -9,7 +9,7 @@ import { STORE } from './store-acessor.mjs'
 
 const [MODE, PHASE] = process.argv.slice(2)
 const OUT_DIR = process.env.PERSIST_OUT_DIR ?? 'e2e/evidencias-backlog-pedido'
-const IDENTIFIER = 'com.vokia.desktop.e2e-bp2'
+const IDENTIFIER = process.env.IDENTIFIER ?? 'com.vokia.desktop.e2e-bp2'
 const POLL_MS = 250
 const SETTLE_MS = 400
 const WAIT_MS = 15000
@@ -182,7 +182,7 @@ Terceiro parágrafo`
     await push(longText, messageTime, projectId)
     await push(shortText, messageTime + 60000, projectId)
     await push('Mensagem sem projeto', messageTime + 120000, 'null')
-    await evaluate(`${STORE('navigation')}.goTo('conversas')`)
+    await evaluate(`${STORE('navigation')}.openConversation()`)
     await waitUntilTrue(() => evaluate(`document.body.innerText.includes('Mensagem sem projeto')`), 'mensagens no feed')
     const turnButton = (marker) => `[...document.querySelectorAll('button')].find((b) => b.textContent.trim() === ${JSON.stringify(TURN_LABEL)} && b.closest('div.min-w-0')?.innerText.includes(${JSON.stringify(marker)}))`
 

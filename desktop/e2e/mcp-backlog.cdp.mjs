@@ -11,7 +11,7 @@ import { STORE } from './store-acessor.mjs'
 
 const [MODE, PHASE] = process.argv.slice(2)
 const OUT_DIR = process.env.PERSIST_OUT_DIR ?? 'e2e/evidencias-mcp-backlog'
-const IDENTIFIER = 'com.vokia.desktop.e2emcp'
+const IDENTIFIER = process.env.IDENTIFIER ?? 'com.vokia.desktop.e2emcp'
 const FAKE_DIR = join(OUT_DIR, 'fake')
 const TOKENS_PATH = join(FAKE_DIR, 'tokens.txt')
 const TOOLS_LIST_PATH = join(FAKE_DIR, 'tools-list.json')
@@ -179,7 +179,7 @@ async function run() {
 }
 
 async function openTerminalOfEmber() {
-  await evaluate(`${NAVIGATION}.goTo('conversas')`)
+  await evaluate(`${NAVIGATION}.openConversation()`)
   await waitFor(`[...document.querySelectorAll('aside li button')].some((button) => button.getAttribute('aria-label') === 'Console de Ember')`)
   await clickElement(`[...document.querySelectorAll('aside li button')].find((button) => button.getAttribute('aria-label') === 'Console de Ember')`)
   await waitFor(`document.querySelector('section[aria-label="Terminal de Ember"]')`)

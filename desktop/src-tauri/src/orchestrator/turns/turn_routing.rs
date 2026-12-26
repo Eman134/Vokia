@@ -24,12 +24,6 @@ pub(super) struct Routed {
     pub(super) escalation: Option<String>,
 }
 
-impl Routed {
-    pub(super) fn has_helpers(&self) -> bool {
-        self.serial.is_some() || !self.parallel.is_empty()
-    }
-}
-
 impl TurnLoop<'_, '_> {
     pub(super) fn route(&self, read: &mut ReadTurn) -> Result<Routed, FlowError> {
         let text_delegation = read
@@ -202,6 +196,7 @@ impl TurnLoop<'_, '_> {
                 &agent,
                 &request,
                 exchange.run_id,
+                notice_item,
                 exchange.channel_id,
             )?;
         }

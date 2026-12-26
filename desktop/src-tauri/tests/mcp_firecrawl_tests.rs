@@ -97,6 +97,21 @@ fn primeiro_uso_abre_uma_unica_decisao_de_consentimento_para_todos_os_agentes() 
 }
 
 #[test]
+fn consentimento_aparece_na_conversa_do_card_em_que_o_agente_trabalha() {
+    let world = world();
+    let project = world.project("a");
+    let argo = world.agent("argo", "Argo", project);
+    let state = world.app.state::<AppState>();
+    let key = crate::session_key::SessionKey { project_id: project, agent: crate::agents::Agent::argo() };
+    state.flow.lock().unwrap().running.insert(key, "T1".to_string());
+
+    world.call(&argo, "firecrawl", search_args());
+
+    let (id, _) = open_consents(&world)[0].clone();
+    assert_eq!(state.decisions.lock().unwrap()[&id].item_id.as_deref(), Some("T1"));
+}
+
+#[test]
 fn agente_nao_consegue_conceder_o_proprio_consentimento() {
     let world = world();
     let project = world.project("a");
@@ -168,7 +183,7 @@ fn aceite_do_usuario_entrega_o_firecrawl_na_config_do_claude_com_ferramentas_lib
     assert_eq!(consent(&world), FirecrawlConsent::Granted);
     let server = firecrawl::session_server(world.app.handle(), project)
         .expect("com consentimento o Firecrawl vai para a sessão");
-    let dir = std::env::temp_dir().join(format!("vokia-firecrawl-cfg-{}", std::process::id()));
+    let dir = crate::test_dirs::temp_dir().join(format!("vokia-firecrawl-cfg-{}", std::process::id()));
     let mut session = world
         .server
         .open_session(&dir, super::support::binding("argo", "Argo"))
@@ -224,7 +239,7 @@ fn firecrawl_live_session_le_pagina_real_no_vokia_sem_consentimento() {
     for outcome in [&scraped, &from_cli] {
         assert!(!outcome.is_error, "{}", outcome.text);
         assert!(outcome.text.contains(SCRAPED_MARKER), "{}", outcome.text);
-        assert!(outcome.text.contains(r#""engine": "vokia""#), "{}", outcome.text);
+        assert!(outcome.text.contains(r#""engine":"vokia""#), "{}", outcome.text);
     }
     assert!(open_consents(&world).is_empty());
 }
@@ -284,7 +299,7 @@ impl Drop for ProjectFolder {
 }
 
 fn project_with_folder(world: &World, tag: &str) -> ProjectFolder {
-    let dir = std::env::temp_dir().join(format!("vokia-firecrawl-{tag}-{}", std::process::id()));
+    let dir = crate::test_dirs::temp_dir().join(format!("vokia-firecrawl-{tag}-{}", std::process::id()));
     std::fs::create_dir_all(&dir).unwrap();
     let id = world
         .db()
@@ -444,7 +459,7 @@ fn scrape_le_a_pagina_no_vokia_sem_consentimento_e_sem_navegacao_scripts_ou_roda
 
     for outcome in [&scraped, &from_cli] {
         assert!(!outcome.is_error, "{}", outcome.text);
-        assert!(outcome.text.contains(r#""engine": "vokia""#), "{}", outcome.text);
+        assert!(outcome.text.contains(r#""engine":"vokia""#), "{}", outcome.text);
         assert!(outcome.text.contains("title: Como o Vokia lê a web"), "{}", outcome.text);
         assert!(outcome.text.contains(ARTICLE_MARKER), "{}", outcome.text);
         for noise in [NAV_MARKER, FOOTER_MARKER, SCRIPT_MARKER] {
@@ -542,7 +557,7 @@ fn parse_converte_word_excel_csv_e_html_do_projeto_no_vokia_sem_consentimento() 
         (&html, vec![ARTICLE_MARKER]),
     ] {
         assert!(!outcome.is_error, "{}", outcome.text);
-        assert!(outcome.text.contains(r#""engine": "vokia""#), "{}", outcome.text);
+        assert!(outcome.text.contains(r#""engine":"vokia""#), "{}", outcome.text);
         for marker in markers {
             assert!(outcome.text.contains(marker), "faltou {marker}: {}", outcome.text);
         }
@@ -592,7 +607,7 @@ fn parse_recusa_arquivo_fora_do_projeto() {
     let world = world();
     let project = project_with_folder(&world, "parse-fora");
     let argo = world.agent("argo", "Argo", project.id);
-    let outside_dir = std::env::temp_dir().join(format!("vokia-firecrawl-segredo-{}", std::process::id()));
+    let outside_dir = crate::test_dirs::temp_dir().join(format!("vokia-firecrawl-segredo-{}", std::process::id()));
     std::fs::create_dir_all(&outside_dir).unwrap();
     let secret = outside_dir.join("segredo.csv");
     std::fs::write(&secret, "chave,valor\n").unwrap();

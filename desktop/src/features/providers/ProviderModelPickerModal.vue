@@ -166,7 +166,7 @@ async function refreshAll(): Promise<void> {
 
 <template>
   <Teleport to="body">
-    <div v-if="open" class="fixed inset-0 z-50 flex items-center justify-center bg-overlay p-4" @click.self="close()">
+    <div v-if="open" class="fixed inset-0 z-60 flex items-center justify-center bg-overlay p-4" @click.self="close()">
       <section
         ref="dialog"
         data-testid="model-selector-dialog"

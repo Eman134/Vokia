@@ -3,8 +3,22 @@ use std::sync::OnceLock;
 
 use serde_json::Value;
 
-const PT_BR_JSON: &str = include_str!("../../locales/pt-BR.json");
-const EN_US_JSON: &str = include_str!("../../locales/en-US.json");
+const PT_BR_JSONS: &[(&str, &str)] = &[
+    ("dispatcher", include_str!("../../locales/pt-BR/dispatcher.json")),
+    ("orchestrator", include_str!("../../locales/pt-BR/orchestrator.json")),
+    ("mcp", include_str!("../../locales/pt-BR/mcp.json")),
+    ("commands", include_str!("../../locales/pt-BR/commands.json")),
+    ("workspace", include_str!("../../locales/pt-BR/workspace.json")),
+    ("features", include_str!("../../locales/pt-BR/features.json")),
+];
+const EN_US_JSONS: &[(&str, &str)] = &[
+    ("dispatcher", include_str!("../../locales/en-US/dispatcher.json")),
+    ("orchestrator", include_str!("../../locales/en-US/orchestrator.json")),
+    ("mcp", include_str!("../../locales/en-US/mcp.json")),
+    ("commands", include_str!("../../locales/en-US/commands.json")),
+    ("workspace", include_str!("../../locales/en-US/workspace.json")),
+    ("features", include_str!("../../locales/en-US/features.json")),
+];
 
 /// Idiomas suportados no backend para textos no idioma do usuário (mensagens, prompts e descrições).
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Default)]
@@ -41,15 +55,24 @@ impl Locale {
 
 pub(super) type Catalog = HashMap<String, String>;
 
-fn parse_catalog(raw: &str, locale_name: &str) -> Catalog {
-    let root: Value = serde_json::from_str(raw)
-        .unwrap_or_else(|err| panic!("falha ao ler catálogo i18n {locale_name}: {err}"));
+fn parse_catalogs(parts: &[(&str, &str)], locale_name: &str) -> Catalog {
     let mut out = HashMap::new();
-    flatten_json("", &root, &mut out);
+    for (part_name, raw) in parts {
+        let root: Value = serde_json::from_str(raw).unwrap_or_else(|err| {
+            panic!("falha ao ler catálogo i18n {locale_name}/{part_name}.json: {err}")
+        });
+        flatten_json("", &root, &mut out, locale_name, part_name);
+    }
     out
 }
 
-fn flatten_json(prefix: &str, value: &Value, out: &mut Catalog) {
+fn flatten_json(
+    prefix: &str,
+    value: &Value,
+    out: &mut Catalog,
+    locale_name: &str,
+    part_name: &str,
+) {
     match value {
         Value::Object(map) => {
             for (key, child) in map {
@@ -58,13 +81,17 @@ fn flatten_json(prefix: &str, value: &Value, out: &mut Catalog) {
                 } else {
                     format!("{prefix}.{key}")
                 };
-                flatten_json(&next, child, out);
+                flatten_json(&next, child, out, locale_name, part_name);
             }
         }
         Value::String(text) => {
-            out.insert(prefix.to_string(), text.clone());
+            if out.insert(prefix.to_string(), text.clone()).is_some() {
+                panic!("chave i18n duplicada '{prefix}' em {locale_name}/{part_name}.json");
+            }
         }
-        other => panic!("valor i18n inválido na chave '{prefix}': esperado string ou objeto, veio {other}"),
+        other => panic!(
+            "valor i18n inválido na chave '{prefix}' em {locale_name}/{part_name}.json: esperado string ou objeto, veio {other}"
+        ),
     }
 }
 
@@ -72,8 +99,8 @@ pub(super) fn entries(locale: Locale) -> &'static Catalog {
     static PT_BR: OnceLock<Catalog> = OnceLock::new();
     static EN_US: OnceLock<Catalog> = OnceLock::new();
     match locale {
-        Locale::PtBr => PT_BR.get_or_init(|| parse_catalog(PT_BR_JSON, "pt-BR")),
-        Locale::EnUs => EN_US.get_or_init(|| parse_catalog(EN_US_JSON, "en-US")),
+        Locale::PtBr => PT_BR.get_or_init(|| parse_catalogs(PT_BR_JSONS, "pt-BR")),
+        Locale::EnUs => EN_US.get_or_init(|| parse_catalogs(EN_US_JSONS, "en-US")),
     }
 }
 
@@ -95,7 +122,7 @@ fn missing_key(locale: Locale, key: &str) -> &'static str {
         .unwrap_or("")
 }
 
-/// Chave estática de um texto nos catálogos externos (`locales/pt-BR.json` e `locales/en-US.json`).
+/// Chave estática de um texto nos catálogos externos (`locales/pt-BR/*.json` e `locales/en-US/*.json`).
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub struct TextKey(pub &'static str);
 

@@ -1,6 +1,11 @@
 use std::io;
 use std::path::Path;
 
+use super::build_quota::build_quota_env;
+#[cfg(not(windows))]
+use super::priority::lower_priority;
+#[cfg(windows)]
+use super::priority::AGENT_CREATION_FLAGS;
 use super::shim::resolve_direct_executable;
 
 #[cfg(windows)]
@@ -41,7 +46,25 @@ pub fn spawn_silent(mut command: tokio::process::Command) -> io::Result<SilentCh
         .stdin(std::process::Stdio::piped())
         .stdout(std::process::Stdio::piped())
         .stderr(std::process::Stdio::piped());
+    spawn_for_agent(&mut command)
+}
+
+/// Põe os builds que o comando iniciar na cota comum dos agentes.
+pub fn share_build_quota(command: &mut tokio::process::Command) {
+    if let Some((key, value)) = build_quota_env() {
+        command.env(key, value);
+    }
+}
+
+/// Inicia um comando a serviço de um agente: prioridade abaixo do normal e builds na cota comum.
+pub fn spawn_for_agent(command: &mut tokio::process::Command) -> io::Result<SilentChild> {
+    share_build_quota(command);
     #[cfg(windows)]
-    command.creation_flags(CREATE_NO_WINDOW);
-    command.spawn()
+    command.creation_flags(AGENT_CREATION_FLAGS);
+    let child = command.spawn()?;
+    #[cfg(not(windows))]
+    if let Some(pid) = child.id() {
+        lower_priority(pid);
+    }
+    Ok(child)
 }

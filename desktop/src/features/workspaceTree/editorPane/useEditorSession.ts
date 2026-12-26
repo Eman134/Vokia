@@ -1,6 +1,7 @@
 import { computed, onBeforeUnmount, ref, watch } from 'vue'
 import { useI18n } from 'vue-i18n'
 import { fileExtOf } from '../../artifacts/preview/artifactMedia'
+import { isDraftDirty } from '../store/fileDrafts'
 import { useWorkspaceTree } from '../useWorkspaceTree'
 import { previewKindOf, type EditorTabMode } from './previewKind'
 
@@ -12,8 +13,16 @@ export function useEditorSession() {
   const { t } = useI18n()
   const tree = useWorkspaceTree()
   const tab = ref<EditorTabMode>('file')
-  const editing = ref(false)
-  const draft = ref('')
+  const activeDraft = computed(() => (tree.activeFilePath ? tree.draftOf(tree.activeFilePath) : undefined))
+  // Editar é ter rascunho: ele vive nas abas, então sobrevive a trocar de aba ou esconder o panel.
+  const editing = computed(() => activeDraft.value !== undefined)
+  const draft = computed({
+    get: () => activeDraft.value?.text ?? tree.fileData?.content ?? '',
+    set: (text: string) => {
+      const path = tree.activeFilePath
+      if (path && activeDraft.value) tree.setDraft(path, { text, base: activeDraft.value.base })
+    },
+  })
   const savedNotice = ref(false)
   const copied = ref(false)
   const actionError = ref<string | null>(null)
@@ -25,7 +34,7 @@ export function useEditorSession() {
   const hasPreview = computed(() => previewKind.value !== null)
   const hasTextView = computed(() => tree.fileData !== null && !tree.fileData.isBinary && (!tree.fileData.tooLarge || tree.fileData.compacted))
   const hasDiff = computed(() => (tree.fileData?.diffLines.length ?? 0) > 0)
-  const hasUnsavedChanges = computed(() => editing.value && draft.value !== (tree.fileData?.content ?? ''))
+  const hasUnsavedChanges = computed(() => isDraftDirty(activeDraft.value))
   const canEdit = computed(
     () => hasTextView.value && !tree.fileData?.tooLarge && !tree.fileData?.compacted && tree.fileData?.gitStatus !== 'deleted',
   )
@@ -38,63 +47,56 @@ export function useEditorSession() {
     timers.set(flag, setTimeout(() => (flag.value = false), ms))
   }
 
-  // Arquivo só alterado (ou apagado) abre no diff; com prévia, na prévia; senão, no texto.
+  // Ordem de abertura: prévia, diff, texto. Arquivo apagado não tem o que pré-visualizar, e rascunho aberto volta ao editor.
   function defaultTab(): EditorTabMode {
+    if (editing.value) return 'file'
     const deleted = tree.fileData?.gitStatus === 'deleted'
-    if ((tree.onlyChanged || deleted) && hasDiff.value) return 'diff'
-    return hasPreview.value ? 'preview' : 'file'
+    if (hasPreview.value && !(deleted && hasDiff.value)) return 'preview'
+    return hasDiff.value ? 'diff' : 'file'
   }
 
   // Quando o conteúdo recarrega, a aba atual pode ter deixado de existir para o arquivo.
   function fallbackTab(): EditorTabMode {
-    if (tab.value === 'file' && !hasTextView.value && hasPreview.value) return 'preview'
-    if (tab.value === 'preview' && !hasPreview.value) return 'file'
-    if (tab.value === 'diff' && !hasDiff.value) return hasPreview.value ? 'preview' : 'file'
-    return tab.value
+    const available: Record<EditorTabMode, boolean> = { preview: hasPreview.value, diff: hasDiff.value, file: hasTextView.value }
+    return available[tab.value] ? tab.value : defaultTab()
   }
 
   watch(
     () => tree.activeFilePath,
     () => {
-      editing.value = false
       actionError.value = null
-      pendingDefaultTab = true
+      // Reabrir o panel encontra o arquivo já carregado: a próxima recarga não pode desfazer a aba escolhida.
+      pendingDefaultTab = tree.fileData?.relativePath !== tree.activeFilePath
       tab.value = defaultTab()
     },
     { immediate: true },
   )
 
-  watch(hasUnsavedChanges, (dirty) => {
-    if (tree.activeFilePath) tree.setFileDirty(tree.activeFilePath, dirty)
-  })
-
   watch(
     () => tree.fileData,
     (data) => {
       if (!data) return
-      if (!editing.value) draft.value = data.content
       tab.value = pendingDefaultTab ? defaultTab() : fallbackTab()
       pendingDefaultTab = false
     },
   )
 
   function startEdit(): boolean {
-    if (!canEdit.value || !tree.fileData) return false
-    draft.value = tree.fileData.content
+    if (!canEdit.value || !tree.fileData || !tree.activeFilePath) return false
+    tree.setDraft(tree.activeFilePath, { text: tree.fileData.content, base: tree.fileData.content })
     tab.value = 'file'
-    editing.value = true
     return true
   }
 
   function cancelEdit(): void {
-    editing.value = false
-    draft.value = tree.fileData?.content ?? ''
+    if (tree.activeFilePath) tree.setDraft(tree.activeFilePath, null)
   }
 
   async function save(): Promise<void> {
     if (!editing.value || tree.fileSaving) return
-    if (!(await tree.saveActiveFile(draft.value))) return
-    editing.value = false
+    const path = tree.activeFilePath
+    if (!path || !(await tree.saveActiveFile(draft.value))) return
+    tree.setDraft(path, null)
     flash(savedNotice, SAVED_NOTICE_MS)
   }
 

@@ -197,8 +197,7 @@ export function deleteProject(id: number): Promise<void> {
 }
 
 export interface ClearConversationScope {
-  kind: 'all' | 'agent' | 'copy' | 'channel' | 'general' | 'thread' | 'triage'
-  agent?: string
+  kind: 'all' | 'channel' | 'general' | 'thread' | 'triage'
   channelId?: number
   itemId?: string
   itemIds?: string[]

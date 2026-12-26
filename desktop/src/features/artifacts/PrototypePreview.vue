@@ -8,7 +8,7 @@ import { fetchArtifact } from './artifactApi'
 
 const props = defineProps<{ id: string; title: string; updatedAt: number }>()
 
-const PREVIEW_CLASSES = 'pointer-events-none relative h-44 w-full overflow-hidden rounded-sm border border-line bg-surface-2'
+const PREVIEW_CLASSES = 'pointer-events-none relative h-32 w-full overflow-hidden rounded-sm border border-line bg-surface-2'
 const MIN_SCALE = 0.05
 
 const { t } = useI18n()
@@ -59,7 +59,7 @@ watch(() => props.updatedAt, () => void load())
       sandbox=""
       tabindex="-1"
       loading="lazy"
-      class="absolute top-0 left-0 border-0 bg-white"
+      class="absolute top-0 left-0 border-0 bg-[#ffffff]"
       :style="frameStyle"
     />
     <span v-else class="flex h-full flex-col items-center justify-center gap-2 text-muted" :title="failed ? t('artifacts.prototypeNoPreview') : undefined">

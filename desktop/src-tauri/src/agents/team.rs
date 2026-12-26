@@ -52,6 +52,9 @@ pub(super) fn with_instructions(
     }
 }
 
+// Um agente cadastrado com um destes nomes tem precedência sobre o envio a todos.
+const EVERYONE_NAMES: [&str; 2] = ["todos", "all"];
+
 pub struct Team(pub(super) Vec<AgentProfile>);
 
 impl Team {
@@ -90,6 +93,16 @@ impl Team {
             .map(|profile| profile.id.clone())
     }
 
+    pub fn addresses_everyone(&self, name: &str) -> bool {
+        let key = name_key(name.trim());
+        EVERYONE_NAMES.contains(&key.as_str()) && self.named(name).is_none()
+    }
+
+    // Todos os agentes do cadastro, menos o orquestrador e o Advisor, que só responde consultas.
+    pub fn everyone(&self) -> impl Iterator<Item = &Agent> {
+        self.ids().filter(|agent| !agent.is_outside_map())
+    }
+
     pub fn roster_line(&self) -> String {
         roster_text(self.0.iter())
     }
@@ -103,7 +116,7 @@ pub(super) fn roster_text<'a>(profiles: impl Iterator<Item = &'a AgentProfile>) 
     let items: Vec<String> = profiles
         .map(|profile| format!("{} ({})", profile.name, profile.role))
         .collect();
-    format!("Time desta sessão: {}.", join_items(&items))
+    format!("Agentes disponíveis: {}.", join_items(&items))
 }
 
 pub(crate) fn join_items(items: &[String]) -> String {

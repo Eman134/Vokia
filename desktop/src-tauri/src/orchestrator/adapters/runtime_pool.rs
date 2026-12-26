@@ -96,27 +96,6 @@ impl AdapterRuntimePool {
             .map_err(FlowError::Claude)
     }
 
-    #[allow(dead_code)]
-    pub(crate) fn acp_session_status(&self, key: &SessionKey) -> acp::AcpSessionStatus {
-        self.acp.session_status(key)
-    }
-
-    #[allow(dead_code)]
-    pub(crate) async fn restart_acp_session(&self, key: &SessionKey) -> bool {
-        self.acp.restart_session(key).await
-    }
-
-    #[allow(dead_code)]
-    pub(crate) async fn discover_models(
-        &self,
-        protocol: ProviderProtocol,
-        program: &Path,
-        user_args: &[String],
-    ) -> Result<Option<Vec<String>>, String> {
-        self.discover_models_for_provider(protocol, program, user_args, None)
-            .await
-    }
-
     pub(crate) async fn discover_models_for_provider(
         &self,
         protocol: ProviderProtocol,

@@ -17,9 +17,12 @@ pub use ask::ask;
 pub(crate) use command::agent_command;
 pub(crate) use command::{base_command, base_command_for_provider, timeout_for};
 pub use command::{
-    has_active_child_process, kill_process_tree, list_descendant_processes, Access,
+    has_active_child_process, kill_process_tree, list_descendant_processes, process_started_at_ms, Access,
+    MAX_DESCENDANT_PROCESSES,
     ProjectAccess,
 };
+#[cfg(windows)]
+pub use command::is_any_process_running;
 pub(crate) use connectivity::is_reachable;
 pub use console::{ConsoleKind, ConsoleLine};
 pub use control::{PermissionRequest, PermissionVerdict};

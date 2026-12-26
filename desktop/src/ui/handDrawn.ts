@@ -5,6 +5,11 @@ export const HAND_OUTLINE_CLASSES = `border-[1.5px] border-ink ${HAND_DRAWN_RADI
 export const HAND_SELECTED_CLASSES = `${HAND_OUTLINE_CLASSES} bg-surface-2`
 // Base do sublinhado à mão (UiHandLine) do item ativo; cada uso posiciona e dá largura explícita.
 export const HAND_MARK_CLASSES = 'pointer-events-none absolute h-1.5 text-ink'
+// Seleção do trilho, única em listas, menus e opções: tinta de caneta no texto e traço à mão (UiSelectionMark).
+export const SELECTION_MARK_CLASSES = `${HAND_MARK_CLASSES} text-ink-pen! bottom-0.5 left-2 w-[calc(100%-1.5rem)]`
+export const SELECTED_ROW_CLASSES = 'relative text-ink-pen [&_b]:text-ink-pen'
+// Opções com moldura (cartões, chips): a mesma tinta, na borda.
+export const SELECTED_CHOICE_CLASSES = 'border-ink-pen text-ink-pen'
 export const INK_FOCUS_CLASSES =
   'focus:outline-none focus-visible:outline-2 focus-visible:outline-solid focus-visible:outline-ink'
 // Botões de ícone e de barra seguem a mesma gramática tátil de papel (borda leve no hover, afundamento de 1px no clique).

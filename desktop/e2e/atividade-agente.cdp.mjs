@@ -8,7 +8,7 @@ import { join } from 'node:path'
 
 const [MODE, PHASE] = process.argv.slice(2)
 const OUT_DIR = process.env.PERSIST_OUT_DIR ?? 'e2e/evidencias-atividade-agente'
-const IDENTIFIER = 'com.vokia.desktop.e2eaat'
+const IDENTIFIER = process.env.IDENTIFIER ?? 'com.vokia.desktop.e2eaat'
 const FAKE_CONFIG = join(OUT_DIR, 'fake', 'fake-config.json')
 
 const SETTLE_MS = 400
@@ -100,7 +100,7 @@ async function reloadToConversations() {
   await sleep(SETTLE_MS * 4)
   await waitForAppMount()
   await waitFor(`${PROJECTS}.projects.some((project) => project.selected)`, RELOAD_TIMEOUT_MS)
-  await evaluate(`${NAVIGATION}.goTo('conversas')`)
+  await evaluate(`${NAVIGATION}.openConversation()`)
   await waitFor(`${RUNS_JS}.length > 0`, RELOAD_TIMEOUT_MS)
   await sleep(SETTLE_MS)
 }

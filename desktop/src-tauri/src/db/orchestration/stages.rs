@@ -5,7 +5,7 @@ use crate::orchestration::stages::{STAGE_DONE, STAGE_RUNNING};
 use super::checks::check_one_of;
 use super::constants::{FLOW_MODE_VALUES, STAGE_STATE_VALUES};
 use super::model::TaskStage;
-use super::queries::ensure_project;
+use super::queries::{active_project_id, ensure_project};
 use super::rows::stage_from_row;
 use super::sql::{NOW_MS_SQL, STAGE_COLUMNS, STAGE_UPSERT_SQL};
 use super::super::backlog::sync_plan_stage;
@@ -53,9 +53,21 @@ impl Db {
 
     pub fn set_judge_full_flow(&self, team_id: &str, enabled: bool) -> Result<(), DbError> {
         let conn = self.conn()?;
+        let pid = active_project_id(&conn)?.ok_or(DbError::NoSelectedProject)?;
+        drop(conn);
+        self.set_judge_full_flow_for_project(pid, team_id, enabled)
+    }
+
+    pub fn set_judge_full_flow_for_project(
+        &self,
+        project_id: i64,
+        team_id: &str,
+        enabled: bool,
+    ) -> Result<(), DbError> {
+        let conn = self.conn()?;
         let changed = conn.execute(
-            "UPDATE orch_teams SET judge_full_flow = ?2 WHERE id = ?1",
-            params![team_id, i64::from(enabled)],
+            "UPDATE orch_teams SET judge_full_flow = ?3 WHERE project_id = ?1 AND id = ?2",
+            params![project_id, team_id, i64::from(enabled)],
         )?;
         if changed == 0 {
             return Err(DbError::TeamNotFound(team_id.to_string()));
@@ -146,12 +158,12 @@ impl Db {
         Ok(())
     }
 
-    // Tasks com movimento, em andamento e paradas há mais que `older_than_ms`.
+    // Tasks em andamento e paradas há mais que `older_than_ms` (inclui etapas de plano sem `edge_id`).
     pub fn stalled_task_stages(&self, older_than_ms: i64) -> Result<Vec<TaskStage>, DbError> {
-        let conn = self.conn()?;
+        let conn = self.read_conn()?;
         let mut statement = conn.prepare(&format!(
             "SELECT {STAGE_COLUMNS} FROM orch_task_stages \
-             WHERE state = 'em_andamento' AND edge_id IS NOT NULL AND updated_at <= {NOW_MS_SQL} - ?1 \
+             WHERE state = 'em_andamento' AND updated_at <= {NOW_MS_SQL} - ?1 \
              ORDER BY updated_at"
         ))?;
         let rows = statement.query_map([older_than_ms], stage_from_row)?;

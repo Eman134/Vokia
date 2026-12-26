@@ -12,7 +12,7 @@ use crate::db::{
 };
 
 fn temp_dir(tag: &str) -> std::path::PathBuf {
-    let dir = std::env::temp_dir().join(format!(
+    let dir = crate::test_dirs::temp_dir().join(format!(
         "vokia-work-steps-{tag}-{}-{}",
         std::process::id(),
         std::time::SystemTime::now()
