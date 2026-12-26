@@ -1,7 +1,7 @@
 // E2E da navegação nova. Uso (via sidebar-rodar.sh): node e2e/sidebar.cdp.mjs
 // App Tauri real e banco isolado, com dois projetos: sidebar, não lidas, escopo por canal, páginas do projeto, tela inicial e status global.
 import { basename, join } from 'node:path'
-import { dismissCornerOverlays, waitUntil } from './cdp-comum.mjs'
+import { applyLanguage, dismissCornerOverlays, waitUntil } from './cdp-comum.mjs'
 import { createVisualRun } from './frontend-visual-comum.mjs'
 import { createSeed, EXTRA_BRANCH } from './sidebar-dados.mjs'
 import { STORE } from './store-acessor.mjs'
@@ -91,7 +91,8 @@ async function seedData() {
 async function checkSidebar() {
   const box = await evaluate(`(() => { const r = ${TESTID('app-sidebar')}.getBoundingClientRect(); return { width: r.width, left: r.left, bottom: r.bottom, inner: innerHeight } })()`)
   check('a sidebar é única e tem largura fixa', box.width === SIDEBAR_WIDTH && box.left === 0 && (await evaluate(`document.querySelectorAll('aside').length`)) === 1, box)
-  check('o app abre no início, com todos os projetos', (await view()) === 'home' && (await exists(TESTID('empty-feed-flow-guide'))))
+  const guided = await until(TESTID('empty-feed-flow-guide'))
+  check('o app abre no início, com todos os projetos', (await view()) === 'home' && guided === true)
   check('abrir o app não cria conversa', (await evaluate(`${STORE('ephemeral')}.rooms.length`)) === 0)
   check('todos os projetos listam as threads dos dois', (await exists(threadRow('Card em andamento'))) && (await exists(threadRow('Card em revisão'))))
   await click(TESTID('sidebar-filter'))
@@ -140,6 +141,7 @@ async function checkUnread({ alfa, beta, cards }) {
   await seed.agentMessage({ projectId: beta.id, from: AGENT, text: 'Revisão entregue.', itemId: cards.review })
   check('mensagem em outro projeto marca a thread como não lida', await until(markOf(rowContainer('Card em revisão'), 'Não lida')))
   check('as outras threads seguem lidas', !(await exists(markOf(rowContainer('Card em andamento'), 'Não lida'))))
+  check('com todos os projetos, o título Threads ganha o ping', await exists(markOf(TESTID('sidebar-threads-heading'), 'Não lida')))
   await click(threadRow('Card em revisão'))
   await until(`${STORE('projects')}.selected?.id === ${beta.id} && ${STORE('navigation')}.conversationOpen`)
   check('clicar na thread troca de projeto e abre a conversa', (await selectedProject()) === PROJECT_B && (await evaluate(`${STORE('feed')}.screen.itemId`)) === cards.review)
@@ -147,15 +149,22 @@ async function checkUnread({ alfa, beta, cards }) {
   check('abrir a conversa grava a leitura no banco e apaga o ponto', cleared === true && !(await exists(markOf(rowContainer('Card em revisão'), 'Não lida'))), await seed.unread())
   await pickSwitcher(PROJECT_A)
   await until(`${STORE('projects')}.selected?.id === ${alfa.id}`)
+  check('sem não lidas, a aba Threads fica sem ping', !(await exists(markOf(TESTID('sidebar-tab-threads'), 'Não lida'))))
   const sections = await evaluate(`${ALL_SECTIONS}.map((section) => section.innerText)`)
   check('o seletor troca o projeto e deixa só a seção dele', sections.length === 1 && sections[0].includes('Card em andamento') && !sections[0].includes('Card em revisão'), sections)
 }
 
-async function checkChannelScope({ alfa }) {
+async function checkChannelScope({ alfa, cards }) {
   await click(TESTID('sidebar-tab-channels'))
   check('a aba Canais mostra #geral e o canal do projeto', (await exists(channelRow('geral'))) && (await exists(channelRow(alfa.channelId))))
   await click(channelRow('geral'))
   await seed.agentMessage({ projectId: alfa.id, from: AGENT, text: 'mensagem só do dev', channelId: alfa.channelId })
+  await seed.agentMessage({ projectId: alfa.id, from: AGENT, text: 'novidade na thread', itemId: cards.progress })
+  check('o canal com mensagem não lida ganha o ping', await until(markOf(channelRow(alfa.channelId), 'Não lida')))
+  check('o #geral, aberto, segue sem ping', !(await exists(markOf(channelRow('geral'), 'Não lida'))))
+  check('a aba Canais ganha o ping mesmo selecionada', await exists(markOf(TESTID('sidebar-tab-channels'), 'Não lida')))
+  check('a aba Threads ganha o ping estando em Canais', await until(markOf(TESTID('sidebar-tab-threads'), 'Não lida')))
+  await screenshot('pings-nao-lidas')
   const permission = await seed.askPermission({ projectId: alfa.id, agent: AGENT, detail: PERMISSION_DEV, channelId: alfa.channelId })
   await until(markOf(channelRow(alfa.channelId), 'Precisa de você'))
   check('a permissão do #dev marca só o #dev', (await exists(markOf(channelRow(alfa.channelId), 'Precisa de você'))) && !(await exists(markOf(channelRow('geral'), 'Precisa de você'))))
@@ -167,6 +176,12 @@ async function checkChannelScope({ alfa }) {
   const dev = await conversationText()
   check('a conversa do #dev mostra as duas', dev.includes('mensagem só do dev') && dev.includes(PERMISSION_DEV), dev.slice(0, 300))
   await seed.closePermission(permission, alfa.id)
+  check('ler o canal apaga o ping da aba Canais', await waitUntil(async () => !(await exists(markOf(TESTID('sidebar-tab-channels'), 'Não lida'))), WAIT_MS))
+  await click(TESTID('sidebar-tab-threads'))
+  await click(threadRow('Card em andamento'))
+  check('ler a thread apaga o ping da aba Threads', await waitUntil(async () => !(await exists(markOf(TESTID('sidebar-tab-threads'), 'Não lida'))), WAIT_MS))
+  await click(TESTID('sidebar-tab-channels'))
+  await click(channelRow('geral'))
   await click(TESTID('sidebar-tab-threads'))
 }
 
@@ -399,14 +414,13 @@ async function checkNarrow() {
 }
 
 async function checkLanguage() {
-  const i18n = `document.querySelector('#app').__vue_app__.config.globalProperties.$i18n`
-  await evaluate(`${i18n}.locale = 'en-US'`)
+  await applyLanguage(evaluate, 'en-US')
   await sleep(SETTLE_MS)
   check('os textos da sidebar trocam para inglês', (await evaluate(`${TESTID('work-hub-new-thread')}.innerText.trim()`)) === 'New thread')
   await theme('dark')
   await screenshot('ingles-escuro')
   await theme('light')
-  await evaluate(`${i18n}.locale = 'pt-BR'`)
+  await applyLanguage(evaluate, 'pt-BR')
 }
 
 await cdp.connect()

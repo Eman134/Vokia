@@ -100,6 +100,11 @@ export const useSidebarThreads = defineStore('sidebarThreads', () => {
   const entries = computed<SidebarEntry[]>(() => [...ephemeral.rooms.map(fromRoom), ...workHub.threads.map(fromThread)])
   const filtering = computed(() => scope.statuses.length > 0)
 
+  // Só conta o que a lista mostra: as recentes de todos os projetos e a seção do projeto escolhido.
+  const hasUnread = computed(() =>
+    entries.value.some((entry) => entry.unread && (scope.project === null || entry.projectId === scope.project.id || entry.status !== 'done')),
+  )
+
   function matchesFilter(entry: SidebarEntry): boolean {
     return !filtering.value || scope.statuses.includes(entry.status)
   }
@@ -167,5 +172,5 @@ export const useSidebarThreads = defineStore('sidebarThreads', () => {
     else navigation.openRoom(entry.room.id)
   }
 
-  return { entries, orderedProjects, statusCounts, recent, sections, runningCount, open }
+  return { entries, hasUnread, orderedProjects, statusCounts, recent, sections, runningCount, open }
 })

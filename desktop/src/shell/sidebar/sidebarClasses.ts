@@ -9,5 +9,4 @@ export const POPOVER_DIVIDER_CLASSES = 'mx-1 my-1 h-px shrink-0 bg-line'
 export const POPOVER_ROW_CLASSES = `flex min-h-7 w-full min-w-0 cursor-pointer items-center gap-2 rounded-sm px-2 py-1 text-left text-caption text-ink transition-colors hover:bg-hover motion-reduce:transition-none ${INK_FOCUS_CLASSES}`
 export const POPOVER_COMPACT_ROW_CLASSES = `flex min-h-6.5 w-full min-w-0 cursor-pointer items-center gap-2 rounded-sm px-1.5 text-left text-tiny text-ink transition-colors hover:bg-hover motion-reduce:transition-none ${INK_FOCUS_CLASSES}`
 export const NEEDS_YOU_DOT_CLASSES = 'size-1.5 shrink-0 rounded-full bg-accent'
-export const UNREAD_DOT_CLASSES = 'size-1.5 shrink-0 rounded-full bg-graphite'
 export const SEE_MORE_CLASSES = `flex min-h-6 w-full cursor-pointer items-center rounded-md px-2 text-left text-tiny text-muted transition-colors hover:bg-hover hover:text-ink ${INK_FOCUS_CLASSES}`

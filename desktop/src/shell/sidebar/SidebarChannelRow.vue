@@ -8,8 +8,9 @@ import { useAttention } from '../../features/decisions/useAttention'
 import { useFeed } from '../../features/team/useFeed'
 import { useWorkHub } from '../../features/workHub/useWorkHub'
 import UiSelectionMark from '../../ui/UiSelectionMark.vue'
+import UiUnreadPing from '../../ui/UiUnreadPing.vue'
 import { useNavigation } from '../useNavigation'
-import { NEEDS_YOU_DOT_CLASSES, ROW_CLASSES, UNREAD_DOT_CLASSES } from './sidebarClasses'
+import { NEEDS_YOU_DOT_CLASSES, ROW_CLASSES } from './sidebarClasses'
 
 const props = defineProps<{ projectId: number; name: string; target: number | typeof GENERAL_CHANNEL_NAME }>()
 
@@ -38,7 +39,7 @@ const isUnread = computed(() => unread.isUnread({ projectId: props.projectId, ki
     <Hash class="size-3 shrink-0 text-muted" />
     <span class="min-w-0 flex-1 truncate">{{ name }}</span>
     <span v-if="needsYou" role="img" :class="NEEDS_YOU_DOT_CLASSES" :aria-label="t('sidebar.needsYou')" :title="t('sidebar.needsYou')" />
-    <span v-else-if="isUnread" role="img" :class="UNREAD_DOT_CLASSES" :aria-label="t('sidebar.unread')" :title="t('sidebar.unread')" />
+    <UiUnreadPing v-else-if="isUnread" :label="t('sidebar.unread')" />
     <UiSelectionMark v-if="current" />
   </button>
 </template>

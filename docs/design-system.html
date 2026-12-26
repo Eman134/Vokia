@@ -175,6 +175,8 @@
       96% { transform: rotate(4deg); }
     }
 
+    @keyframes unread-ping { 75%, 100% { transform: scale(2); opacity: 0; } }
+    @media (prefers-reduced-motion: reduce) { .ds-unread-ping > span:first-child { animation: none !important; } }
     @keyframes dot-pulse {
       0%, 60%, 100% { opacity: 0.3; transform: translateY(0); }
       30% { opacity: 1; transform: translateY(-2px); }
@@ -2295,6 +2297,16 @@
                 <button type="button" class="ui-btn ui-btn--quiet ui-btn--sm">Esquecer<svg class="ui-btn-underline" data-hand-line="underline"></svg></button>
               </footer>
             </article>
+          </div>
+
+          <!-- UiUnreadPing -->
+          <div style="display: flex; align-items: center; gap: 8px; margin: 12px 0; font-size: var(--text-caption); color: var(--color-ink)">
+            <span style="font-weight: 600">Channels</span>
+            <span class="ds-unread-ping" role="img" aria-label="Não lida" style="position: relative; display: inline-flex; width: 8px; height: 8px; align-items: center; justify-content: center">
+              <span style="position: absolute; width: 100%; height: 100%; border-radius: 999px; background: var(--color-accent); opacity: 0.45; animation: unread-ping 1s cubic-bezier(0, 0, 0.2, 1) infinite"></span>
+              <span style="position: relative; width: 6px; height: 6px; border-radius: 999px; background: var(--color-accent)"></span>
+            </span>
+            <span style="color: var(--color-muted)">UiUnreadPing: não lida em abas, linhas de thread e canal e atalhos da conversa. "Precisa de você" tem prioridade na linha.</span>
           </div>
 
           <!-- Post-it / Permissão inline -->

@@ -67,10 +67,7 @@ function isWorking(entry: SidebarEntry): boolean {
           :title="entry.title"
           @click="sidebarThreads.open(entry)"
         >
-          <span v-if="entry.unread" class="relative inline-flex size-2 shrink-0 items-center justify-center" aria-hidden="true">
-            <span class="absolute inline-flex size-full rounded-full bg-accent/60 opacity-75 motion-safe:animate-ping" />
-            <span class="relative inline-flex size-1.5 rounded-full bg-accent" />
-          </span>
+          <UiUnreadPing v-if="entry.unread" :label="t('sidebar.unread')" />
           <span
             v-else-if="entry.needsYou"
             class="size-1.5 shrink-0 rounded-full bg-danger"

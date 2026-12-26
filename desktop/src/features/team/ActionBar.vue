@@ -390,7 +390,7 @@ function onFocusOut(event: FocusEvent): void {
           :expanded="expanded"
           @new-request="emit('compose', 'feature')"
         />
-        <StartVoiceCallButton v-if="!flow.active" :room-cwd="props.roomCwd" />
+        <StartVoiceCallButton v-if="expanded && !flow.active" :room-cwd="props.roomCwd" />
         <MemorySuggestionsButton v-model:open="memoryOpen" />
         <DecisionsButton :expanded="expanded" @crowded="decisionsCrowded = $event" />
         <QueueButton v-model:open="queueOpen" />

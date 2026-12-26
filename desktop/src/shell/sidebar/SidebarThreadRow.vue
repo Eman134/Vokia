@@ -10,6 +10,7 @@ import { STATUS_LOOKS } from '../../features/workHub/sidebar/threadStatuses'
 import type { SidebarEntry } from '../../features/workHub/sidebar/useSidebarThreads'
 import UiIcon from '../../ui/UiIcon.vue'
 import UiSelectionMark from '../../ui/UiSelectionMark.vue'
+import UiUnreadPing from '../../ui/UiUnreadPing.vue'
 import { INK_FOCUS_CLASSES } from '../../ui/handDrawn'
 import { NEEDS_YOU_DOT_CLASSES, ROW_CLASSES } from './sidebarClasses'
 
@@ -71,17 +72,7 @@ function onMoreClick(): void {
         <span v-if="entry.status !== 'chat'" role="img" class="inline-flex" :class="look.colorClass" :aria-label="t(look.labelKey)" :title="t(look.labelKey)">
           <UiIcon :path="look.path" :size="STATUS_ICON_SIZE" />
         </span>
-        <span
-          v-if="entry.unread && !entry.needsYou"
-          role="img"
-          data-testid="sidebar-thread-unread-ping"
-          class="relative inline-flex size-2 shrink-0 items-center justify-center"
-          :aria-label="t('sidebar.unread')"
-          :title="t('sidebar.unread')"
-        >
-          <span class="absolute inline-flex size-full rounded-full bg-accent/60 opacity-75 motion-safe:animate-ping" />
-          <span class="relative inline-flex size-1.5 rounded-full bg-accent" />
-        </span>
+        <UiUnreadPing v-if="entry.unread && !entry.needsYou" :label="t('sidebar.unread')" />
         <span class="min-w-6 text-right text-tiny font-normal tabular-nums text-muted">{{ entry.lastActivityAt > 0 ? relativeTime(entry.lastActivityAt, now) : '' }}</span>
       </span>
       <UiSelectionMark v-if="entry.current" />

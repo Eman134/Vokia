@@ -5,10 +5,11 @@ import { X } from 'lucide-vue-next'
 import { useUnread } from '../../features/channels/useUnread'
 import { STATUS_LOOKS, THREAD_STATUSES } from '../../features/workHub/sidebar/threadStatuses'
 import { useSidebarScope, type SidebarTab } from '../../features/workHub/sidebar/useSidebarScope'
+import { useSidebarThreads } from '../../features/workHub/sidebar/useSidebarThreads'
 import UiIcon from '../../ui/UiIcon.vue'
 import UiSelectionMark from '../../ui/UiSelectionMark.vue'
+import UiUnreadPing from '../../ui/UiUnreadPing.vue'
 import { INK_FOCUS_CLASSES } from '../../ui/handDrawn'
-import { UNREAD_DOT_CLASSES } from './sidebarClasses'
 import SidebarFilter from './SidebarFilter.vue'
 
 const CHIP_CLASSES = `inline-flex h-5.5 cursor-pointer items-center gap-1 rounded-full border border-line bg-surface pr-1.5 pl-1.75 text-tiny whitespace-nowrap text-ink transition-colors hover:bg-hover ${INK_FOCUS_CLASSES}`
@@ -21,12 +22,19 @@ const { t } = useI18n()
 const scope = useSidebarScope()
 const unread = useUnread()
 const activeStatuses = computed(() => THREAD_STATUSES.filter((status) => scope.statuses.includes(status)))
-const channelsUnread = computed(() => scope.project !== null && !scope.showsChannels && unread.hasUnreadChannel(scope.project.id))
+const threads = useSidebarThreads()
+const unreadTabs = computed<Record<SidebarTab, boolean>>(() => ({
+  threads: threads.hasUnread,
+  channels: scope.project !== null && unread.hasUnreadChannel(scope.project.id),
+}))
 </script>
 
 <template>
   <div class="relative flex min-h-7 items-center">
-    <span v-if="scope.allProjects" class="px-2 text-caption font-semibold text-ink">{{ t('sidebar.threads') }}</span>
+    <span v-if="scope.allProjects" data-testid="sidebar-threads-heading" class="inline-flex items-center gap-1.5 px-2 text-caption font-semibold text-ink">
+      {{ t('sidebar.threads') }}
+      <UiUnreadPing v-if="unreadTabs.threads" :label="t('sidebar.unread')" />
+    </span>
     <div v-else class="flex items-center gap-1" role="group" :aria-label="t('sidebar.viewAria')">
       <button
         v-for="tab in TABS"
@@ -38,7 +46,7 @@ const channelsUnread = computed(() => scope.project !== null && !scope.showsChan
         @click="scope.tab = tab.id"
       >
         {{ t(tab.labelKey) }}
-        <span v-if="tab.id === 'channels' && channelsUnread" role="img" :class="UNREAD_DOT_CLASSES" :aria-label="t('sidebar.unread')" :title="t('sidebar.unread')" />
+        <UiUnreadPing v-if="unreadTabs[tab.id]" :label="t('sidebar.unread')" />
         <UiSelectionMark v-if="scope.tab === tab.id" />
       </button>
     </div>
