@@ -1,14 +1,17 @@
 <script setup lang="ts">
 import { computed, ref } from 'vue'
+import { useI18n } from 'vue-i18n'
 import { useNavigation } from '../../shell/useNavigation'
 import { useOpenTarget } from '../sidePanel/useOpenTarget'
 import { openArtifactFile } from '../artifacts/artifactApi'
+import { fileUrlOf } from '../artifacts/preview/artifactMedia'
 import { useArtifacts } from '../artifacts/useArtifacts'
 import { useProjects } from '../projects/useProjects'
 import { composerDraftKey, useConversationDrafts } from './useConversationDrafts'
 import { useFeed } from './useFeed'
 import { useRoster } from './useRoster'
 import { renderMarkdown } from './markdown'
+import { containsRenderableHtml, resolveRelativePath } from './markdownHtml'
 import { useMessageLookup } from './useMessageLookup'
 import { useMarkdownMentions } from './useMarkdownMentions'
 import { useRemovedArtifactMarks } from './useRemovedArtifactMarks'
@@ -23,9 +26,27 @@ const MESSAGE_REF_SELECTOR = '[data-message-ref]'
 const COPY_CODE_SELECTOR = '[data-copy-code]'
 const CHECK_INDEX_ATTRIBUTE = 'checkIndex'
 const REMOVED_ATTRIBUTE = 'removed'
+const PROSE_CLASSES =
+  'wrap-break-word flex flex-col gap-2 text-control text-ink [&_a]:text-accent [&_a]:underline [&_blockquote]:border-l-2 [&_blockquote]:border-line [&_blockquote]:pl-3 [&_blockquote]:text-muted [&_code]:rounded-sm [&_code]:bg-surface-2 [&_code]:px-1 [&_code]:py-0.5 [&_code]:font-mono [&_code]:text-small [&_del]:text-muted [&_details]:rounded-md [&_details]:border [&_details]:border-line [&_details]:bg-surface-2/40 [&_details]:p-3 [&_em]:italic [&_h1]:border-b [&_h1]:border-line [&_h1]:pb-1.5 [&_h1]:text-2xl [&_h1]:font-bold [&_h2]:mt-2 [&_h2]:border-b [&_h2]:border-line [&_h2]:pb-1 [&_h2]:text-lg [&_h2]:font-semibold [&_h3]:mt-1 [&_h3]:text-base [&_h3]:font-semibold [&_h4]:font-semibold [&_h5]:font-semibold [&_h6]:font-semibold [&_hr]:my-2 [&_hr]:border-line [&_kbd]:inline-flex [&_kbd]:items-center [&_kbd]:gap-1 [&_kbd]:rounded-sm [&_kbd]:border [&_kbd]:border-line [&_kbd]:bg-surface-2 [&_kbd]:px-1.5 [&_kbd]:py-0.5 [&_kbd]:font-mono [&_kbd]:text-small [&_ol]:list-decimal [&_ol]:pl-5 [&_pre]:overflow-x-auto [&_pre]:p-3 [&_pre_code]:bg-transparent [&_pre_code]:p-0 [&_strong]:font-semibold [&_sub]:text-small [&_sub]:text-muted [&_summary]:cursor-pointer [&_summary]:font-medium [&_sup]:text-small [&_table]:w-full [&_table]:border-collapse [&_td]:border [&_td]:border-line [&_td]:px-3 [&_td]:py-1.5 [&_td]:align-top [&_th]:border [&_th]:border-line [&_th]:bg-surface-2 [&_th]:px-3 [&_th]:py-1.5 [&_th]:text-left [&_th]:font-semibold [&_ul]:list-disc [&_ul]:pl-5'
 
-const props = defineProps<{ text: string; tasks?: boolean; agentMentions?: boolean }>()
+const props = defineProps<{
+  text: string
+  tasks?: boolean
+  agentMentions?: boolean
+  githubHtml?: boolean
+  htmlToggle?: boolean
+  basePath?: string
+}>()
 const emit = defineEmits<{ toggle: [index: number, done: boolean] }>()
+
+const { t } = useI18n()
+const htmlPreview = ref(false)
+const hasHtmlToggle = computed(
+  () => props.htmlToggle === true && !props.githubHtml && containsRenderableHtml(props.text),
+)
+const effectiveGithubHtml = computed(
+  () => props.githubHtml === true || (hasHtmlToggle.value && htmlPreview.value),
+)
 
 const navigation = useNavigation()
 const openTarget = useOpenTarget()
@@ -105,6 +126,16 @@ function insertMention(event: MouseEvent): void {
     backlog.open(itemId)
     return
   }
+  const anchorLink = target?.closest<HTMLAnchorElement>('a[href^="#"]')
+  if (anchorLink && root.value) {
+    const id = anchorLink.getAttribute('href')?.slice(1)
+    if (id) {
+      event.preventDefault()
+      const heading = root.value.querySelector<HTMLElement>(`#${CSS.escape(id)}`)
+      heading?.scrollIntoView({ behavior: 'smooth', block: 'start' })
+    }
+    return
+  }
   const element = target?.closest<HTMLElement>(MENTION_SELECTOR)
   const agent = element?.dataset.mention
   if (agent) {
@@ -130,10 +161,14 @@ function toggleTask(event: Event): void {
   if (Number.isInteger(index)) emit('toggle', index, input.checked)
 }
 
-// renderMarkdown escapa todo o texto antes de montar o HTML, então v-html recebe só marcação nossa.
+// renderMarkdown escapa todo o texto antes de montar o HTML (ou aplica allowlist GFM quando githubHtml está ativo).
 const html = computed(() =>
   renderMarkdown(props.text, props.agentMentions ? mentions.agents : [], {
     taskList: props.tasks,
+    githubHtml: effectiveGithubHtml.value,
+    resolveAsset: props.basePath
+      ? (relativePath) => fileUrlOf(resolveRelativePath(props.basePath!, relativePath))
+      : undefined,
     taskMentions: mentions.taskMentions,
     artifactMentions: mentions.artifactMentions,
     artifactGroupMentions: mentions.artifactGroupMentions,
@@ -145,9 +180,50 @@ useRemovedArtifactMarks(root, html)
 </script>
 
 <template>
+  <div v-if="hasHtmlToggle" class="flex min-w-0 flex-col gap-1.5">
+    <div
+      class="inline-flex w-fit items-center gap-0.5 rounded-sm border border-line bg-surface-2 p-0.5 text-micro"
+      role="group"
+      :aria-label="t('team.markdown.htmlViewAria')"
+      data-testid="markdown-html-toggle"
+    >
+      <button
+        type="button"
+        :aria-pressed="!htmlPreview"
+        data-testid="markdown-html-raw"
+        :class="[
+          'cursor-pointer rounded-sm px-1.5 py-0.5 font-medium transition-colors',
+          !htmlPreview ? 'bg-surface text-ink shadow-xs' : 'text-muted hover:text-ink',
+        ]"
+        @click="htmlPreview = false"
+      >
+        {{ t('team.markdown.htmlRaw') }}
+      </button>
+      <button
+        type="button"
+        :aria-pressed="htmlPreview"
+        data-testid="markdown-html-preview"
+        :class="[
+          'cursor-pointer rounded-sm px-1.5 py-0.5 font-medium transition-colors',
+          htmlPreview ? 'bg-surface text-ink shadow-xs' : 'text-muted hover:text-ink',
+        ]"
+        @click="htmlPreview = true"
+      >
+        {{ t('team.markdown.htmlPreview') }}
+      </button>
+    </div>
+    <div
+      ref="root"
+      :class="PROSE_CLASSES"
+      @click="insertMention"
+      @change="toggleTask"
+      v-html="html"
+    />
+  </div>
   <div
+    v-else
     ref="root"
-    class="wrap-break-word flex flex-col gap-2 text-control text-ink [&_a]:text-accent [&_a]:underline [&_blockquote]:border-l-2 [&_blockquote]:border-line [&_blockquote]:pl-3 [&_blockquote]:text-muted [&_code]:rounded-sm [&_code]:bg-surface-2 [&_code]:px-1 [&_code]:py-0.5 [&_code]:font-mono [&_code]:text-small [&_del]:text-muted [&_em]:italic [&_h3]:font-semibold [&_h4]:font-semibold [&_h5]:font-semibold [&_h6]:font-semibold [&_hr]:border-line [&_ol]:list-decimal [&_ol]:pl-5 [&_pre]:overflow-x-auto [&_pre]:p-3 [&_pre_code]:bg-transparent [&_pre_code]:p-0 [&_strong]:font-semibold [&_table]:w-full [&_table]:border-collapse [&_td]:border [&_td]:border-line [&_td]:px-3 [&_td]:py-1.5 [&_td]:align-top [&_th]:border [&_th]:border-line [&_th]:bg-surface-2 [&_th]:px-3 [&_th]:py-1.5 [&_th]:text-left [&_th]:font-semibold [&_ul]:list-disc [&_ul]:pl-5"
+    :class="PROSE_CLASSES"
     @click="insertMention"
     @change="toggleTask"
     v-html="html"

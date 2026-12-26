@@ -95,7 +95,7 @@ const runCard = computed(() => {
       </ul>
       <ProtocolRowLine v-else-if="protocolRow" :row="protocolRow" :item-id="message.itemId" />
       <div v-else-if="content.text !== '' || (content.attachments.length === 0 && content.entityCards.length === 0)" :class="[USER_TEXT_CLASSES, USER_BUBBLE_CLASSES]">
-        <MarkdownText :text="content.text" agent-mentions />
+        <MarkdownText :text="content.text" agent-mentions html-toggle />
       </div>
       <VoiceCallDetails
         v-if="content.voice && detailsOpen"

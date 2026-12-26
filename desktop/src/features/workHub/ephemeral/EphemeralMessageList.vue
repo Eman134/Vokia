@@ -194,7 +194,7 @@ const roomDecisions = computed(() =>
             msg.pending ? 'opacity-85' : 'opacity-100',
           ]"
         >
-          <MarkdownText :text="userPartsOf(msg.text).text || msg.text" agent-mentions />
+          <MarkdownText :text="userPartsOf(msg.text).text || msg.text" agent-mentions html-toggle />
         </div>
         <AttachmentPreviewList
           v-if="userPartsOf(msg.text).attachments.length > 0"
@@ -284,7 +284,7 @@ const roomDecisions = computed(() =>
             class="my-1"
           />
           <ActivityRun v-if="parsedActivities.get(msg.id)" :activity="parsedActivities.get(msg.id)!" />
-          <MarkdownText :text="extractCallRecap(msg.text).text" agent-mentions />
+          <MarkdownText :text="extractCallRecap(msg.text).text" agent-mentions html-toggle />
           <CallRecapCard
             v-if="extractCallRecap(msg.text).recap"
             :recap="extractCallRecap(msg.text).recap!"

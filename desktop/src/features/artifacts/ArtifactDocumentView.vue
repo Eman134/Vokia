@@ -342,7 +342,7 @@ async function remove(): Promise<void> {
         data-testid="artifact-inline-textarea"
         @keydown.ctrl.s.prevent="state.saveInlineEdit"
       />
-      <MarkdownText v-else-if="state.activeBody.value.trim()" :key="`${state.activeTabId.value}-${renderKey}`" :text="state.activeBody.value" tasks @toggle="toggle" />
+      <MarkdownText v-else-if="state.activeBody.value.trim()" :key="`${state.activeTabId.value}-${renderKey}`" :text="state.activeBody.value" :base-path="document.filePath || undefined" tasks github-html @toggle="toggle" />
       <p v-else-if="!document.filePath" class="text-small text-muted">{{ t('artifacts.document.emptyBody') }}</p>
     </section>
   </article>

@@ -186,12 +186,12 @@ watch(
             <section v-if="item.userRequest" data-testid="modal-user-request">
               <h3 class="mb-1" :class="SECTION_HEADING_CLASSES">{{ t('backlog.modal.userRequestHeading') }}</h3>
               <p class="mb-1 text-label text-muted">{{ t('backlog.modal.userRequestHint') }}</p>
-              <MarkdownText :text="withoutVoiceCall(item.userRequest)" />
+              <MarkdownText :text="withoutVoiceCall(item.userRequest)" github-html />
             </section>
 
             <section v-if="item.description">
               <h3 class="mb-1" :class="SECTION_HEADING_CLASSES">{{ t('backlog.modal.descriptionHeading') }}</h3>
-              <MarkdownText v-if="descriptionContent.text" :text="descriptionContent.text" />
+              <MarkdownText v-if="descriptionContent.text" :text="descriptionContent.text" github-html />
               <AttachmentPreviewList
                 v-if="descriptionContent.attachments.length > 0"
                 :attachments="descriptionContent.attachments"

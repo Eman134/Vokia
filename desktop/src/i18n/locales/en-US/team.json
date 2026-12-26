@@ -372,7 +372,10 @@
       "files": "Files",
       "steps": "Steps",
       "doneCriteria": "Done criteria",
-      "limits": "Limits"
+      "limits": "Limits",
+      "htmlPreview": "Preview",
+      "htmlRaw": "Raw",
+      "htmlViewAria": "HTML display mode"
     },
     "message": {
       "turnIntoRequest": "Turn into request",

@@ -372,7 +372,10 @@
       "files": "Arquivos",
       "steps": "Passos",
       "doneCriteria": "Critérios de pronto",
-      "limits": "Limites"
+      "limits": "Limites",
+      "htmlPreview": "Preview",
+      "htmlRaw": "Raw",
+      "htmlViewAria": "Modo de exibição do HTML"
     },
     "message": {
       "turnIntoRequest": "Virar pedido",

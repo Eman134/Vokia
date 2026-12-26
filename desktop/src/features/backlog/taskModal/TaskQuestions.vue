@@ -55,8 +55,8 @@ defineExpose({ saveDrafts })
   <section v-if="pending.length" ref="root" class="flex flex-col gap-3">
     <h3 :class="SECTION_HEADING_CLASSES">{{ QUESTIONS_TITLE(leader) }}</h3>
     <div v-for="question in pending" :key="question.id" class="flex flex-col gap-1.5">
-      <MarkdownText :text="question.text" tasks class="text-control text-ink" />
-      <MarkdownText v-if="question.detail" :text="question.detail" />
+      <MarkdownText :text="question.text" tasks github-html class="text-control text-ink" />
+      <MarkdownText v-if="question.detail" :text="question.detail" github-html />
       <div class="flex flex-wrap gap-1.5">
         <UiChip
           v-for="option in [...question.options, OTHER_OPTION]"

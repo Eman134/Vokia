@@ -313,7 +313,7 @@ async function reload(): Promise<void> {
           :class="CONTROL_CLASSES"
         />
         <div v-else class="max-h-96 min-h-40 overflow-y-auto rounded-md border border-line bg-surface p-3" data-testid="artifact-preview">
-          <MarkdownText v-if="body.trim()" :text="body" />
+          <MarkdownText v-if="body.trim()" :text="body" github-html />
           <p v-else class="text-small text-muted">{{ t('artifacts.editor.previewEmpty') }}</p>
         </div>
       </div>

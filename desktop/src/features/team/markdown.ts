@@ -20,6 +20,16 @@ import {
 import { CHIP_TONE_CLASSES, MESSAGE_CHIP_CLASSES } from './mentionChips'
 import type { MessageLookup } from './messageRef'
 import { parseProposal, PLAN_READY_MARKER } from '../backlog/planProposal'
+import {
+  githubHeadingSlug,
+  isStandaloneHtmlLine,
+  renderStandaloneHtmlLine,
+  resolveMarkdownImageUrl,
+  startsHtmlInlineBlock,
+  stashSafeInlineHtml,
+  stripHtmlCommentsAndDanger,
+  type AssetResolver,
+} from './markdownHtml'
 import { quotedAuthor } from './quote'
 
 interface FenceRules {
@@ -41,7 +51,9 @@ const TASK_ITEM = /^\s*- \[( |x|X)\](.*)$/
 const TABLE_SEPARATOR_CELL = /^:?-{1,}:?$/
 const CODE_SPAN = /(`+)([^`][\s\S]*?)\1/g
 const IMAGE = /!\[([^\]]*)\]\((https?:\/\/[^\s)]+|file:\/\/[^\s)]+|data:image\/(?:png|jpeg|webp|gif);base64,[^\s)]+)\)/g
+const RELATIVE_IMAGE = /!\[([^\]]*)\]\(([^)\s]+)\)/g
 const LINK = /\[([^\]]+)\]\((https?:\/\/[^\s)]+|mailto:[^\s)]+|file:\/\/[^\s)]+|artifact-group:(?:\/\/)?[^\s)]+|artifact:(?:\/\/)?[^\s)]+)\)/g
+const RELATIVE_LINK = /\[([^\]]+)\]\((#[^\s)]+|(?![a-zA-Z][a-zA-Z0-9+.-]*:)[^\s)]+)\)/g
 const ANGLE_AUTOLINK = /&lt;(https?:\/\/[^\s<>]+)&gt;/g
 const BARE_URL = /(^|[\s(])(https?:\/\/[^\s<>\])"']+)/g
 const BOLD_ITALIC = /\*\*\*(?=\S)(.+?)(?<=\S)\*\*\*|___(?=\S)(.+?)(?<=\S)___/g
@@ -54,10 +66,17 @@ const PLACEHOLDER = /\u0000(\d+)\u0000/g
 
 export interface MarkdownOptions {
   taskList?: boolean
+  githubHtml?: boolean
+  resolveAsset?: AssetResolver
   taskMentions?: readonly MentionTask[]
   artifactMentions?: readonly MentionArtifact[]
   artifactGroupMentions?: readonly MentionArtifactGroup[]
   findMessage?: MessageLookup
+}
+
+interface RenderContext {
+  githubHtml: boolean
+  resolveAsset?: AssetResolver
 }
 
 interface TaskCounter {
@@ -68,9 +87,10 @@ function taskListItem(
   match: RegExpExecArray,
   index: number,
   mentions: InlineMentions,
+  ctx?: RenderContext,
 ): string {
   const checked = match[1] === ' ' ? '' : ' checked'
-  return `<li class="list-none"><label class="inline-flex cursor-pointer items-start gap-2"><input type="checkbox" class="mt-1 cursor-pointer" data-check-index="${index}"${checked}><span>${formatInline(match[2].trim(), mentions)}</span></label></li>`
+  return `<li class="list-none"><label class="inline-flex cursor-pointer items-start gap-2"><input type="checkbox" class="mt-1 cursor-pointer" data-check-index="${index}"${checked}><span>${formatInline(match[2].trim(), mentions, ctx)}</span></label></li>`
 }
 
 function renderQuoteMention(author: string, quoted: readonly string[]): string {
@@ -78,14 +98,15 @@ function renderQuoteMention(author: string, quoted: readonly string[]): string {
   return `<div><span class="${MESSAGE_CHIP_CLASSES} ${CHIP_TONE_CLASSES.quote}" title="${escapeHtml(quoted.join('\n'))}"><span class="truncate">↩ ${label}</span></span></div>`
 }
 
-function startsBlock(line: string, fences: FenceRules): boolean {
+function startsBlock(line: string, fences: FenceRules, ctx?: RenderContext): boolean {
   return (
     fences.open.test(line) ||
     HEADING.test(line) ||
     RULE.test(line) ||
     QUOTE.test(line) ||
     UL_ITEM.test(line) ||
-    OL_ITEM.test(line)
+    OL_ITEM.test(line) ||
+    (ctx?.githubHtml === true && (isStandaloneHtmlLine(line) || startsHtmlInlineBlock(line) !== null))
   )
 }
 
@@ -149,9 +170,10 @@ function renderTableCell(
   raw: string,
   align: TableAlign,
   mentions: InlineMentions,
+  ctx?: RenderContext,
 ): string {
   const attr = align ? ` style="text-align:${align}"` : ''
-  return `<${tag}${attr}>${formatInline(raw, mentions)}</${tag}>`
+  return `<${tag}${attr}>${formatInline(raw, mentions, ctx)}</${tag}>`
 }
 
 function renderFileLink(label: string, escapedUrl: string): string {
@@ -169,6 +191,7 @@ function renderFileLink(label: string, escapedUrl: string): string {
 function formatInline(
   raw: string,
   mentions: InlineMentions,
+  ctx?: RenderContext,
 ): string {
   // Trechos já prontos (código e links) ficam guardados e só voltam no fim,
   // para que negrito, itálico e menções não mexam dentro deles.
@@ -179,10 +202,20 @@ function formatInline(
   text = text.replace(CODE_SPAN, (_, _ticks: string, code: string) =>
     hold(messageRefFromCode(code.trim(), mentions.findMessage) ?? `<code>${escapeHtml(code.trim())}</code>`),
   )
+  if (ctx?.githubHtml) {
+    text = stashSafeInlineHtml(text, hold, ctx.resolveAsset)
+  }
   text = escapeHtml(text)
   text = text.replace(IMAGE, (_, alt: string, url: string) =>
     hold(`<img src="${url}" alt="${alt}" class="my-1 max-w-full rounded-md border border-line" loading="lazy" />`),
   )
+  if (ctx?.githubHtml) {
+    text = text.replace(RELATIVE_IMAGE, (full, alt: string, url: string) => {
+      const resolved = resolveMarkdownImageUrl(url, ctx.resolveAsset)
+      if (!resolved) return full
+      return hold(`<img src="${escapeHtml(resolved)}" alt="${alt}" class="my-1 max-w-full rounded-md border border-line" loading="lazy" />`)
+    })
+  }
   text = text.replace(LINK, (_, label: string, url: string) =>
     hold(
       url.startsWith('artifact-group:')
@@ -194,6 +227,11 @@ function formatInline(
             : `<a href="${url}" target="_blank" rel="noopener noreferrer">${label}</a>`,
     ),
   )
+  if (ctx?.githubHtml) {
+    text = text.replace(RELATIVE_LINK, (_, label: string, url: string) =>
+      hold(`<a href="${url}">${label}</a>`),
+    )
+  }
   text = text.replace(ANGLE_AUTOLINK, (_, url: string) =>
     hold(`<a href="${url}" target="_blank" rel="noopener noreferrer">${url}</a>`),
   )
@@ -254,6 +292,7 @@ function renderNestedList(
   endIdx: number,
   mentions: InlineMentions,
   tasks: TaskCounter | null,
+  ctx?: RenderContext,
 ): { html: string; nextIdx: number } {
   const first = parseListLine(lines[startIdx], tasks)
   if (!first) return { html: '', nextIdx: startIdx + 1 }
@@ -269,7 +308,7 @@ function renderNestedList(
       break
     }
     if (parsed.indent > baseIndent) {
-      const nested = renderNestedList(lines, i, endIdx, mentions, tasks)
+      const nested = renderNestedList(lines, i, endIdx, mentions, tasks, ctx)
       if (items.length > 0) {
         const last = items[items.length - 1]
         items[items.length - 1] = last.replace(/<\/li>$/, `${nested.html}</li>`)
@@ -281,8 +320,8 @@ function renderNestedList(
     }
     const li =
       parsed.taskMatch && tasks
-        ? taskListItem(parsed.taskMatch, tasks.next++, mentions)
-        : `<li>${formatInline(parsed.content, mentions)}</li>`
+        ? taskListItem(parsed.taskMatch, tasks.next++, mentions, ctx)
+        : `<li>${formatInline(parsed.content, mentions, ctx)}</li>`
     items.push(li)
     i++
   }
@@ -294,6 +333,7 @@ function renderBlocks(
   lines: readonly string[],
   mentions: InlineMentions,
   tasks: TaskCounter | null = null,
+  ctx?: RenderContext,
 ): string {
   const html: string[] = []
   const fences = tasks === null ? CHAT_FENCES : TASK_FENCES
@@ -332,10 +372,35 @@ function renderBlocks(
       continue
     }
 
+    if (ctx?.githubHtml) {
+      if (isStandaloneHtmlLine(line)) {
+        html.push(renderStandaloneHtmlLine(line, ctx.resolveAsset))
+        i++
+        continue
+      }
+      const inlineBlockTag = startsHtmlInlineBlock(line)
+      if (inlineBlockTag !== null) {
+        const closeRe = new RegExp(`</${inlineBlockTag}\\s*>`, 'i')
+        const blockLines: string[] = [line.trim()]
+        i++
+        if (!closeRe.test(blockLines[0])) {
+          while (i < lines.length) {
+            blockLines.push(lines[i].trim())
+            const done = closeRe.test(lines[i])
+            i++
+            if (done) break
+          }
+        }
+        html.push(formatInline(blockLines.join(' '), mentions, ctx))
+        continue
+      }
+    }
+
     const heading = HEADING.exec(line)
     if (heading) {
-      const level = Math.min(6, heading[1].length + 2)
-      html.push(`<h${level}>${formatInline(heading[2], mentions)}</h${level}>`)
+      const level = ctx?.githubHtml ? heading[1].length : Math.min(6, heading[1].length + 2)
+      const idAttr = ctx?.githubHtml ? ` id="${githubHeadingSlug(heading[2])}"` : ''
+      html.push(`<h${level}${idAttr}>${formatInline(heading[2], mentions, ctx)}</h${level}>`)
       i++
       continue
     }
@@ -355,14 +420,14 @@ function renderBlocks(
       const author = quotedAuthor(quoted[0])
       html.push(
         author === null
-          ? `<blockquote>${renderBlocks(quoted, mentions)}</blockquote>`
+          ? `<blockquote>${renderBlocks(quoted, mentions, null, ctx)}</blockquote>`
           : renderQuoteMention(author, quoted.slice(1)),
       )
       continue
     }
 
     if (UL_ITEM.test(line) || OL_ITEM.test(line)) {
-      const list = renderNestedList(lines, i, lines.length, mentions, tasks)
+      const list = renderNestedList(lines, i, lines.length, mentions, tasks, ctx)
       html.push(list.html)
       i = list.nextIdx
       continue
@@ -372,14 +437,14 @@ function renderBlocks(
     if (table) {
       const { headers, alignments } = table
       const headerHtml = headers
-        .map((cell, col) => renderTableCell('th', cell, alignments[col], mentions))
+        .map((cell, col) => renderTableCell('th', cell, alignments[col], mentions, ctx))
         .join('')
       i += 2
       const bodyRows: string[] = []
-      while (i < lines.length && lines[i].trim() !== '' && lines[i].includes('|') && !startsBlock(lines[i], fences)) {
+      while (i < lines.length && lines[i].trim() !== '' && lines[i].includes('|') && !startsBlock(lines[i], fences, ctx)) {
         const cells = splitTableRow(lines[i])
         const rowHtml = headers
-          .map((_, col) => renderTableCell('td', cells[col] ?? '', alignments[col], mentions))
+          .map((_, col) => renderTableCell('td', cells[col] ?? '', alignments[col], mentions, ctx))
           .join('')
         bodyRows.push(`<tr>${rowHtml}</tr>`)
         i++
@@ -393,10 +458,10 @@ function renderBlocks(
     while (
       i < lines.length &&
       lines[i].trim() !== '' &&
-      !startsBlock(lines[i], fences) &&
+      !startsBlock(lines[i], fences, ctx) &&
       !parseTableHeader(lines, i)
     ) {
-      paragraph.push(formatInline(lines[i], mentions))
+      paragraph.push(formatInline(lines[i], mentions, ctx))
       i++
     }
     html.push(`<p>${paragraph.join('<br>')}</p>`)
@@ -492,7 +557,9 @@ export function renderMarkdown(
 ): string {
   // Com taskList, "- [ ]" vira checkbox numerado (data-check-index); citações não entram na contagem.
   const tasks = options.taskList ? { next: 0 } : null
-  const normalized = normalizeRichText(source, agents)
+  const prepared = options.githubHtml ? stripHtmlCommentsAndDanger(source) : source
+  const normalized = options.githubHtml ? prepared : normalizeRichText(prepared, agents)
+  const ctx: RenderContext = { githubHtml: options.githubHtml === true, resolveAsset: options.resolveAsset }
   return renderBlocks(
     normalized.replace(/\r\n?/g, '\n').split('\n'),
     {
@@ -503,5 +570,6 @@ export function renderMarkdown(
       findMessage: options.findMessage ?? (() => null),
     },
     tasks,
+    ctx,
   )
 }

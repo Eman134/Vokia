@@ -58,7 +58,7 @@ const canCollapseConfirmations = computed(() => content.confirmationRows.value.l
       <ActivityRow v-for="row in content.confirmationRows.value" :key="row.id" :row="row" />
     </ul>
   </div>
-  <MarkdownText v-if="content.cleanText.value !== ''" :class="READING_WIDTH_CLASSES" :text="content.cleanText.value" agent-mentions />
+  <MarkdownText v-if="content.cleanText.value !== ''" :class="READING_WIDTH_CLASSES" :text="content.cleanText.value" agent-mentions html-toggle />
   <CallRecapCard v-if="content.callRecap.value" :recap="content.callRecap.value" :scope="recapScope" />
   <div
     v-if="content.entityCards.value.length > 0"
