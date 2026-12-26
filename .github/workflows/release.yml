@@ -30,6 +30,7 @@ jobs:
           #   target: aarch64-apple-darwin
           #   cli_bin: vokia-cli
     runs-on: ${{ matrix.os }}
+    timeout-minutes: 45
     steps:
       - name: Otimizar Windows Defender para build
         if: matrix.os == 'windows-latest'

@@ -18,6 +18,7 @@ jobs:
   # Em push para main/develop, roda sempre a suíte completa (também aquece os caches para os PRs).
   changes:
     runs-on: ubuntu-latest
+    timeout-minutes: 5
     outputs:
       frontend: ${{ steps.filter.outputs.frontend }}
       rust: ${{ steps.filter.outputs.rust }}
@@ -62,6 +63,7 @@ jobs:
     needs: changes
     if: github.event_name != 'pull_request' || needs.changes.outputs.frontend == 'true'
     runs-on: ubuntu-latest
+    timeout-minutes: 10
     steps:
       - uses: actions/checkout@v4
         with:
@@ -114,6 +116,8 @@ jobs:
         # macos-latest em stand-by (planejado para ativação futura junto à release macOS).
         os: [windows-latest]
     runs-on: ${{ matrix.os }}
+    # Um teste travado já segurou o job por 6 h, o limite do GitHub; sem cache o job leva até 12 min.
+    timeout-minutes: 20
     steps:
       - name: Otimizar Windows Defender para build
         if: matrix.os == 'windows-latest'
