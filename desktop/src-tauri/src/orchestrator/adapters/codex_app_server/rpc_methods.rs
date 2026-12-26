@@ -13,6 +13,7 @@ use super::process::terminate_process_tree;
 use super::rpc::CodexRpcClient;
 use super::thread_params::{
     approval_policy_for, build_thread_resume_params, build_thread_start_params, extract_thread_id,
+    sandbox_policy_for,
     extract_turn_id, parse_model_list_result, ThreadParams,
 };
 
@@ -138,6 +139,7 @@ impl CodexRpcClient {
                     "approvalPolicy".to_string(),
                     json!(approval_policy_for(project.level)),
                 );
+                obj.insert("sandboxPolicy".to_string(), sandbox_policy_for(project));
             }
         }
         let result = self

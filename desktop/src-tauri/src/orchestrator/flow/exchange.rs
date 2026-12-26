@@ -5,6 +5,7 @@ use crate::claude::ProjectAccess;
 use crate::db::OrchestrationSnapshot;
 use crate::events::{AgentState, Speaker};
 use crate::orchestration::policy::placed_participants;
+use crate::permissions::ExecutionOrigin;
 use crate::roles::RoleRegistry;
 use crate::session_key::SessionKey;
 use crate::state::AppState;
@@ -121,6 +122,8 @@ async fn exchange_turns(
         emit_state(app, key.project_id, key.agent.clone(), AgentState::Idle, item_id)?;
     }
     begin_task(app, state, key.project_id, &definition, request)?;
+    let origin = ExecutionOrigin { item_id: item_id.map(str::to_string), channel_id, ..ExecutionOrigin::project(key.project_id) };
+    let level = state.permissions.access_level(app, &origin, project.permission_level);
     let mut transcript = vec![format!("{USER_LABEL}: {request}")];
     let exchange = Exchange {
         app,
@@ -129,7 +132,7 @@ async fn exchange_turns(
             dir: &working,
             attachments: &attachments_dir,
             extra_dirs: &[],
-            level: project.permission_level,
+            level,
             builtin_tools: true,
         },
         project_context: &context,

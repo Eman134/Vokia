@@ -156,7 +156,7 @@
         "commandApproval": "Aprovação de comando",
         "commandApprovalHint": "Vale pela sessão do agente ou só para aquela vez.",
         "allowlist": "Comandos liberados sem perguntar",
-        "allowlistHint": "O que os agentes rodam no shell do nível Liberado sem pedir autorização.",
+        "allowlistHint": "O que os agentes rodam no shell sem pedir autorização.",
         "note": "Cada agente pode ter regras próprias em Agentes › Permissões. As aprovações chegam na barra de ação como decisões.",
         "artifactTriageOpen": "Triar com provedor sem proteção",
         "artifactTriageOpenHint": "Permite triar artefatos sem perguntar quando o provedor não garante um turno sem ferramentas."

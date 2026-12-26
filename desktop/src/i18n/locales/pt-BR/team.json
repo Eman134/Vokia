@@ -626,7 +626,7 @@
       },
       "research": {
         "label": "Pesquisa",
-        "hint": "Pesquisador líder, analista e revisor em modo leitura."
+        "hint": "Pesquisador líder, analista e revisor."
       },
       "ops": {
         "label": "Operações & Infra",
@@ -905,7 +905,7 @@
     },
     "bypass": {
       "title": "Ligar o bypass total?",
-      "text": "Com o bypass total, os agentes deste projeto passam a ter os pedidos de permissão aprovados automaticamente, sem perguntar. Nada pede a sua confirmação, nem apagar nem push forçado fora do projeto. Use só em projetos em que você confia nos agentes; o modo volta a manual ao fechar o app.",
+      "text": "Com o bypass total, os agentes deste projeto passam a ter os pedidos de permissão aprovados automaticamente, sem perguntar. Nada pede a sua confirmação, nem apagar nem push forçado fora do projeto. Use só em projetos em que você confia nos agentes.",
       "confirm": "Ligar bypass"
     },
     "executionMode": {

@@ -8,7 +8,7 @@ use serde_json::Value;
 // já com a tool `firecrawl`, que precisa estar à vista para o agente disparar o consentimento, e com os campos
 // estruturados do `delegate`, que substituíram o texto livre que os líderes parafraseavam).
 // Impede inflação acidental de tokens fixos pagos a cada turno; novos comandos devem entrar em `commands/dispatcher/mod.rs`.
-// +360 B para a tool `shell` (só listada no Liberado), que tira da sessão do Claude a definição bem maior do Bash nativo.
+// +360 B para a tool `shell` (fora da lista no nível Leitura), que tira da sessão do Claude a definição bem maior do Bash nativo.
 // +460 B para `report_problem`, à vista de todo escopo porque agentes sem supervisão precisam relatar falhas do ambiente.
 // +800 B no Worker para `app_commands_list`/`app_command_call`: sem elas o worker não alcança os comandos de
 // protótipo (`prototype_put_frame`...), restritos aos domínios de WORKER_COMMAND_DOMAINS.

@@ -593,7 +593,7 @@
           "hint": "Checklists, approvals, and on-demand step-by-step deliverables"
         }
       },
-      "step2PermissionLabel": "Initial project permission",
+      "step2ExecutionModeLabel": "Default execution mode for the project",
       "step2TeamLabel": "Active roster for this project",
       "step2AutoScanLabel": "Automatically scan memory graph after creation",
       "step2AutoScanHint": "Indexes repository files, decisions, and modules in the background.",
@@ -717,13 +717,6 @@
       "teardownCommandLabel": "Before the worktree is removed",
       "teardownCommandHint": "Runs before the item's worktree is deleted. Up to {max} characters.",
       "commandTooLong": "Use at most {max} characters.",
-      "permissionLabel": "Agent access level",
-      "permissionFull": "Allowed",
-      "permissionEdit": "Edit only",
-      "permissionRead": "Read only",
-      "permissionFullHint": "Reads, edits, and runs read-only git commands and project build/test scripts (npm, cargo).",
-      "permissionEditHint": "Reads and edits files, without running commands.",
-      "permissionReadHint": "Only reads files in the folder.",
       "deleteMessage": "Removes the project, conversations, backlog, and plans from the app. The folder on disk is not deleted.",
       "deleteConfirm": "Delete project",
       "colorLabel": "Project color",

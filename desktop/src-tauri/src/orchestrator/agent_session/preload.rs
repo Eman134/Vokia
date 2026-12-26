@@ -101,7 +101,7 @@ pub(in crate::orchestrator) fn open_preloaded_session(
     let mcp = if candidate.provider.has_tools() {
         McpLaunch::for_agent(
             app,
-            ProjectShell { id: project_id, dir: project_dir, level: permission_level },
+            ProjectShell { id: project_id, dir: project_dir },
             agent,
             &display_name(team, agent),
             orchestration,
@@ -181,7 +181,7 @@ pub(in crate::orchestrator) fn open_preloaded_session(
         resume.as_deref(),
         mcp_session,
     )?;
-    let place = Place::for_preload(project_dir.to_path_buf());
+    let place = Place::for_preload(project_dir.to_path_buf(), permission_level);
     let provider_key = (candidate.cli.clone(), candidate.model.clone());
     Ok((live, resume, place, provider_key))
 }

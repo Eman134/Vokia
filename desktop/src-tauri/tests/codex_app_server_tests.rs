@@ -1496,3 +1496,35 @@ fn thread_resume_params_omitem_developer_instructions_enquanto_thread_start_incl
         "thread/resume não deve reenviar developerInstructions: {resume}"
     );
 }
+
+#[test]
+fn mudar_o_modo_troca_o_sandbox_da_thread_ja_carregada() {
+    crate::mcp::support::run(async {
+        let server = FakeAppServer::spawn(false);
+        server.client.initialize(Duration::from_secs(5)).await.unwrap();
+        let pool = CodexIdleSessions::default();
+        let program = PathBuf::from("fake-codex");
+        pool.register_client_for_test(ServerKey::new(&program, &[]), Arc::clone(&server.client), Instant::now()).await;
+        let key = SessionKey { project_id: 7, agent: Agent::from_stored("flint").unwrap() };
+        let pid = AtomicU32::new(NO_PID);
+        let (dir, att) = (Path::new("C:/test/repo"), Path::new("C:/test/att"));
+
+        for level in [PermissionLevel::Edicao, PermissionLevel::Leitura, PermissionLevel::Liberado] {
+            pool.run_persistent_turn(
+                key.clone(), None, &program, &[], "", "gpt-6-luna", project_access(dir, att, level),
+                "oi", "oi", None, None, None, None, &pid, None,
+            )
+            .await
+            .unwrap();
+        }
+
+        let received = server.received_methods.lock().unwrap();
+        let sent: Vec<_> = received
+            .iter()
+            .filter(|(method, _)| method == "turn/start")
+            .map(|(_, params)| (params["sandboxPolicy"]["type"].as_str().unwrap(), params["approvalPolicy"].as_str().unwrap()))
+            .collect();
+        assert_eq!(sent, [("workspaceWrite", "on-request"), ("readOnly", "on-request"), ("dangerFullAccess", "never")]);
+        assert_eq!(received.iter().filter(|(method, _)| method == "thread/start").count(), 1);
+    });
+}

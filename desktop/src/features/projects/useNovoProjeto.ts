@@ -6,6 +6,8 @@ import { useRoles } from '../agents/useRoles'
 import { useGraphScan } from '../memory/useGraphScan'
 import { useGuidedTour } from '../onboarding/useGuidedTour'
 import { useOrchestration } from '../orchestration/useOrchestration'
+import { DEFAULT_EXECUTION_MODE, type ExecutionMode } from '../permissions/executionModes'
+import { useExecutionMode } from '../permissions/useExecutionMode'
 import type { Agent } from '../team/events'
 import { useRequests } from '../team/useRequests'
 import { useRoster } from '../team/useRoster'
@@ -21,7 +23,6 @@ import {
   type CloneMode,
   type NewProjectInput,
   type OriginKind,
-  type PermissionLevel,
   type ProjectErrorCode,
 } from './projectsApi'
 import {
@@ -75,6 +76,7 @@ export const useNovoProjeto = defineStore('newProject', () => {
   const navigation = useNavigation()
   const guidedTour = useGuidedTour()
   const projects = useProjects()
+  const executionModes = useExecutionMode()
   const orchestration = useOrchestration()
   const roster = useRoster()
   const roles = useRoles()
@@ -91,7 +93,7 @@ export const useNovoProjeto = defineStore('newProject', () => {
   const symbol = ref<string>(DEFAULT_PROJECT_ICON)
   const color = ref<string>(DEFAULT_PROJECT_COLOR)
   const description = ref('')
-  const permissionLevel = ref<PermissionLevel>('edicao')
+  const executionMode = ref<ExecutionMode>(DEFAULT_EXECUTION_MODE)
   const playbook = ref<ProjectPlaybook>('general')
   const teamSetupMode = ref<TeamSetupMode>('preset')
   const copySourceProjectId = ref<number | null>(null)
@@ -102,9 +104,7 @@ export const useNovoProjeto = defineStore('newProject', () => {
 
   function selectPlaybook(nextPlaybook: ProjectPlaybook): void {
     playbook.value = nextPlaybook
-    const preset = presetById(nextPlaybook)
-    permissionLevel.value = preset.defaultPermission
-    autoScanGraph.value = preset.autoScanGraph
+    autoScanGraph.value = presetById(nextPlaybook).autoScanGraph
   }
   const firstRequest = ref('')
   const firstRequestAgent = ref<Agent | null>(null)
@@ -195,7 +195,7 @@ export const useNovoProjeto = defineStore('newProject', () => {
     symbol.value = DEFAULT_PROJECT_ICON
     color.value = DEFAULT_PROJECT_COLOR
     description.value = ''
-    permissionLevel.value = 'edicao'
+    executionMode.value = DEFAULT_EXECUTION_MODE
     playbook.value = 'general'
     teamSetupMode.value = 'preset'
     copySourceProjectId.value = null
@@ -250,7 +250,7 @@ export const useNovoProjeto = defineStore('newProject', () => {
       const initialPrompt = sendInitial ? firstRequest.value.trim() : ''
       const initialAgent = firstRequestAgent.value
       const scanAfter = autoScanGraph.value
-      const chosenPermission = permissionLevel.value
+      const chosenMode = executionMode.value
       const chosenSetup = setupCommand.value.trim()
       const chosenVerification = verificationCommands.value.trim()
       const created = await createProject(buildInput())
@@ -264,9 +264,7 @@ export const useNovoProjeto = defineStore('newProject', () => {
           verificationCommands: chosenVerification,
         })
       }
-      if (chosenPermission !== created.permissionLevel) {
-        await projects.setPermission(created.id, chosenPermission)
-      }
+      await executionModes.setProjectDefault(created.id, chosenMode)
       if (teamSetupMode.value === 'copy' && copySourceProjectId.value !== null) {
         await cloneFromProject(copySourceProjectId.value, created.id, 'all', [])
       } else if (teamSetupMode.value === 'import' && importBundleJson.value.trim() !== '') {
@@ -297,7 +295,7 @@ export const useNovoProjeto = defineStore('newProject', () => {
 
   return {
     step, originKind, path, repo, mode, parentDir, branch, linkedRepo, name, symbol, color, description,
-    permissionLevel, playbook, teamSetupMode, copySourceProjectId, importBundleJson, setupCommand, verificationCommands, autoScanGraph, firstRequest, firstRequestAgent, busy, error,
+    executionMode, playbook, teamSetupMode, copySourceProjectId, importBundleJson, setupCommand, verificationCommands, autoScanGraph, firstRequest, firstRequestAgent, busy, error,
     choosePath, chooseParent, inspect, setName, setSymbol, selectPlaybook, next, back, goBackTo, create, reset,
   }
 })

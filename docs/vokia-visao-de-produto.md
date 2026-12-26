@@ -188,11 +188,12 @@ O núcleo fica em `orchestrator/` (turnos, sessões, fluxo, continuação) e `or
 | Modo | Comportamento |
 |---|---|
 | **Planejamento** | Os agentes só leem e apresentam o plano; nada é alterado. |
-| **Manual** (padrão) | Cada pedido de permissão espera a sua decisão. |
-| **Auto** | Aprova o que é seguro dentro do projeto e só pergunta nos pedidos mais exigentes (classificação de risco em `permissions/risk.rs`). |
+| **Manual** | Cada pedido de permissão espera a sua decisão. |
+| **Auto** (padrão) | Aprova o que é seguro dentro do projeto e só pergunta nos pedidos mais exigentes (classificação de risco em `permissions/risk.rs`). |
 | **Bypass total** | Aprova tudo sozinho. Exige confirmação e mostra aviso. |
 
-- O modo vale para o projeto selecionado, troca pela barra de ação ou por Configurações e **volta a Manual ao fechar o app**.
+- Projeto novo nasce com todos os comandos liberados: o que decide cada pedido é o modo de execução. O modo padrão do projeto é escolhido na criação (Auto) e fica salvo; cada canal, card ou thread pode ter o seu até o app fechar.
+- Todo agente técnico tem terminal. O modo também define o acesso da CLI: Planejamento só lê, Manual e Auto passam pela aprovação e só o Bypass desliga os pedidos.
 - Decisões de permissão aceitam Permitir, Negar com motivo e **Sempre neste projeto**, inclusive por comando raiz (`git *`), recusando operadores compostos. As regras ficam num modal compacto com o último uso e podem ser removidas.
 - Fora do worktree e da pasta do projeto, o acesso pede aprovação.
 
@@ -320,7 +321,7 @@ Fixa no centro inferior de **todas as telas**, inclusive no onboarding e no novo
 Três etapas na barra:
 
 1. **Origem:** pasta local ou repositório do GitHub (via `gh`, que nunca guarda o token), com inspeção da pasta/repositório, nome, ícone, cor e descrição.
-2. **Time:** escolha do time e das permissões iniciais.
+2. **Time:** escolha do time e do modo de execução padrão.
 3. **Primeiro pedido:** o pedido para o líder e, opcionalmente, o "Mapear grafo" do repositório.
 
 ### 8.3 Onboarding e tour guiado

@@ -513,7 +513,7 @@ fn agent_session_adopt_e_is_unused_preload() {
     let mut session = AgentSession::default();
     assert!(!session.is_unused_preload());
 
-    session.place = Some(Place::for_preload(PathBuf::from("/test/project")));
+    session.place = Some(Place::for_preload(PathBuf::from("/test/project"), crate::permissions::PermissionLevel::Edicao));
     session.provider_key = Some(("claude".into(), "claude-sonnet-4-5".into()));
     assert!(session.last_used.is_none());
     assert_eq!(session.messages, 0);
@@ -547,7 +547,7 @@ fn live_slot(pool: &SessionPool, agent: &Agent, last_used: Option<std::time::Ins
     session.adopt_preload(
         idle_stand_in(),
         Some("sessao-anterior".into()),
-        Place::for_preload(PathBuf::from("/test/project")),
+        Place::for_preload(PathBuf::from("/test/project"), crate::permissions::PermissionLevel::Edicao),
         ("claude".into(), "haiku".into()),
     );
     session.last_used = last_used;

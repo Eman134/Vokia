@@ -156,7 +156,7 @@
         "commandApproval": "Command approval",
         "commandApprovalHint": "Applies for the agent session or just once.",
         "allowlist": "Commands allowed without asking",
-        "allowlistHint": "What agents run in the shell at the Liberado level without asking for approval.",
+        "allowlistHint": "What agents run in the shell without asking for approval.",
         "note": "Each agent can have its own rules in Agents › Permissions. Approvals arrive in the action bar as decisions.",
         "artifactTriageOpen": "Triage with an unprotected provider",
         "artifactTriageOpenHint": "Lets artifacts be triaged without asking when the provider cannot guarantee a turn without tools."

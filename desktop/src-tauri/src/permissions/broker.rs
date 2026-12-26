@@ -15,6 +15,7 @@ use crate::db::{root_command, ApprovalHistory, Db, DbError, DbState};
 use crate::events::{Agent, AgentState, PermissionOutcome, VokiaEvent, EVENT_NAME};
 use crate::orchestrator::now_millis;
 use crate::projects::worktree::project_worktrees_dir;
+use super::level::PermissionLevel;
 use super::mode::ExecutionMode;
 use super::scope::{ExecutionOrigin, ExecutionScope};
 use super::planning::{planning_outcome, PlanningOutcome, PLANNING_DENIAL};
@@ -101,7 +102,11 @@ impl PermissionGate<'_> {
     }
 
     pub async fn decide(self, request: PermissionRequest) -> PermissionVerdict {
-        if rule_allows(self.app, self.project_id, &request.tool, &target_of(&request)) {
+        let origin = self.origin();
+        let mode = self.broker.mode(self.app, &origin);
+        if mode != ExecutionMode::Planning
+            && rule_allows(self.app, self.project_id, &request.tool, &target_of(&request))
+        {
             self.announce_by_rule(detail(&request), None);
             return PermissionVerdict::Allow;
         }
@@ -123,8 +128,6 @@ impl PermissionGate<'_> {
             self.announce_by_rule(detail(&request), None);
             return PermissionVerdict::Allow;
         }
-        let origin = self.origin();
-        let mode = self.broker.mode(self.app, &origin);
         match mode {
             ExecutionMode::Bypass => return self.approve_by_mode(&request, mode),
             ExecutionMode::Planning => match planning_outcome(&request.tool, &request.input) {
@@ -372,6 +375,11 @@ impl PermissionBroker {
         deciding_scope(&modes, origin)
             .and_then(|scope| modes.get(&scope).copied())
             .unwrap_or_else(|| stored_mode(app, origin.project_id))
+    }
+
+    // O modo decide o acesso do turno; o nível do projeto só pode restringir mais.
+    pub fn access_level(&self, app: &AppHandle, origin: &ExecutionOrigin, project: PermissionLevel) -> PermissionLevel {
+        self.mode(app, origin).access_level().most_restrictive(project)
     }
 
     pub fn set_prototype_mode(&self, project_id: i64, active: bool) -> Result<(), PermissionError> {

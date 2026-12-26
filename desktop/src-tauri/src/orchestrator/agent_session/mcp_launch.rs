@@ -11,13 +11,17 @@ use crate::mcp::{
     Binding, ShellAccess, ExchangeSlot, ExternalMcpServer, McpServer, McpSession, McpState,
     ToolScope, CONFIG_DIR,
 };
-use crate::permissions::{PermissionGate, PermissionLevel};
+use crate::permissions::PermissionGate;
 
 use super::call::AgentCall;
 use super::settings::grants_per_session;
 use super::tool_access::{has_builtin_tools, tool_scope};
 use super::super::console::ConsoleSink;
 use super::super::error::FlowError;
+use super::super::project_context::load_project;
+
+// Thread avulsa sem projeto.
+const NO_PROJECT: i64 = 0;
 
 // Cada abertura de sessão da CLI ganha Binding, token e arquivo próprios; `--resume` nunca reaproveita o token antigo.
 pub(in crate::orchestrator) struct McpLaunch {
@@ -36,7 +40,6 @@ pub(in crate::orchestrator) struct McpLaunch {
 pub(in crate::orchestrator) struct ProjectShell<'a> {
     pub(in crate::orchestrator) id: i64,
     pub(in crate::orchestrator) dir: &'a Path,
-    pub(in crate::orchestrator) level: PermissionLevel,
 }
 
 pub(super) struct ShellLaunch {
@@ -48,9 +51,12 @@ pub(in crate::orchestrator) fn offers_shell(mcp: Option<&McpLaunch>) -> bool {
     mcp.is_some_and(|launch| launch.shell.is_some())
 }
 
-// A tool `shell` substitui o Bash nativo, que só o nível Liberado tinha.
-fn shell_dir(level: PermissionLevel, dir: &Path) -> Option<&Path> {
-    (level == PermissionLevel::Liberado).then_some(dir)
+// Conta o nível do projeto, não o do turno: no planejamento o terminal continua à mão e o gate só aceita leitura.
+fn project_allows_commands(app: &AppHandle, project_id: i64) -> Result<bool, FlowError> {
+    if project_id == NO_PROJECT {
+        return Ok(true);
+    }
+    Ok(load_project(app, project_id)?.permission_level.allows_commands())
 }
 
 impl McpLaunch {
@@ -62,9 +68,7 @@ impl McpLaunch {
         agent_name: &str,
         orchestration: Option<&OrchestrationSnapshot>,
     ) -> Result<Option<McpLaunch>, FlowError> {
-        let shell = has_builtin_tools(agent)
-            .then(|| shell_dir(project.level, project.dir))
-            .flatten();
+        let shell = (has_builtin_tools(agent) && project_allows_commands(app, project.id)?).then_some(project.dir);
         Self::new(app, project.id, agent, agent_name, tool_scope(orchestration, agent), shell)
     }
 

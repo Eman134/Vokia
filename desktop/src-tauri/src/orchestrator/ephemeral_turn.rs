@@ -12,7 +12,7 @@ use crate::commands::ephemeral::{EphemeralTurnAgentEvent, EPHEMERAL_TURN_AGENT_E
 use crate::db::{DbState, OrchestrationSnapshot};
 use crate::i18n::{locale_from_app, Locale};
 use crate::mcp::Delegation;
-use crate::permissions::{ExecutionMode, ExecutionOrigin, PermissionGate, PermissionLevel};
+use crate::permissions::{ExecutionOrigin, PermissionGate, PermissionLevel};
 use crate::providers::ProviderRegistry;
 use crate::session_key::SessionKey;
 use crate::state::AppState;
@@ -238,10 +238,10 @@ impl<'a> MemberRunner<'a> {
         let project_id = request.project_id.unwrap_or_default();
         let project = request.project_id.map(|id| load_project(app, id)).transpose()?;
         let origin = ExecutionOrigin::room(project_id, &request.room_id);
-        let by_mode = level_of(state.permissions.mode(app, &origin));
-        let level = project
+        let ceiling = project
             .as_ref()
-            .map_or(by_mode, |project| by_mode.most_restrictive(project.permission_level));
+            .map_or(PermissionLevel::Liberado, |project| project.permission_level);
+        let level = state.permissions.access_level(app, &origin, ceiling);
         let attachments = room_dir(app, &request.room_id).join(ATTACHMENTS_FOLDER);
         for dir in [&request.cwd, &attachments] {
             std::fs::create_dir_all(dir).map_err(|error| FlowError::ProjectFolder(error.to_string()))?;
@@ -413,7 +413,7 @@ impl<'a> MemberRunner<'a> {
         let mcp = if adapter.has_tools() {
             McpLaunch::for_agent(
                 self.app,
-                ProjectShell { id: self.origin.project_id, dir: &request.cwd, level: self.level },
+                ProjectShell { id: self.origin.project_id, dir: &request.cwd },
                 self.agent,
                 &request.member.agent_name,
                 self.orchestration.as_ref(),
@@ -586,13 +586,5 @@ fn kill_turn(pid: &AtomicU32) {
     let running = pid.swap(NO_PID, Ordering::SeqCst);
     if running != NO_PID {
         kill_process_tree(running);
-    }
-}
-
-fn level_of(mode: ExecutionMode) -> PermissionLevel {
-    match mode {
-        ExecutionMode::Planning => PermissionLevel::Leitura,
-        ExecutionMode::Manual => PermissionLevel::Edicao,
-        ExecutionMode::Auto | ExecutionMode::Bypass => PermissionLevel::Liberado,
     }
 }

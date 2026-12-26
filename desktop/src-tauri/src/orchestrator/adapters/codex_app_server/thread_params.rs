@@ -1,6 +1,6 @@
 use serde_json::{json, Value as Json};
 
-use crate::claude::Access;
+use crate::claude::{Access, ProjectAccess};
 use crate::mcp::{ExternalMcpServer, McpSession};
 use crate::permissions::PermissionLevel;
 use crate::providers::ProviderConfig;
@@ -21,6 +21,18 @@ pub(super) fn sandbox_mode_for(access: Access<'_>) -> &'static str {
             PermissionLevel::Edicao => "workspace-write",
             PermissionLevel::Liberado => "danger-full-access",
         },
+    }
+}
+
+// Vai em cada turno: a thread já carregada no servidor ignora o sandbox de abertura quando o modo de execução muda.
+pub(super) fn sandbox_policy_for(project: ProjectAccess<'_>) -> Json {
+    match project.level {
+        PermissionLevel::Leitura => json!({ "type": "readOnly" }),
+        PermissionLevel::Edicao => json!({
+            "type": "workspaceWrite",
+            "writableRoots": [project.attachments.to_string_lossy().as_ref()],
+        }),
+        PermissionLevel::Liberado => json!({ "type": "dangerFullAccess" }),
     }
 }
 

@@ -32,7 +32,6 @@ export interface PresetAgentDef {
 
 export interface ProjectTeamPreset {
   id: ProjectPlaybook
-  defaultPermission: 'leitura' | 'edicao' | 'liberado'
   autoScanGraph: boolean
   flowName: string
   flowInstructions: string
@@ -44,7 +43,6 @@ export interface ProjectTeamPreset {
 export const PROJECT_TEAM_PRESETS: readonly ProjectTeamPreset[] = [
   {
     id: 'dev',
-    defaultPermission: 'edicao',
     autoScanGraph: true,
     flowName: 'Engenharia',
     flowInstructions: 'Fluxo padrão de desenvolvimento: planejar, implementar (backend e frontend) e validar com QA.',
@@ -68,7 +66,6 @@ export const PROJECT_TEAM_PRESETS: readonly ProjectTeamPreset[] = [
   },
   {
     id: 'design',
-    defaultPermission: 'edicao',
     autoScanGraph: false,
     flowName: 'Design & Produto',
     flowInstructions: 'Da pesquisa à prototipação, microcopy e revisão visual.',
@@ -92,7 +89,6 @@ export const PROJECT_TEAM_PRESETS: readonly ProjectTeamPreset[] = [
   },
   {
     id: 'research',
-    defaultPermission: 'leitura',
     autoScanGraph: true,
     flowName: 'Pesquisa & Análise',
     flowInstructions: 'Investigar, sintetizar evidências e validar conclusões.',
@@ -114,7 +110,6 @@ export const PROJECT_TEAM_PRESETS: readonly ProjectTeamPreset[] = [
   },
   {
     id: 'ops',
-    defaultPermission: 'edicao',
     autoScanGraph: false,
     flowName: 'Operações & SRE',
     flowInstructions: 'Planejar mudanças seguras, executar automações e auditar riscos.',
@@ -136,7 +131,6 @@ export const PROJECT_TEAM_PRESETS: readonly ProjectTeamPreset[] = [
   },
   {
     id: 'content',
-    defaultPermission: 'edicao',
     autoScanGraph: false,
     flowName: 'Editorial',
     flowInstructions: 'Planejar pauta, redigir conteúdo e revisar tom e SEO.',
@@ -158,7 +152,6 @@ export const PROJECT_TEAM_PRESETS: readonly ProjectTeamPreset[] = [
   },
   {
     id: 'general',
-    defaultPermission: 'edicao',
     autoScanGraph: false,
     flowName: 'Fluxo principal',
     flowInstructions: 'Planejar, executar e revisar entregas de forma enxuta.',

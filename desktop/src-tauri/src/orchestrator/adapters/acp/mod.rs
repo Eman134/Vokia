@@ -17,7 +17,7 @@ use crate::claude::{Access, ClaudeError, Reply};
 use crate::mcp::{McpRelayManager, McpSession, StdioMcpServerConfig, VokiaMcpBridge};
 use crate::orchestrator::adapters::ConsoleSink;
 use crate::orchestrator::session_pool::NO_PID;
-use crate::permissions::PermissionGate;
+use crate::permissions::{PermissionGate, PermissionLevel};
 use crate::providers::ProviderConfig;
 use crate::session_key::SessionKey;
 
@@ -67,6 +67,7 @@ struct PooledAcpSession {
     user_args: Vec<String>,
     model: String,
     item_id: Option<String>,
+    level: Option<PermissionLevel>,
     cwd: PathBuf,
     busy: bool,
     last_used: Instant,
@@ -148,13 +149,16 @@ impl AcpRuntimePool {
         pid_sink: &AtomicU32,
         console: Option<&ConsoleSink<'_>>,
     ) -> Result<Reply, ClaudeError> {
+        // O sandbox entra na abertura do processo: outro modo de execução pede outro processo.
+        let level = access.level();
         let existing = {
             let mut guard = self.sessions.lock().unwrap_or_else(PoisonError::into_inner);
             if let Some(entry) = guard.get_mut(&key) {
                 let compatible = entry.program == program
                     && entry.user_args == user_args
                     && entry.model == model
-                    && entry.item_id == item_id;
+                    && entry.item_id == item_id
+                    && entry.level == level;
                 if compatible {
                     entry.busy = true;
                     Some(Arc::clone(&entry.handle))
@@ -244,6 +248,7 @@ impl AcpRuntimePool {
                     user_args: user_args.to_vec(),
                     model: model.to_string(),
                     item_id,
+                    level,
                     cwd,
                     busy: true,
                     last_used: Instant::now(),

@@ -41,7 +41,7 @@ impl StepRunner<'_> {
         let mcp = if adapter.has_tools() {
             McpLaunch::for_agent(
                 app,
-                ProjectShell { id: self.project_id(), dir: exchange.project.dir, level: exchange.project.level },
+                ProjectShell { id: self.project_id(), dir: exchange.project.dir },
                 agent,
                 &crate::orchestration::instances::display_name(exchange.team, agent),
                 exchange.orchestration,

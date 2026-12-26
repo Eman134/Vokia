@@ -626,7 +626,7 @@
       },
       "research": {
         "label": "Research",
-        "hint": "Lead researcher, analyst and reviewer in read-only mode."
+        "hint": "Lead researcher, analyst and reviewer."
       },
       "ops": {
         "label": "Operations & Infra",
@@ -905,7 +905,7 @@
     },
     "bypass": {
       "title": "Enable full bypass?",
-      "text": "With full bypass, agents in this project have permission requests approved automatically without asking. Nothing requires your confirmation, not even deleting files or force-pushing outside the project. Only use this in projects where you trust the agents; the mode resets to manual when closing the app.",
+      "text": "With full bypass, agents in this project have permission requests approved automatically without asking. Nothing requires your confirmation, not even deleting files or force-pushing outside the project. Only use this in projects where you trust the agents.",
       "confirm": "Enable bypass"
     },
     "executionMode": {

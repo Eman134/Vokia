@@ -4,6 +4,7 @@ import { storeToRefs } from 'pinia'
 import { useI18n } from 'vue-i18n'
 import UiButton from '../../ui/UiButton.vue'
 import UiNotice from '../../ui/UiNotice.vue'
+import { EXECUTION_MODE_INFO } from '../permissions/executionModes'
 import ProjectIcon from './ProjectIcon.vue'
 import { resolveProjectColor } from './projectColors'
 import { useNovoProjeto } from './useNovoProjeto'
@@ -17,7 +18,7 @@ const {
   path,
   repo,
   originKind,
-  permissionLevel,
+  executionMode,
   setupCommand,
   verificationCommands,
   firstRequest,
@@ -31,11 +32,6 @@ const resolvedColor = computed(() => resolveProjectColor(color.value))
 const displayPath = computed(() =>
   originKind.value === 'folder' ? path.value : repo.value,
 )
-const permissionLabel = computed(() => {
-  if (permissionLevel.value === 'leitura') return t('projects.edit.permissionRead')
-  if (permissionLevel.value === 'liberado') return t('projects.edit.permissionFull')
-  return t('projects.edit.permissionEdit')
-})
 </script>
 
 <template>
@@ -53,7 +49,7 @@ const permissionLabel = computed(() => {
         <p class="truncate font-mono text-tiny text-muted">{{ displayPath }}</p>
       </div>
       <span class="shrink-0 rounded-full border border-line bg-surface px-2.5 py-0.5 text-tiny text-muted">
-        {{ permissionLabel }}
+        {{ EXECUTION_MODE_INFO[executionMode].label }}
       </span>
     </div>
 

@@ -37,7 +37,7 @@ struct LevelFlags {
     tools: &'static str,
     allowed: &'static [&'static [&'static str]],
 }
-// Nenhum nível recebe o Bash nativo: no Liberado o shell é a tool `shell` do Vokia, que aplica a allowlist e o
+// Nenhum nível recebe o Bash nativo: o shell é a tool `shell` do Vokia, que aplica a allowlist e o
 // PermissionGate sem esperar o EOF de pipe herdado por processo em segundo plano.
 const EDIT_FLAGS: LevelFlags = LevelFlags {
     tools: EDIT_TOOLS,
@@ -69,6 +69,13 @@ pub struct ProjectAccess<'a> {
 const TEXT_ONLY_DIR_NAME: &str = "vokia-text-only";
 
 impl Access<'_> {
+    pub fn level(&self) -> Option<PermissionLevel> {
+        match self {
+            Access::TextOnly | Access::Isolated => None,
+            Access::Project(project) => Some(project.level),
+        }
+    }
+
     // Toda CLI lê CLAUDE.md/AGENTS.md (e memória) da pasta em que roda: em modo texto, a herdada do app entraria no
     // pedido como se fosse contexto dele. Por isso uma pasta vazia e própria, nunca a do processo.
     pub fn working_dir(&self) -> &Path {

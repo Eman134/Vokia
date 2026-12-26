@@ -14,6 +14,11 @@ impl PermissionLevel {
         self.max(other)
     }
 
+    // Em Edição e Liberado quem decide cada comando é a allowlist e o modo de execução, não o nível.
+    pub fn allows_commands(self) -> bool {
+        self != PermissionLevel::Leitura
+    }
+
     pub fn parse(value: &str) -> Option<Self> {
         match value {
             "liberado" => Some(PermissionLevel::Liberado),

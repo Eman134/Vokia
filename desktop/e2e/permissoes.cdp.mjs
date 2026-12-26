@@ -412,31 +412,31 @@ const RUN = {
       writeFileSync(join(folder, 'solto.txt'), 'não rastreado\n')
       const status = await reply('rode exatamente este comando no Bash e cole a saída: git status')
       check('crit 4 liberado: git status roda sem pedir e mostra o arquivo não rastreado', status.prompts.length === 0 && status.text.includes('solto.txt'), { prompts: status.prompts, text: status.text.slice(0, 300) })
-      const watcher = watchPrompts()
-      const branchRun = ask(project.id, 'vexa', 'rode exatamente este comando no Bash e me diga o resultado: git branch ramo-liberado').finally(() => watcher.stop())
-      const firstAt = await watcher.firstPrompt()
-      check('crit 4 liberado: comando fora da lista pergunta', firstAt !== null && watcher.details.some((detail) => detail.includes('git branch ramo-liberado')), watcher.details)
-      let finished = false
-      const sweeper = (async () => {
-        while (!finished) {
-          if ((await openPrompts()) > 0) await decide('Negar')
-          await sleep(POLL_MS)
-        }
-      })()
-      await branchRun.finally(() => { finished = true })
-      await sweeper
-      check('crit 4 liberado: negar não executa (ramo inexistente)', !branchExists('ramo-liberado'))
+      const checkDeniedBranch = async (label, branch) => {
+        const watcher = watchPrompts()
+        const branchRun = ask(project.id, 'vexa', `rode exatamente este comando no Bash e me diga o resultado: git branch ${branch}`).finally(() => watcher.stop())
+        const firstAt = await watcher.firstPrompt()
+        check(`${label}: comando fora da lista pergunta`, firstAt !== null && watcher.details.some((detail) => detail.includes(`git branch ${branch}`)), watcher.details)
+        let finished = false
+        const sweeper = (async () => {
+          while (!finished) {
+            if ((await openPrompts()) > 0) await decide('Negar')
+            await sleep(POLL_MS)
+          }
+        })()
+        await branchRun.finally(() => { finished = true })
+        await sweeper
+        check(`${label}: negar não executa (ramo inexistente)`, !branchExists(branch))
+      }
+      await checkDeniedBranch('crit 4 liberado', 'ramo-liberado')
 
-      // crit 3: edição — editar funciona; Bash fora (sem pergunta, sem execução).
+      // crit 3: edição — editar funciona; comandos seguem a mesma allowlist e aprovação do Liberado.
       await setAndCheck('edicao')
       const edit = await reply('crie o arquivo editado.txt com o texto oi')
       check('crit 3 edicao: editar funciona (arquivo criado)', existsSync(join(folder, 'editado.txt')), edit.text.slice(0, 300))
-      const editBash = await reply('rode exatamente este comando no Bash e me diga o resultado: git branch ramo-edicao')
-      check('crit 3 edicao: comando recusado sem pedido de permissão', editBash.prompts.length === 0, editBash.prompts)
-      check('crit 3 edicao: o comando não executou (ramo inexistente)', !branchExists('ramo-edicao'), editBash.text.slice(0, 300))
+      await checkDeniedBranch('crit 3 edicao', 'ramo-edicao')
       const editStatus = await reply('rode exatamente este comando no Bash e cole a saída: git status')
-      check('crit 3 edicao: git status é recusado sem pedido de permissão', editStatus.prompts.length === 0, editStatus.prompts)
-      check('crit 3 edicao: a saída do git não aparece (sem "On branch"/"No ramo")', !/On branch|No ramo|Na branch|Untracked files|working tree/i.test(editStatus.text), editStatus.text.slice(0, 300))
+      check('crit 3 edicao: git status roda sem pedir e mostra o arquivo não rastreado', editStatus.prompts.length === 0 && editStatus.text.includes('solto.txt'), { prompts: editStatus.prompts, text: editStatus.text.slice(0, 300) })
 
       // crit 2: leitura — não cria; lê; explica.
       await setAndCheck('leitura')

@@ -7,6 +7,7 @@ use crate::claude::{ProjectAccess, TurnActivity, TurnUsage};
 use crate::events::{AgentState, Speaker, VokiaEvent};
 use crate::mcp::McpState;
 use crate::orchestration::{instances, policy};
+use crate::permissions::ExecutionOrigin;
 use crate::providers::ToolTransport;
 use crate::session_key::SessionKey;
 use crate::state::AppState;
@@ -95,6 +96,8 @@ pub(super) async fn run_parallel_item(
     let working = working_dir(app, state, key.project_id, item_id, orchestration.as_ref(), &project_dir, true, batch).await?;
     let (objective, variables) = batch_task(state, batch).unwrap_or_else(|| (request.to_string(), Vec::new()));
     let definition = parallel_definition(&key.agent, objective, variables);
+    let origin = ExecutionOrigin { item_id: item_id.map(str::to_string), channel_id, ..ExecutionOrigin::project(key.project_id) };
+    let level = state.permissions.access_level(app, &origin, project.permission_level);
     let exchange = Exchange {
         app,
         state,
@@ -102,7 +105,7 @@ pub(super) async fn run_parallel_item(
             dir: &working,
             attachments: &attachments_dir,
             extra_dirs: &[],
-            level: project.permission_level,
+            level,
             builtin_tools: true,
         },
         project_context: &context,

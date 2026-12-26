@@ -4,17 +4,9 @@ import { storeToRefs } from 'pinia'
 import { useI18n } from 'vue-i18n'
 import UiButton from '../../ui/UiButton.vue'
 import UiField from '../../ui/UiField.vue'
-import UiHandLine from '../../ui/UiHandLine.vue'
-import { SELECTED_CHOICE_CLASSES, handReveal } from '../../ui/handDrawn'
-import {
-  SEGMENTED_ACTIVE_CLASSES,
-  SEGMENTED_GROUP_CLASSES,
-  SEGMENTED_INACTIVE_CLASSES,
-  SEGMENTED_MARK_CLASSES,
-  SEGMENTED_OPTION_CLASSES,
-} from '../../ui/UiSegmented.vue'
+import { SELECTED_CHOICE_CLASSES } from '../../ui/handDrawn'
 import AgentPortrait from '../team/AgentPortrait.vue'
-import type { PermissionLevel } from './projectsApi'
+import ProjectExecutionModeField from './ProjectExecutionModeField.vue'
 import { PROJECT_TEAM_PRESETS, presetById } from './projectTeamPresets'
 import { useNovoProjeto, type TeamSetupMode } from './useNovoProjeto'
 import { useProjects } from './useProjects'
@@ -22,7 +14,7 @@ import { useProjects } from './useProjects'
 const { t } = useI18n()
 const wizard = useNovoProjeto()
 const projects = useProjects()
-const { permissionLevel, playbook, teamSetupMode, copySourceProjectId, importBundleJson, setupCommand, verificationCommands, autoScanGraph } = storeToRefs(wizard)
+const { executionMode, playbook, teamSetupMode, copySourceProjectId, importBundleJson, setupCommand, verificationCommands, autoScanGraph } = storeToRefs(wizard)
 
 const teamSetupOptions: { id: TeamSetupMode; label: string; hint: string }[] = [
   { id: 'preset', label: 'Preset inicial', hint: 'Começa com o fluxo padrão do playbook.' },
@@ -52,15 +44,6 @@ const playbookOptions = computed(() =>
   })),
 )
 const activePreset = computed(() => presetById(playbook.value))
-
-const permissionOptions = computed<{ label: string; value: PermissionLevel; hint: string }[]>(() => [
-  { label: t('projects.edit.permissionRead'), value: 'leitura', hint: t('projects.edit.permissionReadHint') },
-  { label: t('projects.edit.permissionEdit'), value: 'edicao', hint: t('projects.edit.permissionEditHint') },
-  { label: t('projects.edit.permissionFull'), value: 'liberado', hint: t('projects.edit.permissionFullHint') },
-])
-const activeHint = computed(
-  () => permissionOptions.value.find((o) => o.value === permissionLevel.value)?.hint ?? '',
-)
 </script>
 
 <template>
@@ -87,27 +70,7 @@ const activeHint = computed(
       </div>
     </div>
 
-    <div class="flex flex-col gap-2">
-      <span class="text-label font-medium text-ink">{{ t('projects.wizard.step2PermissionLabel') }}</span>
-      <div role="group" :aria-label="t('projects.wizard.step2PermissionLabel')" :class="`${SEGMENTED_GROUP_CLASSES} w-fit`">
-        <button
-          v-for="option in permissionOptions"
-          :key="option.value"
-          type="button"
-          :data-testid="`wizard-permission-${option.value}`"
-          :aria-pressed="permissionLevel === option.value"
-          :class="[
-            `cursor-pointer ${SEGMENTED_OPTION_CLASSES}`,
-            permissionLevel === option.value ? SEGMENTED_ACTIVE_CLASSES : SEGMENTED_INACTIVE_CLASSES,
-          ]"
-          @click="permissionLevel = option.value"
-        >
-          {{ option.label }}
-          <UiHandLine :class="[SEGMENTED_MARK_CLASSES, handReveal(permissionLevel === option.value)]" />
-        </button>
-      </div>
-      <p class="text-caption text-muted">{{ activeHint }}</p>
-    </div>
+    <ProjectExecutionModeField v-model="executionMode" />
 
     <div class="grid grid-cols-1 gap-3 rounded-md border border-line bg-surface-2/50 p-3.5 sm:grid-cols-2">
       <UiField

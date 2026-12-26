@@ -593,7 +593,7 @@
           "hint": "Checklists, aprovações e entregas guiadas por etapas sob demanda"
         }
       },
-      "step2PermissionLabel": "Permissão inicial do projeto",
+      "step2ExecutionModeLabel": "Modo de execução padrão do projeto",
       "step2TeamLabel": "Elenco ativo neste projeto",
       "step2AutoScanLabel": "Mapear grafo de memória automaticamente após criar",
       "step2AutoScanHint": "Indexa arquivos, decisões e módulos do repositório em segundo plano.",
@@ -717,13 +717,6 @@
       "teardownCommandLabel": "Antes de remover o worktree",
       "teardownCommandHint": "Roda antes de apagar o worktree do item. Até {max} caracteres.",
       "commandTooLong": "Use no máximo {max} caracteres.",
-      "permissionLabel": "Nível de acesso dos agentes",
-      "permissionFull": "Liberado",
-      "permissionEdit": "Edição",
-      "permissionRead": "Leitura",
-      "permissionFullHint": "Lê, edita e roda comandos de leitura do git e scripts de build/teste do projeto (npm, cargo).",
-      "permissionEditHint": "Lê e edita arquivos, sem rodar comandos.",
-      "permissionReadHint": "Só lê os arquivos da pasta.",
       "deleteMessage": "Remove o projeto, conversas, backlog e planos do app. A pasta no disco não é apagada.",
       "deleteConfirm": "Excluir projeto",
       "colorLabel": "Cor do projeto",

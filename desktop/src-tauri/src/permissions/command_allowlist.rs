@@ -2,7 +2,7 @@ use super::shell_policy::needs_shell;
 
 // Regra por prefixo não enxerga opções que gravam (`git diff --output`, `git branch novo`): esses comandos entram só na forma exata.
 // Comandos de leitura irrestrita de caminho (`cat *`, `head *`, `tail *`, `ls *`) ficam fora: Read/Glob/Grep já cobrem o projeto.
-// Scripts de build/test (`npm`, `cargo`) executam código do próprio repositório; isso é explicitado na UI do nível Liberado.
+// Scripts de build/test (`npm`, `cargo`) executam código do próprio repositório; isso é explicitado na UI da allowlist.
 const DEFAULT_PATTERNS: [&str; 22] = [
     "ls",
     "pwd",
