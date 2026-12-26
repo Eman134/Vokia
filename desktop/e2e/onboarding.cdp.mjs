@@ -115,6 +115,7 @@ const readTour = (target) =>
 
 async function checkStep(step, tag) {
   await waitStep(step.id)
+  if (step.target) await waitFor(`Boolean(${byTestId('guided-tour-highlight')})`)
   await sleep(SETTLE_MS)
   const shown = await readTour(step.target)
   const at = await page()
@@ -148,11 +149,14 @@ async function firstAccess() {
   await waitFor(`Boolean(${byTestId('provider-card-claude')})`)
   for (const viewport of [SMALL, DESKTOP]) {
     await setViewport(viewport)
-    check(`${viewport.width}x${viewport.height}: a pílula de etapas não cobre o botão de continuar`, await evaluate(EXPOSED('onboarding-forward')))
+    check(`${viewport.width}x${viewport.height}: nada cobre o botão de continuar`, await evaluate(EXPOSED('onboarding-forward')))
     await screenshot(`provedores-${viewport.width}`)
   }
   const tools = await evaluate(`['topbar-show-rail', 'topbar-panel-button', 'topbar-files-button'].filter((id) => document.querySelector('[data-testid="' + id + '"]'))`)
   check('a barra do topo não oferece sidebar nem panel no onboarding', tools.length === 0, tools)
+  check('o onboarding não mostra a pílula de etapas', !(await evaluate(`/Etapa [0-9]+ de [0-9]+/.test(document.body.innerText)`)))
+  await checkModelsOf('claude', 'Claude', (model) => /haiku|sonnet|opus/.test(model))
+  await checkModelsOf(PRIMARY_CLI, 'Gemini', (model) => model.startsWith('gemini'))
   await choosePrimaryAndBackup()
   await click('onboarding-forward')
   await waitFor(`Boolean(${byTestId('onboarding-overview')})`)
@@ -160,6 +164,26 @@ async function firstAccess() {
   check('"Pronto" usa o nome salvo e apresenta thread, projeto e páginas', (await h1()) === `Tudo pronto, ${NAME}` && (await evaluate(`${byTestId('onboarding-overview')}.children.length`)) === 3, await h1())
   check('sem projeto, "Pronto" também oferece criar o projeto', (await evaluate(`${byTestId('onboarding-leave')}.textContent.trim()`)) === 'Criar projeto agora')
   await screenshot('pronto')
+}
+
+const TIER_INPUTS = `[...${byTestId('onboarding-agent-models')}.querySelectorAll('[data-tier] input')]`
+
+async function checkModelsOf(cli, label, expected) {
+  await click(`select-provider-${cli}`)
+  await waitFor(`Boolean(${byTestId('onboarding-edit-models')})`)
+  await screenshot(`modelos-${cli}`)
+  await click('onboarding-edit-models')
+  await waitFor(`${TIER_INPUTS}.length === 3`)
+  const tiers = await evaluate(`${TIER_INPUTS}.map((input) => input.value)`)
+  check(`${label}: os três níveis já vêm com modelos da própria família`, tiers.length === 3 && tiers.every(expected), tiers)
+  await evaluate(`${TIER_INPUTS}[2].focus()`)
+  await waitFor(`Boolean(document.querySelector('[role="listbox"] [role="option"]'))`)
+  await sleep(SETTLE_MS)
+  const list = await evaluate(`(() => { const list = document.querySelector('[role="listbox"]'); const box = list.getBoundingClientRect(); const field = ${TIER_INPUTS}[2].getBoundingClientRect(); return { options: list.querySelectorAll('[role="option"]').length, inside: box.left >= 0 && box.top >= 0 && box.right <= innerWidth && box.bottom <= innerHeight, apart: box.bottom <= field.top || box.top >= field.bottom, sideScroll: list.scrollWidth > list.clientWidth } })()`)
+  check(`${label}: a lista de modelos abre com opções, dentro da janela e sem cobrir o campo`, list.options > 0 && list.inside && list.apart && !list.sideScroll, list)
+  await screenshot(`lista-${cli}`)
+  await evaluate(`${TIER_INPUTS}[2].blur()`)
+  await click('onboarding-edit-models')
 }
 
 // O principal escolhido não é o primeiro da lista: a tela que caísse no "primeiro instalado" mostraria o Claude.

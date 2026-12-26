@@ -33,7 +33,6 @@ import { useBarPlaceholder } from './useBarPlaceholder'
 import { useComposerMenus } from './useComposerMenus'
 
 const props = defineProps<{
-  canAsk: boolean
   interacting: boolean
   inlinePermission: boolean
   railPage: RailPage | null
@@ -205,7 +204,7 @@ defineExpose({ isFocused, selectRecipient: recipientPicker.select })
 </script>
 
 <template>
-  <div v-if="canAsk && !composerHidden" :class="ultraExpanded ? PILL_ULTRA_CLASSES : PILL_CLASSES">
+  <div v-if="!composerHidden" :class="ultraExpanded ? PILL_ULTRA_CLASSES : PILL_CLASSES">
     <AttachFilesButton :disabled="attachments.saving.value || locked" @press="attachments.pickFiles()" />
     <RecipientPicker
       v-if="roster.agents.length > 0"

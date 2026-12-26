@@ -272,7 +272,7 @@ onUnmounted(() => window.removeEventListener('keydown', onGlobalKeydown))
         </div>
       </div>
     </div>
-    <ActionBar v-if="shellLayout.showActionBar && !terminalsVisible && !conversationHasOwnBar" @compose="backlog.startRequest()" />
+    <ActionBar v-if="shellLayout.showActionBar && navigation.page !== 'onboarding' && !terminalsVisible && !conversationHasOwnBar" @compose="backlog.startRequest()" />
     <VoiceCallHost v-if="voiceCall.target" :target="voiceCall.target" />
   </div>
   <div v-else class="flex h-dvh flex-col bg-bg">

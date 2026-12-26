@@ -317,13 +317,6 @@
     },
     "flow": {
       "steps": {
-        "onboarding": [
-          "Boas-vindas",
-          "Nome",
-          "Foto",
-          "Provedores",
-          "Pronto"
-        ],
         "novo-projeto": [
           "Origem",
           "Flow",
@@ -331,11 +324,9 @@
         ]
       },
       "placeholders": {
-        "onboarding": "Pergunte à Vokia sobre a configuração",
         "novo-projeto": "Pergunte algo sobre a configuração do projeto"
       },
       "labels": {
-        "onboarding": "Onboarding",
         "novo-projeto": "Novo projeto"
       }
     },

@@ -28,7 +28,7 @@ pub struct ModelTiers {
 }
 
 pub(super) const BASIC_MODEL_KEYWORDS: &[&str] = &["flash-lite", "flash", "haiku", "mini", "fast", "low"];
-pub(super) const INTERMEDIATE_MODEL_KEYWORDS: &[&str] = &["sonnet", "pro", "medium"];
+pub(super) const INTERMEDIATE_MODEL_KEYWORDS: &[&str] = &["sonnet", "medium", "pro"];
 pub(super) const ADVANCED_MODEL_KEYWORDS: &[&str] = &["opus", "fable", "max", "high", "ultra"];
 
 // Só a palavra inteira conta: "mini" está dentro de "gemini", e "max", dentro de "minimax".

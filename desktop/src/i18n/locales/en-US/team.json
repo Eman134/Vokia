@@ -317,13 +317,6 @@
     },
     "flow": {
       "steps": {
-        "onboarding": [
-          "Welcome",
-          "Name",
-          "Photo",
-          "Providers",
-          "Ready"
-        ],
         "novo-projeto": [
           "Source",
           "Flow",
@@ -331,11 +324,9 @@
         ]
       },
       "placeholders": {
-        "onboarding": "Ask Vokia about the setup",
         "novo-projeto": "Ask something about project setup"
       },
       "labels": {
-        "onboarding": "Onboarding",
         "novo-projeto": "New project"
       }
     },

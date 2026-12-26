@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import UiSelectionMark from './UiSelectionMark.vue'
-import { computed, nextTick, onBeforeUnmount, ref, useId, watch } from 'vue'
+import { computed, nextTick, onBeforeUnmount, ref, useId, watch, type CSSProperties } from 'vue'
 import { useI18n } from 'vue-i18n'
 
 import { INK_FOCUS_CLASSES, SELECTED_ROW_CLASSES } from './handDrawn'
@@ -32,6 +32,10 @@ const emit = defineEmits<{
   refresh: []
 }>()
 
+const LIST_MAX_HEIGHT_PX = 224
+const LIST_GAP_PX = 4
+const EDGE_GAP_PX = 8
+
 const generatedId = useId()
 const inputId = computed(() => props.id ?? `combobox-${generatedId}`)
 const listboxId = computed(() => `${inputId.value}-listbox`)
@@ -42,17 +46,24 @@ const listboxRef = ref<HTMLUListElement | null>(null)
 const isOpen = ref(false)
 const activeIndex = ref(-1)
 const filterActive = ref(false)
-const dropdownCoords = ref({ top: 0, left: 0, width: 0 })
+const dropdownStyle = ref<CSSProperties>({})
 
 function updateDropdownPosition() {
   const el = inputRef.value
   if (!el) return
   const rect = el.getBoundingClientRect()
-  const maxListHeight = 224
   const spaceBelow = window.innerHeight - rect.bottom
-  const openUpward = spaceBelow < maxListHeight + 8 && rect.top > maxListHeight + 8
-  const top = openUpward ? Math.max(8, rect.top - maxListHeight - 4) : rect.bottom + 4
-  dropdownCoords.value = { top, left: rect.left, width: rect.width }
+  const openUpward = spaceBelow < LIST_MAX_HEIGHT_PX + EDGE_GAP_PX && rect.top > spaceBelow
+  const listWidth = Math.max(rect.width, listboxRef.value?.offsetWidth ?? 0)
+  const left = Math.max(EDGE_GAP_PX, Math.min(rect.left, window.innerWidth - EDGE_GAP_PX - listWidth))
+  const room = (openUpward ? rect.top : spaceBelow) - LIST_GAP_PX - EDGE_GAP_PX
+  // Ancorada pela base ao abrir para cima: lista curta fica encostada no campo.
+  dropdownStyle.value = {
+    left: `${left}px`,
+    minWidth: `${rect.width}px`,
+    maxHeight: `${Math.min(LIST_MAX_HEIGHT_PX, room)}px`,
+    ...(openUpward ? { bottom: `${window.innerHeight - rect.top + LIST_GAP_PX}px` } : { top: `${rect.bottom + LIST_GAP_PX}px` }),
+  }
 }
 
 const filteredOptions = computed(() => {
@@ -204,9 +215,9 @@ function onRefresh() {
 }
 
 const INPUT_CLASSES =
-  `h-9 w-full min-w-0 rounded-md border border-line bg-surface pl-3 pr-9 text-control text-ink placeholder:text-faint transition-colors enabled:hover:border-faint ${INK_FOCUS_CLASSES} disabled:cursor-default disabled:opacity-40`
+  `h-9 w-full min-w-0 rounded-md border border-line bg-surface pl-3 pr-9 text-control text-ellipsis text-ink placeholder:text-faint transition-colors enabled:hover:border-faint ${INK_FOCUS_CLASSES} disabled:cursor-default disabled:opacity-40`
 const REFRESH_CLASSES =
-  `inline-flex h-9 shrink-0 cursor-pointer items-center gap-1.5 rounded-md border border-line bg-surface px-2.5 text-label font-medium text-muted enabled:hover:border-faint enabled:hover:bg-hover enabled:hover:text-ink ${INK_FOCUS_CLASSES} disabled:cursor-default disabled:opacity-40`
+  `inline-flex size-9 shrink-0 cursor-pointer items-center justify-center rounded-md border border-line bg-surface text-muted enabled:hover:border-faint enabled:hover:bg-hover enabled:hover:text-ink ${INK_FOCUS_CLASSES} disabled:cursor-not-allowed disabled:opacity-40`
 </script>
 
 <template>
@@ -219,6 +230,7 @@ const REFRESH_CLASSES =
         role="combobox"
         autocomplete="off"
         :value="modelValue"
+        :title="modelValue || undefined"
         :placeholder="placeholder"
         :disabled="disabled"
         :aria-disabled="disabled || undefined"
@@ -261,12 +273,8 @@ const REFRESH_CLASSES =
           :id="listboxId"
           ref="listboxRef"
           role="listbox"
-          class="fixed z-[70] max-h-56 overflow-y-auto rounded-md border border-line bg-surface py-1 shadow-paper"
-          :style="{
-            top: `${dropdownCoords.top}px`,
-            left: `${dropdownCoords.left}px`,
-            width: `${dropdownCoords.width}px`,
-          }"
+          class="fixed z-[70] w-max max-w-[min(26rem,calc(100vw-1rem))] overflow-x-hidden overflow-y-auto rounded-md border border-line bg-surface py-1 shadow-paper"
+          :style="dropdownStyle"
         >
           <li v-if="loading && filteredOptions.length === 0" class="px-3 py-1.5 text-caption text-muted">
             {{ t('common.loading') }}
@@ -277,8 +285,9 @@ const REFRESH_CLASSES =
             :key="option"
             role="option"
             :aria-selected="option === modelValue"
+            :title="option"
             :class="[
-              'cursor-pointer px-3 py-1.5 text-control',
+              'cursor-pointer truncate px-3 py-1.5 text-control',
               index === activeIndex ? 'bg-surface-2' : 'hover:bg-surface-2',
               option === modelValue ? SELECTED_ROW_CLASSES : 'text-ink',
             ]"
@@ -298,6 +307,7 @@ const REFRESH_CLASSES =
       type="button"
       :disabled="disabled || loading"
       :aria-label="resolvedRefreshLabel"
+      :title="resolvedRefreshLabel"
       :class="REFRESH_CLASSES"
       @click="onRefresh"
     >
@@ -315,7 +325,6 @@ const REFRESH_CLASSES =
         <path d="M21 12a9 9 0 1 1-2.64-6.36" />
         <path d="M21 3v6h-6" />
       </svg>
-      <span>{{ resolvedRefreshLabel }}</span>
     </button>
   </div>
 </template>

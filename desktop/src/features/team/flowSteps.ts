@@ -1,6 +1,6 @@
 import { i18n, t } from '../../i18n'
 
-export type FlowId = 'onboarding' | 'novo-projeto'
+export type FlowId = 'novo-projeto'
 
 export function flowSteps(id: FlowId): readonly string[] {
   const locale = i18n.global.locale.value
@@ -19,27 +19,18 @@ export function flowLabel(id: FlowId): string {
 }
 
 export const FLOW_STEPS: Record<FlowId, readonly string[]> = {
-  get onboarding() {
-    return flowSteps('onboarding')
-  },
   get 'novo-projeto'() {
     return flowSteps('novo-projeto')
   },
 }
 
 export const FLOW_PLACEHOLDER: Record<FlowId, string> = {
-  get onboarding() {
-    return flowPlaceholder('onboarding')
-  },
   get 'novo-projeto'() {
     return flowPlaceholder('novo-projeto')
   },
 }
 
 export const FLOW_LABEL: Record<FlowId, string> = {
-  get onboarding() {
-    return flowLabel('onboarding')
-  },
   get 'novo-projeto'() {
     return flowLabel('novo-projeto')
   },

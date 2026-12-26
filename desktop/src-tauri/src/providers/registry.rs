@@ -10,10 +10,12 @@ use crate::agents::{write_atomic, CliPreset};
 use super::config::{ProviderConfig, ProviderError};
 use super::model::{names_family, ADVANCED_MODEL_KEYWORDS, BASIC_MODEL_KEYWORDS, INTERMEDIATE_MODEL_KEYWORDS};
 use super::presets::{default_rate_limit_patterns, initial_providers};
+use super::seed_upgrade::ANTIGRAVITY_ID;
 
 pub(super) const PROVIDERS_FILE: &str = "providers.json";
 pub(super) const PROVIDERS_FILE_TMP: &str = "providers.json.tmp";
 pub(super) const FILE_VERSION: u32 = 1;
+const GEMINI_FAMILY: &str = "gemini";
 
 #[derive(Serialize, Deserialize)]
 #[serde(rename_all = "camelCase")]
@@ -58,7 +60,7 @@ impl ProviderRegistry {
             return Ok(found.clone());
         }
         if id == "gemini" {
-            if let Some(alias) = list.into_iter().find(|provider| provider.id == "antigravity") {
+            if let Some(alias) = list.into_iter().find(|provider| provider.id == ANTIGRAVITY_ID) {
                 return Ok(alias);
             }
         }
@@ -169,31 +171,45 @@ fn pick_tier_model(models: &[String], keywords: &[&str], fallback: &str) -> Stri
     fallback.to_string()
 }
 
+// O Antigravity também lista modelos Claude: os da própria família vêm antes, e os outros só entram se não houver nenhum.
+fn preferred_models(provider_id: &str, models: &[String]) -> Vec<String> {
+    if provider_id != ANTIGRAVITY_ID {
+        return models.to_vec();
+    }
+    let own: Vec<String> = models
+        .iter()
+        .filter(|model| names_family(&model.to_ascii_lowercase(), GEMINI_FAMILY))
+        .cloned()
+        .collect();
+    if own.is_empty() { models.to_vec() } else { own }
+}
+
 fn sync_model_defaults_from_discovered(target: &mut ProviderConfig, models: &[String]) {
     let has_model = |value: &str| !value.trim().is_empty() && models.iter().any(|m| m == value.trim());
+    let preferred = preferred_models(&target.id, models);
 
     if !has_model(&target.default_model) {
-        target.default_model = models[0].clone();
+        target.default_model = preferred[0].clone();
     }
     if !has_model(&target.tiers.basic) {
         target.tiers.basic = pick_tier_model(
-            models,
+            &preferred,
             BASIC_MODEL_KEYWORDS,
             &target.default_model,
         );
     }
     if !has_model(&target.tiers.intermediate) {
         target.tiers.intermediate = pick_tier_model(
-            models,
+            &preferred,
             INTERMEDIATE_MODEL_KEYWORDS,
             &target.default_model,
         );
     }
     if !has_model(&target.tiers.advanced) {
         target.tiers.advanced = pick_tier_model(
-            models,
+            &preferred,
             ADVANCED_MODEL_KEYWORDS,
-            &models[0],
+            &preferred[0],
         );
     }
     if target.free_models.is_empty() {
