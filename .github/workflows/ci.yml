@@ -145,8 +145,10 @@ jobs:
         include:
           - parte: mcp
             filtro: 'mcp::'
+          - parte: orchestrator
+            filtro: 'orchestrator:: projects:: --skip mcp::'
           - parte: demais
-            filtro: '--skip mcp::'
+            filtro: '--skip mcp:: --skip orchestrator:: --skip projects::'
     # macOS em stand-by (planejado para ativação futura junto à release macOS).
     runs-on: windows-latest
     # Um teste travado já segurou o job por 6 h, o limite do GitHub; sem cache o job leva até 12 min.
