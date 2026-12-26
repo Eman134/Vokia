@@ -105,30 +105,20 @@ jobs:
           wait "$PID_BUILD" || STATUS=1
           exit "$STATUS"
 
-  rust:
+  clippy:
     needs: changes
     if: github.event_name != 'pull_request' || needs.changes.outputs.rust == 'true'
-    strategy:
-      fail-fast: false
-      matrix:
-        # macos-latest em stand-by (planejado para ativação futura junto à release macOS).
-        os: [windows-latest]
-    runs-on: ${{ matrix.os }}
+    runs-on: windows-latest
     steps:
       - name: Otimizar Windows Defender para build
-        if: matrix.os == 'windows-latest'
         shell: pwsh
-        run: |
+        run: &defender |
           Add-MpPreference -ExclusionPath "${{ github.workspace }}", "$env:USERPROFILE\.cargo", "$env:USERPROFILE\.rustup" -ErrorAction SilentlyContinue
           Set-MpPreference -DisableRealtimeMonitoring $true -ErrorAction SilentlyContinue
 
       - uses: actions/checkout@v4
         with:
           fetch-depth: 1
-
-      - uses: actions/setup-node@v4
-        with:
-          node-version: 24
 
       - uses: dtolnay/rust-toolchain@stable
         with:
@@ -137,7 +127,7 @@ jobs:
       - uses: Swatinem/rust-cache@v2
         with:
           workspaces: desktop/src-tauri
-          shared-key: ci-${{ matrix.os }}
+          shared-key: ci-clippy-windows
           cache-on-failure: true
 
       # Clippy cobre a checagem de compilação de todos os binários (substituindo o cargo check duplicado).
@@ -146,7 +136,50 @@ jobs:
         working-directory: desktop/src-tauri
         run: cargo clippy --bins
 
+  # Cada parte compila e roda um pedaço da suíte. Os filtros se completam: um módulo novo cai em `demais` sem
+  # precisar ser listado aqui.
+  rust:
+    name: rust (${{ matrix.parte }})
+    needs: changes
+    if: github.event_name != 'pull_request' || needs.changes.outputs.rust == 'true'
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - parte: mcp
+            filtro: 'mcp::'
+          - parte: orchestrator
+            filtro: 'orchestrator:: --skip mcp::'
+          - parte: demais
+            filtro: '--skip mcp:: --skip orchestrator::'
+    # macOS em stand-by (planejado para ativação futura junto à release macOS).
+    runs-on: windows-latest
+    steps:
+      - name: Otimizar Windows Defender para build
+        shell: pwsh
+        run: *defender
+
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 1
+
+      - uses: actions/setup-node@v4
+        if: matrix.parte == 'mcp'
+        with:
+          node-version: 24
+
+      - uses: dtolnay/rust-toolchain@stable
+
+      - uses: Swatinem/rust-cache@v2
+        with:
+          workspaces: desktop/src-tauri
+          shared-key: ci-test-windows
+          cache-on-failure: true
+          save-if: ${{ matrix.parte == 'mcp' }}
+
+      # Só os testes de MCP e o E2E abaixo executam o vokia-cli compilado.
       - name: Compilar vokia-cli para testes
+        if: matrix.parte == 'mcp'
         working-directory: desktop/src-tauri
         run: cargo build --bin vokia-cli
 
@@ -157,6 +190,7 @@ jobs:
         shell: bash
         run: >-
           cargo test --quiet --
+          ${{ matrix.filtro }}
           --skip live_session
           --skip spawns_real_pty_process_and_reads_output
           --skip idle_terminal_hibernates_and_typing_brings_the_same_session_back
@@ -164,6 +198,7 @@ jobs:
           --skip program_that_exits_by_itself_marks_the_terminal_as_ended
 
       - name: Teste E2E do vokia-cli
+        if: matrix.parte == 'mcp'
         working-directory: desktop
         env:
           VOKIA_REQUIRE_CLI: '1'
