@@ -1,6 +1,7 @@
 import { computed, ref, watch, type Ref } from 'vue'
 import { useProjects } from '../../projects/useProjects'
-import { ENDED_PHASES, type TaskCardSnapshot, type TaskCardUpdate } from '../taskCard/taskCardApi'
+import { ENDED_PHASES, NEEDS_USER_PHASES, type TaskCardSnapshot, type TaskCardUpdate } from '../taskCard/taskCardApi'
+import { hasCardContent } from '../taskCard/taskRunView'
 import { useTaskCards } from '../taskCard/useTaskCards'
 import { runUpdateKey } from '../timeline'
 
@@ -38,6 +39,12 @@ export function useThreadRunCards(threadRootId: Ref<string | undefined>) {
   const latest = computed(() => cards.value.at(-1))
   const live = computed(() => (latest.value && !ENDED_PHASES.has(latest.value.phase) ? latest.value : undefined))
 
+  // Card vivo sem conteúdo não é desenhado: atalho e Parar não podem depender dele.
+  const shownLive = computed(() => {
+    const card = live.value
+    return card && hasCardContent(card, Number(NEEDS_USER_PHASES.has(card.phase))) ? card : undefined
+  })
+
   watch(
     [threadRootId, () => projects.selected?.id],
     ([itemId, projectId]) => {
@@ -56,7 +63,7 @@ export function useThreadRunCards(threadRootId: Ref<string | undefined>) {
     currentElement.value = element instanceof HTMLElement ? element : null
   }
 
-  return { byKey, currentKey, latest, live, currentElement, bind }
+  return { byKey, currentKey, latest, live, shownLive, currentElement, bind }
 }
 
 export type ThreadRunCards = ReturnType<typeof useThreadRunCards>

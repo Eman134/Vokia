@@ -21,7 +21,8 @@ import { useVisibleInterval } from '../../ui/pageVisibility'
 import { useProjects } from '../projects/useProjects'
 import { stopAgentTurn } from '../team/teamApi'
 import { GENERAL_CHANNEL_ID, GENERAL_CHANNEL_NAME } from '../channels/channelRouting'
-import { detectStalledCommand, formatStalledDuration } from '../team/stalledTask'
+import StalledBadge from '../team/StalledBadge.vue'
+import { detectStalledCommand } from '../team/stalledTask'
 import { useFeed } from '../team/useFeed'
 import { liveTimeline } from './liveTimeline'
 import { useConsole } from './useConsole'
@@ -36,7 +37,7 @@ const TICK_MS = 1000
 const DOT_CLASSES = 'size-2 fill-current motion-reduce:animate-none'
 const DOT_ANIMATIONS = ['animate-dot-1', 'animate-dot-2', 'animate-dot-3']
 
-const { t, locale } = useI18n()
+const { locale } = useI18n()
 const timeFormat = computed(() => new Intl.DateTimeFormat(locale.value, { hour: '2-digit', minute: '2-digit' }))
 const consoleStore = useConsole()
 const backlog = useBacklog()
@@ -109,17 +110,6 @@ const stalledInfo = computed(() =>
     now: now.value,
     since: props.since,
   }),
-)
-const stalledLabel = computed(() =>
-  stalledInfo.value ? t('console.stalled', { time: formatStalledDuration(stalledInfo.value.elapsedMs) }) : null,
-)
-const stalledTooltip = computed(() =>
-  stalledInfo.value
-    ? t('console.stalledTitle', {
-        time: formatStalledDuration(stalledInfo.value.elapsedMs),
-        command: stalledInfo.value.commandLabel,
-      })
-    : undefined,
 )
 const activePlan = computed(() => {
   if (props.state !== 'thinking') return undefined
@@ -204,14 +194,14 @@ const label = computed(() => {
       <span class="min-w-0 truncate" :title="`${agent.name} · ${label}`" data-testid="agent-thinking-label">
         {{ label }}
       </span>
-      <span
-        v-if="stalledLabel"
-        :title="stalledTooltip"
-        data-testid="agent-thinking-stalled"
-        class="shrink-0 rounded-sm border border-warn/40 bg-warn/15 px-1.5 py-0.5 font-mono text-tiny font-semibold text-warn"
-      >
-        {{ stalledLabel }}
-      </span>
+      <StalledBadge
+        v-if="stalledInfo"
+        :info="stalledInfo"
+        :project-id="projects.selected?.id ?? null"
+        :agent="agent.id"
+        :item-id="itemId"
+        test-id="agent-thinking-stalled"
+      />
       <span class="flex shrink-0 items-center gap-1" aria-hidden="true">
         <UiHandLine v-for="animation in DOT_ANIMATIONS" :key="animation" variant="circle" :class="[DOT_CLASSES, animation]" />
       </span>

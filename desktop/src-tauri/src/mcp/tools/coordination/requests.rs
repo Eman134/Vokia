@@ -46,6 +46,7 @@ pub(in crate::mcp::tools) fn request_decision(
         args.detail.as_deref().unwrap_or_default(),
         args.options.iter().flatten().map(String::as_str),
     )?
+    .with_fast_path_options(locale)
     .with_questions(args.questions, locale)?
     .concise(locale)?;
     let mut slot = binding.slot.lock();

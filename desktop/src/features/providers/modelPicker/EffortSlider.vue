@@ -10,17 +10,20 @@ const props = withDefaults(
     disabled?: boolean
     compact?: boolean
     inline?: boolean
+    highlighted?: boolean
   }>(),
   {
     disabled: false,
     compact: false,
     inline: false,
+    highlighted: false,
   },
 )
 
 const emit = defineEmits<{
   'update:modelValue': [value: ReasoningEffort]
   change: [value: ReasoningEffort]
+  confirm: []
 }>()
 
 const trackRef = ref<HTMLElement | null>(null)
@@ -115,6 +118,10 @@ function onKeydown(event: KeyboardEvent): void {
     event.preventDefault()
     event.stopPropagation()
     selectIndex(props.levels.length - 1)
+  } else if (event.key === 'Enter') {
+    event.preventDefault()
+    event.stopPropagation()
+    emit('confirm')
   }
 }
 </script>
@@ -123,7 +130,13 @@ function onKeydown(event: KeyboardEvent): void {
   <!-- Modo inline: nativo do design Vokia (papel, borda sutil e laranja accent) -->
   <div
     v-if="inline"
-    class="inline-flex shrink-0 items-center gap-2 rounded-full border border-line/80 bg-paper px-1.5 py-0.5 select-none"
+    class="inline-flex shrink-0 items-center gap-2 rounded-full border px-1.5 py-0.5 select-none transition-[border-color,box-shadow,background-color] duration-200 focus-within:border-ink-pen focus-within:ring-2 focus-within:ring-ink-pen/25"
+    :class="
+      highlighted
+        ? 'border-ink-pen bg-surface ring-2 ring-ink-pen/30 shadow-seg'
+        : 'border-line/80 bg-paper'
+    "
+    :data-highlighted="highlighted ? 'true' : undefined"
     :title="hintText"
     @click.stop
   >

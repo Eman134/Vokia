@@ -11,6 +11,7 @@ use crate::db::EphemeralMessage;
 pub const EPHEMERAL_USER_MESSAGE_EVENT: &str = "ephemeral:user-message";
 pub const EPHEMERAL_ASSISTANT_MESSAGE_EVENT: &str = "ephemeral:assistant-message";
 pub const EPHEMERAL_TURN_AGENT_EVENT: &str = "ephemeral:turn-agent";
+pub const EPHEMERAL_TURN_FINISHED_EVENT: &str = "ephemeral:turn-finished";
 
 #[derive(Clone, Debug, Serialize)]
 #[serde(rename_all = "camelCase")]
@@ -34,6 +35,13 @@ pub struct EphemeralTurnAgentEvent {
     pub agent_name: String,
     pub provider_id: Option<String>,
     pub model: Option<String>,
+}
+
+#[derive(Clone, Debug, Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct EphemeralTurnFinishedEvent {
+    pub room_id: String,
+    pub error: Option<String>,
 }
 
 #[derive(Clone, Debug, Serialize)]

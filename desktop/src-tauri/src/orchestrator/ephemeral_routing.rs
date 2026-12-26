@@ -20,6 +20,9 @@ pub(crate) fn pick_initial_member(
     team: Option<&Team>,
     db: Option<&Db>,
 ) -> ResolvedMember {
+    if room.is_direct_provider() {
+        return resolve_direct_provider_member(room);
+    }
     if let Some(mentioned) = find_explicit_mention(user_text, room, team) {
         return resolve_member(&mentioned, room, team, db);
     }
@@ -33,12 +36,19 @@ pub(crate) fn pick_initial_member(
     if let Some(first) = room.members.first() {
         return resolve_member(&first.agent_id, room, team, db);
     }
-    let fallback_id = room
-        .provider_id
-        .clone()
-        .filter(|s| !s.trim().is_empty())
-        .unwrap_or_else(|| "ember".to_string());
-    resolve_member(&fallback_id, room, team, db)
+    resolve_direct_provider_member(room)
+}
+
+pub(crate) fn resolve_direct_provider_member(room: &EphemeralRoom) -> ResolvedMember {
+    let provider_id = non_blank(room.provider_id.as_deref()).unwrap_or_else(|| "claude".to_string());
+    let model = non_blank(room.model.as_deref()).unwrap_or_default();
+    let mut profile = AgentProfile::for_thread(&provider_id, &provider_id, &model);
+    profile.reasoning_effort = non_blank(room.reasoning_effort.as_deref());
+    ResolvedMember {
+        agent_id: provider_id.clone(),
+        agent_name: provider_id,
+        profile,
+    }
 }
 
 pub(crate) fn resolve_member(
@@ -96,9 +106,17 @@ pub(crate) fn resolve_member(
             let provider = provider.unwrap_or_default();
             let model = non_blank(room.model.as_deref()).unwrap_or_default();
             match base {
-                Some(base) if !provider.is_empty() => base.running_on(&provider, &model),
+                Some(base) if !provider.is_empty() => {
+                    let mut p = base.running_on(&provider, &model);
+                    p.reasoning_effort = non_blank(room.reasoning_effort.as_deref());
+                    p
+                }
                 Some(base) => base,
-                None => AgentProfile::for_thread(&canonical_id, &provider, &model),
+                None => {
+                    let mut p = AgentProfile::for_thread(&canonical_id, &provider, &model);
+                    p.reasoning_effort = non_blank(room.reasoning_effort.as_deref());
+                    p
+                }
             }
         }
     };
@@ -241,6 +259,7 @@ mod tests {
             is_temporary: false,
             provider_id: Some("claude".into()),
             model: None,
+            reasoning_effort: None,
         }
     }
 
@@ -359,5 +378,22 @@ mod tests {
 
         assert_eq!(resolved.profile.cli, "antigravity");
         assert_eq!(resolved.profile.model, "gemini-pinned");
+    }
+
+    #[test]
+    fn direct_provider_room_ignores_agent_mentions_and_preserves_model_and_effort() {
+        let team = default_team();
+        let mut room = sample_room(Vec::new());
+        room.provider_id = Some("claude".into());
+        room.model = Some("opus".into());
+        room.reasoning_effort = Some("medium".into());
+
+        let resolved = pick_initial_member(&room, "@Argo revisa esse arquivo", Some(&team), None);
+
+        assert_eq!(resolved.agent_id, "claude");
+        assert_eq!(resolved.profile.cli, "claude");
+        assert_eq!(resolved.profile.model, "opus");
+        assert_eq!(resolved.profile.reasoning_effort.as_deref(), Some("medium"));
+        assert!(!resolved.profile.follow_default_llm);
     }
 }

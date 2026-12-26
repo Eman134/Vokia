@@ -14,12 +14,15 @@ import {
   type CardTitleOf,
   type CriterionTextOf,
 } from '../../team/activitySummary'
+import ProviderIcon from '../../providers/ProviderIcon.vue'
 import AgentPortrait from '../../team/AgentPortrait.vue'
 import CompactToolRows from '../../team/CompactToolRows.vue'
-import { detectStalledCommand, formatStalledDuration } from '../../team/stalledTask'
+import StalledBadge from '../../team/StalledBadge.vue'
+import { detectStalledCommand } from '../../team/stalledTask'
 import TurnPlanCard from '../../team/TurnPlanCard.vue'
 import { useRoster } from '../../team/useRoster'
 import type { PendingEphemeralTurn } from './ephemeralTurnState'
+import { roomProviderLabel } from './roomTurnTarget'
 
 const TICK_MS = 1000
 const STOP_ICON_PATH = 'M4.5 4.5h7v7h-7z'
@@ -30,8 +33,10 @@ const THINKING_DOT_ANIMATIONS = ['animate-dot-1', 'animate-dot-2', 'animate-dot-
 
 const props = defineProps<{
   pendingTurn: PendingEphemeralTurn
+  providerId?: string | null
   providerLabel: string
   model?: string | null
+  directProvider?: boolean
   projectId: number | null
   stopping: boolean
 }>()
@@ -81,17 +86,34 @@ const criterionTextOf: CriterionTextOf = (artifactId, criterionId) => {
   return item?.criteria?.find((criterion) => criterion.id === criterionId)?.text
 }
 
-const agentName = computed(
-  () => roster.nameOf(props.pendingTurn.targetAgentId) || props.pendingTurn.targetAgentName || props.providerLabel,
+const isKnownAgent = computed(() =>
+  roster.agents.some(
+    (a) =>
+      a.id.toLowerCase() === props.pendingTurn.targetAgentId.toLowerCase() ||
+      a.name.toLowerCase() === props.pendingTurn.targetAgentId.toLowerCase(),
+  ),
 )
+const isDirect = computed(() => Boolean(props.directProvider) && !isKnownAgent.value)
+const effectiveProviderId = computed(
+  () => props.pendingTurn.providerId || props.providerId || props.pendingTurn.targetAgentId || 'claude',
+)
+const effectiveProviderLabel = computed(() =>
+  props.pendingTurn.providerId ? roomProviderLabel(props.pendingTurn.providerId) : props.providerLabel,
+)
+const agentName = computed(() => {
+  if (isDirect.value) return effectiveProviderLabel.value
+  return roster.nameOf(props.pendingTurn.targetAgentId) || props.pendingTurn.targetAgentName || props.providerLabel
+})
 const agentRole = computed(() => {
+  if (isDirect.value) return ''
   const id = props.pendingTurn.targetAgentId
   return roster.agents.find((a) => a.id === id || a.name.toLowerCase() === id.toLowerCase())?.role ?? ''
 })
 const modelMeta = computed(() => {
   const model = props.pendingTurn.model || props.model
-  if (model) return `${props.providerLabel} · ${model}`
-  return agentName.value.toLowerCase() === props.providerLabel.toLowerCase() ? '' : props.providerLabel
+  if (isDirect.value) return model || ''
+  if (model) return `${effectiveProviderLabel.value} · ${model}`
+  return agentName.value.toLowerCase() === effectiveProviderLabel.value.toLowerCase() ? '' : effectiveProviderLabel.value
 })
 const liveTools = computed(() => props.pendingTurn.activity?.tools ?? [])
 const liveRows = computed(() =>
@@ -118,17 +140,6 @@ const stalledInfo = computed(() =>
     since: props.pendingTurn.startedAt,
   }),
 )
-const stalledLabel = computed(() =>
-  stalledInfo.value ? t('console.stalled', { time: formatStalledDuration(stalledInfo.value.elapsedMs) }) : null,
-)
-const stalledTooltip = computed(() =>
-  stalledInfo.value
-    ? t('console.stalledTitle', {
-        time: formatStalledDuration(stalledInfo.value.elapsedMs),
-        command: stalledInfo.value.commandLabel,
-      })
-    : undefined,
-)
 const statusLabel = computed(() => {
   if (props.pendingTurn.phase === 'sending') return t('workHub.agentSending')
   const base = liveStepLabel.value ?? t('workHub.agentResponding')
@@ -145,7 +156,13 @@ const statusLabel = computed(() => {
     class="group flex min-w-0 items-start gap-2"
   >
     <span class="relative mt-0.5 flex shrink-0" aria-hidden="true">
-      <AgentPortrait :who="pendingTurn.targetAgentId" :size="28" emotion="pensando" animated />
+      <span
+        v-if="isDirect"
+        class="inline-flex size-7 items-center justify-center rounded-full border border-line bg-surface"
+      >
+        <ProviderIcon :provider-id="effectiveProviderId" :size="16" />
+      </span>
+      <AgentPortrait v-else :who="pendingTurn.targetAgentId" :size="28" emotion="pensando" animated />
       <span :class="STATUS_DOT_CLASSES" />
     </span>
     <div class="flex min-w-0 flex-1 flex-col gap-1">
@@ -195,13 +212,13 @@ const statusLabel = computed(() => {
         <span class="min-w-0 truncate tabular-nums" data-testid="ephemeral-agent-status-label">
           {{ statusLabel }}
         </span>
-        <span
-          v-if="stalledLabel"
-          :title="stalledTooltip"
-          class="shrink-0 rounded-sm border border-warn/40 bg-warn/15 px-1.5 py-0.5 font-mono text-tiny font-semibold text-warn"
-        >
-          {{ stalledLabel }}
-        </span>
+        <StalledBadge
+          v-if="stalledInfo"
+          :info="stalledInfo"
+          :project-id="projectId"
+          :agent="pendingTurn.targetAgentId"
+          test-id="ephemeral-agent-stalled"
+        />
         <span class="flex shrink-0 items-center gap-1" aria-hidden="true">
           <UiHandLine
             v-for="animation in THINKING_DOT_ANIMATIONS"

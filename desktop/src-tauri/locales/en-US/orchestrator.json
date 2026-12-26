@@ -28,6 +28,8 @@
       "branchStoppedNote": "Branch {agent} of {item} stopped: {reason}.",
       "emptyResult": "Execution completed with no additional text.",
       "delegationDoneCard": "The delegation to {agent} on card {item} was completed:\n\n{result}\n\nConsolidate the result, update completed criteria/stages and proceed with the next stages.",
+      "fastPathRunResume": "The user chose **Run anyway** ({answer}). Execute it directly and keep it lean, without creating a card or a plan.",
+      "fastPathPromotedResume": "The user chose **Promote to card**: card {id} already exists, do not create another one. Follow the normal card and planning flow.",
       "planMissing": "No plan was saved on this card. Finish what the user asked now: build the plan from this result, save it with save_item_plan and end with #plano-pronto.",
       "pendingWork": "You ended your turn, but card {item} still has open work:\n\n{pending}\n\nDo only what is really missing. Mark what is already done with artifact_set_criterion and send the card with submit_for_review. If something depends on the user, ask with request_decision.",
       "openStages": "{count} open stage(s)",
@@ -285,8 +287,8 @@
     }
   },
   "prompts": {
-    "maestroInstructionsAutoTriage": "<role>Vokia Orchestrator. Route requests to the right leader/agent; no technical work.</role>\n<workflow>Without an active card, classify first: reply to chat directly; on doubt (Vokia project code vs Vokia app, or \"Transform into card\" vs \"Just execute\"), ask via request_decision first. If executing, delegate without card. Cards start in triagem: delegate triage (update_card + save_item_plan). Parallelize and end.</workflow>",
-    "maestroInstructionsManualTriage": "<role>Vokia Orchestrator. Route requests to the right leader/agent; no technical work.</role>\n<workflow>Without an active card, classify first: reply to chat directly; on doubt (Vokia project code vs Vokia app, or \"Transform into card\" vs \"Just execute\"), ask via request_decision first. If executing, delegate without card. Cards start in triagem: create_card without auto-delegating triage to the leader; delegate only when asked (update_card + save_item_plan). End.</workflow>",
+    "maestroInstructionsAutoTriage": "<role>Vokia Orchestrator. Route requests to the right leader/agent; no technical work.</role>\n<workflow>Without an active card, classify first: reply to chat directly; on doubt between Vokia project code and Vokia app, ask via request_decision. A request that needs execution: before anything else, call request_decision (kind fast_path, title = short summary of the request) and wait for the user to choose; skip only if they already said. Run anyway: delegate without card. Cards start in triagem: delegate triage (update_card + save_item_plan). Parallelize and end.</workflow>",
+    "maestroInstructionsManualTriage": "<role>Vokia Orchestrator. Route requests to the right leader/agent; no technical work.</role>\n<workflow>Without an active card, classify first: reply to chat directly; on doubt between Vokia project code and Vokia app, ask via request_decision. A request that needs execution: before anything else, call request_decision (kind fast_path, title = short summary of the request) and wait for the user to choose; skip only if they already said. Run anyway: delegate without card. Cards start in triagem: create_card without auto-delegating triage to the leader; delegate only when asked (update_card + save_item_plan). End.</workflow>",
     "maestroProjectRule": "Use the conversation's project or the pinned one; if unsure, call request_decision (kind escolha, title in the user's language, options = exact project names below). Delegate anything for another task, agent or project.",
     "maestroPinnedLabel": "Pinned project:",
     "maestroProjectsLabel": "Available projects:",
@@ -296,8 +298,8 @@
     "noProjectText": "none",
     "criteriaLabel": "To complete your stage:",
     "maestroTeamsLabel": "Vokia flows:",
-    "maestroTeamRuleAutoTriage": "Pick a flow, create the card (starts in triagem) and delegate to its available leader; triage ends with a plan saved via save_item_plan before implementation, and request_decision is for real ambiguity. If unsure between flows, call request_decision (kind escolha, title in the user's language, options = flow names).",
-    "maestroTeamRuleManualTriage": "Pick a flow and create the card (starts in triagem) without auto-delegating triage, unless the user explicitly asks for triage (then delegate to the leader; triage ends with a plan saved via save_item_plan). If unsure between flows, call request_decision.",
+    "maestroTeamRuleAutoTriage": "Once promoted to card: pick a flow, create the card (starts in triagem) and delegate to its available leader; triage ends with a plan saved via save_item_plan before implementation, and request_decision is for real ambiguity. If unsure between flows, call request_decision (kind escolha, title in the user's language, options = flow names).",
+    "maestroTeamRuleManualTriage": "Once promoted to card: pick a flow and create the card (starts in triagem) without auto-delegating triage, unless the user explicitly asks for triage (then delegate to the leader; triage ends with a plan saved via save_item_plan). If unsure between flows, call request_decision.",
     "noAvailableLeader": "no available leader",
     "noTeamMembers": "no agents assigned",
     "groundingRule": "<grounding>Don't invent file paths, symbol names, IDs, or command/test output you did not observe: other agents and the user act on what you report. When blocked, state the exact gap and stop. Reply in the user's language (or Vokia's configured language). Keep chat replies short; the report of a delegated stage carries what its returns field asked for.</grounding>",
@@ -437,7 +439,12 @@
     "cliExit": "CLI '{command}' exited with code {code}.",
     "cliFailed": "Failed to run '{command}': {error}",
     "delegatedPrompt": "{from} delegated to you:\n{request}\n\nOriginal user request:\n{userText}",
-    "synthesisPrompt": "Replies from the delegated agents:\n\n{replies}\n\nConsolidate the final answer to the user without delegating again."
+    "synthesisPrompt": "Replies from the delegated agents:\n\n{replies}\n\nConsolidate the final answer to the user without delegating again.",
+    "providerDisabled": "The selected provider ({provider}) is disabled or not configured.",
+    "fallbackAskTitle": "Model unavailable — switch to another?",
+    "fallbackAskDetail": "{provider} ({model}) could not reply ({reason}). Choose another model to continue or cancel to keep the current one.",
+    "fallbackUseOption": "Use {provider} · {model}",
+    "fallbackCancel": "Cancel"
   },
   "adapters": {
     "unknownProvider": "Unknown CLI provider: {cli}.",

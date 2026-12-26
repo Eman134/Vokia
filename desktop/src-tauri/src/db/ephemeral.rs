@@ -18,7 +18,7 @@ fn next_ephemeral_id() -> String {
 }
 
 const ROOM_COLUMNS: &str = "id, kind, title, project_id, members, instructions, \
-    auto_cleanup_hours, created_at, last_activity_at, is_temporary, provider_id, model";
+    auto_cleanup_hours, created_at, last_activity_at, is_temporary, provider_id, model, reasoning_effort";
 
 #[derive(Clone, Debug, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase")]
@@ -47,6 +47,14 @@ pub struct EphemeralRoom {
     pub is_temporary: bool,
     pub provider_id: Option<String>,
     pub model: Option<String>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub reasoning_effort: Option<String>,
+}
+
+impl EphemeralRoom {
+    pub fn is_direct_provider(&self) -> bool {
+        self.members.is_empty()
+    }
 }
 
 #[derive(Clone, Debug, Serialize)]
@@ -81,6 +89,8 @@ pub struct NewEphemeralRoom {
     pub provider_id: Option<String>,
     #[serde(default)]
     pub model: Option<String>,
+    #[serde(default)]
+    pub reasoning_effort: Option<String>,
 }
 
 fn default_true() -> bool {
@@ -113,6 +123,7 @@ fn room_from_row(row: &Row<'_>) -> rusqlite::Result<EphemeralRoom> {
         is_temporary: is_temp_int != 0,
         provider_id: row.get(10)?,
         model: row.get(11)?,
+        reasoning_effort: row.get(12)?,
     })
 }
 
@@ -189,8 +200,8 @@ impl Db {
         };
         conn.execute(
             "INSERT INTO ephemeral_rooms \
-             (id, kind, title, project_id, members, instructions, auto_cleanup_hours, is_temporary, provider_id, model) \
-             VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9, ?10)",
+             (id, kind, title, project_id, members, instructions, auto_cleanup_hours, is_temporary, provider_id, model, reasoning_effort) \
+             VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9, ?10, ?11)",
             params![
                 id,
                 kind,
@@ -202,6 +213,7 @@ impl Db {
                 i64::from(draft.is_temporary),
                 draft.provider_id.as_deref().filter(|s| !s.trim().is_empty()),
                 draft.model.as_deref().filter(|s| !s.trim().is_empty()),
+                draft.reasoning_effort.as_deref().filter(|s| !s.trim().is_empty()),
             ],
         )?;
         require_room(&conn, &id)
@@ -239,15 +251,17 @@ impl Db {
         room_id: &str,
         provider_id: Option<&str>,
         model: Option<&str>,
+        reasoning_effort: Option<&str>,
     ) -> Result<EphemeralRoom, DbError> {
         let conn = self.conn()?;
         let changed = conn.execute(
-            "UPDATE ephemeral_rooms SET provider_id = ?2, model = ?3, \
+            "UPDATE ephemeral_rooms SET provider_id = ?2, model = ?3, reasoning_effort = ?4, \
              last_activity_at = CAST(unixepoch('subsec') * 1000 AS INTEGER) WHERE id = ?1",
             params![
                 room_id,
                 provider_id.filter(|s| !s.trim().is_empty()),
                 model.filter(|s| !s.trim().is_empty()),
+                reasoning_effort.filter(|s| !s.trim().is_empty()),
             ],
         )?;
         if changed == 0 {
@@ -263,12 +277,13 @@ impl Db {
         members: &[EphemeralMember],
         provider_id: Option<&str>,
         model: Option<&str>,
+        reasoning_effort: Option<&str>,
     ) -> Result<EphemeralRoom, DbError> {
         let safe_kind = if kind == "channel" { "channel" } else { "chat" };
         let members_json = serde_json::to_string(members).unwrap_or_else(|_| "[]".into());
         let conn = self.conn()?;
         let changed = conn.execute(
-            "UPDATE ephemeral_rooms SET kind = ?2, members = ?3, provider_id = ?4, model = ?5, \
+            "UPDATE ephemeral_rooms SET kind = ?2, members = ?3, provider_id = ?4, model = ?5, reasoning_effort = ?6, \
              last_activity_at = CAST(unixepoch('subsec') * 1000 AS INTEGER) WHERE id = ?1",
             params![
                 room_id,
@@ -276,6 +291,7 @@ impl Db {
                 members_json,
                 provider_id.filter(|s| !s.trim().is_empty()),
                 model.filter(|s| !s.trim().is_empty()),
+                reasoning_effort.filter(|s| !s.trim().is_empty()),
             ],
         )?;
         if changed == 0 {

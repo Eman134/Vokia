@@ -13,7 +13,7 @@ import type { SentRunCard } from '../conversation/useThreadRunCards'
 import { timeFormatterFor } from '../message/useMessageMeta'
 import { ENDED_PHASES, type LinkedArtifact } from './taskCardApi'
 import TaskRunSteps from './TaskRunSteps.vue'
-import { doneStages, durationParts, hasRunControls, PHASE_DOT, shownPhase } from './taskRunView'
+import { doneStages, durationParts, hasCardContent, hasFaceContent, hasRunControls, PHASE_DOT, shownPhase } from './taskRunView'
 import { useTaskCards } from './useTaskCards'
 
 const props = defineProps<{ sent: SentRunCard; projectId: number }>()
@@ -47,6 +47,11 @@ const pendingCards = computed(() =>
   live.value ? decisions.cards.filter((entry) => entry.itemId !== null && executionItems.value.has(entry.itemId)) : [],
 )
 const awaitsReview = computed(() => live.value && phase.value === 'revisao' && pendingCards.value.length === 0)
+const hasContent = computed(() =>
+  frozen.value
+    ? hasFaceContent(face.value)
+    : hasCardContent(card.value, pendingCards.value.length + Number(awaitsReview.value)),
+)
 const progress = computed(() => {
   const { stages, criteriaDone, criteriaTotal } = face.value
   if (stages.length > 0) return t('taskCard.stagesCount', { done: doneStages(face.value), total: stages.length })
@@ -72,6 +77,7 @@ function togglePause(): void {
 
 <template>
   <article
+    v-if="hasContent"
     class="flex w-full min-w-0 max-w-xl flex-col gap-2 rounded-md border px-3.5 pt-2.5 pb-1.5"
     :class="frozen ? FROZEN_CARD_CLASSES : CARD_CLASSES"
     :aria-label="t('taskCard.aria', { title: face.title })"

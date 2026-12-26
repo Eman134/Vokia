@@ -79,6 +79,7 @@ const executionMode = computed(() => executionModeStore.modeForTarget(executionT
 const messages = computed(() => ephemeral.displayMessagesOf(props.room.id))
 const hasMessages = computed(() => messages.value.length > 0)
 const pendingTurn = computed(() => ephemeral.pendingOf(props.room.id))
+const interruptedTurn = computed(() => ephemeral.interruptedOf(props.room.id))
 const queuedMessages = computed(() => ephemeral.queuedOf(props.room.id))
 const turnError = computed(() => ephemeral.errorOf(props.room.id))
 
@@ -197,7 +198,14 @@ function quoteMessage(msg: EphemeralMessage): void {
 async function onTargetSelect(selection: ThreadModelSelection): Promise<void> {
   const nextKind = selection.kind === 'team' ? 'channel' : 'chat'
   try {
-    await ephemeral.setTarget(props.room.id, nextKind, selection.members, selection.providerId, selection.model)
+    await ephemeral.setTarget(
+      props.room.id,
+      nextKind,
+      selection.members,
+      selection.providerId,
+      selection.model,
+      selection.effort,
+    )
     ephemeral.setError(props.room.id, null)
   } catch (e) {
     ephemeral.setError(props.room.id, String(e))
@@ -280,9 +288,12 @@ function applySuggestion(prompt: string): void {
           :room-id="room.id"
           :messages="messages"
           :pending-turn="pendingTurn"
+          :interrupted-turn="interruptedTurn"
           :queued-messages="queuedMessages"
+          :provider-id="room.providerId"
           :provider-label="providerLabel"
           :model="room.model"
+          :direct-provider="room.members.length === 0"
           :project-id="room.projectId"
           :turn-error="turnError"
           :stopping="stopping"
@@ -290,6 +301,8 @@ function applySuggestion(prompt: string): void {
           @quote="quoteMessage"
           @graph="graphMsg = $event"
           @stop="void stopActiveTurn()"
+          @resume-interrupted="void ephemeral.resumeInterrupted(room.id)"
+          @discard-interrupted="void ephemeral.discardInterrupted(room.id)"
           @remove-queued="ephemeral.removeQueuedMessage(room.id, $event)"
         />
         <BarNoticesSpacer v-if="hasMessages" @resize="scrollToBottom('auto')" />

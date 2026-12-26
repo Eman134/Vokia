@@ -347,6 +347,9 @@
   "console": {
     "loadError": "Não foi possível carregar o console: {error}",
     "stalled": "Travado? · {time}",
-    "stalledTitle": "Sem progresso há {time} no mesmo comando: {command}"
+    "stalledTitle": "Sem progresso há {time} no mesmo comando: {command} · Clique para perguntar ao agente se está travado",
+    "stalledChecking": "Verificando…",
+    "stalledBtwQuestion": "O comando \"{command}\" está sem progresso há {time}. Você está travado esperando algo ou ainda está executando normalmente? Me dê um resumo curto do status atual.",
+    "stalledBtwQuestionGeneric": "A tarefa atual está sem progresso há {time}. Você está travado esperando algo ou ainda está executando normalmente? Me dê um resumo curto do status atual."
   }
 }

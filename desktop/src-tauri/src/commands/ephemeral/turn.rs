@@ -1,20 +1,31 @@
-use tauri::{AppHandle, Manager};
+use std::time::{SystemTime, UNIX_EPOCH};
+
+use tauri::{AppHandle, Emitter, Manager};
 
 use crate::db::DbState;
 use crate::i18n::{self, locale_from_app};
 use crate::orchestrator::ephemeral_runtime::{
-    clear_ephemeral_in_flight, mark_ephemeral_in_flight, InFlightEphemeralTurn,
+    clear_ephemeral_in_flight, discard_interrupted_ephemeral_turn, list_active_ephemeral_turns_state,
+    list_interrupted_ephemeral_turns_state, mark_ephemeral_in_flight, take_interrupted_ephemeral_turn,
+    InFlightEphemeralTurn,
 };
 use crate::permissions::{ExecutionMode, ExecutionOrigin};
 use crate::state::AppState;
 
 use super::room_turn::{RoomMessage, RoomTurn};
-use super::EphemeralTurnResult;
+use super::{EphemeralTurnFinishedEvent, EphemeralTurnResult, EPHEMERAL_TURN_FINISHED_EVENT};
 
 // `shown` é o que o usuário respondeu; `prompt`, quando existe, é o texto que o agente recebe no lugar dele.
 pub(crate) struct DecisionReply {
     pub shown: String,
     pub prompt: Option<String>,
+}
+
+fn now_millis() -> i64 {
+    SystemTime::now()
+        .duration_since(UNIX_EPOCH)
+        .map(|d| d.as_millis() as i64)
+        .unwrap_or(0)
 }
 
 pub(crate) async fn resume_ephemeral_from_decision(
@@ -23,12 +34,51 @@ pub(crate) async fn resume_ephemeral_from_decision(
     agent_id: String,
     reply: DecisionReply,
 ) -> Result<EphemeralTurnResult, String> {
+    let is_direct = app
+        .state::<DbState>()
+        .db()
+        .and_then(|db| db.read_ephemeral_room(&room_id).ok().flatten())
+        .is_some_and(|room| room.is_direct_provider());
+    let text = if is_direct {
+        reply.shown
+    } else {
+        format!("@{agent_id} {}", reply.shown)
+    };
     let message = RoomMessage {
         room_id,
-        text: format!("@{agent_id} {}", reply.shown),
+        text,
         prompt: reply.prompt,
         cwd_override: None,
         recorded: false,
+    };
+    execute_ephemeral_turn(&app, message, None).await
+}
+
+pub(crate) async fn resume_ephemeral_after_fallback(
+    app: AppHandle,
+    room_id: String,
+    cwd_override: Option<String>,
+) -> Result<EphemeralTurnResult, String> {
+    let db_state = app.state::<DbState>();
+    let db = db_state.require().map_err(|error| error.to_string())?;
+    let messages = db
+        .list_ephemeral_messages(&room_id, 24)
+        .map_err(|error| error.to_string())?;
+    let last_user_text = messages
+        .iter()
+        .rev()
+        .find(|m| m.from_agent == "user")
+        .map(|m| m.text.clone())
+        .unwrap_or_default();
+    if last_user_text.trim().is_empty() {
+        return Err(i18n::text(locale_from_app(&app), "ephemeral.emptyMessage").to_string());
+    }
+    let message = RoomMessage {
+        room_id,
+        text: last_user_text,
+        prompt: None,
+        cwd_override,
+        recorded: true,
     };
     execute_ephemeral_turn(&app, message, None).await
 }
@@ -45,6 +95,36 @@ pub(crate) async fn resume_interrupted_ephemeral_turn(
         recorded: true,
     };
     execute_ephemeral_turn(&app, message, turn.execution_mode).await
+}
+
+#[tauri::command]
+pub fn list_active_ephemeral_turns() -> Vec<InFlightEphemeralTurn> {
+    list_active_ephemeral_turns_state()
+}
+
+#[tauri::command]
+pub fn list_interrupted_ephemeral_turns() -> Vec<InFlightEphemeralTurn> {
+    list_interrupted_ephemeral_turns_state()
+}
+
+#[tauri::command]
+pub async fn resume_ephemeral_turn(
+    app: AppHandle,
+    room_id: String,
+) -> Result<EphemeralTurnResult, String> {
+    let Some(turn) = take_interrupted_ephemeral_turn(&app, &room_id) else {
+        return Err(i18n::format(
+            locale_from_app(&app),
+            "ephemeral.roomNotFound",
+            &[("id", &room_id)],
+        ));
+    };
+    resume_interrupted_ephemeral_turn(app, turn).await
+}
+
+#[tauri::command]
+pub fn discard_ephemeral_interrupted_turn(app: AppHandle, room_id: String) -> bool {
+    discard_interrupted_ephemeral_turn(&app, &room_id)
 }
 
 #[tauri::command]
@@ -86,9 +166,31 @@ pub(super) async fn execute_ephemeral_turn(
             text: message.text.clone(),
             cwd_override: message.cwd_override.clone(),
             execution_mode: Some(permissions.mode(app, &origin)),
+            agent_id: Some(turn.member.agent_id.clone()),
+            agent_name: Some(turn.member.agent_name.clone()),
+            provider_id: turn
+                .room
+                .provider_id
+                .clone()
+                .or_else(|| Some(turn.member.profile.cli.clone())),
+            model: (!turn.member.profile.model.is_empty())
+                .then(|| turn.member.profile.model.clone())
+                .or_else(|| turn.room.model.clone()),
+            started_at: now_millis(),
         },
     );
     let result = turn.run(&message).await;
     clear_ephemeral_in_flight(app, &room_id);
+    let finished_error = match &result {
+        Ok(res) => res.error.clone(),
+        Err(err) => Some(err.clone()),
+    };
+    let _ = app.emit(
+        EPHEMERAL_TURN_FINISHED_EVENT,
+        EphemeralTurnFinishedEvent {
+            room_id,
+            error: finished_error,
+        },
+    );
     result
 }

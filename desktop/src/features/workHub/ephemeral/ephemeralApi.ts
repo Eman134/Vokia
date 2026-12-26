@@ -21,6 +21,7 @@ export interface EphemeralRoom {
   isTemporary: boolean
   providerId: string | null
   model: string | null
+  reasoningEffort?: string | null
 }
 
 export interface EphemeralMessage {
@@ -38,6 +39,7 @@ export const EPHEMERAL_USER_MESSAGE_EVENT = 'ephemeral:user-message'
 export const EPHEMERAL_ASSISTANT_MESSAGE_EVENT = 'ephemeral:assistant-message'
 export const EPHEMERAL_TURN_AGENT_EVENT = 'ephemeral:turn-agent'
 export const EPHEMERAL_ACTIVITY_EVENT = 'ephemeral:activity'
+export const EPHEMERAL_TURN_FINISHED_EVENT = 'ephemeral:turn-finished'
 
 export interface EphemeralUserMessageEvent {
   roomId: string
@@ -55,11 +57,29 @@ export interface EphemeralTurnAgentEvent {
   agentName: string
   providerId: string | null
   model: string | null
+  reasoningEffort?: string | null
 }
 
 export interface EphemeralActivityEvent {
   roomId: string
   activity: TurnActivity
+}
+
+export interface EphemeralTurnFinishedEvent {
+  roomId: string
+  error: string | null
+}
+
+export interface EphemeralRuntimeTurn {
+  roomId: string
+  text: string
+  cwdOverride: string | null
+  executionMode: string | null
+  agentId: string | null
+  agentName: string | null
+  providerId: string | null
+  model: string | null
+  startedAt: number
 }
 
 export interface EphemeralTurnResult {
@@ -79,6 +99,7 @@ export interface NewEphemeralRoom {
   isTemporary?: boolean
   providerId?: string | null
   model?: string | null
+  reasoningEffort?: string | null
 }
 
 export interface PromoteEphemeralResult {
@@ -132,8 +153,9 @@ export function updateEphemeralRoomModel(
   roomId: string,
   providerId: string | null,
   model: string | null,
+  reasoningEffort: string | null = null,
 ): Promise<EphemeralRoom> {
-  return invoke('update_ephemeral_room_model', { roomId, providerId, model })
+  return invoke('update_ephemeral_room_model', { roomId, providerId, model, reasoningEffort })
 }
 
 export function updateEphemeralRoomMembers(
@@ -142,6 +164,7 @@ export function updateEphemeralRoomMembers(
   members: EphemeralMember[],
   providerId: string | null,
   model: string | null,
+  reasoningEffort: string | null = null,
 ): Promise<EphemeralRoom> {
   return invoke('update_ephemeral_room_members', {
     roomId,
@@ -149,6 +172,7 @@ export function updateEphemeralRoomMembers(
     members,
     providerId,
     model,
+    reasoningEffort,
   })
 }
 
@@ -193,6 +217,22 @@ export function sendEphemeralTurn(
 
 export function stopEphemeralTurn(roomId: string): Promise<boolean> {
   return invoke('stop_ephemeral_turn', { roomId })
+}
+
+export function listActiveEphemeralTurns(): Promise<EphemeralRuntimeTurn[]> {
+  return invoke('list_active_ephemeral_turns')
+}
+
+export function listInterruptedEphemeralTurns(): Promise<EphemeralRuntimeTurn[]> {
+  return invoke('list_interrupted_ephemeral_turns')
+}
+
+export function resumeEphemeralTurn(roomId: string): Promise<EphemeralTurnResult> {
+  return invoke('resume_ephemeral_turn', { roomId })
+}
+
+export function discardEphemeralInterruptedTurn(roomId: string): Promise<boolean> {
+  return invoke('discard_ephemeral_interrupted_turn', { roomId })
 }
 
 export function discardEphemeralRoom(roomId: string): Promise<boolean> {

@@ -347,6 +347,9 @@
   "console": {
     "loadError": "Could not load console: {error}",
     "stalled": "Stalled? · {time}",
-    "stalledTitle": "No progress for {time} on the same command: {command}"
+    "stalledTitle": "No progress for {time} on the same command: {command} · Click to ask the agent if it's stalled",
+    "stalledChecking": "Checking…",
+    "stalledBtwQuestion": "The command \"{command}\" has shown no progress for {time}. Are you stuck waiting on something or still running normally? Give me a brief status update.",
+    "stalledBtwQuestionGeneric": "The current task has shown no progress for {time}. Are you stuck waiting on something or still running normally? Give me a brief status update."
   }
 }

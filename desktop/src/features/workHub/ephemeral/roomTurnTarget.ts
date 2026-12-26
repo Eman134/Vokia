@@ -12,15 +12,29 @@ const PROVIDER_LABELS: Record<string, string> = {
 }
 
 export function roomProviderLabel(providerId: string | null): string {
-  return PROVIDER_LABELS[providerId ?? 'claude'] ?? PROVIDER_LABELS.claude
+  if (!providerId) return PROVIDER_LABELS.claude
+  return PROVIDER_LABELS[providerId.toLowerCase()] ?? providerId
 }
 
-// Quem responde ao próximo turno da conversa: o @mencionado ou, sem menção, Ember ou o primeiro membro.
+export function isDirectProviderRoom(room: Pick<EphemeralRoom, 'members'>): boolean {
+  return room.members.length === 0
+}
+
+// Quem responde ao próximo turno da conversa: modelo direto quando sem membros, ou @mencionado/Ember/primeiro membro.
 export function roomTurnTarget(
   text: string,
   room: EphemeralRoom,
   roster: ReturnType<typeof useRoster>,
 ): PendingTurnTarget {
+  if (isDirectProviderRoom(room)) {
+    const providerId = room.providerId || 'claude'
+    return {
+      targetAgentId: providerId,
+      targetAgentName: roomProviderLabel(providerId),
+      providerId,
+      model: room.model,
+    }
+  }
   const mentions = findAgentMentions(text, roster.agents)
   if (mentions.length > 0) {
     const m = mentions[0].agent

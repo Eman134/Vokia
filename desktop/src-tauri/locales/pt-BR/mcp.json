@@ -125,6 +125,8 @@
     "nonIntegerValue": "O valor numérico precisa ser um inteiro.",
     "unsupportedValue": "O valor precisa ser um texto ou um número inteiro.",
     "decisionRegistered": "Decisão registrada. Termine a resposta agora.",
+    "fastPathRun": "Executar assim mesmo",
+    "fastPathPromote": "Promover para card",
     "decisionTooLong": "Decisão longa demais: title até {title} e detail até {detail} caracteres. Deixe o contexto no texto da resposta e chame request_decision de novo só com a pergunta.",
     "decisionQuestionsInText": "Há várias perguntas no title/detail. Chame request_decision de novo com kind pergunta, um title curto e cada pergunta num item de questions (com options quando houver).",
     "planAlreadyAwaitsUser": "O plano deste card já espera a aprovação do usuário no próprio card. Não abra outra aprovação nem comece a execução: encerre o turno. Para uma dúvida sobre o plano, use kind=pergunta.",

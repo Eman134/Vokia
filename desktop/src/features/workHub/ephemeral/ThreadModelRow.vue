@@ -13,20 +13,27 @@ defineProps<{
   effort: ReasoningEffort
   levels: readonly ReasoningEffort[]
   compact: boolean
+  effortHighlighted?: boolean
+  effortTargetKey?: string
 }>()
 
 const emit = defineEmits<{
   pick: []
   effort: [effort: ReasoningEffort]
+  confirmEffort: []
 }>()
 </script>
 
 <template>
-  <button
-    type="button"
+  <div
+    role="option"
+    tabindex="0"
+    :aria-selected="active"
     class="flex w-full cursor-pointer items-center justify-between gap-2 rounded-sm px-2 py-1.5 text-left transition-colors hover:bg-hover"
     :class="[active ? SELECTED_ROW_CLASSES : 'text-ink', compact ? 'flex-wrap' : '']"
     @click="emit('pick')"
+    @keydown.enter.self="emit('pick')"
+    @keydown.space.self.prevent="emit('pick')"
   >
     <div :class="['flex min-w-0 items-center gap-2.5', compact ? 'w-full' : '']">
       <ProviderIcon :provider-id="providerId" :label="providerLabel" :size="15" />
@@ -40,8 +47,17 @@ const emit = defineEmits<{
       leave-from-class="opacity-100 scale-100"
       leave-to-class="opacity-0 scale-95"
     >
-      <EffortSlider v-if="active" :model-value="effort" :levels="levels" inline @change="emit('effort', $event)" />
+      <EffortSlider
+        v-if="active && levels.length > 0"
+        :model-value="effort"
+        :levels="levels"
+        :highlighted="effortHighlighted"
+        :data-effort-target="effortTargetKey"
+        inline
+        @change="emit('effort', $event)"
+        @confirm="emit('confirmEffort')"
+      />
     </Transition>
     <UiSelectionMark v-if="active" />
-  </button>
+  </div>
 </template>

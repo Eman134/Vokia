@@ -7,6 +7,7 @@ import { STORE } from './store-acessor.mjs'
 const TIMEOUT_MS = 15000
 const QUIET_MS = 800
 const ITEM = 'T-1'
+const EMPTY_ITEM = 'T-2'
 const TITLE = 'Mensagens da loja'
 const CRITERIA = ['Textos de pedido, envio e entrega revisados', 'Mensagem de erro do carrinho diz o que fazer']
 const CARDS_JS = `[...document.querySelectorAll('[data-testid=task-run-card]')]`
@@ -52,6 +53,17 @@ const item = (done, column) => ({
   criteria: CRITERIA.map((text, index) => ({ id: `c${index + 1}`, text, done: index < done })),
 })
 
+const emptyItem = (column) => ({ ...item(0, column), id: EMPTY_ITEM, title: 'Pedido sem etapas', criteria: [] })
+
+// Depois de recarregar, a restauração do app ainda pode voltar para o início: reabre até a thread se manter.
+const reopenThread = (itemId) =>
+  waitUntil(async () => {
+    await run.openConversation()
+    await showScreen({ kind: 'thread', itemId })
+    await sleep(QUIET_MS)
+    return evaluate(`${STORE('navigation')}.workView.kind === 'conversation' && ${STORE('feed')}.screen.kind === 'thread'`)
+  }, TIMEOUT_MS)
+
 async function scenario(projectId) {
   const save = (done, column) => must('save_backlog_item', { projectId, item: item(done, column) })
   await save(0, 'Ready')
@@ -95,6 +107,8 @@ async function scenario(projectId) {
   const mini = await waitUntil(() => evaluate(`Boolean(document.querySelector('[data-testid=task-run-mini]'))`), TIMEOUT_MS)
   check('longe do card atual aparece o atalho no topo', mini)
   await screenshot('04-atalho-janela-pequena')
+  // O aviso de atualização de provedores chega a qualquer momento e, na janela pequena, cobre o botão.
+  await dismissCornerOverlays(evaluate)
   await clickElement(`${CARDS_JS}[0].querySelector('[data-testid=task-run-show-current]')`)
   const visible = await waitUntil(
     () => evaluate(`(() => { const r = ${LAST_CARD_JS}.getBoundingClientRect(); return ${LAST_CARD_JS}.dataset.frozen === 'false' && r.top >= 0 && r.bottom <= innerHeight })()`),
@@ -121,12 +135,21 @@ async function scenario(projectId) {
     check(`o card não vaza para ${name}`, (await cards()).length === 0, await cards())
   }
 
+  await showScreen({ kind: 'thread', itemId: EMPTY_ITEM })
+  await must('save_backlog_item', { projectId, item: emptyItem('Ready') })
+  await evaluate(`${STORE('backlog')}.load(${projectId})`)
+  await must('move_backlog_item', { projectId, id: EMPTY_ITEM, column: 'In progress' })
+  const announced = await waitUntil(() => evaluate(`Boolean(document.querySelector('[data-testid=task-run-sentence]'))`), TIMEOUT_MS)
+  await sleep(QUIET_MS)
+  check('card sem critérios, etapas nem turnos envia só a mensagem', announced && (await cards()).length === 0, await cards())
+  await screenshot('07-sem-conteudo')
+  await showScreen({ kind: 'thread', itemId: ITEM })
+
   const before = list
   await evaluate('location.reload()')
   await waitUntil(() => evaluate(`Boolean(document.querySelector('#app')?.__vue_app__)`).catch(() => false), TIMEOUT_MS)
   await waitUntil(() => evaluate(`Boolean(${STORE('projects')}.selected)`).catch(() => false), TIMEOUT_MS)
-  await run.openConversation()
-  await showScreen({ kind: 'thread', itemId: ITEM })
+  await reopenThread(ITEM)
   const after = await cardsBecome(7, 'concluida')
   check('depois de recarregar, os cards congelados voltam iguais', JSON.stringify(after) === JSON.stringify(before), { before, after: await cards() })
 }

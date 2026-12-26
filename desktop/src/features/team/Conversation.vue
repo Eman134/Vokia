@@ -82,7 +82,7 @@ const hasVisibleElements = computed(
     (feed.screen.kind === 'logs' && logs.items.length > 0),
 )
 // O card atual já tem o Parar da task inteira; um segundo no bloco do agente confundiria os dois.
-const stopsFromCard = computed(() => runCards.live.value !== undefined && hasRunControls(runCards.live.value))
+const stopsFromCard = computed(() => runCards.shownLive.value !== undefined && hasRunControls(runCards.shownLive.value))
 
 // O card pode estar fora da lista virtualizada: primeiro a posição, depois o elemento já montado.
 async function showCurrentRun(): Promise<void> {
@@ -126,7 +126,7 @@ const showsComposer = computed(() => projects.selected !== null && feed.screen.k
     <ConversationSearchBar v-if="threadSearch.open.value" ref="searchBar" :search="threadSearch" />
     <div class="relative flex min-h-0 flex-1 flex-col">
       <section ref="scroller" :class="BODY_CLASSES" @scroll="scroll.onScroll">
-        <TaskRunMini v-if="runCards.live.value" :card="runCards.live.value" :target="runCards.currentElement.value" :root="scroller ?? null" @reveal="showCurrentRun" />
+        <TaskRunMini v-if="runCards.shownLive.value" :card="runCards.shownLive.value" :target="runCards.currentElement.value" :root="scroller ?? null" @reveal="showCurrentRun" />
         <UiNotice v-if="clearFailure" class="mb-6" :text="clearFailure" @close="clearFailure = null" />
         <TriageChannelPanel v-if="feed.screen.kind === 'triage'" />
         <LogsChannelPanel v-else-if="feed.screen.kind === 'logs'" :filter="logsFilter" />

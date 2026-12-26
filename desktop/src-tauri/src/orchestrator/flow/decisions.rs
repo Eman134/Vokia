@@ -1,7 +1,9 @@
 use tauri::{AppHandle, Manager};
 
 use crate::agents::Agent;
-use crate::commands::ephemeral::{resume_ephemeral_from_decision, DecisionReply};
+use crate::commands::ephemeral::{
+    resume_ephemeral_after_fallback, resume_ephemeral_from_decision, DecisionReply,
+};
 use crate::db::{DbError, DbState};
 use crate::events::DecisionKind;
 use crate::i18n::{self, locale_from_app};
@@ -12,8 +14,8 @@ use super::super::error::{FlowError, RequestOutcome};
 use super::super::project_context::project_id_from_choice;
 use super::super::validation::{self, VALIDATION_RETURN};
 use super::super::{
-    advisor, checkpoint, command_consent, decision_store, economy, firecrawl_consent, plan_approval, questionnaire,
-    task_card,
+    advisor, checkpoint, command_consent, decision_store, economy, ephemeral_decision,
+    firecrawl_consent, plan_approval, questionnaire, task_card,
 };
 use super::fast_path::{promote_fast_path, wants_promotion};
 use super::intake::{handle_request, release_held};
@@ -25,6 +27,7 @@ const ORIGINAL_REQUEST_MAX_CHARS: usize = 1500;
 
 // Cada tipo de decisão tem um destino próprio para a resposta; a ordem de `classify` decide quem reconhece primeiro.
 enum DecisionRoute {
+    DirectFallback(String),
     Ephemeral(String),
     Checkpoint,
     Validation,
@@ -47,7 +50,11 @@ impl DecisionRoute {
         let has_own_effect = decision.kind == DecisionKind::Plano || command_consent::is_pending(state, id)?;
         let room_id = decision.room_id.clone().filter(|_| !has_own_effect);
         let route = if let Some(room_id) = room_id {
-            Self::Ephemeral(room_id)
+            if ephemeral_decision::is_direct_fallback_decision(&decision.request) {
+                Self::DirectFallback(room_id)
+            } else {
+                Self::Ephemeral(room_id)
+            }
         } else if checkpoint::is_checkpoint(&decision.request) {
             Self::Checkpoint
         } else if decision.kind == DecisionKind::Validacao {
@@ -145,6 +152,28 @@ async fn apply_decision_answer(
         result
     };
     match route {
+        DecisionRoute::DirectFallback(room_id) => {
+            if let Some(resolved) = ephemeral_decision::parse_direct_fallback_answer(&decision.request, answer) {
+                let db_state = app.state::<DbState>();
+                let db = db_state.require()?;
+                db.update_ephemeral_room_model(
+                    &room_id,
+                    Some(&resolved.choice.cli),
+                    Some(&resolved.choice.model),
+                    resolved.choice.reasoning_effort.as_deref(),
+                )?;
+                let app_handle = app.clone();
+                tauri::async_runtime::spawn(async move {
+                    let _ = resume_ephemeral_after_fallback(
+                        app_handle,
+                        room_id,
+                        resolved.cwd_override,
+                    )
+                    .await;
+                });
+            }
+            settled(Ok(()))
+        }
         DecisionRoute::Ephemeral(room_id) => {
             let shown = round_text.unwrap_or_else(|| answer.to_string());
             resume_room(app, room_id, &decision.agent, DecisionReply { shown, prompt: None });
@@ -169,13 +198,9 @@ async fn apply_decision_answer(
             record_decision_event(app, &decision, DECISION_ANSWERED, recorded);
             let text = if wants_promotion(answer) {
                 let promoted_id = promote_fast_path(app, &decision)?;
-                format!(
-                    "Decisão Fast Path: o usuário optou por **Promover para card** (card #{promoted_id}). Siga pelo fluxo normal de card e planejamento."
-                )
+                i18n::format(locale_from_app(app), "orchestrator.wake.fastPathPromotedResume", &[("id", &promoted_id)])
             } else {
-                format!(
-                    "Decisão Fast Path: o usuário optou por **Seguir como Fast Path** ({answer}). Execute diretamente de forma enxuta sem criar card ou breakdown formal."
-                )
+                i18n::format(locale_from_app(app), "orchestrator.wake.fastPathRunResume", &[("answer", answer)])
             };
             resume_agent(app, state, decision, answer, &text).await
         }

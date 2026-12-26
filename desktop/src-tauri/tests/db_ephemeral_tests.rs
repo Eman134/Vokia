@@ -27,6 +27,7 @@ fn gravar_uma_sala_devolve_o_registro_sem_travar_o_banco() {
                 is_temporary: true,
                 provider_id: None,
                 model: None,
+                reasoning_effort: None,
             })
             .expect("criar");
         let argo = EphemeralMember {
@@ -36,11 +37,14 @@ fn gravar_uma_sala_devolve_o_registro_sem_travar_o_banco() {
             avatar: None,
         };
         let updated = db
-            .update_ephemeral_room_members(&room.id, "chat", &[argo], None, None)
+            .update_ephemeral_room_members(&room.id, "chat", &[argo], None, None, None)
             .expect("trocar responsável");
         assert_eq!(updated.members[0].agent_id, "argo");
-        db.update_ephemeral_room_model(&room.id, Some("claude"), None)
+        let model_updated = db
+            .update_ephemeral_room_model(&room.id, Some("claude"), Some("opus"), Some("medium"))
             .expect("trocar modelo");
+        assert_eq!(model_updated.model.as_deref(), Some("opus"));
+        assert_eq!(model_updated.reasoning_effort.as_deref(), Some("medium"));
         db.update_ephemeral_room_project(&room.id, None)
             .expect("trocar projeto");
         db.set_ephemeral_room_temporary(&room.id, true, Some(1))
@@ -82,6 +86,7 @@ fn threads_criadas_em_seguida_viram_cards_com_ids_proprios() {
                     is_temporary: true,
                     provider_id: None,
                     model: None,
+                    reasoning_effort: None,
                 })
                 .expect("criar");
             db.promote_ephemeral_room(&room.id, project, "task", title)

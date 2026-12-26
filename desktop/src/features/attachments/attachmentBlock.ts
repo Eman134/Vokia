@@ -2,6 +2,8 @@
 export const ATTACHMENTS_HEADER = 'Anexos do usuário:'
 export const ATTACHMENTS_FOOTER =
   'Leia um anexo com a ferramenta Read só quando ele for necessário. Ao delegar, inclua no pedido o caminho dos anexos de que o outro agente precisar.'
+export const ATTACHMENTS_FOOTER_DIRECT =
+  'Leia um anexo com a ferramenta Read só quando ele for necessário.'
 
 const EMPTY_LINE = ''
 const ITEM_PREFIX = '- '
@@ -58,13 +60,15 @@ export interface AttachmentsSplit {
 
 export function formatAttachmentsBlock(
   list: readonly { name: string; kind: string; size: number; path: string }[],
+  options?: { directProvider?: boolean },
 ): string {
   if (list.length === 0) return ''
   const items = list.map(({ name, kind, size, path }) => {
     const details = [KIND_LABELS[kind] ?? FILE_LABEL, formatSize(size)].join(DETAILS_SEPARATOR)
     return `${ITEM_PREFIX}${name}${NAME_OPEN}${details}${PATH_SEPARATOR}${path.replace(/\\/g, '/')}`
   })
-  return [ATTACHMENTS_HEADER, ...items, ATTACHMENTS_FOOTER].join('\n')
+  const footer = options?.directProvider ? ATTACHMENTS_FOOTER_DIRECT : ATTACHMENTS_FOOTER
+  return [ATTACHMENTS_HEADER, ...items, footer].join('\n')
 }
 
 export function splitAttachments(text: string): AttachmentsSplit {
@@ -74,7 +78,12 @@ export function splitAttachments(text: string): AttachmentsSplit {
   if (header === -1) return withoutAttachments(text)
 
   const footer = lines.reduce((last, line, index) => (line.trim() === EMPTY_LINE ? last : index), -1)
-  if (footer <= header + 1 || lines[footer] !== ATTACHMENTS_FOOTER) return withoutAttachments(text)
+  if (
+    footer <= header + 1 ||
+    (lines[footer] !== ATTACHMENTS_FOOTER && lines[footer] !== ATTACHMENTS_FOOTER_DIRECT)
+  ) {
+    return withoutAttachments(text)
+  }
 
   // Threads gravaram mensagens com uma linha em branco antes do rodapé.
   const itemsEnd = lines[footer - 1].trim() === EMPTY_LINE ? footer - 1 : footer

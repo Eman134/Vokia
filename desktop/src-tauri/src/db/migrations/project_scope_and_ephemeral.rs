@@ -245,3 +245,7 @@ pub(super) fn migrate_v46_ephemeral_provider_and_saved(tx: &Transaction) -> rusq
     super::columns::ensure_column(tx, "ephemeral_rooms", "provider_id", "TEXT")?;
     super::columns::ensure_column(tx, "ephemeral_rooms", "model", "TEXT")
 }
+
+pub(super) fn migrate_v59_ephemeral_reasoning_effort(tx: &Transaction) -> rusqlite::Result<()> {
+    super::columns::ensure_column(tx, "ephemeral_rooms", "reasoning_effort", "TEXT")
+}

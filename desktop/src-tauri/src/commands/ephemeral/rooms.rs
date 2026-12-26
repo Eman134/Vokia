@@ -51,10 +51,16 @@ pub fn update_ephemeral_room_model(
     room_id: String,
     provider_id: Option<String>,
     model: Option<String>,
+    reasoning_effort: Option<String>,
 ) -> Result<EphemeralRoom, String> {
     let db = db.require().map_err(|e| e.to_string())?;
-    db.update_ephemeral_room_model(&room_id, provider_id.as_deref(), model.as_deref())
-        .map_err(|e| e.to_string())
+    db.update_ephemeral_room_model(
+        &room_id,
+        provider_id.as_deref(),
+        model.as_deref(),
+        reasoning_effort.as_deref(),
+    )
+    .map_err(|e| e.to_string())
 }
 
 #[tauri::command]
@@ -65,6 +71,7 @@ pub fn update_ephemeral_room_members(
     members: Vec<EphemeralMember>,
     provider_id: Option<String>,
     model: Option<String>,
+    reasoning_effort: Option<String>,
 ) -> Result<EphemeralRoom, String> {
     let db = db.require().map_err(|e| e.to_string())?;
     db.update_ephemeral_room_members(
@@ -73,6 +80,7 @@ pub fn update_ephemeral_room_members(
         &members,
         provider_id.as_deref(),
         model.as_deref(),
+        reasoning_effort.as_deref(),
     )
     .map_err(|e| e.to_string())
 }

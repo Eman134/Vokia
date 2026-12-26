@@ -712,6 +712,9 @@
     "messageSending": "Sending…",
     "agentSending": "Sending…",
     "agentResponding": "Responding…",
+    "interruptedBadge": "Interrupted",
+    "interruptedDescription": "The response was interrupted before finishing.",
+    "resumeTurn": "Resume",
     "stop": "Stop",
     "stopAgent": "Stop {name}",
     "queuedLabel": "Queued",
@@ -797,7 +800,7 @@
     }
   },
   "decisions": {
-    "fastPathRun": "Continue as Fast Path",
+    "fastPathRun": "Run anyway",
     "fastPathPromote": "Promote to card",
     "panelTitle": "Decisions",
     "panelTitleSingular": "Decision",
@@ -819,7 +822,7 @@
       "consentimento": "Consent",
       "acao_manual": "Manual action",
       "plano": "Plan",
-      "fast_path": "Fast Path"
+      "fast_path": "Request assessment"
     },
     "planApprove": "Approve plan and run",
     "planApprovedMessage": "You approved {agent}'s plan: {subject}",

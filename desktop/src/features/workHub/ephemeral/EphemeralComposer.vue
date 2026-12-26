@@ -229,6 +229,7 @@ defineExpose({ inputEl, mirrorEl })
         :project-id="room.projectId"
         :provider-id="room.providerId"
         :model="room.model"
+        :effort="room.reasoningEffort"
         :members="room.members"
         @select="emit('targetSelect', $event)"
       />

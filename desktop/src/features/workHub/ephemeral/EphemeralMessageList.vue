@@ -6,6 +6,7 @@ import { extractAttachments } from '../../attachments/attachmentBlock'
 import AttachmentPreviewList from '../../attachments/AttachmentPreviewList.vue'
 import DecisionCard from '../../decisions/DecisionCard.vue'
 import { useDecisions } from '../../decisions/useDecisions'
+import ProviderIcon from '../../providers/ProviderIcon.vue'
 import ActivityRun from '../../team/ActivityRun.vue'
 import AgentPortrait from '../../team/AgentPortrait.vue'
 import type { VokiaMessage } from '../../team/events'
@@ -21,8 +22,10 @@ import TokenUsageChart from '../../team/TokenUsageChart.vue'
 import TurnPlanCard from '../../team/TurnPlanCard.vue'
 import { useFeed } from '../../team/useFeed'
 import { useRoster } from '../../team/useRoster'
-import type { EphemeralMessage } from './ephemeralApi'
+import type { EphemeralMessage, EphemeralRuntimeTurn } from './ephemeralApi'
+import EphemeralInterruptedBlock from './EphemeralInterruptedBlock.vue'
 import EphemeralPendingBlock from './EphemeralPendingBlock.vue'
+import { roomProviderLabel } from './roomTurnTarget'
 import {
   parseEphemeralActivity,
   parseEphemeralUsage,
@@ -35,9 +38,12 @@ const props = defineProps<{
   roomId: string
   messages: DisplayEphemeralMessage[]
   pendingTurn?: PendingEphemeralTurn
+  interruptedTurn?: EphemeralRuntimeTurn
   queuedMessages: QueuedEphemeralMessage[]
+  providerId?: string | null
   providerLabel: string
   model?: string | null
+  directProvider?: boolean
   projectId: number | null
   turnError: string | null
   stopping: boolean
@@ -48,6 +54,8 @@ const emit = defineEmits<{
   quote: [message: EphemeralMessage]
   graph: [message: EphemeralMessage]
   stop: []
+  resumeInterrupted: []
+  discardInterrupted: []
   removeQueued: [id: number]
 }>()
 
@@ -82,7 +90,33 @@ function formatMsgTime(ts: number): string {
   }
 }
 
+function isKnownRosterAgent(agentId: string): boolean {
+  const lower = agentId.toLowerCase()
+  return roster.agents.some((a) => a.id.toLowerCase() === lower || a.name.toLowerCase() === lower)
+}
+
+function isDirectMessage(msg: DisplayEphemeralMessage): boolean {
+  return !isKnownRosterAgent(msg.fromAgent)
+}
+
+function senderProviderId(msg: DisplayEphemeralMessage): string {
+  return parsedUsages.value.get(msg.id)?.provider || msg.fromAgent || props.providerId || 'claude'
+}
+
+function senderDisplayName(msg: DisplayEphemeralMessage): string {
+  if (isDirectMessage(msg)) return roomProviderLabel(senderProviderId(msg))
+  return roster.nameOf(msg.fromAgent) || msg.fromAgent
+}
+
+function senderUsageModel(msg: DisplayEphemeralMessage): string {
+  const usage = parsedUsages.value.get(msg.id)
+  if (!usage) return ''
+  if (isDirectMessage(msg)) return usage.model?.trim() || ''
+  return formatUsageModel(usage) ?? ''
+}
+
 function agentRoleOf(agentId: string): string {
+  if (!isKnownRosterAgent(agentId)) return ''
   const found = roster.agents.find(
     (a) => a.id === agentId || a.name.toLowerCase() === agentId.toLowerCase(),
   )
@@ -225,15 +259,21 @@ const roomDecisions = computed(() =>
         ]"
       >
         <span class="mt-0.5 flex shrink-0" aria-hidden="true">
-          <AgentPortrait :who="msg.fromAgent" :size="28" />
+          <span
+            v-if="isDirectMessage(msg)"
+            class="inline-flex size-7 items-center justify-center rounded-full border border-line bg-surface"
+          >
+            <ProviderIcon :provider-id="senderProviderId(msg)" :size="16" />
+          </span>
+          <AgentPortrait v-else :who="msg.fromAgent" :size="28" />
         </span>
         <div class="flex min-w-0 flex-1 flex-col gap-1">
           <div class="flex flex-wrap items-center gap-x-1.5 gap-y-0.5">
-            <span class="text-control font-semibold text-ink">{{ roster.nameOf(msg.fromAgent) || msg.fromAgent }}</span>
+            <span class="text-control font-semibold text-ink">{{ senderDisplayName(msg) }}</span>
             <span v-if="agentRoleOf(msg.fromAgent)" class="text-small text-muted">{{ agentRoleOf(msg.fromAgent) }}</span>
             <span v-if="msg.createdAt" class="text-tiny tabular-nums text-faint">{{ formatMsgTime(msg.createdAt) }}</span>
-            <span v-if="formatUsageModel(parsedUsages.get(msg.id) ?? undefined)" class="text-small text-muted">
-              · {{ formatUsageModel(parsedUsages.get(msg.id) ?? undefined) }}
+            <span v-if="senderUsageModel(msg)" class="text-small text-muted">
+              · {{ senderUsageModel(msg) }}
             </span>
             <span
               v-if="parsedUsages.get(msg.id)"
@@ -320,11 +360,23 @@ const roomDecisions = computed(() =>
     <EphemeralPendingBlock
       v-if="pendingTurn"
       :pending-turn="pendingTurn"
+      :provider-id="providerId"
       :provider-label="providerLabel"
       :model="model"
+      :direct-provider="directProvider"
       :project-id="projectId"
       :stopping="stopping"
       @stop="emit('stop')"
+    />
+
+    <!-- Turno interrompido ao reiniciar o app -->
+    <EphemeralInterruptedBlock
+      v-else-if="interruptedTurn"
+      :turn="interruptedTurn"
+      :provider-label="providerLabel"
+      :model="model"
+      @resume="emit('resumeInterrupted')"
+      @discard="emit('discardInterrupted')"
     />
 
     <!-- Mensagens enfileiradas aguardando o fim do turno atual -->

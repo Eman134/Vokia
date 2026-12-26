@@ -29,6 +29,21 @@ export function doneStages(card: TaskCardFace): number {
   return card.stages.filter(isStageFinished).length
 }
 
+export function hasFaceContent(face: TaskCardFace): boolean {
+  return face.stages.length > 0 || face.criteriaTotal > 0
+}
+
+// Card congelado só guarda o que foi enviado; turnos, entregas, erro e pedidos são do card vivo.
+export function hasCardContent(card: TaskCardSnapshot, pendingRequests: number): boolean {
+  return (
+    hasFaceContent(card) ||
+    pendingRequests > 0 ||
+    card.milestones.length > 0 ||
+    card.artifacts.length > 0 ||
+    Boolean(card.execution.error)
+  )
+}
+
 // "Trabalhando" num card entregue é só o agente respondendo na conversa: a task continua em revisão.
 export function shownPhase(phase: TaskPhase, moment: TaskCardMoment): TaskPhase {
   return moment === 'revisao' && (phase === 'executando' || phase === 'fila') ? 'revisao' : phase

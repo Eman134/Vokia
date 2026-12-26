@@ -1,5 +1,10 @@
 import type { TurnActivity, TurnUsage } from '../../team/events'
-import type { EphemeralMessage, EphemeralTurnOptions, EphemeralTurnResult } from './ephemeralApi'
+import type {
+  EphemeralMessage,
+  EphemeralRuntimeTurn,
+  EphemeralTurnOptions,
+  EphemeralTurnResult,
+} from './ephemeralApi'
 
 export type EphemeralTurnPhase = 'sending' | 'responding'
 
@@ -96,11 +101,48 @@ export function confirmPendingUserMessage(
   }
 }
 
+export function hydratePendingTurn(
+  turn: EphemeralRuntimeTurn,
+  fallbackTarget: PendingTurnTarget,
+  now = Date.now(),
+): PendingEphemeralTurn {
+  const startedAt = turn.startedAt > 0 ? turn.startedAt : now
+  return {
+    tempId: nextTempId--,
+    text: turn.text,
+    createdAt: startedAt,
+    startedAt,
+    phase: 'responding',
+    persistedUserMessageId: null,
+    targetAgentId: turn.agentId || fallbackTarget.targetAgentId,
+    targetAgentName: turn.agentName || fallbackTarget.targetAgentName,
+    providerId: turn.providerId ?? fallbackTarget.providerId,
+    model: turn.model ?? fallbackTarget.model,
+  }
+}
+
 export function updatePendingActivity(
   pending: PendingEphemeralTurn | undefined,
   activity: TurnActivity,
+  fallbackTarget?: PendingTurnTarget,
+  now = Date.now(),
 ): PendingEphemeralTurn | undefined {
-  if (!pending) return undefined
+  if (!pending) {
+    if (!fallbackTarget) return undefined
+    return {
+      tempId: nextTempId--,
+      text: '',
+      createdAt: now,
+      startedAt: now,
+      phase: 'responding',
+      persistedUserMessageId: null,
+      targetAgentId: fallbackTarget.targetAgentId,
+      targetAgentName: fallbackTarget.targetAgentName,
+      providerId: fallbackTarget.providerId,
+      model: fallbackTarget.model,
+      activity,
+    }
+  }
   return {
     ...pending,
     phase: 'responding',
@@ -111,8 +153,22 @@ export function updatePendingActivity(
 export function updatePendingAgent(
   pending: PendingEphemeralTurn | undefined,
   target: PendingTurnTarget,
-): PendingEphemeralTurn | undefined {
-  if (!pending) return undefined
+  now = Date.now(),
+): PendingEphemeralTurn {
+  if (!pending) {
+    return {
+      tempId: nextTempId--,
+      text: '',
+      createdAt: now,
+      startedAt: now,
+      phase: 'responding',
+      persistedUserMessageId: null,
+      targetAgentId: target.targetAgentId,
+      targetAgentName: target.targetAgentName,
+      providerId: target.providerId,
+      model: target.model,
+    }
+  }
   const switched = pending.targetAgentId !== target.targetAgentId
   return {
     ...pending,
@@ -161,7 +217,7 @@ export function buildDisplayMessages(
   persisted: readonly EphemeralMessage[],
   pending: PendingEphemeralTurn | undefined,
 ): DisplayEphemeralMessage[] {
-  if (!pending) return [...persisted]
+  if (!pending || !pending.text.trim()) return [...persisted]
   const alreadyPersisted =
     pending.persistedUserMessageId !== null &&
     persisted.some((msg) => msg.id === pending.persistedUserMessageId)

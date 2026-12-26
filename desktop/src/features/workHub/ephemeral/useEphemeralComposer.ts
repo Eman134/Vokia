@@ -128,7 +128,9 @@ export function useEphemeralComposer(params: {
     })
     const expandedCmd = expandCommand(expandedTokens)
     const body = expandedCmd?.text ?? expandedTokens
-    const attachBlock = formatAttachmentsBlock(attachedList)
+    const attachBlock = formatAttachmentsBlock(attachedList, {
+      directProvider: room.value.members.length === 0,
+    })
     const message = attachBlock ? `${body}${body ? '\n\n' : ''}${attachBlock}` : body
     const text = pendingQuote.value ? `${quoteBlock(pendingQuote.value, QUOTE_MAX_LINES)}\n\n${message}` : message
 

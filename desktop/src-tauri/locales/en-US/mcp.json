@@ -125,6 +125,8 @@
     "nonIntegerValue": "The numeric value must be an integer.",
     "unsupportedValue": "The value must be a text or an integer.",
     "decisionRegistered": "Decision registered. Finish the reply now.",
+    "fastPathRun": "Run anyway",
+    "fastPathPromote": "Promote to card",
     "decisionTooLong": "Decision too long: title up to {title} and detail up to {detail} characters. Keep the context in your reply text and call request_decision again with just the question.",
     "decisionQuestionsInText": "The title/detail holds several questions. Call request_decision again with kind pergunta, a short title and each question as an item of questions (with options when there are any).",
     "planAlreadyAwaitsUser": "The plan of this card already awaits the user's approval on the card itself. Do not open another approval or start the work: end your turn. For a question about the plan, use kind=pergunta.",

@@ -424,6 +424,7 @@ mod tests {
             is_temporary: false,
             provider_id: Some("claude".into()),
             model: None,
+            reasoning_effort: None,
         };
 
         let matched = match_room_flow(&room, Some(&snapshot)).expect("matched flow");

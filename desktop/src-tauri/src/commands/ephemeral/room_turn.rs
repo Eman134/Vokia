@@ -15,6 +15,7 @@ use crate::orchestrator::ephemeral_runtime::{has_ephemeral_session, room_dir, Ro
 use crate::orchestrator::ephemeral_turn::{
     interrupted_message, run_ephemeral_turn, EphemeralTurnOutput, EphemeralTurnRequest,
 };
+use crate::providers::ProviderRegistry;
 
 use super::delegation::{collect_approved_delegations, ApprovedDelegations, DelegationFilterArgs};
 use super::title::{extract_thread_title, fallback_title_from_text, is_default_room_title};
@@ -49,11 +50,13 @@ pub(super) struct RoomTurn<'a> {
     pub(super) room: EphemeralRoom,
     pub(super) team: Option<Team>,
     pub(super) member: ResolvedMember,
+    pub(super) direct_provider: bool,
     pub(super) user_text: String,
     pub(super) stop: RoomStop,
     orchestration: Option<OrchestrationSnapshot>,
     history: Vec<EphemeralMessage>,
     cwd: PathBuf,
+    cwd_override: Option<String>,
     prompt: String,
     opening_prompt: Option<String>,
     request_text: String,
@@ -74,16 +77,28 @@ impl<'a> RoomTurn<'a> {
             .map_err(|error| error.to_string())?;
         let team = app.try_state::<AgentRegistry>().and_then(|registry| registry.team().ok());
         let orchestration = db.orchestration().ok();
-        let member = first_member(&room, &message.text, team.as_ref(), orchestration.as_ref(), db);
+        let direct_provider = room.is_direct_provider();
+        let mut member = first_member(&room, &message.text, team.as_ref(), orchestration.as_ref(), db);
+        if direct_provider {
+            if let Some(label) = app
+                .try_state::<ProviderRegistry>()
+                .and_then(|reg| reg.get(&member.agent_id).ok())
+                .map(|p| p.label)
+            {
+                member.agent_name = label;
+            }
+        }
         let user_text = message.prompt.clone().unwrap_or_else(|| message.text.clone());
         let mut turn = Self {
             app,
             db,
             locale,
             cwd: working_dir(app, db, &room, message.cwd_override.as_deref()),
+            cwd_override: message.cwd_override.clone(),
             room,
             team,
             member,
+            direct_provider,
             request_text: user_text.clone(),
             user_text,
             stop,
@@ -94,7 +109,12 @@ impl<'a> RoomTurn<'a> {
             last_message: None,
             title: None,
         };
-        let resuming = has_ephemeral_session(&turn.room.id, &turn.member.agent_id);
+        let session_owner = if turn.direct_provider {
+            format!("provider:{}", turn.member.agent_id)
+        } else {
+            turn.member.agent_id.clone()
+        };
+        let resuming = has_ephemeral_session(&turn.room.id, &session_owner);
         turn.prompt = turn.first_prompt(resuming);
         turn.opening_prompt = resuming.then(|| turn.first_prompt(false));
         Ok(turn)
@@ -117,6 +137,23 @@ impl<'a> RoomTurn<'a> {
 
     // Devolve a falha do agente da vez, que a thread mostra sem perder o que já foi respondido.
     async fn run_hops(&mut self) -> Result<Option<String>, String> {
+        if self.direct_provider {
+            let request = self.request_for(self.member.clone(), true);
+            let output = match run_ephemeral_turn(self.app, request).await {
+                Ok(output) => output,
+                Err(error) => return Ok(Some(error)),
+            };
+            if output.fallback_decision_opened {
+                return Ok(None);
+            }
+            let mut reply = output.text.trim().to_string();
+            if self.needs_title() {
+                reply = self.name_room(&reply);
+            }
+            let speaker = self.member.agent_id.clone();
+            self.post(&speaker, USER, reply.trim(), Some(&output))?;
+            return Ok(None);
+        }
         for hop in 0..MAX_DELEGATION_HOPS {
             let request = self.request_for(self.member.clone(), true);
             let output = match run_ephemeral_turn(self.app, request).await {
@@ -140,13 +177,17 @@ impl<'a> RoomTurn<'a> {
     }
 
     pub(super) fn request_for(&mut self, member: ResolvedMember, announces: bool) -> EphemeralTurnRequest {
-        let roster_summary = build_roster_summary(&self.room, self.team.as_ref(), &member.agent_id);
-        let flow_context = Some(self.flow_anchor(&member.agent_id));
+        let roster_summary = (!self.direct_provider)
+            .then(|| build_roster_summary(&self.room, self.team.as_ref(), &member.agent_id))
+            .flatten();
+        let flow_context = (!self.direct_provider).then(|| self.flow_anchor(&member.agent_id));
         EphemeralTurnRequest {
             room_id: self.room.id.clone(),
             project_id: self.room.project_id,
             member,
+            direct_provider: self.direct_provider,
             cwd: self.cwd.clone(),
+            cwd_override: self.cwd_override.clone(),
             prompt: self.prompt.clone(),
             opening_prompt: self.opening_prompt.take(),
             user_text: self.request_text.clone(),
@@ -167,8 +208,13 @@ impl<'a> RoomTurn<'a> {
     }
 
     fn first_prompt(&self, resuming: bool) -> String {
+        let anchor = if self.direct_provider {
+            String::new()
+        } else {
+            self.flow_anchor(&self.member.agent_id)
+        };
         build_consistent_prompt(
-            &self.flow_anchor(&self.member.agent_id),
+            &anchor,
             &self.history,
             &self.member.agent_id,
             i18n::text(self.locale, "ephemeral.userLabel"),
@@ -304,7 +350,7 @@ fn first_member(
     db: &Db,
 ) -> ResolvedMember {
     let member = pick_initial_member(room, text, team, Some(db));
-    if text.contains('@') || member.agent_id.eq_ignore_ascii_case(Agent::ember().as_str()) {
+    if room.is_direct_provider() || text.contains('@') || member.agent_id.eq_ignore_ascii_case(Agent::ember().as_str()) {
         return member;
     }
     match_room_flow(room, orchestration)

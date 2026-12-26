@@ -12,7 +12,15 @@ import AgentPortrait from '../../team/AgentPortrait.vue'
 import { COMPOSER_LABEL_CLASSES } from '../../team/composer/composerLabel'
 import type { ReasoningEffort } from '../../team/teamApi'
 import type { EphemeralMember } from './ephemeralApi'
+import {
+  loadRecentTargets,
+  saveRecentTargets,
+  updateRecentModelEffort,
+  upsertRecentTarget,
+  type RecentTargetEntry,
+} from './recentTargets'
 import ThreadModelRow from './ThreadModelRow.vue'
+import ThreadRecentSection from './ThreadRecentSection.vue'
 import ThreadTargetRail from './ThreadTargetRail.vue'
 import {
   useThreadTargetCatalog,
@@ -23,42 +31,14 @@ import {
 import { useDismiss } from '../../../ui/useDismiss'
 
 const MAX_DEFAULT_MODELS = 6
-const MAX_RECENT_TARGETS = 8
-const RECENT_STORAGE_KEY = 'vokia.recentTargets.v1'
 const POPOVER_WIDE_CLASSES = 'h-[380px] w-[460px]'
 const POPOVER_COMPACT_CLASSES = 'h-[340px] w-72'
-const EFFORT_ORDER: readonly ReasoningEffort[] = ['low', 'medium', 'high', 'xhigh', 'max']
 
-interface RecentTargetEntry {
+interface PendingEffortFocus {
   key: string
-  kind: 'team' | 'agent' | 'model'
-  label: string
-  subtitle?: string
-  providerId: string | null
-  model: string | null
-  effort: ReasoningEffort | null
-  members: EphemeralMember[]
-}
-
-function loadRecentTargets(): RecentTargetEntry[] {
-  if (typeof localStorage === 'undefined') return []
-  try {
-    const raw = localStorage.getItem(RECENT_STORAGE_KEY)
-    if (!raw) return []
-    const parsed = JSON.parse(raw)
-    return Array.isArray(parsed) ? parsed.slice(0, MAX_RECENT_TARGETS) : []
-  } catch {
-    return []
-  }
-}
-
-function saveRecentTargets(entries: RecentTargetEntry[]): void {
-  if (typeof localStorage === 'undefined') return
-  try {
-    localStorage.setItem(RECENT_STORAGE_KEY, JSON.stringify(entries))
-  } catch {
-    // Ignora falha de quota/storage privado.
-  }
+  providerId: string
+  model: string
+  nonce: number
 }
 
 const { t } = useI18n()
@@ -67,12 +47,14 @@ const props = withDefaults(
     projectId?: number | null
     providerId?: string | null
     model?: string | null
+    effort?: string | null
     members?: EphemeralMember[]
   }>(),
   {
     projectId: undefined,
     providerId: 'claude',
     model: null,
+    effort: null,
     members: () => [],
   },
 )
@@ -88,27 +70,50 @@ const open = ref(false)
 const activeRail = ref<string>('all')
 const query = ref('')
 const showAllModels = ref(false)
-const selectedEffort = ref<ReasoningEffort>('medium')
+const selectedEffort = ref<ReasoningEffort>((props.effort as ReasoningEffort | null) ?? 'medium')
+watch(
+  () => props.effort,
+  (next) => {
+    if (next) selectedEffort.value = next as ReasoningEffort
+  },
+)
 const recentTargets = ref<RecentTargetEntry[]>(loadRecentTargets())
+const highlightedEffortKey = ref<string | null>(null)
+const pendingEffortFocus = ref<PendingEffortFocus | null>(null)
+let effortFocusNonce = 0
 
-function recordRecent(entry: RecentTargetEntry): void {
-  const next = [entry, ...recentTargets.value.filter((item) => item.key !== entry.key)].slice(0, MAX_RECENT_TARGETS)
-  recentTargets.value = next
-  saveRecentTargets(next)
+function effortTargetKey(source: 'recent' | 'provider', providerId: string, modelId: string): string {
+  return `${source}:${providerId}:${modelId}`
 }
 
-function pickRecent(entry: RecentTargetEntry): void {
-  if (entry.effort) selectedEffort.value = entry.effort
-  emit('select', {
-    kind: entry.kind,
-    providerId: entry.providerId,
-    model: entry.model,
-    effort: entry.effort,
-    members: entry.members,
-    label: entry.label,
-  })
-  recordRecent(entry)
-  if (entry.kind !== 'model') close()
+function recentEffortKey(entry: RecentTargetEntry): string {
+  return effortTargetKey('recent', entry.providerId ?? '', entry.model ?? '')
+}
+
+function clearEffortFocus(): void {
+  pendingEffortFocus.value = null
+  highlightedEffortKey.value = null
+}
+
+function scheduleEffortFocus(
+  source: 'recent' | 'provider',
+  providerId: string,
+  modelId: string,
+  levels: readonly ReasoningEffort[],
+): void {
+  if (levels.length === 0) {
+    clearEffortFocus()
+    return
+  }
+  const key = effortTargetKey(source, providerId, modelId)
+  effortFocusNonce += 1
+  pendingEffortFocus.value = { key, providerId, model: modelId, nonce: effortFocusNonce }
+}
+
+function recordRecent(entry: RecentTargetEntry): void {
+  const next = upsertRecentTarget(recentTargets.value, entry)
+  recentTargets.value = next
+  saveRecentTargets(next)
 }
 
 const rootEl = ref<HTMLElement>()
@@ -122,6 +127,33 @@ const searchEl = ref<HTMLInputElement>()
 const providerGroups = computed(() =>
   catalog.buildProviderGroups(props.providerId ?? null, props.model ?? null),
 )
+
+const modelEffortsMap = computed(() => {
+  const map = new Map<string, readonly ReasoningEffort[]>()
+  for (const group of providerGroups.value) {
+    for (const model of group.models) {
+      map.set(`${group.id}:${model.baseModelId}`, model.supportedEfforts)
+    }
+  }
+  return map
+})
+
+function effortsForModel(providerId: string | null, modelId: string | null): readonly ReasoningEffort[] {
+  if (!providerId || !modelId) return []
+  return modelEffortsMap.value.get(`${providerId}:${modelId}`) ?? []
+}
+
+function levelsForRecent(entry: RecentTargetEntry): readonly ReasoningEffort[] {
+  if (entry.kind !== 'model') return []
+  return effortsForModel(entry.providerId, entry.model)
+}
+
+function effectiveEffortFor(levels: readonly ReasoningEffort[], preferred?: ReasoningEffort | null): ReasoningEffort {
+  if (preferred && levels.includes(preferred)) return preferred
+  if (levels.includes(selectedEffort.value)) return selectedEffort.value
+  if (levels.includes('medium')) return 'medium'
+  return levels[0] ?? selectedEffort.value
+}
 
 const normalizedQuery = computed(() => query.value.trim().toLowerCase())
 
@@ -194,16 +226,24 @@ const triggerLabel = computed(() => {
   if (props.model) return props.model
   return currentProviderLabel.value
 })
-const showsEffort = computed(() => props.members.length === 0 && Boolean(props.model))
+
+const activeModelEfforts = computed(() =>
+  props.members.length === 0 && props.model ? effortsForModel(props.providerId ?? 'claude', props.model) : [],
+)
+const showsEffort = computed(() => activeModelEfforts.value.length > 0)
+const activeEffortLabel = computed(() => EFFORT_LABELS[effectiveEffortFor(activeModelEfforts.value)])
 const triggerTitle = computed(() =>
-  showsEffort.value ? `${triggerLabel.value} ${EFFORT_LABELS[selectedEffort.value]}` : triggerLabel.value,
+  showsEffort.value ? `${triggerLabel.value} ${activeEffortLabel.value}` : triggerLabel.value,
 )
 
-function isTeamActive(team: ThreadTeamOption): boolean {
-  if (props.members.length < 2) return false
-  if (props.members.length !== team.members.length) return false
+function membersMatchTeam(members: readonly EphemeralMember[]): boolean {
+  if (props.members.length < 2 || props.members.length !== members.length) return false
   const currentIds = new Set(props.members.map((m) => `${m.projectId}:${m.agentId}`))
-  return team.members.every((m) => currentIds.has(`${m.projectId}:${m.agentId}`))
+  return members.every((m) => currentIds.has(`${m.projectId}:${m.agentId}`))
+}
+
+function isTeamActive(team: ThreadTeamOption): boolean {
+  return membersMatchTeam(team.members)
 }
 
 function isAgentActive(item: ThreadAgentOption): boolean {
@@ -218,6 +258,20 @@ function isModelActive(providerId: string, modelId: string): boolean {
   return props.members.length === 0 && (props.providerId ?? 'claude') === providerId && props.model === modelId
 }
 
+function isRecentActive(entry: RecentTargetEntry): boolean {
+  if (entry.kind === 'model') {
+    return entry.providerId !== null && entry.model !== null && isModelActive(entry.providerId, entry.model)
+  }
+  if (entry.kind === 'team') return membersMatchTeam(entry.members)
+  const member = entry.members[0]
+  return (
+    props.members.length === 1 &&
+    Boolean(member) &&
+    props.members[0].agentId === member.agentId &&
+    (props.members[0].projectId ?? null) === (member.projectId ?? null)
+  )
+}
+
 function toggle(): void {
   // O rótulo some quando o compositor está estreito (container query): o mesmo sinal decide o modo da janela.
   compact.value = labelEl.value?.offsetParent === null
@@ -227,10 +281,44 @@ function toggle(): void {
 function close(): void {
   if (!open.value) return
   open.value = false
+  clearEffortFocus()
   triggerEl.value?.focus()
 }
 
+function pickRecent(entry: RecentTargetEntry): void {
+  if (entry.kind === 'model' && entry.providerId && entry.model) {
+    const levels = effortsForModel(entry.providerId, entry.model)
+    const finalEffort = levels.length > 0 ? effectiveEffortFor(levels, entry.effort) : null
+    if (finalEffort) selectedEffort.value = finalEffort
+    const updatedEntry: RecentTargetEntry = { ...entry, effort: finalEffort }
+    recordRecent(updatedEntry)
+    emit('select', {
+      kind: 'model',
+      providerId: entry.providerId,
+      model: entry.model,
+      effort: finalEffort,
+      members: [],
+      label: entry.label,
+    })
+    scheduleEffortFocus('recent', entry.providerId, entry.model, levels)
+    return
+  }
+
+  clearEffortFocus()
+  emit('select', {
+    kind: entry.kind,
+    providerId: entry.providerId,
+    model: entry.model,
+    effort: entry.effort,
+    members: entry.members,
+    label: entry.label,
+  })
+  recordRecent(entry)
+  close()
+}
+
 function pickTeam(team: ThreadTeamOption): void {
+  clearEffortFocus()
   const payload: ThreadModelSelection = {
     kind: 'team',
     providerId: null,
@@ -254,6 +342,7 @@ function pickTeam(team: ThreadTeamOption): void {
 }
 
 function pickAgent(item: ThreadAgentOption): void {
+  clearEffortFocus()
   const payload: ThreadModelSelection = {
     kind: 'agent',
     providerId: null,
@@ -277,8 +366,9 @@ function pickAgent(item: ThreadAgentOption): void {
 }
 
 function pickModel(providerId: string, modelId: string, displayName: string, effort?: ReasoningEffort): void {
-  const finalEffort = effort ?? selectedEffort.value
-  selectedEffort.value = finalEffort
+  const levels = effortsForModel(providerId, modelId)
+  const finalEffort = levels.length > 0 ? effectiveEffortFor(levels, effort) : null
+  if (finalEffort) selectedEffort.value = finalEffort
   recordRecent({
     key: `model:${providerId}:${modelId}`,
     kind: 'model',
@@ -297,10 +387,14 @@ function pickModel(providerId: string, modelId: string, displayName: string, eff
     members: [],
     label: displayName,
   })
+  scheduleEffortFocus('provider', providerId, modelId, levels)
 }
 
 function pickEffort(providerId: string, modelId: string, displayName: string, effort: ReasoningEffort): void {
   selectedEffort.value = effort
+  const nextRecents = updateRecentModelEffort(recentTargets.value, providerId, modelId, effort)
+  recentTargets.value = nextRecents
+  saveRecentTargets(nextRecents)
   emit('select', {
     kind: 'model',
     providerId,
@@ -311,27 +405,63 @@ function pickEffort(providerId: string, modelId: string, displayName: string, ef
   })
 }
 
-function effortsFor(supported: readonly ReasoningEffort[] | undefined): ReasoningEffort[] {
-  return supported && supported.length > 0 ? [...supported] : [...EFFORT_ORDER]
+function pickRecentEffort(entry: RecentTargetEntry, effort: ReasoningEffort): void {
+  if (!entry.providerId || !entry.model) return
+  pickEffort(entry.providerId, entry.model, entry.label, effort)
 }
 
 function switchRail(id: string): void {
   activeRail.value = id
   showAllModels.value = false
+  clearEffortFocus()
   void nextTick(() => searchEl.value?.focus())
 }
 
 useDismiss({
   active: () => open.value,
   roots: () => [rootEl.value, popoverEl.value],
-  onOutside: () => (open.value = false),
+  onOutside: () => {
+    open.value = false
+    clearEffortFocus()
+  },
   onEscape: close,
+})
+
+watch(
+  [open, () => props.providerId, () => props.model, () => props.members.length, pendingEffortFocus],
+  async () => {
+    const target = pendingEffortFocus.value
+    if (!open.value || !target) return
+    if (!isModelActive(target.providerId, target.model)) return
+
+    await nextTick()
+    if (pendingEffortFocus.value?.nonce !== target.nonce) return
+    const container = popoverEl.value
+    if (!container) return
+
+    const effortRoot = Array.from(container.querySelectorAll<HTMLElement>('[data-effort-target]')).find(
+      (el) => el.dataset.effortTarget === target.key,
+    )
+    if (!effortRoot) return
+
+    highlightedEffortKey.value = target.key
+    pendingEffortFocus.value = null
+    effortRoot.scrollIntoView({ block: 'nearest', inline: 'nearest', behavior: 'smooth' })
+    const slider = effortRoot.querySelector<HTMLElement>('[role="slider"]')
+    slider?.focus({ preventScroll: true })
+  },
+  { flush: 'post' },
+)
+
+watch(query, () => {
+  clearEffortFocus()
 })
 
 watch(open, async (isOpen) => {
   if (isOpen) {
     query.value = ''
     showAllModels.value = false
+    clearEffortFocus()
     await catalog.ensureLoaded(true)
     await nextTick()
     searchEl.value?.focus()
@@ -373,7 +503,7 @@ watch(open, async (isOpen) => {
       <ProviderIcon v-else :provider-id="providerId ?? 'claude'" :size="14" />
 
       <span ref="labelEl" :class="['max-w-44 truncate', COMPOSER_LABEL_CLASSES]">{{ triggerLabel }}</span>
-      <span v-if="showsEffort" :class="['text-faint', COMPOSER_LABEL_CLASSES]">{{ EFFORT_LABELS[selectedEffort] }}</span>
+      <span v-if="showsEffort" :class="['text-faint', COMPOSER_LABEL_CLASSES]">{{ activeEffortLabel }}</span>
     </button>
 
     <Teleport to="body">
@@ -415,34 +545,19 @@ watch(open, async (isOpen) => {
 
             <div class="flex min-h-0 flex-1 flex-col gap-2 overflow-y-auto px-2 py-1.5">
               <!-- 0. RECENTES -->
-              <template v-if="activeRail === 'all' && !normalizedQuery && recentTargets.length > 0">
-                <p class="px-2 pt-0.5 text-micro font-semibold tracking-wider text-faint uppercase">{{ t('workHub.target.recent') }}</p>
-                <button
-                  v-for="item in recentTargets"
-                  :key="item.key"
-                  type="button"
-                  class="flex w-full cursor-pointer items-center justify-between gap-2 rounded-sm px-2 py-1.5 text-left transition-colors hover:bg-hover text-ink"
-                  @click="pickRecent(item)"
-                >
-                  <div class="flex min-w-0 items-center gap-2.5">
-                    <span v-if="item.kind === 'team' && item.members.length > 1" class="flex shrink-0 items-center -space-x-1.5">
-                      <span
-                        v-for="m in item.members.slice(0, 3)"
-                        :key="`${m.projectId}-${m.agentId}`"
-                        class="inline-flex shrink-0 overflow-hidden rounded-full border border-surface bg-surface-2"
-                      >
-                        <AgentPortrait :who="m.agentId" :size="18" />
-                      </span>
-                    </span>
-                    <AgentPortrait v-else-if="item.kind === 'agent' && item.members[0]" :who="item.members[0].agentId" :size="18" class="shrink-0" />
-                    <ProviderIcon v-else-if="item.providerId" :provider-id="item.providerId" :size="15" />
-                    <div class="flex min-w-0 flex-col">
-                      <span class="truncate text-caption font-medium text-ink">{{ item.label }}</span>
-                      <span v-if="item.subtitle" class="truncate text-micro text-faint">{{ item.subtitle }}</span>
-                    </div>
-                  </div>
-                </button>
-              </template>
+              <ThreadRecentSection
+                v-if="activeRail === 'all' && !normalizedQuery && recentTargets.length > 0"
+                :items="recentTargets"
+                :compact="compact"
+                :highlighted-effort-key="highlightedEffortKey"
+                :is-active="isRecentActive"
+                :levels-for="levelsForRecent"
+                :effort-for="effectiveEffortFor"
+                :effort-target-key="recentEffortKey"
+                @pick="pickRecent"
+                @effort="pickRecentEffort"
+                @confirm-effort="close"
+              />
 
               <!-- 1. TIMES -->
               <template v-if="(activeRail === 'all' || activeRail === 'teams') && filteredTeams.length > 0">
@@ -516,11 +631,14 @@ watch(open, async (isOpen) => {
                     :provider-label="group.label"
                     :name="m.displayName"
                     :active="isModelActive(group.id, m.baseModelId)"
-                    :effort="selectedEffort"
-                    :levels="effortsFor(m.supportedEfforts)"
+                    :effort="effectiveEffortFor(m.supportedEfforts)"
+                    :levels="m.supportedEfforts"
                     :compact="compact"
+                    :effort-highlighted="highlightedEffortKey === effortTargetKey('provider', group.id, m.baseModelId)"
+                    :effort-target-key="effortTargetKey('provider', group.id, m.baseModelId)"
                     @pick="pickModel(group.id, m.baseModelId, m.displayName)"
                     @effort="pickEffort(group.id, m.baseModelId, m.displayName, $event)"
+                    @confirm-effort="close"
                   />
                 </template>
               </template>
@@ -533,11 +651,14 @@ watch(open, async (isOpen) => {
                   :provider-id="activeRail"
                   :name="m.displayName"
                   :active="isModelActive(activeRail, m.baseModelId)"
-                  :effort="selectedEffort"
-                  :levels="effortsFor(m.supportedEfforts)"
+                  :effort="effectiveEffortFor(m.supportedEfforts)"
+                  :levels="m.supportedEfforts"
                   :compact="compact"
+                  :effort-highlighted="highlightedEffortKey === effortTargetKey('provider', activeRail, m.baseModelId)"
+                  :effort-target-key="effortTargetKey('provider', activeRail, m.baseModelId)"
                   @pick="pickModel(activeRail, m.baseModelId, m.displayName)"
                   @effort="pickEffort(activeRail, m.baseModelId, m.displayName, $event)"
+                  @confirm-effort="close"
                 />
                 <button
                   v-if="hasMoreModels"

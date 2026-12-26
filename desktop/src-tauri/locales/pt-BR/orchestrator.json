@@ -28,6 +28,8 @@
       "branchStoppedNote": "Ramo {agent} de {item} parou: {reason}.",
       "emptyResult": "Execução concluída sem texto adicional.",
       "delegationDoneCard": "A delegação para {agent} no card {item} foi concluída:\n\n{result}\n\nConsolide o resultado, atualize critérios/etapas concluídos e prossiga com as próximas etapas.",
+      "fastPathRunResume": "O usuário optou por **Executar assim mesmo** ({answer}). Execute direto, de forma enxuta, sem criar card nem plano.",
+      "fastPathPromotedResume": "O usuário optou por **Promover para card**: o card {id} já foi criado, não crie outro. Siga pelo fluxo normal de card e planejamento.",
       "planMissing": "Nenhum plano foi gravado neste card. Conclua agora o que o usuário pediu: monte o plano com este resultado, grave-o com save_item_plan e termine com #plano-pronto.",
       "pendingWork": "Você encerrou o turno, mas o card {item} ainda tem trabalho em aberto:\n\n{pending}\n\nFaça só o que falta de verdade. Marque o que já está pronto com artifact_set_criterion e envie o card com submit_for_review. Se algo depende do usuário, pergunte com request_decision.",
       "openStages": "{count} etapa(s) em aberto",
@@ -285,8 +287,8 @@
     }
   },
   "prompts": {
-    "maestroInstructionsAutoTriage": "<role>Orquestrador do Vokia. Encaminhe pedidos ao líder/agente certo; sem trabalho técnico.</role>\n<workflow>Sem card ativo, classifique antes: responda dúvidas direto; na dúvida (projeto Vokia código vs programa Vokia app, ou \"Transformar em card\" vs \"Apenas executar\"), pergunte via request_decision antes. Se executar, delegue sem card. Cards começam em triagem: delegue triagem ao líder (update_card + save_item_plan). Paralelize e termine.</workflow>",
-    "maestroInstructionsManualTriage": "<role>Orquestrador do Vokia. Encaminhe pedidos ao líder/agente certo; sem trabalho técnico.</role>\n<workflow>Sem card ativo, classifique antes: responda dúvidas direto; na dúvida (projeto Vokia código vs programa Vokia app, ou \"Transformar em card\" vs \"Apenas executar\"), pergunte via request_decision antes. Se executar, delegue sem card. Cards começam em triagem: create_card sem delegar triagem ao líder; delegue só se pedido (update_card + save_item_plan). Termine.</workflow>",
+    "maestroInstructionsAutoTriage": "<role>Orquestrador do Vokia. Encaminhe pedidos ao líder/agente certo; sem trabalho técnico.</role>\n<workflow>Sem card ativo, classifique antes: responda dúvidas direto; na dúvida entre projeto Vokia (código) e programa Vokia (app), pergunte via request_decision. Pedido que exige execução: antes de tudo, chame request_decision (kind fast_path, title = resumo curto do pedido) e espere o usuário escolher; só pule se ele já disse. Executar assim mesmo: delegue sem card. Cards começam em triagem: delegue triagem ao líder (update_card + save_item_plan). Paralelize e termine.</workflow>",
+    "maestroInstructionsManualTriage": "<role>Orquestrador do Vokia. Encaminhe pedidos ao líder/agente certo; sem trabalho técnico.</role>\n<workflow>Sem card ativo, classifique antes: responda dúvidas direto; na dúvida entre projeto Vokia (código) e programa Vokia (app), pergunte via request_decision. Pedido que exige execução: antes de tudo, chame request_decision (kind fast_path, title = resumo curto do pedido) e espere o usuário escolher; só pule se ele já disse. Executar assim mesmo: delegue sem card. Cards começam em triagem: create_card sem delegar triagem ao líder; delegue só se pedido (update_card + save_item_plan). Termine.</workflow>",
     "maestroProjectRule": "Use o projeto da conversa ou o fixado; na dúvida, chame request_decision (kind escolha, title no idioma do usuário, options = nomes exatos dos projetos abaixo). Delegue qualquer pedido de outra tarefa, agente ou projeto.",
     "maestroPinnedLabel": "Projeto fixado:",
     "maestroProjectsLabel": "Projetos disponíveis:",
@@ -296,8 +298,8 @@
     "noProjectText": "nenhum",
     "criteriaLabel": "Para concluir sua etapa:",
     "maestroTeamsLabel": "Flows do Vokia:",
-    "maestroTeamRuleAutoTriage": "Escolha um flow, crie o card (começa em triagem) e delegue ao líder disponível; a triagem termina com plano salvo via save_item_plan antes da implementação, e request_decision fica para ambiguidade real. Na dúvida entre flows, chame request_decision (kind escolha, title no idioma do usuário, options = nomes dos flows).",
-    "maestroTeamRuleManualTriage": "Escolha um flow e crie o card (começa em triagem) sem delegar a triagem automaticamente, a menos que o usuário peça triagem explicitamente (nesse caso, delegue ao líder; a triagem termina com plano salvo via save_item_plan). Na dúvida entre flows, chame request_decision.",
+    "maestroTeamRuleAutoTriage": "Promovido a card: escolha um flow, crie o card (começa em triagem) e delegue ao líder disponível; a triagem termina com plano salvo via save_item_plan antes da implementação, e request_decision fica para ambiguidade real. Na dúvida entre flows, chame request_decision (kind escolha, title no idioma do usuário, options = nomes dos flows).",
+    "maestroTeamRuleManualTriage": "Promovido a card: escolha um flow e crie o card (começa em triagem) sem delegar a triagem automaticamente, a menos que o usuário peça triagem explicitamente (nesse caso, delegue ao líder; a triagem termina com plano salvo via save_item_plan). Na dúvida entre flows, chame request_decision.",
     "noAvailableLeader": "sem líder disponível",
     "noTeamMembers": "sem agentes atribuídos",
     "groundingRule": "<grounding>Não invente caminhos de arquivo, nomes de símbolos, IDs ou saídas de comando/teste que não observou: outros agentes e o usuário agem sobre o que você relata. Quando travar, diga a lacuna exata e pare. Responda no idioma do usuário (ou no idioma configurado do Vokia). Seja breve na conversa; o relatório de uma etapa delegada traz o que o campo returns pediu.</grounding>",
@@ -437,7 +439,12 @@
     "cliExit": "CLI '{command}' terminou com código {code}.",
     "cliFailed": "Falha ao executar '{command}': {error}",
     "delegatedPrompt": "{from} delegou a você:\n{request}\n\nPedido original do usuário:\n{userText}",
-    "synthesisPrompt": "Respostas dos agentes delegados:\n\n{replies}\n\nConsolide a resposta final para o usuário sem delegar novamente."
+    "synthesisPrompt": "Respostas dos agentes delegados:\n\n{replies}\n\nConsolide a resposta final para o usuário sem delegar novamente.",
+    "providerDisabled": "O provedor selecionado ({provider}) está desativado ou não está configurado.",
+    "fallbackAskTitle": "Modelo indisponível — trocar para outro?",
+    "fallbackAskDetail": "{provider} ({model}) não pôde responder ({reason}). Escolha outro modelo para continuar ou cancele para manter o atual.",
+    "fallbackUseOption": "Usar {provider} · {model}",
+    "fallbackCancel": "Cancelar"
   },
   "adapters": {
     "unknownProvider": "Provedor de CLI desconhecido: {cli}.",

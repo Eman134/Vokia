@@ -125,6 +125,7 @@ impl World {
                 is_temporary: true,
                 provider_id: None,
                 model: None,
+                reasoning_effort: None,
             })
             .unwrap()
     }
@@ -260,4 +261,38 @@ fn thread_nao_ultrapassa_a_permissao_do_projeto() {
     let calls = world.calls();
     assert_eq!(calls.len(), 2);
     assert_eq!(access(&calls[0]), access(&calls[1]), "bypass na thread não libera o que o projeto só deixa ler");
+}
+
+#[test]
+fn modelo_direto_ignora_modo_economico_e_nao_passa_por_agentes() {
+    let world = world();
+    world.app.state::<AppState>().economy.restore(crate::orchestrator::economy::EconomyLevel::Economic, false);
+    let room = db(&world.app)
+        .create_ephemeral_room(&NewEphemeralRoom {
+            kind: "chat".to_string(),
+            title: "Nova thread".to_string(),
+            project_id: Some(world.project),
+            members: Vec::new(),
+            instructions: String::new(),
+            auto_cleanup_hours: None,
+            is_temporary: true,
+            provider_id: Some("claude".to_string()),
+            model: Some("opus".to_string()),
+            reasoning_effort: Some("medium".to_string()),
+        })
+        .unwrap();
+
+    let result = run(execute_ephemeral_turn(
+        world.app.handle(),
+        message(&room, "@Argo responde direto"),
+        None,
+    ))
+    .unwrap();
+    assert_eq!(result.error, None);
+    let calls = world.calls();
+    assert_eq!(calls.len(), 1);
+    assert!(calls[0].contains("--model opus"), "deveria manter exatamente o modelo opus: {}", calls[0]);
+    let replies = world.replies(&room);
+    assert_eq!(replies.len(), 1);
+    assert_eq!(replies[0].0, "claude");
 }

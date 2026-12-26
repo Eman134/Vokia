@@ -13,6 +13,7 @@ export interface WaitingRequest {
   projectId: number | null
   itemId: string | null
   channelId: number | null
+  roomId?: string | null
 }
 
 // Tudo que espera o usuário em qualquer projeto. Só indica: quem responde é a conversa de origem.
@@ -28,6 +29,7 @@ export const useAttention = defineStore('attention', () => {
       projectId: permission.projectId,
       itemId: permission.itemId ?? null,
       channelId: permission.channelId ?? null,
+      roomId: permission.roomId ?? null,
     })),
     ...decisions.pending.map((decision) => ({
       key: `decisao-${decision.id}`,
@@ -36,6 +38,7 @@ export const useAttention = defineStore('attention', () => {
       projectId: decision.projectId,
       itemId: decision.itemId ?? null,
       channelId: decision.channelId ?? null,
+      roomId: decision.roomId ?? null,
     })),
   ])
 
@@ -45,7 +48,11 @@ export const useAttention = defineStore('attention', () => {
 
   function channelWaits(projectId: number, channelId: number): boolean {
     return waiting.value.some(
-      (request) => request.projectId === projectId && request.itemId === null && (request.channelId ?? GENERAL_CHANNEL_ID) === channelId,
+      (request) =>
+        !request.roomId &&
+        request.projectId === projectId &&
+        request.itemId === null &&
+        (request.channelId ?? GENERAL_CHANNEL_ID) === channelId,
     )
   }
 

@@ -53,15 +53,11 @@ impl SlotDecision {
             return Err(DECISION_CHOICE_WITHOUT_OPTIONS.to_string());
         }
         // O app compara a resposta do plano com textos fixos: opções do agente seriam ignoradas na resposta.
-        let options = if kind == DecisionKind::Plano {
-            PLAN_OPTIONS.iter().map(|option| option.to_string()).collect()
-        } else if kind == DecisionKind::FastPath && options.is_empty() {
-            vec![
-                "Seguir como Fast Path".to_string(),
-                "Promover para card".to_string(),
-            ]
-        } else {
-            options
+        let options = match kind {
+            DecisionKind::Plano => PLAN_OPTIONS.iter().map(|option| option.to_string()).collect(),
+            // Sem opções, a tela mostra as duas fixas no idioma do usuário.
+            DecisionKind::FastPath => Vec::new(),
+            _ => options,
         };
         Ok(SlotDecision {
             kind,
@@ -70,6 +66,16 @@ impl SlotDecision {
             options,
             questions: Vec::new(),
         })
+    }
+
+    // O app reconhece a promoção pela resposta: as opções da avaliação do pedido não são do agente.
+    pub fn with_fast_path_options(mut self, locale: Locale) -> SlotDecision {
+        if self.kind == DecisionKind::FastPath {
+            self.options = ["mcpResults.fastPathRun", "mcpResults.fastPathPromote"]
+                .map(|key| text(locale, key).to_string())
+                .to_vec();
+        }
+        self
     }
 
     // Rodada de perguntas: o usuário responde todas num cartão e o agente recebe as respostas juntas.

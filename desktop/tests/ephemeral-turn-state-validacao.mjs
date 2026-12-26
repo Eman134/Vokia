@@ -12,6 +12,7 @@ const {
   confirmPendingUserMessage,
   createPendingTurn,
   createQueuedMessage,
+  hydratePendingTurn,
   parseEphemeralActivity,
   parseEphemeralUsage,
   updatePendingActivity,
@@ -151,4 +152,39 @@ test('troca de agente em delegação limpa atividade anterior, enfileira mensage
   const usage = parseEphemeralUsage(JSON.stringify({ model: 'claude-sonnet-4-6', inputTokens: 120, outputTokens: 45 }))
   assert.equal(usage?.model, 'claude-sonnet-4-6')
   assert.equal(parseEphemeralUsage(null), null)
+})
+
+test('reidrata turno ativo após reload e reconstrói pending quando eventos ao vivo chegam sem estado local', () => {
+  const hydrated = hydratePendingTurn(
+    {
+      roomId: 'room-reload',
+      text: 'Abrir PR',
+      cwdOverride: null,
+      executionMode: null,
+      agentId: 'claude',
+      agentName: 'Claude',
+      providerId: 'claude',
+      model: 'sonnet',
+      startedAt: 1_700_000_010_000,
+    },
+    target,
+  )
+  assert.equal(hydrated.phase, 'responding')
+  assert.equal(hydrated.targetAgentId, 'claude')
+  assert.equal(hydrated.startedAt, 1_700_000_010_000)
+
+  const fromAgentEvent = updatePendingAgent(undefined, target, 1_700_000_020_000)
+  assert.equal(fromAgentEvent.phase, 'responding')
+  assert.equal(fromAgentEvent.targetAgentId, 'ember')
+
+  const fromActivityEvent = updatePendingActivity(
+    undefined,
+    { tools: [], currentStepLabel: 'Rodando biome' },
+    target,
+    1_700_000_030_000,
+  )
+  assert.equal(fromActivityEvent?.phase, 'responding')
+  assert.equal(fromActivityEvent?.activity?.currentStepLabel, 'Rodando biome')
+  // Pending reconstruído sem texto não injeta bolha vazia do usuário na lista.
+  assert.deepEqual(buildDisplayMessages('room-reload', [], fromActivityEvent), [])
 })

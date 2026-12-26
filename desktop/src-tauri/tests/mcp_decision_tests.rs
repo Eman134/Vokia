@@ -172,6 +172,23 @@ fn tools_list_traz_request_decision_com_os_seis_tipos() {
 }
 
 #[test]
+fn avaliacao_do_pedido_sempre_oferece_executar_assim_mesmo_ou_promover() {
+    let world = world();
+    let project = world.project("a");
+    let argo = world.agent("argo", "Argo", project);
+
+    for options in [json!([]), json!(["Sim", "Não"])] {
+        argo.slot.begin(None, None, None);
+        let outcome = world.call(&argo, "request_decision", decision("fast_path", "Ajustar o rodapé", options));
+        assert!(!outcome.is_error, "{}", outcome.text);
+        assert_eq!(
+            argo.slot.end().decision.expect("decisão registrada").options,
+            vec!["Executar assim mesmo".to_string(), "Promover para card".to_string()]
+        );
+    }
+}
+
+#[test]
 fn absorb_junta_confirmacoes_e_fica_com_a_decisao_mais_recente() {
     let first = SlotDecision {
         kind: DecisionKind::Pergunta,

@@ -105,6 +105,7 @@ export const useWorkHub = defineStore('workHub', () => {
       isTemporary: false,
       providerId: DEFAULT_ROOM_PROVIDER,
       model: null,
+      reasoningEffort: null,
     }
   }
 

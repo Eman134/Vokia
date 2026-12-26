@@ -712,6 +712,9 @@
     "messageSending": "Enviando…",
     "agentSending": "Enviando…",
     "agentResponding": "Respondendo…",
+    "interruptedBadge": "Interrompido",
+    "interruptedDescription": "A resposta foi interrompida antes de concluir.",
+    "resumeTurn": "Retomar",
     "stop": "Parar",
     "stopAgent": "Parar {name}",
     "queuedLabel": "Na fila",
@@ -797,7 +800,7 @@
     }
   },
   "decisions": {
-    "fastPathRun": "Seguir como Fast Path",
+    "fastPathRun": "Executar assim mesmo",
     "fastPathPromote": "Promover para card",
     "panelTitle": "Decisões",
     "panelTitleSingular": "Decisão",
@@ -819,7 +822,7 @@
       "consentimento": "Consentimento",
       "acao_manual": "Ação manual",
       "plano": "Plano",
-      "fast_path": "Fast Path"
+      "fast_path": "Avaliação do pedido"
     },
     "planApprove": "Aprovar plano e executar",
     "planApprovedMessage": "Você aprovou o plano de {agent}: {subject}",
