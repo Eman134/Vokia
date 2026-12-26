@@ -15,8 +15,9 @@ env:
 
 jobs:
   # Em PRs, roda apenas os jobs afetados pelos arquivos alterados.
-  # Em push para main/develop, roda sempre a suíte completa (também aquece os caches para os PRs).
+  # Em push para main/develop é pulado, e a suíte completa começa na hora (também aquece os caches para os PRs).
   changes:
+    if: github.event_name == 'pull_request'
     runs-on: ubuntu-latest
     timeout-minutes: 5
     outputs:
@@ -24,7 +25,6 @@ jobs:
       rust: ${{ steps.filter.outputs.rust }}
     steps:
       - uses: actions/checkout@v4
-        if: github.event_name == 'pull_request'
         with:
           fetch-depth: 0
           filter: blob:none
@@ -33,12 +33,6 @@ jobs:
         id: filter
         shell: bash
         run: |
-          if [ "${{ github.event_name }}" != "pull_request" ]; then
-            echo "frontend=true" >> "$GITHUB_OUTPUT"
-            echo "rust=true" >> "$GITHUB_OUTPUT"
-            exit 0
-          fi
-
           BASE_SHA="${{ github.event.pull_request.base.sha }}"
           HEAD_SHA="${{ github.event.pull_request.head.sha }}"
           CHANGED="$(git diff --name-only "$BASE_SHA" "$HEAD_SHA")"
@@ -61,7 +55,7 @@ jobs:
 
   frontend:
     needs: changes
-    if: github.event_name != 'pull_request' || needs.changes.outputs.frontend == 'true'
+    if: ${{ !cancelled() && (github.event_name != 'pull_request' || needs.changes.outputs.frontend == 'true') }}
     runs-on: ubuntu-latest
     timeout-minutes: 10
     steps:
@@ -107,41 +101,30 @@ jobs:
           wait "$PID_BUILD" || STATUS=1
           exit "$STATUS"
 
-  rust:
+  # Os jobs Rust usam o toolchain estável que já vem no runner; instalar outro custa ~20 s por job.
+  # CARGO_HOME fica no D: porque o cargo descompacta o código das dependências a cada job, e o C: do runner é lento.
+  clippy:
     needs: changes
-    if: github.event_name != 'pull_request' || needs.changes.outputs.rust == 'true'
-    strategy:
-      fail-fast: false
-      matrix:
-        # macos-latest em stand-by (planejado para ativação futura junto à release macOS).
-        os: [windows-latest]
-    runs-on: ${{ matrix.os }}
-    # Um teste travado já segurou o job por 6 h, o limite do GitHub; sem cache o job leva até 12 min.
+    if: ${{ !cancelled() && (github.event_name != 'pull_request' || needs.changes.outputs.rust == 'true') }}
+    runs-on: windows-latest
     timeout-minutes: 20
+    env:
+      CARGO_HOME: &cargo-home 'D:\cargo-home'
     steps:
       - name: Otimizar Windows Defender para build
-        if: matrix.os == 'windows-latest'
         shell: pwsh
-        run: |
-          Add-MpPreference -ExclusionPath "${{ github.workspace }}", "$env:USERPROFILE\.cargo", "$env:USERPROFILE\.rustup" -ErrorAction SilentlyContinue
+        run: &defender |
+          Add-MpPreference -ExclusionPath "${{ github.workspace }}", "$env:CARGO_HOME", "$env:USERPROFILE\.rustup" -ErrorAction SilentlyContinue
           Set-MpPreference -DisableRealtimeMonitoring $true -ErrorAction SilentlyContinue
 
       - uses: actions/checkout@v4
         with:
           fetch-depth: 1
 
-      - uses: actions/setup-node@v4
-        with:
-          node-version: 24
-
-      - uses: dtolnay/rust-toolchain@stable
-        with:
-          components: clippy
-
       - uses: Swatinem/rust-cache@v2
         with:
           workspaces: desktop/src-tauri
-          shared-key: ci-${{ matrix.os }}
+          shared-key: ci-clippy-windows
           cache-on-failure: true
 
       # Clippy cobre a checagem de compilação de todos os binários (substituindo o cargo check duplicado).
@@ -150,9 +133,58 @@ jobs:
         working-directory: desktop/src-tauri
         run: cargo clippy --bins
 
+  # Cada parte compila e roda um pedaço da suíte. Os filtros se completam: um módulo novo cai em `demais` sem
+  # precisar ser listado aqui. Mais partes rendem pouco: cada uma paga de novo o preparo e a compilação.
+  rust:
+    name: rust (${{ matrix.parte }})
+    needs: changes
+    if: ${{ !cancelled() && (github.event_name != 'pull_request' || needs.changes.outputs.rust == 'true') }}
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - parte: mcp
+            filtro: 'mcp::'
+          - parte: orchestrator
+            filtro: 'orchestrator:: projects:: --skip mcp::'
+          - parte: demais
+            filtro: '--skip mcp:: --skip orchestrator:: --skip projects::'
+    # macOS em stand-by (planejado para ativação futura junto à release macOS).
+    runs-on: windows-latest
+    # Um teste travado já segurou o job por 6 h, o limite do GitHub; sem cache o job leva até 12 min.
+    timeout-minutes: 20
+    env:
+      CARGO_HOME: *cargo-home
+    steps:
+      - name: Otimizar Windows Defender para build
+        shell: pwsh
+        run: *defender
+
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 1
+
+      - uses: actions/setup-node@v4
+        if: matrix.parte == 'mcp'
+        with:
+          node-version: 24
+
+      - uses: Swatinem/rust-cache@v2
+        with:
+          workspaces: desktop/src-tauri
+          shared-key: ci-test-windows
+          cache-on-failure: true
+          save-if: ${{ matrix.parte == 'mcp' }}
+
+      # Só os testes de MCP e o E2E abaixo executam o vokia-cli compilado.
       - name: Compilar vokia-cli para testes
+        if: matrix.parte == 'mcp'
         working-directory: desktop/src-tauri
         run: cargo build --bin vokia-cli
+
+      - name: Compilar testes
+        working-directory: desktop/src-tauri
+        run: cargo test --no-run
 
       # Os pulados depois de live_session digitam num terminal real (ConPTY), que no runner fecha logo após abrir.
       # Continuam rodando na máquina de desenvolvimento.
@@ -166,6 +198,7 @@ jobs:
           TMP: ${{ runner.temp }}
         run: >-
           cargo test --quiet --
+          ${{ matrix.filtro }}
           --skip live_session
           --skip spawns_real_pty_process_and_reads_output
           --skip idle_terminal_hibernates_and_typing_brings_the_same_session_back
@@ -173,6 +206,7 @@ jobs:
           --skip program_that_exits_by_itself_marks_the_terminal_as_ended
 
       - name: Teste E2E do vokia-cli
+        if: matrix.parte == 'mcp'
         working-directory: desktop
         env:
           VOKIA_REQUIRE_CLI: '1'
