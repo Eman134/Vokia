@@ -242,10 +242,6 @@
         "description": "Returns the activity summary for a project's threads (itemId, lastActivity, messageCount, exchangeCount, participants). Parameter: projectId.",
         "whenToUse": "To list and sort recent threads without loading the full message history text."
       },
-      "set_permission_level": {
-        "description": "Sets a project's permission level.",
-        "whenToUse": "To change the agent permission level in a project; rejected if a workflow is running."
-      },
       "list_permission_rules": {
         "description": "Lists a project's permission rules.",
         "whenToUse": "To view permission rules already saved in a project."
@@ -955,12 +951,12 @@
         "whenToUse": "To lightly inspect compact work steps executed by an agent or card without loading full messages."
       },
       "web_search": {
-        "description": "Searches the web via an auxiliary provider with native search or an MCP connector configured in Settings › Search. Parameters: query (required), projectId (optional). Returns a concise summary, list of verifiable sources with URLs, backend used, and stepLabel.",
+        "description": "Searches the web via an auxiliary provider with native search or an MCP connector configured in Settings › Search. Parameter: query (required). Returns a concise summary, list of verifiable sources with URLs, backend used, and stepLabel.",
         "whenToUse": "To let providers without native web search (e.g. OpenCode or custom CLI) look up up-to-date docs and web references."
       },
       "firecrawl": {
         "description": "Reads web pages and documents as Markdown. Runs locally in Vokia without consent: firecrawl_scrape {url, onlyMainContent} (HTML, PDF, or Office served at URL; no JavaScript) and firecrawl_parse {filePath} for PDF/Word/Excel/PowerPoint/ODT/RTF/EPUB/CSV/HTML in the project folder, attachments, or worktrees (up to 50 MB). Uses Firecrawl cloud: firecrawl_search {query, limit}, firecrawl_map {url}, firecrawl_crawl {url, limit}, firecrawl_check_crawl_status {id} (map and crawl require Local Firecrawl or API key), plus fallback scrape/parse when local reading is insufficient (JS-rendered pages, bot-blocked sites, scanned PDFs). Cloud usage opens a user consent decision and fails until answered. Parameters: tool, arguments (tool object), projectId (optional). Returns engine (vokia|firecrawl), backend (api_key|local|keyless, cloud only), tool, text (Markdown with source/title front matter), and truncated.",
-        "whenToUse": "To extract web page content, crawl sites, or convert project documents (PDF, Office) into Markdown; in read-only projects only parse works."
+        "whenToUse": "To extract web page content, crawl sites, or convert project documents (PDF, Office) into Markdown."
       },
       "get_firecrawl_status": {
         "description": "Returns Firecrawl status: consent (pending|granted|declined), backend (api_key|local|keyless), hasApiKey, localAvailable (Local Firecrawl at localhost:3002), and npxAvailable.",

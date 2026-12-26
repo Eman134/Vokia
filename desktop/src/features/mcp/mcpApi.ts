@@ -20,7 +20,6 @@ export interface McpCatalogEntry {
   args: string[]
   secrets: McpSecretSpec[]
   extraArg: { key: string; required: boolean } | null
-  local: boolean
   oauthOnly: boolean
   docs: string
 }

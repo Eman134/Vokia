@@ -242,10 +242,6 @@
         "description": "Devolve o resumo de atividade das threads de um projeto (itemId, lastActivity, messageCount, exchangeCount, participants). Parâmetro: projectId.",
         "whenToUse": "Para listar e ordenar threads recentes sem carregar o texto completo do histórico."
       },
-      "set_permission_level": {
-        "description": "Define o nível de permissão de um projeto.",
-        "whenToUse": "Para mudar o nível de permissão dos agentes em um projeto; recusa se houver fluxo em andamento."
-      },
       "list_permission_rules": {
         "description": "Lista as regras de permissão de um projeto.",
         "whenToUse": "Para ver as regras de permissão já gravadas em um projeto."
@@ -955,12 +951,12 @@
         "whenToUse": "Para consultar de forma leve as etapas compactas executadas por um agente ou card sem carregar mensagens."
       },
       "web_search": {
-        "description": "Pesquisa na web via provedor auxiliar com busca nativa ou conector MCP configurado em Configurações › Pesquisa. Parâmetros: query (obrigatório), projectId (opcional). Devolve summary conciso, lista de sources com URLs verificáveis, backend utilizado e stepLabel.",
+        "description": "Pesquisa na web via provedor auxiliar com busca nativa ou conector MCP configurado em Configurações › Pesquisa. Parâmetro: query (obrigatório). Devolve summary conciso, lista de sources com URLs verificáveis, backend utilizado e stepLabel.",
         "whenToUse": "Para provedores sem busca web nativa (ex.: OpenCode ou CLI customizada) pesquisarem documentação e referências atualizadas na web."
       },
       "firecrawl": {
         "description": "Lê páginas e documentos em Markdown. Rodam no próprio Vokia, sem consentimento: firecrawl_scrape {url, onlyMainContent} (HTML, PDF ou Office servido pela URL; sem JavaScript) e firecrawl_parse {filePath} para PDF/Word/Excel/PowerPoint/ODT/RTF/EPUB/CSV/HTML da pasta do projeto, anexos ou worktrees (até 50 MB). Usam a nuvem da Firecrawl: firecrawl_search {query, limit}, firecrawl_map {url}, firecrawl_crawl {url, limit}, firecrawl_check_crawl_status {id} (map e crawl exigem Firecrawl Local ou chave), e a reserva de scrape/parse quando a leitura local não basta (página que exige JavaScript, site que bloqueia robôs, PDF escaneado). O uso da nuvem abre uma decisão de consentimento para o usuário e falha até ele responder. Parâmetros: tool, arguments (objeto da ferramenta), projectId (opcional). Devolve engine (vokia|firecrawl), backend (api_key|local|keyless, só na nuvem), tool, text (Markdown com front matter source/title) e truncated.",
-        "whenToUse": "Para extrair o conteúdo de páginas, rastrear sites ou converter documentos do projeto (PDF, Office) em Markdown; em projetos Somente leitura só o parse funciona."
+        "whenToUse": "Para extrair o conteúdo de páginas, rastrear sites ou converter documentos do projeto (PDF, Office) em Markdown."
       },
       "get_firecrawl_status": {
         "description": "Devolve o estado do Firecrawl: consent (pending|granted|declined), backend (api_key|local|keyless), hasApiKey, localAvailable (Firecrawl Local em localhost:3002) e npxAvailable.",

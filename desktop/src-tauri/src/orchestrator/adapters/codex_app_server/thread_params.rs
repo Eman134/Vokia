@@ -2,7 +2,7 @@ use serde_json::{json, Value as Json};
 
 use crate::claude::{Access, ProjectAccess};
 use crate::mcp::{ExternalMcpServer, McpSession};
-use crate::permissions::PermissionLevel;
+use crate::permissions::ExecutionMode;
 use crate::providers::ProviderConfig;
 
 pub struct ThreadParams<'a> {
@@ -16,30 +16,30 @@ pub struct ThreadParams<'a> {
 pub(super) fn sandbox_mode_for(access: Access<'_>) -> &'static str {
     match access {
         Access::TextOnly | Access::Isolated => "read-only",
-        Access::Project(project) => match project.level {
-            PermissionLevel::Leitura => "read-only",
-            PermissionLevel::Edicao => "workspace-write",
-            PermissionLevel::Liberado => "danger-full-access",
+        Access::Project(project) => match project.mode {
+            ExecutionMode::Planning => "read-only",
+            ExecutionMode::Manual | ExecutionMode::Auto => "workspace-write",
+            ExecutionMode::Bypass => "danger-full-access",
         },
     }
 }
 
 // Vai em cada turno: a thread já carregada no servidor ignora o sandbox de abertura quando o modo de execução muda.
 pub(super) fn sandbox_policy_for(project: ProjectAccess<'_>) -> Json {
-    match project.level {
-        PermissionLevel::Leitura => json!({ "type": "readOnly" }),
-        PermissionLevel::Edicao => json!({
+    match project.mode {
+        ExecutionMode::Planning => json!({ "type": "readOnly" }),
+        ExecutionMode::Manual | ExecutionMode::Auto => json!({
             "type": "workspaceWrite",
             "writableRoots": [project.attachments.to_string_lossy().as_ref()],
         }),
-        PermissionLevel::Liberado => json!({ "type": "dangerFullAccess" }),
+        ExecutionMode::Bypass => json!({ "type": "dangerFullAccess" }),
     }
 }
 
-pub(super) fn approval_policy_for(level: PermissionLevel) -> &'static str {
-    match level {
-        PermissionLevel::Liberado => "never",
-        PermissionLevel::Leitura | PermissionLevel::Edicao => "on-request",
+pub(super) fn approval_policy_for(mode: ExecutionMode) -> &'static str {
+    match mode {
+        ExecutionMode::Bypass => "never",
+        ExecutionMode::Planning | ExecutionMode::Manual | ExecutionMode::Auto => "on-request",
     }
 }
 
@@ -69,9 +69,9 @@ pub(super) fn build_thread_common_params(
             );
             map.insert(
                 "approvalPolicy".to_string(),
-                json!(approval_policy_for(project.level)),
+                json!(approval_policy_for(project.mode)),
             );
-            if project.level == PermissionLevel::Edicao {
+            if matches!(project.mode, ExecutionMode::Manual | ExecutionMode::Auto) {
                 config_obj.insert(
                     "sandbox_workspace_write.writable_roots".to_string(),
                     json!([project.attachments.to_string_lossy().as_ref()]),

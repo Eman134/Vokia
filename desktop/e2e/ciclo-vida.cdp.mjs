@@ -57,7 +57,7 @@ const IPC_STUB = `(() => {
       if (cmd === 'check_connection') return Promise.resolve(true)
       if (cmd === 'list_agent_pauses') return Promise.resolve(window.__PAUSES__)
       if (cmd === 'get_settings') return Promise.resolve({})
-      if (cmd === 'list_projects') return Promise.resolve([{ id: ${PROJECT_ID}, name: 'ciclo-e2e', path: 'C:/ciclo-e2e', selected: true, createdAt: 0, symbol: 'folder', description: '', originKind: 'folder', originRepo: null, pinned: true, lastActivityAt: null, permissionLevel: 'edicao' }])
+      if (cmd === 'list_projects') return Promise.resolve([{ id: ${PROJECT_ID}, name: 'ciclo-e2e', path: 'C:/ciclo-e2e', selected: true, createdAt: 0, symbol: 'folder', description: '', originKind: 'folder', originRepo: null, pinned: true, lastActivityAt: null }])
       if (cmd.startsWith('list_') || cmd === 'load_history') return Promise.resolve([])
       if (cmd === 'plugin:event|listen') return Promise.resolve(nextId++)
       return Promise.resolve(null)

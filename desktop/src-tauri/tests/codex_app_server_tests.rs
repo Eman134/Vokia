@@ -15,7 +15,7 @@ use crate::orchestrator::adapters::ProviderAdapter;
 use crate::orchestrator::session_pool::NO_PID;
 use crate::orchestrator::turn_plan::{TurnPlan, TurnPlanStepStatus};
 use crate::orchestrator::work_steps::WorkStepCollector;
-use crate::permissions::PermissionLevel;
+use crate::permissions::ExecutionMode;
 use crate::providers::{ProviderProtocol, ProviderRegistry};
 use crate::session_key::SessionKey;
 use crate::usage::model::{ProviderPlanUsage, UsageWindowKind};
@@ -38,12 +38,12 @@ fn args_of(command: &tokio::process::Command) -> Vec<String> {
         .collect()
 }
 
-fn project_access<'a>(dir: &'a Path, attachments: &'a Path, level: PermissionLevel) -> Access<'a> {
+fn project_access<'a>(dir: &'a Path, attachments: &'a Path, mode: ExecutionMode) -> Access<'a> {
     Access::Project(ProjectAccess {
         dir,
         attachments,
         extra_dirs: &[],
-        level,
+        mode,
         builtin_tools: true,
     })
 }
@@ -540,7 +540,7 @@ fn protocolo_dois_turnos_consecutivos_reutilizam_app_server_e_retomam_thread_id(
                 &[],
                 "Engenheiro",
                 "gpt-6-luna",
-                project_access(dir, att, PermissionLevel::Edicao),
+                project_access(dir, att, ExecutionMode::Auto),
                 "Primeira mensagem",
                 "Seguimento 1",
                 None,
@@ -581,7 +581,7 @@ fn protocolo_dois_turnos_consecutivos_reutilizam_app_server_e_retomam_thread_id(
                 &[],
                 "Engenheiro",
                 "gpt-6-luna",
-                project_access(dir, att, PermissionLevel::Edicao),
+                project_access(dir, att, ExecutionMode::Auto),
                 "Primeira mensagem",
                 "Segunda mensagem",
                 Some("thr_1"),
@@ -758,7 +758,7 @@ fn thread_archive_enviado_ao_remover_agente_encerrar_projeto_ou_limpar_worktree(
             project_access(
                 Path::new("C:/worktrees/1/CARD-10"),
                 att,
-                PermissionLevel::Edicao,
+                ExecutionMode::Auto,
             ),
             "t1",
             "t1",
@@ -786,7 +786,7 @@ fn thread_archive_enviado_ao_remover_agente_encerrar_projeto_ou_limpar_worktree(
             project_access(
                 Path::new("C:/worktrees/1/CARD-11"),
                 att,
-                PermissionLevel::Edicao,
+                ExecutionMode::Auto,
             ),
             "t2",
             "t2",
@@ -811,7 +811,7 @@ fn thread_archive_enviado_ao_remover_agente_encerrar_projeto_ou_limpar_worktree(
             &[],
             "",
             "gpt-6-luna",
-            project_access(Path::new("C:/projects/p2"), att, PermissionLevel::Edicao),
+            project_access(Path::new("C:/projects/p2"), att, ExecutionMode::Auto),
             "t3",
             "t3",
             None,
@@ -1509,9 +1509,9 @@ fn mudar_o_modo_troca_o_sandbox_da_thread_ja_carregada() {
         let pid = AtomicU32::new(NO_PID);
         let (dir, att) = (Path::new("C:/test/repo"), Path::new("C:/test/att"));
 
-        for level in [PermissionLevel::Edicao, PermissionLevel::Leitura, PermissionLevel::Liberado] {
+        for mode in [ExecutionMode::Auto, ExecutionMode::Planning, ExecutionMode::Bypass] {
             pool.run_persistent_turn(
-                key.clone(), None, &program, &[], "", "gpt-6-luna", project_access(dir, att, level),
+                key.clone(), None, &program, &[], "", "gpt-6-luna", project_access(dir, att, mode),
                 "oi", "oi", None, None, None, None, &pid, None,
             )
             .await

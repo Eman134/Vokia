@@ -7,7 +7,7 @@ use crate::claude::{Access, ClaudeError, Reply};
 use crate::i18n::{format, Locale};
 use crate::mcp::McpSession;
 use crate::orchestrator::agent_session::{open_mcp_headless, AgentCall};
-use crate::permissions::PermissionLevel;
+use crate::permissions::ExecutionMode;
 use crate::providers::ToolTransport;
 
 const SANDBOX_BLOCK_SIGNS: [&str; 5] = [
@@ -134,7 +134,7 @@ impl VokiaCliTurn {
             return result;
         };
         call.finish_mcp_slot(&session);
-        let read_only = matches!(access, Access::Project(p) if p.level == PermissionLevel::Leitura);
+        let read_only = matches!(access, Access::Project(p) if p.mode == ExecutionMode::Planning);
         match result {
             Err(err) if read_only && blocked_by_sandbox(&err.to_string()) => {
                 let hint = format(

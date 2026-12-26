@@ -262,7 +262,6 @@
     },
     "webSearch": {
       "noBackend": "Nenhum provedor de pesquisa configurado em Configurações › Pesquisa",
-      "restrictedNetwork": "Pesquisa web bloqueada no modo restrito (Somente leitura) deste projeto.",
       "captchaBlocked": "Pesquisa bloqueada por verificação anti-bot/CAPTCHA; o Vokia não contorna barreiras anti-bot.",
       "auxSystemPrompt": "Você é um assistente de pesquisa web efêmero e sem acesso a arquivos locais. Pesquise apenas a consulta informada usando sua busca web nativa. Nunca tente contornar CAPTCHAs ou barreiras anti-bot. Não invente URLs. Responda APENAS com um objeto JSON válido neste formato exato: {\"summary\":\"resumo objetivo em até 1500 caracteres\",\"sources\":[{\"title\":\"título\",\"url\":\"https://...\"}]}",
       "auxUserPrompt": "Pesquise na web sobre: {query}\n\nRetorne apenas o JSON com summary e sources.",
@@ -454,6 +453,6 @@
   },
   "adapters": {
     "unknownProvider": "Provedor de CLI desconhecido: {cli}.",
-    "vokiaCliSandboxHint": "{message} (Em modo Leitura o sandbox pode bloquear a conexão local do vokia-cli; tente modo Edição ou um provedor com MCP nativo.)"
+    "vokiaCliSandboxHint": "{message} (No modo Planejamento o sandbox pode bloquear a conexão local do vokia-cli; tente o modo Manual ou Auto ou um provedor com MCP nativo.)"
   }
 }

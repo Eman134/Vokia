@@ -9,7 +9,7 @@ use crate::claude::{
     Reply, ToolActivity, ToolCategory, ToolStatus, TurnActivity, TurnUsage,
 };
 use crate::mcp::{ExternalMcpServer, McpSession};
-use crate::permissions::PermissionLevel;
+use crate::permissions::ExecutionMode;
 use crate::providers::ProviderConfig;
 
 const MCP_TOKEN_ENV: &str = "VOKIA_MCP_TOKEN";
@@ -40,10 +40,10 @@ pub(crate) fn build_command(
             for extra_dir in project.extra_dirs {
                 command.arg("--add-dir").arg(extra_dir);
             }
-            let sandbox = match project.level {
-                PermissionLevel::Leitura => "read-only",
-                PermissionLevel::Edicao => "workspace-write",
-                PermissionLevel::Liberado => "danger-full-access",
+            let sandbox = match project.mode {
+                ExecutionMode::Planning => "read-only",
+                ExecutionMode::Manual | ExecutionMode::Auto => "workspace-write",
+                ExecutionMode::Bypass => "danger-full-access",
             };
             command.args(["-s", sandbox]);
         }

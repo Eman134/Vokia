@@ -202,7 +202,7 @@ fn sessao_sem_shell_nao_lista_a_tool_e_recusa_a_chamada() {
     assert!(listed_tools(&world, &dev).contains(&SHELL.to_string()));
     let outcome = world.call(&reader, SHELL, json!({ "commands": ["git status"] }));
     assert!(outcome.is_error);
-    assert!(outcome.text.contains("Leitura"), "{}", outcome.text);
+    assert!(outcome.text.contains("só encaminha pedidos"), "{}", outcome.text);
 }
 
 #[test]

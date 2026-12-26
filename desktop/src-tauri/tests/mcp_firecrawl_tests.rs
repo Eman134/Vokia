@@ -9,7 +9,6 @@ use super::*;
 use crate::events::DecisionKind;
 use crate::firecrawl::{self, FirecrawlConsent};
 use crate::orchestrator::firecrawl_consent::{CONSENT_ALLOW, CONSENT_DENY};
-use crate::permissions::PermissionLevel;
 use crate::state::AppState;
 
 const SCRAPE_URL: &str = "https://example.com";
@@ -166,7 +165,7 @@ fn recusa_do_usuario_bloqueia_e_nada_e_entregue_as_clis() {
     assert!(again.is_error);
     assert!(again.text.contains("recusou"), "{}", again.text);
     assert!(open_consents(&world).is_empty(), "recusa não reabre a pergunta");
-    assert!(firecrawl::session_server(world.app.handle(), project).is_none());
+    assert!(firecrawl::session_server(world.app.handle()).is_none());
 }
 
 #[test]
@@ -174,14 +173,14 @@ fn aceite_do_usuario_entrega_o_firecrawl_na_config_do_claude_com_ferramentas_lib
     let world = world();
     let project = world.project("a");
     let argo = world.agent("argo", "Argo", project);
-    assert!(firecrawl::session_server(world.app.handle(), project).is_none());
+    assert!(firecrawl::session_server(world.app.handle()).is_none());
     world.call(&argo, "firecrawl", search_args());
     let (id, _) = open_consents(&world)[0];
 
     answer_as_user(&world, id, CONSENT_ALLOW);
 
     assert_eq!(consent(&world), FirecrawlConsent::Granted);
-    let server = firecrawl::session_server(world.app.handle(), project)
+    let server = firecrawl::session_server(world.app.handle())
         .expect("com consentimento o Firecrawl vai para a sessão");
     let dir = crate::test_dirs::temp_dir().join(format!("vokia-firecrawl-cfg-{}", std::process::id()));
     let mut session = world
@@ -198,32 +197,6 @@ fn aceite_do_usuario_entrega_o_firecrawl_na_config_do_claude_com_ferramentas_lib
     assert!(config.allowed_tools().iter().any(|tool| tool == "mcp__firecrawl"));
     drop(session);
     let _ = std::fs::remove_dir_all(dir);
-}
-
-#[test]
-fn projeto_somente_leitura_nao_sai_para_a_rede_nem_recebe_o_firecrawl() {
-    let world = world();
-    let project = world.project("a");
-    world
-        .db()
-        .set_permission_level(project, PermissionLevel::Leitura)
-        .unwrap();
-    firecrawl::save_settings(
-        world.db(),
-        &firecrawl::FirecrawlSettings {
-            consent: FirecrawlConsent::Granted,
-            api_key: None,
-        },
-    )
-    .unwrap();
-    let argo = world.agent("argo", "Argo", project);
-
-    let outcome = world.call(&argo, "firecrawl", scrape_args());
-
-    assert!(outcome.is_error);
-    assert!(outcome.text.contains("Somente leitura"), "{}", outcome.text);
-    assert!(open_consents(&world).is_empty());
-    assert!(firecrawl::session_server(world.app.handle(), project).is_none());
 }
 
 // Rede real, fora da suíte padrão: `cargo test firecrawl_live_session`.
@@ -565,27 +538,6 @@ fn parse_converte_word_excel_csv_e_html_do_projeto_no_vokia_sem_consentimento() 
     assert!(!html.text.contains(SCRIPT_MARKER), "{}", html.text);
     assert!(!word.text.contains(r"\\?"), "caminho sem prefixo verbatim do Windows: {}", word.text);
     assert!(open_consents(&world).is_empty());
-}
-
-#[test]
-fn parse_funciona_em_projeto_somente_leitura_mas_scrape_continua_bloqueado() {
-    let world = world();
-    let project = project_with_folder(&world, "parse-leitura");
-    world
-        .db()
-        .set_permission_level(project.id, PermissionLevel::Leitura)
-        .unwrap();
-    let argo = world.agent("argo", "Argo", project.id);
-    std::fs::write(project.dir.join("precos.csv"), "produto,preco\nCafe Vokia,12\n").unwrap();
-    let site = serve_site();
-
-    let parsed = world.call(&argo, "firecrawl", parse_args("precos.csv"));
-    let scraped = world.call(&argo, "firecrawl", scrape_url_args(&site.url("/artigo")));
-
-    assert!(!parsed.is_error, "ler arquivo do projeto não sai para a rede: {}", parsed.text);
-    assert!(parsed.text.contains("Cafe Vokia"), "{}", parsed.text);
-    assert!(scraped.is_error);
-    assert!(scraped.text.contains("Somente leitura"), "{}", scraped.text);
 }
 
 #[test]

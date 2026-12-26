@@ -123,7 +123,7 @@ async fn exchange_turns(
     }
     begin_task(app, state, key.project_id, &definition, request)?;
     let origin = ExecutionOrigin { item_id: item_id.map(str::to_string), channel_id, ..ExecutionOrigin::project(key.project_id) };
-    let level = state.permissions.access_level(app, &origin, project.permission_level);
+    let mode = state.permissions.mode(app, &origin);
     let mut transcript = vec![format!("{USER_LABEL}: {request}")];
     let exchange = Exchange {
         app,
@@ -132,7 +132,7 @@ async fn exchange_turns(
             dir: &working,
             attachments: &attachments_dir,
             extra_dirs: &[],
-            level,
+            mode,
             builtin_tools: true,
         },
         project_context: &context,

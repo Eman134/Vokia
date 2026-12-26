@@ -7,7 +7,7 @@ use crate::db::{
     Db, DbError, DbState,
 };
 use crate::events::VokiaEvent;
-use crate::permissions::PermissionLevel;
+use crate::permissions::ExecutionMode;
 use crate::session_key::SessionKey;
 
 use super::call::AgentCall;
@@ -79,7 +79,7 @@ pub(in crate::orchestrator) struct Place {
     pub(super) dir: PathBuf,
     pub(super) item_id: Option<String>,
     // As ferramentas entram na abertura do processo: mudar de modo exige reabrir a sessão.
-    pub(super) level: PermissionLevel,
+    pub(super) mode: ExecutionMode,
 }
 
 impl Place {
@@ -87,11 +87,11 @@ impl Place {
         Self {
             dir: project.dir.to_path_buf(),
             item_id: call.item_id.clone(),
-            level: project.level,
+            mode: project.mode.session_mode(),
         }
     }
 
-    pub(in crate::orchestrator) fn for_preload(dir: PathBuf, level: PermissionLevel) -> Self {
-        Self { dir, item_id: None, level }
+    pub(in crate::orchestrator) fn for_preload(dir: PathBuf, mode: ExecutionMode) -> Self {
+        Self { dir, item_id: None, mode: mode.session_mode() }
     }
 }

@@ -137,7 +137,7 @@ impl CodexRpcClient {
                 );
                 obj.insert(
                     "approvalPolicy".to_string(),
-                    json!(approval_policy_for(project.level)),
+                    json!(approval_policy_for(project.mode)),
                 );
                 obj.insert("sandboxPolicy".to_string(), sandbox_policy_for(project));
             }

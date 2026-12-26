@@ -4,7 +4,7 @@ import { TEAM_LISTING } from '../time-fixture.mjs'
 window.__IPC_LOG__ ??= []
 
 // Com projeto selecionado o trilho libera as páginas que exigem projeto (Memória, Skills).
-const PROJECT = { id: 1, name: 'loja-online', path: 'C:/loja-online', selected: true, createdAt: 0, symbol: 'folder', description: '', originKind: 'folder', originRepo: null, pinned: true, lastActivityAt: null, permissionLevel: 'edicao' }
+const PROJECT = { id: 1, name: 'loja-online', path: 'C:/loja-online', selected: true, createdAt: 0, symbol: 'folder', description: '', originKind: 'folder', originRepo: null, pinned: true, lastActivityAt: null }
 
 export function invoke(cmd, args) {
   window.__IPC_LOG__.push({ cmd, args })

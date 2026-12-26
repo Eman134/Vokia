@@ -8,7 +8,6 @@ use tauri::{AppHandle, Manager};
 
 use crate::db::{Db, DbError, DbState, SETTING_FIRECRAWL};
 use crate::mcp::{ExternalMcpServer, StdioMcpServerConfig};
-use crate::permissions::PermissionLevel;
 use crate::silent_process::resolve_direct_executable;
 
 mod parse;
@@ -116,18 +115,12 @@ pub fn api_base(backend: FirecrawlBackend) -> String {
     }
 }
 
-// Projeto em "Somente leitura" não sai para a rede, igual à pesquisa web.
-pub fn is_network_restricted(db: &Db, project_id: i64) -> bool {
-    db.project(project_id)
-        .is_ok_and(|project| project.permission_level == PermissionLevel::Leitura)
-}
-
 // Servidor entregue à CLI do agente; só existe depois do consentimento do usuário.
-pub fn session_server(app: &AppHandle, project_id: i64) -> Option<ExternalMcpServer> {
+pub fn session_server(app: &AppHandle) -> Option<ExternalMcpServer> {
     let state = app.state::<DbState>();
     let db = state.db()?;
     let settings = load_settings(db);
-    if settings.consent != FirecrawlConsent::Granted || is_network_restricted(db, project_id) {
+    if settings.consent != FirecrawlConsent::Granted {
         return None;
     }
     Some(resolve(&settings).1)

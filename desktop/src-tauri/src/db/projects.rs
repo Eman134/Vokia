@@ -1,14 +1,13 @@
 use rusqlite::{params, ErrorCode, Row};
 use serde::Serialize;
 
-use crate::permissions::PermissionLevel;
 
 use super::connection::Db;
 use super::error::DbError;
 
 const PROJECT_COLUMNS: &str =
     "id, name, path, selected, created_at, symbol, description, origin_kind, origin_repo, pinned, \
-     (SELECT MAX(created_at) FROM messages WHERE project_id = projects.id AND from_agent = 'user'), permission_level, color, setup_command, teardown_command, \
+     (SELECT MAX(created_at) FROM messages WHERE project_id = projects.id AND from_agent = 'user'), color, setup_command, teardown_command, \
      worktree_copy_paths, worktree_cache_node, worktree_cache_rust, verification_commands, verification_max_attempts";
 
 // Critérios antes de artefatos, e os dois com item_plans antes de backlog_items: as chaves estrangeiras apontam nessa ordem.
@@ -57,7 +56,6 @@ pub struct Project {
     pub origin_repo: Option<String>,
     pub pinned: bool,
     pub last_activity_at: Option<i64>,
-    pub permission_level: PermissionLevel,
     pub color: Option<String>,
     pub setup_command: Option<String>,
     pub teardown_command: Option<String>,
@@ -69,14 +67,6 @@ pub struct Project {
 }
 
 fn project_from_row(row: &Row<'_>) -> rusqlite::Result<Project> {
-    let level: String = row.get(11)?;
-    let permission_level = PermissionLevel::parse(&level).ok_or_else(|| {
-        rusqlite::Error::InvalidColumnType(
-            11,
-            "permission_level".into(),
-            rusqlite::types::Type::Text,
-        )
-    })?;
     Ok(Project {
         id: row.get(0)?,
         name: row.get(1)?,
@@ -89,15 +79,14 @@ fn project_from_row(row: &Row<'_>) -> rusqlite::Result<Project> {
         origin_repo: row.get(8)?,
         pinned: row.get(9)?,
         last_activity_at: row.get(10)?,
-        permission_level,
-        color: row.get(12)?,
-        setup_command: row.get(13)?,
-        teardown_command: row.get(14)?,
-        worktree_copy_paths: row.get(15)?,
-        worktree_cache_node: row.get(16)?,
-        worktree_cache_rust: row.get(17)?,
-        verification_commands: row.get(18)?,
-        verification_max_attempts: row.get(19)?,
+        color: row.get(11)?,
+        setup_command: row.get(12)?,
+        teardown_command: row.get(13)?,
+        worktree_copy_paths: row.get(14)?,
+        worktree_cache_node: row.get(15)?,
+        worktree_cache_rust: row.get(16)?,
+        verification_commands: row.get(17)?,
+        verification_max_attempts: row.get(18)?,
     })
 }
 
@@ -311,18 +300,6 @@ impl Db {
             tx.execute("UPDATE projects SET pinned = 1 WHERE id = ?1", [id])?;
         }
         tx.commit()?;
-        Ok(())
-    }
-
-    pub fn set_permission_level(&self, id: i64, level: PermissionLevel) -> Result<(), DbError> {
-        let conn = self.conn()?;
-        let changed = conn.execute(
-            "UPDATE projects SET permission_level = ?1 WHERE id = ?2",
-            params![level.as_str(), id],
-        )?;
-        if changed == 0 {
-            return Err(DbError::ProjectNotFound(id));
-        }
         Ok(())
     }
 }

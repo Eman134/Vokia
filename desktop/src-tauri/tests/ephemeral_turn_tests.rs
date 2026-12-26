@@ -263,51 +263,6 @@ fn bypass_da_thread_vale_so_nela() {
 }
 
 #[test]
-fn thread_nao_ultrapassa_a_permissao_do_projeto() {
-    let world = world();
-    world.agent("lumen", BACKUP_MODEL, "");
-    db(&world.app).set_permission_level(world.project, crate::permissions::PermissionLevel::Leitura).unwrap();
-    let room = world.room(&["lumen"]);
-    let send = |mode| {
-        let result = run(execute_ephemeral_turn(world.app.handle(), message(&room, "@lumen ajuste"), Some(mode))).unwrap();
-        assert_eq!(result.error, None, "{mode:?}");
-    };
-
-    send(ExecutionMode::Planning);
-    send(ExecutionMode::Bypass);
-
-    let access = |call: &str| {
-        let args: Vec<&str> = call.split(' ').collect();
-        let value = |flag| args.iter().position(|arg| *arg == flag).map(|at| args[at + 1].to_string());
-        (value("--permission-mode"), value("--disallowedTools"), value("--tools"))
-    };
-    let calls = world.calls();
-    assert_eq!(calls.len(), 2);
-    assert_eq!(access(&calls[0]), access(&calls[1]), "bypass na thread não libera o que o projeto só deixa ler");
-}
-
-#[test]
-fn agente_recebe_o_terminal_em_edicao_e_liberado_e_so_leitura_fica_sem() {
-    use crate::permissions::PermissionLevel::{Edicao, Leitura, Liberado};
-    const SHELL_TOOL: &str = "mcp__vokia__shell";
-    let world = world();
-    world.agent("lumen", BACKUP_MODEL, "");
-    let room = world.room(&["lumen"]);
-
-    for (level, has_shell) in [(Edicao, true), (Liberado, true), (Leitura, false)] {
-        db(&world.app).set_permission_level(world.project, level).unwrap();
-        let turn = message(&room, "@lumen faça o commit");
-        let result = run(execute_ephemeral_turn(world.app.handle(), turn, Some(ExecutionMode::Auto))).unwrap();
-        assert_eq!(result.error, None, "{level:?}");
-
-        let calls = world.calls();
-        let args: Vec<&str> = calls.last().expect("chamada da CLI").split(' ').collect();
-        let allowed = args.iter().position(|arg| *arg == "--allowedTools").map(|at| args[at + 1]).expect("--allowedTools");
-        assert_eq!(allowed.split(',').any(|tool| tool == SHELL_TOOL), has_shell, "{level:?}: {allowed}");
-    }
-}
-
-#[test]
 fn o_modo_da_thread_define_as_ferramentas_e_o_terminal_fica_em_todos() {
     let world = world();
     world.agent("lumen", BACKUP_MODEL, "");

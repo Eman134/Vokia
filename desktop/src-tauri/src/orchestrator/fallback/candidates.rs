@@ -8,7 +8,7 @@ use super::settings::{load_global_active_llm, load_global_fallback};
 use crate::agents::Agent;
 use crate::agents::AgentProfile;
 use crate::agents::Team;
-use crate::permissions::PermissionLevel;
+use crate::permissions::ExecutionMode;
 use crate::providers::ModelTier;
 use crate::providers::ProviderConfig;
 use crate::providers::ProviderRegistry;
@@ -43,7 +43,7 @@ pub fn resolve_candidates(
     state: &AppState,
     global_active: Option<&LlmTarget>,
     global_fallback: &[LlmTarget],
-    permission_level: Option<PermissionLevel>,
+    execution_mode: Option<ExecutionMode>,
 ) -> Vec<ResolvedCandidate> {
     resolve_candidates_with(
         agent,
@@ -52,7 +52,7 @@ pub fn resolve_candidates(
         state,
         global_active,
         global_fallback,
-        permission_level,
+        execution_mode,
         &ModelPolicy::default(),
     )
 }
@@ -65,7 +65,7 @@ pub fn resolve_candidates_with(
     state: &AppState,
     global_active: Option<&LlmTarget>,
     global_fallback: &[LlmTarget],
-    permission_level: Option<PermissionLevel>,
+    execution_mode: Option<ExecutionMode>,
     policy: &ModelPolicy,
 ) -> Vec<ResolvedCandidate> {
     let now_ms = now_millis_u64();
@@ -168,7 +168,7 @@ pub fn resolve_candidates_with(
     }
 
     let is_ember = agent == &Agent::ember();
-    let requires_sandbox = permission_level == Some(PermissionLevel::Liberado);
+    let requires_sandbox = execution_mode == Some(ExecutionMode::Bypass);
     let mut cooldowns = state.cooldowns.lock().unwrap_or_else(|e| e.into_inner());
     let mut seen: HashSet<(String, String)> = HashSet::new();
     let mut result = Vec::new();
@@ -269,9 +269,9 @@ pub(crate) fn effective_tool_transport_for(
     state: &AppState,
     team: &Team,
     agent: &Agent,
-    permission_level: Option<PermissionLevel>,
+    execution_mode: Option<ExecutionMode>,
 ) -> ToolTransport {
-    effective_provider_for(app, state, team, agent, permission_level)
+    effective_provider_for(app, state, team, agent, execution_mode)
         .map(|provider| provider.effective_tool_transport())
         .unwrap_or_default()
 }
@@ -282,7 +282,7 @@ pub(crate) fn effective_provider_for(
     state: &AppState,
     team: &Team,
     agent: &Agent,
-    permission_level: Option<PermissionLevel>,
+    execution_mode: Option<ExecutionMode>,
 ) -> Option<ProviderConfig> {
     let profile = team.profile(agent)?;
     let providers = app.state::<ProviderRegistry>();
@@ -295,7 +295,7 @@ pub(crate) fn effective_provider_for(
         state,
         global_active.as_ref(),
         &global_fallback,
-        permission_level,
+        execution_mode,
     );
     if let Some(first) = candidates.into_iter().next() {
         return Some(first.provider);

@@ -21,8 +21,6 @@ const DELETE_PERMISSION_RULE_COMMAND = 'delete_permission_rule'
 
 export type OriginKind = 'folder' | 'github'
 export type CloneMode = 'link' | 'fork'
-export type PermissionLevel = 'liberado' | 'edicao' | 'leitura'
-
 export interface Project {
   id: number
   name: string
@@ -35,7 +33,6 @@ export interface Project {
   originRepo: string | null
   pinned: boolean
   lastActivityAt: number | null
-  permissionLevel: PermissionLevel
   color: string | null
   setupCommand: string | null
   teardownCommand: string | null

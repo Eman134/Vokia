@@ -244,7 +244,6 @@
     "invalidSetting": "A configuração {key} não aceita o valor {value}.",
     "channelNameTaken": "Já existe um canal #{name} neste projeto.",
     "channelNotFound": "Canal não encontrado.",
-    "invalidPermissionLevel": "O nível de permissão {value} não existe.",
     "invalidBacklogColumn": "O backlog não tem a coluna {value}.",
     "columnNotMovable": "A coluna {value} é automática e não aceita movimento manual.",
     "invalidBacklogPriority": "A prioridade {value} não é válida. Use Baixa, Média, Alta, Urgente ou vazio para limpar.",

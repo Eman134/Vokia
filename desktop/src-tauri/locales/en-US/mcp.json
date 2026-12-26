@@ -221,7 +221,7 @@
     "responsibleSet": "Responsible of card {id} set to {name}."
   },
   "mcpShell": {
-    "unavailable": "The shell tool is not available in this session: the project is at the Read only level or the agent only routes requests.",
+    "unavailable": "The shell tool is not available in this session: the agent only routes requests.",
     "commandCountRange": "Send from 1 to {max}.",
     "emptyCommand": "Empty command in the batch.",
     "commandTooLong": "Command exceeds the character limit: {max}.",

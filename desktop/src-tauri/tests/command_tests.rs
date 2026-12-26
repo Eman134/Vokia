@@ -42,10 +42,10 @@ const MCP_CONFIG_FLAG: &str = "--mcp-config";
 const STRICT_FLAG: &str = "--strict-mcp-config";
 const APPEND_FLAG: &str = "--append-system-prompt";
 const ALLOWED_FLAG: &str = "--allowedTools";
-const LEVELS: [PermissionLevel; 3] = [
-    PermissionLevel::Liberado,
-    PermissionLevel::Edicao,
-    PermissionLevel::Leitura,
+const MODES: [ExecutionMode; 3] = [
+    ExecutionMode::Bypass,
+    ExecutionMode::Auto,
+    ExecutionMode::Planning,
 ];
 
 struct McpFixture {
@@ -115,12 +115,12 @@ fn args_of(access: Access<'_>, mcp: Option<&McpConfigFile>) -> Vec<String> {
     .collect()
 }
 
-fn project_access(level: PermissionLevel) -> ProjectAccess<'static> {
+fn project_access(mode: ExecutionMode) -> ProjectAccess<'static> {
     ProjectAccess {
         dir: Path::new("."),
         attachments: Path::new("."),
         extra_dirs: &[],
-        level,
+        mode,
         builtin_tools: true,
     }
 }
@@ -136,14 +136,14 @@ fn com_mcp_o_arquivo_vem_antes_do_append_e_o_strict_logo_depois_nos_tres_niveis(
     let fixture = mcp_fixture("mcp");
     let config = fixture.session.config().expect("config");
 
-    for level in LEVELS {
-        let args = args_of(Access::Project(project_access(level)), Some(config));
+    for mode in MODES {
+        let args = args_of(Access::Project(project_access(mode)), Some(config));
 
         let at = position(&args, MCP_CONFIG_FLAG);
-        assert_eq!(args[at + 1], config.path().to_string_lossy(), "{level:?}");
-        assert_eq!(args[at + 2], STRICT_FLAG, "{level:?}");
-        assert!(at + 2 < position(&args, APPEND_FLAG), "{level:?}");
-        assert_eq!(args[args.len() - 2], APPEND_FLAG, "{level:?}");
+        assert_eq!(args[at + 1], config.path().to_string_lossy(), "{mode:?}");
+        assert_eq!(args[at + 2], STRICT_FLAG, "{mode:?}");
+        assert!(at + 2 < position(&args, APPEND_FLAG), "{mode:?}");
+        assert_eq!(args[args.len() - 2], APPEND_FLAG, "{mode:?}");
     }
 }
 
@@ -153,7 +153,7 @@ fn caminho_do_arquivo_com_espaco_segue_como_um_unico_argumento() {
     let config = fixture.session.config().expect("config");
 
     let args = args_of(
-        Access::Project(project_access(PermissionLevel::Edicao)),
+        Access::Project(project_access(ExecutionMode::Auto)),
         Some(config),
     );
 
@@ -164,16 +164,16 @@ fn caminho_do_arquivo_com_espaco_segue_como_um_unico_argumento() {
 
 #[test]
 fn sem_mcp_nenhum_argumento_de_mcp_aparece_nos_tres_niveis() {
-    for level in LEVELS {
-        let args = args_of(Access::Project(project_access(level)), None);
+    for mode in MODES {
+        let args = args_of(Access::Project(project_access(mode)), None);
 
         assert!(
             !args
                 .iter()
                 .any(|arg| arg == MCP_CONFIG_FLAG || arg == STRICT_FLAG),
-            "{level:?}"
+            "{mode:?}"
         );
-        assert!(!args.iter().any(|arg| arg.contains("mcp__")), "{level:?}");
+        assert!(!args.iter().any(|arg| arg.contains("mcp__")), "{mode:?}");
     }
 }
 
@@ -193,16 +193,16 @@ fn em_text_only_o_mcp_e_ignorado_mesmo_quando_fornecido() {
 fn o_curinga_mcp_vokia_sozinho_nunca_entra_em_allowed_tools() {
     let fixture = mcp_fixture("mcp");
 
-    for level in LEVELS {
+    for mode in MODES {
         let args = args_of(
-            Access::Project(project_access(level)),
+            Access::Project(project_access(mode)),
             Some(fixture.session.config().expect("config")),
         );
 
         let allowed = &args[position(&args, ALLOWED_FLAG) + 1];
         assert!(
             !allowed.split(',').any(|tool| tool == "mcp__vokia"),
-            "{level:?}: {allowed}"
+            "{mode:?}: {allowed}"
         );
     }
 }
@@ -225,7 +225,7 @@ fn comando_base_e_de_agente_definem_no_proxy_para_o_loopback() {
         &["-p", "oi"],
         "papel",
         "haiku",
-        Access::Project(project_access(PermissionLevel::Leitura)),
+        Access::Project(project_access(ExecutionMode::Planning)),
         Some(fixture.session.config().expect("config")),
     );
 
@@ -268,9 +268,9 @@ const VOKIA_TOOLS: [&str; 28] = [
 fn cada_ferramenta_do_vokia_aparece_em_allowed_tools_nos_tres_niveis() {
     let fixture = mcp_fixture("mcp");
 
-    for level in LEVELS {
+    for mode in MODES {
         let args = args_of(
-            Access::Project(project_access(level)),
+            Access::Project(project_access(mode)),
             Some(fixture.session.config().expect("config")),
         );
 
@@ -279,7 +279,7 @@ fn cada_ferramenta_do_vokia_aparece_em_allowed_tools_nos_tres_niveis() {
         for name in VOKIA_TOOLS {
             assert!(
                 tools.contains(&name),
-                "{level:?}: faltou {name} em {allowed}"
+                "{mode:?}: faltou {name} em {allowed}"
             );
         }
     }
@@ -290,10 +290,10 @@ fn cada_ferramenta_do_vokia_aparece_em_allowed_tools_nos_tres_niveis() {
 fn as_ferramentas_do_mcp_entram_depois_das_do_nivel_sem_remover_nenhuma() {
     let fixture = mcp_fixture("mcp");
 
-    for level in LEVELS {
-        let without = args_of(Access::Project(project_access(level)), None);
+    for mode in MODES {
+        let without = args_of(Access::Project(project_access(mode)), None);
         let with = args_of(
-            Access::Project(project_access(level)),
+            Access::Project(project_access(mode)),
             Some(fixture.session.config().expect("config")),
         );
 
@@ -302,7 +302,7 @@ fn as_ferramentas_do_mcp_entram_depois_das_do_nivel_sem_remover_nenhuma() {
         assert_eq!(
             with[position(&with, ALLOWED_FLAG) + 1],
             expected,
-            "{level:?}"
+            "{mode:?}"
         );
     }
 }
@@ -317,7 +317,7 @@ fn argumentos_do_usuario_entram_antes_de_tools_allowed_tools_e_append_system_pro
         &["-p", "oi"],
         "Tech Lead",
         "sonnet",
-        Access::Project(project_access(PermissionLevel::Edicao)),
+        Access::Project(project_access(ExecutionMode::Auto)),
         Some(fixture.session.config().expect("config")),
     );
     let args: Vec<String> = command
@@ -383,18 +383,18 @@ fn worker_recebe_em_allowed_tools_so_as_ferramentas_de_trabalho() {
 fn sem_ferramentas_nativas_o_agente_fica_so_com_o_mcp_nos_tres_niveis() {
     let fixture = mcp_fixture("mcp");
 
-    for level in LEVELS {
+    for mode in MODES {
         let access = ProjectAccess {
             builtin_tools: false,
-            ..project_access(level)
+            ..project_access(mode)
         };
         let args = args_of(Access::Project(access), Some(fixture.session.config().expect("config")));
 
         let at = position(&args, "--tools");
-        assert_eq!(args[at + 1], "", "{level:?}");
-        assert_eq!(args.iter().filter(|arg| *arg == "--tools").count(), 1, "{level:?}");
+        assert_eq!(args[at + 1], "", "{mode:?}");
+        assert_eq!(args.iter().filter(|arg| *arg == "--tools").count(), 1, "{mode:?}");
         let allowed = &args[position(&args, ALLOWED_FLAG) + 1];
-        assert!(allowed.contains("mcp__vokia__delegate"), "{level:?}: {allowed}");
+        assert!(allowed.contains("mcp__vokia__delegate"), "{mode:?}: {allowed}");
     }
 }
 
@@ -408,7 +408,7 @@ fn agente_desliga_a_busca_adiada_de_ferramentas_da_cli() {
             .and_then(|(_, value)| value.map(|value| value.to_string_lossy().into_owned()))
     };
 
-    for access in [Access::TextOnly, Access::Project(project_access(PermissionLevel::Edicao))] {
+    for access in [Access::TextOnly, Access::Project(project_access(ExecutionMode::Auto))] {
         let command = agent_command(Path::new("claude"), &[], &["-p", "oi"], "papel", "haiku", access, None);
         assert_eq!(tool_search(&command).as_deref(), Some("false"));
     }
@@ -538,12 +538,12 @@ fn spawn_silent_executa_no_windows_e_captura_stdout_stderr_e_status() {
 
 #[test]
 fn nenhum_nivel_recebe_o_bash_nativo_da_cli() {
-    for level in LEVELS {
-        let args = args_of(Access::Project(project_access(level)), None);
+    for mode in MODES {
+        let args = args_of(Access::Project(project_access(mode)), None);
         let tools = &args[position(&args, "--tools") + 1];
         let allowed = &args[position(&args, ALLOWED_FLAG) + 1];
-        assert!(!tools.split(',').any(|tool| tool == "Bash"), "{level:?}: {tools}");
-        assert!(!allowed.contains("Bash("), "{level:?}: {allowed}");
+        assert!(!tools.split(',').any(|tool| tool == "Bash"), "{mode:?}: {tools}");
+        assert!(!allowed.contains("Bash("), "{mode:?}: {allowed}");
     }
 }
 

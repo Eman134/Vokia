@@ -97,7 +97,7 @@ pub(super) async fn run_parallel_item(
     let (objective, variables) = batch_task(state, batch).unwrap_or_else(|| (request.to_string(), Vec::new()));
     let definition = parallel_definition(&key.agent, objective, variables);
     let origin = ExecutionOrigin { item_id: item_id.map(str::to_string), channel_id, ..ExecutionOrigin::project(key.project_id) };
-    let level = state.permissions.access_level(app, &origin, project.permission_level);
+    let mode = state.permissions.mode(app, &origin);
     let exchange = Exchange {
         app,
         state,
@@ -105,7 +105,7 @@ pub(super) async fn run_parallel_item(
             dir: &working,
             attachments: &attachments_dir,
             extra_dirs: &[],
-            level,
+            mode,
             builtin_tools: true,
         },
         project_context: &context,
@@ -136,7 +136,7 @@ fn tool_mode_for(exchange: &Exchange<'_>, agent: &Agent) -> ToolPromptMode {
         exchange.state,
         exchange.team,
         agent,
-        Some(exchange.project.level),
+        Some(exchange.project.mode),
     );
     match transport {
         ToolTransport::McpNative => ToolPromptMode::Mcp,

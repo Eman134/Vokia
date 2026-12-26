@@ -28,7 +28,6 @@ pub enum DbError {
     InvalidSetting(String, String),
     ChannelNameTaken(String),
     ChannelNotFound,
-    InvalidPermissionLevel(String),
     InvalidBacklogColumn(String),
     ColumnNotMovable(String),
     InvalidBacklogPriority(String),
@@ -247,11 +246,6 @@ impl DbError {
                 i18n::format(locale, "dbError.channelNameTaken", &[("name", name)])
             }
             DbError::ChannelNotFound => i18n::text(locale, "dbError.channelNotFound").to_string(),
-            DbError::InvalidPermissionLevel(value) => i18n::format(
-                locale,
-                "dbError.invalidPermissionLevel",
-                &[("value", &format!("{value:?}"))],
-            ),
             DbError::InvalidBacklogColumn(value) => i18n::format(
                 locale,
                 "dbError.invalidBacklogColumn",

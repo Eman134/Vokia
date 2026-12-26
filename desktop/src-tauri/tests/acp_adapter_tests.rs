@@ -21,7 +21,7 @@ use crate::orchestrator::adapters::acp::{
 };
 use crate::orchestrator::adapters::ProviderAdapter;
 use crate::orchestrator::turn_plan::TurnPlanStepStatus;
-use crate::permissions::PermissionLevel;
+use crate::permissions::ExecutionMode;
 use crate::providers::{ProviderProtocol, ProviderRegistry};
 use crate::session_key::SessionKey;
 
@@ -287,7 +287,7 @@ fn opencode_flavor_desativa_ferramentas_via_opencode_config_temporario_sem_tocar
                 dir: &project_dir,
                 attachments: &attachments_dir,
                 extra_dirs: &[],
-                level: PermissionLevel::Liberado,
+                mode: ExecutionMode::Bypass,
                 builtin_tools: true,
             }),
             Some(&relay),
@@ -402,11 +402,11 @@ rl.on('line', (line) => {
         assert_eq!(models[1], "google/gemini-free:free");
         assert_eq!(models[2], "openai/gpt-6-astra");
 
-        // 2. Execução em Leitura, Edição e Liberado
-        for (level, expected_opt) in [
-            (PermissionLevel::Leitura, "reject-once"),
-            (PermissionLevel::Edicao, "allow-once"),
-            (PermissionLevel::Liberado, "allow-once"),
+        // 2. Execução em Planejamento, Auto e Bypass
+        for (mode, expected_opt) in [
+            (ExecutionMode::Planning, "reject-once"),
+            (ExecutionMode::Auto, "allow-once"),
+            (ExecutionMode::Bypass, "allow-once"),
         ] {
             let pid = AtomicU32::new(0);
             let reply = pool
@@ -419,7 +419,7 @@ rl.on('line', (line) => {
                         dir: &project_dir,
                         attachments: &attachments_dir,
                         extra_dirs: &[],
-                        level,
+                        mode,
                         builtin_tools: true,
                     }),
                     "teste",
@@ -481,7 +481,7 @@ async fn burst_or_death_turn(extra_args: &[&str]) -> Result<Reply, ClaudeError> 
         dir: &project_dir,
         attachments: &attachments_dir,
         extra_dirs: &[],
-        level: PermissionLevel::Liberado,
+        mode: ExecutionMode::Bypass,
         builtin_tools: true,
     });
     let pid = AtomicU32::new(0);
@@ -554,7 +554,7 @@ fn gemini_flavor_rotulo_gemini_args_e_preset_gemini_cli_e_retrocompatibilidade()
                 dir: &project_dir,
                 attachments: &attachments_dir,
                 extra_dirs: &[],
-                level: PermissionLevel::Edicao,
+                mode: ExecutionMode::Auto,
                 builtin_tools: true,
             }),
             None,
@@ -584,7 +584,7 @@ fn gemini_flavor_rotulo_gemini_args_e_preset_gemini_cli_e_retrocompatibilidade()
             dir: &project_dir,
             attachments: &attachments_dir,
             extra_dirs: &[],
-            level: PermissionLevel::Liberado,
+            mode: ExecutionMode::Bypass,
             builtin_tools: true,
         }),
         None,

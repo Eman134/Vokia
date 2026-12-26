@@ -87,7 +87,7 @@ const openConsole = async (name) => {
 }
 
 // O CLI falso só reconhece o comando no começo do pedido: a menção "@ember " pela barra o quebra (^trabalhe).
-// Por isso o destinatário vai em `to`, como em permissoes.cdp.mjs; o invoke fica em voo (o turno é observado pela UI).
+// Por isso o destinatário vai em `to`; o invoke fica em voo (o turno é observado pela UI).
 const MENTION_RE = /^@(\S+) (.*)$/
 async function sendText(text) {
   const [, agent, request] = MENTION_RE.exec(text)

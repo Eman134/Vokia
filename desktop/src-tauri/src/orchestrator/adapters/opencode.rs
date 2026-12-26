@@ -8,7 +8,7 @@ use crate::claude::{
     TurnUsage,
 };
 use crate::mcp::McpSession;
-use crate::permissions::PermissionLevel;
+use crate::permissions::ExecutionMode;
 use crate::providers::ProviderConfig;
 
 #[cfg_attr(not(test), allow(dead_code))] // usado só nos testes
@@ -49,9 +49,9 @@ pub(crate) fn build_command_with_resume(
         command.args(["-s", sid]);
     }
     if let Access::Project(project) = access {
-        if project.level == PermissionLevel::Liberado {
+        if project.mode == ExecutionMode::Bypass {
             return Err(ClaudeError::Reported(
-                "OpenCode não oferece sandbox nem controle de aprovação equivalente para o nível Liberado."
+                "OpenCode não oferece sandbox nem controle de aprovação equivalente para o modo Bypass total."
                     .to_string(),
             ));
         }

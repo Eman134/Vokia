@@ -38,7 +38,7 @@ pub(super) fn speaker_usage_limit_paused(
         exchange.state,
         global_active.as_ref(),
         &global_fallback,
-        Some(exchange.project.level),
+        Some(exchange.project.mode),
         &ModelPolicy {
             agent: Some(speaker.clone()),
             route: None,

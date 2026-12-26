@@ -11,10 +11,6 @@ pub(in crate::commands::dispatcher) fn schema_web_search(locale: Locale) -> Valu
                 "type": "string",
                 "description": text(locale, "dispatcher.schemas.webSearchQuery"),
             },
-            "projectId": {
-                "type": "integer",
-                "description": text(locale, "dispatcher.schemas.optionalBoundProjectId"),
-            },
         }),
         &["query"],
     )

@@ -1,6 +1,5 @@
 use super::projects_context;
 use crate::db::Project;
-use crate::permissions::PermissionLevel;
 
 fn project(id: i64, name: &str, path: &str) -> Project {
     Project {
@@ -15,7 +14,6 @@ fn project(id: i64, name: &str, path: &str) -> Project {
         origin_repo: None,
         pinned: false,
         last_activity_at: None,
-        permission_level: PermissionLevel::Edicao,
         color: None,
         setup_command: None,
         teardown_command: None,

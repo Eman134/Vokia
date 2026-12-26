@@ -15,7 +15,6 @@ use crate::db::{root_command, ApprovalHistory, Db, DbError, DbState};
 use crate::events::{Agent, AgentState, PermissionOutcome, VokiaEvent, EVENT_NAME};
 use crate::orchestrator::now_millis;
 use crate::projects::worktree::project_worktrees_dir;
-use super::level::PermissionLevel;
 use super::mode::ExecutionMode;
 use super::scope::{ExecutionOrigin, ExecutionScope};
 use super::planning::{planning_outcome, PlanningOutcome, PLANNING_DENIAL};
@@ -375,11 +374,6 @@ impl PermissionBroker {
         deciding_scope(&modes, origin)
             .and_then(|scope| modes.get(&scope).copied())
             .unwrap_or_else(|| stored_mode(app, origin.project_id))
-    }
-
-    // O modo decide o acesso do turno; o nível do projeto só pode restringir mais.
-    pub fn access_level(&self, app: &AppHandle, origin: &ExecutionOrigin, project: PermissionLevel) -> PermissionLevel {
-        self.mode(app, origin).access_level().most_restrictive(project)
     }
 
     pub fn set_prototype_mode(&self, project_id: i64, active: bool) -> Result<(), PermissionError> {

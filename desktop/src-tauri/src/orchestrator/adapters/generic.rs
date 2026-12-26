@@ -10,7 +10,7 @@ use crate::claude::{
 };
 use crate::mcp::McpSession;
 use crate::orchestrator::adapters::isolation::ISOLATED_SANDBOX_KEY;
-use crate::permissions::PermissionLevel;
+use crate::permissions::ExecutionMode;
 use crate::providers::ProviderConfig;
 
 pub(crate) fn build_command(
@@ -23,9 +23,9 @@ pub(crate) fn build_command(
     provider: &ProviderConfig,
 ) -> Result<(Command, Option<String>), ClaudeError> {
     if let Access::Project(project) = access {
-        if project.level == PermissionLevel::Liberado && !provider.supports_sandbox {
+        if project.mode == ExecutionMode::Bypass && !provider.supports_sandbox {
             return Err(ClaudeError::Reported(format!(
-                "{} não oferece sandbox equivalente para o nível Liberado.",
+                "{} não oferece sandbox equivalente para o modo Bypass total.",
                 provider.label
             )));
         }
@@ -45,7 +45,7 @@ pub(crate) fn build_command(
             (
                 project.dir.to_str().unwrap_or(""),
                 project.attachments.to_str().unwrap_or(""),
-                project.level.as_str(),
+                project.mode.as_str(),
             )
         }
     };

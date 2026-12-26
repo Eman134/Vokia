@@ -641,28 +641,6 @@ fn a_tela_vence_o_projeto_e_a_etapa_segue_o_card_e_o_canal() {
 }
 
 #[test]
-fn o_acesso_do_turno_segue_o_modo_da_tela_e_o_projeto_so_restringe() {
-    use crate::permissions::PermissionLevel::{Edicao, Leitura, Liberado};
-    let world = world();
-    let broker = &world.app.state::<AppState>().permissions;
-    let handle = world.app.handle();
-    let channel = ExecutionOrigin { channel_id: Some(7), ..origin(&world) };
-
-    set_mode(&world, ExecutionMode::Auto);
-    for (mode, level) in [
-        (ExecutionMode::Planning, Leitura),
-        (ExecutionMode::Manual, Edicao),
-        (ExecutionMode::Auto, Edicao),
-        (ExecutionMode::Bypass, Liberado),
-    ] {
-        broker.set_mode(handle, channel.clone(), mode).unwrap();
-        assert_eq!(broker.access_level(handle, &channel, Liberado), level, "{mode:?}");
-        assert_eq!(broker.access_level(handle, &channel, Leitura), Leitura, "{mode:?}");
-        assert_eq!(broker.access_level(handle, &origin(&world), Liberado), Edicao, "{mode:?} vazou do canal");
-    }
-}
-
-#[test]
 fn projeto_sem_modo_escolhido_usa_o_padrao_salvo_dele_e_depois_o_global() {
     let world = world();
     let broker = PermissionBroker::default();

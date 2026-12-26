@@ -302,7 +302,7 @@ impl SessionPool {
         }
         let context = project_context(&project, tree.as_ref());
         let ember_context = project_context_without_tree(&project);
-        let level = state.permissions.access_level(app, &ExecutionOrigin::project(project_id), project.permission_level);
+        let mode = state.permissions.mode(app, &ExecutionOrigin::project(project_id));
         let providers = app.state::<ProviderRegistry>();
         let global_active = load_global_active_llm(app);
         let global_fallback = load_global_fallback(app);
@@ -317,7 +317,7 @@ impl SessionPool {
                 &state,
                 global_active.as_ref(),
                 &global_fallback,
-                level,
+                mode,
             ) else {
                 continue;
             };
@@ -347,7 +347,7 @@ impl SessionPool {
                         project_id,
                         &project_dir,
                         &attachments_dir,
-                        level,
+                        mode,
                         &agent,
                         profile,
                         &team,

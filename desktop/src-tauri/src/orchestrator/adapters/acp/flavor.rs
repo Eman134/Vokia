@@ -8,6 +8,7 @@ use tokio::process::Command;
 
 use crate::claude::{base_command, Access, ClaudeError};
 use crate::mcp::{ExternalMcpServer, RelayEndpoint};
+use crate::permissions::ExecutionMode;
 use crate::providers::ProviderConfig;
 
 pub const FLAVOR_OPENCODE: &str = "opencode";
@@ -302,14 +303,13 @@ impl AcpFlavor for GeminiFlavor {
                             command.arg("--add-dir").arg(extra_dir);
                         }
                     }
-                    match project.level {
-                        crate::permissions::PermissionLevel::Leitura
-                        | crate::permissions::PermissionLevel::Edicao => {
+                    match project.mode {
+                        ExecutionMode::Planning | ExecutionMode::Manual | ExecutionMode::Auto => {
                             if !has_flag(user_args, "--sandbox") {
                                 command.arg("--sandbox");
                             }
                         }
-                        crate::permissions::PermissionLevel::Liberado => {
+                        ExecutionMode::Bypass => {
                             if !has_flag(user_args, "--dangerously-skip-permissions") {
                                 command.arg("--dangerously-skip-permissions");
                             }

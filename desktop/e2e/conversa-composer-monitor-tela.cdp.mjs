@@ -29,7 +29,7 @@ const MANY_AGENTS = [
     builtin: false,
   })),
 ]
-const PROJECT = { id: PROJECT_ID, name: 'conversa-e2e', path: 'C:/conversa-e2e', selected: true, createdAt: 0, symbol: 'folder', description: '', originKind: 'folder', originRepo: null, pinned: true, lastActivityAt: null, permissionLevel: 'edicao' }
+const PROJECT = { id: PROJECT_ID, name: 'conversa-e2e', path: 'C:/conversa-e2e', selected: true, createdAt: 0, symbol: 'folder', description: '', originKind: 'folder', originRepo: null, pinned: true, lastActivityAt: null }
 const BACKLOG_ITEM = { id: 'T1', title: 'Checkout com estorno', column: 'Backlog', who: 'voce', state: 'vazio', tags: [], criteria: [], activity: [] }
 
 // Tauri IPC é dependência externa: o stub responde neutro e devolve o time grande para o seletor.

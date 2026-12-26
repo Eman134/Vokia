@@ -14,7 +14,7 @@ use crate::agents::{
 use crate::claude::{agent_command, Access, ProjectAccess};
 use crate::mcp::support::build_app;
 use crate::orchestrator::adapters::{antigravity, codex};
-use crate::permissions::PermissionLevel;
+use crate::permissions::ExecutionMode;
 use crate::providers::ProviderRegistry;
 
 static NEXT_DIR: AtomicU32 = AtomicU32::new(0);
@@ -299,7 +299,7 @@ fn extra_dirs_are_passed_as_add_dir_to_adapters() {
         dir: Path::new("C:/project"),
         attachments: Path::new("C:/attachments"),
         extra_dirs: &extra,
-        level: PermissionLevel::Edicao,
+        mode: ExecutionMode::Auto,
         builtin_tools: true,
     });
 

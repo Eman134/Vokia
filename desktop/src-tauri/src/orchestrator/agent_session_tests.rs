@@ -58,7 +58,7 @@ fn tok4_provider_sessions_are_scoped_and_prefixed_ids_are_not_claude_resumes() {
     };
     store.save(&stored).expect("sessão prefixada deve ser gravada");
     let mut session = AgentSession::default();
-    let place = Place::for_preload(PathBuf::from("C:/test/project"), crate::permissions::PermissionLevel::Edicao);
+    let place = Place::for_preload(PathBuf::from("C:/test/project"), crate::permissions::ExecutionMode::Auto);
     let provider_key = ("claude".to_string(), "model-a".to_string());
 
     let attempt = support::run(session.first_attempt(&store, &place, &provider_key))
@@ -287,7 +287,7 @@ fn alternar_entre_cards_na_mesma_instancia_retoma_a_conversa_de_cada_um() {
     }).expect("projeto").id;
     let store = SessionStore { app: app.handle(), key: SessionKey { project_id, agent: Agent::from_stored("lumen").expect("agente") } };
     let provider_key = ("claude".to_string(), "model-a".to_string());
-    let place = |item: &str| Place { dir: PathBuf::from("C:/test/project"), item_id: Some(item.to_string()), level: crate::permissions::PermissionLevel::Edicao };
+    let place = |item: &str| Place { dir: PathBuf::from("C:/test/project"), item_id: Some(item.to_string()), mode: crate::permissions::ExecutionMode::Auto };
     let mut session = AgentSession::default();
     let first_place = place("A");
     store.save("sessao-A").unwrap();
@@ -309,6 +309,16 @@ fn alternar_entre_cards_na_mesma_instancia_retoma_a_conversa_de_cada_um() {
     drop(store);
     drop(app);
     let _ = std::fs::remove_dir_all(&data_dir);
+}
+
+#[test]
+fn so_planejamento_e_bypass_pedem_outra_sessao() {
+    use crate::permissions::ExecutionMode::{Auto, Bypass, Manual, Planning};
+    let place = |mode| Place::for_preload(PathBuf::from("C:/test/project"), mode);
+
+    assert!(place(Manual) == place(Auto), "as duas abrem a CLI igual: a sessão continua");
+    assert!(place(Auto) != place(Planning));
+    assert!(place(Auto) != place(Bypass));
 }
 
 #[test]

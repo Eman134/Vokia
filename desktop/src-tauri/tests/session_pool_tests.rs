@@ -8,7 +8,7 @@ use crate::agents::{replica_id, Agent, AgentProfile, AgentRegistry, Team};
 use crate::db::{OrchestrationSettings, OrchestrationSnapshot, Team as OrchTeam};
 use crate::orchestrator::agent_session::Place;
 use crate::orchestrator::fallback::{now_millis_u64, LlmTarget, OverrideReason, TemporaryOverride};
-use crate::permissions::PermissionLevel;
+use crate::permissions::ExecutionMode;
 use crate::providers::{ProviderProtocol, ProviderRegistry, ToolTransport};
 use crate::state::AppState;
 
@@ -178,7 +178,7 @@ fn preload_candidate_aceita_primario_claude_sem_cooldown() {
         &state,
         Some(&active),
         &[],
-        PermissionLevel::Edicao,
+        ExecutionMode::Auto,
     );
 
     let candidate = candidate.expect("deve aceitar claude primário");
@@ -217,7 +217,7 @@ fn preload_candidate_trata_primario_stateless_identificando_protocolo() {
         &state,
         Some(&active),
         &fallback,
-        PermissionLevel::Edicao,
+        ExecutionMode::Auto,
     );
 
     let candidate = candidate.expect("deve resolver o primário configurado");
@@ -261,7 +261,7 @@ fn preload_candidate_regras_de_fallback_e_cooldown() {
         &state,
         Some(&active_codex),
         &fallback_claude,
-        PermissionLevel::Edicao,
+        ExecutionMode::Auto,
     );
     let candidate_fallback_claude =
         candidate_fallback_claude.expect("fallback para claude disponível");
@@ -285,7 +285,7 @@ fn preload_candidate_regras_de_fallback_e_cooldown() {
         &state,
         Some(&active_codex),
         &fallback_claude,
-        PermissionLevel::Edicao,
+        ExecutionMode::Auto,
     );
     let candidate_global_fallback =
         candidate_global_fallback.expect("fallback global para sonnet disponível");
@@ -317,7 +317,7 @@ fn preload_candidate_regras_de_fallback_e_cooldown() {
         &state2,
         Some(&active_sonnet),
         &[],
-        PermissionLevel::Edicao,
+        ExecutionMode::Auto,
     );
     let candidate_haiku = candidate_haiku.expect("fallback para perfil base claude/haiku");
     assert_eq!(candidate_haiku.cli, "claude");
@@ -341,7 +341,7 @@ fn preload_candidate_regras_de_fallback_e_cooldown() {
         &state2,
         Some(&active_sonnet),
         &[],
-        PermissionLevel::Edicao,
+        ExecutionMode::Auto,
     );
     assert!(
         candidate_none.is_none(),
@@ -389,7 +389,7 @@ fn preload_candidate_aceita_override_temporario_e_respeita_cooldown() {
         &state,
         None,
         &[],
-        PermissionLevel::Edicao,
+        ExecutionMode::Auto,
     );
     let candidate = candidate.expect("override temporário ativo");
     assert_eq!(candidate.cli, "claude");
@@ -408,7 +408,7 @@ fn preload_candidate_aceita_override_temporario_e_respeita_cooldown() {
         &state,
         None,
         &[],
-        PermissionLevel::Edicao,
+        ExecutionMode::Auto,
     );
     let candidate_after_cooldown = candidate_after_cooldown.expect("cai para o perfil base");
     assert_ne!(candidate_after_cooldown.model, "claude-opus-4-5");
@@ -417,7 +417,7 @@ fn preload_candidate_aceita_override_temporario_e_respeita_cooldown() {
 }
 
 #[test]
-fn preload_candidate_respeita_has_tools_do_ember_e_sandbox_em_liberado() {
+fn preload_candidate_respeita_has_tools_do_ember_e_sandbox_em_bypass() {
     let (team, dir) = test_team();
     let ember = Agent::ember();
     let ember_profile = &on_claude(team.profile(&ember).expect("perfil do ember"));
@@ -444,14 +444,14 @@ fn preload_candidate_respeita_has_tools_do_ember_e_sandbox_em_liberado() {
         &state,
         Some(&no_tools_target),
         &[],
-        PermissionLevel::Edicao,
+        ExecutionMode::Auto,
     );
     // Deve pular claude-no-tools e cair no perfil padrão do ember
     let candidate_ember = candidate_ember.expect("ember encontra provedor válido");
     assert_ne!(candidate_ember.cli, "claude-no-tools");
     assert!(candidate_ember.provider.has_tools());
 
-    // 2. Provedor sem suporte a sandbox (opencode) é recusado no nível Liberado
+    // 2. Provedor sem suporte a sandbox (opencode) é recusado no modo Bypass total
     let argo = Agent::from_stored("argo").expect("argo");
     let axiom_profile = &on_claude(team.profile(&argo).expect("perfil de Argo"));
     let opencode_target = LlmTarget {
@@ -467,21 +467,21 @@ fn preload_candidate_respeita_has_tools_do_ember_e_sandbox_em_liberado() {
         reasoning_effort: None,
     }];
 
-    let candidate_liberado = preload_candidate(
+    let candidate_bypass = preload_candidate(
         &argo,
         axiom_profile,
         &providers,
         &state,
         Some(&opencode_target),
         &fallback_claude,
-        PermissionLevel::Liberado,
+        ExecutionMode::Bypass,
     );
-    let candidate_liberado = candidate_liberado.expect("candidato em nível Liberado");
+    let candidate_bypass = candidate_bypass.expect("candidato em modo Bypass total");
     assert_eq!(
-        candidate_liberado.cli, "opencode",
-        "opencode via ACP agora suporta nível Liberado com sandbox/aprovações"
+        candidate_bypass.cli, "opencode",
+        "opencode via ACP agora suporta modo Bypass total com sandbox/aprovações"
     );
-    assert!(candidate_liberado.provider.supports_sandbox);
+    assert!(candidate_bypass.provider.supports_sandbox);
 
     let _ = std::fs::remove_dir_all(dir);
 }
@@ -513,7 +513,7 @@ fn agent_session_adopt_e_is_unused_preload() {
     let mut session = AgentSession::default();
     assert!(!session.is_unused_preload());
 
-    session.place = Some(Place::for_preload(PathBuf::from("/test/project"), crate::permissions::PermissionLevel::Edicao));
+    session.place = Some(Place::for_preload(PathBuf::from("/test/project"), crate::permissions::ExecutionMode::Auto));
     session.provider_key = Some(("claude".into(), "claude-sonnet-4-5".into()));
     assert!(session.last_used.is_none());
     assert_eq!(session.messages, 0);
@@ -547,7 +547,7 @@ fn live_slot(pool: &SessionPool, agent: &Agent, last_used: Option<std::time::Ins
     session.adopt_preload(
         idle_stand_in(),
         Some("sessao-anterior".into()),
-        Place::for_preload(PathBuf::from("/test/project"), crate::permissions::PermissionLevel::Edicao),
+        Place::for_preload(PathBuf::from("/test/project"), crate::permissions::ExecutionMode::Auto),
         ("claude".into(), "haiku".into()),
     );
     session.last_used = last_used;

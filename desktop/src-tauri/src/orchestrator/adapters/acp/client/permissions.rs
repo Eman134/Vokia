@@ -1,7 +1,7 @@
 use serde_json::{json, Value as Json};
 
 use crate::claude::{Access, PermissionRequest, PermissionVerdict};
-use crate::permissions::{PermissionGate, PermissionLevel};
+use crate::permissions::{ExecutionMode, PermissionGate};
 
 pub(super) async fn handle_permission_request(
     params: &Json,
@@ -47,9 +47,8 @@ pub(super) async fn handle_permission_request(
             .await
     } else {
         match access {
-            Access::Project(p) if p.level == PermissionLevel::Liberado => PermissionVerdict::Allow,
-            Access::Project(p) if p.level == PermissionLevel::Edicao => PermissionVerdict::Allow,
-            _ => PermissionVerdict::Deny(Some("modo leitura sem aprovação interativa".to_string())),
+            Access::Project(p) if p.mode != ExecutionMode::Planning => PermissionVerdict::Allow,
+            _ => PermissionVerdict::Deny(Some("modo planejamento sem aprovação interativa".to_string())),
         }
     };
 

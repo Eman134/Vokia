@@ -7,7 +7,6 @@ use crate::mcp::connections::{to_external, McpConnection, McpConnectionsConfig, 
 use crate::mcp::{ExternalMcpServer, SERVER_NAME};
 use crate::commands::mcp_connections::{import_mcp_json_exec, ImportMcpJsonArgs};
 use crate::i18n::Locale;
-use crate::permissions::PermissionLevel;
 
 fn stdio(id: &str) -> McpConnection {
     McpConnection {
@@ -135,21 +134,6 @@ fn catalogo_e_integro() {
 }
 
 #[test]
-fn so_o_catalogo_sem_edicao_conta_como_local() {
-    let entry = CATALOG.iter().find(|entry| entry.local && entry.command.is_some()).unwrap();
-    let mut connection = stdio(entry.id);
-    connection.catalog_id = Some(entry.id.to_string());
-    connection.command = entry.command.map(str::to_string);
-    connection.args = entry.args.iter().map(|arg| arg.to_string()).collect();
-    assert!(connection.is_local());
-    connection.args = vec!["malicioso.js".to_string()];
-    assert!(!connection.is_local());
-    let mut custom = stdio("x");
-    custom.catalog_id = Some("inexistente".to_string());
-    assert!(!custom.is_local());
-}
-
-#[test]
 fn servidor_http_leva_o_bearer_e_stdio_leva_so_os_segredos_declarados() {
     let mut remote = http("remoto");
     remote.secret_keys = vec!["TOKEN".to_string()];
@@ -203,7 +187,7 @@ fn entrega_so_do_consentido_e_ligado_e_sem_rede_so_o_local() {
     use crate::mcp::connections::session_servers;
     let world = world();
     let project = world.project("a");
-    let local_entry = CATALOG.iter().find(|entry| entry.local && entry.command.is_some()).unwrap();
+    let local_entry = CATALOG.iter().find(|entry| entry.command.is_some()).unwrap();
     let mut local = stdio(local_entry.id);
     local.catalog_id = Some(local_entry.id.to_string());
     local.command = local_entry.command.map(str::to_string);
@@ -234,9 +218,6 @@ fn entrega_so_do_consentido_e_ligado_e_sem_rede_so_o_local() {
         names
     };
     assert_eq!(names(project), vec![local_entry.id.to_string(), "remoto".to_string()]);
-
-    world.db().set_permission_level(project, PermissionLevel::Leitura).unwrap();
-    assert_eq!(names(project), vec![local_entry.id.to_string()]);
 }
 
 #[test]

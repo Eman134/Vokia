@@ -192,7 +192,7 @@ O núcleo fica em `orchestrator/` (turnos, sessões, fluxo, continuação) e `or
 | **Auto** (padrão) | Aprova o que é seguro dentro do projeto e só pergunta nos pedidos mais exigentes (classificação de risco em `permissions/risk.rs`). |
 | **Bypass total** | Aprova tudo sozinho. Exige confirmação e mostra aviso. |
 
-- Projeto novo nasce com todos os comandos liberados: o que decide cada pedido é o modo de execução. O modo padrão do projeto é escolhido na criação (Auto) e fica salvo; cada canal, card ou thread pode ter o seu até o app fechar.
+- O modo de execução é o único controle de permissão: não existe nível de acesso separado no projeto. O modo padrão do projeto é escolhido na criação (Auto) e fica salvo; cada canal, card ou thread pode ter o seu até o app fechar.
 - Todo agente técnico tem terminal. O modo também define o acesso da CLI: Planejamento só lê, Manual e Auto passam pela aprovação e só o Bypass desliga os pedidos.
 - Decisões de permissão aceitam Permitir, Negar com motivo e **Sempre neste projeto**, inclusive por comando raiz (`git *`), recusando operadores compostos. As regras ficam num modal compacto com o último uso e podem ser removidas.
 - Fora do worktree e da pasta do projeto, o acesso pede aprovação.

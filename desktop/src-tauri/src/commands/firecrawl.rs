@@ -16,7 +16,7 @@ use crate::projects::worktree;
 use crate::reader::{self, ReadError};
 use crate::mcp::{ExternalMcpServer, McpToolClient};
 use crate::orchestrator::firecrawl_consent::request_consent;
-use crate::orchestrator::web_search::{truncate_chars, restricted_network_error};
+use crate::orchestrator::web_search::truncate_chars;
 use crate::state::AppState;
 
 const CALL_TIMEOUT: Duration = Duration::from_secs(120);
@@ -87,17 +87,13 @@ pub(crate) async fn firecrawl_read(
         return Err(i18n::text(locale, "commands.firecrawl.missingTool").to_string());
     }
     let project_id = bound_project_id.or(args.project_id);
-    let (settings, restricted) = {
+    let settings = {
         let state = app.state::<DbState>();
-        let db = state.require().map_err(|error| error.to_string())?;
-        (
-            firecrawl::load_settings(db),
-            project_id.is_some_and(|id| firecrawl::is_network_restricted(db, id)),
-        )
+        firecrawl::load_settings(state.require().map_err(|error| error.to_string())?)
     };
     let arguments = args.arguments.unwrap_or_else(|| json!({}));
 
-    let native_shortfall = match native_read(app, &tool, &arguments, project_id, restricted, locale).await? {
+    let native_shortfall = match native_read(app, &tool, &arguments, project_id, locale).await? {
         None => None,
         Some(Ok(text)) => return Ok(respond(ReadEngine::Vokia, None, tool, &text, max_chars)),
         Some(Err(ReadError::Failed(message))) => return Err(message),
@@ -107,9 +103,6 @@ pub(crate) async fn firecrawl_read(
         Some(reason) => format!("{reason}\n\n{message}"),
         None => message,
     };
-    if restricted {
-        return Err(with_reason(restricted_network_error(locale)));
-    }
     ensure_consent(app, caller, project_id, &tool, settings.consent, locale).map_err(with_reason)?;
 
     let (backend, server) = firecrawl::resolve(&settings);
@@ -142,13 +135,9 @@ async fn native_read(
     tool: &str,
     arguments: &Value,
     project_id: Option<i64>,
-    restricted: bool,
     locale: Locale,
 ) -> Result<Option<Result<String, ReadError>>, String> {
     let outcome = if tool == firecrawl::SCRAPE_TOOL {
-        if restricted {
-            return Err(restricted_network_error(locale));
-        }
         let url = arguments
             .get(URL_ARG)
             .and_then(Value::as_str)
