@@ -152,9 +152,14 @@ jobs:
 
       # Os pulados depois de live_session digitam num terminal real (ConPTY), que no runner fecha logo após abrir.
       # Continuam rodando na máquina de desenvolvimento.
+      # Fora do bash: o do Git ativa o privilégio de backup do administrador, que ignora permissões negadas em pastas
+      # e quebra o teste de pasta ilegível. O TEMP padrão fica no C:, mais lento que o disco do workspace.
       - name: Testes Rust
         working-directory: desktop/src-tauri
-        shell: bash
+        shell: pwsh
+        env:
+          TEMP: ${{ runner.temp }}
+          TMP: ${{ runner.temp }}
         run: >-
           cargo test --quiet --
           --skip live_session
