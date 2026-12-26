@@ -7,6 +7,7 @@ import { useEphemeral } from '../../workHub/ephemeral/useEphemeral'
 import { useSidebarThreads, type SidebarEntry } from '../../workHub/sidebar/useSidebarThreads'
 import { useWorkHub } from '../../workHub/useWorkHub'
 import { useFeed } from '../useFeed'
+import { holdBarExpanded } from './useBarHover'
 
 const QUICK_THREADS_LIMIT = 3
 
@@ -35,6 +36,16 @@ function isWorking(entry: SidebarEntry): boolean {
   if (entry.kind === 'room') return ephemeral.isSending(entry.room.id)
   return entry.status === 'in-progress'
 }
+
+function openGeneral(): void {
+  holdBarExpanded()
+  void workHub.openChannel(GENERAL_CHANNEL_NAME)
+}
+
+function openEntry(entry: SidebarEntry): void {
+  holdBarExpanded()
+  sidebarThreads.open(entry)
+}
 </script>
 
 <template>
@@ -45,7 +56,7 @@ function isWorking(entry: SidebarEntry): boolean {
       class="h-7 shrink-0 cursor-pointer rounded-full px-2.5 text-tiny font-medium transition-colors"
       :class="generalOpen ? 'bg-surface-2 text-ink shadow-seg' : 'text-muted hover:bg-hover hover:text-ink'"
       :title="t('team.conversationBar.general')"
-      @click="void workHub.openChannel(GENERAL_CHANNEL_NAME)"
+      @click="openGeneral"
     >
       {{ t('team.conversationBar.general') }}
     </button>
@@ -65,7 +76,7 @@ function isWorking(entry: SidebarEntry): boolean {
                 : 'border-line/70 bg-surface/70 text-muted hover:bg-hover hover:text-ink'
           "
           :title="entry.title"
-          @click="sidebarThreads.open(entry)"
+          @click="openEntry(entry)"
         >
           <UiUnreadPing v-if="entry.unread" :label="t('sidebar.unread')" />
           <span
