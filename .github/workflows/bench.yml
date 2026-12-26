@@ -1,0 +1,52 @@
+name: bench
+on:
+  push:
+    branches: [tmp/release-bench]
+env:
+  CARGO_TERM_COLOR: always
+  CARGO_INCREMENTAL: '0'
+jobs:
+  build:
+    strategy:
+      fail-fast: false
+      matrix:
+        modo: [novo, atual]
+    runs-on: windows-latest
+    timeout-minutes: 40
+    steps:
+      - shell: pwsh
+        run: |
+          Add-MpPreference -ExclusionPath "${{ github.workspace }}", "$env:USERPROFILE\.cargo", "$env:USERPROFILE\.rustup", "$env:LOCALAPPDATA\npm-cache" -ErrorAction SilentlyContinue
+          Set-MpPreference -DisableRealtimeMonitoring $true -ErrorAction SilentlyContinue
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+      - uses: dtolnay/rust-toolchain@stable
+        with:
+          targets: x86_64-pc-windows-msvc
+      - uses: Swatinem/rust-cache@v2
+        with:
+          workspaces: desktop/src-tauri
+          shared-key: bench-${{ matrix.modo }}
+      - working-directory: desktop
+        run: npm ci --prefer-offline --no-audit --no-fund
+      - name: build novo
+        if: matrix.modo == 'novo'
+        working-directory: desktop
+        run: node scripts/tauri-build.mjs build --target x86_64-pc-windows-msvc --config '{"bundle":{"createUpdaterArtifacts":false}}'
+      - name: cli atual
+        if: matrix.modo == 'atual'
+        working-directory: desktop
+        run: cargo build --release --bin vokia-cli --target x86_64-pc-windows-msvc --manifest-path src-tauri/Cargo.toml
+      - name: app atual
+        if: matrix.modo == 'atual'
+        working-directory: desktop
+        run: npm run tauri build -- --target x86_64-pc-windows-msvc --config '{"bundle":{"resources":{"target/x86_64-pc-windows-msvc/release/vokia-cli.exe":"vokia-cli.exe"}}}'
+      - name: conferir instalador
+        shell: bash
+        working-directory: desktop/src-tauri/target/x86_64-pc-windows-msvc/release
+        run: |
+          ls -l bundle/nsis vokia.exe vokia-cli.exe
+          7z l bundle/nsis/*.exe | grep -iE "vokia"
+          ./vokia-cli.exe --help | head -5
