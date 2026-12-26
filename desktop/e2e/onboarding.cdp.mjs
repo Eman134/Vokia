@@ -3,7 +3,7 @@
 // App Tauri real (banco novo e CLI falso); a entrada passa pelo mouse e pelo teclado do CDP.
 import { mkdirSync, writeFileSync } from 'node:fs'
 import { join } from 'node:path'
-import { BASE_PROJECT_FOLDER, createCdp, sleep, waitUntil } from './cdp-comum.mjs'
+import { BASE_PROJECT_FOLDER, createCdp, sleep, waitUntil, applyLanguage } from './cdp-comum.mjs'
 import { createKit, sameJson } from './apoio-fases.mjs'
 import { STORE } from './store-acessor.mjs'
 
@@ -20,6 +20,10 @@ const NAME = 'Léo'
 const NAME_21 = 'abcdefghijklmnopqrstu'
 const AVATAR_LABEL = 'Estrela'
 const TOUR_SETTING = 'guided_tour_state'
+// Perfil e provedores vêm antes de "Pronto".
+const STEPS_BEFORE_READY = 2
+const PRIMARY_CLI = 'antigravity'
+const BACKUP_CLI = 'claude'
 const DESKTOP = { width: 1440, height: 900 }
 const SMALL = { width: 1024, height: 700 }
 // Etapa → página e o que ela destaca. `null` = o cartão fica no canto.
@@ -125,18 +129,19 @@ async function firstAccess() {
   check('banco novo abre nas boas-vindas, que anunciam nome, foto e provedores', (await page()) === 'onboarding' && (await h1()) === 'Boas-vindas à Vokia' && ['três passos', 'nome', 'foto', 'provedores'].every((word) => subtitle.includes(word)), subtitle)
   check('no onboarding não há cartão do tour', (await cardStep()) === null)
   await screenshot('boas-vindas')
-  await click('onboarding-forward')
 
+  // Com a foto já escolhida, só o nome inválido pode estar bloqueando.
+  await type(NAME_INPUT, NAME)
+  check('sem foto escolhida não dá para continuar', await forwardDisabled())
+  await clickElement(`document.querySelector('button[aria-label="${AVATAR_LABEL}"]')`)
+  await sleep(TYPE_MS)
   for (const [text, label] of [['', 'vazio'], ['a', '1 caractere'], ['   ', 'só espaços'], [NAME_21, '21 caracteres']]) {
     await type(NAME_INPUT, text)
-    check(`nome ${label} não deixa continuar`, (await h1()) === 'Como devemos te chamar?' && (await forwardDisabled()), await h1())
+    check(`nome ${label} não deixa continuar`, await forwardDisabled())
   }
   await type(NAME_INPUT, NAME)
   await click('onboarding-forward')
-  check('sem foto escolhida não dá para continuar', (await h1()) === 'Escolha sua foto' && (await forwardDisabled()), await h1())
-  await clickElement(`document.querySelector('button[aria-label="${AVATAR_LABEL}"]')`)
-  await sleep(TYPE_MS)
-  await click('onboarding-forward')
+  await waitFor(`Boolean(${byTestId('onboarding-providers-step')})`)
   const stored = (await invoke('get_settings')).ok
   check('nome e foto ficam gravados', stored.user_name === NAME && stored.user_avatar === JSON.stringify({ icone: 'estrela' }), stored)
   check('a etapa seguinte é a dos provedores', await waitFor(`Boolean(${byTestId('onboarding-providers-step')})`), await h1())
@@ -148,16 +153,58 @@ async function firstAccess() {
   }
   const tools = await evaluate(`['topbar-show-rail', 'topbar-panel-button', 'topbar-files-button'].filter((id) => document.querySelector('[data-testid="' + id + '"]'))`)
   check('a barra do topo não oferece sidebar nem panel no onboarding', tools.length === 0, tools)
+  await choosePrimaryAndBackup()
   await click('onboarding-forward')
   await waitFor(`Boolean(${byTestId('onboarding-overview')})`)
+  await checkPrimarySaved()
   check('"Pronto" usa o nome salvo e apresenta thread, projeto e páginas', (await h1()) === `Tudo pronto, ${NAME}` && (await evaluate(`${byTestId('onboarding-overview')}.children.length`)) === 3, await h1())
   check('sem projeto, "Pronto" também oferece criar o projeto', (await evaluate(`${byTestId('onboarding-leave')}.textContent.trim()`)) === 'Criar projeto agora')
   await screenshot('pronto')
 }
 
+// O principal escolhido não é o primeiro da lista: a tela que caísse no "primeiro instalado" mostraria o Claude.
+async function choosePrimaryAndBackup() {
+  await click(`select-provider-${PRIMARY_CLI}`)
+  await evaluate(`(() => { const select = ${byTestId('onboarding-fallback-provider')}; const field = select.matches('select') ? select : select.querySelector('select'); field.value = '${BACKUP_CLI}'; field.dispatchEvent(new Event('change', { bubbles: true })) })()`)
+  await sleep(SETTLE_MS)
+}
+
+async function checkPrimarySaved() {
+  const settings = (await invoke('get_settings')).ok
+  const saved = { primary: JSON.parse(settings.active_llm).cli, backup: JSON.parse(settings.llm_fallback).chain.map(({ cli }) => cli) }
+  check('o principal e o backup do onboarding ficam gravados', saved.primary === PRIMARY_CLI && sameJson(saved.backup, [BACKUP_CLI]), saved)
+  const draftProvider = await evaluate(`${STORE('workHub')}.draftRoom.providerId`)
+  check('a nova thread nasce no provedor principal, sem reabrir o app', draftProvider === PRIMARY_CLI, draftProvider)
+}
+
+async function checkClaudeModelsInThreadPicker() {
+  await click('thread-target-trigger')
+  await clickElement(`${byTestId('thread-target-popover')}.querySelector('button[title="Claude Code"]')`)
+  const listed = await waitFor(`${byTestId('thread-target-popover')}.innerText.toLowerCase().includes('sonnet')`)
+  check('o seletor da thread lista os modelos do Claude descobertos na abertura', listed, await evaluate(`${byTestId('thread-target-popover')}.innerText`))
+  await screenshot('modelos-claude')
+  await clickElement(byTestId('thread-target-trigger'))
+  await sleep(SETTLE_MS)
+}
+
+async function checkProviderQueue() {
+  await click('sidebar-settings')
+  await clickElement(`[...${byTestId('settings-modal')}.querySelectorAll('nav button')].find((button) => button.textContent.trim() === 'Provedores')`)
+  await waitFor(`Boolean(${byTestId(`provider-queue-row-${PRIMARY_CLI}`)})`)
+  const rows = await evaluate(`[...document.querySelectorAll('[data-testid^="provider-queue-row-"]')].map((row) => ({ cli: row.dataset.testid.replace('provider-queue-row-', ''), text: row.innerText }))`)
+  check('Configurações mostra o principal e o backup escolhidos, nessa ordem', sameJson(rows.map(({ cli }) => cli), [PRIMARY_CLI, BACKUP_CLI]), rows)
+  check('o Claude aparece com um modelo em cada nível', ['haiku', 'sonnet', 'opus'].every((model) => rows[1]?.text.includes(model)), rows[1])
+  await screenshot('fila-provedores')
+  await evaluate(`${NAVIGATION}.closeSettings()`)
+  // O resto do roteiro conversa com o Claude falso; o provedor real não pode ser chamado.
+  await evaluate(`${STORE('activeLlm')}.saveQueue(['${BACKUP_CLI}'])`)
+  await sleep(SETTLE_MS)
+}
+
 async function tourWithoutProject() {
   await click('onboarding-forward')
   await checkStep({ id: 'inicio', page: 'work-hub', target: '[data-composer-drop-zone]' }, 'sem projeto')
+  await checkClaudeModelsInThreadPicker()
   await screenshot('tour-inicio')
   await click('guided-tour-next')
   await checkStep({ id: 'sidebar', page: 'work-hub', target: '[data-testid="app-sidebar"]' }, 'sem projeto')
@@ -233,12 +280,12 @@ async function reviewOnboarding() {
   await clickElement(review)
   await waitFor(`Boolean(${byTestId('onboarding-forward')})`)
   check('"Rever o onboarding" recomeça das boas-vindas', (await h1()) === 'Boas-vindas à Vokia', await h1())
-  for (let step = 0; step < 4; step += 1) {
+  for (let step = 0; step < STEPS_BEFORE_READY; step += 1) {
     await waitFor(`${byTestId('onboarding-forward')}.disabled === false`)
     await click('onboarding-forward')
   }
   await waitFor(`Boolean(${byTestId('onboarding-overview')})`)
-  await evaluate(`document.querySelector('#app').__vue_app__.config.globalProperties.$i18n.locale = 'en-US'`)
+  await applyLanguage(evaluate, 'en-US')
   await sleep(SETTLE_MS)
   check('com projeto, "Pronto" oferece ir direto para o Work (em inglês)', (await evaluate(`${byTestId('onboarding-leave')}.textContent.trim()`)) === 'Go straight to Work')
   await click('onboarding-leave')
@@ -265,6 +312,7 @@ async function run() {
   await setViewport(DESKTOP)
   await firstAccess()
   await tourWithoutProject()
+  await checkProviderQueue()
   await createFirstProject()
   await sendTrialRequest()
   await walkProjectTour()

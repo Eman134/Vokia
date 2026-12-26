@@ -141,9 +141,14 @@ export const useProviders = defineStore('providers', () => {
     error.value = null
     try {
       const result = await discoverProviderModels(id)
-      providers.value = providers.value.map((provider) =>
-        provider.id === id ? { ...provider, models: result.models } : provider,
-      )
+      // A descoberta também preenche níveis, modelo padrão e modelos grátis no backend.
+      const discovered = (await listProviders()).find((provider) => provider.id === id)
+      if (discovered) {
+        const { models, freeModels, defaultModel, tiers } = discovered
+        providers.value = providers.value.map((provider) =>
+          provider.id === id ? { ...provider, models, freeModels, defaultModel, tiers } : provider,
+        )
+      }
       return result
     } catch (err) {
       error.value = String(err)
@@ -157,7 +162,6 @@ export const useProviders = defineStore('providers', () => {
     const targets = providers.value.filter(
       (provider) =>
         provider.installed &&
-        provider.discovery != null &&
         (force || !discoveredOnce.value[provider.id]),
     )
     if (targets.length === 0) return
