@@ -9,7 +9,7 @@ import { persistArtifactFile } from '../../artifacts/artifactApi'
 import { useArtifactPresence } from '../../artifacts/useArtifactPresence'
 import { fileUrlOf, isTemporaryArtifactPath, mediaKindOf } from '../../artifacts/preview/artifactMedia'
 import { useArtifacts } from '../../artifacts/useArtifacts'
-import { attachmentIconPath } from '../../attachments/attachmentBlock'
+import { attachmentIcon } from '../../attachments/attachmentIcons'
 import { useProjects } from '../../projects/useProjects'
 import { useFeed } from '../useFeed'
 import type { EntityCardPayload, EntityCardType } from './entityCardBlock'
@@ -56,10 +56,8 @@ const effectiveFilePath = computed(() => persistedPath.value ?? liveArtifact.val
 const isTempArtifact = computed(() => props.card.type === 'artifact' && isTemporaryArtifactPath(effectiveFilePath.value))
 const fileKind = computed(() => mediaKindOf(effectiveFilePath.value ?? undefined))
 const fileUrl = computed(() => fileUrlOf(effectiveFilePath.value ?? undefined))
-const iconPath = computed(() =>
-  props.card.type === 'artifact' && effectiveFilePath.value
-    ? attachmentIconPath(effectiveFilePath.value)
-    : ICONS[props.card.type],
+const fileIcon = computed(() =>
+  props.card.type === 'artifact' && effectiveFilePath.value ? attachmentIcon(effectiveFilePath.value) : undefined,
 )
 
 const previewLines = computed(() => {
@@ -212,7 +210,7 @@ function onCardKeydown(event: KeyboardEvent): void {
         isRichPreview || isPrototype ? 'border-t border-line bg-surface-2' : 'bg-surface',
       ]"
     >
-      <UiIcon :path="iconPath" class="mt-0.5 size-4 shrink-0 text-muted" />
+      <UiIcon :icon="fileIcon" :path="ICONS[card.type]" class="mt-0.5 size-4 shrink-0 text-muted" />
       <div class="flex min-w-0 flex-1 flex-col gap-1">
         <span :class="['line-clamp-2 text-label font-semibold leading-snug text-ink', removed && 'line-through']">
           {{ card.title }}

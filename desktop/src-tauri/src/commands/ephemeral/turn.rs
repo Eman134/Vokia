@@ -4,6 +4,7 @@ use tauri::{AppHandle, Emitter, Manager};
 
 use crate::db::DbState;
 use crate::i18n::{self, locale_from_app};
+use crate::orchestrator::ephemeral_progress::{resume_prompt, settle_unfinished_turn};
 use crate::orchestrator::ephemeral_runtime::{
     clear_ephemeral_in_flight, discard_interrupted_ephemeral_turn, list_active_ephemeral_turns_state,
     list_interrupted_ephemeral_turns_state, mark_ephemeral_in_flight, take_interrupted_ephemeral_turn,
@@ -86,11 +87,12 @@ pub(crate) async fn resume_ephemeral_after_fallback(
 pub(crate) async fn resume_interrupted_ephemeral_turn(
     app: AppHandle,
     turn: InFlightEphemeralTurn,
+    prompt: Option<String>,
 ) -> Result<EphemeralTurnResult, String> {
     let message = RoomMessage {
         room_id: turn.room_id,
         text: turn.text,
-        prompt: None,
+        prompt,
         cwd_override: turn.cwd_override,
         recorded: true,
     };
@@ -98,13 +100,13 @@ pub(crate) async fn resume_interrupted_ephemeral_turn(
 }
 
 #[tauri::command]
-pub fn list_active_ephemeral_turns() -> Vec<InFlightEphemeralTurn> {
-    list_active_ephemeral_turns_state()
+pub fn list_active_ephemeral_turns(app: AppHandle) -> Vec<InFlightEphemeralTurn> {
+    list_active_ephemeral_turns_state(&app)
 }
 
 #[tauri::command]
-pub fn list_interrupted_ephemeral_turns() -> Vec<InFlightEphemeralTurn> {
-    list_interrupted_ephemeral_turns_state()
+pub fn list_interrupted_ephemeral_turns(app: AppHandle) -> Vec<InFlightEphemeralTurn> {
+    list_interrupted_ephemeral_turns_state(&app)
 }
 
 #[tauri::command]
@@ -112,6 +114,11 @@ pub async fn resume_ephemeral_turn(
     app: AppHandle,
     room_id: String,
 ) -> Result<EphemeralTurnResult, String> {
+    let progress = {
+        let state = app.state::<DbState>();
+        let db = state.require().map_err(|error| error.to_string())?;
+        db.ephemeral_progress(&room_id).map_err(|error| error.to_string())?
+    };
     let Some(turn) = take_interrupted_ephemeral_turn(&app, &room_id) else {
         return Err(i18n::format(
             locale_from_app(&app),
@@ -119,7 +126,9 @@ pub async fn resume_ephemeral_turn(
             &[("id", &room_id)],
         ));
     };
-    resume_interrupted_ephemeral_turn(app, turn).await
+    let agent = turn.agent_name.as_deref().or(turn.agent_id.as_deref()).unwrap_or_default();
+    let prompt = resume_prompt(locale_from_app(&app), agent, &turn.text, &progress);
+    resume_interrupted_ephemeral_turn(app, turn, prompt).await
 }
 
 #[tauri::command]
@@ -179,8 +188,21 @@ pub(super) async fn execute_ephemeral_turn(
             started_at: now_millis(),
         },
     );
-    let result = turn.run(&message).await;
-    clear_ephemeral_in_flight(app, &room_id);
+    let stop = turn.stop.clone();
+    let mut result = turn.run(&message).await;
+    let mut interrupted = None;
+    if matches!(&result, Ok(done) if done.error.is_none()) {
+        clear_ephemeral_in_flight(app, &room_id);
+    } else {
+        let settled = settle_unfinished_turn(app, db, &room_id, stop.is_stopped());
+        interrupted = settled.interrupted;
+        if let Ok(done) = &mut result {
+            done.room_title = done.room_title.take().or(settled.title);
+            if interrupted.is_some() {
+                done.error = None;
+            }
+        }
+    }
     let finished_error = match &result {
         Ok(res) => res.error.clone(),
         Err(err) => Some(err.clone()),
@@ -190,6 +212,7 @@ pub(super) async fn execute_ephemeral_turn(
         EphemeralTurnFinishedEvent {
             room_id,
             error: finished_error,
+            interrupted,
         },
     );
     result

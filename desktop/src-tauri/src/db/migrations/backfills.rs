@@ -94,6 +94,10 @@ pub(in crate::db) fn recover_interrupted_runs(conn: &Connection) -> rusqlite::Re
         "UPDATE orch_runs SET state = 'interrompido' WHERE state = 'em_andamento'",
         [],
     )?;
+    conn.execute(
+        "UPDATE ephemeral_runs SET state = 'interrompido' WHERE state = 'em_andamento'",
+        [],
+    )?;
     Ok(())
 }
 

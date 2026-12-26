@@ -1,42 +1,23 @@
 <script setup lang="ts">
 import { computed, onUnmounted, ref, watch } from 'vue'
 import { useI18n } from 'vue-i18n'
-import UiHandLine from '../../../ui/UiHandLine.vue'
 import UiIcon from '../../../ui/UiIcon.vue'
 import { startVisibleInterval } from '../../../ui/pageVisibility'
-import { useBacklog } from '../../backlog/useBacklog'
-import AgentLiveTerminalCard from '../../console/AgentLiveTerminalCard.vue'
-import {
-  activityRows,
-  formatClock,
-  summarizeThinking,
-  type AgentNameOf,
-  type CardTitleOf,
-  type CriterionTextOf,
-} from '../../team/activitySummary'
-import ProviderIcon from '../../providers/ProviderIcon.vue'
+import { formatClock } from '../../team/activitySummary'
 import AgentPortrait from '../../team/AgentPortrait.vue'
-import CompactToolRows from '../../team/CompactToolRows.vue'
-import StalledBadge from '../../team/StalledBadge.vue'
-import { detectStalledCommand } from '../../team/stalledTask'
-import TurnPlanCard from '../../team/TurnPlanCard.vue'
+import LiveTurnBody from '../../team/LiveTurnBody.vue'
 import { useRoster } from '../../team/useRoster'
 import type { PendingEphemeralTurn } from './ephemeralTurnState'
-import { roomProviderLabel } from './roomTurnTarget'
 
 const TICK_MS = 1000
 const STOP_ICON_PATH = 'M4.5 4.5h7v7h-7z'
 const STATUS_DOT_CLASSES =
   'absolute -right-0.5 -bottom-0.5 size-2 rounded-full bg-accent motion-reduce:animate-none animate-pulse'
-const THINKING_DOT_CLASSES = 'size-2 fill-current motion-reduce:animate-none'
-const THINKING_DOT_ANIMATIONS = ['animate-dot-1', 'animate-dot-2', 'animate-dot-3'] as const
 
 const props = defineProps<{
   pendingTurn: PendingEphemeralTurn
-  providerId?: string | null
   providerLabel: string
   model?: string | null
-  directProvider?: boolean
   projectId: number | null
   stopping: boolean
 }>()
@@ -44,7 +25,6 @@ const props = defineProps<{
 const emit = defineEmits<{ stop: [] }>()
 
 const { t } = useI18n()
-const backlog = useBacklog()
 const roster = useRoster()
 const now = ref(Date.now())
 let stopTimer: (() => void) | null = null
@@ -76,70 +56,19 @@ function formatMsgTime(ts: number): string {
   }
 }
 
-const cardTitleOf: CardTitleOf = (cardId) => backlog.items.find((item) => item.id === cardId)?.title
-const agentNameOf: AgentNameOf = (id) => roster.profileOf(id)?.name
-const criterionTextOf: CriterionTextOf = (artifactId, criterionId) => {
-  const normalizedId = artifactId?.replace(/^plano-/, '')
-  const item = normalizedId
-    ? backlog.items.find((entry) => entry.id === normalizedId || entry.id === artifactId)
-    : undefined
-  return item?.criteria?.find((criterion) => criterion.id === criterionId)?.text
-}
-
-const isKnownAgent = computed(() =>
-  roster.agents.some(
-    (a) =>
-      a.id.toLowerCase() === props.pendingTurn.targetAgentId.toLowerCase() ||
-      a.name.toLowerCase() === props.pendingTurn.targetAgentId.toLowerCase(),
-  ),
+const agentName = computed(
+  () => roster.nameOf(props.pendingTurn.targetAgentId) || props.pendingTurn.targetAgentName || props.providerLabel,
 )
-const isDirect = computed(() => Boolean(props.directProvider) && !isKnownAgent.value)
-const effectiveProviderId = computed(
-  () => props.pendingTurn.providerId || props.providerId || props.pendingTurn.targetAgentId || 'claude',
-)
-const effectiveProviderLabel = computed(() =>
-  props.pendingTurn.providerId ? roomProviderLabel(props.pendingTurn.providerId) : props.providerLabel,
-)
-const agentName = computed(() => {
-  if (isDirect.value) return effectiveProviderLabel.value
-  return roster.nameOf(props.pendingTurn.targetAgentId) || props.pendingTurn.targetAgentName || props.providerLabel
-})
 const agentRole = computed(() => {
-  if (isDirect.value) return ''
   const id = props.pendingTurn.targetAgentId
   return roster.agents.find((a) => a.id === id || a.name.toLowerCase() === id.toLowerCase())?.role ?? ''
 })
 const modelMeta = computed(() => {
   const model = props.pendingTurn.model || props.model
-  if (isDirect.value) return model || ''
-  if (model) return `${effectiveProviderLabel.value} · ${model}`
-  return agentName.value.toLowerCase() === effectiveProviderLabel.value.toLowerCase() ? '' : effectiveProviderLabel.value
+  if (model) return `${props.providerLabel} · ${model}`
+  return agentName.value.toLowerCase() === props.providerLabel.toLowerCase() ? '' : props.providerLabel
 })
-const liveTools = computed(() => props.pendingTurn.activity?.tools ?? [])
-const liveRows = computed(() =>
-  liveTools.value.length > 0
-    ? activityRows(liveTools.value, cardTitleOf, agentNameOf, criterionTextOf)
-    : [],
-)
-const livePlan = computed(() => {
-  const plan = props.pendingTurn.activity?.plan
-  return plan && plan.steps.length > 0 ? plan : undefined
-})
-const liveThinkingPreview = computed(() =>
-  props.pendingTurn.activity?.thinkingText
-    ? summarizeThinking(props.pendingTurn.activity.thinkingText, 140) || undefined
-    : undefined,
-)
 const liveStepLabel = computed(() => props.pendingTurn.activity?.currentStepLabel?.trim() || undefined)
-const stalledInfo = computed(() =>
-  detectStalledCommand({
-    working: true,
-    entries: [],
-    activity: props.pendingTurn.activity,
-    now: now.value,
-    since: props.pendingTurn.startedAt,
-  }),
-)
 const statusLabel = computed(() => {
   if (props.pendingTurn.phase === 'sending') return t('workHub.agentSending')
   const base = liveStepLabel.value ?? t('workHub.agentResponding')
@@ -156,13 +85,7 @@ const statusLabel = computed(() => {
     class="group flex min-w-0 items-start gap-2"
   >
     <span class="relative mt-0.5 flex shrink-0" aria-hidden="true">
-      <span
-        v-if="isDirect"
-        class="inline-flex size-7 items-center justify-center rounded-full border border-line bg-surface"
-      >
-        <ProviderIcon :provider-id="effectiveProviderId" :size="16" />
-      </span>
-      <AgentPortrait v-else :who="pendingTurn.targetAgentId" :size="28" emotion="pensando" animated />
+      <AgentPortrait :who="pendingTurn.targetAgentId" :size="28" emotion="pensando" animated />
       <span :class="STATUS_DOT_CLASSES" />
     </span>
     <div class="flex min-w-0 flex-1 flex-col gap-1">
@@ -184,50 +107,18 @@ const statusLabel = computed(() => {
           <span>{{ t('workHub.stop') }}</span>
         </button>
       </div>
-      <TurnPlanCard
-        v-if="livePlan"
-        :plan="livePlan"
-        status="active"
-        :project-id="projectId ?? undefined"
-        :agent="pendingTurn.targetAgentId"
+      <LiveTurnBody
+        :agent-id="pendingTurn.targetAgentId"
+        :project-id="projectId"
+        :activity="pendingTurn.activity"
+        :working="true"
+        :now="now"
+        :since="pendingTurn.startedAt"
+        :status-label="statusLabel"
+        activity-test-id="ephemeral-activity-live"
+        status-test-id="ephemeral-agent-status-label"
+        stalled-test-id="ephemeral-agent-stalled"
       />
-      <ul
-        v-if="liveRows.length > 0"
-        class="mt-0.5 flex min-w-0 max-w-full flex-col gap-1 text-caption text-muted"
-        data-testid="ephemeral-activity-live"
-      >
-        <CompactToolRows
-          :tools="liveTools"
-          :rows="liveRows"
-          :card-title-of="cardTitleOf"
-          :agent-name-of="agentNameOf"
-          :criterion-text-of="criterionTextOf"
-        />
-      </ul>
-      <p v-if="liveThinkingPreview" class="line-clamp-2 min-w-0 text-caption italic text-muted/85">
-        {{ liveThinkingPreview }}
-      </p>
-      <AgentLiveTerminalCard v-if="liveTools.length > 0" :tools="liveTools" />
-      <span class="flex min-w-0 flex-wrap items-center gap-2 text-caption text-muted">
-        <span class="min-w-0 truncate tabular-nums" data-testid="ephemeral-agent-status-label">
-          {{ statusLabel }}
-        </span>
-        <StalledBadge
-          v-if="stalledInfo"
-          :info="stalledInfo"
-          :project-id="projectId"
-          :agent="pendingTurn.targetAgentId"
-          test-id="ephemeral-agent-stalled"
-        />
-        <span class="flex shrink-0 items-center gap-1" aria-hidden="true">
-          <UiHandLine
-            v-for="animation in THINKING_DOT_ANIMATIONS"
-            :key="animation"
-            variant="circle"
-            :class="[THINKING_DOT_CLASSES, animation]"
-          />
-        </span>
-      </span>
     </div>
   </div>
 </template>

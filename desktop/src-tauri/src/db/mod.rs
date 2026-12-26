@@ -18,6 +18,7 @@ mod conversation_reads;
 mod decisions;
 mod error;
 mod ephemeral;
+mod ephemeral_runs;
 mod free_id;
 mod inbox_acks;
 pub mod history;
@@ -80,6 +81,9 @@ pub use backlog::{MicroTask, ScriptBlock};
 pub use channels::Channel;
 pub use ephemeral::{
     EphemeralMember, EphemeralMessage, EphemeralRoom, NewEphemeralRoom, PromoteEphemeralResult,
+};
+pub use ephemeral_runs::{
+    EphemeralProgress, InFlightEphemeralTurn, EPHEMERAL_RUN_INTERRUPTED, EPHEMERAL_RUN_RUNNING,
 };
 pub use portability::{CloneKind, ImportPreview, ImportResult, ImportStrategy, ProjectCatalogSummary};
 pub use connection::{Db, DbState};

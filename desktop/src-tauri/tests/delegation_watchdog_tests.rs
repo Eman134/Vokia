@@ -8,6 +8,7 @@ use tauri::{Listener, Manager};
 
 use super::*;
 use super::super::emit::emit_state;
+use super::tests::next_job;
 use crate::agents::Agent;
 use crate::session_key::SessionKey;
 use crate::events::{AgentState, EVENT_NAME};

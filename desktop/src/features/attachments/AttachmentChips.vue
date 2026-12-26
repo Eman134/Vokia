@@ -1,7 +1,8 @@
 <script setup lang="ts">
 import { useI18n } from 'vue-i18n'
 import type { Attachment } from './attachmentsApi'
-import { attachmentIconPath, formatSize } from './attachmentBlock'
+import { formatSize } from './attachmentBlock'
+import { attachmentIcon } from './attachmentIcons'
 import { useAttachmentPreviews } from './useAttachmentPreviews'
 import { isAudioFileName } from '../transcription/wavEncoder'
 import { CHIP_TONE_CLASSES } from '../team/mentionChips'
@@ -52,7 +53,7 @@ const { previews, expanded } = useAttachmentPreviews(() => props.attachments)
         <span class="max-w-28 truncate">{{ attachment.name }}</span>
       </button>
       <template v-else>
-        <UiIcon :path="attachmentIconPath(attachment.name)" class="size-3 shrink-0 opacity-85" />
+        <UiIcon :icon="attachmentIcon(attachment.name)" class="size-3 shrink-0 opacity-85" />
         <span class="max-w-28 truncate" :title="`${attachment.name} (${formatSize(attachment.size)})`">
           {{ attachment.name }}
         </span>

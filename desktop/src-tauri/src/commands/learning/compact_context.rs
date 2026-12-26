@@ -160,17 +160,6 @@ fn select_core_memories(
     selected
 }
 
-#[cfg(test)]
-pub(crate) fn build_compact_memory_context(
-    db: &Db,
-    project_id: i64,
-    item_id: Option<&str>,
-    agent: Option<&str>,
-    max_chars: usize,
-) -> String {
-    build_compact_memory_context_for_query(db, project_id, item_id, agent, None, max_chars)
-}
-
 pub(crate) fn build_compact_memory_context_for_query(
     db: &Db,
     project_id: i64,

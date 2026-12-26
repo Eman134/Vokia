@@ -7,7 +7,11 @@ use crate::db::DbState;
 use crate::events::Speaker;
 use crate::orchestrator::{FlowError, RequestOutcome};
 use crate::session_key::SessionKey;
-use crate::state::{AppState, FlowQueue, RequestContext, WaitingReason};
+use crate::state::{AppState, FlowQueue, QueuedJob, RequestContext, WaitingReason};
+
+pub(super) fn next_job(state: &AppState, key: SessionKey) -> Result<Option<QueuedJob>, FlowError> {
+    Ok(drain_next_jobs_with_db(None, state, key)?.into_iter().next())
+}
 
 #[test]
 fn tok1_interpreter_fast_path_cobre_marcadores_e_variaveis_ativas() {

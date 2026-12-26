@@ -1,6 +1,6 @@
 use std::sync::atomic::{AtomicU64, Ordering};
 
-use rusqlite::{params, Connection, OptionalExtension, Row};
+use rusqlite::{params, Connection, OptionalExtension, Row, Transaction};
 use serde::{Deserialize, Serialize};
 
 use super::backlog::next_card_id;
@@ -153,6 +153,41 @@ fn message_from_row(row: &Row<'_>) -> rusqlite::Result<EphemeralMessage> {
         usage: row.get(6)?,
         created_at: row.get(7)?,
     })
+}
+
+pub(super) fn insert_message(
+    tx: &Transaction<'_>,
+    room_id: &str,
+    from_agent: &str,
+    to_agent: &str,
+    text: &str,
+    activity: Option<&str>,
+    usage: Option<&str>,
+) -> Result<EphemeralMessage, DbError> {
+    tx.execute(
+        "INSERT INTO ephemeral_messages (room_id, from_agent, to_agent, text, activity, usage) \
+         VALUES (?1, ?2, ?3, ?4, ?5, ?6)",
+        params![room_id, from_agent, to_agent, text, activity, usage],
+    )?;
+    let msg_id = tx.last_insert_rowid();
+    tx.execute(
+        "UPDATE ephemeral_rooms SET last_activity_at = CAST(unixepoch('subsec') * 1000 AS INTEGER) \
+         WHERE id = ?1",
+        [room_id],
+    )?;
+    let message = tx.query_row(
+        "SELECT id, room_id, from_agent, to_agent, text, activity, usage, created_at \
+         FROM ephemeral_messages WHERE id = ?1",
+        [msg_id],
+        message_from_row,
+    )?;
+    // Anexo citado numa mensagem gravada deixa de ser rascunho; sem isto a próxima abertura do app o apagaria.
+    tx.execute(
+        "UPDATE attachments SET sent_at = CAST(unixepoch('subsec') * 1000 AS INTEGER) \
+         WHERE sent_at IS NULL AND instr(?1, replace(path, '\\', '/')) > 0",
+        [text],
+    )?;
+    Ok(message)
 }
 
 impl Db {
@@ -351,23 +386,7 @@ impl Db {
     ) -> Result<EphemeralMessage, DbError> {
         let mut conn = self.conn()?;
         let tx = conn.transaction()?;
-        tx.execute(
-            "INSERT INTO ephemeral_messages (room_id, from_agent, to_agent, text, activity, usage) \
-             VALUES (?1, ?2, ?3, ?4, ?5, ?6)",
-            params![room_id, from_agent, to_agent, text, activity, usage],
-        )?;
-        let msg_id = tx.last_insert_rowid();
-        tx.execute(
-            "UPDATE ephemeral_rooms SET last_activity_at = CAST(unixepoch('subsec') * 1000 AS INTEGER) \
-             WHERE id = ?1",
-            [room_id],
-        )?;
-        let message = tx.query_row(
-            "SELECT id, room_id, from_agent, to_agent, text, activity, usage, created_at \
-             FROM ephemeral_messages WHERE id = ?1",
-            [msg_id],
-            message_from_row,
-        )?;
+        let message = insert_message(&tx, room_id, from_agent, to_agent, text, activity, usage)?;
         tx.commit()?;
         Ok(message)
     }
@@ -380,7 +399,8 @@ impl Db {
         let conn = self.conn()?;
         let mut stmt = conn.prepare(
             "SELECT id, room_id, from_agent, to_agent, text, activity, usage, created_at \
-             FROM ephemeral_messages WHERE room_id = ?1 ORDER BY id ASC LIMIT ?2",
+             FROM (SELECT * FROM ephemeral_messages WHERE room_id = ?1 ORDER BY id DESC LIMIT ?2) \
+             ORDER BY id ASC",
         )?;
         let rows = stmt.query_map(params![room_id, limit.max(1).min(500)], message_from_row)?;
         Ok(rows.collect::<Result<_, _>>()?)

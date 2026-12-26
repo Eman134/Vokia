@@ -6,6 +6,9 @@ use super::connection::Db;
 use super::error::DbError;
 
 const NOW_MS_SQL: &str = "CAST(unixepoch('subsec') * 1000 AS INTEGER)";
+// Limpezas de anexos enviados poupam os que uma thread ainda mostra.
+const NOT_IN_THREAD_SQL: &str = "NOT EXISTS (SELECT 1 FROM ephemeral_messages AS message \
+    WHERE instr(message.text, replace(attachments.path, '\\', '/')) > 0)";
 
 impl Db {
     pub fn insert_attachment(
@@ -98,8 +101,9 @@ impl Db {
 
     pub fn list_sent_attachment_ids(&self, project_id: i64) -> Result<Vec<String>, DbError> {
         let conn = self.conn()?;
-        let mut statement = conn
-            .prepare("SELECT id FROM attachments WHERE project_id = ?1 AND sent_at IS NOT NULL")?;
+        let mut statement = conn.prepare(&format!(
+            "SELECT id FROM attachments WHERE project_id = ?1 AND sent_at IS NOT NULL AND {NOT_IN_THREAD_SQL}"
+        ))?;
         let rows = statement.query_map([project_id], |row| row.get(0))?;
         Ok(rows.collect::<Result<_, _>>()?)
     }
@@ -107,7 +111,9 @@ impl Db {
     pub fn delete_sent_attachments(&self, project_id: i64) -> Result<(), DbError> {
         let conn = self.conn()?;
         conn.execute(
-            "DELETE FROM attachments WHERE project_id = ?1 AND sent_at IS NOT NULL",
+            &format!(
+                "DELETE FROM attachments WHERE project_id = ?1 AND sent_at IS NOT NULL AND {NOT_IN_THREAD_SQL}"
+            ),
             [project_id],
         )?;
         Ok(())
@@ -139,7 +145,8 @@ impl Db {
     pub fn list_expired_sent_attachments(&self, max_age_ms: i64) -> Result<Vec<(i64, String)>, DbError> {
         let conn = self.conn()?;
         let mut statement = conn.prepare(&format!(
-            "SELECT project_id, id FROM attachments WHERE sent_at IS NOT NULL AND sent_at < ({NOW_MS_SQL} - ?1)"
+            "SELECT project_id, id FROM attachments \
+             WHERE sent_at IS NOT NULL AND sent_at < ({NOW_MS_SQL} - ?1) AND {NOT_IN_THREAD_SQL}"
         ))?;
         let rows = statement.query_map([max_age_ms], |row| Ok((row.get(0)?, row.get(1)?)))?;
         Ok(rows.collect::<Result<_, _>>()?)
@@ -149,7 +156,8 @@ impl Db {
         let conn = self.conn()?;
         conn.execute(
             &format!(
-                "DELETE FROM attachments WHERE sent_at IS NOT NULL AND sent_at < ({NOW_MS_SQL} - ?1)"
+                "DELETE FROM attachments \
+                 WHERE sent_at IS NOT NULL AND sent_at < ({NOW_MS_SQL} - ?1) AND {NOT_IN_THREAD_SQL}"
             ),
             [max_age_ms],
         )?;

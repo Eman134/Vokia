@@ -6,38 +6,29 @@ use serde::{Deserialize, Serialize};
 use tauri::{AppHandle, Manager};
 use tokio::sync::watch;
 
-use crate::permissions::ExecutionMode;
+pub use crate::db::InFlightEphemeralTurn;
+use crate::db::{Db, DbState, EPHEMERAL_RUN_INTERRUPTED, EPHEMERAL_RUN_RUNNING};
+
+fn with_db<T>(app: &AppHandle, f: impl FnOnce(&Db) -> T) -> Option<T> {
+    let state = app.try_state::<DbState>()?;
+    let db = state.db()?;
+    Some(f(db))
+}
+
+use super::ephemeral_progress::publish_interrupted_turns;
 
 const RUNTIME_STATE_FILE: &str = "runtime_state.json";
 const APP_FOLDER: &str = "vokia";
 const ROOMS_FOLDER: &str = "ephemeral";
 
-#[derive(Clone, Debug, Serialize, Deserialize)]
-#[serde(rename_all = "camelCase")]
-pub struct InFlightEphemeralTurn {
-    pub room_id: String,
-    pub text: String,
-    pub cwd_override: Option<String>,
-    pub execution_mode: Option<ExecutionMode>,
-    #[serde(default)]
-    pub agent_id: Option<String>,
-    #[serde(default)]
-    pub agent_name: Option<String>,
-    #[serde(default)]
-    pub provider_id: Option<String>,
-    #[serde(default)]
-    pub model: Option<String>,
-    #[serde(default)]
-    pub started_at: i64,
-}
-
 #[derive(Default, Serialize, Deserialize)]
 struct PersistedEphemeralRuntime {
     #[serde(default)]
     sessions: HashMap<String, String>,
-    #[serde(default)]
+    // Campos legados migrados uma única vez para a tabela SQLite `ephemeral_runs`.
+    #[serde(default, skip_serializing_if = "HashMap::is_empty")]
     in_flight: HashMap<String, InFlightEphemeralTurn>,
-    #[serde(default)]
+    #[serde(default, skip_serializing_if = "HashMap::is_empty")]
     interrupted: HashMap<String, InFlightEphemeralTurn>,
 }
 
@@ -46,8 +37,6 @@ pub(super) struct EphemeralRuntime {
     // Contador de paradas por thread: cada turno guarda o valor de quando começou e para quando ele muda.
     stops: StdMutex<HashMap<String, watch::Sender<u64>>>,
     sessions: StdMutex<HashMap<String, String>>,
-    in_flight: StdMutex<HashMap<String, InFlightEphemeralTurn>>,
-    interrupted: StdMutex<HashMap<String, InFlightEphemeralTurn>>,
 }
 
 // Sinal de parada de um envio: vale para o turno em curso, os ramos na fila e os saltos seguintes.
@@ -101,11 +90,11 @@ impl EphemeralRuntime {
         RUNTIME.get_or_init(Self::default)
     }
 
-    fn persist(&self, app: &AppHandle) {
+    fn persist_sessions(&self, app: &AppHandle) {
         let payload = PersistedEphemeralRuntime {
             sessions: self.sessions.lock().map(|m| m.clone()).unwrap_or_default(),
-            in_flight: self.in_flight.lock().map(|m| m.clone()).unwrap_or_default(),
-            interrupted: self.interrupted.lock().map(|m| m.clone()).unwrap_or_default(),
+            in_flight: HashMap::new(),
+            interrupted: HashMap::new(),
         };
         let folder = rooms_dir(app);
         let _ = std::fs::create_dir_all(&folder);
@@ -124,17 +113,15 @@ impl EphemeralRuntime {
         if let Ok(mut map) = self.sessions.lock() {
             map.extend(parsed.sessions);
         }
-        if let Ok(mut map) = self.interrupted.lock() {
-            map.extend(parsed.interrupted);
-            // Turnos que estavam em andamento quando o app fechou viram interrompidos até o usuário retomar.
-            for (room_id, turn) in parsed.in_flight {
-                map.insert(room_id, turn);
-            }
+        let has_legacy_runs = !parsed.in_flight.is_empty() || !parsed.interrupted.is_empty();
+        if has_legacy_runs {
+            with_db(app, |db| {
+                for turn in parsed.interrupted.into_values().chain(parsed.in_flight.into_values()) {
+                    let _ = db.upsert_ephemeral_run(&turn, EPHEMERAL_RUN_INTERRUPTED);
+                }
+            });
+            self.persist_sessions(app);
         }
-        if let Ok(mut map) = self.in_flight.lock() {
-            map.clear();
-        }
-        self.persist(app);
     }
 
     pub(super) fn session_of(&self, room_id: &str, agent_id: &str) -> Option<String> {
@@ -149,7 +136,7 @@ impl EphemeralRuntime {
         if let Ok(mut map) = self.sessions.lock() {
             map.insert(session_key(room_id, agent_id), session);
         }
-        self.persist(app);
+        self.persist_sessions(app);
     }
 }
 
@@ -170,13 +157,10 @@ pub(crate) fn clear_ephemeral_sessions(app: &AppHandle, room_id: &str) {
     if let Ok(mut map) = runtime.sessions.lock() {
         map.retain(|key, _| !key.starts_with(&prefix));
     }
-    if let Ok(mut map) = runtime.in_flight.lock() {
-        map.remove(room_id);
-    }
-    if let Ok(mut map) = runtime.interrupted.lock() {
-        map.remove(room_id);
-    }
-    runtime.persist(app);
+    with_db(app, |db| {
+        let _ = db.delete_ephemeral_run(room_id);
+    });
+    runtime.persist_sessions(app);
 }
 
 pub(crate) fn has_ephemeral_session(room_id: &str, agent_id: &str) -> bool {
@@ -186,54 +170,45 @@ pub(crate) fn has_ephemeral_session(room_id: &str, agent_id: &str) -> bool {
 }
 
 pub(crate) fn mark_ephemeral_in_flight(app: &AppHandle, turn: InFlightEphemeralTurn) {
-    let runtime = EphemeralRuntime::global();
-    if let Ok(mut map) = runtime.interrupted.lock() {
-        map.remove(&turn.room_id);
-    }
-    if let Ok(mut map) = runtime.in_flight.lock() {
-        map.insert(turn.room_id.clone(), turn);
-    }
-    runtime.persist(app);
+    with_db(app, |db| {
+        let _ = db.upsert_ephemeral_run(&turn, EPHEMERAL_RUN_RUNNING);
+    });
 }
 
 pub(crate) fn clear_ephemeral_in_flight(app: &AppHandle, room_id: &str) {
-    let runtime = EphemeralRuntime::global();
-    if let Ok(mut map) = runtime.in_flight.lock() {
-        map.remove(room_id);
-    }
-    runtime.persist(app);
+    with_db(app, |db| {
+        let _ = db.delete_ephemeral_run(room_id);
+    });
 }
 
-pub(crate) fn list_active_ephemeral_turns_state() -> Vec<InFlightEphemeralTurn> {
-    EphemeralRuntime::global()
-        .in_flight
-        .lock()
-        .map(|map| map.values().cloned().collect())
+pub(crate) fn list_active_ephemeral_turns_state(app: &AppHandle) -> Vec<InFlightEphemeralTurn> {
+    with_db(app, |db| db.list_ephemeral_runs(EPHEMERAL_RUN_RUNNING).ok())
+        .flatten()
         .unwrap_or_default()
 }
 
-pub(crate) fn list_interrupted_ephemeral_turns_state() -> Vec<InFlightEphemeralTurn> {
-    EphemeralRuntime::global()
-        .interrupted
-        .lock()
-        .map(|map| map.values().cloned().collect())
+pub(crate) fn list_interrupted_ephemeral_turns_state(app: &AppHandle) -> Vec<InFlightEphemeralTurn> {
+    with_db(app, |db| db.list_ephemeral_runs(EPHEMERAL_RUN_INTERRUPTED).ok())
+        .flatten()
         .unwrap_or_default()
 }
 
 pub(crate) fn take_interrupted_ephemeral_turn(app: &AppHandle, room_id: &str) -> Option<InFlightEphemeralTurn> {
-    let runtime = EphemeralRuntime::global();
-    let taken = runtime.interrupted.lock().ok().and_then(|mut map| map.remove(room_id));
-    if taken.is_some() {
-        runtime.persist(app);
-    }
-    taken
+    with_db(app, |db| db.take_interrupted_ephemeral_run(room_id).ok())
+        .flatten()
+        .flatten()
 }
 
 pub(crate) fn discard_interrupted_ephemeral_turn(app: &AppHandle, room_id: &str) -> bool {
-    take_interrupted_ephemeral_turn(app, room_id).is_some()
+    with_db(app, |db| db.discard_interrupted_ephemeral_run(room_id).ok())
+        .flatten()
+        .unwrap_or(false)
 }
 
-/// Restaura as sessões salvas e marca turnos em andamento antes do fechamento como interrompidos.
+/// Restaura as sessões salvas, importa turnos legados de runtime_state.json e mostra o que os turnos cortados já tinham feito.
 pub(crate) async fn restore_ephemeral_runtime(app: AppHandle) {
     EphemeralRuntime::global().load_from_disk(&app);
+    if let Some(db) = app.state::<DbState>().db() {
+        publish_interrupted_turns(&app, db);
+    }
 }

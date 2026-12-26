@@ -764,12 +764,12 @@ fn memoria_velha_enviada_varias_vezes_vira_uma_proposta_de_limpeza_sem_duplicar(
         .unwrap();
     }
     for _ in 0..4 {
-        crate::commands::learning::build_compact_memory_context(&db, project_id, None, None, 2200);
+        crate::commands::learning::build_compact_memory_context_for_query(&db, project_id, None, None, None, 2200);
     }
     let now_ms = 1000 + 60 * 86_400_000;
     assert_eq!(propose_stale_memory_cleanup(&db, project_id, now_ms).unwrap(), 0, "abaixo do mínimo de envios");
 
-    crate::commands::learning::build_compact_memory_context(&db, project_id, None, None, 2200);
+    crate::commands::learning::build_compact_memory_context_for_query(&db, project_id, None, None, None, 2200);
     let usage = db.context_usage(project_id).unwrap();
     assert_eq!(usage["memory:mem-old"].sent_count, 5);
 

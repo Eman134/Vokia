@@ -26,8 +26,6 @@ pub(crate) use graph_query::{stale_evidence_note, memory_graph_query_exec};
 pub(crate) use graph_save::{copied_source_refusal, save_memory_graph_fact, memory_graph_save_exec};
 pub(crate) use graph_prepopulate::{prepopulate_triage_graph_from_work_steps, prepopulate_card_graph_from_plan};
 pub(crate) use compact_context::build_compact_memory_context_for_query;
-#[cfg(test)]
-pub(crate) use compact_context::build_compact_memory_context;
 
 #[tauri::command]
 pub async fn run_memory_review(

@@ -115,6 +115,9 @@ impl<'a, 'c> LiveTurn<'a, 'c> {
     }
 
     fn on_agent_response(&mut self, step: &Json, elapsed_ms: u64) {
+        if let Some(delta) = non_empty_str(step.get("text_delta")) {
+            self.console.reply_delta(delta);
+        }
         let active = step.get("state").and_then(Json::as_str) == Some("ACTIVE");
         if active && non_empty_str(step.get("text_delta")).is_some() {
             self.add_thinking_ms(elapsed_ms);

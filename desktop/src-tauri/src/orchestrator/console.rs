@@ -12,6 +12,7 @@ use crate::session_key::SessionKey;
 use crate::state::AppState;
 
 use super::emit::{emit, now_millis};
+use super::ephemeral_progress::ProgressRecorder;
 use super::error::FlowError;
 
 const TURN_STARTED_TEXT: &str = "início do turno";
@@ -33,6 +34,7 @@ pub(crate) struct ConsoleSink<'a> {
     key: SessionKey,
     item_id: Option<String>,
     ephemeral_room_id: Option<String>,
+    progress: Option<ProgressRecorder>,
     turn_id: String,
     acted: AtomicBool,
     last_plan: Mutex<Option<TurnPlan>>,
@@ -47,6 +49,7 @@ impl<'a> ConsoleSink<'a> {
             key,
             item_id,
             ephemeral_room_id: None,
+            progress: None,
             turn_id: next_turn_id(),
             acted: AtomicBool::new(false),
             last_plan: Mutex::new(None),
@@ -55,12 +58,13 @@ impl<'a> ConsoleSink<'a> {
         }
     }
 
-    pub(super) fn for_ephemeral(app: &'a AppHandle, key: SessionKey, room_id: String) -> Self {
+    pub(super) fn for_ephemeral(app: &'a AppHandle, key: SessionKey, room_id: String, progress: Option<ProgressRecorder>) -> Self {
         Self {
             app,
             key,
             item_id: None,
             ephemeral_room_id: Some(room_id),
+            progress,
             turn_id: next_turn_id(),
             acted: AtomicBool::new(false),
             last_plan: Mutex::new(None),
@@ -70,6 +74,9 @@ impl<'a> ConsoleSink<'a> {
     }
 
     pub(super) fn reset_acted(&self) {
+        if let Some(progress) = &self.progress {
+            progress.reset();
+        }
         self.acted.store(false, Ordering::SeqCst);
         if let Ok(mut guard) = self.last_activity.lock() {
             *guard = None;
@@ -98,7 +105,19 @@ impl<'a> ConsoleSink<'a> {
         let _ = self.try_record(line);
     }
 
-    // Só visual: não grava no banco, e a atividade final segue na mensagem do agente.
+    pub(super) fn reply_delta(&self, delta: &str) {
+        if let Some(progress) = &self.progress {
+            progress.text_delta(delta);
+        }
+    }
+
+    pub(super) fn reply_block(&self, block: &str) {
+        if let Some(progress) = &self.progress {
+            progress.text_block(block);
+        }
+    }
+
+    // Na equipe é só visual; na thread o progresso vai ao banco para sobreviver a uma interrupção.
     // Aplica throttle de 100ms para evitar tempestade de IPC/clones durante streaming intenso.
     pub(super) fn live_activity(&self, activity: TurnActivity) {
         if !activity.tools.is_empty() {
@@ -106,6 +125,9 @@ impl<'a> ConsoleSink<'a> {
         }
         if let Some(plan) = activity.plan.clone() {
             self.turn_plan(plan);
+        }
+        if let Some(progress) = &self.progress {
+            progress.activity(&activity);
         }
         let has_running_tool = activity
             .tools
@@ -255,6 +277,9 @@ impl<'a> ConsoleSink<'a> {
     }
 
     pub(super) fn finished<T>(&self, result: &Result<T, FlowError>) {
+        if let Some(progress) = &self.progress {
+            progress.close();
+        }
         self.app.state::<AppState>().turn_plans.mark_turn_finished(
             self.key.project_id,
             &self.key.agent,

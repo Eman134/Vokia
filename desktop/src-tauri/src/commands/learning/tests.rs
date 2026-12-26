@@ -8,7 +8,7 @@ use crate::db::{
 };
 
 use super::args::MemoryGraphSaveArgs;
-use super::compact_context::build_compact_memory_context;
+use super::compact_context::build_compact_memory_context_for_query;
 use super::context_graph::build_context_graph;
 use super::graph_model::{QueryIntent, REL_ARTIFACT_LINK, REL_CONFLICT_RISK, REL_TASK_PATH};
 use super::graph_prepopulate::{prepopulate_card_graph_from_plan, prepopulate_triage_graph_from_work_steps};
@@ -306,7 +306,7 @@ fn e2e_full_card_triage_plan_and_memory_graph_flow() {
     assert!(query_res.compact_context.contains("[decisões]"));
 
     // 5. Contexto compacto injetado nas delegações contém decisões, palavras-chave e instruções
-    let compact = build_compact_memory_context(&db, project_id, Some("E2E-1"), Some("flint"), 2200);
+    let compact = build_compact_memory_context_for_query(&db, project_id, Some("E2E-1"), Some("flint"), None, 2200);
     assert!(compact.contains("[núcleo]"));
     assert!(compact.contains("[palavras-chave]"));
     assert!(compact.contains("memory_graph_query"));
@@ -356,7 +356,7 @@ fn triage_work_steps_and_plan_prepopulate_card_graph_and_prioritize_context() {
         .iter()
         .any(|e| e.source_node == "card:TRI-1" && e.target_node == "file:src/notify/worker.rs"));
 
-    let compact = build_compact_memory_context(&db, project_id, Some("TRI-1"), Some("flint"), 2200);
+    let compact = build_compact_memory_context_for_query(&db, project_id, Some("TRI-1"), Some("flint"), None, 2200);
     assert!(compact.contains("[prioridade da task] TRI-1 (alta)"));
     assert!(compact.contains("[contexto triagem]"));
 }

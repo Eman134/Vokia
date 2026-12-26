@@ -240,6 +240,7 @@ const roomDecisions = computed(() =>
           v-if="userParts.get(msg.id)!.attachments.length > 0"
           :attachments="userParts.get(msg.id)!.attachments"
           align="end"
+          savable
         />
       </div>
 
@@ -369,12 +370,11 @@ const roomDecisions = computed(() =>
       @stop="emit('stop')"
     />
 
-    <!-- Turno interrompido ao reiniciar o app -->
+    <!-- Turno parado pelo usuário ou cortado ao fechar o app; o que já foi feito está na mensagem acima -->
     <EphemeralInterruptedBlock
       v-else-if="interruptedTurn"
       :turn="interruptedTurn"
       :provider-label="providerLabel"
-      :model="model"
       @resume="emit('resumeInterrupted')"
       @discard="emit('discardInterrupted')"
     />

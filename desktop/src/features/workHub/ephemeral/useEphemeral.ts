@@ -172,8 +172,11 @@ export const useEphemeral = defineStore('ephemeral', () => {
     }
   })
 
-  registerListener<EphemeralTurnFinishedEvent>(EPHEMERAL_TURN_FINISHED_EVENT, ({ roomId, error }) => {
+  registerListener<EphemeralTurnFinishedEvent>(EPHEMERAL_TURN_FINISHED_EVENT, ({ roomId, error, interrupted }) => {
     clearPendingTurn(roomId)
+    if (interrupted) {
+      interruptedByRoom.value = { ...interruptedByRoom.value, [roomId]: interrupted }
+    }
     if (error) {
       errorByRoom.value = { ...errorByRoom.value, [roomId]: error }
     }

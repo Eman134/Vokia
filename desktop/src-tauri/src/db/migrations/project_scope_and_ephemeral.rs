@@ -249,3 +249,30 @@ pub(super) fn migrate_v46_ephemeral_provider_and_saved(tx: &Transaction) -> rusq
 pub(super) fn migrate_v59_ephemeral_reasoning_effort(tx: &Transaction) -> rusqlite::Result<()> {
     super::columns::ensure_column(tx, "ephemeral_rooms", "reasoning_effort", "TEXT")
 }
+
+pub(super) fn migrate_v60_ephemeral_runs(tx: &Transaction) -> rusqlite::Result<()> {
+    tx.execute_batch(
+        "CREATE TABLE IF NOT EXISTS ephemeral_runs (
+            room_id TEXT PRIMARY KEY REFERENCES ephemeral_rooms(id) ON DELETE CASCADE,
+            text TEXT NOT NULL,
+            cwd_override TEXT,
+            execution_mode TEXT,
+            agent_id TEXT,
+            agent_name TEXT,
+            provider_id TEXT,
+            model TEXT,
+            state TEXT NOT NULL CHECK (state IN ('em_andamento','interrompido')),
+            started_at INTEGER NOT NULL DEFAULT 0,
+            ended_at INTEGER
+        );
+
+        CREATE INDEX IF NOT EXISTS ephemeral_runs_by_state
+            ON ephemeral_runs(state);",
+    )
+}
+
+pub(super) fn migrate_v61_ephemeral_progress(tx: &Transaction) -> rusqlite::Result<()> {
+    super::columns::ensure_column(tx, "ephemeral_runs", "partial_text", "TEXT")?;
+    super::columns::ensure_column(tx, "ephemeral_runs", "partial_activity", "TEXT")?;
+    super::columns::ensure_column(tx, "ephemeral_runs", "partial_posted", "INTEGER NOT NULL DEFAULT 0")
+}

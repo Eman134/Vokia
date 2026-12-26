@@ -13,21 +13,7 @@ const DETAILS_SEPARATOR = ', '
 const BYTES_PER_KB = 1024
 export const BYTES_PER_MB = BYTES_PER_KB * BYTES_PER_KB
 
-const PREVIEW_IMAGE_EXTS = new Set(['png', 'jpg', 'jpeg', 'gif', 'webp'])
-const ALL_IMAGE_EXTS = new Set([...PREVIEW_IMAGE_EXTS, 'svg', 'bmp', 'ico'])
-const CODE_EXTS = new Set([
-  'ts', 'tsx', 'js', 'jsx', 'vue', 'rs', 'py', 'go', 'java', 'c', 'cpp', 'h', 'hpp',
-  'css', 'scss', 'html', 'json', 'yaml', 'yml', 'toml', 'sh', 'sql', 'xml',
-])
-const DOC_EXTS = new Set(['pdf', 'doc', 'docx', 'odt', 'rtf'])
-const TEXT_EXTS = new Set(['txt', 'md', 'csv', 'log'])
-
-const ICON_IMAGE = 'M4 6a2 2 0 0 1 2-2h12a2 2 0 0 1 2 2v12a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2V6Zm4.5 3.5a1.5 1.5 0 1 0 0 .01M6 17l4-4 3 3 2-2 3 3'
-const ICON_CODE = 'm8 9-3 3 3 3m8-6 3 3-3 3m-5 2 2-10'
-const ICON_DOC = 'M7 3h7l5 5v13a1 1 0 0 1-1 1H7a1 1 0 0 1-1-1V4a1 1 0 0 1 1-1Zm7 0v5h5M9 13h6M9 17h4'
-const ICON_TEXT = 'M6 4h12v16H6V4Zm3 5h6M9 13h6M9 17h4'
-const ICON_GENERIC = 'M7 3h7l5 5v13a1 1 0 0 1-1 1H7a1 1 0 0 1-1-1V4a1 1 0 0 1 1-1Zm7 0v5h5'
-
+export const PREVIEW_IMAGE_EXTS = new Set(['png', 'jpg', 'jpeg', 'gif', 'webp'])
 const KIND_LABELS: Record<string, string> = { image: 'imagem', pdf: 'PDF' }
 const FILE_LABEL = 'arquivo'
 
@@ -102,15 +88,6 @@ export function formatSize(bytes: number): string {
 export function isImageAttachmentPath(pathOrName: string): boolean {
   const ext = pathOrName.split('.').pop()?.toLowerCase() ?? ''
   return PREVIEW_IMAGE_EXTS.has(ext)
-}
-
-export function attachmentIconPath(name: string): string {
-  const ext = name.split('.').pop()?.toLowerCase() ?? ''
-  if (ALL_IMAGE_EXTS.has(ext)) return ICON_IMAGE
-  if (CODE_EXTS.has(ext)) return ICON_CODE
-  if (DOC_EXTS.has(ext)) return ICON_DOC
-  if (TEXT_EXTS.has(ext)) return ICON_TEXT
-  return ICON_GENERIC
 }
 
 function fileNameFromPath(filePath: string): string {

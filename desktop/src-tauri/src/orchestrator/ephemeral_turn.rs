@@ -9,7 +9,7 @@ use tauri::{AppHandle, Emitter, Manager};
 use crate::agents::Agent;
 use crate::claude::{kill_process_tree, Access, ClaudeError, ProjectAccess, Reply, TurnActivity, TurnUsage};
 use crate::commands::ephemeral::{EphemeralTurnAgentEvent, EPHEMERAL_TURN_AGENT_EVENT};
-use crate::db::OrchestrationSnapshot;
+use crate::db::{DbState, OrchestrationSnapshot};
 use crate::i18n::{locale_from_app, Locale};
 use crate::mcp::Delegation;
 use crate::permissions::{ExecutionMode, ExecutionOrigin, PermissionGate, PermissionLevel};
@@ -30,6 +30,7 @@ use super::ephemeral_decision::{
     publish_direct_fallback_decision, publish_ephemeral_decision, split_marked_decision,
 };
 use super::ephemeral_llm::{record_thread_usage, thread_model};
+use super::ephemeral_progress::ProgressRecorder;
 use super::ephemeral_role::RoomRole;
 use super::ephemeral_routing::ResolvedMember;
 use super::ephemeral_runtime::{room_dir, EphemeralRuntime, RoomStop};
@@ -262,6 +263,7 @@ impl<'a> MemberRunner<'a> {
                 app,
                 SessionKey { project_id, agent: agent.clone() },
                 request.room_id.clone(),
+                request.announces.then(|| ProgressRecorder::new(app, &request.room_id)),
             ),
         })
     }
@@ -384,6 +386,15 @@ impl<'a> MemberRunner<'a> {
             return;
         }
         let member = &self.request.member;
+        if let Some(db) = self.app.state::<DbState>().db() {
+            let _ = db.begin_ephemeral_progress(
+                &self.request.room_id,
+                &member.agent_id,
+                &member.agent_name,
+                &candidate.cli,
+                &candidate.model,
+            );
+        }
         let _ = self.app.emit(
             EPHEMERAL_TURN_AGENT_EVENT,
             EphemeralTurnAgentEvent {

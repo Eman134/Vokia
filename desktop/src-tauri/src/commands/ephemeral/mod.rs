@@ -6,7 +6,7 @@ mod turn;
 
 use serde::Serialize;
 
-use crate::db::EphemeralMessage;
+use crate::db::{EphemeralMessage, InFlightEphemeralTurn};
 
 pub const EPHEMERAL_USER_MESSAGE_EVENT: &str = "ephemeral:user-message";
 pub const EPHEMERAL_ASSISTANT_MESSAGE_EVENT: &str = "ephemeral:assistant-message";
@@ -42,6 +42,7 @@ pub struct EphemeralTurnAgentEvent {
 pub struct EphemeralTurnFinishedEvent {
     pub room_id: String,
     pub error: Option<String>,
+    pub interrupted: Option<InFlightEphemeralTurn>,
 }
 
 #[derive(Clone, Debug, Serialize)]
@@ -54,6 +55,7 @@ pub struct EphemeralTurnResult {
 }
 
 pub(crate) use room_turn::emit_assistant_message;
+pub(crate) use title::{extract_thread_title, is_default_room_title};
 pub use rooms::*;
 pub use turn::*;
 

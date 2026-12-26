@@ -4,7 +4,8 @@ use std::sync::atomic::{AtomicU32, Ordering};
 
 use rusqlite::Connection;
 
-use crate::db::backlog::{Children, LinkedPlan};
+use super::{read_plan_artifacts, Artifact};
+use crate::db::backlog::{ensure_project, Children, LinkedPlan};
 use crate::db::{BacklogItem, Db, DbError, ItemPlanInput, NewCard, NewProject};
 
 static NEXT_DIR: AtomicU32 = AtomicU32::new(0);
@@ -19,6 +20,15 @@ const PROPOSAL: &str = "Entrega o login completo.\n\
 #etiquetas auth, ui";
 const ADJUSTED_PROPOSAL: &str = "Plano ajustado.\n#lote 1|Só a base|Base mínima|Criar tabela";
 const SINGLE_LOT_PROPOSAL: &str = "Resumo\n#lote 1|Único|Meta única";
+
+// A tela e o MCP leem por list_artifact_summaries; os testes conferem o plano inteiro.
+impl Db {
+    pub fn list_artifacts(&self, project_id: i64) -> Result<Vec<Artifact>, DbError> {
+        let conn = self.conn()?;
+        ensure_project(&conn, project_id)?;
+        read_plan_artifacts(&conn, project_id, None)
+    }
+}
 
 struct TempDir(PathBuf);
 

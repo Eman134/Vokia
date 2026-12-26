@@ -7,10 +7,7 @@ import { useUsageLimit } from '../usage/useUsageLimit'
 import { usageLimitText } from '../usage/usageLimitCopy'
 import { useFeed } from './useFeed'
 import { useRoster } from './useRoster'
-import { useBacklog } from '../backlog/useBacklog'
-import { useEphemeral } from '../workHub/ephemeral/useEphemeral'
-import type { AgentProfile } from './teamApi'
-import { activeToolSummary } from './activitySummary'
+import { useActiveTurns } from './useActiveTurns'
 import {
   DONE_HOLD_MS,
   errorCopy,
@@ -28,8 +25,7 @@ const ERROR_HOLD_MS = 10_000
 export const useTeamStatus = defineStore('teamStatus', () => {
   const feed = useFeed()
   const roster = useRoster()
-  const backlog = useBacklog()
-  const ephemeral = useEphemeral()
+  const activeTurns = useActiveTurns()
   const control = useAgentControl()
   const usage = useUsage()
   const usageLimit = useUsageLimit()
@@ -71,70 +67,21 @@ export const useTeamStatus = defineStore('teamStatus', () => {
     () => roster.agents.length > 0 && roster.agents.every((agent) => control.isPaused(agent.id)),
   )
 
-  const activeEphemeralTurns = computed(() => Object.values(ephemeral.pendingByRoom))
-  const combinedActiveAgents = computed<AgentProfile[]>(() => {
-    const out: AgentProfile[] = [...feed.activeAgents]
-    const seen = new Set(out.map((agent) => agent.id))
-    for (const turn of activeEphemeralTurns.value) {
-      if (seen.has(turn.targetAgentId)) continue
-      seen.add(turn.targetAgentId)
-      const known = roster.profileOf(turn.targetAgentId)
-      out.push(
-        known ?? ({
-          id: turn.targetAgentId,
-          name: turn.targetAgentName || turn.targetAgentId,
-        } as AgentProfile),
-      )
-    }
-    return out
-  })
-
   const status = computed<TeamStatus>(() =>
     resolveTeamStatus({
       fiveHour: usage.fiveHour,
       allPaused: allAgentsPaused.value,
       lastIsError: lastIsError.value,
       pendingDecisions: decisions.pendingCount,
-      activeAgents: combinedActiveAgents.value,
+      activeAgents: activeTurns.agents,
       doneUntil: doneUntil.value,
       now: now.value,
     }),
   )
-  function activeStepFor(agentId: Parameters<typeof feed.stepLabelOf>[0]): string | undefined {
-    if (feed.stateOf(agentId) === 'waiting') {
-      return feed.waitingLabel(agentId) ?? feed.stepLabelOf(agentId)
-    }
-    const tool = activeToolSummary(
-      feed.liveActivityOf(agentId),
-      (id) => backlog.items.find((item) => item.id === id)?.title,
-      (id) => roster.nameOf(id),
-    )
-    return tool?.label ?? feed.stepLabelOf(agentId)
-  }
 
   const copy = computed(() => {
     if (status.value === 'working') {
-      const running = feed.activeAgents.filter((agent) => {
-        const state = feed.stateOf(agent.id)
-        return state === 'thinking' || state === 'sending'
-      })
-      const ephemeralStep = activeEphemeralTurns.value
-        .map((turn) => {
-          const tool = activeToolSummary(
-            turn.activity,
-            (id) => backlog.items.find((item) => item.id === id)?.title,
-            (id) => roster.nameOf(id),
-          )
-          return tool?.label ?? turn.activity?.currentStepLabel?.trim()
-        })
-        .find((label): label is string => Boolean(label))
-      const stepLabel =
-        running.map((agent) => activeStepFor(agent.id)).find((label): label is string => label !== undefined) ??
-        feed.activeAgents
-          .map((agent) => activeStepFor(agent.id) ?? feed.waitingLabel(agent.id))
-          .find((label): label is string => label !== undefined) ??
-        ephemeralStep
-      return workingCopy(combinedActiveAgents.value, stepLabel)
+      return workingCopy(activeTurns.agents, activeTurns.primaryStepLabel)
     }
     if (status.value === 'error') {
       const last = lastOutcome.value

@@ -102,3 +102,60 @@ fn threads_criadas_em_seguida_viram_cards_com_ids_proprios() {
     let _ = fs::remove_dir_all(&dir);
     assert_eq!(titles, ["Moeda da loja", "Cor da loja"]);
 }
+
+#[test]
+fn ephemeral_runs_recover_on_reopen_and_take_is_atomic() {
+    use crate::db::{InFlightEphemeralTurn, EPHEMERAL_RUN_INTERRUPTED, EPHEMERAL_RUN_RUNNING};
+
+    let dir = crate::test_dirs::temp_dir().join(format!("vokia-ephemeral-runs-{}", std::process::id()));
+    let _ = fs::remove_dir_all(&dir);
+    let room_id = {
+        let db = Db::open(&dir).expect("abrir banco 1");
+        let room = db
+            .create_ephemeral_room(&NewEphemeralRoom {
+                kind: "chat".into(),
+                title: "Thread livre".into(),
+                project_id: None,
+                members: Vec::new(),
+                instructions: String::new(),
+                auto_cleanup_hours: None,
+                is_temporary: true,
+                provider_id: Some("claude".into()),
+                model: Some("opus".into()),
+                reasoning_effort: None,
+            })
+            .expect("criar sala");
+        db.upsert_ephemeral_run(
+            &InFlightEphemeralTurn {
+                room_id: room.id.clone(),
+                text: "Abrir PR".into(),
+                cwd_override: None,
+                execution_mode: None,
+                agent_id: Some("claude".into()),
+                agent_name: Some("Claude".into()),
+                provider_id: Some("claude".into()),
+                model: Some("opus".into()),
+                started_at: 1_700_000_000_000,
+            },
+            EPHEMERAL_RUN_RUNNING,
+        )
+        .expect("gravar run ativo");
+        assert_eq!(db.list_ephemeral_runs(EPHEMERAL_RUN_RUNNING).unwrap().len(), 1);
+        room.id
+    };
+
+    // Reabrir o banco simula crash/restart: o recovery converte em_andamento -> interrompido.
+    let db = Db::open(&dir).expect("abrir banco 2");
+    assert_eq!(db.list_ephemeral_runs(EPHEMERAL_RUN_RUNNING).unwrap().len(), 0);
+    let interrupted = db.list_ephemeral_runs(EPHEMERAL_RUN_INTERRUPTED).unwrap();
+    assert_eq!(interrupted.len(), 1);
+    assert_eq!(interrupted[0].room_id, room_id);
+    assert_eq!(interrupted[0].text, "Abrir PR");
+
+    let taken = db.take_interrupted_ephemeral_run(&room_id).unwrap();
+    assert!(taken.is_some());
+    assert!(db.take_interrupted_ephemeral_run(&room_id).unwrap().is_none());
+
+    drop(db);
+    let _ = fs::remove_dir_all(&dir);
+}

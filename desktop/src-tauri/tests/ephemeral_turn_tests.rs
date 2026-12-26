@@ -1,6 +1,7 @@
 // Falhas cobertas: thread parando no primeiro limite em vez de passar ao provedor reserva; ramo paralelo que falha sumindo
 // da conversa; parada que deixa rodar os ramos na fila; modo da thread valendo fora dela; thread rodando com mais
-// permissão que o projeto.
+// permissão que o projeto; turno cortado perdendo o texto e as ferramentas do agente; retomada sem saber o que já foi feito;
+// anexo de thread apagado como rascunho na abertura seguinte.
 use std::path::PathBuf;
 use std::time::{Duration, Instant};
 
@@ -8,10 +9,14 @@ use serde_json::json;
 use tauri::Manager;
 
 use super::room_turn::{RoomMessage, RoomTurn};
-use super::turn::execute_ephemeral_turn;
-use crate::db::{Db, DbState, EphemeralMember, EphemeralRoom, ImportStrategy, NewEphemeralRoom, NewProject};
+use super::turn::{execute_ephemeral_turn, resume_ephemeral_turn};
+use crate::attachments;
+use crate::db::{
+    Db, DbState, EphemeralMember, EphemeralMessage, EphemeralRoom, ImportStrategy, NewEphemeralRoom, NewProject,
+    EPHEMERAL_RUN_INTERRUPTED,
+};
 use crate::mcp::support::{build_app, run, use_fake_claude, FakeCli};
-use crate::orchestrator::ephemeral_runtime::stop_ephemeral_turn;
+use crate::orchestrator::ephemeral_runtime::{restore_ephemeral_runtime, stop_ephemeral_turn};
 use crate::permissions::{ExecutionMode, ExecutionOrigin};
 use crate::state::AppState;
 
@@ -19,6 +24,10 @@ const LIMITED_MODEL: &str = "haiku";
 const BACKUP_MODEL: &str = "opus";
 const SLOW: &str = "MARCA_LENTO";
 const BROKEN: &str = "MARCA_QUEBRADO";
+// Escreve e usa uma ferramenta antes de travar; só na primeira chamada, para a retomada poder terminar.
+const PARTIAL: &str = "MARCA_PARCIAL";
+const PARTIAL_TEXT: &str = "Vou ler o arquivo antes";
+const PARTIAL_FILE: &str = "notas.txt";
 const ANSWER: &str = "Resposta da CLI";
 const BRANCHES: usize = 10;
 const SLOTS: usize = 8;
@@ -43,6 +52,11 @@ impl Drop for World {
 fn cli_source(log: &std::path::Path) -> String {
     let ok = json!({ "type": "result", "subtype": "success", "result": ANSWER, "is_error": false }).to_string();
     let limit = json!({ "type": "result", "is_error": true, "api_error_status": 429, "result": "You've hit your limit" }).to_string();
+    let partial = json!({ "type": "assistant", "message": { "content": [
+        { "type": "text", "text": PARTIAL_TEXT },
+        { "type": "tool_use", "id": "t1", "name": "Read", "input": { "file_path": PARTIAL_FILE } },
+    ] } })
+    .to_string();
     format!(
         r#"use std::io::Write;
 fn main() {{
@@ -50,6 +64,15 @@ fn main() {{
     let all = args.join(" ").replace('\n', " ").replace('\r', " ");
     let mut log = std::fs::OpenOptions::new().create(true).append(true).open({log:?}).unwrap();
     writeln!(log, "{{all}}").unwrap();
+    if all.contains({PARTIAL:?}) {{
+        if std::fs::read_to_string({log:?}).unwrap().lines().count() == 1 {{
+            println!("{{}}", {partial:?});
+            std::thread::sleep(std::time::Duration::from_secs(120));
+        }}
+        let mut prompt = String::new();
+        std::io::stdin().read_line(&mut prompt).unwrap();
+        write!(log, "{{prompt}}").unwrap();
+    }}
     if all.contains({SLOW:?}) {{ std::thread::sleep(std::time::Duration::from_secs(120)); }}
     if all.contains({BROKEN:?}) {{ eprintln!("quebrou"); std::process::exit(3); }}
     let model = args.iter().position(|a| a == "--model").and_then(|i| args.get(i + 1)).cloned().unwrap_or_default();
@@ -295,4 +318,125 @@ fn modelo_direto_ignora_modo_economico_e_nao_passa_por_agentes() {
     let replies = world.replies(&room);
     assert_eq!(replies.len(), 1);
     assert_eq!(replies[0].0, "claude");
+}
+
+impl World {
+    fn send_in_background(&self, room: &EphemeralRoom) -> std::thread::JoinHandle<Result<super::EphemeralTurnResult, String>> {
+        let (app, message) = (self.app.handle().clone(), message(room, "@flint revise as notas"));
+        std::thread::spawn(move || run(execute_ephemeral_turn(&app, message, None)))
+    }
+
+    fn wait_for_saved_progress(&self, room: &EphemeralRoom) {
+        let waited = Instant::now();
+        loop {
+            let progress = db(&self.app).ephemeral_progress(&room.id).unwrap();
+            if progress.text.contains(PARTIAL_TEXT) && !progress.activity.tools.is_empty() {
+                return;
+            }
+            assert!(waited.elapsed() < STOP_DEADLINE, "o progresso deveria ser gravado durante o turno");
+            std::thread::sleep(Duration::from_millis(50));
+        }
+    }
+
+    fn agent_messages(&self, room: &EphemeralRoom) -> Vec<EphemeralMessage> {
+        let mut messages = db(&self.app).list_ephemeral_messages(&room.id, 100).unwrap();
+        messages.retain(|message| message.from_agent != "user");
+        messages
+    }
+
+    fn interrupted(&self) -> usize {
+        db(&self.app).list_ephemeral_runs(EPHEMERAL_RUN_INTERRUPTED).unwrap().len()
+    }
+}
+
+fn assert_partial(message: &EphemeralMessage) {
+    assert_eq!((message.from_agent.as_str(), message.text.as_str()), ("flint", PARTIAL_TEXT));
+    let activity: serde_json::Value = serde_json::from_str(message.activity.as_deref().unwrap()).unwrap();
+    assert_eq!(activity["tools"][0]["name"], "Read");
+    assert_eq!(activity["tools"][0]["status"], "failed", "ferramenta cortada não segue em andamento");
+}
+
+#[test]
+fn turno_parado_guarda_o_que_o_agente_fez_e_a_retomada_continua_dali() {
+    let world = world();
+    world.agent("flint", BACKUP_MODEL, PARTIAL);
+    let room = world.room(&["flint"]);
+    let turn = world.send_in_background(&room);
+    world.wait_for_saved_progress(&room);
+
+    assert!(stop_ephemeral_turn(&room.id));
+    let stopped = turn.join().unwrap().unwrap();
+
+    assert_eq!(stopped.error, None, "a interrupção tem aviso próprio, não é erro");
+    let messages = world.agent_messages(&room);
+    assert_eq!(messages.len(), 1);
+    assert_partial(&messages[0]);
+    assert_eq!(world.interrupted(), 1);
+
+    let resumed = run(resume_ephemeral_turn(world.app.handle().clone(), room.id.clone())).unwrap();
+
+    assert_eq!(resumed.error, None);
+    assert_eq!(world.interrupted(), 0);
+    let messages = world.agent_messages(&room);
+    assert_eq!(messages.iter().map(|m| m.text.as_str()).collect::<Vec<_>>(), [PARTIAL_TEXT, ANSWER]);
+    let prompt = world.calls().pop().unwrap();
+    for known in [PARTIAL_TEXT, PARTIAL_FILE, "revise as notas"] {
+        assert!(prompt.contains(known), "a retomada deveria citar {known}: {prompt}");
+    }
+}
+
+#[test]
+fn reabrir_o_app_mostra_uma_vez_o_que_o_turno_cortado_ja_tinha_feito() {
+    let world = world();
+    world.agent("flint", BACKUP_MODEL, PARTIAL);
+    let room = world.room(&["flint"]);
+    let turn = world.send_in_background(&room);
+    world.wait_for_saved_progress(&room);
+
+    // Abrir o banco de novo é o que o app faz ao iniciar: o turno em andamento vira interrompido.
+    drop(Db::open(&world.dir).unwrap());
+    for _ in 0..2 {
+        run(restore_ephemeral_runtime(world.app.handle().clone()));
+    }
+
+    let messages = world.agent_messages(&room);
+    assert_eq!(messages.len(), 1, "{messages:?}");
+    assert_partial(&messages[0]);
+    assert_eq!(world.interrupted(), 1);
+    stop_ephemeral_turn(&room.id);
+    let _ = turn.join().unwrap();
+}
+
+#[test]
+fn anexo_enviado_na_thread_sobrevive_a_abertura_do_app_enquanto_a_mensagem_existir() {
+    let world = world();
+    let room = world.room(&["flint"]);
+    let (db, project) = (db(&world.app), world.project);
+    let save = |name| attachments::save_bytes(db, &world.dir, project, name, b"imagem").unwrap();
+    let (sent, draft) = (save("enviada.png"), save("rascunho.png"));
+    let text = attachments::append_block("veja", std::slice::from_ref(&sent));
+    db.append_ephemeral_message(&room.id, "user", "flint", &text, None, None).unwrap();
+    let exists = |file: &attachments::Attachment| std::path::Path::new(&file.path).exists();
+
+    attachments::purge_unsent(db, &world.dir).unwrap();
+    assert!(exists(&sent), "a imagem da mensagem não é rascunho");
+    assert!(!exists(&draft));
+
+    attachments::purge_sent(db, &world.dir, project).unwrap();
+    assert!(exists(&sent), "limpar a conversa da equipe não apaga imagem de thread");
+
+    db.clear_ephemeral_messages(&room.id).unwrap();
+    attachments::purge_sent(db, &world.dir, project).unwrap();
+    assert!(!exists(&sent), "sem a mensagem, o anexo pode sair");
+}
+
+#[test]
+fn historico_da_thread_traz_as_mensagens_mais_recentes() {
+    let world = world();
+    let room = world.room(&["flint"]);
+    for n in 0..5 {
+        db(&world.app).append_ephemeral_message(&room.id, "user", "flint", &n.to_string(), None, None).unwrap();
+    }
+    let recent = db(&world.app).list_ephemeral_messages(&room.id, 2).unwrap();
+    assert_eq!(recent.iter().map(|m| m.text.as_str()).collect::<Vec<_>>(), ["3", "4"]);
 }

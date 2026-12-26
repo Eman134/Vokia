@@ -58,14 +58,6 @@ pub struct Artifact {
 }
 
 impl Db {
-    // Só os testes leem os planos por aqui; a tela e o MCP usam list_artifact_summaries.
-    #[cfg(test)]
-    pub fn list_artifacts(&self, project_id: i64) -> Result<Vec<Artifact>, DbError> {
-        let conn = self.conn()?;
-        ensure_project(&conn, project_id)?;
-        read_plan_artifacts(&conn, project_id, None)
-    }
-
     // Critério de lote marca a etapa do plano; devolve o id dela para quem avisa a tela.
     pub fn set_artifact_criterion(
         &self,

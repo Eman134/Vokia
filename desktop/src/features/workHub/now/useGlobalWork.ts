@@ -8,9 +8,8 @@ import { belongsToThread } from '../../decisions/decisionThread'
 import { useAttention } from '../../decisions/useAttention'
 import type { Project } from '../../projects/projectsApi'
 import { useProjects } from '../../projects/useProjects'
-import { STATE_LABELS } from '../../team/agentStateStyle'
 import type { Agent } from '../../team/events'
-import { useFeed } from '../../team/useFeed'
+import { useActiveTurns } from '../../team/useActiveTurns'
 import { useEphemeral } from '../ephemeral/useEphemeral'
 import { useWorkHub } from '../useWorkHub'
 
@@ -34,7 +33,7 @@ export const useGlobalWork = defineStore('globalWork', () => {
   const projects = useProjects()
   const channels = useChannels()
   const attention = useAttention()
-  const feed = useFeed()
+  const activeTurns = useActiveTurns()
   const ephemeral = useEphemeral()
   const workHub = useWorkHub()
   const navigation = useNavigation()
@@ -70,28 +69,21 @@ export const useGlobalWork = defineStore('globalWork', () => {
   }
 
   const needsYou = computed(() => attention.waiting.map((request) => toItem(request, request.title)))
-  const running = computed(() => [
-    ...feed.running.map(({ projectId, agent, state, itemId, channelId }) =>
+  const running = computed(() =>
+    activeTurns.turns.map((turn) =>
       toItem(
-        { key: `${projectId}:${agent}`, agent, projectId, itemId: itemId ?? null, channelId: channelId ?? null },
-        feed.stepLabelOf(agent, projectId) ?? STATE_LABELS[state],
+        {
+          key: turn.key,
+          agent: turn.agentId,
+          projectId: turn.projectId,
+          itemId: turn.itemId,
+          channelId: turn.channelId,
+          roomId: turn.roomId,
+        },
+        turn.stepLabel ?? '',
       ),
     ),
-    ...Object.entries(ephemeral.pendingByRoom).map(([roomId, turn]) => {
-      const room = ephemeral.rooms.find((entry) => entry.id === roomId)
-      return toItem(
-        {
-          key: `room:${roomId}:${turn.targetAgentId}`,
-          agent: turn.targetAgentId,
-          projectId: room?.projectId ?? null,
-          itemId: null,
-          channelId: null,
-          roomId,
-        },
-        turn.activity?.currentStepLabel?.trim() || t('workHub.agentResponding'),
-      )
-    }),
-  ])
+  )
   const runningElsewhere = computed(() =>
     running.value.filter((item) =>
       item.roomId

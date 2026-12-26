@@ -149,6 +149,9 @@ impl PromptCollector {
             return;
         };
         self.text.push_str(&chunk);
+        if let Some(c) = console {
+            c.reply_delta(&chunk);
+        }
         let label_changed = self.activity.current_step_label.as_deref() != Some(RESPONDING_LABEL);
         if label_changed || elapsed_ms >= LIVE_REFRESH_MS {
             self.activity.current_step_label = Some(RESPONDING_LABEL.to_string());

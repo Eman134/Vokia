@@ -68,6 +68,7 @@ export interface EphemeralActivityEvent {
 export interface EphemeralTurnFinishedEvent {
   roomId: string
   error: string | null
+  interrupted: EphemeralRuntimeTurn | null
 }
 
 export interface EphemeralRuntimeTurn {

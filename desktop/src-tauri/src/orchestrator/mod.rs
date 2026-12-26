@@ -21,6 +21,7 @@ pub(crate) mod ephemeral_context;
 mod ephemeral_decision;
 pub(crate) mod ephemeral_delegation_gate;
 mod ephemeral_llm;
+pub(crate) mod ephemeral_progress;
 mod ephemeral_role;
 pub(crate) mod ephemeral_routing;
 pub(crate) mod ephemeral_runtime;

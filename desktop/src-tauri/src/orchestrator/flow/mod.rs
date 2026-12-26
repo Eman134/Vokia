@@ -54,7 +54,7 @@ use self::{
     channel::{with_channel_note, FoundChannel},
     dispatch::new_delegation,
     instance_pick::pick_ember_instance,
-    job_queue::{combine_queued_jobs, drain_next_jobs_with_db, next_job},
+    job_queue::{combine_queued_jobs, drain_next_jobs_with_db},
     stop::abandon_flow,
     watchdog::{stage_is_moving, sweep_silent_delegations},
     worktree_context::resolve_worktree_context,

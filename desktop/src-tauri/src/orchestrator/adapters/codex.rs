@@ -180,6 +180,10 @@ pub(super) async fn run_turn(
                         Some(activity.thinking_ms.unwrap_or(0).saturating_add(elapsed_ms));
                     activity.current_step_label = None;
                     console.live_activity(activity.clone());
+                } else if kind == "item.completed" && item_type == "agent_message" {
+                    if let Some(text) = item.get("text").and_then(Json::as_str) {
+                        console.reply_block(text);
+                    }
                 } else if matches!(
                     item_type,
                     "command_execution"

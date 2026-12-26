@@ -264,6 +264,7 @@ impl<'a> RoomTurn<'a> {
             .db
             .append_ephemeral_message(&self.room.id, from, to, text, activity.as_deref(), usage.as_deref())
             .map_err(|error| error.to_string())?;
+        self.db.clear_ephemeral_progress(&self.room.id).map_err(|error| error.to_string())?;
         emit_assistant_message(self.app, &self.room.id, message.clone());
         self.last_message = Some(message);
         Ok(())

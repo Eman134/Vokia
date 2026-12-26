@@ -1,4 +1,4 @@
-pub(super) fn is_default_room_title(title: &str) -> bool {
+pub(crate) fn is_default_room_title(title: &str) -> bool {
     let lower = title.trim().to_lowercase();
     lower.is_empty()
         || lower == "new thread"
@@ -7,7 +7,7 @@ pub(super) fn is_default_room_title(title: &str) -> bool {
         || lower == "new chat"
 }
 
-pub(super) fn extract_thread_title(raw: &str) -> (Option<String>, String) {
+pub(crate) fn extract_thread_title(raw: &str) -> (Option<String>, String) {
     const OPEN: &str = "<thread_title>";
     const CLOSE: &str = "</thread_title>";
     if let Some(start) = raw.find(OPEN) {
@@ -49,18 +49,5 @@ pub(super) fn fallback_title_from_text(text: &str) -> Option<String> {
 }
 
 #[cfg(test)]
-mod tests {
-    use super::{extract_thread_title, fallback_title_from_text};
-
-    #[test]
-    fn extracts_and_strips_thread_title_tag() {
-        let raw = "<thread_title>Configurar Blender MCP</thread_title>\nSim, instale o uv primeiro.";
-        let (title, body) = extract_thread_title(raw);
-        assert_eq!(title.as_deref(), Some("Configurar Blender MCP"));
-        assert_eq!(body, "Sim, instale o uv primeiro.");
-        assert_eq!(
-            fallback_title_from_text("Como instalar Blender MCP no Claude?").as_deref(),
-            Some("Como instalar Blender MCP no Claude?")
-        );
-    }
-}
+#[path = "../../../tests/ephemeral_title_tests.rs"]
+mod tests;
