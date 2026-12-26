@@ -24,11 +24,9 @@ jobs:
         include:
           - os: windows-latest
             target: x86_64-pc-windows-msvc
-            cli_bin: vokia-cli.exe
           # Planejado (stand-by): reativar quando a distribuição macOS for liberada.
           # - os: macos-latest
           #   target: aarch64-apple-darwin
-          #   cli_bin: vokia-cli
     runs-on: ${{ matrix.os }}
     steps:
       - name: Otimizar Windows Defender para build
@@ -79,7 +77,8 @@ jobs:
         with:
           workspaces: desktop/src-tauri
           shared-key: release-${{ matrix.target }}
-          cache-on-failure: true
+          # Um cache salvo por uma tag nunca é lido por outra; só ocuparia a cota do repositório.
+          save-if: false
 
       - name: Cache de node_modules
         id: node-modules
@@ -94,10 +93,6 @@ jobs:
         if: steps.node-modules.outputs.cache-hit != 'true'
         working-directory: desktop
         run: npm ci --prefer-offline --no-audit --no-fund
-
-      - name: Compilar vokia-cli
-        working-directory: desktop
-        run: cargo build --release --bin vokia-cli --target ${{ matrix.target }} --manifest-path src-tauri/Cargo.toml
 
       - name: Configurar assinatura Apple (quando secrets existirem)
         if: matrix.os == 'macos-latest'
@@ -130,6 +125,7 @@ jobs:
           TAURI_SIGNING_PRIVATE_KEY_PASSWORD: ${{ secrets.TAURI_SIGNING_PRIVATE_KEY_PASSWORD }}
         with:
           projectPath: desktop
+          tauriScript: node scripts/tauri-build.mjs
           tagName: ${{ github.ref_name }}
           releaseName: 'Vokia v__VERSION__'
           releaseBody: ${{ steps.notes.outputs.body }}
@@ -137,4 +133,4 @@ jobs:
           prerelease: false
           includeUpdaterJson: true
           updaterJsonPreferNsis: true
-          args: '--target ${{ matrix.target }} --config {"bundle":{"createUpdaterArtifacts":true,"resources":{"target/${{ matrix.target }}/release/${{ matrix.cli_bin }}":"${{ matrix.cli_bin }}"}}}'
+          args: '--target ${{ matrix.target }} --config {"bundle":{"createUpdaterArtifacts":true}}'

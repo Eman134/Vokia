@@ -1,37 +1,25 @@
 import { spawnSync } from 'node:child_process'
+import { createRequire } from 'node:module'
 import path from 'node:path'
 
-const args = process.argv.slice(2)
+const TAURI_CLI = createRequire(import.meta.url).resolve('@tauri-apps/cli/tauri.js')
+
+// O tauri-action chama o script com o subcomando `build` na frente.
+const args = process.argv.slice(2).filter((arg, index) => index > 0 || arg !== 'build')
 const targetIndex = args.findIndex((arg) => arg === '--target' || arg === '-t')
-const targetTriple = targetIndex >= 0 ? args[targetIndex + 1] : undefined
+const targetTriple = targetIndex >= 0 ? args[targetIndex + 1] : ''
 
-const isWindows = process.platform === 'win32'
-const cliName = isWindows ? 'vokia-cli.exe' : 'vokia-cli'
-const cliPath = targetTriple
-  ? path.posix.join('target', targetTriple, 'release', cliName)
-  : path.posix.join('target', 'release', cliName)
+const cliName = process.platform === 'win32' ? 'vokia-cli.exe' : 'vokia-cli'
+const cliPath = path.posix.join('target', targetTriple, 'release', cliName)
 
-const cargoArgs = ['build', '--release', '--bin', 'vokia-cli', '--manifest-path', 'src-tauri/Cargo.toml']
-if (targetTriple) {
-  cargoArgs.push('--target', targetTriple)
+function runTauri(...tauriArgs) {
+  const { status } = spawnSync(process.execPath, [TAURI_CLI, ...tauriArgs], { stdio: 'inherit' })
+  if (status !== 0) {
+    process.exit(status ?? 1)
+  }
 }
 
-const cargoResult = spawnSync('cargo', cargoArgs, { stdio: 'inherit', shell: isWindows })
-if (cargoResult.status !== 0) {
-  process.exit(cargoResult.status ?? 1)
-}
-
-const resourceConfig = JSON.stringify({
-  bundle: {
-    resources: {
-      [cliPath]: cliName,
-    },
-  },
-})
-
-const tauriBin = isWindows ? 'npx.cmd' : 'npx'
-const tauriResult = spawnSync(tauriBin, ['tauri', 'build', '--config', resourceConfig, ...args], {
-  stdio: 'inherit',
-  shell: isWindows,
-})
-process.exit(tauriResult.status ?? 1)
+// `tauri build` já compila todos os binários, mas o build.rs exige que os recursos declarados existam.
+// Por isso o vokia-cli só entra como recurso no empacotamento, depois de compilado.
+runTauri('build', '--no-bundle', ...args)
+runTauri('bundle', '--config', JSON.stringify({ bundle: { resources: { [cliPath]: cliName } } }), ...args)
