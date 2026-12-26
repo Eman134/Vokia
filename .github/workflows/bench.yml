@@ -1,0 +1,107 @@
+name: ci-bench
+on:
+  push:
+    branches: [tmp/ci-bench]
+env:
+  CARGO_TERM_COLOR: never
+  CARGO_INCREMENTAL: '0'
+jobs:
+  win-test:
+    runs-on: windows-latest
+    timeout-minutes: 30
+    defaults: { run: { shell: bash, working-directory: desktop/src-tauri } }
+    steps:
+      - shell: pwsh
+        working-directory: .
+        run: Set-MpPreference -DisableRealtimeMonitoring $true -ErrorAction SilentlyContinue
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with: { node-version: 24 }
+      - run: rustc -V; rustup show; nproc; which lld-link rust-lld || true
+      - name: cold deps
+        run: cargo build --bin vokia-cli && cargo test --no-run
+      - name: rebuild variants
+        run: |
+          t() { local n=$1; shift; touch src/main.rs src/vokia_cli/main.rs; local s=$SECONDS; "$@" > out.txt 2>&1 || tail -20 out.txt; echo "BENCH $n $((SECONDS-s))s compiled=$(grep -c Compiling out.txt)"; }
+          t test-default cargo test --no-run
+          t test-app-only cargo test --no-run --bin vokia
+          t cli-default cargo build --bin vokia-cli
+          export CARGO_PROFILE_DEV_DEBUG=0 CARGO_PROFILE_TEST_DEBUG=0
+          t test-nodebug-1 cargo test --no-run
+          t test-nodebug-2 cargo test --no-run
+          export CARGO_TARGET_X86_64_PC_WINDOWS_MSVC_LINKER=rust-lld
+          t test-nodebug-lld-1 cargo test --no-run
+          t test-nodebug-lld-2 cargo test --no-run
+      - name: tests por numero de threads
+        env: { RUSTC_BOOTSTRAP: '1' }
+        run: |
+          EXE=$(cargo test --no-run 2>&1 | grep -oE 'target.debug.deps.vokia-[0-9a-f]+\.exe' | head -1 | tr '\\' '/')
+          for n in 4 8 16 32; do
+            s=$SECONDS
+            ./$EXE --test-threads $n --skip live_session --skip spawns_real_pty_process_and_reads_output --skip idle_terminal_hibernates_and_typing_brings_the_same_session_back --skip terminal_with_a_program_still_running_does_not_hibernate --skip program_that_exits_by_itself_marks_the_terminal_as_ended -Z unstable-options --report-time --format json > ../../t$n.json || true
+            echo "BENCH threads=$n $((SECONDS-s))s failed=$(grep -c '"event": "failed"' ../../t$n.json)"
+          done
+      - uses: actions/upload-artifact@v4
+        with: { name: times, path: 't*.json' }
+
+  linux-xwin:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    defaults: { run: { shell: bash, working-directory: desktop/src-tauri } }
+    steps:
+      - uses: actions/checkout@v4
+      - uses: taiki-e/install-action@v2
+        with: { tool: cargo-xwin }
+      - run: rustup target add x86_64-pc-windows-msvc; rustc -V; nproc; which clang clang-cl lld-link llvm-lib llvm-rc ninja nasm || true
+      - run: sudo apt-get update -qq && sudo apt-get install -y -qq clang lld llvm ninja-build nasm > /dev/null
+      - name: cold
+        run: time cargo xwin test --no-run --target x86_64-pc-windows-msvc
+      - name: rebuild
+        run: |
+          t() { local n=$1; shift; touch src/main.rs src/vokia_cli/main.rs; local s=$SECONDS; "$@" > out.txt 2>&1 || tail -20 out.txt; echo "BENCH $n $((SECONDS-s))s compiled=$(grep -c Compiling out.txt)"; }
+          T=x86_64-pc-windows-msvc
+          t xwin-test cargo xwin test --no-run --target $T
+          t xwin-clippy-cold cargo xwin clippy --bins --target $T
+          t xwin-clippy cargo xwin clippy --bins --target $T
+          export CARGO_PROFILE_DEV_DEBUG=0 CARGO_PROFILE_TEST_DEBUG=0
+          t xwin-test-nodebug cargo xwin test --no-run --target $T
+          t xwin-cli-nodebug cargo xwin build --bin vokia-cli --target $T
+          ls -la target/$T/debug/deps/vokia*.exe target/$T/debug/*.exe
+          mkdir -p ../../out && cp target/$T/debug/deps/vokia-*.exe target/$T/debug/vokia-cli.exe ../../out/
+      - uses: actions/upload-artifact@v4
+        with: { name: xwin-exes, path: out, compression-level: 1 }
+
+  win-release:
+    strategy:
+      fail-fast: false
+      matrix: { bin: [vokia, vokia-cli] }
+    runs-on: windows-latest
+    timeout-minutes: 40
+    defaults: { run: { shell: bash, working-directory: desktop/src-tauri } }
+    steps:
+      - shell: pwsh
+        working-directory: .
+        run: Set-MpPreference -DisableRealtimeMonitoring $true -ErrorAction SilentlyContinue
+      - uses: actions/checkout@v4
+      - run: mkdir -p ../dist && echo '<html></html>' > ../dist/index.html
+      - run: |
+          B="cargo build --release --target x86_64-pc-windows-msvc --features tauri/custom-protocol --bin ${{ matrix.bin }}"
+          s=$SECONDS; $B; echo "BENCH ${{ matrix.bin }} cold $((SECONDS-s))s"
+          touch src/main.rs src/vokia_cli/main.rs; s=$SECONDS; $B; echo "BENCH ${{ matrix.bin }} warm $((SECONDS-s))s"
+
+  linux-release:
+    runs-on: ubuntu-latest
+    timeout-minutes: 40
+    defaults: { run: { shell: bash, working-directory: desktop/src-tauri } }
+    steps:
+      - uses: actions/checkout@v4
+      - uses: taiki-e/install-action@v2
+        with: { tool: cargo-xwin }
+      - run: rustup target add x86_64-pc-windows-msvc; sudo apt-get update -qq && sudo apt-get install -y -qq clang lld llvm ninja-build nasm > /dev/null
+      - run: mkdir -p ../dist && echo '<html></html>' > ../dist/index.html
+      - run: |
+          for b in vokia vokia-cli; do
+          B="cargo xwin build --release --target x86_64-pc-windows-msvc --features tauri/custom-protocol --bin $b"
+          s=$SECONDS; $B; echo "BENCH $b cold $((SECONDS-s))s"
+          touch src/main.rs src/vokia_cli/main.rs; s=$SECONDS; $B; echo "BENCH $b warm $((SECONDS-s))s"
+          done
