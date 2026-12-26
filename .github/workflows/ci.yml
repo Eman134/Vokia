@@ -150,9 +150,18 @@ jobs:
         working-directory: desktop/src-tauri
         run: cargo build --bin vokia-cli
 
+      # Os pulados depois de live_session digitam num terminal real (ConPTY), que no runner fecha logo após abrir.
+      # Continuam rodando na máquina de desenvolvimento.
       - name: Testes Rust
         working-directory: desktop/src-tauri
-        run: cargo test --quiet -- --skip live_session --skip spawns_real_pty_process_and_reads_output
+        shell: bash
+        run: >-
+          cargo test --quiet --
+          --skip live_session
+          --skip spawns_real_pty_process_and_reads_output
+          --skip idle_terminal_hibernates_and_typing_brings_the_same_session_back
+          --skip terminal_with_a_program_still_running_does_not_hibernate
+          --skip program_that_exits_by_itself_marks_the_terminal_as_ended
 
       - name: Teste E2E do vokia-cli
         working-directory: desktop
