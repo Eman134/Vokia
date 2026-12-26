@@ -67,7 +67,7 @@ fn world() -> World {
         std::process::id(),
         NEXT.fetch_add(1, std::sync::atomic::Ordering::SeqCst)
     ));
-    let app = build_app(&dir.join("dados"));
+    let app = build_app(&dir);
     let folder = dir.join("projeto");
     std::fs::create_dir_all(&folder).unwrap();
     let log = dir.join("cli.log");
@@ -244,7 +244,10 @@ fn thread_nao_ultrapassa_a_permissao_do_projeto() {
     world.agent("lumen", BACKUP_MODEL, "");
     db(&world.app).set_permission_level(world.project, crate::permissions::PermissionLevel::Leitura).unwrap();
     let room = world.room(&["lumen"]);
-    let send = |mode| run(execute_ephemeral_turn(world.app.handle(), message(&room, "@lumen ajuste"), Some(mode))).unwrap();
+    let send = |mode| {
+        let result = run(execute_ephemeral_turn(world.app.handle(), message(&room, "@lumen ajuste"), Some(mode))).unwrap();
+        assert_eq!(result.error, None, "{mode:?}");
+    };
 
     send(ExecutionMode::Planning);
     send(ExecutionMode::Bypass);
