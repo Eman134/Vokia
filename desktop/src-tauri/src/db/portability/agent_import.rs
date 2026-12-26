@@ -2,9 +2,11 @@ use rusqlite::{params, Connection};
 
 use crate::agents::{canonical_agent_id, Agent, AgentProfile};
 
-use super::error::DbError;
-use super::portability::PortableAgent;
-use super::project_agents::{insert_or_update_agent_row, unique_agent_id};
+use crate::db::error::DbError;
+use crate::db::project_agents::{insert_or_update_agent_row, unique_agent_id};
+
+use super::import::ImportStrategy;
+use super::model::PortableAgent;
 
 const FALLBACK_AGENT_ID: &str = "agente";
 
@@ -15,22 +17,22 @@ pub(super) fn portable_agent_id(slug: &str, name: &str) -> String {
     if id.is_empty() { FALLBACK_AGENT_ID.to_string() } else { id }
 }
 
-pub(super) struct AgentImport<'a> {
+pub(super) struct AgentImport {
     pub project_id: i64,
-    pub strategy: &'a str,
+    pub strategy: ImportStrategy,
     // Um agente ocupa um só fluxo: num pacote de fluxo, o já posicionado ganha uma cópia em vez de ser movido.
     pub joins_flow: bool,
 }
 
-impl AgentImport<'_> {
+impl AgentImport {
     // Devolve o id usado no projeto e se algo foi gravado.
     pub(super) fn run(&self, conn: &Connection, agent: &PortableAgent, role_id: Option<String>) -> Result<(String, bool), DbError> {
-        let base = portable_agent_id(&agent.slug, &agent.name);
+        let base = agent.id();
         // O elenco geral pode estar posicionado sem ter registro no projeto: a posição é o que conta.
-        let taken = self.joins_flow && self.strategy != "overwrite" && self.is_placed(conn, &base)?;
-        let target = if self.strategy == "overwrite" || !(taken || self.exists(conn, &base)?) {
+        let taken = self.joins_flow && self.strategy != ImportStrategy::Overwrite && self.is_placed(conn, &base)?;
+        let target = if self.strategy == ImportStrategy::Overwrite || !(taken || self.exists(conn, &base)?) {
             base.clone()
-        } else if self.strategy == "reuse" && !taken {
+        } else if self.strategy == ImportStrategy::Reuse && !taken {
             return Ok((base, false));
         } else {
             unique_agent_id(conn, self.project_id, &base)?

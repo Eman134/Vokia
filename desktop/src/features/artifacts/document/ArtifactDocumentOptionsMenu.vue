@@ -46,7 +46,7 @@ function triggerAction(action: () => void): void {
 </script>
 
 <template>
-  <div ref="root" class="relative" @keydown.esc="menu.onEscape">
+  <div ref="root" class="relative">
     <button
       ref="trigger"
       type="button"

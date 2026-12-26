@@ -159,6 +159,7 @@ pub fn port_of(server: &McpServer) -> u16 {
 
 pub fn binding(agent: &str, name: &str) -> Binding {
     Binding {
+        room_id: None,
         project_id: 1,
         agent: Agent::from_stored(agent).expect("id de agente válido no teste"),
         agent_name: name.to_string(),
@@ -291,7 +292,12 @@ impl FakeCli {
     // Um executável real: no Windows um .cmd não recebe a mensagem (com quebras de linha) como argumento.
     pub fn new(answer: &str) -> FakeCli {
         let line = json!({ "type": "result", "subtype": "success", "result": answer, "is_error": false });
-        FakeCli::compile("claude", &format!("fn main() {{ println!(\"{{}}\", {:?}); }}", line.to_string()))
+        Self::from_source(&format!("fn main() {{ println!(\"{{}}\", {:?}); }}", line.to_string()))
+    }
+
+    // Programa Rust completo, para os testes em que a CLI reage ao que recebeu.
+    pub fn from_source(code: &str) -> FakeCli {
+        Self::compile("claude", code)
     }
 
     fn compile(name: &str, code: &str) -> FakeCli {

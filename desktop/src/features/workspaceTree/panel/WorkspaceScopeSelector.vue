@@ -48,7 +48,7 @@ function onListKeydown(event: KeyboardEvent): void {
 </script>
 
 <template>
-  <div ref="root" class="relative" @keydown.esc="menu.onEscape">
+  <div ref="root" class="relative">
     <div v-if="!tree.hasWorktrees" class="flex min-w-0 items-center gap-1.5 px-0.5 py-0.5 text-tiny">
       <span class="shrink-0 rounded-sm bg-surface-2 px-1.5 py-0.5 font-medium text-muted">{{ t('workspaceTree.projectBadge') }}</span>
       <span class="truncate font-mono text-muted" :title="scope.title.value">{{ scope.label.value }}</span>

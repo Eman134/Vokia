@@ -751,6 +751,7 @@ fn history_read_e_history_search_recusam_acesso_cross_project() {
         let port = crate::mcp::support::port_of(&server);
         let token = server
             .register(Binding {
+                room_id: None,
                 project_id: proj_a,
                 agent: Agent::argo(),
                 agent_name: "Argo".to_string(),

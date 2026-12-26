@@ -1,4 +1,4 @@
-use crate::agents::{Agent, Team};
+use crate::agents::{Agent, AgentProfile, Team};
 use crate::db::{Db, EphemeralRoom};
 
 use super::markers::{find_delegation, without_delegation_lines};
@@ -7,10 +7,7 @@ use super::markers::{find_delegation, without_delegation_lines};
 pub(crate) struct ResolvedMember {
     pub agent_id: String,
     pub agent_name: String,
-    pub role: String,
-    pub provider_id: Option<String>,
-    pub model: Option<String>,
-    pub instructions: String,
+    pub profile: AgentProfile,
 }
 
 /// Escolhe o agente inicial do turno:
@@ -76,10 +73,12 @@ pub(crate) fn resolve_member(
     });
     let instructions = project_profile
         .as_ref()
-        .map(|p| p.extra_instructions.clone())
-        .filter(|s| !s.trim().is_empty())
-        .or_else(|| team_profile.map(|p| p.extra_instructions.clone()))
-        .unwrap_or_default();
+        .into_iter()
+        .chain(team_profile)
+        .map(|p| p.extra_instructions.as_str())
+        .find(|text| !text.trim().is_empty())
+        .unwrap_or_default()
+        .to_string();
 
     // Provedor e modelo saem da mesma fonte: o modelo de um perfil não existe na CLI de outro.
     // A sala só se impõe ao perfil quando fixou um modelo; o provedor sozinho é apenas o padrão dela.
@@ -88,30 +87,33 @@ pub(crate) fn resolve_member(
         .as_ref()
         .into_iter()
         .chain(team_profile)
-        .find(|p| !p.cli.trim().is_empty())
+        .find(|p| p.has_own_llm())
         .filter(|_| !room_fixed_model);
-    let (provider_id, model) = match configured {
-        Some(profile) => (Some(profile.cli.clone()), non_blank(Some(&profile.model))),
-        None => (
-            non_blank(room.provider_id.as_deref()),
-            non_blank(room.model.as_deref()),
-        ),
+    let mut profile = match (configured, non_blank(room.provider_id.as_deref())) {
+        (Some(profile), _) => profile.clone(),
+        (None, provider) => {
+            let base = project_profile.as_ref().or(team_profile).cloned();
+            let provider = provider.unwrap_or_default();
+            let model = non_blank(room.model.as_deref()).unwrap_or_default();
+            match base {
+                Some(base) if !provider.is_empty() => base.running_on(&provider, &model),
+                Some(base) => base,
+                None => AgentProfile::for_thread(&canonical_id, &provider, &model),
+            }
+        }
     };
+    profile.extra_instructions = instructions;
 
     let agent_name = room_member
         .and_then(|m| m.agent_name.clone())
         .filter(|s| !s.trim().is_empty())
         .or_else(|| team_profile.map(|p| p.name.clone()))
         .unwrap_or_else(|| canonical_id.clone());
-    let role = team_profile.map(|p| p.role.clone()).unwrap_or_default();
 
     ResolvedMember {
         agent_id: canonical_id,
         agent_name,
-        role,
-        provider_id,
-        model,
-        instructions,
+        profile,
     }
 }
 
@@ -335,8 +337,8 @@ mod tests {
 
         let resolved = pick_initial_member(&room, "oi", Some(&team), Some(&db));
 
-        assert_eq!(resolved.provider_id.as_deref(), Some("antigravity"));
-        assert_eq!(resolved.model.as_deref(), Some("gemini-project"));
+        assert_eq!(resolved.profile.cli, "antigravity");
+        assert_eq!(resolved.profile.model, "gemini-project");
         drop(db);
         let _ = std::fs::remove_dir_all(&dir);
     }
@@ -355,7 +357,7 @@ mod tests {
 
         let resolved = pick_initial_member(&room, "oi", Some(&team), None);
 
-        assert_eq!(resolved.provider_id.as_deref(), Some("antigravity"));
-        assert_eq!(resolved.model.as_deref(), Some("gemini-pinned"));
+        assert_eq!(resolved.profile.cli, "antigravity");
+        assert_eq!(resolved.profile.model, "gemini-pinned");
     }
 }

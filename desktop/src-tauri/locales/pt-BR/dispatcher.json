@@ -199,7 +199,7 @@
         "whenToUse": "Para forçar um modelo mais forte ou mais barato, ou mais ou menos raciocínio, numa etapa específica, sem mexer na configuração do agente."
       },
       "get_execution_mode": {
-        "description": "Devolve o modo de execução de um projeto: manual, planejamento, auto ou bypass. Parâmetro: projectId.",
+        "description": "Devolve o modo de execução em vigor: manual, planejamento, auto ou bypass. Parâmetros: projectId; opcionais itemId, channelId ou roomId, para o modo que vale naquele card, canal ou thread.",
         "whenToUse": "Para saber como o projeto trata os pedidos de permissão dos agentes (perguntando, só lendo, aprovando o seguro ou aprovando tudo)."
       },
       "inspect_folder": {

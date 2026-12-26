@@ -3,9 +3,7 @@ import { computed, ref } from 'vue'
 import { useI18n } from 'vue-i18n'
 import { ArrowUp } from 'lucide-vue-next'
 import { useNavigation } from '../../shell/useNavigation'
-import { type ExecutionMode } from '../permissions/executionModes'
-import { useActiveExecutionThread } from '../permissions/useActiveExecutionThread'
-import { useExecutionMode } from '../permissions/useExecutionMode'
+import { useActiveExecutionTarget } from '../permissions/useActiveExecutionTarget'
 import ProjectContextPicker from '../projects/ProjectContextPicker.vue'
 import { useProjects } from '../projects/useProjects'
 import GitRefPicker, { type SelectedGitRef } from '../workHub/ephemeral/GitRefPicker.vue'
@@ -74,18 +72,8 @@ const { draft, menus, recipient, voice, inline, fileTrigger, taskCommand, drop }
 const triage = useTriageTarget()
 const agentPickerOpen = ref(false)
 const promptModalOpen = ref(false)
-const executionModeStore = useExecutionMode()
-const activeThread = useActiveExecutionThread()
+const { target: executionTarget } = useActiveExecutionTarget()
 const selectedRef = ref<SelectedGitRef | null>(null)
-const executionMode = computed<ExecutionMode>({
-  get: () => executionModeStore.modeForThread(activeThread.threadKey.value, projects.selected?.id ?? null),
-  set: (next) => {
-    if (activeThread.threadKey.value) {
-      executionModeStore.setForThread(activeThread.threadKey.value, next, projects.selected?.id ?? null)
-    }
-  },
-})
-
 function onProjectSelect(projectId: number | null): void {
   if (projectId !== null) {
     void projects.select(projectId)
@@ -306,9 +294,8 @@ const btwTargetHint = computed(() => {
               :project-id="projects.selected?.id ?? null"
             />
             <RoomExecutionModePicker
-              v-model="executionMode"
               :project-id="projects.selected?.id ?? null"
-              :thread-key="activeThread.threadKey.value"
+              :target="executionTarget"
             />
           </div>
         </div>

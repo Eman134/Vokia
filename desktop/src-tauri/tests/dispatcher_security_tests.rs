@@ -379,7 +379,7 @@ fn agent_roster_commands_require_confirmation_unless_bypass_mode() {
     handle
         .state::<AppState>()
         .permissions
-        .set_mode(handle, project_id, crate::permissions::ExecutionMode::Bypass)
+        .set_mode(handle, crate::permissions::ExecutionOrigin::project(project_id), crate::permissions::ExecutionMode::Bypass)
         .unwrap();
 
     let result = tauri::async_runtime::block_on(dispatch_for_project(
@@ -435,4 +435,33 @@ fn delete_workspace_file_asks_agents_and_deletes_only_files_inside_the_project()
     assert!(call(None, "pasta").is_err(), "pastas não são apagadas");
     assert!(call(None, "../fora.txt").is_err(), "caminho fora da raiz é recusado");
     assert!(project_dir.join("pasta").exists());
+}
+
+#[test]
+fn comando_que_so_recebe_o_id_nao_alcanca_registro_de_outro_projeto() {
+    let dir = temp_dir("owned-by-id");
+    let app = build_app(&dir);
+    let handle = app.handle();
+    let db_state = handle.state::<DbState>();
+    let db = db_state.require().unwrap();
+    let mine = create_project(db, "Alpha", "/tmp/alpha");
+    let other = create_project(db, "Beta", "/tmp/beta");
+    let agent = Agent::argo();
+    let enqueue = |project| db.enqueue_queued_request(project, &agent, "pedido", None, None, &[], false).unwrap().id;
+    let (own_id, foreign_id) = (enqueue(mine), enqueue(other));
+    let call = |name: &str, args| {
+        tauri::async_runtime::block_on(dispatch_for_project(handle, Some(&agent), Some(mine), None, name, args)).unwrap()
+    };
+
+    for (name, args) in [
+        ("update_queued_request", json!({ "id": foreign_id, "text": "trocado" })),
+        ("move_queued_request", json!({ "id": foreign_id, "direction": "up" })),
+        ("remove_queued_request", json!({ "id": foreign_id })),
+    ] {
+        let error = call(name, args).expect_err(name);
+        assert_eq!(CommandError::classify_message(error).code, "FORBIDDEN_PROJECT", "{name}");
+    }
+    let queued = db.list_queued_requests().unwrap();
+    assert!(queued.iter().any(|request| request.id == foreign_id && request.text == "pedido"), "nada mudou no outro projeto");
+    assert_eq!(call("remove_queued_request", json!({ "id": own_id })).unwrap(), json!(true));
 }

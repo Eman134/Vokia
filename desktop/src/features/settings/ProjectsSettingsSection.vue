@@ -384,7 +384,6 @@ onMounted(async () => {
               Usar global
             </button>
             <RoomExecutionModePicker
-              v-model="currentExecutionMode"
               :project-id="activeProject.id"
               placement="down"
             />

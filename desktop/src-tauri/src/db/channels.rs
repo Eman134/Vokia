@@ -4,7 +4,14 @@ use serde::Serialize;
 use super::answered_history::clear_answered_history;
 use super::connection::Db;
 use super::error::DbError;
+use super::free_id::FreeId;
 use super::messages::ClearConversationScope;
+
+pub(super) const CHANNEL_NAME_MAX_CHARS: usize = 32;
+const CHANNEL_NAME: FreeId = FreeId::hyphenated(
+    "SELECT EXISTS(SELECT 1 FROM channels WHERE project_id = ?1 AND name = ?2)",
+)
+.capped(CHANNEL_NAME_MAX_CHARS);
 
 #[derive(Clone, Debug, Serialize)]
 #[serde(rename_all = "camelCase")]
@@ -66,8 +73,8 @@ fn slugify_team_channel_name(raw: &str) -> String {
         }
         slug.push_str("-flow");
     }
-    if slug.chars().count() > 32 {
-        slug = slug.chars().take(32).collect();
+    if slug.chars().count() > CHANNEL_NAME_MAX_CHARS {
+        slug = slug.chars().take(CHANNEL_NAME_MAX_CHARS).collect();
         while slug.ends_with('-') {
             slug.pop();
         }
@@ -79,32 +86,12 @@ fn slugify_team_channel_name(raw: &str) -> String {
     }
 }
 
-fn unique_channel_name(
+pub(super) fn unique_channel_name(
     conn: &rusqlite::Connection,
     project_id: i64,
     base: &str,
 ) -> Result<String, DbError> {
-    let exists = |candidate: &str| -> Result<bool, DbError> {
-        let count: i64 = conn.query_row(
-            "SELECT COUNT(1) FROM channels WHERE project_id = ?1 AND name = ?2",
-            params![project_id, candidate],
-            |row| row.get(0),
-        )?;
-        Ok(count > 0)
-    };
-    if !exists(base)? {
-        return Ok(base.to_string());
-    }
-    for n in 2..=999 {
-        let suffix = format!("-{n}");
-        let max_base = 32usize.saturating_sub(suffix.len());
-        let prefix: String = base.chars().take(max_base).collect();
-        let candidate = format!("{prefix}{suffix}");
-        if !exists(&candidate)? {
-            return Ok(candidate);
-        }
-    }
-    Ok(base.to_string())
+    CHANNEL_NAME.next(conn, project_id, base)
 }
 
 fn ensure_team_channels(conn: &rusqlite::Connection, project_id: i64) -> Result<(), DbError> {

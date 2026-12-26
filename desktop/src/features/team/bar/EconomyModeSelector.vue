@@ -1,11 +1,12 @@
 <script setup lang="ts">
 import UiSelectionMark from '../../../ui/UiSelectionMark.vue'
-import { computed, nextTick, onMounted, onUnmounted, ref, useId, watch } from 'vue'
+import { computed, nextTick, onMounted, ref, useId, watch } from 'vue'
 import { useI18n } from 'vue-i18n'
 import { ECONOMY_LEVELS, useEconomy } from '../../usage/useEconomy'
 import type { EconomyLevel } from '../../usage/economyApi'
 import UiButton from '../../../ui/UiButton.vue'
 import { INK_FOCUS_CLASSES, SELECTED_ROW_CLASSES } from '../../../ui/handDrawn'
+import { useDismiss } from '../../../ui/useDismiss'
 
 const { t } = useI18n()
 const OPTION_CLASSES = `flex w-full cursor-pointer items-start gap-2 rounded-md px-2.5 py-2 text-left ${INK_FOCUS_CLASSES}`
@@ -44,25 +45,15 @@ function onListKeydown(event: KeyboardEvent): void {
   optionRefs.value[(focused + delta + count) % count]?.focus()
 }
 
-function onKeydown(event: KeyboardEvent): void {
-  if (open.value && event.key === 'Escape' && !event.defaultPrevented) close()
-}
-
-function onDocumentMouseDown(event: MouseEvent): void {
-  if (open.value && event.target instanceof Node && !rootRef.value?.contains(event.target)) {
-    open.value = false
-  }
-}
+useDismiss({
+  active: () => open.value,
+  roots: () => [rootRef.value],
+  onOutside: () => (open.value = false),
+  onEscape: close,
+})
 
 onMounted(() => {
   void store.load()
-  window.addEventListener('keydown', onKeydown)
-  document.addEventListener('mousedown', onDocumentMouseDown)
-})
-
-onUnmounted(() => {
-  window.removeEventListener('keydown', onKeydown)
-  document.removeEventListener('mousedown', onDocumentMouseDown)
 })
 </script>
 

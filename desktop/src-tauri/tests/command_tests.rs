@@ -75,6 +75,7 @@ fn mcp_fixture_for(folder: &str, scope: crate::mcp::ToolScope) -> McpFixture {
             .open_session(
                 &config_dir,
                 crate::mcp::Binding {
+                    room_id: None,
                     project_id: 1,
                     agent: crate::agents::Agent::from_stored("argo").expect("agente"),
                     agent_name: "Argo".to_string(),

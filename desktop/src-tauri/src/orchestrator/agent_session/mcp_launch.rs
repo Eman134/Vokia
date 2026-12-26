@@ -1,3 +1,4 @@
+use std::fmt::Display;
 use std::path::{Path, PathBuf};
 use std::sync::Arc;
 
@@ -5,6 +6,7 @@ use tauri::{AppHandle, Manager};
 
 use crate::agents::Agent;
 use crate::claude::{ClaudeError, LiveSession, Reply};
+use crate::db::OrchestrationSnapshot;
 use crate::mcp::{
     Binding, ShellAccess, ExchangeSlot, ExternalMcpServer, McpServer, McpSession, McpState,
     ToolScope, CONFIG_DIR,
@@ -13,6 +15,7 @@ use crate::permissions::{PermissionGate, PermissionLevel};
 
 use super::call::AgentCall;
 use super::settings::grants_per_session;
+use super::tool_access::{has_builtin_tools, tool_scope};
 use super::super::console::ConsoleSink;
 use super::super::error::FlowError;
 
@@ -24,8 +27,16 @@ pub(in crate::orchestrator) struct McpLaunch {
     pub(super) agent: Agent,
     pub(super) agent_name: String,
     pub(super) scope: ToolScope,
+    room_id: Option<String>,
     pub(super) shell: Option<ShellLaunch>,
     pub(super) external: Vec<ExternalMcpServer>,
+}
+
+#[derive(Clone, Copy)]
+pub(in crate::orchestrator) struct ProjectShell<'a> {
+    pub(in crate::orchestrator) id: i64,
+    pub(in crate::orchestrator) dir: &'a Path,
+    pub(in crate::orchestrator) level: PermissionLevel,
 }
 
 pub(super) struct ShellLaunch {
@@ -38,13 +49,27 @@ pub(in crate::orchestrator) fn offers_shell(mcp: Option<&McpLaunch>) -> bool {
 }
 
 // A tool `shell` substitui o Bash nativo, que só o nível Liberado tinha.
-pub(super) fn shell_dir(level: PermissionLevel, dir: &Path) -> Option<&Path> {
+fn shell_dir(level: PermissionLevel, dir: &Path) -> Option<&Path> {
     (level == PermissionLevel::Liberado).then_some(dir)
 }
 
 impl McpLaunch {
+    // Política única de acesso: só coordenadores recebem as ferramentas de coordenação e o Ember fica sem shell.
+    pub(in crate::orchestrator) fn for_agent(
+        app: &AppHandle,
+        project: ProjectShell<'_>,
+        agent: &Agent,
+        agent_name: &str,
+        orchestration: Option<&OrchestrationSnapshot>,
+    ) -> Result<Option<McpLaunch>, FlowError> {
+        let shell = has_builtin_tools(agent)
+            .then(|| shell_dir(project.level, project.dir))
+            .flatten();
+        Self::new(app, project.id, agent, agent_name, tool_scope(orchestration, agent), shell)
+    }
+
     // Servidor fora do ar: o agente sobe sem MCP e sem regra de ferramentas.
-    pub(in crate::orchestrator) fn new(
+    fn new(
         app: &AppHandle,
         project_id: i64,
         agent: &Agent,
@@ -71,12 +96,18 @@ impl McpLaunch {
             agent: agent.clone(),
             agent_name: agent_name.to_string(),
             scope,
+            room_id: None,
             shell,
             external: crate::firecrawl::session_server(app, project_id)
                 .into_iter()
                 .chain(crate::mcp::connections::session_servers(app, project_id))
                 .collect(),
         }))
+    }
+
+    pub(in crate::orchestrator) fn in_room(mut self, room_id: &str) -> Self {
+        self.room_id = Some(room_id.to_string());
+        self
     }
 
     // Cada sessão da CLI começa sem autorizações de shell guardadas, como o Bash nativo.
@@ -89,37 +120,27 @@ impl McpLaunch {
     }
 
     pub(super) fn open(&self) -> Result<McpSession, ClaudeError> {
-        let binding = Binding {
-            project_id: self.project_id,
-            agent: self.agent.clone(),
-            agent_name: self.agent_name.clone(),
-            slot: ExchangeSlot::default(),
-            scope: self.scope,
-            shell: self.shell_access(),
-        };
-        let mut session = self
-            .server
-            .open_session(&self.dir, binding)
-            .map_err(|error| ClaudeError::Mcp(error.to_string()))?;
-        session
-            .attach_external(self.external.clone())
-            .map_err(|error| ClaudeError::Mcp(error.to_string()))?;
-        Ok(session)
+        self.with_external(self.server.open_session(&self.dir, self.binding()))
     }
 
     pub(super) fn open_headless(&self) -> Result<McpSession, ClaudeError> {
-        let binding = Binding {
+        self.with_external(self.server.open_headless(self.binding()))
+    }
+
+    fn binding(&self) -> Binding {
+        Binding {
             project_id: self.project_id,
             agent: self.agent.clone(),
             agent_name: self.agent_name.clone(),
             slot: ExchangeSlot::default(),
             scope: self.scope,
+            room_id: self.room_id.clone(),
             shell: self.shell_access(),
-        };
-        let mut session = self
-            .server
-            .open_headless(binding)
-            .map_err(|error| ClaudeError::Mcp(error.to_string()))?;
+        }
+    }
+
+    fn with_external<E: Display>(&self, opened: Result<McpSession, E>) -> Result<McpSession, ClaudeError> {
+        let mut session = opened.map_err(|error| ClaudeError::Mcp(error.to_string()))?;
         session
             .attach_external(self.external.clone())
             .map_err(|error| ClaudeError::Mcp(error.to_string()))?;

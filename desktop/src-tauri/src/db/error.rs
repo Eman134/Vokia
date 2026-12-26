@@ -126,6 +126,7 @@ pub enum DbError {
     TaskExecutionNotFound(String),
     NotPlanStage(String),
     DecisionData(String),
+    Bundle(super::portability::BundleError),
 }
 
 impl DbError {
@@ -233,6 +234,7 @@ impl DbError {
                 i18n::format(locale, "dbError.projectPathTaken", &[("path", path)])
             }
             DbError::InvalidProject(reason) => (*reason).to_string(),
+            DbError::Bundle(error) => error.display(locale),
             DbError::InvalidAgent(value) => {
                 i18n::format(locale, "dbError.invalidAgent", &[("value", value)])
             }
@@ -499,6 +501,12 @@ impl DbError {
 impl fmt::Display for DbError {
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
         f.write_str(&self.display(Locale::PtBr))
+    }
+}
+
+impl From<super::portability::BundleError> for DbError {
+    fn from(error: super::portability::BundleError) -> Self {
+        DbError::Bundle(error)
     }
 }
 

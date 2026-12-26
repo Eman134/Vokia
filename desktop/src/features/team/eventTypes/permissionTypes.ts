@@ -56,5 +56,8 @@ export interface VokiaPermissionByRule {
 export interface VokiaExecutionModeChanged {
   type: 'execution-mode-changed'
   projectId: number
+  itemId?: string
+  channelId?: number
+  roomId?: string
   mode: ExecutionMode
 }

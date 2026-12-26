@@ -1,40 +1,35 @@
 use serde::Deserialize;
 use tauri::{AppHandle, Manager};
 
-use crate::permissions::ExecutionMode;
+use crate::permissions::{ExecutionMode, ExecutionOrigin};
 use crate::state::AppState;
 
 #[derive(Deserialize)]
 #[serde(rename_all = "camelCase")]
 pub(crate) struct SetExecutionModeArgs {
-    pub project_id: i64,
+    #[serde(flatten)]
+    pub origin: ExecutionOrigin,
     pub mode: ExecutionMode,
-}
-
-#[derive(Deserialize)]
-#[serde(rename_all = "camelCase")]
-pub(crate) struct ExecutionModeProjectArgs {
-    pub project_id: i64,
 }
 
 // Só a interface muda o modo: agentes nunca afrouxam as próprias permissões.
 pub(crate) fn set_execution_mode_exec(app: &AppHandle, args: SetExecutionModeArgs) -> Result<(), String> {
     app.state::<AppState>()
         .permissions
-        .set_mode(app, args.project_id, args.mode)
+        .set_mode(app, args.origin, args.mode)
         .map_err(|error| error.to_string())
 }
 
 pub(crate) fn get_execution_mode_exec(
     app: &AppHandle,
-    args: ExecutionModeProjectArgs,
+    origin: ExecutionOrigin,
 ) -> Result<ExecutionMode, String> {
-    Ok(app.state::<AppState>().permissions.mode(args.project_id))
+    Ok(app.state::<AppState>().permissions.mode(app, &origin))
 }
 
 #[tauri::command]
-pub fn set_execution_mode(app: AppHandle, project_id: i64, mode: ExecutionMode) -> Result<(), String> {
-    set_execution_mode_exec(&app, SetExecutionModeArgs { project_id, mode })
+pub fn set_execution_mode(app: AppHandle, origin: ExecutionOrigin, mode: ExecutionMode) -> Result<(), String> {
+    set_execution_mode_exec(&app, SetExecutionModeArgs { origin, mode })
 }
 
 #[derive(Deserialize)]
@@ -45,8 +40,8 @@ pub(crate) struct SetPrototypeModeArgs {
 }
 
 #[tauri::command]
-pub fn get_execution_mode(app: AppHandle, project_id: i64) -> Result<ExecutionMode, String> {
-    get_execution_mode_exec(&app, ExecutionModeProjectArgs { project_id })
+pub fn get_execution_mode(app: AppHandle, origin: ExecutionOrigin) -> Result<ExecutionMode, String> {
+    get_execution_mode_exec(&app, origin)
 }
 
 #[tauri::command]

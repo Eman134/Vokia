@@ -42,7 +42,7 @@ function applyCustomMinutes(): void {
 </script>
 
 <template>
-  <div :ref="menu.root" class="relative" @keydown.esc="menu.onEscape">
+  <div :ref="menu.root" class="relative">
     <UiTooltip :text="t('awake.tooltip')">
       <button
         :ref="menu.trigger"

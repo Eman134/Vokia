@@ -6,11 +6,18 @@ use crate::providers::ModelTier;
 
 use super::connection::Db;
 use super::error::DbError;
+use super::free_id::FreeId;
 use super::orchestration::ensure_project;
 
 const AGENT_COLUMNS: &str = "id, name, role, role_id, avatar, cli, model, model_tier, \
     reasoning_effort, follow_default_llm, fallback, command, builtin, extra_instructions, \
     title, description, chat_color, extra_dirs, notification_mode, backup_mode";
+
+// Ids de agente não aceitam hífen; o elenco geral ocupa o id mesmo sem registro no projeto, pela posição.
+const AGENT_ID: FreeId = FreeId::joined(
+    "SELECT EXISTS(SELECT 1 FROM project_agents WHERE project_id = ?1 AND id = ?2) \
+         OR EXISTS(SELECT 1 FROM orch_placements WHERE project_id = ?1 AND agent_id = ?2)",
+);
 
 fn agent_from_row(row: &Row<'_>) -> rusqlite::Result<AgentProfile> {
     let id_raw: String = row.get(0)?;
@@ -53,24 +60,33 @@ pub(in crate::db) fn unique_agent_id(
     project_id: i64,
     base: &str,
 ) -> Result<String, DbError> {
-    let exists = |candidate: &str| -> Result<bool, DbError> {
-        Ok(conn.query_row(
-            "SELECT EXISTS(SELECT 1 FROM project_agents WHERE project_id = ?1 AND id = ?2) \
-                 OR EXISTS(SELECT 1 FROM orch_placements WHERE project_id = ?1 AND agent_id = ?2)",
-            params![project_id, candidate],
-            |row| row.get(0),
-        )?)
-    };
-    if !exists(base)? {
-        return Ok(base.to_string());
-    }
-    for n in 2..=999 {
-        let candidate = format!("{base}{n}");
-        if !exists(&candidate)? {
-            return Ok(candidate);
-        }
-    }
-    Ok(format!("{base}copy"))
+    AGENT_ID.next(conn, project_id, base)
+}
+
+pub(in crate::db) fn list_agent_rows(
+    conn: &rusqlite::Connection,
+    project_id: i64,
+) -> Result<Vec<AgentProfile>, DbError> {
+    let mut stmt = conn.prepare(&format!(
+        "SELECT {AGENT_COLUMNS} FROM project_agents \
+         WHERE project_id = ?1 ORDER BY builtin DESC, lower(name), id"
+    ))?;
+    let rows = stmt.query_map([project_id], agent_from_row)?;
+    Ok(rows.collect::<Result<_, _>>()?)
+}
+
+pub(in crate::db) fn read_agent_row(
+    conn: &rusqlite::Connection,
+    project_id: i64,
+    agent_id: &str,
+) -> Result<Option<AgentProfile>, DbError> {
+    Ok(conn
+        .query_row(
+            &format!("SELECT {AGENT_COLUMNS} FROM project_agents WHERE project_id = ?1 AND id = ?2"),
+            params![project_id, agent_id],
+            agent_from_row,
+        )
+        .optional()?)
 }
 
 pub(in crate::db) fn insert_or_update_agent_row(
@@ -133,12 +149,7 @@ impl Db {
     pub fn list_project_agents(&self, project_id: i64) -> Result<Vec<AgentProfile>, DbError> {
         let conn = self.conn()?;
         ensure_project(&conn, project_id)?;
-        let mut stmt = conn.prepare(&format!(
-            "SELECT {AGENT_COLUMNS} FROM project_agents \
-             WHERE project_id = ?1 ORDER BY builtin DESC, lower(name), id"
-        ))?;
-        let rows = stmt.query_map([project_id], agent_from_row)?;
-        Ok(rows.collect::<Result<_, _>>()?)
+        list_agent_rows(&conn, project_id)
     }
 
     pub fn read_project_agent(
@@ -146,17 +157,7 @@ impl Db {
         project_id: i64,
         agent_id: &str,
     ) -> Result<Option<AgentProfile>, DbError> {
-        let conn = self.conn()?;
-        Ok(conn
-            .query_row(
-                &format!(
-                    "SELECT {AGENT_COLUMNS} FROM project_agents \
-                     WHERE project_id = ?1 AND id = ?2"
-                ),
-                params![project_id, agent_id],
-                agent_from_row,
-            )
-            .optional()?)
+        read_agent_row(&*self.conn()?, project_id, agent_id)
     }
 
     pub fn seed_project_agents_if_empty(

@@ -18,6 +18,7 @@ mod conversation_reads;
 mod decisions;
 mod error;
 mod ephemeral;
+mod free_id;
 mod inbox_acks;
 pub mod history;
 pub mod learning;
@@ -27,7 +28,6 @@ mod orch_events;
 mod orchestration;
 mod permission_rules;
 mod portability;
-mod portability_agents;
 mod project_agents;
 mod project_roles;
 mod projects;
@@ -81,7 +81,7 @@ pub use channels::Channel;
 pub use ephemeral::{
     EphemeralMember, EphemeralMessage, EphemeralRoom, NewEphemeralRoom, PromoteEphemeralResult,
 };
-pub use portability::{ImportPreview, ImportResult, ProjectCatalogSummary};
+pub use portability::{CloneKind, ImportPreview, ImportResult, ImportStrategy, ProjectCatalogSummary};
 pub use connection::{Db, DbState};
 pub use conversation_reads::{ConversationKind, UnreadConversation};
 pub use error::{DbError, DbProblem};
@@ -118,6 +118,7 @@ pub use settings::{
     SETTING_USAGE_PAUSE_THRESHOLD, SETTING_WEB_SEARCH, SETTING_COMMAND_ALLOWLIST, ECONOMY_AUTO_OFF, ECONOMY_AUTO_ON,
     ECONOMY_LEVEL_ECONOMIC, ECONOMY_LEVEL_NORMAL, SETTING_ECONOMY_AUTO,
     SETTING_ECONOMY_CONFIG, SETTING_STEP_OVERRIDES, SETTING_ADVISOR_CONFIG, SETTING_MCP_CONNECTIONS, SETTING_ECONOMY_ENGAGED_BY_AUTO, SETTING_ECONOMY_LEVEL, SETTING_ROUTING_TABLE,
+    SETTING_DEFAULT_EXECUTION_MODE, SETTING_PROJECT_EXECUTION_MODES,
     SETTING_MEMORY_GRAPH_DETAIL, SETTING_PENDING_ORCHESTRATION, AUTO_COMPACT_DEFAULT_PERCENT,
 };
 pub use usage_analytics::{

@@ -53,6 +53,7 @@ fn shell_agent(world: &World, project_id: i64, dir: &Path) -> Caller {
     let token = world
         .server
         .register(Binding {
+            room_id: None,
             project_id,
             agent: Agent::from_stored(AGENT).expect("agente"),
             agent_name: "Dev".to_string(),
@@ -73,7 +74,7 @@ fn bypass(world: &World, project_id: i64) {
         .app
         .state::<AppState>()
         .permissions
-        .set_mode(world.app.handle(), project_id, ExecutionMode::Bypass)
+        .set_mode(world.app.handle(), crate::permissions::ExecutionOrigin::project(project_id), ExecutionMode::Bypass)
         .expect("modo bypass");
 }
 
@@ -213,7 +214,7 @@ fn comando_fora_da_allowlist_espera_o_usuario_e_negado_nao_derruba_o_lote() {
         .app
         .state::<AppState>()
         .permissions
-        .set_mode(world.app.handle(), project, crate::permissions::ExecutionMode::Manual)
+        .set_mode(world.app.handle(), crate::permissions::ExecutionOrigin::project(project), crate::permissions::ExecutionMode::Manual)
         .expect("modo manual");
     let dev = shell_agent(&world, project, &repo.0);
     let handle = world.app.handle().clone();
@@ -340,7 +341,7 @@ fn manual_mode(world: &World, project: i64) {
         .app
         .state::<AppState>()
         .permissions
-        .set_mode(world.app.handle(), project, ExecutionMode::Manual)
+        .set_mode(world.app.handle(), crate::permissions::ExecutionOrigin::project(project), ExecutionMode::Manual)
         .expect("modo manual");
 }
 

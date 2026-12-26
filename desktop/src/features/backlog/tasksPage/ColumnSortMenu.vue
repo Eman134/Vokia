@@ -24,7 +24,7 @@ function pick(value: ColumnSortKey): void {
 </script>
 
 <template>
-  <div ref="root" class="relative shrink-0" @keydown.escape="menu.onEscape">
+  <div ref="root" class="relative shrink-0">
     <button
       ref="trigger"
       type="button"

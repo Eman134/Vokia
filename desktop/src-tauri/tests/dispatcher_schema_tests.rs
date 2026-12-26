@@ -3,6 +3,7 @@ use serde_json::Value;
 use crate::i18n::Locale;
 
 use super::catalog;
+use super::scope::Scope;
 
 const VALID_TYPES: &[&str] = &[
     "string", "integer", "number", "boolean", "array", "object", "null",
@@ -100,4 +101,72 @@ fn todos_os_schemas_do_dispatcher_sao_validos_e_consistentes() {
         "schemas inválidos no dispatcher:\n{}",
         problems.join("\n")
     );
+}
+
+const ROUTES: &[&str] = &[
+    include_str!("../src/commands/dispatcher/routes/agents.rs"),
+    include_str!("../src/commands/dispatcher/routes/analytics.rs"),
+    include_str!("../src/commands/dispatcher/routes/artifacts.rs"),
+    include_str!("../src/commands/dispatcher/routes/attachments.rs"),
+    include_str!("../src/commands/dispatcher/routes/backlog.rs"),
+    include_str!("../src/commands/dispatcher/routes/channels.rs"),
+    include_str!("../src/commands/dispatcher/routes/inbox.rs"),
+    include_str!("../src/commands/dispatcher/routes/learning.rs"),
+    include_str!("../src/commands/dispatcher/routes/orchestration.rs"),
+    include_str!("../src/commands/dispatcher/routes/permissions.rs"),
+    include_str!("../src/commands/dispatcher/routes/projects.rs"),
+    include_str!("../src/commands/dispatcher/routes/providers.rs"),
+    include_str!("../src/commands/dispatcher/routes/pty.rs"),
+    include_str!("../src/commands/dispatcher/routes/roles.rs"),
+    include_str!("../src/commands/dispatcher/routes/search.rs"),
+    include_str!("../src/commands/dispatcher/routes/settings.rs"),
+    include_str!("../src/commands/dispatcher/routes/tasks.rs"),
+    include_str!("../src/commands/dispatcher/routes/team.rs"),
+    include_str!("../src/commands/dispatcher/routes/transcription.rs"),
+    include_str!("../src/commands/dispatcher/routes/usage.rs"),
+    include_str!("../src/commands/dispatcher/routes/workspace.rs"),
+];
+
+// O braço do comando em `routes/`: do nome até o próximo braço.
+fn route_arm(name: &str) -> Option<String> {
+    let quoted = format!("\"{name}\"");
+    ROUTES.iter().find_map(|source| {
+        let start = source.find(&quoted)?;
+        let body = &source[start + source[start..].find("=>")? + 2..];
+        let end = body
+            .match_indices("\n        ")
+            .map(|(at, indent)| (at, &body[at + indent.len()..]))
+            .find(|(_, rest)| rest.starts_with('"') || rest.starts_with("_ =>"))
+            .map_or(body.len(), |(at, _)| at);
+        Some(body[..end].to_string())
+    })
+}
+
+#[test]
+fn comando_com_argumentos_publica_um_schema_e_o_escopo_aparece_nele() {
+    let mut problems = Vec::new();
+    for command in catalog().iter().filter(|command| command.policy.is_agent_callable()) {
+        let schema = (command.schema)(Locale::PtBr);
+        let publishes = |field: &str| schema["properties"].get(field).is_some();
+        let Some(arm) = route_arm(command.name) else {
+            problems.push(format!("{}: sem rota", command.name));
+            continue;
+        };
+        if arm.contains("parse_args") && schema["properties"].as_object().is_none_or(|fields| fields.is_empty()) {
+            problems.push(format!("{}: recebe argumentos, mas publica um schema vazio", command.name));
+        }
+        match command.scope {
+            Scope::Project if !publishes("projectId") => {
+                problems.push(format!("{}: escopo de projeto sem projectId no schema", command.name));
+            }
+            Scope::OwnedById(_) if !publishes("id") => {
+                problems.push(format!("{}: escopo pelo dono sem id no schema", command.name));
+            }
+            Scope::Global if publishes("projectId") => {
+                problems.push(format!("{}: recebe projectId, mas não impõe o projeto do agente", command.name));
+            }
+            _ => {}
+        }
+    }
+    assert!(problems.is_empty(), "contratos divergentes:\n{}", problems.join("\n"));
 }

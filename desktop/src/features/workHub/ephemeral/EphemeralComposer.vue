@@ -6,7 +6,7 @@ import { SELECTED_ROW_CLASSES } from '../../../ui/handDrawn'
 import { HIDDEN_SCROLLBAR_CLASSES } from '../../../ui/pageLayout'
 import UiSelectionMark from '../../../ui/UiSelectionMark.vue'
 import AttachmentChips from '../../attachments/AttachmentChips.vue'
-import type { ExecutionMode } from '../../permissions/executionModes'
+import type { ExecutionTarget } from '../../permissions/executionTarget'
 import ProjectContextPicker from '../../projects/ProjectContextPicker.vue'
 import ExpandEditorButton from '../../team/bar/ExpandEditorButton.vue'
 import CommandMenu from '../../team/CommandMenu.vue'
@@ -30,7 +30,7 @@ import type { ThreadModelSelection } from './useThreadTargetCatalog'
 const props = defineProps<{
   room: EphemeralRoom
   composer: ReturnType<typeof useEphemeralComposer>
-  executionMode: ExecutionMode
+  executionTarget: ExecutionTarget
   selectedRef: SelectedGitRef | null
   expanded: boolean
   hasChips: boolean
@@ -43,7 +43,6 @@ const props = defineProps<{
 }>()
 
 const emit = defineEmits<{
-  'update:executionMode': [mode: ExecutionMode]
   'update:selectedRef': [ref: SelectedGitRef | null]
   'update:ttlMenuOpen': [open: boolean]
   expand: []
@@ -271,9 +270,8 @@ defineExpose({ inputEl, mirrorEl })
             @update:model-value="emit('update:selectedRef', $event)"
           />
           <RoomExecutionModePicker
-            :model-value="executionMode"
             :project-id="room.projectId"
-            @update:model-value="emit('update:executionMode', $event)"
+            :target="executionTarget"
           />
         </div>
       </div>

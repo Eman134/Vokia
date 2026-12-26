@@ -44,7 +44,7 @@ pub(in crate::commands::dispatcher) fn schema_delete_backlog_item(_locale: Local
 }
 
 pub(in crate::commands::dispatcher) fn schema_read_attachment_preview(_locale: Locale) -> Value {
-    obj_schema(json!({ "path": { "type": "string" } }), &["path"])
+    obj_schema(json!({ "projectId": { "type": "integer" }, "path": { "type": "string" } }), &["path"])
 }
 
 pub(in crate::commands::dispatcher) fn schema_id_edit(_locale: Locale) -> Value {
@@ -85,4 +85,25 @@ pub(in crate::commands::dispatcher) fn schema_erase_all_data(_locale: Locale) ->
 
 pub(in crate::commands::dispatcher) fn schema_optional_project_id(_locale: Locale) -> Value {
     obj_schema(json!({ "projectId": { "type": "integer" } }), &[])
+}
+
+pub(in crate::commands::dispatcher) fn schema_integer_id(_locale: Locale) -> Value {
+    obj_schema(
+        json!({
+            "id": { "type": "integer" },
+        }),
+        &["id"],
+    )
+}
+
+pub(in crate::commands::dispatcher) fn schema_execution_origin(_locale: Locale) -> Value {
+    obj_schema(
+        json!({
+            "projectId": { "type": "integer" },
+            "itemId": { "type": ["string", "null"] },
+            "channelId": { "type": ["integer", "null"] },
+            "roomId": { "type": ["string", "null"] },
+        }),
+        &["projectId"],
+    )
 }

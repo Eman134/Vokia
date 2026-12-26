@@ -3,7 +3,8 @@ use std::collections::BTreeMap;
 use serde_json::json;
 
 use super::backlog_tests::{world, World};
-use crate::db::{LayerDraft, OrchestrationSeed, OrchestrationSettings, PlacementDraft, TeamDraft};
+use crate::i18n::Locale;
+use crate::db::{CloneKind, ImportStrategy, LayerDraft, OrchestrationSeed, OrchestrationSettings, PlacementDraft, TeamDraft};
 
 // Falhas cobertas: agente importado com nome já usado sobrescrevendo o líder, e clonagem de projeto duplicando o elenco.
 
@@ -21,11 +22,11 @@ fn importar_agente_com_nome_repetido_cria_outro_sem_tocar_no_lider() {
     let world = world();
     let project = world.project("port_conflito");
     let db = world.db();
-    db.apply_import_bundle(project, &agent_bundle("nina", "Nina"), "clone").unwrap();
+    db.apply_import_bundle(project, &agent_bundle("nina", "Nina"), ImportStrategy::Clone).unwrap();
     let before = agents(&world, project);
 
-    db.apply_import_bundle(project, &agent_bundle("nina", "Nina Dois"), "clone").unwrap();
-    db.apply_import_bundle(project, &agent_bundle("", "Revisor de Texto"), "clone").unwrap();
+    db.apply_import_bundle(project, &agent_bundle("nina", "Nina Dois"), ImportStrategy::Clone).unwrap();
+    db.apply_import_bundle(project, &agent_bundle("", "Revisor de Texto"), ImportStrategy::Clone).unwrap();
 
     let after = agents(&world, project);
     for (id, name) in &before {
@@ -49,9 +50,9 @@ fn clonar_tudo_de_outro_projeto_nao_duplica_o_elenco() {
     let source = world.project("port_origem");
     let target = world.project("port_destino");
     let db = world.db();
-    db.apply_import_bundle(source, &flow_bundle(), "clone").unwrap();
+    db.apply_import_bundle(source, &flow_bundle(), ImportStrategy::Clone).unwrap();
 
-    db.clone_from_project(source, target, "all", &[]).unwrap();
+    db.clone_from_project(source, target, CloneKind::All, &[]).unwrap();
 
     assert_eq!(agents(&world, target), agents(&world, source));
     let roles = |project| db.list_project_roles(project).unwrap().len();
@@ -72,9 +73,9 @@ fn outro_fluxo_com_os_mesmos_agentes_nao_esvazia_o_primeiro() {
     let world = world();
     let project = world.project("port_segundo_fluxo");
     let db = world.db();
-    db.apply_import_bundle(project, &flow_bundle(), "reuse").unwrap();
+    db.apply_import_bundle(project, &flow_bundle(), ImportStrategy::Reuse).unwrap();
 
-    db.apply_import_bundle(project, &flow_bundle(), "reuse").unwrap();
+    db.apply_import_bundle(project, &flow_bundle(), ImportStrategy::Reuse).unwrap();
 
     assert_eq!(placed(&world, project, "entrega"), ["nina"]);
     assert_eq!(placed(&world, project, "entrega-2"), ["nina2"]);
@@ -86,7 +87,7 @@ fn preset_aplicado_antes_da_primeira_abertura_nao_e_desfeito_pelo_fluxo_padrao()
     let world = world();
     let project = world.project("port_primeira_abertura");
     let db = world.db();
-    db.apply_import_bundle(project, &flow_bundle(), "reuse").unwrap();
+    db.apply_import_bundle(project, &flow_bundle(), ImportStrategy::Reuse).unwrap();
 
     let seed = OrchestrationSeed {
         settings: OrchestrationSettings::default(),
@@ -125,8 +126,59 @@ fn agente_posicionado_sem_registro_no_projeto_tambem_nao_e_movido() {
     };
     db.seed_orchestration_for_project(project, &seed).unwrap();
 
-    db.apply_import_bundle(project, &flow_bundle(), "reuse").unwrap();
+    db.apply_import_bundle(project, &flow_bundle(), ImportStrategy::Reuse).unwrap();
 
     assert_eq!(placed(&world, project, "time"), ["nina"]);
     assert_eq!(placed(&world, project, "entrega"), ["nina2"]);
+}
+
+#[test]
+fn sobrescrever_um_fluxo_tira_dele_quem_nao_esta_no_pacote() {
+    let world = world();
+    let project = world.project("port_sobrescrever");
+    let db = world.db();
+    db.apply_import_bundle(project, &flow_bundle(), ImportStrategy::Reuse).unwrap();
+    let other = flow_bundle().replace("nina", "lia").replace("Nina", "Lia");
+
+    db.apply_import_bundle(project, &other, ImportStrategy::Overwrite).unwrap();
+
+    assert_eq!(placed(&world, project, "entrega"), ["lia"]);
+}
+
+#[test]
+fn clonagem_que_falha_no_meio_nao_deixa_nada_no_destino() {
+    let world = world();
+    let (source, target) = (world.project("port_falha_origem"), world.project("port_falha_destino"));
+    let db = world.db();
+    db.apply_import_bundle(source, &flow_bundle(), ImportStrategy::Reuse).unwrap();
+    let before = agents(&world, target);
+
+    let ids = ["nina".to_string(), "inexistente".to_string()];
+    db.clone_from_project(source, target, CloneKind::Agent, &ids).unwrap_err();
+
+    assert_eq!(agents(&world, target), before);
+}
+
+#[test]
+fn previa_acusa_o_mesmo_conflito_que_a_importacao_encontra() {
+    let world = world();
+    let project = world.project("port_previa");
+    let db = world.db();
+    let role = json!({ "schema": "vokia/role@1", "payload": { "slug": "", "name": "Revisor Final" } }).to_string();
+    db.apply_import_bundle(project, &role, ImportStrategy::Reuse).unwrap();
+    let agent = json!({ "schema": "vokia/agent@1", "payload": { "slug": "bia", "name": "Bia",
+        "embeddedRole": { "slug": "", "name": "Revisor Final" } } }).to_string();
+
+    assert_eq!(db.preview_import_bundle(project, &agent).unwrap().conflicts, ["Role: Revisor Final"]);
+}
+
+#[test]
+fn erro_do_pacote_sai_no_idioma_pedido_e_estrategia_desconhecida_e_recusada() {
+    let world = world();
+    let project = world.project("port_erros");
+    let error = world.db().preview_import_bundle(project, r#"{"schema":"vokia/outro@9","payload":{}}"#).unwrap_err();
+
+    assert_eq!(error.display(Locale::PtBr), "Formato de pacote não suportado: vokia/outro@9");
+    assert_eq!(error.display(Locale::EnUs), "Unsupported bundle format: vokia/outro@9");
+    assert!(serde_json::from_value::<ImportStrategy>(json!("mesclar")).is_err());
 }

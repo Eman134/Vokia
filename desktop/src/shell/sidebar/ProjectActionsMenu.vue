@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { nextTick, onMounted, onUnmounted, ref } from 'vue'
+import { nextTick, onMounted, ref } from 'vue'
 import { useI18n } from 'vue-i18n'
 import { Folder, Pin, Settings, Trash2 } from 'lucide-vue-next'
 import type { Project } from '../../features/projects/projectsApi'
@@ -8,6 +8,7 @@ import { moveFocusInContainer } from '../../ui/keyboardNav'
 import UiButton from '../../ui/UiButton.vue'
 import { PAGE_LABELS } from '../railNav'
 import { POPOVER_DIVIDER_CLASSES, POPOVER_ROW_CLASSES } from './sidebarClasses'
+import { useDismiss } from '../../ui/useDismiss'
 
 const MENU_WIDTH = 176
 const MENU_HEIGHT = 176
@@ -36,25 +37,24 @@ async function askRemoval(): Promise<void> {
   cancelButton.value?.$el.focus()
 }
 
-function onPointerDown(event: PointerEvent): void {
-  if (!(event.target instanceof Node && menu.value?.contains(event.target))) emit('close')
-}
+useDismiss({
+  active: () => true,
+  roots: () => [menu.value],
+  onOutside: () => emit('close'),
+  onEscape: () => emit('close'),
+})
 
 function onKeydown(event: KeyboardEvent): void {
   event.stopPropagation()
-  if (event.key === 'Escape') {
-    emit('close')
-  } else if (moveFocusInContainer(menu.value ?? null, '[role="menuitem"]', event.key)) {
+  if (moveFocusInContainer(menu.value ?? null, '[role="menuitem"]', event.key)) {
     event.preventDefault()
   }
 }
 
 onMounted(async () => {
-  document.addEventListener('pointerdown', onPointerDown, true)
   await nextTick()
   menu.value?.querySelector<HTMLElement>('[role="menuitem"]')?.focus()
 })
-onUnmounted(() => document.removeEventListener('pointerdown', onPointerDown, true))
 </script>
 
 <template>

@@ -1,4 +1,5 @@
 import { useErrorBalloon } from '../../../balloon/useErrorBalloon'
+import { roomExecutionTarget } from '../../../permissions/executionTarget'
 import { useExecutionMode } from '../../../permissions/useExecutionMode'
 import { prototypeCallNotes } from '../../../prototype/prototypeAgentRequest'
 import { ensurePrototypeThread } from '../../../prototype/prototypeThread'
@@ -67,7 +68,7 @@ export function useCallDelivery(target: VoiceCallTarget) {
     const turnTarget = roomTurnTarget(speech, room, roster)
     const options = {
       cwdOverride: destination.cwd,
-      executionMode: executionMode.modeForThread(`room:${room.id}`, room.projectId),
+      executionMode: executionMode.modeForTarget(roomExecutionTarget(room.id, room.projectId)),
     }
     if (ephemeral.isSending(room.id)) {
       ephemeral.enqueueMessage(room.id, text, turnTarget, options)

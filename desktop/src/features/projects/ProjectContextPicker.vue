@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import UiSelectionMark from '../../ui/UiSelectionMark.vue'
-import { computed, nextTick, onMounted, onUnmounted, ref } from 'vue'
+import { computed, nextTick, ref } from 'vue'
 import { useI18n } from 'vue-i18n'
 import { Check, ChevronDown, Folder, Search } from 'lucide-vue-next'
 import { INK_FOCUS_CLASSES, SELECTED_ROW_CLASSES } from '../../ui/handDrawn'
@@ -8,6 +8,7 @@ import { COMPOSER_LABEL_CLASSES } from '../team/composer/composerLabel'
 import { projectColorOf } from './projectColors'
 import ProjectIcon from './ProjectIcon.vue'
 import { useProjects } from './useProjects'
+import { useDismiss } from '../../ui/useDismiss'
 
 defineOptions({ name: 'ProjectContextPicker' })
 
@@ -63,30 +64,16 @@ function select(projectId: number | null): void {
   emit('update:modelValue', projectId)
 }
 
-function onPointerDown(event: PointerEvent): void {
-  if (open.value && event.target instanceof Node && !rootRef.value?.contains(event.target)) {
-    open.value = false
-  }
-}
-
-// O modal de Configurações também fecha no Escape: com a lista aberta, só a lista fecha.
-function onEscape(event: KeyboardEvent): void {
-  if (!open.value) return
-  event.stopPropagation()
-  open.value = false
-}
-
-onMounted(() => {
-  window.addEventListener('pointerdown', onPointerDown)
-})
-
-onUnmounted(() => {
-  window.removeEventListener('pointerdown', onPointerDown)
+useDismiss({
+  active: () => open.value,
+  roots: () => [rootRef.value],
+  onOutside: () => (open.value = false),
+  onEscape: () => (open.value = false),
 })
 </script>
 
 <template>
-  <div ref="rootRef" class="relative inline-flex items-center" @keydown.esc="onEscape">
+  <div ref="rootRef" class="relative inline-flex items-center">
     <button
       type="button"
       class="inline-flex cursor-pointer items-center gap-1.5 rounded-sm px-1.5 py-0.5 text-tiny text-muted transition-colors hover:bg-hover hover:text-ink"

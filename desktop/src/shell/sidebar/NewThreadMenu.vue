@@ -39,7 +39,7 @@ async function create(projectId: number | null): Promise<void> {
 </script>
 
 <template>
-  <div ref="root" class="relative" @keydown.esc="menu.onEscape">
+  <div ref="root" class="relative">
     <button
       ref="trigger"
       type="button"

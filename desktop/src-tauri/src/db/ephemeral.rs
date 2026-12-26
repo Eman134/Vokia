@@ -5,6 +5,7 @@ use serde::{Deserialize, Serialize};
 
 use super::backlog::next_card_id;
 use super::connection::Db;
+use super::channels::{unique_channel_name, CHANNEL_NAME_MAX_CHARS};
 use super::error::DbError;
 use super::orchestration::ensure_project;
 
@@ -492,21 +493,10 @@ impl Db {
             if slug.chars().count() < 2 {
                 slug = "temp-channel".to_string();
             }
-            if slug.chars().count() > 32 {
-                slug = slug.chars().take(32).collect();
+            if slug.chars().count() > CHANNEL_NAME_MAX_CHARS {
+                slug = slug.chars().take(CHANNEL_NAME_MAX_CHARS).collect();
             }
-            let mut final_slug = slug.clone();
-            for n in 2..=99 {
-                let taken: i64 = tx.query_row(
-                    "SELECT COUNT(1) FROM channels WHERE project_id = ?1 AND name = ?2",
-                    params![target_project_id, final_slug],
-                    |r| r.get(0),
-                )?;
-                if taken == 0 {
-                    break;
-                }
-                final_slug = format!("{}-{n}", slug.chars().take(28).collect::<String>());
-            }
+            let final_slug = unique_channel_name(&tx, target_project_id, &slug)?;
             let member_ids: Vec<String> = room.members.iter().map(|m| m.agent_id.clone()).collect();
             let members_json = serde_json::to_string(&member_ids).unwrap_or_else(|_| "[]".into());
             tx.execute(

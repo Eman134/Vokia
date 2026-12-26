@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import { SELECTED_CHOICE_CLASSES } from '../../ui/handDrawn'
-import { computed, nextTick, onMounted, onUnmounted, ref } from 'vue'
+import { computed, nextTick, ref } from 'vue'
 import { useI18n } from 'vue-i18n'
 import { useAnchoredPopover } from '../../ui/useAnchoredPopover'
 import ProjectIcon from './ProjectIcon.vue'
@@ -11,6 +11,7 @@ import {
   PROJECT_ICON_KEYS,
   PROJECT_ICONS,
 } from './projectIcons'
+import { useDismiss } from '../../ui/useDismiss'
 
 const props = withDefaults(
   defineProps<{
@@ -75,24 +76,15 @@ function closePopover() {
   void nextTick(() => triggerRef.value?.focus())
 }
 
-// O modal também fecha no Escape: com o seletor aberto, só o seletor fecha.
-function handleEscape(event: KeyboardEvent) {
-  if (!open.value) return
-  event.stopPropagation()
-  closePopover()
-}
-
-function handleOutsideClick(event: MouseEvent) {
-  const target = event.target as Node
-  if (open.value && !rootRef.value?.contains(target) && !popoverRef.value?.contains(target)) {
+useDismiss({
+  active: () => open.value,
+  roots: () => [rootRef.value, popoverRef.value],
+  onOutside: () => {
     open.value = false
     uploadError.value = null
-  }
-}
-
-onMounted(() => window.addEventListener('mousedown', handleOutsideClick))
-
-onUnmounted(() => window.removeEventListener('mousedown', handleOutsideClick))
+  },
+  onEscape: closePopover,
+})
 
 function selectIcon(key: string) {
   emit('update:symbol', key)
@@ -148,7 +140,7 @@ function clearCustomImage() {
 </script>
 
 <template>
-  <div ref="rootRef" class="relative inline-flex shrink-0" @keydown.esc="handleEscape">
+  <div ref="rootRef" class="relative inline-flex shrink-0">
     <button
       ref="triggerRef"
       type="button"
@@ -177,7 +169,6 @@ function clearCustomImage() {
       class="fixed z-[60] w-72 overflow-y-auto rounded-md border border-line bg-surface p-3 shadow-paper"
       :style="popoverStyle"
       data-testid="project-avatar-popover"
-      @keydown.esc="handleEscape"
     >
       <div class="mb-2.5">
         <p class="mb-1.5 text-tiny font-medium uppercase tracking-wide text-muted">

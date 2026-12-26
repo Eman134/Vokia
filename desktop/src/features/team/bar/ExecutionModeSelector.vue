@@ -1,23 +1,22 @@
 <script setup lang="ts">
-import { computed, onMounted, onUnmounted, ref, useId, watch } from 'vue'
+import { computed, onUnmounted, ref, useId, watch } from 'vue'
 import { useI18n } from 'vue-i18n'
 import BypassWarning from '../../permissions/BypassWarning.vue'
 import { EXECUTION_MODE_ICONS } from '../../permissions/executionModeIcons'
 import ExecutionModeMenu from '../../permissions/ExecutionModeMenu.vue'
 import { EXECUTION_MODE_INFO, type ExecutionMode } from '../../permissions/executionModes'
-import { useActiveExecutionThread } from '../../permissions/useActiveExecutionThread'
+import { useActiveExecutionTarget } from '../../permissions/useActiveExecutionTarget'
 import { useExecutionMode } from '../../permissions/useExecutionMode'
 import UiButton from '../../../ui/UiButton.vue'
+import { useDismiss } from '../../../ui/useDismiss'
 
 const open = defineModel<boolean>('open', { required: true })
 
 const { t } = useI18n()
 
 const store = useExecutionMode()
-const activeThread = useActiveExecutionThread()
-const projectId = activeThread.projectId
-const threadKey = activeThread.threadKey
-const mode = computed(() => store.modeForThread(threadKey.value, projectId.value))
+const { target, projectId } = useActiveExecutionTarget()
+const mode = computed(() => (target.value ? store.modeForTarget(target.value) : store.modeOf(projectId.value)))
 const current = computed(() => EXECUTION_MODE_INFO[mode.value])
 const currentIcon = computed(() => EXECUTION_MODE_ICONS[mode.value])
 const buttonLabel = computed(() => t('team.executionMode.buttonLabel', { label: current.value.label }))
@@ -52,11 +51,7 @@ function close(): void {
 }
 
 function applyMode(next: ExecutionMode): void {
-  if (threadKey.value !== null) {
-    store.setForThread(threadKey.value, next, projectId.value)
-  } else if (projectId.value !== null) {
-    void store.set(projectId.value, next)
-  }
+  if (target.value !== null) store.setForTarget(target.value, next)
 }
 
 function select(next: ExecutionMode): void {
@@ -74,30 +69,20 @@ function acceptWarning(): void {
   applyMode('bypass')
 }
 
-function onKeydown(event: KeyboardEvent): void {
-  if (open.value && event.key === 'Escape' && !event.defaultPrevented) close()
-}
-
-function onDocumentMouseDown(event: MouseEvent): void {
-  if (open.value && event.target instanceof Node && !rootRef.value?.contains(event.target)) {
-    open.value = false
-  }
-}
-
-onMounted(() => {
-  window.addEventListener('keydown', onKeydown)
-  document.addEventListener('mousedown', onDocumentMouseDown)
+useDismiss({
+  active: () => open.value,
+  roots: () => [rootRef.value],
+  onOutside: () => (open.value = false),
+  onEscape: close,
 })
 
 onUnmounted(() => {
   if (modeAnimTimer !== null) clearTimeout(modeAnimTimer)
-  window.removeEventListener('keydown', onKeydown)
-  document.removeEventListener('mousedown', onDocumentMouseDown)
 })
 </script>
 
 <template>
-  <div v-if="projectId !== null || threadKey !== null" ref="rootRef" class="relative inline-flex items-center">
+  <div v-if="target !== null" ref="rootRef" class="relative inline-flex items-center">
     <UiButton
       ref="triggerRef"
       variant="quiet"

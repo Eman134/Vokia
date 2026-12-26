@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { nextTick, onMounted, onUnmounted, ref } from 'vue'
+import { nextTick, ref } from 'vue'
 import { useI18n } from 'vue-i18n'
 import { Pencil, Pin, Settings, SquareKanban, Trash2 } from 'lucide-vue-next'
 import { INK_FOCUS_CLASSES } from '../../../ui/handDrawn'
@@ -8,6 +8,7 @@ import UiModal from '../../../ui/UiModal.vue'
 import { useWorkHub } from '../useWorkHub'
 import type { EphemeralRoom } from './ephemeralApi'
 import { useEphemeral } from './useEphemeral'
+import { useDismiss } from '../../../ui/useDismiss'
 
 const MENU_WIDTH = 232
 const MENU_HEIGHT = 188
@@ -76,21 +77,11 @@ async function submitRename(): Promise<void> {
   renamingRoom.value = null
 }
 
-function onPointerDown(event: PointerEvent): void {
-  if (!(event.target instanceof Node && menu.value?.contains(event.target))) close()
-}
-
-function onKeydown(event: KeyboardEvent): void {
-  if (event.key === 'Escape') close(true)
-}
-
-onMounted(() => {
-  window.addEventListener('pointerdown', onPointerDown)
-  window.addEventListener('keydown', onKeydown)
-})
-onUnmounted(() => {
-  window.removeEventListener('pointerdown', onPointerDown)
-  window.removeEventListener('keydown', onKeydown)
+useDismiss({
+  active: () => state.value !== null,
+  roots: () => [menu.value],
+  onOutside: () => close(),
+  onEscape: () => close(true),
 })
 
 defineExpose({ open })

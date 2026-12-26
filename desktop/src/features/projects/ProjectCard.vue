@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { computed, onMounted, onUnmounted, ref } from 'vue'
+import { computed, ref } from 'vue'
 import { useI18n } from 'vue-i18n'
 import { MoreHorizontal, Pin } from 'lucide-vue-next'
 import { ICON_BUTTON_CLASSES } from '../../ui/handDrawn'
@@ -9,6 +9,7 @@ import { projectColorCss, projectColorOf } from './projectColors'
 import { isCustomProjectImage } from './projectIcons'
 import { PROJECTS_COPY } from './projetosCopy'
 import type { Project } from './projectsApi'
+import { useDismiss } from '../../ui/useDismiss'
 
 const props = defineProps<{ project: Project; scanning?: boolean }>()
 const emit = defineEmits<{ open: []; edit: []; pin: []; graph: []; scan: []; files: [] }>()
@@ -54,27 +55,11 @@ function closeMenu() {
   menuOpen.value = false
 }
 
-function handleKeydown(event: KeyboardEvent) {
-  if (event.key === 'Escape' && menuOpen.value) {
-    event.stopPropagation()
-    closeMenu()
-  }
-}
-
-function handleOutsideClick(event: MouseEvent) {
-  if (menuOpen.value && menuRef.value && !menuRef.value.contains(event.target as Node)) {
-    closeMenu()
-  }
-}
-
-onMounted(() => {
-  window.addEventListener('keydown', handleKeydown)
-  window.addEventListener('mousedown', handleOutsideClick)
-})
-
-onUnmounted(() => {
-  window.removeEventListener('keydown', handleKeydown)
-  window.removeEventListener('mousedown', handleOutsideClick)
+useDismiss({
+  active: () => menuOpen.value,
+  roots: () => [menuRef.value],
+  onOutside: closeMenu,
+  onEscape: closeMenu,
 })
 
 function runAction(action: () => void) {

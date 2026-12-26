@@ -6,31 +6,31 @@ use crate::db::DbState;
 use crate::events::{Agent, DecisionKind};
 use crate::i18n::{self, format, locale_from_app, Locale};
 use crate::mcp::SlotDecision;
-use crate::permissions::ExecutionMode;
+use crate::permissions::{ExecutionMode, ExecutionOrigin};
 use crate::state::{AppState, PendingCommandConfirmation};
 
+use super::ephemeral_decision::publish_ephemeral_decision;
 use super::error::FlowError;
 use super::turns::open_decision_returning_id;
 
 pub const COMMAND_CONFIRM_ALLOW: &str = "Confirmar ação";
 pub const COMMAND_CONFIRM_DENY: &str = "Cancelar";
 
-// None quando o agente pode executar já: projeto em Bypass ou ação aprovada nesta sessão.
+// None quando o agente pode executar já: tela em Bypass ou ação aprovada nesta sessão.
 pub(crate) fn pending_confirmation(
     app: &AppHandle,
     agent: &Agent,
-    project_id: i64,
-    origin_item: Option<&str>,
+    origin: &ExecutionOrigin,
     command: &str,
     arguments: &Value,
 ) -> Option<Result<Value, String>> {
     let state = app.state::<AppState>();
-    if state.permissions.mode(project_id) == ExecutionMode::Bypass
-        || has_session_approval(&state, project_id, command, arguments)
+    if state.permissions.mode(app, origin) == ExecutionMode::Bypass
+        || has_session_approval(&state, origin.project_id, command, arguments)
     {
         return None;
     }
-    let outcome = request_confirmation(app, &state, agent, project_id, origin_item, command, arguments.clone())
+    let outcome = request_confirmation(app, &state, agent, origin, command, arguments.clone())
         .map(|decision_id| {
             json!({
                 "status": "awaiting_user_confirmation",
@@ -47,11 +47,11 @@ fn request_confirmation(
     app: &AppHandle,
     state: &AppState,
     agent: &Agent,
-    project_id: i64,
-    origin_item: Option<&str>,
+    origin: &ExecutionOrigin,
     command: &str,
     arguments: Value,
 ) -> Result<u64, FlowError> {
+    let project_id = origin.project_id;
     {
         let pending = state
             .pending_command_confirmations
@@ -69,24 +69,23 @@ fn request_confirmation(
     let locale = locale_from_app(app);
     let target = target_summary(app, project_id, command, &arguments);
     let (title, detail) = confirmation_copy(locale, command, target.as_deref());
-    let decision_id = open_decision_returning_id(
-        app,
-        state,
-        agent,
-        project_id,
-        origin_item,
-        &format!("confirmar comando destrutivo ({command})"),
-        SlotDecision {
-            kind: DecisionKind::Consentimento,
-            title,
-            detail,
-            options: vec![
-                COMMAND_CONFIRM_ALLOW.to_string(),
-                COMMAND_CONFIRM_DENY.to_string(),
-            ],
-            questions: Vec::new(),
-        },
-    )?;
+    let request = format!("confirmar comando destrutivo ({command})");
+    let decision = SlotDecision {
+        kind: DecisionKind::Consentimento,
+        title,
+        detail,
+        options: vec![
+            COMMAND_CONFIRM_ALLOW.to_string(),
+            COMMAND_CONFIRM_DENY.to_string(),
+        ],
+        questions: Vec::new(),
+    };
+    let decision_id = match origin.room_id.as_deref() {
+        Some(room_id) => publish_ephemeral_decision(app, state, agent, project_id, room_id, &request, decision)?,
+        None => {
+            open_decision_returning_id(app, state, agent, project_id, origin.item_id.as_deref(), &request, decision)?
+        }
+    };
 
     state
         .pending_command_confirmations

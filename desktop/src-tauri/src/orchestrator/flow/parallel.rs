@@ -153,7 +153,7 @@ async fn ask_replica(
     let card = exchange.card_context();
     let locale = crate::i18n::locale_from_app(exchange.app);
     let (opening_note, follow_up_note) =
-        plan_approval::mode_notes(exchange.app, project_id, tool_mode, locale);
+        plan_approval::mode_notes(exchange.app, &exchange.origin(), tool_mode, locale);
     let prompts = with_cache(exchange.state, project_id, |cache| {
         Ok(StepPrompts::build(
             cache,

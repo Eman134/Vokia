@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { computed, onMounted, ref, watch } from 'vue'
+import { computed, ref, watch } from 'vue'
 import { Copy, HelpCircle, Upload } from 'lucide-vue-next'
 import { useI18n } from 'vue-i18n'
 import { PAGE_INSET_CLASSES } from '../../ui/pageLayout'
@@ -16,6 +16,7 @@ import CopyFromProjectDialog from '../portability/CopyFromProjectDialog.vue'
 import ImportBundleDialog from '../portability/ImportBundleDialog.vue'
 import type { PortabilityKind } from '../portability/portabilityApi'
 import { useProjects } from '../projects/useProjects'
+import { useProjectScopedLoad } from '../projects/useProjectScopedLoad'
 import { useRoster } from '../team/useRoster'
 import MapaPage from '../teammap/MapaPage.vue'
 import AgentesPanel from './AgentesPanel.vue'
@@ -90,22 +91,21 @@ function jumpFromGuide(target: AgentesTab): void {
   helpMenu.close()
 }
 
-async function loadAll(): Promise<void> {
-  try {
-    await Promise.all([roster.load(), roles.load(), orchestration.load()])
-  } catch (error) {
-    reportError(error)
-  }
-}
+// A orquestração recarrega no próprio store.
+const loadAll = useProjectScopedLoad(
+  async (_projectId, isCurrent) => {
+    try {
+      await Promise.all([roster.load(), roles.load()])
+    } catch (error) {
+      if (isCurrent()) reportError(error)
+    }
+  },
+  { immediate: true },
+)
 
-onMounted(loadAll)
-
-watch(currentProjectId, (nextId, prevId) => {
-  if (nextId !== null && nextId !== prevId) {
-    focusAgentId.value = null
-    focusRoleName.value = null
-    void loadAll()
-  }
+watch(currentProjectId, () => {
+  focusAgentId.value = null
+  focusRoleName.value = null
 })
 </script>
 
@@ -116,7 +116,7 @@ watch(currentProjectId, (nextId, prevId) => {
         <UiSegmented v-model="tab" :options="TABS" :label="AGENTS_COPY.pageTitle" wrap />
       </div>
       <div class="flex items-center gap-1.5">
-        <div ref="helpRoot" class="relative" @keydown.esc="helpMenu.onEscape">
+        <div ref="helpRoot" class="relative">
           <UiTooltip :text="t('agents.howItWorks')">
             <UiButton
               :ref="bindHelpTrigger"

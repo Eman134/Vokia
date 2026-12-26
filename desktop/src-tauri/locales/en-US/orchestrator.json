@@ -425,6 +425,8 @@
     "answerSkipped": "(no answer)"
   },
   "ephemeral": {
+    "threadContext": "[Thread context]",
+    "branchFailed": "{agent} could not reply: {error}",
     "emptyMessage": "The message cannot be empty.",
     "roomNotFound": "Room {id} not found.",
     "roomInstructions": "Conversation instructions:",

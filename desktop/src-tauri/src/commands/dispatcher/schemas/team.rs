@@ -364,3 +364,43 @@ pub(in crate::commands::dispatcher) fn schema_memory_graph_save(_locale: Locale)
         &["projectId", "fact"],
     )
 }
+
+pub(in crate::commands::dispatcher) fn schema_request_target(_locale: Locale) -> Value {
+    obj_schema(
+        json!({
+            "projectId": { "type": "integer" },
+            "to": { "type": "string" },
+            "itemId": { "type": ["string", "null"] },
+        }),
+        &["projectId", "to"],
+    )
+}
+
+pub(in crate::commands::dispatcher) fn schema_agent_console(_locale: Locale) -> Value {
+    obj_schema(
+        json!({
+            "projectId": { "type": "integer" },
+            "agent": { "type": "string" },
+        }),
+        &["projectId", "agent"],
+    )
+}
+
+pub(in crate::commands::dispatcher) fn schema_save_agent_sections(_locale: Locale) -> Value {
+    obj_schema(
+        json!({
+            "sections": {
+                "type": "array",
+                "items": {
+                    "type": "object",
+                    "properties": { "id": { "type": "string" }, "name": { "type": "string" }, "collapsed": { "type": "boolean" } },
+                    "required": ["id", "name", "collapsed"],
+                },
+            },
+            "assignments": { "type": "object" },
+            "uncategorizedCollapsed": { "type": "boolean" },
+            "defaultSeeded": { "type": "boolean" },
+        }),
+        &["sections", "assignments"],
+    )
+}

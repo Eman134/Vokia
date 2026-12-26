@@ -1,24 +1,20 @@
-use std::collections::HashSet;
-use std::path::Path;
+use std::collections::{HashMap, HashSet};
 use std::sync::Arc;
 
-use tauri::{AppHandle, Emitter};
+use tauri::AppHandle;
 use tokio::sync::Semaphore;
 use tokio::task::JoinSet;
 
 use crate::agents::Team;
-use crate::db::{Db, DbState, EphemeralMessage, EphemeralRoom, OrchestrationSnapshot};
 use crate::i18n;
-use crate::orchestrator::ephemeral_context::{build_flow_context_anchor, delegated_prompt};
+use crate::orchestrator::ephemeral_context::delegated_prompt;
 use crate::orchestrator::ephemeral_delegation_gate::{
     validate_delegation, DelegationCheckInput, DelegationSource,
 };
-use crate::orchestrator::ephemeral_routing::{
-    build_roster_summary, extract_text_delegation, resolve_member,
-};
-use crate::orchestrator::ephemeral_turn::{run_ephemeral_turn, EphemeralTurnRequest};
+use crate::orchestrator::ephemeral_routing::{extract_text_delegation, resolve_member, ResolvedMember};
+use crate::orchestrator::ephemeral_turn::{run_ephemeral_turn, EphemeralTurnOutput};
 
-use super::{EphemeralAssistantMessageEvent, EPHEMERAL_ASSISTANT_MESSAGE_EVENT};
+use super::room_turn::{RoomTurn, USER};
 
 // Teto de agentes rodando ao mesmo tempo; os demais esperam a vez, sem sair do envio.
 const MAX_PARALLEL_DELEGATIONS: usize = 8;
@@ -100,150 +96,71 @@ pub(super) async fn collect_approved_delegations(
     }
 }
 
-pub(crate) fn emit_assistant_message(
-    app: &AppHandle,
-    room_id: &str,
-    assistant_message: EphemeralMessage,
-) -> EphemeralMessage {
-    let _ = app.emit(
-        EPHEMERAL_ASSISTANT_MESSAGE_EVENT,
-        EphemeralAssistantMessageEvent {
-            room_id: room_id.to_string(),
-            assistant_message: assistant_message.clone(),
-        },
-    );
-    assistant_message
-}
+impl RoomTurn<'_> {
+    // Devolve o que cada agente respondeu. Quem falha também aparece: some calado, o usuário e a síntese achariam que
+    // todos responderam.
+    pub(super) async fn run_parallel_delegations(
+        &mut self,
+        delegations: Vec<(String, String)>,
+    ) -> Result<Vec<(String, String)>, String> {
+        let mut branches = JoinSet::new();
+        let mut members = HashMap::new();
+        let slots = Arc::new(Semaphore::new(MAX_PARALLEL_DELEGATIONS));
+        let from = self.member.clone();
+        for (target, request) in delegations {
+            self.post(&from.agent_id, &target, &request, None)?;
+            let member = resolve_member(&target, &self.room, self.team.as_ref(), Some(self.db));
+            let mut turn = self.request_for(member.clone(), false);
+            turn.prompt = delegated_prompt(self.locale, &from.agent_name, &request, &self.user_text);
+            turn.opening_prompt = None;
+            turn.user_text = request;
+            let app = self.app.clone();
+            let slots = Arc::clone(&slots);
+            let branch = branches.spawn(async move {
+                let _slot = slots.acquire_owned().await;
+                run_ephemeral_turn(&app, turn).await
+            });
+            members.insert(branch.id(), member);
+        }
 
-pub(super) struct ParallelBatchArgs<'a> {
-    pub(super) app: &'a AppHandle,
-    pub(super) db: &'a DbState,
-    pub(super) db_conn: &'a Db,
-    pub(super) locale: i18n::Locale,
-    pub(super) room: &'a EphemeralRoom,
-    pub(super) team: Option<&'a Team>,
-    pub(super) orchestration: Option<&'a OrchestrationSnapshot>,
-    pub(super) cwd: &'a Path,
-    pub(super) exec_mode: &'a str,
-    pub(super) from_agent_id: &'a str,
-    pub(super) from_agent_name: &'a str,
-    pub(super) original_user_text: &'a str,
-    pub(super) delegations: Vec<(String, String)>,
-}
-
-pub(super) struct ParallelBatchOutcome {
-    pub(super) last_message: Option<EphemeralMessage>,
-    pub(super) replies: Vec<(String, String)>,
-}
-
-pub(super) async fn run_parallel_delegations(
-    args: ParallelBatchArgs<'_>,
-) -> Result<ParallelBatchOutcome, String> {
-    let mut join_set = JoinSet::new();
-    let slots = Arc::new(Semaphore::new(MAX_PARALLEL_DELEGATIONS));
-    let mut last_message = None;
-
-    for (target_id, delegation_request) in args.delegations {
-        let handoff = args
-            .db_conn
-            .append_ephemeral_message(
-                &args.room.id,
-                args.from_agent_id,
-                &target_id,
-                &delegation_request,
-                None,
-                None,
-            )
-            .map_err(|e| e.to_string())?;
-        last_message = Some(emit_assistant_message(args.app, &args.room.id, handoff));
-
-        let target_member = resolve_member(&target_id, args.room, args.team, Some(args.db_conn));
-        let target_provider = target_member
-            .provider_id
-            .clone()
-            .unwrap_or_else(|| "claude".to_string());
-        let branch_prompt = delegated_prompt(
-            args.locale,
-            args.from_agent_name,
-            &delegation_request,
-            args.original_user_text,
-        );
-        let app_handle = args.app.clone();
-        let room_id_clone = args.room.id.clone();
-        let cwd_clone = args.cwd.to_path_buf();
-        let exec_mode_clone = args.exec_mode.to_string();
-        let room_instructions = args.room.instructions.clone();
-        let project_id = args.room.project_id;
-        let roster_for_branch =
-            build_roster_summary(args.room, args.team, &target_member.agent_id);
-        let flow_for_branch = Some(build_flow_context_anchor(
-            args.room,
-            args.team,
-            args.orchestration,
-            &target_member.agent_id,
-        ));
-        let slots = Arc::clone(&slots);
-
-        join_set.spawn(async move {
-            let _slot = slots.acquire_owned().await;
-            let res = run_ephemeral_turn(
-                &app_handle,
-                EphemeralTurnRequest {
-                    room_id: room_id_clone,
-                    project_id,
-                    agent_id: target_member.agent_id.clone(),
-                    agent_name: target_member.agent_name.clone(),
-                    provider_id: target_provider,
-                    model: target_member.model.clone(),
-                    cwd: cwd_clone,
-                    execution_mode: exec_mode_clone,
-                    prompt: branch_prompt,
-                    opening_prompt: None,
-                    user_text: delegation_request,
-                    room_instructions,
-                    agent_instructions: target_member.instructions.clone(),
-                    flow_context: flow_for_branch,
-                    roster_summary: roster_for_branch,
-                },
-            )
-            .await;
-            (target_member, res)
-        });
+        let mut replies = Vec::new();
+        while let Some(joined) = branches.join_next_with_id().await {
+            let (id, result) = match joined {
+                Ok((id, result)) => (id, result),
+                Err(error) => (error.id(), Err(error.to_string())),
+            };
+            let Some(member) = members.remove(&id) else {
+                continue;
+            };
+            if let Some(text) = self.settle_branch(&member, result)? {
+                replies.push((member.agent_name, text));
+            }
+        }
+        Ok(replies)
     }
 
-    let mut replies: Vec<(String, String)> = Vec::new();
-    while let Some(joined) = join_set.join_next().await {
-        if let Ok((member, Ok(branch_out))) = joined {
-            let branch_reply = branch_out.text.trim();
-            if branch_reply.is_empty() {
-                continue;
-            }
-            replies.push((member.agent_name.clone(), branch_reply.to_string()));
-            let act_json = branch_out
-                .activity
-                .as_ref()
-                .and_then(|a| serde_json::to_string(a).ok());
-            let use_json = branch_out
-                .usage
-                .as_ref()
-                .and_then(|u| serde_json::to_string(u).ok());
-            if let Ok(db_inner) = args.db.require() {
-                if let Ok(msg) = db_inner.append_ephemeral_message(
-                    &args.room.id,
-                    &member.agent_id,
-                    "user",
-                    branch_reply,
-                    act_json.as_deref(),
-                    use_json.as_deref(),
-                ) {
-                    last_message = Some(emit_assistant_message(args.app, &args.room.id, msg));
+    fn settle_branch(
+        &mut self,
+        member: &ResolvedMember,
+        result: Result<EphemeralTurnOutput, String>,
+    ) -> Result<Option<String>, String> {
+        match result {
+            Ok(output) => {
+                let text = output.text.trim().to_string();
+                if text.is_empty() {
+                    return Ok(None);
                 }
+                self.post(&member.agent_id, USER, &text, Some(&output))?;
+                Ok(Some(text))
+            }
+            // Parada pelo usuário: o envio inteiro termina com um aviso só.
+            Err(_) if self.stop.is_stopped() => Ok(None),
+            Err(error) => {
+                let fields = [("agent", member.agent_name.as_str()), ("error", error.as_str())];
+                let text = i18n::format(self.locale, "ephemeral.branchFailed", &fields);
+                self.post(&member.agent_id, USER, &text, None)?;
+                Ok(Some(text))
             }
         }
     }
-
-    Ok(ParallelBatchOutcome {
-        last_message,
-        replies,
-    })
 }

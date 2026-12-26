@@ -121,7 +121,7 @@ pub(super) fn setup(world: &World, sandbox: &Sandbox) -> (i64, Caller) {
     let state = world.app.state::<AppState>();
     state
         .permissions
-        .set_mode(world.app.handle(), project, ExecutionMode::Auto)
+        .set_mode(world.app.handle(), crate::permissions::ExecutionOrigin::project(project), ExecutionMode::Auto)
         .expect("modo auto");
     let ember = crate::agents::Agent::ember();
     (project, world.agent(ember.as_str(), "Ember", project))

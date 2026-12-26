@@ -1,12 +1,13 @@
 <script setup lang="ts">
 import UiSelectionMark from '../../../ui/UiSelectionMark.vue'
-import { computed, nextTick, onMounted, onUnmounted, ref, watch } from 'vue'
+import { computed, nextTick, ref, watch } from 'vue'
 import { useI18n } from 'vue-i18n'
 import { GitBranch, Search } from 'lucide-vue-next'
 import { useProjectPages } from '../../../shell/pagesIsland/useProjectPages'
 import { fetchCardWorkspaceOptions, type CardWorkspaceOptions } from '../../backlog/cardWorkspaceApi'
 import { COMPOSER_LABEL_CLASSES } from '../../team/composer/composerLabel'
 import { INK_FOCUS_CLASSES, SELECTED_ROW_CLASSES } from '../../../ui/handDrawn'
+import { useDismiss } from '../../../ui/useDismiss'
 
 export interface SelectedGitRef {
   label: string
@@ -149,26 +150,11 @@ function select(item: SelectedGitRef): void {
   open.value = false
 }
 
-function onPointerDown(event: PointerEvent): void {
-  if (open.value && event.target instanceof Node && !rootRef.value?.contains(event.target)) {
-    open.value = false
-  }
-}
-
-function onKeydown(event: KeyboardEvent): void {
-  if (open.value && event.key === 'Escape') {
-    open.value = false
-  }
-}
-
-onMounted(() => {
-  window.addEventListener('pointerdown', onPointerDown)
-  window.addEventListener('keydown', onKeydown)
-})
-
-onUnmounted(() => {
-  window.removeEventListener('pointerdown', onPointerDown)
-  window.removeEventListener('keydown', onKeydown)
+useDismiss({
+  active: () => open.value,
+  roots: () => [rootRef.value],
+  onOutside: () => (open.value = false),
+  onEscape: () => (open.value = false),
 })
 </script>
 

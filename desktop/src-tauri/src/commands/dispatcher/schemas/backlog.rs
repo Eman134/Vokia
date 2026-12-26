@@ -334,3 +334,25 @@ pub(in crate::commands::dispatcher) fn schema_return_card_with_comments(_locale:
         &["projectId", "itemId"],
     )
 }
+
+pub(in crate::commands::dispatcher) fn schema_save_backlog_item(_locale: Locale) -> Value {
+    obj_schema(
+        json!({
+            "projectId": { "type": "integer" },
+            "item": {
+                "type": "object",
+                "properties": {
+                    "id": { "type": "string" },
+                    "title": { "type": "string" },
+                    "type": { "type": "string" },
+                    "state": { "type": "string" },
+                    "who": { "type": "string" },
+                    "by": { "type": "string" },
+                },
+                "required": ["id", "title", "type", "state", "who", "by"],
+            },
+            "onlyExisting": { "type": "boolean" },
+        }),
+        &["projectId", "item"],
+    )
+}

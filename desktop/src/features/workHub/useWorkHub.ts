@@ -15,6 +15,7 @@ import {
   type GlobalActiveThread,
   type PromoteEphemeralResult,
 } from './ephemeral/ephemeralApi'
+import { useExecutionMode } from '../permissions/useExecutionMode'
 import { DRAFT_ROOM_ID, useEphemeral } from './ephemeral/useEphemeral'
 import { useSidebarScope } from './sidebar/useSidebarScope'
 
@@ -134,6 +135,7 @@ export const useWorkHub = defineStore('workHub', () => {
     if (room.id !== DRAFT_ROOM_ID) return room.id
     const { id: _draftId, createdAt: _createdAt, lastActivityAt: _lastActivityAt, ...thread } = room
     const roomId = await openNewRoom(thread)
+    useExecutionMode().transferRoomMode(DRAFT_ROOM_ID, roomId)
     ephemeral.resetDraft()
     return roomId
   }

@@ -1,6 +1,7 @@
 use tauri::{AppHandle, Manager};
 
 use crate::agents::Agent;
+use crate::commands::ephemeral::{resume_ephemeral_from_decision, DecisionReply};
 use crate::db::{DbError, DbState};
 use crate::events::DecisionKind;
 use crate::i18n::{self, locale_from_app};
@@ -43,7 +44,9 @@ impl DecisionRoute {
         decision: &PendingDecision,
         round_text: Option<String>,
     ) -> Result<Self, FlowError> {
-        let route = if let Some(room_id) = decision.room_id.clone() {
+        let has_own_effect = decision.kind == DecisionKind::Plano || command_consent::is_pending(state, id)?;
+        let room_id = decision.room_id.clone().filter(|_| !has_own_effect);
+        let route = if let Some(room_id) = room_id {
             Self::Ephemeral(room_id)
         } else if checkpoint::is_checkpoint(&decision.request) {
             Self::Checkpoint
@@ -143,18 +146,8 @@ async fn apply_decision_answer(
     };
     match route {
         DecisionRoute::Ephemeral(room_id) => {
-            let reply_text = round_text.unwrap_or_else(|| answer.to_string());
-            let app_handle = app.clone();
-            let agent_name = decision.agent.as_str().to_string();
-            tauri::async_runtime::spawn(async move {
-                let _ = crate::commands::ephemeral::resume_ephemeral_from_decision(
-                    app_handle,
-                    room_id,
-                    agent_name,
-                    reply_text,
-                )
-                .await;
-            });
+            let shown = round_text.unwrap_or_else(|| answer.to_string());
+            resume_room(app, room_id, &decision.agent, DecisionReply { shown, prompt: None });
             settled(Ok(()))
         }
         DecisionRoute::Checkpoint => settled(checkpoint::apply_answer(app, &decision, answer)),
@@ -169,8 +162,8 @@ async fn apply_decision_answer(
         }
         DecisionRoute::PlanApproval => {
             record_decision_event(app, &decision, DECISION_ANSWERED, recorded);
-            let text = plan_approval::apply_answer(app, project_id, answer)?;
-            resume_agent(app, state, decision, &text).await
+            let text = plan_approval::apply_answer(app, &decision.origin(), answer)?;
+            resume_agent(app, state, decision, answer, &text).await
         }
         DecisionRoute::FastPath => {
             record_decision_event(app, &decision, DECISION_ANSWERED, recorded);
@@ -184,7 +177,7 @@ async fn apply_decision_answer(
                     "Decisão Fast Path: o usuário optou por **Seguir como Fast Path** ({answer}). Execute diretamente de forma enxuta sem criar card ou breakdown formal."
                 )
             };
-            resume_agent(app, state, decision, &text).await
+            resume_agent(app, state, decision, answer, &text).await
         }
         DecisionRoute::Questionnaire(text) => {
             record_decision_event(app, &decision, DECISION_ANSWERED, recorded);
@@ -204,7 +197,7 @@ async fn apply_decision_answer(
                 None,
             );
             let text = with_original_request(app, text, &decision.request);
-            resume_agent(app, state, decision, &text).await
+            resume_agent(app, state, decision, answer, &text).await
         }
         DecisionRoute::CommandConfirmation => {
             let answered = command_consent::apply_answer(app, state, id, answer).await?;
@@ -212,7 +205,7 @@ async fn apply_decision_answer(
             match answered {
                 Some(answered) => {
                     let text = command_consent::resume_text(locale_from_app(app), &answered);
-                    resume_requester(app, state, without_deleted_card(app, decision)?, &text).await
+                    resume_requester(app, state, without_deleted_card(app, decision)?, answer, &text).await
                 }
                 None => settled(Ok(())),
             }
@@ -385,25 +378,53 @@ pub(super) fn resolve_from_user_reply(
 
 // A resposta volta ao agente que perguntou, sem aparecer no chat como mensagem do usuário.
 // O comando confirmado pode ter apagado o próprio projeto (delete_project, erase_all_data): aí não há turno a retomar.
-async fn resume_agent(app: &AppHandle, state: &AppState, decision: PendingDecision, text: &str) -> Result<(), FlowError> {
+async fn resume_agent(
+    app: &AppHandle,
+    state: &AppState,
+    decision: PendingDecision,
+    answer: &str,
+    text: &str,
+) -> Result<(), FlowError> {
     let context = RequestContext::new(None, decision.item_id.clone(), decision.channel_id);
-    resume_with(app, state, decision, text, context).await
+    resume_with(app, state, decision, answer, text, context).await
 }
 
 // Quem pediu a confirmação precisa saber o desfecho: sem ele, a mesma ação pedida de novo parece ainda pendente.
-async fn resume_requester(app: &AppHandle, state: &AppState, decision: PendingDecision, text: &str) -> Result<(), FlowError> {
+async fn resume_requester(
+    app: &AppHandle,
+    state: &AppState,
+    decision: PendingDecision,
+    answer: &str,
+    text: &str,
+) -> Result<(), FlowError> {
     let mut context = RequestContext::new(None, decision.item_id.clone(), decision.channel_id);
     context.same_instance = true;
-    resume_with(app, state, decision, text, context).await
+    resume_with(app, state, decision, answer, text, context).await
+}
+
+// Decisão feita numa thread avulsa continua nela: a equipe do projeto não assume o turno.
+fn resume_room(app: &AppHandle, room_id: String, agent: &Agent, reply: DecisionReply) {
+    let app = app.clone();
+    let agent_id = agent.as_str().to_string();
+    tauri::async_runtime::spawn(async move {
+        let _ = resume_ephemeral_from_decision(app, room_id, agent_id, reply).await;
+    });
 }
 
 async fn resume_with(
     app: &AppHandle,
     state: &AppState,
     decision: PendingDecision,
+    answer: &str,
     text: &str,
     mut context: RequestContext,
 ) -> Result<(), FlowError> {
+    if let Some(room_id) = decision.room_id {
+        let reply = DecisionReply { shown: answer.to_string(), prompt: Some(text.to_string()) };
+        resume_room(app, room_id, &decision.agent, reply);
+        reconcile_waiting(app, state, decision.project_id);
+        return Ok(());
+    }
     let project_gone = matches!(
         app.state::<DbState>().require()?.project(decision.project_id),
         Err(DbError::ProjectNotFound(_))

@@ -23,6 +23,6 @@ pub(in crate::orchestrator) fn tool_scope(orchestration: Option<&OrchestrationSn
 }
 
 // O Ember só encaminha: sem Read/Grep/Bash ele não cai em trabalho técnico, que é o que mais consome tokens nele.
-pub(super) fn has_builtin_tools(agent: &Agent) -> bool {
+pub(in crate::orchestrator) fn has_builtin_tools(agent: &Agent) -> bool {
     agent != &Agent::ember()
 }

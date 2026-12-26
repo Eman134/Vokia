@@ -187,7 +187,7 @@ impl<'a, 's> TurnLoop<'a, 's> {
         let project_id = self.project_id();
         let card = exchange.card_context();
         let (opening_note, follow_up_note) =
-            super::super::plan_approval::mode_notes(exchange.app, project_id, tool_mode, self.locale);
+            super::super::plan_approval::mode_notes(exchange.app, &exchange.origin(), tool_mode, self.locale);
         let prompts = with_cache(exchange.state, project_id, |cache| {
             Ok(StepPrompts::build(
                 cache,

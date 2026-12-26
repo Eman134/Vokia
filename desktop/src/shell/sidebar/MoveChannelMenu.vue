@@ -1,8 +1,9 @@
 <script setup lang="ts">
-import { nextTick, onMounted, onUnmounted, ref } from 'vue'
+import { nextTick, onMounted, ref } from 'vue'
 import { useI18n } from 'vue-i18n'
 import { moveFocusInContainer } from '../../ui/keyboardNav'
 import { POPOVER_HEADING_CLASSES, POPOVER_ROW_CLASSES } from './sidebarClasses'
+import { useDismiss } from '../../ui/useDismiss'
 
 const MENU_WIDTH = 192
 const MENU_HEIGHT = 180
@@ -16,25 +17,23 @@ const menu = ref<HTMLElement>()
 const left = Math.max(VIEWPORT_PADDING, Math.min(props.x, window.innerWidth - MENU_WIDTH - VIEWPORT_PADDING))
 const top = Math.max(VIEWPORT_PADDING, Math.min(props.y, window.innerHeight - MENU_HEIGHT - VIEWPORT_PADDING))
 
-function onPointerDown(event: PointerEvent): void {
-  if (!(event.target instanceof Node && menu.value?.contains(event.target))) emit('close')
-}
+useDismiss({
+  active: () => true,
+  roots: () => [menu.value],
+  onOutside: () => emit('close'),
+  onEscape: () => emit('close'),
+})
 
 function onKeydown(event: KeyboardEvent): void {
-  if (event.key === 'Escape') {
-    event.stopPropagation()
-    emit('close')
-  } else if (moveFocusInContainer(menu.value, '[role="menuitem"]', event.key)) {
+  if (moveFocusInContainer(menu.value, '[role="menuitem"]', event.key)) {
     event.preventDefault()
   }
 }
 
 onMounted(async () => {
-  document.addEventListener('pointerdown', onPointerDown)
   await nextTick()
   menu.value?.querySelector<HTMLElement>('[role="menuitem"]')?.focus()
 })
-onUnmounted(() => document.removeEventListener('pointerdown', onPointerDown))
 </script>
 
 <template>

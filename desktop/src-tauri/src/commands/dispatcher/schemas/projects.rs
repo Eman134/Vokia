@@ -363,3 +363,39 @@ pub(in crate::commands::dispatcher) fn schema_git_checkout_branch(_locale: Local
         &["projectId", "branch"],
     )
 }
+
+pub(in crate::commands::dispatcher) fn schema_load_history_page(_locale: Locale) -> Value {
+    obj_schema(
+        json!({
+            "projectId": { "type": "integer" },
+            "scopeKind": { "type": ["string", "null"] },
+            "channelId": { "type": ["integer", "null"] },
+            "itemId": { "type": ["string", "null"] },
+            "beforeId": { "type": ["integer", "null"] },
+            "limit": { "type": ["integer", "null"] },
+        }),
+        &["projectId"],
+    )
+}
+
+pub(in crate::commands::dispatcher) fn schema_discard_attachment(_locale: Locale) -> Value {
+    obj_schema(
+        json!({
+            "projectId": { "type": "integer" },
+            "id": { "type": "string" },
+        }),
+        &["projectId", "id"],
+    )
+}
+
+pub(in crate::commands::dispatcher) fn schema_list_workspace_dir(_locale: Locale) -> Value {
+    obj_schema(
+        json!({
+            "projectId": { "type": "integer" },
+            "rootPath": { "type": ["string", "null"] },
+            "relativePath": { "type": ["string", "null"] },
+            "showHidden": { "type": "boolean" },
+        }),
+        &["projectId"],
+    )
+}

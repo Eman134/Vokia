@@ -11,15 +11,15 @@ Ao criar um comando em `desktop/src-tauri/src/commands/*.rs`:
 1. Escreva a lógica em `<nome>_exec(app: &AppHandle, args: <Nome>Args) -> Result<_, String>`, sem depender do runtime Tauri além do `AppHandle`. O `#[tauri::command]` só delega ao `_exec`.
 2. Declare os argumentos com `#[derive(Deserialize)]` e `#[serde(rename_all = "camelCase")]`.
 3. Registre o comando em `commands/dispatcher/mod.rs`, nos dois lugares:
-   - `COMMANDS`: `exposed(...)` (`Read` ou `ProjectWrite`), `confirm_by_user(...)` (ações destrutivas no projeto que exigem cartão de decisão para agentes), ou `ui_only(...)` (diálogo nativo bloqueante);
+   - `COMMANDS`: `read(...)` ou `write(...)` (executam direto), `confirm_by_user(...)` (ações destrutivas no projeto que exigem cartão de decisão para agentes), ou `ui_only(...)` (diálogo nativo bloqueante);
    - `run()`: o braço `"nome" => json_result(modulo::nome_exec(app, parse_args(arguments)?))`.
-   - Comandos com escopo de projeto devem constar em `is_project_scoped` para impor automaticamente o `bound_project_id` do agente.
+   - Cada entrada declara o escopo junto (`commands/dispatcher/scope.rs`): `Project` para quem recebe `projectId` (o `bound_project_id` do agente é imposto), `OwnedById(Owner::...)` para quem recebe só o id de um registro (o projeto do dono é conferido) e `Global` para o resto.
 4. Escreva a descrição em `COMMANDS` com os parâmetros esperados e o que o comando devolve. O `inputSchema` publicado hoje é genérico (`{"type":"object"}`), então a descrição é o que o agente lê para saber chamar.
 5. Depois do registro o comando fica disponível sem código extra:
    - MCP: `commands/list` e `commands/call`, com `tools/call` como fallback pelo prefixo `app:`;
    - CLI: `vokia-cli cmd <nome>` e `vokia-cli commands` para listar.
 
-Comandos `UiOnly` respondem com erro explícito via MCP/CLI. Não os registre como `exposed` só para "completar" a lista.
+Comandos `UiOnly` respondem com erro explícito via MCP/CLI. Não os registre como `read`/`write` só para "completar" a lista.
 
 ## Contratos de comandos, schemas, MCP e CLI sempre em sincronia
 

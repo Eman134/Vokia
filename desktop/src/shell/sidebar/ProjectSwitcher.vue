@@ -69,8 +69,7 @@ function closeActions(): void {
 function onKeydown(event: KeyboardEvent): void {
   // No campo de busca, Home e End movem o cursor do texto.
   const editing = event.target === searchField.value && (event.key === 'Home' || event.key === 'End')
-  if (event.key === 'Escape') menu.onEscape(event)
-  else if (!editing && moveFocusInContainer(panel.value ?? null, '[role="menuitem"]', event.key)) event.preventDefault()
+  if (!editing && moveFocusInContainer(panel.value ?? null, '[role="menuitem"]', event.key)) event.preventDefault()
 }
 </script>
 

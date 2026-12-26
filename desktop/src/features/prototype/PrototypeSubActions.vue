@@ -51,7 +51,7 @@ function requestFrame(preset: (typeof DEVICE_PRESETS)[number]): void {
 </script>
 
 <template>
-  <div class="contents" data-testid="prototype-sub-actions" @keydown.escape="addMenu.onEscape">
+  <div class="contents" data-testid="prototype-sub-actions">
     <div :class="GROUP_CLASSES">
       <button
         v-for="item in TOOLS"

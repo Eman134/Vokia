@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { computed, onMounted, onUnmounted, ref, watch } from 'vue'
+import { computed, ref, watch } from 'vue'
 import { Check, ChevronDown, Copy, Folder, Search } from 'lucide-vue-next'
 import ProjectIcon from '../projects/ProjectIcon.vue'
 import { projectColorOf } from '../projects/projectColors'
@@ -15,6 +15,7 @@ import {
   type PortabilityKind,
   type ProjectCatalogSummary,
 } from './portabilityApi'
+import { useDismiss } from '../../ui/useDismiss'
 
 const props = defineProps<{
   open: boolean
@@ -136,31 +137,14 @@ function toggle(id: string): void {
   }
 }
 
-function onPointerDown(event: PointerEvent): void {
-  if (!dropdownOpen.value) return
-  const target = event.target
-  if (target instanceof Node) {
-    if (menuRef.value?.contains(target) || triggerRef.value?.contains(target)) return
-  }
-  dropdownOpen.value = false
-}
-
-function onKeydown(event: KeyboardEvent): void {
-  if (dropdownOpen.value && event.key === 'Escape') {
-    event.stopPropagation()
+useDismiss({
+  active: () => dropdownOpen.value,
+  roots: () => [menuRef.value, triggerRef.value],
+  onOutside: () => (dropdownOpen.value = false),
+  onEscape: () => {
     dropdownOpen.value = false
     triggerRef.value?.focus()
-  }
-}
-
-onMounted(() => {
-  window.addEventListener('pointerdown', onPointerDown)
-  window.addEventListener('keydown', onKeydown, true)
-})
-
-onUnmounted(() => {
-  window.removeEventListener('pointerdown', onPointerDown)
-  window.removeEventListener('keydown', onKeydown, true)
+  },
 })
 
 async function confirmCopy(): Promise<void> {

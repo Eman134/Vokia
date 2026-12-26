@@ -9,7 +9,7 @@ use super::flow_wording::migrate_v54_flow_wording;
 use super::artifact_search::migrate_v56_artifact_search_tabs;
 use super::link_artifacts::migrate_v55_link_artifacts;
 use super::task_card_updates::migrate_v57_task_card_updates;
-use super::memory_hygiene::migrate_v53_memory_graph_and_message_scope_hygiene;
+use super::memory_hygiene::{migrate_v53_memory_graph_and_message_scope_hygiene, migrate_v58_memory_edges_by_target};
 use super::project_scope_and_ephemeral::{
     migrate_v44_project_scoped_agents_flows, migrate_v45_ephemeral_work,
     migrate_v46_ephemeral_provider_and_saved,
@@ -62,6 +62,7 @@ pub(super) const MIGRATIONS: &[(i64, MigrationFn)] = &[
     (55, migrate_v55_link_artifacts),
     (56, migrate_v56_artifact_search_tabs),
     (57, migrate_v57_task_card_updates),
+    (58, migrate_v58_memory_edges_by_target),
 ];
 
 pub(in crate::db) fn migrate(conn: &mut Connection) -> rusqlite::Result<()> {

@@ -29,7 +29,7 @@ function clearAndClose(): void {
 </script>
 
 <template>
-  <div ref="root" class="relative" @keydown.escape="menu.onEscape">
+  <div ref="root" class="relative">
     <button
       ref="trigger"
       type="button"

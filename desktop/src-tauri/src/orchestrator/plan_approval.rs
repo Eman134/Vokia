@@ -1,7 +1,7 @@
 use tauri::{AppHandle, Manager};
 
 use crate::i18n::{format, text, Locale};
-use crate::permissions::ExecutionMode;
+use crate::permissions::{ExecutionMode, ExecutionOrigin};
 use crate::state::AppState;
 
 use super::error::FlowError;
@@ -19,8 +19,8 @@ const MODE_KEYS: [(ExecutionMode, &str); 4] = [
     (ExecutionMode::Bypass, "planning.modeBypass"),
 ];
 
-// Fail-closed: só o texto exato aprova; qualquer outra resposta vira pedido de ajuste e o projeto segue planejando.
-pub(super) fn apply_answer(app: &AppHandle, project_id: i64, answer: &str) -> Result<String, FlowError> {
+// Fail-closed: só o texto exato aprova; qualquer outra resposta vira pedido de ajuste e a tela segue planejando.
+pub(super) fn apply_answer(app: &AppHandle, origin: &ExecutionOrigin, answer: &str) -> Result<String, FlowError> {
     let locale = crate::i18n::locale_from_app(app);
     if answer.trim() != PLAN_APPROVE {
         let motive = answer
@@ -33,7 +33,7 @@ pub(super) fn apply_answer(app: &AppHandle, project_id: i64, answer: &str) -> Re
     let restored = app
         .state::<AppState>()
         .permissions
-        .leave_planning(app, project_id)
+        .leave_planning(app, origin)
         .map_err(|error| FlowError::PlanApproval(error.to_string()))?;
     Ok(match restored {
         Some(mode) => format(locale, "planning.approvedModeRestored", &[("mode", mode_label(locale, mode))]),
@@ -51,11 +51,11 @@ fn mode_label(locale: Locale, mode: ExecutionMode) -> &'static str {
 // Sem ferramentas o agente não abre rodadas de perguntas: a nota só entra quando ele pode usá-la.
 pub(super) fn mode_notes(
     app: &AppHandle,
-    project_id: i64,
+    origin: &ExecutionOrigin,
     tool_mode: ToolPromptMode,
     locale: Locale,
 ) -> (Option<&'static str>, Option<&'static str>) {
-    let planning = app.state::<AppState>().permissions.mode(project_id) == ExecutionMode::Planning;
+    let planning = app.state::<AppState>().permissions.mode(app, origin) == ExecutionMode::Planning;
     if planning && tool_mode != ToolPromptMode::None {
         (
             Some(text(locale, "prompts.planningInterview")),

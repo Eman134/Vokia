@@ -28,7 +28,7 @@ function open(item: GlobalWorkItem): void {
 
 <template>
   <!-- Sem `relative`: a lista se ancora na pílula inteira, não no botão. -->
-  <span v-if="visible" ref="root" class="inline-flex shrink-0" @keydown.esc="menu.onEscape">
+  <span v-if="visible" ref="root" class="inline-flex shrink-0">
     <button
       ref="trigger"
       type="button"

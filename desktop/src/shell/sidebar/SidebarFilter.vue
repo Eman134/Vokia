@@ -42,7 +42,7 @@ function pickAll(): void {
 </script>
 
 <template>
-  <div ref="root" @keydown.esc="menu.onEscape">
+  <div ref="root">
     <button
       ref="trigger"
       type="button"

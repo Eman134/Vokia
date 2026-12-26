@@ -14,6 +14,7 @@ import {
 } from './paletteRecents'
 import { SHELL_PROVIDER_ID } from './ptyApi'
 import { usePtyTerminals } from './usePtyTerminals'
+import { useDismiss } from '../../ui/useDismiss'
 
 interface LaunchOption {
   key: string
@@ -130,11 +131,6 @@ async function launch(option: LaunchOption): Promise<void> {
 
 function onInputKeydown(event: KeyboardEvent): void {
   const total = filteredOptions.value.length
-  if (event.key === 'Escape') {
-    event.preventDefault()
-    pty.closePalette()
-    return
-  }
   if (total === 0) return
   if (event.key === 'ArrowDown') {
     event.preventDefault()
@@ -149,14 +145,13 @@ function onInputKeydown(event: KeyboardEvent): void {
   }
 }
 
-function onOutsidePointerDown(event: PointerEvent): void {
-  if (!pty.paletteOpen) return
-  const target = event.target as HTMLElement | null
-  if (!target) return
-  if (panelRef.value?.contains(target)) return
-  if (target.closest('[data-terminal-launcher]')) return
-  pty.closePalette()
-}
+useDismiss({
+  active: () => pty.paletteOpen,
+  roots: () => [panelRef.value],
+  ignore: '[data-terminal-launcher]',
+  onOutside: () => pty.closePalette(),
+  onEscape: () => pty.closePalette(),
+})
 
 watch(
   () => pty.paletteOpen,
@@ -179,11 +174,9 @@ watch(filteredOptions, (next) => {
 })
 
 onMounted(() => {
-  document.addEventListener('pointerdown', onOutsidePointerDown)
   window.addEventListener('resize', updateViewport)
 })
 onUnmounted(() => {
-  document.removeEventListener('pointerdown', onOutsidePointerDown)
   window.removeEventListener('resize', updateViewport)
 })
 </script>

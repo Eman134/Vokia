@@ -7,13 +7,16 @@ use tauri::{AppHandle, Emitter, Manager};
 use tokio::sync::oneshot;
 use tokio::time::timeout;
 
-use crate::db::{anchored_channel, PermissionResult};
+use crate::db::{
+    anchored_channel, PermissionResult, SETTING_DEFAULT_EXECUTION_MODE, SETTING_PROJECT_EXECUTION_MODES,
+};
 use crate::claude::{PermissionRequest, PermissionVerdict};
 use crate::db::{root_command, ApprovalHistory, Db, DbError, DbState};
 use crate::events::{Agent, AgentState, PermissionOutcome, VokiaEvent, EVENT_NAME};
 use crate::orchestrator::now_millis;
 use crate::projects::worktree::project_worktrees_dir;
 use super::mode::ExecutionMode;
+use super::scope::{ExecutionOrigin, ExecutionScope};
 use super::planning::{planning_outcome, PlanningOutcome, PLANNING_DENIAL};
 use super::risk::{is_demanding, is_prototype_allowed};
 
@@ -53,17 +56,17 @@ pub enum Answer {
 #[derive(Default)]
 pub struct PermissionBroker {
     pending: Mutex<HashMap<String, PendingPermission>>,
-    // Modo de execução por projeto: só em memória, então volta a manual a cada abertura do app.
-    modes: Mutex<HashMap<i64, ExecutionMode>>,
-    // Modo que o projeto tinha ao entrar no planejamento: aprovar o plano volta a ele.
-    before_planning: Mutex<HashMap<i64, ExecutionMode>>,
+    // Modo escolhido em cada escopo: só em memória, então volta ao padrão salvo a cada abertura do app.
+    modes: Mutex<HashMap<ExecutionScope, ExecutionMode>>,
+    // Modo que o escopo tinha ao entrar no planejamento: aprovar o plano volta a ele.
+    before_planning: Mutex<HashMap<ExecutionScope, ExecutionMode>>,
     // Projetos com o editor de protótipo aberto: libera alterações em protótipos e pastas temporárias.
     prototype_mode: Mutex<HashSet<i64>>,
 }
 
 struct PendingPermission {
-    project_id: i64,
     agent: Agent,
+    origin: ExecutionOrigin,
     // O modo auto, ao ser ligado, só aprova os pendentes que ele aprovaria sozinho.
     demanding: bool,
     sender: oneshot::Sender<Answer>,
@@ -82,12 +85,21 @@ pub struct PermissionGate<'a> {
     pub grant_per_session: bool,
 }
 
-struct RequestOrigin<'a> {
-    item_id: Option<&'a str>,
-    room_id: Option<&'a str>,
-}
-
 impl PermissionGate<'_> {
+    fn origin(&self) -> ExecutionOrigin {
+        let item_id = self.item_id.as_deref();
+        ExecutionOrigin {
+            project_id: self.project_id,
+            item_id: self.item_id.clone(),
+            channel_id: self
+                .room_id
+                .is_none()
+                .then(|| crate::orchestrator::agent_channel(self.app, self.project_id, &self.agent, item_id))
+                .flatten(),
+            room_id: self.room_id.clone(),
+        }
+    }
+
     pub async fn decide(self, request: PermissionRequest) -> PermissionVerdict {
         if rule_allows(self.app, self.project_id, &request.tool, &target_of(&request)) {
             self.announce_by_rule(detail(&request), None);
@@ -111,7 +123,8 @@ impl PermissionGate<'_> {
             self.announce_by_rule(detail(&request), None);
             return PermissionVerdict::Allow;
         }
-        let mode = self.broker.mode(self.project_id);
+        let origin = self.origin();
+        let mode = self.broker.mode(self.app, &origin);
         match mode {
             ExecutionMode::Bypass => return self.approve_by_mode(&request, mode),
             ExecutionMode::Planning => match planning_outcome(&request.tool, &request.input) {
@@ -146,8 +159,7 @@ impl PermissionGate<'_> {
             .request(
                 self.app,
                 self.agent.clone(),
-                self.project_id,
-                RequestOrigin { item_id: self.item_id.as_deref(), room_id: self.room_id.as_deref() },
+                origin,
                 request,
                 demanding,
             )
@@ -161,7 +173,7 @@ impl PermissionGate<'_> {
         verdict
     }
 
-    // Aprovação automática: por regra salva (`mode` None) ou pelo modo de execução do projeto.
+    // Aprovação automática: por regra salva (`mode` None) ou pelo modo de execução.
     fn announce_by_rule(&self, detail: String, mode: Option<ExecutionMode>) {
         // O aviso é uma linha da conversa de canal ou card; a thread avulsa tem a própria lista de atividade.
         if self.room_id.is_some() {
@@ -208,15 +220,16 @@ impl PermissionBroker {
         &self,
         app: &AppHandle,
         agent: Agent,
-        project_id: i64,
-        origin: RequestOrigin<'_>,
+        origin: ExecutionOrigin,
         request: PermissionRequest,
         demanding: bool,
     ) -> (PermissionVerdict, bool) {
-        let RequestOrigin { item_id, room_id } = origin;
         let (sender, receiver) = oneshot::channel();
+        let entry = PendingPermission { agent: agent.clone(), origin: origin.clone(), demanding, sender };
+        let ExecutionOrigin { project_id, item_id, channel_id, room_id } = origin;
+        let (item_id, room_id) = (item_id.as_deref(), room_id.as_deref());
         if self
-            .register(&request.id, project_id, agent.clone(), demanding, sender)
+            .register(&request.id, entry)
             .is_err()
         {
             return (PermissionVerdict::Deny(None), false);
@@ -244,7 +257,7 @@ impl PermissionBroker {
             approved_before: history.approved,
             suggest_always: suggests_always(&history, now),
             root_command: root.clone(),
-            channel_id: crate::orchestrator::agent_channel(app, project_id, &agent, item_id),
+            channel_id,
             item_id: item_id.map(str::to_string),
             room_id: room_id.map(str::to_string),
         };
@@ -272,7 +285,7 @@ impl PermissionBroker {
                         detail: command.clone(),
                         outcome: outcome.as_str().to_string(),
                         time: now_millis().unwrap_or(now) as i64,
-                        channel_id: anchored_channel(crate::orchestrator::agent_channel(app, project_id, &agent, item_id), item_id),
+                        channel_id: anchored_channel(channel_id, item_id),
                         item_id: item_id.map(str::to_string),
                     },
                 );
@@ -316,7 +329,7 @@ impl PermissionBroker {
         };
         let ids: Vec<String> = pending
             .iter()
-            .filter(|(_, entry)| entry.project_id == project_id)
+            .filter(|(_, entry)| entry.origin.project_id == project_id)
             .map(|(id, _)| id.clone())
             .collect();
         for id in ids {
@@ -331,7 +344,7 @@ impl PermissionBroker {
         self.pending.lock().is_ok_and(|pending| {
             pending
                 .values()
-                .any(|entry| entry.project_id == project_id && &entry.agent == agent)
+                .any(|entry| entry.origin.project_id == project_id && &entry.agent == agent)
         })
     }
 
@@ -342,33 +355,23 @@ impl PermissionBroker {
     fn register(
         &self,
         id: &str,
-        project_id: i64,
-        agent: Agent,
-        demanding: bool,
-        sender: oneshot::Sender<Answer>,
+        entry: PendingPermission,
     ) -> Result<(), PermissionError> {
         self.pending
             .lock()
             .map_err(|_: PoisonError<_>| PermissionError::Poisoned)?
-            .insert(
-                id.to_string(),
-                PendingPermission {
-                    project_id,
-                    agent,
-                    demanding,
-                    sender,
-                },
-            );
+            .insert(id.to_string(), entry);
         Ok(())
     }
 
-    // Lock envenenado vale como manual: o pedido volta a ser perguntado.
-    pub fn mode(&self, project_id: i64) -> ExecutionMode {
-        self.modes
-            .lock()
-            .ok()
-            .and_then(|modes| modes.get(&project_id).copied())
-            .unwrap_or_default()
+    // Prioridade: thread, card ou canal > projeto > padrão salvo.
+    pub fn mode(&self, app: &AppHandle, origin: &ExecutionOrigin) -> ExecutionMode {
+        let Ok(modes) = self.modes.lock() else {
+            return ExecutionMode::Manual;
+        };
+        deciding_scope(&modes, origin)
+            .and_then(|scope| modes.get(&scope).copied())
+            .unwrap_or_else(|| stored_mode(app, origin.project_id))
     }
 
     pub fn set_prototype_mode(&self, project_id: i64, active: bool) -> Result<(), PermissionError> {
@@ -391,60 +394,75 @@ impl PermissionBroker {
             .unwrap_or(false)
     }
 
-    // Bypass resolve como permitidos todos os pendentes do projeto e auto só os que ele aprovaria sozinho; sair do modo não mexe neles.
-    pub fn set_mode(&self, app: &AppHandle, project_id: i64, mode: ExecutionMode) -> Result<(), PermissionError> {
+    // O modo vale só para o escopo mais específico da origem. Bypass resolve como permitidos os pendentes que ele
+    // governa e auto só os que aprovaria sozinho; sair do modo não mexe neles.
+    pub fn set_mode(&self, app: &AppHandle, origin: ExecutionOrigin, mode: ExecutionMode) -> Result<(), PermissionError> {
+        let current = self.mode(app, &origin);
+        let scope = origin.scope();
         {
-            let mut modes = self.modes.lock().map_err(|_: PoisonError<_>| PermissionError::Poisoned)?;
-            let current = modes.get(&project_id).copied().unwrap_or_default();
             let mut before = self
                 .before_planning
                 .lock()
                 .map_err(|_: PoisonError<_>| PermissionError::Poisoned)?;
-            if mode == ExecutionMode::Planning && current != ExecutionMode::Planning {
-                before.insert(project_id, current);
-            } else if mode != ExecutionMode::Planning {
-                before.remove(&project_id);
-            }
-            if mode == ExecutionMode::default() {
-                modes.remove(&project_id);
-            } else {
-                modes.insert(project_id, mode);
+            if mode != ExecutionMode::Planning {
+                before.remove(&scope);
+            } else if current != ExecutionMode::Planning {
+                before.insert(scope.clone(), current);
             }
         }
+        self.modes
+            .lock()
+            .map_err(|_: PoisonError<_>| PermissionError::Poisoned)?
+            .insert(scope.clone(), mode);
         match mode {
-            ExecutionMode::Bypass => self.allow_pending(project_id, |_| true)?,
-            ExecutionMode::Auto => self.allow_pending(project_id, |entry| !entry.demanding)?,
+            ExecutionMode::Bypass => self.allow_pending(&scope, |_| true)?,
+            ExecutionMode::Auto => self.allow_pending(&scope, |entry| !entry.demanding)?,
             ExecutionMode::Manual | ExecutionMode::Planning => {}
         }
-        let _ = app.emit(EVENT_NAME, VokiaEvent::ExecutionModeChanged { project_id, mode });
+        let _ = app.emit(EVENT_NAME, VokiaEvent::ExecutionModeChanged { origin: scope.into(), mode });
         Ok(())
     }
 
-    // Plano aprovado: o projeto volta ao modo de antes do planejamento. None quando já não estava planejando.
-    pub fn leave_planning(&self, app: &AppHandle, project_id: i64) -> Result<Option<ExecutionMode>, PermissionError> {
-        if self.mode(project_id) != ExecutionMode::Planning {
+    // Plano aprovado: o escopo que planejava volta ao modo de antes. None quando já não estava planejando.
+    pub fn leave_planning(&self, app: &AppHandle, origin: &ExecutionOrigin) -> Result<Option<ExecutionMode>, PermissionError> {
+        if self.mode(app, origin) != ExecutionMode::Planning {
             return Ok(None);
         }
+        let scope = {
+            let modes = self.modes.lock().map_err(|_: PoisonError<_>| PermissionError::Poisoned)?;
+            deciding_scope(&modes, origin).unwrap_or(ExecutionScope::Project(origin.project_id))
+        };
         let previous = self
             .before_planning
             .lock()
             .map_err(|_: PoisonError<_>| PermissionError::Poisoned)?
-            .get(&project_id)
+            .get(&scope)
             .copied()
             .unwrap_or_default();
-        self.set_mode(app, project_id, previous)?;
+        self.set_mode(app, scope.into(), previous)?;
         Ok(Some(previous))
+    }
+
+    pub fn forget_room(&self, room_id: &str) {
+        let scope = ExecutionScope::Room(room_id.to_string());
+        if let Ok(mut modes) = self.modes.lock() {
+            modes.remove(&scope);
+        }
+        if let Ok(mut before) = self.before_planning.lock() {
+            before.remove(&scope);
+        }
     }
 
     fn allow_pending(
         &self,
-        project_id: i64,
+        scope: &ExecutionScope,
         approves: impl Fn(&PendingPermission) -> bool,
     ) -> Result<(), PermissionError> {
+        let modes = self.modes.lock().map_err(|_: PoisonError<_>| PermissionError::Poisoned)?;
         let mut pending = self.pending.lock().map_err(|_: PoisonError<_>| PermissionError::Poisoned)?;
         let ids: Vec<String> = pending
             .iter()
-            .filter(|(_, entry)| entry.project_id == project_id && approves(entry))
+            .filter(|(_, entry)| deciding_scope(&modes, &entry.origin).as_ref() == Some(scope) && approves(entry))
             .map(|(id, _)| id.clone())
             .collect();
         for id in ids {
@@ -461,6 +479,27 @@ impl PermissionBroker {
             pending.remove(id);
         }
     }
+}
+
+fn deciding_scope(modes: &HashMap<ExecutionScope, ExecutionMode>, origin: &ExecutionOrigin) -> Option<ExecutionScope> {
+    origin.scopes().into_iter().find(|scope| modes.contains_key(scope))
+}
+
+// Padrão salvo do projeto e, sem ele, o global; vale antes de a interface carregar o projeto.
+fn stored_mode(app: &AppHandle, project_id: i64) -> ExecutionMode {
+    let db_state = app.state::<DbState>();
+    let Some(settings) = db_state.db().and_then(|db| db.load_settings().ok()) else {
+        return ExecutionMode::default();
+    };
+    settings
+        .get(SETTING_PROJECT_EXECUTION_MODES)
+        .and_then(|raw| serde_json::from_str::<HashMap<String, ExecutionMode>>(raw).ok())
+        .and_then(|modes| modes.get(&project_id.to_string()).copied())
+        .or_else(|| {
+            let raw = settings.get(SETTING_DEFAULT_EXECUTION_MODE)?;
+            serde_json::from_value(raw.as_str().into()).ok()
+        })
+        .unwrap_or_default()
 }
 
 fn answer_outcome(answer: &Answer) -> PermissionOutcome {

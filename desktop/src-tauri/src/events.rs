@@ -3,7 +3,7 @@ use serde::{Deserialize, Deserializer, Serialize, Serializer};
 use crate::claude::{ConsoleKind, LimitName, TurnActivity, TurnUsage};
 use crate::orchestrator::fallback::TemporaryOverride;
 use crate::orchestrator::RequestOutcome;
-use crate::permissions::ExecutionMode;
+use crate::permissions::{ExecutionMode, ExecutionOrigin};
 
 pub use crate::agents::Agent;
 
@@ -366,7 +366,8 @@ pub enum VokiaEvent {
     // Modo de execução do projeto mudou: a interface atualiza a Actionbar e o aviso ao vivo.
     #[serde(rename_all = "camelCase")]
     ExecutionModeChanged {
-        project_id: i64,
+        #[serde(flatten)]
+        origin: ExecutionOrigin,
         mode: ExecutionMode,
     },
     #[serde(rename_all = "camelCase")]

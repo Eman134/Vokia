@@ -56,8 +56,7 @@ async function pickProject(projectId: number): Promise<void> {
 }
 
 function onKeydown(event: KeyboardEvent): void {
-  if (event.key === 'Escape') menu.onEscape(event)
-  else if (menu.open.value && moveFocusInContainer(panel.value, '[role="menuitem"]', event.key)) event.preventDefault()
+  if (menu.open.value && moveFocusInContainer(panel.value, '[role="menuitem"]', event.key)) event.preventDefault()
 }
 </script>
 

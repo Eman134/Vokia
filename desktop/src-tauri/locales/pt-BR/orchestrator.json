@@ -425,6 +425,8 @@
     "answerSkipped": "(sem resposta)"
   },
   "ephemeral": {
+    "threadContext": "[Contexto da thread]",
+    "branchFailed": "{agent} não conseguiu responder: {error}",
     "emptyMessage": "A mensagem não pode ser vazia.",
     "roomNotFound": "Sala {id} não encontrada.",
     "roomInstructions": "Instruções da conversa:",

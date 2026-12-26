@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { computed, onMounted, onUnmounted, ref, watch } from 'vue'
+import { computed, ref, watch } from 'vue'
 import { useI18n } from 'vue-i18n'
 import UiButton from '../../ui/UiButton.vue'
 import { useFeed } from './useFeed'
@@ -11,6 +11,7 @@ import {
   restoreTurnCheckpoint,
   type TurnCheckpointPreview,
 } from './turnCheckpointApi'
+import { useDismiss } from '../../ui/useDismiss'
 
 const props = defineProps<{
   projectId: number
@@ -69,27 +70,11 @@ function closePopover() {
   errorMessage.value = null
 }
 
-function handleKeydown(event: KeyboardEvent) {
-  if (event.key === 'Escape' && open.value) {
-    event.stopPropagation()
-    closePopover()
-  }
-}
-
-function handleOutsideClick(event: MouseEvent) {
-  if (open.value && rootRef.value && !rootRef.value.contains(event.target as Node)) {
-    closePopover()
-  }
-}
-
-onMounted(() => {
-  window.addEventListener('keydown', handleKeydown)
-  window.addEventListener('mousedown', handleOutsideClick)
-})
-
-onUnmounted(() => {
-  window.removeEventListener('keydown', handleKeydown)
-  window.removeEventListener('mousedown', handleOutsideClick)
+useDismiss({
+  active: () => open.value,
+  roots: () => [rootRef.value],
+  onOutside: closePopover,
+  onEscape: closePopover,
 })
 
 async function openConfirm() {

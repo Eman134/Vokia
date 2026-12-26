@@ -275,7 +275,7 @@ export const useNovoProjeto = defineStore('newProject', () => {
         await applyTeamPresetToProject(created.id, playbook.value, 'overwrite')
       }
       await projects.select(created.id)
-      await Promise.all([orchestration.load(true), roster.load(), roles.load()])
+      await Promise.all([orchestration.load(), roster.load(), roles.load()])
       reset()
       if (scanAfter) {
         void graphScan.startScan(created)

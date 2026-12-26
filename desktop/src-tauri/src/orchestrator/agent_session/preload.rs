@@ -14,7 +14,7 @@ use crate::roles::RoleRegistry;
 use crate::session_key::SessionKey;
 use crate::state::AppState;
 
-use super::mcp_launch::{McpLaunch, offers_shell, shell_dir};
+use super::mcp_launch::{McpLaunch, offers_shell, ProjectShell};
 use super::session_store::{Place, SessionStore};
 use super::settings::auto_triage_enabled;
 use super::super::error::FlowError;
@@ -99,16 +99,12 @@ pub(in crate::orchestrator) fn open_preloaded_session(
     let is_ember = agent == &Agent::ember();
     let scope = tool_scope(orchestration, agent);
     let mcp = if candidate.provider.has_tools() {
-        let shell = (!is_ember)
-            .then(|| shell_dir(permission_level, project_dir))
-            .flatten();
-        McpLaunch::new(
+        McpLaunch::for_agent(
             app,
-            project_id,
+            ProjectShell { id: project_id, dir: project_dir, level: permission_level },
             agent,
             &display_name(team, agent),
-            scope,
-            shell,
+            orchestration,
         )?
     } else {
         None

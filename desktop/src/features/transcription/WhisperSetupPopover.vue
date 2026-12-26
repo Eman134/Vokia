@@ -11,6 +11,7 @@ import {
   listenWhisperDownloadProgress,
   type WhisperDownloadProgress,
 } from './transcriptionApi'
+import { useDismiss } from '../../ui/useDismiss'
 
 // Clique dentro da âncora (botão que abriu) não conta como clique fora.
 const props = defineProps<{ anchor: HTMLElement | null }>()
@@ -30,18 +31,16 @@ const progressPercent = computed(() => downloadProgress.value?.percent ?? 0)
 let unlistenProgress: UnlistenFn | null = null
 let unmounted = false
 
-function closeOnOutside(event: MouseEvent): void {
-  if (downloading.value) return
-  if (props.anchor && !props.anchor.contains(event.target as Node)) emit('dismiss')
-}
-
-function closeOnEscape(event: KeyboardEvent): void {
-  if (event.key === 'Escape' && !downloading.value) emit('dismiss')
-}
+useDismiss({
+  active: () => !downloading.value,
+  roots: () => [props.anchor],
+  onOutside: () => {
+    if (props.anchor) emit('dismiss')
+  },
+  onEscape: () => emit('dismiss'),
+})
 
 onMounted(async () => {
-  document.addEventListener('mousedown', closeOnOutside)
-  document.addEventListener('keydown', closeOnEscape)
   const unlisten = await listenWhisperDownloadProgress((progress) => {
     downloadProgress.value = progress
   })
@@ -51,8 +50,6 @@ onMounted(async () => {
 
 onUnmounted(() => {
   unmounted = true
-  document.removeEventListener('mousedown', closeOnOutside)
-  document.removeEventListener('keydown', closeOnEscape)
   unlistenProgress?.()
 })
 

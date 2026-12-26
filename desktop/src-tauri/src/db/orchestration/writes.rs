@@ -46,6 +46,13 @@ pub(in crate::db) fn ensure_settings(conn: &Connection, project_id: i64) -> Resu
     Ok(())
 }
 
+pub(in crate::db) fn copy_missing_settings(conn: &Connection, source: i64, target: i64) -> Result<(), DbError> {
+    if fetch_settings(conn, target)?.is_none() {
+        upsert_settings(conn, target, &fetch_settings(conn, source)?.unwrap_or_default())?;
+    }
+    Ok(())
+}
+
 pub(super) fn upsert_settings(
     conn: &Connection,
     project_id: i64,

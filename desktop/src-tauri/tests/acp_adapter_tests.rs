@@ -42,6 +42,7 @@ fn relay_http_loopback_autentica_ponte_vokia_e_encerra_ao_fechar_ultima_sessao()
         let dir = temp_test_dir("relay");
         let vokia_server = McpServer::start().await.expect("McpServer::start");
         let binding = Binding {
+            room_id: None,
             project_id: 1,
             agent: Agent::lumen(),
             agent_name: "Dev".to_string(),

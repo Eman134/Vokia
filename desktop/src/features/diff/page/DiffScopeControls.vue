@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import { ArrowDown, ArrowUp, ChevronDown, CloudDownload, GitBranch, GitCompareArrows, RefreshCw } from 'lucide-vue-next'
-import { computed, onMounted, onUnmounted, ref } from 'vue'
+import { computed, ref } from 'vue'
 import { useI18n } from 'vue-i18n'
 import { INK_FOCUS_CLASSES } from '../../../ui/handDrawn'
 import UiButton from '../../../ui/UiButton.vue'
@@ -9,6 +9,7 @@ import UiTooltip from '../../../ui/UiTooltip.vue'
 import type { CardWorkspaceOptions } from '../../backlog/cardWorkspaceApi'
 import GitSyncStatus from './GitSyncStatus.vue'
 import type { DiffPageState } from './useDiffPage'
+import { useDismiss } from '../../../ui/useDismiss'
 
 const BRANCH_SELECT_CLASSES = 'bg-transparent font-mono text-caption text-ink outline-none cursor-pointer'
 const POPOVER_SELECT_CLASSES = `h-8 w-full min-w-0 rounded-md border border-line bg-surface px-2 font-mono text-small text-ink ${INK_FOCUS_CLASSES}`
@@ -38,23 +39,11 @@ function worktreeLabel(wt: CardWorkspaceOptions['worktrees'][number]): string {
   return `${wt.branch || wt.path}${item}${dirty}`
 }
 
-function onPointerDown(event: PointerEvent): void {
-  if (!scopeOpen.value) return
-  if (scopeRoot.value && event.target instanceof Node && scopeRoot.value.contains(event.target)) return
-  scopeOpen.value = false
-}
-
-function onKeydown(event: KeyboardEvent): void {
-  if (event.key === 'Escape' && scopeOpen.value) scopeOpen.value = false
-}
-
-onMounted(() => {
-  window.addEventListener('pointerdown', onPointerDown)
-  window.addEventListener('keydown', onKeydown)
-})
-onUnmounted(() => {
-  window.removeEventListener('pointerdown', onPointerDown)
-  window.removeEventListener('keydown', onKeydown)
+useDismiss({
+  active: () => scopeOpen.value,
+  roots: () => [scopeRoot.value],
+  onOutside: () => (scopeOpen.value = false),
+  onEscape: () => (scopeOpen.value = false),
 })
 </script>
 

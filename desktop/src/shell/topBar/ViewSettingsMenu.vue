@@ -24,7 +24,7 @@ const panel = useSidePanel()
 </script>
 
 <template>
-  <div :ref="menu.root" class="relative" @keydown.esc="menu.onEscape">
+  <div :ref="menu.root" class="relative">
     <UiTooltip :text="t('app.topBar.viewSettings')">
       <button
         :ref="menu.trigger"

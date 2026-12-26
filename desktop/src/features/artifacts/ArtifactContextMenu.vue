@@ -1,6 +1,7 @@
 <script setup lang="ts">
-import { computed, onMounted, onUnmounted, ref } from 'vue'
+import { computed, ref } from 'vue'
 import { useI18n } from 'vue-i18n'
+import { useDismiss } from '../../ui/useDismiss'
 
 const props = defineProps<{
   x: number
@@ -32,24 +33,11 @@ const positionStyle = computed(() => {
   return { left: `${left}px`, top: `${top}px` }
 })
 
-function onPointerDown(event: PointerEvent): void {
-  const target = event.target as Node | null
-  if (menuRef.value && target && menuRef.value.contains(target)) return
-  emit('close')
-}
-
-function onKeyDown(event: KeyboardEvent): void {
-  if (event.key === 'Escape') emit('close')
-}
-
-onMounted(() => {
-  window.addEventListener('pointerdown', onPointerDown)
-  window.addEventListener('keydown', onKeyDown)
-})
-
-onUnmounted(() => {
-  window.removeEventListener('pointerdown', onPointerDown)
-  window.removeEventListener('keydown', onKeyDown)
+useDismiss({
+  active: () => true,
+  roots: () => [menuRef.value],
+  onOutside: () => emit('close'),
+  onEscape: () => emit('close'),
 })
 </script>
 

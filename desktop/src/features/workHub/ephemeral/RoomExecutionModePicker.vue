@@ -1,35 +1,32 @@
 <script setup lang="ts">
-import { computed, onMounted, onUnmounted, ref, watch } from 'vue'
+import { computed, ref, watch } from 'vue'
 import { useI18n } from 'vue-i18n'
 import BypassWarning from '../../permissions/BypassWarning.vue'
 import { EXECUTION_MODE_ICONS } from '../../permissions/executionModeIcons'
 import ExecutionModeMenu from '../../permissions/ExecutionModeMenu.vue'
 import {
-  DEFAULT_EXECUTION_MODE,
   EXECUTION_MODE_INFO,
   type ExecutionMode,
 } from '../../permissions/executionModes'
+import type { ExecutionTarget } from '../../permissions/executionTarget'
 import { useExecutionMode } from '../../permissions/useExecutionMode'
 import { COMPOSER_LABEL_CLASSES } from '../../team/composer/composerLabel'
 import { INK_FOCUS_CLASSES } from '../../../ui/handDrawn'
 import UiTooltip from '../../../ui/UiTooltip.vue'
+import { useDismiss } from '../../../ui/useDismiss'
 
+// Com `target` o modo vale só naquela tela; sem ele, a escolha é o padrão do projeto.
 const props = withDefaults(
   defineProps<{
     projectId: number | null
-    modelValue: ExecutionMode
-    threadKey?: string | null
+    target?: ExecutionTarget | null
     placement?: 'up' | 'down'
   }>(),
   {
-    threadKey: null,
+    target: null,
     placement: 'up',
   },
 )
-
-const emit = defineEmits<{
-  'update:modelValue': [mode: ExecutionMode]
-}>()
 
 const { t } = useI18n()
 const store = useExecutionMode()
@@ -40,29 +37,20 @@ const rootRef = ref<HTMLElement | null>(null)
 watch(
   () => props.projectId,
   (id) => {
-    if (id !== null) {
-      void store.load(id).then(() => {
-        if (!props.threadKey) emit('update:modelValue', store.modeOf(id))
-      })
-    }
+    if (id !== null) void store.load(id)
   },
   { immediate: true },
 )
 
-const activeMode = computed<ExecutionMode>(() => {
-  if (props.threadKey) return store.modeForThread(props.threadKey, props.projectId)
-  return props.projectId !== null ? store.modeOf(props.projectId) : props.modelValue || DEFAULT_EXECUTION_MODE
-})
+const activeMode = computed<ExecutionMode>(() =>
+  props.target ? store.modeForTarget(props.target) : store.modeOf(props.projectId),
+)
 const current = computed(() => EXECUTION_MODE_INFO[activeMode.value])
 const currentIcon = computed(() => EXECUTION_MODE_ICONS[activeMode.value])
 
 function applyMode(next: ExecutionMode): void {
-  emit('update:modelValue', next)
-  if (props.threadKey) {
-    store.setForThread(props.threadKey, next, props.projectId)
-  } else if (props.projectId !== null) {
-    void store.setProjectDefault(props.projectId, next)
-  }
+  if (props.target) store.setForTarget(props.target, next)
+  else if (props.projectId !== null) void store.setProjectDefault(props.projectId, next)
 }
 
 function select(next: ExecutionMode): void {
@@ -80,26 +68,11 @@ function acceptWarning(): void {
   applyMode('bypass')
 }
 
-function onPointerDown(event: PointerEvent): void {
-  if (open.value && event.target instanceof Node && !rootRef.value?.contains(event.target)) {
-    open.value = false
-  }
-}
-
-function onKeydown(event: KeyboardEvent): void {
-  if (open.value && event.key === 'Escape') {
-    open.value = false
-  }
-}
-
-onMounted(() => {
-  window.addEventListener('pointerdown', onPointerDown)
-  window.addEventListener('keydown', onKeydown)
-})
-
-onUnmounted(() => {
-  window.removeEventListener('pointerdown', onPointerDown)
-  window.removeEventListener('keydown', onKeydown)
+useDismiss({
+  active: () => open.value,
+  roots: () => [rootRef.value],
+  onOutside: () => (open.value = false),
+  onEscape: () => (open.value = false),
 })
 </script>
 

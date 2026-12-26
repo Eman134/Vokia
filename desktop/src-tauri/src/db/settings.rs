@@ -82,6 +82,12 @@ const BALLOON_DURATION_MAX_SEC: u32 = 60;
 const SETTING_AVATAR_PROFILES: &str = "avatar_profiles";
 const SETTING_USER_NAME: &str = "user_name";
 const SETTING_USER_AVATAR: &str = "user_avatar";
+pub const SETTING_DEFAULT_EXECUTION_MODE: &str = "default_execution_mode";
+pub const SETTING_PROJECT_EXECUTION_MODES: &str = "project_execution_modes";
+// Espelha EXECUTION_MODES de src/features/permissions/executionModes.ts.
+const EXECUTION_MODE_VALUES: &[&str] = &["planejamento", "manual", "auto", "bypass"];
+const SETTING_BYPASS_WARNING_ACK: &str = "bypass_warning_acknowledged";
+const BYPASS_WARNING_ACK_VALUES: &[&str] = &["1", "true"];
 // Mesmos limites de NAME_MIN_CHARS/NAME_MAX_CHARS dos agentes (src/agents.rs, onde são privados).
 const USER_NAME_MIN_CHARS: usize = 2;
 const USER_NAME_MAX_CHARS: usize = 20;
@@ -173,6 +179,9 @@ const SETTINGS_SCHEMA: &[(&str, SettingRule)] = &[
     (SETTING_ACTIONBAR_SHOW_FLAME, SettingRule::OneOf(BOOL_VALUES)),
     (SETTING_PROTOTYPE_ASSEMBLE, SettingRule::OneOf(BOOL_VALUES)),
     (SETTING_ACTIONBAR_SHOW_STEPS, SettingRule::OneOf(BOOL_VALUES)),
+    (SETTING_DEFAULT_EXECUTION_MODE, SettingRule::OneOf(EXECUTION_MODE_VALUES)),
+    (SETTING_PROJECT_EXECUTION_MODES, SettingRule::Json),
+    (SETTING_BYPASS_WARNING_ACK, SettingRule::OneOf(BYPASS_WARNING_ACK_VALUES)),
     (
         SETTING_BALLOON_DURATION_SEC,
         SettingRule::Uint {

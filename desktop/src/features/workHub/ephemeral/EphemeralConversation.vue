@@ -7,7 +7,7 @@ import { INK_FOCUS_CLASSES } from '../../../ui/handDrawn'
 import UiIcon from '../../../ui/UiIcon.vue'
 import UiImageViewer from '../../../ui/UiImageViewer.vue'
 import ContextGraphModal from '../../memory/ContextGraphModal.vue'
-import type { ExecutionMode } from '../../permissions/executionModes'
+import { roomExecutionTarget } from '../../permissions/executionTarget'
 import { useExecutionMode } from '../../permissions/useExecutionMode'
 import { useProjects } from '../../projects/useProjects'
 import { usePrototypeEditor } from '../../prototype/usePrototypeEditor'
@@ -73,11 +73,8 @@ const ttlMenuOpen = ref(false)
 const promptModalOpen = ref(false)
 const selectedRef = ref<SelectedGitRef | null>(null)
 
-const roomThreadKey = computed(() => `room:${props.room.id}`)
-const executionMode = computed<ExecutionMode>({
-  get: () => executionModeStore.modeForThread(roomThreadKey.value, props.room.projectId),
-  set: (next) => executionModeStore.setForThread(roomThreadKey.value, next, props.room.projectId),
-})
+const executionTarget = computed(() => roomExecutionTarget(props.room.id, props.room.projectId))
+const executionMode = computed(() => executionModeStore.modeForTarget(executionTarget.value))
 
 const messages = computed(() => ephemeral.displayMessagesOf(props.room.id))
 const hasMessages = computed(() => messages.value.length > 0)
@@ -261,7 +258,7 @@ function applySuggestion(prompt: string): void {
               ref="emptyComposerRef"
               :room="room"
               :composer="composer"
-              v-model:execution-mode="executionMode"
+              :execution-target="executionTarget"
               v-model:selected-ref="selectedRef"
               v-model:ttl-menu-open="ttlMenuOpen"
               :expanded="expanded"
@@ -328,7 +325,7 @@ function applySuggestion(prompt: string): void {
           ref="activeComposerRef"
           :room="room"
           :composer="composer"
-          v-model:execution-mode="executionMode"
+          :execution-target="executionTarget"
           v-model:selected-ref="selectedRef"
           v-model:ttl-menu-open="ttlMenuOpen"
           :expanded="expanded"

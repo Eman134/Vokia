@@ -72,7 +72,7 @@ function focusProblemNode(nodeId: string): void {
         <span>{{ t('orchestration.flowSaved') }}</span>
       </span>
       <span v-if="hint" class="text-small text-danger" role="status">{{ hint }}</span>
-      <div v-if="save.shownProblems.value.length > 0" ref="problemsRoot" class="relative" @keydown.esc="problems.onEscape">
+      <div v-if="save.shownProblems.value.length > 0" ref="problemsRoot" class="relative">
         <UiButton
           :ref="bindTrigger"
           variant="quiet"
@@ -113,7 +113,7 @@ function focusProblemNode(nodeId: string): void {
           <span>{{ t('orchestration.autoLayout') }}</span>
         </UiButton>
       </UiTooltip>
-      <div ref="helpRoot" class="relative" @keydown.esc="help.onEscape">
+      <div ref="helpRoot" class="relative">
         <UiTooltip :text="t('orchestration.helpTitle')">
           <UiButton
             :ref="bindHelpTrigger"

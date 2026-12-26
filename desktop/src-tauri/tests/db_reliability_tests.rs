@@ -67,7 +67,7 @@ fn versioned_migrations_record_latest_version_and_recover_runs_on_reopen() {
             .unwrap()
             .query_row("SELECT MAX(version) FROM schema_version", [], |r| r.get(0))
             .unwrap();
-        assert_eq!(version, 57);
+        assert_eq!(version, 58);
 
         let project = db
             .insert_project(&NewProject {
@@ -517,4 +517,50 @@ fn migracao_v55_aceita_links_e_preserva_os_artefatos_e_a_busca() {
         .query_row("SELECT COUNT(*) FROM search_artifacts_fts WHERE search_artifacts_fts MATCH 'conteudoantigo'", [], |row| row.get(0))
         .unwrap();
     assert_eq!(found, 1);
+}
+
+const RELEASED_SCHEMA: &str = include_str!("fixtures/schema-v0.40.5.sql");
+
+fn schema_objects(db: &Db) -> std::collections::BTreeSet<String> {
+    let conn = db.conn().unwrap();
+    let names = |kind: &str| -> Vec<String> {
+        let mut statement = conn
+            .prepare("SELECT name FROM sqlite_master WHERE type = ?1 AND name NOT LIKE 'sqlite_%'")
+            .unwrap();
+        let rows = statement.query_map([kind], |row| row.get(0)).unwrap();
+        rows.collect::<Result<_, _>>().unwrap()
+    };
+    let mut objects: std::collections::BTreeSet<String> =
+        ["index", "trigger"].iter().flat_map(|kind| names(kind).into_iter().map(move |name| format!("{kind} {name}"))).collect();
+    for table in names("table") {
+        let mut columns = conn.prepare("SELECT name, type, \"notnull\", dflt_value, pk FROM pragma_table_info(?1)").unwrap();
+        let rows = columns
+            .query_map([&table], |row| {
+                Ok(format!(
+                    "{table}.{} {} notnull={} default={:?} pk={}",
+                    row.get::<_, String>(0)?,
+                    row.get::<_, String>(1)?,
+                    row.get::<_, i64>(2)?,
+                    row.get::<_, Option<String>>(3)?,
+                    row.get::<_, i64>(4)?,
+                ))
+            })
+            .unwrap();
+        objects.extend(rows.map(Result::unwrap));
+    }
+    objects
+}
+
+// Mudar um schema antigo só alcança bancos novos: quem já migrou fica sem a tabela, a coluna ou o índice.
+#[test]
+fn banco_migrado_da_versao_publicada_fica_igual_a_um_novo() {
+    let released = temp_dir("released");
+    rusqlite::Connection::open(released.join(super::DB_FILE)).unwrap().execute_batch(RELEASED_SCHEMA).unwrap();
+
+    let migrated = schema_objects(&Db::open(&released).expect("migrar o banco publicado"));
+    let fresh = schema_objects(&Db::open(&temp_dir("fresh")).expect("banco novo"));
+
+    let missing: Vec<_> = fresh.difference(&migrated).collect();
+    let extra: Vec<_> = migrated.difference(&fresh).collect();
+    assert!(missing.is_empty() && extra.is_empty(), "faltam no migrado: {missing:#?}\nsobram no migrado: {extra:#?}");
 }

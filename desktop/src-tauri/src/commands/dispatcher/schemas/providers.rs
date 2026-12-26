@@ -191,6 +191,7 @@ pub(in crate::commands::dispatcher) fn schema_delete_provider_env(_locale: Local
 pub(in crate::commands::dispatcher) fn schema_transcribe_audio(_locale: Locale) -> Value {
     obj_schema(
         json!({
+            "projectId": { "type": ["integer", "null"] },
             "audioBase64": { "type": ["string", "null"] },
             "filePath": { "type": ["string", "null"] },
             "attachmentId": { "type": ["string", "null"] },
@@ -199,5 +200,25 @@ pub(in crate::commands::dispatcher) fn schema_transcribe_audio(_locale: Locale) 
             "language": { "type": ["string", "null"] },
         }),
         &[],
+    )
+}
+
+pub(in crate::commands::dispatcher) fn schema_provider_setup(_locale: Locale) -> Value {
+    obj_schema(
+        json!({
+            "cliName": { "type": "string" },
+            "command": { "type": "string" },
+            "helpText": { "type": "string" },
+        }),
+        &["cliName", "command", "helpText"],
+    )
+}
+
+pub(in crate::commands::dispatcher) fn schema_whisper_model(_locale: Locale) -> Value {
+    obj_schema(
+        json!({
+            "model": { "type": "string" },
+        }),
+        &["model"],
     )
 }

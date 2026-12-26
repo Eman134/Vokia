@@ -35,7 +35,7 @@ function show(screen: ConversationScreen): void {
 
 <template>
   <span class="text-graphite-soft max-sm:hidden" aria-hidden="true">›</span>
-  <div :ref="menu.root" class="relative min-w-0 max-sm:hidden" @keydown.esc="menu.onEscape">
+  <div :ref="menu.root" class="relative min-w-0 max-sm:hidden">
     <button
       :ref="menu.trigger"
       type="button"

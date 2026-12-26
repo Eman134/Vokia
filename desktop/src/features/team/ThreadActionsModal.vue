@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { computed, nextTick, onMounted, onUnmounted, ref, watch } from 'vue'
+import { computed, nextTick, ref, watch } from 'vue'
 import { useI18n } from 'vue-i18n'
 import {
   FileText,
@@ -11,6 +11,7 @@ import UiButton from '../../ui/UiButton.vue'
 import UiNotice from '../../ui/UiNotice.vue'
 import { INK_FOCUS_CLASSES } from '../../ui/handDrawn'
 import { useThreadActions } from './useThreadActions'
+import { useDismiss } from '../../ui/useDismiss'
 
 defineOptions({ name: 'ThreadActionsModal' })
 
@@ -214,29 +215,16 @@ async function confirmDelete(): Promise<void> {
   }
 }
 
-function onGlobalPointerDown(event: PointerEvent): void {
-  if (!props.open || busy.value) return
-  if (event.target instanceof Node && panelRef.value?.contains(event.target)) return
-  closeModal()
-}
-
-function onGlobalKeydown(event: KeyboardEvent): void {
-  if (!props.open || event.key !== 'Escape') return
-  if (mode.value !== 'menu' && !busy.value) {
-    mode.value = 'menu'
-    return
-  }
-  closeModal()
-}
-
-onMounted(() => {
-  window.addEventListener('pointerdown', onGlobalPointerDown)
-  window.addEventListener('keydown', onGlobalKeydown)
-})
-
-onUnmounted(() => {
-  window.removeEventListener('pointerdown', onGlobalPointerDown)
-  window.removeEventListener('keydown', onGlobalKeydown)
+useDismiss({
+  active: () => props.open,
+  roots: () => [panelRef.value],
+  onOutside: () => {
+    if (!busy.value) closeModal()
+  },
+  onEscape: () => {
+    if (mode.value !== 'menu' && !busy.value) mode.value = 'menu'
+    else closeModal()
+  },
 })
 </script>
 

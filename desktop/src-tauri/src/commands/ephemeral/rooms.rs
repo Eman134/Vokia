@@ -1,14 +1,13 @@
-use std::path::PathBuf;
-
 use tauri::{AppHandle, Manager, State};
 
 use crate::db::{
     DbState, EphemeralMember, EphemeralMessage, EphemeralRoom, NewEphemeralRoom,
     PromoteEphemeralResult,
 };
-use crate::orchestrator::ephemeral_turn::{
-    clear_ephemeral_sessions, stop_ephemeral_turn as stop_runtime_turn,
+use crate::orchestrator::ephemeral_runtime::{
+    clear_ephemeral_sessions, room_dir, stop_ephemeral_turn as stop_runtime_turn,
 };
+use crate::state::AppState;
 
 #[tauri::command]
 pub fn list_ephemeral_rooms(db: State<'_, DbState>) -> Result<Vec<EphemeralRoom>, String> {
@@ -129,12 +128,12 @@ pub fn stop_ephemeral_turn(room_id: String) -> bool {
     stop_runtime_turn(&room_id)
 }
 
-pub(super) fn scratch_dir_for(app: &AppHandle, room_id: &str) -> PathBuf {
-    app.path()
-        .app_data_dir()
-        .unwrap_or_else(|_| std::env::temp_dir().join("vokia"))
-        .join("ephemeral")
-        .join(room_id)
+// A thread deixou de existir: nada dela continua rodando nem deixa modo, sessão ou arquivos para trás.
+fn dispose_room(app: &AppHandle, room_id: &str) {
+    stop_runtime_turn(room_id);
+    clear_ephemeral_sessions(app, room_id);
+    app.state::<AppState>().permissions.forget_room(room_id);
+    let _ = std::fs::remove_dir_all(room_dir(app, room_id));
 }
 
 #[tauri::command]
@@ -146,9 +145,7 @@ pub fn discard_ephemeral_room(
     let db = db.require().map_err(|e| e.to_string())?;
     let removed = db.discard_ephemeral_room(&room_id).map_err(|e| e.to_string())?;
     if removed {
-        clear_ephemeral_sessions(&app, &room_id);
-        let scratch_dir = scratch_dir_for(&app, &room_id);
-        let _ = std::fs::remove_dir_all(scratch_dir);
+        dispose_room(&app, &room_id);
     }
     Ok(removed)
 }
@@ -178,9 +175,7 @@ pub fn promote_ephemeral_room(
     let result = db
         .promote_ephemeral_room(&room_id, target_project_id, &mode, &name)
         .map_err(|e| e.to_string())?;
-    clear_ephemeral_sessions(&app, &room_id);
-    let scratch_dir = scratch_dir_for(&app, &room_id);
-    let _ = std::fs::remove_dir_all(scratch_dir);
+    dispose_room(&app, &room_id);
     if result.item_id.is_some() {
         let _ = crate::orchestrator::emit_backlog_changed(&app, result.project_id);
     }

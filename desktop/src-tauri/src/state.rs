@@ -12,7 +12,7 @@ use crate::orchestrator::continuation::ContinuationRegistry;
 use crate::orchestrator::fallback::{CooldownTracker, TemporaryOverride};
 use crate::orchestrator::turn_plan::TurnPlanStore;
 use crate::orchestrator::{RequestOutcome, SessionPool};
-use crate::permissions::PermissionBroker;
+use crate::permissions::{ExecutionOrigin, PermissionBroker};
 use crate::pty::PtyManager;
 use crate::session_key::SessionKey;
 use crate::task::{Cache, TaskRecord};
@@ -64,6 +64,15 @@ pub struct PendingCommandConfirmation {
 }
 
 impl PendingDecision {
+    pub fn origin(&self) -> ExecutionOrigin {
+        ExecutionOrigin {
+            project_id: self.project_id,
+            item_id: self.item_id.clone(),
+            channel_id: self.channel_id,
+            room_id: self.room_id.clone(),
+        }
+    }
+
     pub fn event(&self, id: u64) -> crate::events::VokiaEvent {
         crate::events::VokiaEvent::Decision {
             id,

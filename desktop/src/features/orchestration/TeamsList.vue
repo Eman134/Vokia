@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import { ArrowRight, Globe, MoreHorizontal, Plus, Search, X } from 'lucide-vue-next'
-import { computed, onMounted, onUnmounted, ref } from 'vue'
+import { computed, ref } from 'vue'
 import { useI18n } from 'vue-i18n'
 import { INK_FOCUS_CLASSES } from '../../ui/handDrawn'
 import UiButton from '../../ui/UiButton.vue'
@@ -22,6 +22,7 @@ import TeamPresetPicker from './TeamPresetPicker.vue'
 import TeamEditDialog, { type TeamEdit } from './TeamEditDialog.vue'
 import { forgetFlowDraft, peekFlowDraft } from './useFlowDraft'
 import { useOrchestration } from './useOrchestration'
+import { useDismiss } from '../../ui/useDismiss'
 
 const AVATAR_SIZE = 22
 const SEARCH_THRESHOLD = 4
@@ -128,26 +129,12 @@ function agentCountLabel(count: number): string {
   return `${count} ${count === 1 ? VIEW_COPY.agentSingular : VIEW_COPY.agentPlural}`
 }
 
-function onPointerDown(event: PointerEvent): void {
-  if (openMenuId.value === null) return
-  if (event.target instanceof Element && event.target.closest('[data-team-menu]')) return
-  openMenuId.value = null
-}
-
-function onKeyDown(event: KeyboardEvent): void {
-  if (event.key === 'Escape' && openMenuId.value !== null) {
-    event.preventDefault()
-    openMenuId.value = null
-  }
-}
-
-onMounted(() => {
-  window.addEventListener('pointerdown', onPointerDown)
-  window.addEventListener('keydown', onKeyDown)
-})
-onUnmounted(() => {
-  window.removeEventListener('pointerdown', onPointerDown)
-  window.removeEventListener('keydown', onKeyDown)
+useDismiss({
+  active: () => openMenuId.value !== null,
+  roots: () => [],
+  ignore: '[data-team-menu]',
+  onOutside: () => (openMenuId.value = null),
+  onEscape: () => (openMenuId.value = null),
 })
 </script>
 

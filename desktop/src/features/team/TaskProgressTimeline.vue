@@ -194,7 +194,7 @@ function openCardModal(): void {
 </script>
 
 <template>
-  <div v-if="totalCount > 0" ref="root" class="relative min-w-0" @keydown.esc="detailsMenu.onEscape">
+  <div v-if="totalCount > 0" ref="root" class="relative min-w-0">
     <div
       v-if="detailsMenu.open.value"
       class="absolute right-0 bottom-full left-0 z-30 mb-1.5 flex max-h-[min(80vh,44rem)] flex-col gap-2.5 overflow-y-auto rounded-md border border-line bg-surface p-3 shadow-paper [scrollbar-width:none] [&::-webkit-scrollbar]:hidden"

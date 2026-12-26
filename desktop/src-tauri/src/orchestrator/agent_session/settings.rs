@@ -36,7 +36,7 @@ pub(super) fn setting_equals(app: &AppHandle, key: &str, expected: &str) -> Resu
     Ok(settings.get(key).is_some_and(|value| value == expected))
 }
 
-pub(super) fn grants_per_session(app: &AppHandle) -> Result<bool, FlowError> {
+pub(in crate::orchestrator) fn grants_per_session(app: &AppHandle) -> Result<bool, FlowError> {
     setting_equals(app, SETTING_PERMISSION_GRANT, GRANT_SESSION)
 }
 

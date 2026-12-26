@@ -227,7 +227,6 @@ function toggleCriterion(criterionId: string): void {
     ref="root"
     class="relative flex min-w-0 max-w-full items-center"
     data-testid="action-bar-thread-steps"
-    @keydown.esc="menu.onEscape"
   >
     <ol class="flex min-w-0 max-w-full items-center gap-1 max-md:gap-0.5">
       <li

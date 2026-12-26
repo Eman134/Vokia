@@ -42,7 +42,7 @@ function toggle(): void {
 </script>
 
 <template>
-  <div ref="root" class="min-w-0" @keydown.esc="panel.onEscape">
+  <div ref="root" class="min-w-0">
     <button
       ref="trigger"
       type="button"

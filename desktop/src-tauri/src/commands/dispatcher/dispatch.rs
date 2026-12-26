@@ -5,9 +5,11 @@ use tauri::AppHandle;
 use crate::events::Agent;
 use crate::i18n::{format, locale_from_app, text, Locale};
 use crate::orchestrator::command_consent;
+use crate::permissions::ExecutionOrigin;
 
 use super::catalog::COMMANDS;
-use super::policy::{CommandMeta, CommandPolicy, is_project_scoped};
+use super::policy::{CommandMeta, CommandPolicy};
+use super::scope::Scope;
 use super::routes;
 
 pub(crate) const APP_PREFIX: &str = "app:";
@@ -56,12 +58,12 @@ pub async fn dispatch(
 }
 
 // Variante usada pelo servidor MCP para impor o `project_id` vinculado ao token do agente chamador.
-// `origin_item` é o card em que o agente conversa: a confirmação aparece ali, não no card que o comando altera.
+// `origin` é a tela em que o agente conversa: a confirmação aparece ali, não no card que o comando altera.
 pub async fn dispatch_for_project(
     app: &AppHandle,
     caller: Option<&Agent>,
     bound_project_id: Option<i64>,
-    origin_item: Option<&str>,
+    origin: Option<&ExecutionOrigin>,
     name: &str,
     mut arguments: Value,
 ) -> Option<Result<Value, String>> {
@@ -71,7 +73,7 @@ pub async fn dispatch_for_project(
     if command.policy == CommandPolicy::UiOnly {
         return Some(Err(ui_only_error(locale).to_string()));
     }
-    if let Err(error) = enforce_project_binding(command, bound_project_id, &mut arguments, locale) {
+    if let Err(error) = enforce_project_binding(app, command, bound_project_id, &mut arguments, locale) {
         return Some(Err(error));
     }
     if let Some(agent) = caller {
@@ -79,8 +81,9 @@ pub async fn dispatch_for_project(
             let project_id = bound_project_id
                 .or_else(|| arguments.get("projectId").and_then(Value::as_i64))
                 .unwrap_or(0);
+            let origin = ExecutionOrigin { project_id, ..origin.cloned().unwrap_or_default() };
             if let Some(pending) =
-                command_consent::pending_confirmation(app, agent, project_id, origin_item, canonical, &arguments)
+                command_consent::pending_confirmation(app, agent, &origin, canonical, &arguments)
             {
                 return Some(pending);
             }
@@ -112,6 +115,7 @@ pub(super) fn cross_project_error(locale: Locale, command_name: &str, bound: i64
 }
 
 pub(super) fn enforce_project_binding(
+    app: &AppHandle,
     command: &CommandMeta,
     bound_project_id: Option<i64>,
     arguments: &mut Value,
@@ -134,8 +138,13 @@ pub(super) fn enforce_project_binding(
         if pid != bound {
             return Err(cross_project_error(locale, command.name, bound, pid));
         }
-    } else if is_project_scoped(command.name) {
+    } else if command.scope == Scope::Project {
         obj.insert("projectId".into(), json!(bound));
+    }
+    if let Scope::OwnedById(owner) = command.scope {
+        if let Some(pid) = owner.project_id(app, obj.get("id"))?.filter(|pid| *pid != bound) {
+            return Err(cross_project_error(locale, command.name, bound, pid));
+        }
     }
     if command.domain == "projects" {
         if let Some(pid) = obj.get("id").and_then(Value::as_i64) {
@@ -157,7 +166,11 @@ pub(super) async fn run(
     let locale = locale_from_app(app);
     run_inner(app, caller, bound_project_id, name, arguments)
         .await
-        .map_err(|error| attach_schema_context(error.localized(locale), name, locale))
+        .map_err(|error| {
+            let misused = matches!(error, DispatchError::Parse(_));
+            let message = error.localized(locale);
+            if misused { attach_schema_context(message, name, locale) } else { message }
+        })
 }
 
 fn attach_schema_context(message: String, name: &str, locale: Locale) -> String {

@@ -1,6 +1,6 @@
 use std::collections::HashSet;
 
-use rusqlite::{params, Row};
+use rusqlite::{OptionalExtension, params, Row};
 use serde::Serialize;
 
 use crate::claude::TurnActivity;
@@ -135,6 +135,13 @@ impl Db {
         ))?;
         let rows = statement.query_map([STATE_INTERRUPTED], run_from_row)?;
         Ok(rows.collect::<Result<_, _>>()?)
+    }
+
+    pub fn run_project(&self, id: i64) -> Result<Option<i64>, DbError> {
+        Ok(self
+            .conn()?
+            .query_row("SELECT project_id FROM orch_runs WHERE id = ?1", [id], |row| row.get(0))
+            .optional()?)
     }
 
     // Reivindica o pedido de volta para em andamento: o UPDATE condicional barra o segundo clique e, se o app fechar de novo, a abertura o devolve aos interrompidos.

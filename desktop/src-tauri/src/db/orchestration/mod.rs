@@ -22,7 +22,7 @@ pub use drafts::{LayerDraft, TeamDraft, PlacementDraft, FlowNodeDraft, FlowGatew
 pub(super) use sql::INSERT_EDGE_SQL;
 pub(in crate::db) use queries::{ensure_project, read_snapshot};
 pub(in crate::db) use queries::read_snapshot_for_project;
-pub(in crate::db) use writes::ensure_settings;
+pub(in crate::db) use writes::{copy_missing_settings, ensure_settings};
 pub(super) use stages::{transition_stage, write_stage_state, reopen_finished_stage, forget_stage};
 
 #[cfg(test)]

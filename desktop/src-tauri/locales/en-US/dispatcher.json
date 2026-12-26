@@ -199,7 +199,7 @@
         "whenToUse": "To force a stronger or cheaper model, or more or less reasoning, for a specific stage without changing the agent config."
       },
       "get_execution_mode": {
-        "description": "Returns a project's execution mode: manual, planejamento, auto, or bypass. Parameter: projectId.",
+        "description": "Returns the execution mode in effect: manual, planejamento, auto, or bypass. Parameters: projectId; optional itemId, channelId, or roomId for the mode that applies to that card, channel, or thread.",
         "whenToUse": "To see how the project handles agent permission prompts (ask, read-only, approve safe, or approve all)."
       },
       "inspect_folder": {

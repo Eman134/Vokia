@@ -23,7 +23,7 @@ const siblingPages = computed(() => [...VISIBLE_WORKSPACE_ITEMS, ...VISIBLE_PROJ
 </script>
 
 <template>
-  <div :ref="menu.root" class="relative min-w-0" @keydown.esc="menu.onEscape">
+  <div :ref="menu.root" class="relative min-w-0">
     <button
       :ref="menu.trigger"
       type="button"

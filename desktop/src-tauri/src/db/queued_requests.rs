@@ -1,4 +1,4 @@
-use rusqlite::{params, Row};
+use rusqlite::{OptionalExtension, params, Row};
 use serde::{Deserialize, Serialize};
 
 use crate::events::Agent;
@@ -127,6 +127,13 @@ impl Db {
             position,
             user_authored,
         })
+    }
+
+    pub fn queued_request_project(&self, id: i64) -> Result<Option<i64>, DbError> {
+        Ok(self
+            .conn()?
+            .query_row("SELECT project_id FROM queued_requests WHERE id = ?1", [id], |row| row.get(0))
+            .optional()?)
     }
 
     pub fn update_queued_request(&self, id: i64, text: &str) -> Result<bool, DbError> {

@@ -76,7 +76,7 @@ fn still_open(world: &World) -> bool {
 }
 
 fn mode(world: &World, project_id: i64) -> ExecutionMode {
-    world.app.state::<AppState>().permissions.mode(project_id)
+    world.app.state::<AppState>().permissions.mode(world.app.handle(), &crate::permissions::ExecutionOrigin::project(project_id))
 }
 
 fn enter_planning(world: &World, project_id: i64) {
@@ -84,7 +84,7 @@ fn enter_planning(world: &World, project_id: i64) {
         .app
         .state::<AppState>()
         .permissions
-        .set_mode(world.app.handle(), project_id, ExecutionMode::Planning)
+        .set_mode(world.app.handle(), crate::permissions::ExecutionOrigin::project(project_id), ExecutionMode::Planning)
         .expect("modo planejamento");
 }
 

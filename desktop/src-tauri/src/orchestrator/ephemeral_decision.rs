@@ -3,11 +3,11 @@ use std::sync::atomic::{AtomicU64, Ordering};
 use tauri::AppHandle;
 
 use crate::agents::Agent;
-use crate::events::VokiaEvent;
 use crate::mcp::SlotDecision;
 use crate::state::{AppState, PendingDecision};
 
 use super::emit::emit;
+use super::error::FlowError;
 use super::markers::{parse_decision, ParsedDecision};
 
 const EPHEMERAL_DECISION_ID_BASE: u64 = 900_000_000;
@@ -35,7 +35,7 @@ pub(super) fn publish_ephemeral_decision(
     room_id: &str,
     user_text: &str,
     decision: SlotDecision,
-) {
+) -> Result<u64, FlowError> {
     let id = NEXT_DECISION_ID.fetch_add(1, Ordering::SeqCst);
     let pending = PendingDecision {
         agent: agent.clone(),
@@ -50,23 +50,14 @@ pub(super) fn publish_ephemeral_decision(
         channel_id: None,
         room_id: Some(room_id.to_string()),
     };
-    let event = VokiaEvent::Decision {
-        id,
-        agent: pending.agent.clone(),
-        project_id: (project_id > 0).then_some(project_id),
-        kind: pending.kind,
-        title: pending.title.clone(),
-        detail: pending.detail.clone(),
-        options: pending.options.clone(),
-        questions: pending.questions.clone(),
-        channel_id: None,
-        item_id: None,
-        room_id: Some(room_id.to_string()),
-    };
-    if let Ok(mut map) = state.decisions.lock() {
-        map.insert(id, pending);
-    }
-    let _ = emit(app, event);
+    let event = pending.event(id);
+    state
+        .decisions
+        .lock()
+        .map_err(|_| FlowError::DecisionsPoisoned)?
+        .insert(id, pending);
+    emit(app, event)?;
+    Ok(id)
 }
 
 #[cfg(test)]

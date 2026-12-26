@@ -95,83 +95,57 @@ pub async fn transcribe_audio_bytes(
         .unwrap_or_else(|| cfg.language.clone());
     let language = resolve_language(&language, locale);
 
-    if cfg.engine == TranscriptionEngine::OpenaiCompatible {
-        return transcribe_with_openai_api(&cfg, &wav_bytes, language).await;
-    }
-    if cfg.engine == TranscriptionEngine::Deepgram {
-        return transcribe_with_deepgram(&cfg, &wav_bytes, language).await;
-    }
-
-    let prompt = build_domain_prompt(app);
-
-    if cfg.engine == TranscriptionEngine::Whisper {
-        let root = whisper_root_dir(app)?;
-        let model_id = model_override
-            .filter(|id| find_model_spec(id).is_some())
-            .unwrap_or(&cfg.model)
-            .to_string();
-        let model_path = model_file_path(&root, &model_id);
-        if !model_path.is_file() {
-            return Err(i18n::text(locale, "whisper.modelNotFound").to_string());
-        }
-        // Usa whisper-server residente quando disponível (modelo fica quente em RAM/VRAM);
-        // se não existir ou falhar, cai de volta para whisper-cli automaticamente.
-        if let Some(server_bin) = locate_server_binary(&root) {
-            if let Ok(result) = try_transcribe_with_server(
-                &server_bin,
-                &model_path,
-                &model_id,
-                &wav_bytes,
-                language,
-                prompt.as_deref(),
-            )
-            .await
-            {
-                return Ok(result);
-            }
-        }
-        let bin_path = locate_binary(&root)
-            .ok_or_else(|| i18n::text(locale, "whisper.notInstalled").to_string())?;
-        let nonce = SystemTime::now()
-            .duration_since(UNIX_EPOCH)
-            .map(|d| d.as_nanos())
-            .unwrap_or(0);
-        let temp_wav = std::env::temp_dir().join(format!("vokia-whisper-{nonce}.wav"));
-        tokio::fs::write(&temp_wav, &wav_bytes)
-            .await
-            .map_err(|e| e.to_string())?;
-        let _guard = TempWavGuard(temp_wav.clone());
-        return run_whisper_cli(
-            app,
-            &bin_path,
-            &model_path,
-            &temp_wav,
-            &model_id,
-            language,
-            prompt.as_deref(),
-        )
-        .await;
-    }
-
-    let nonce = SystemTime::now()
-        .duration_since(UNIX_EPOCH)
-        .map(|d| d.as_nanos())
-        .unwrap_or(0);
-    let temp_wav = std::env::temp_dir().join(format!("vokia-whisper-{nonce}.wav"));
-    tokio::fs::write(&temp_wav, &wav_bytes)
-        .await
-        .map_err(|e| e.to_string())?;
-    let _guard = TempWavGuard(temp_wav.clone());
-
     match cfg.engine {
-        TranscriptionEngine::Hex => transcribe_with_hex(&cfg, &temp_wav, language).await,
-        TranscriptionEngine::CustomCli => {
-            transcribe_with_custom_cli(&cfg, &temp_wav, language).await
+        TranscriptionEngine::OpenaiCompatible => transcribe_with_openai_api(&cfg, &wav_bytes, language).await,
+        TranscriptionEngine::Deepgram => transcribe_with_deepgram(&cfg, &wav_bytes, language).await,
+        TranscriptionEngine::Whisper => {
+            let model_id = model_override.filter(|id| find_model_spec(id).is_some()).unwrap_or(&cfg.model);
+            transcribe_with_whisper(app, &wav_bytes, model_id, language).await
         }
-        TranscriptionEngine::OpenaiCompatible
-        | TranscriptionEngine::Deepgram
-        | TranscriptionEngine::Whisper => unreachable!(),
+        TranscriptionEngine::Hex => {
+            let wav = write_temp_wav(&wav_bytes).await?;
+            transcribe_with_hex(&cfg, &wav.0, language).await
+        }
+        TranscriptionEngine::CustomCli => {
+            let wav = write_temp_wav(&wav_bytes).await?;
+            transcribe_with_custom_cli(&cfg, &wav.0, language).await
+        }
     }
+}
+
+// Usa whisper-server residente quando disponível (modelo fica quente em RAM/VRAM);
+// se não existir ou falhar, cai de volta para whisper-cli automaticamente.
+async fn transcribe_with_whisper(
+    app: &AppHandle,
+    wav_bytes: &[u8],
+    model_id: &str,
+    language: &str,
+) -> Result<TranscribeResult, String> {
+    let locale = locale_from_app(app);
+    let root = whisper_root_dir(app)?;
+    let model_path = model_file_path(&root, model_id);
+    if !model_path.is_file() {
+        return Err(i18n::text(locale, "whisper.modelNotFound").to_string());
+    }
+    let prompt = build_domain_prompt(app);
+    if let Some(server_bin) = locate_server_binary(&root) {
+        let served =
+            try_transcribe_with_server(&server_bin, &model_path, model_id, wav_bytes, language, prompt.as_deref()).await;
+        if served.is_ok() {
+            return served;
+        }
+    }
+    let bin_path = locate_binary(&root).ok_or_else(|| i18n::text(locale, "whisper.notInstalled").to_string())?;
+    let wav = write_temp_wav(wav_bytes).await?;
+    run_whisper_cli(app, &bin_path, &model_path, &wav.0, model_id, language, prompt.as_deref()).await
+}
+
+// O arquivo some quando a guarda sai de escopo.
+async fn write_temp_wav(wav_bytes: &[u8]) -> Result<TempWavGuard, String> {
+    let nonce = SystemTime::now().duration_since(UNIX_EPOCH).map(|d| d.as_nanos()).unwrap_or(0);
+    let wav = TempWavGuard(std::env::temp_dir().join(format!("vokia-whisper-{nonce}.wav")));
+    tokio::fs::write(&wav.0, wav_bytes).await.map_err(|e| e.to_string())?;
+    Ok(wav)
 }
 
 const MAX_AUDIO_FILE_BYTES: u64 = 50 * 1024 * 1024;

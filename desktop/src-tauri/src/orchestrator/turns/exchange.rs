@@ -5,6 +5,7 @@ use crate::claude::ProjectAccess;
 use crate::db::{
     DbState, OrchestrationSnapshot,
 };
+use crate::permissions::ExecutionOrigin;
 use crate::session_key::SessionKey;
 use crate::state::AppState;
 use crate::task::TaskDefinition;
@@ -52,6 +53,15 @@ impl<'a> Exchange<'a> {
                 .db()
                 .is_some_and(|db| db.has_proposed_plan(self.key.project_id, item_id).unwrap_or(false))
         })
+    }
+
+    pub(in crate::orchestrator) fn origin(&self) -> ExecutionOrigin {
+        ExecutionOrigin {
+            project_id: self.key.project_id,
+            item_id: self.item_id.map(str::to_string),
+            channel_id: self.channel_id,
+            room_id: None,
+        }
     }
 
     // O card no prompt poupa ao agente uma ida à API só para chamar read_card; sem banco ou card ilegível,

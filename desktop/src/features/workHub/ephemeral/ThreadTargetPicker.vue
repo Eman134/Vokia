@@ -2,7 +2,7 @@
 import UiSelectionMark from '../../../ui/UiSelectionMark.vue'
 import { SELECTED_ROW_CLASSES } from '../../../ui/handDrawn'
 import { useAnchoredPopover } from '../../../ui/useAnchoredPopover'
-import { computed, nextTick, onBeforeUnmount, ref, watch } from 'vue'
+import { computed, nextTick, ref, watch } from 'vue'
 import { useI18n } from 'vue-i18n'
 import { Search } from 'lucide-vue-next'
 import ProviderIcon from '../../providers/ProviderIcon.vue'
@@ -20,6 +20,7 @@ import {
   type ThreadModelSelection,
   type ThreadTeamOption,
 } from './useThreadTargetCatalog'
+import { useDismiss } from '../../../ui/useDismiss'
 
 const MAX_DEFAULT_MODELS = 6
 const MAX_RECENT_TARGETS = 8
@@ -320,20 +321,12 @@ function switchRail(id: string): void {
   void nextTick(() => searchEl.value?.focus())
 }
 
-function onDocumentPointerDown(event: PointerEvent): void {
-  if (!open.value) return
-  const target = event.target as Node | null
-  if (target && !rootEl.value?.contains(target) && !popoverEl.value?.contains(target)) {
-    open.value = false
-  }
-}
-
-function onDocumentKeydown(event: KeyboardEvent): void {
-  if (open.value && event.key === 'Escape') {
-    event.preventDefault()
-    close()
-  }
-}
+useDismiss({
+  active: () => open.value,
+  roots: () => [rootEl.value, popoverEl.value],
+  onOutside: () => (open.value = false),
+  onEscape: close,
+})
 
 watch(open, async (isOpen) => {
   if (isOpen) {
@@ -342,17 +335,7 @@ watch(open, async (isOpen) => {
     await catalog.ensureLoaded(true)
     await nextTick()
     searchEl.value?.focus()
-    document.addEventListener('pointerdown', onDocumentPointerDown)
-    document.addEventListener('keydown', onDocumentKeydown)
-  } else {
-    document.removeEventListener('pointerdown', onDocumentPointerDown)
-    document.removeEventListener('keydown', onDocumentKeydown)
   }
-})
-
-onBeforeUnmount(() => {
-  document.removeEventListener('pointerdown', onDocumentPointerDown)
-  document.removeEventListener('keydown', onDocumentKeydown)
 })
 </script>
 

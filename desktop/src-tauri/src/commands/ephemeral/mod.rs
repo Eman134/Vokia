@@ -1,4 +1,5 @@
 mod delegation;
+mod room_turn;
 mod rooms;
 mod title;
 mod turn;
@@ -44,6 +45,10 @@ pub struct EphemeralTurnResult {
     pub room_title: Option<String>,
 }
 
-pub(crate) use delegation::emit_assistant_message;
+pub(crate) use room_turn::emit_assistant_message;
 pub use rooms::*;
 pub use turn::*;
+
+#[cfg(test)]
+#[path = "../../../tests/ephemeral_turn_tests.rs"]
+mod turn_tests;

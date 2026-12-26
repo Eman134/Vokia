@@ -4,6 +4,8 @@ import { onEvent } from '../team/eventRegistry'
 import { t } from '../../i18n'
 import type { VokiaExecutionModeChanged } from '../team/events'
 import { fetchExecutionMode, saveExecutionMode } from './executionModeApi'
+import { executionTargetKey, executionTargetKeys, roomExecutionTarget, type ExecutionTarget } from './executionTarget'
+import { DRAFT_ROOM_ID } from '../workHub/ephemeral/useEphemeral'
 import { DEFAULT_EXECUTION_MODE, EXECUTION_MODES, EXECUTION_MODE_INFO, type ExecutionMode } from './executionModes'
 import {
   BYPASS_WARNING_ACK_SETTING_KEY,
@@ -64,12 +66,12 @@ function readProjectDefaults(): Record<number, ExecutionMode> {
   }
 }
 
-// Prioridade: thread > projeto > global > padrão (auto).
+// Prioridade: tela (thread, card ou canal) > projeto > global > padrão (auto).
 export const useExecutionMode = defineStore('execution-mode', () => {
   const globalDefaultMode = ref<ExecutionMode>(readGlobalDefault())
   const projectDefaultByProject = ref<Record<number, ExecutionMode>>(readProjectDefaults())
   const modeByProject = ref<Record<number, ExecutionMode>>({})
-  const modeByThread = ref<Record<string, ExecutionMode>>({})
+  const modeByScreen = ref<Record<string, ExecutionMode>>({})
   const warningAcknowledged = ref(readAcknowledged())
   const error = ref<string | null>(null)
   let ackTouched = false
@@ -136,34 +138,26 @@ export const useExecutionMode = defineStore('execution-mode', () => {
     return globalDefaultMode.value
   }
 
-  function modeForThread(
-    threadKey: string | null | undefined,
-    projectId?: number | null,
-  ): ExecutionMode {
-    if (threadKey && modeByThread.value[threadKey]) {
-      return modeByThread.value[threadKey]
-    }
-    return modeOf(projectId)
+  function modeForTarget(target: ExecutionTarget): ExecutionMode {
+    const own = executionTargetKeys(target).find((key) => modeByScreen.value[key])
+    return own ? modeByScreen.value[own] : modeOf(target.projectId)
   }
 
-  function setForThread(
-    threadKey: string,
-    mode: ExecutionMode,
-    projectId?: number | null,
-  ): void {
-    modeByThread.value = { ...modeByThread.value, [threadKey]: mode }
-    // Sincroniza o PermissionBroker do backend imediatamente (inclusive para threads `room:` e sem projeto `0`),
-    // permitindo que trocar para `bypass`/`auto` durante um turno já aprove permissões pendentes.
-    void set(projectId ?? 0, mode)
+  // Vale só na tela: o backend aplica o modo ali e já libera o que esperava permissão nela.
+  function setForTarget(target: ExecutionTarget, mode: ExecutionMode): void {
+    modeByScreen.value = { ...modeByScreen.value, [executionTargetKey(target)]: mode }
+    // O rascunho ainda não existe no backend; o modo dele segue com a thread em `transferRoomMode`.
+    if (target.roomId === DRAFT_ROOM_ID) return
+    void save(target, mode)
   }
 
-  function transferThreadMode(fromKey: string, toKey: string): void {
-    if (fromKey === toKey) return
-    const existing = modeByThread.value[fromKey]
-    if (!existing) return
-    const next = { ...modeByThread.value, [toKey]: existing }
-    delete next[fromKey]
-    modeByThread.value = next
+  function transferRoomMode(fromRoomId: string, toRoomId: string): void {
+    const from = executionTargetKey(roomExecutionTarget(fromRoomId, null))
+    const existing = modeByScreen.value[from]
+    if (fromRoomId === toRoomId || !existing) return
+    const next = { ...modeByScreen.value, [executionTargetKey(roomExecutionTarget(toRoomId, null))]: existing }
+    delete next[from]
+    modeByScreen.value = next
   }
 
   async function setGlobalDefault(mode: ExecutionMode): Promise<void> {
@@ -185,7 +179,7 @@ export const useExecutionMode = defineStore('execution-mode', () => {
       const pid = Number(rawId)
       if (!projectDefaultByProject.value[pid]) {
         modeByProject.value[pid] = mode
-        void saveExecutionMode(pid, mode).catch(() => {})
+        void saveExecutionMode({ projectId: pid }, mode).catch(() => {})
       }
     }
   }
@@ -218,9 +212,9 @@ export const useExecutionMode = defineStore('execution-mode', () => {
   async function load(projectId: number): Promise<void> {
     try {
       const desired = projectDefaultByProject.value[projectId] ?? globalDefaultMode.value
-      const current = await fetchExecutionMode(projectId)
+      const current = await fetchExecutionMode({ projectId })
       if (current !== desired) {
-        await saveExecutionMode(projectId, desired)
+        await saveExecutionMode({ projectId }, desired)
         modeByProject.value[projectId] = desired
       } else {
         modeByProject.value[projectId] = current
@@ -241,9 +235,13 @@ export const useExecutionMode = defineStore('execution-mode', () => {
     void saveSetting(BYPASS_WARNING_ACK_SETTING_KEY, '1').catch(() => {})
   }
 
-  async function set(projectId: number, mode: ExecutionMode): Promise<void> {
+  function set(projectId: number, mode: ExecutionMode): Promise<void> {
+    return save({ projectId }, mode)
+  }
+
+  async function save(target: ExecutionTarget, mode: ExecutionMode): Promise<void> {
     try {
-      await saveExecutionMode(projectId, mode)
+      await saveExecutionMode(target, mode)
       error.value = null
     } catch (failure) {
       error.value = t('permissions.executionMode.setError', { label: EXECUTION_MODE_INFO[mode].label, error: String(failure) })
@@ -252,21 +250,22 @@ export const useExecutionMode = defineStore('execution-mode', () => {
 
   // O evento do backend é a fonte da verdade: vale para qualquer origem da mudança.
   function apply(event: VokiaExecutionModeChanged): void {
-    modeByProject.value[event.projectId] = event.mode
+    const key = executionTargetKey(event)
+    if (key === executionTargetKey({ projectId: event.projectId })) modeByProject.value[event.projectId] = event.mode
+    else modeByScreen.value = { ...modeByScreen.value, [key]: event.mode }
   }
 
   return {
     globalDefaultMode,
     projectDefaultByProject,
     modeByProject,
-    modeByThread,
     warningAcknowledged,
     error,
     projectOverrideOf,
     modeOf,
-    modeForThread,
-    setForThread,
-    transferThreadMode,
+    modeForTarget,
+    setForTarget,
+    transferRoomMode,
     setGlobalDefault,
     setProjectDefault,
     load,

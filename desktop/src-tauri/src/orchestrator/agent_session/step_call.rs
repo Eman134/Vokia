@@ -9,18 +9,18 @@ use crate::providers::ToolTransport;
 use crate::roles::RoleRegistry;
 
 use super::call::AgentCall;
-use super::mcp_launch::{McpLaunch, offers_shell, shell_dir};
+use super::mcp_launch::{McpLaunch, offers_shell, ProjectShell};
 use super::preload::global_instructions;
 use super::settings::{auto_triage_enabled, paused_agents};
 use super::step_runner::StepRunner;
 use super::super::adapters::{resolve_vokia_cli_path, ProviderAdapter};
 use super::super::error::FlowError;
-use super::super::fallback::{resolve_program_for, ResolvedCandidate};
+use super::super::fallback::ResolvedCandidate;
 use super::super::project_context::project_choices;
 use super::super::prompts::{firecrawl_prompt_hint, maestro_role, role_with_options, shell_prompt_hint, ToolPromptMode};
 use super::tool_access::tool_scope;
 
-fn tool_mode_for(adapter: &ProviderAdapter, has_mcp: bool) -> ToolPromptMode {
+pub(in crate::orchestrator) fn tool_mode_for(adapter: &ProviderAdapter, has_mcp: bool) -> ToolPromptMode {
     match adapter.tool_transport() {
         ToolTransport::McpNative if has_mcp => ToolPromptMode::Mcp,
         ToolTransport::VokiaCli if has_mcp && resolve_vokia_cli_path().is_some() => ToolPromptMode::VokiaCli,
@@ -37,31 +37,21 @@ impl StepRunner<'_> {
         if agent == &Agent::ember() && !adapter.has_tools() {
             return Ok(None);
         }
-        let is_ember = agent == &Agent::ember();
         let scope = tool_scope(exchange.orchestration, agent);
         let mcp = if adapter.has_tools() {
-            let shell = (!is_ember)
-                .then(|| shell_dir(exchange.project.level, exchange.project.dir))
-                .flatten();
-            McpLaunch::new(
+            McpLaunch::for_agent(
                 app,
-                self.project_id(),
+                ProjectShell { id: self.project_id(), dir: exchange.project.dir, level: exchange.project.level },
                 agent,
                 &crate::orchestration::instances::display_name(exchange.team, agent),
-                scope,
-                shell,
+                exchange.orchestration,
             )?
         } else {
             None
         };
         let tool_mode = tool_mode_for(&adapter, mcp.is_some());
         let role = self.role(candidate, tool_mode, scope, mcp.as_ref())?;
-        let (program, mut user_args) = resolve_program_for(crate::i18n::locale_from_app(app), agent, &candidate.command)?;
-        user_args.extend(
-            candidate
-                .provider
-                .resolve_effort_args(&candidate.model, candidate.reasoning_effort.as_deref()),
-        );
+        let (program, user_args) = candidate.program(crate::i18n::locale_from_app(app), agent)?;
         super::super::emit::set_agent_channel(app, self.project_id(), agent, exchange.item_id, exchange.channel_id);
         Ok(Some(AgentCall {
             adapter,

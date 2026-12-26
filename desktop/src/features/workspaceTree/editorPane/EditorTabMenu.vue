@@ -1,8 +1,9 @@
 <script setup lang="ts">
-import { computed, onBeforeUnmount, onMounted, ref } from 'vue'
+import { computed, ref } from 'vue'
 import { useI18n } from 'vue-i18n'
 import { useWorkspaceTree } from '../useWorkspaceTree'
 import type { EditorSession } from './useEditorSession'
+import { useDismiss } from '../../../ui/useDismiss'
 
 export interface TabMenuAnchor {
   path: string
@@ -61,23 +62,11 @@ async function run(action: TabMenuAction): Promise<void> {
   await ACTIONS[action](path)
 }
 
-function onPointerDown(event: PointerEvent): void {
-  if (!root.value?.contains(event.target as Node | null)) emit('close')
-}
-
-function onKeydown(event: KeyboardEvent): void {
-  if (event.key !== 'Escape') return
-  event.stopPropagation()
-  emit('close')
-}
-
-onMounted(() => {
-  document.addEventListener('pointerdown', onPointerDown)
-  document.addEventListener('keydown', onKeydown)
-})
-onBeforeUnmount(() => {
-  document.removeEventListener('pointerdown', onPointerDown)
-  document.removeEventListener('keydown', onKeydown)
+useDismiss({
+  active: () => true,
+  roots: () => [root.value],
+  onOutside: () => emit('close'),
+  onEscape: () => emit('close'),
 })
 </script>
 

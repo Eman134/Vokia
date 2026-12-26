@@ -11,7 +11,7 @@ const intent = defineModel<CallIntent>({ required: true })
 const { t } = useI18n()
 const root = ref<HTMLElement>()
 const trigger = ref<HTMLButtonElement>()
-const { open, close, onEscape, toggle } = usePopoverMenu(root, trigger)
+const { open, close, toggle } = usePopoverMenu(root, trigger)
 
 function choose(next: CallIntent): void {
   intent.value = next
@@ -20,7 +20,7 @@ function choose(next: CallIntent): void {
 </script>
 
 <template>
-  <div ref="root" class="relative shrink-0" @keydown.esc="onEscape">
+  <div ref="root" class="relative shrink-0">
     <button
       ref="trigger"
       type="button"

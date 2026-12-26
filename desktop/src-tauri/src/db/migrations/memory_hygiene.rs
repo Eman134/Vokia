@@ -164,3 +164,9 @@ fn normalize_node(node: &str, project_root: Option<&str>) -> Option<String> {
     };
     normalize_graph_path_for_project(raw_path, project_root).map(|p| format!("file:{p}"))
 }
+
+pub(super) fn migrate_v58_memory_edges_by_target(tx: &Transaction) -> rusqlite::Result<()> {
+    tx.execute_batch(
+        "CREATE INDEX IF NOT EXISTS memory_edges_by_target ON memory_edges(project_id, target_node);",
+    )
+}

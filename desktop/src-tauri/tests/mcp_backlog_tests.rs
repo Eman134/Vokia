@@ -134,6 +134,7 @@ impl World {
         let token = self
             .server
             .register(Binding {
+                room_id: None,
                 project_id,
                 agent: Agent::from_stored(id).expect("agente"),
                 agent_name: name.to_string(),
@@ -1543,7 +1544,7 @@ fn backlog_delete_item_apaga_so_o_card_com_plano_e_preserva_etapas_e_texto() {
         .app
         .state::<crate::state::AppState>()
         .permissions
-        .set_mode(world.app.handle(), project, crate::permissions::ExecutionMode::Bypass)
+        .set_mode(world.app.handle(), crate::permissions::ExecutionOrigin::project(project), crate::permissions::ExecutionMode::Bypass)
         .expect("modo bypass");
     let argo = world.agent("argo", "Argo", project);
     let card_id = world.create(&argo, "Card com plano");

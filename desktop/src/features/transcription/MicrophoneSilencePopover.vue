@@ -1,8 +1,9 @@
 <script setup lang="ts">
-import { computed, onMounted, onUnmounted, ref } from 'vue'
+import { computed, ref } from 'vue'
 import UiCloseButton from '../../ui/UiCloseButton.vue'
 import { useAnchoredPopover } from '../../ui/useAnchoredPopover'
 import MicrophoneSilenceHelp from './MicrophoneSilenceHelp.vue'
+import { useDismiss } from '../../ui/useDismiss'
 
 const props = defineProps<{ anchor?: HTMLElement | null; inline?: boolean }>()
 
@@ -11,22 +12,11 @@ const dismissed = ref(false)
 const popover = ref<HTMLElement | null>(null)
 const { style } = useAnchoredPopover(computed(() => (props.inline ? null : (props.anchor ?? null))), popover, () => 'right')
 
-function closeOnOutside(event: MouseEvent): void {
-  const target = event.target as Node
-  if (!props.anchor?.contains(target) && !popover.value?.contains(target)) dismissed.value = true
-}
-
-function closeOnEscape(event: KeyboardEvent): void {
-  if (event.key === 'Escape') dismissed.value = true
-}
-
-onMounted(() => {
-  document.addEventListener('mousedown', closeOnOutside)
-  document.addEventListener('keydown', closeOnEscape)
-})
-onUnmounted(() => {
-  document.removeEventListener('mousedown', closeOnOutside)
-  document.removeEventListener('keydown', closeOnEscape)
+useDismiss({
+  active: () => !dismissed.value,
+  roots: () => [props.anchor, popover.value],
+  onOutside: () => (dismissed.value = true),
+  onEscape: () => (dismissed.value = true),
 })
 </script>
 

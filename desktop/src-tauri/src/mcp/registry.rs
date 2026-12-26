@@ -10,6 +10,7 @@ use crate::events::Agent;
 use super::slot::ExchangeSlot;
 use super::tools::{self, ToolScope};
 use crate::i18n::Locale;
+use crate::permissions::ExecutionOrigin;
 
 const TOKEN_BYTES: usize = 32;
 
@@ -33,8 +34,22 @@ pub struct Binding {
     pub agent_name: String,
     pub slot: ExchangeSlot,
     pub scope: ToolScope,
+    // Thread avulsa em que o agente fala: permissões e confirmações pedidas por ferramenta aparecem só nela.
+    pub room_id: Option<String>,
     // Só no nível Liberado: sem isto a tool `shell` não aparece nem executa.
     pub shell: Option<ShellAccess>,
+}
+
+impl Binding {
+    pub fn origin(&self) -> ExecutionOrigin {
+        let slot = self.slot.lock();
+        ExecutionOrigin {
+            project_id: self.project_id,
+            item_id: slot.item_id.clone(),
+            channel_id: slot.channel_id,
+            room_id: self.room_id.clone(),
+        }
+    }
 }
 
 #[derive(Clone, Debug)]

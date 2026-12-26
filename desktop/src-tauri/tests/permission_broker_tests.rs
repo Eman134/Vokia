@@ -321,7 +321,7 @@ fn set_mode(world: &World, mode: ExecutionMode) {
         .app
         .state::<AppState>()
         .permissions
-        .set_mode(world.app.handle(), world.project_id, mode)
+        .set_mode(world.app.handle(), crate::permissions::ExecutionOrigin::project(world.project_id), mode)
         .expect("o modo de execução deveria mudar");
 }
 
@@ -586,9 +586,9 @@ fn modo_de_execucao_nao_persiste_entre_execucoes_e_comeca_manual() {
     set_mode(&world, ExecutionMode::Bypass);
     let project_id = world.project_id;
 
-    assert_eq!(world.app.state::<AppState>().permissions.mode(project_id), ExecutionMode::Bypass);
+    assert_eq!(world.app.state::<AppState>().permissions.mode(world.app.handle(), &crate::permissions::ExecutionOrigin::project(project_id)), ExecutionMode::Bypass);
     let fresh = PermissionBroker::default();
-    assert_eq!(fresh.mode(project_id), ExecutionMode::Auto, "uma execução nova não pode herdar o modo");
+    assert_eq!(fresh.mode(world.app.handle(), &crate::permissions::ExecutionOrigin::project(project_id)), ExecutionMode::Auto, "uma execução nova não pode herdar o modo");
 }
 
 #[test]
@@ -598,7 +598,59 @@ fn modo_de_execucao_vale_so_para_o_projeto_em_que_foi_definido() {
 
     let broker = &world.app.state::<AppState>().permissions;
 
-    assert_eq!(broker.mode(world.project_id + 1), ExecutionMode::Auto);
+    assert_eq!(broker.mode(world.app.handle(), &crate::permissions::ExecutionOrigin::project(world.project_id + 1)), ExecutionMode::Auto);
+}
+
+fn origin(world: &World) -> ExecutionOrigin {
+    ExecutionOrigin::project(world.project_id)
+}
+
+#[test]
+fn bypass_de_uma_tela_nao_vaza_para_as_outras_nem_para_o_projeto() {
+    let world = world();
+    let project = origin(&world);
+    let channel = |id| ExecutionOrigin { channel_id: Some(id), ..project.clone() };
+    let card = |id: &str| ExecutionOrigin { item_id: Some(id.to_string()), ..project.clone() };
+    let room = |id: &str| ExecutionOrigin::room(world.project_id, id);
+    let broker = &world.app.state::<AppState>().permissions;
+    let screens = [channel(0), channel(7), card("T1"), card("T2"), room("a"), room("b")];
+
+    for screen in &screens {
+        broker.set_mode(world.app.handle(), screen.clone(), ExecutionMode::Bypass).unwrap();
+        for other in screens.iter().filter(|other| *other != screen).chain([&project]) {
+            assert_ne!(broker.mode(world.app.handle(), other), ExecutionMode::Bypass, "{screen:?} vazou para {other:?}");
+        }
+        broker.set_mode(world.app.handle(), screen.clone(), ExecutionMode::Manual).unwrap();
+    }
+}
+
+#[test]
+fn a_tela_vence_o_projeto_e_a_etapa_segue_o_card_e_o_canal() {
+    let world = world();
+    let broker = &world.app.state::<AppState>().permissions;
+    let handle = world.app.handle();
+    let step = ExecutionOrigin { item_id: Some("T1.2".to_string()), channel_id: Some(7), ..origin(&world) };
+    let expect = |mode| assert_eq!(broker.mode(handle, &step), mode);
+
+    set_mode(&world, ExecutionMode::Manual);
+    expect(ExecutionMode::Manual);
+    broker.set_mode(handle, ExecutionOrigin { channel_id: Some(7), ..origin(&world) }, ExecutionMode::Planning).unwrap();
+    expect(ExecutionMode::Planning);
+    broker.set_mode(handle, ExecutionOrigin { item_id: Some("T1".to_string()), ..origin(&world) }, ExecutionMode::Bypass).unwrap();
+    expect(ExecutionMode::Bypass);
+}
+
+#[test]
+fn projeto_sem_modo_escolhido_usa_o_padrao_salvo_dele_e_depois_o_global() {
+    let world = world();
+    let broker = PermissionBroker::default();
+    let mode = |id| broker.mode(world.app.handle(), &ExecutionOrigin::project(id));
+    world.db().save_setting("default_execution_mode", "manual").unwrap();
+    let saved = json!({ world.project_id.to_string(): "planejamento" }).to_string();
+    world.db().save_setting("project_execution_modes", &saved).unwrap();
+
+    assert_eq!(mode(world.project_id), ExecutionMode::Planning);
+    assert_eq!(mode(world.project_id + 1), ExecutionMode::Manual);
 }
 
 fn permission_results(world: &World) -> Vec<Value> {

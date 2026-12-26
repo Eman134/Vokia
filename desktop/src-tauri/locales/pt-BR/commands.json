@@ -217,6 +217,17 @@
     "artifactEditRequired": "informe ao menos um campo: --title, --summary, --body, --tags ou --stdin.",
     "help": "vokia-cli — cliente local das ferramentas do Vokia (requer {url} e {token})\n\nUso:\n  vokia-cli tools [--json]\n  vokia-cli call <tool_name> [--json <json_obj> | --stdin]\n  vokia-cli commands [--domain <dom>] [--json]\n  vokia-cli cmd <command_name> [--json <json_obj> | --stdin | --<flag> <valor>...]\n  vokia-cli list-backlog [--column <col>]\n  vokia-cli read-card --id <id>\n  vokia-cli create-card --title <t> [--description <d>] [--flow <flow>]\n  vokia-cli move-card --id <id> --column <col>\n  vokia-cli update-card --id <id> [--title <t>] [--description <d>]\n  vokia-cli add-label --item-id <id> --label <l>\n  vokia-cli remove-label --item-id <id> --label <l>\n  vokia-cli set-responsible --item-id <id> --agent <a>\n  vokia-cli archive-card --item-id <id>\n  vokia-cli restore-card --item-id <id>\n  vokia-cli delete-card --item-id <id>\n  vokia-cli request-decision --kind <k> --title <t> [--detail <d>] [--option <o>]... [--questions <json>]\n  vokia-cli propose-request --title <t> [--detail <d>]\n  vokia-cli delegate --agent <a> --task <t> --what <o quê> --why <por quê> --done <pronto quando> --returns <retorno> [--where <onde>] [--when <quando>] [--limits <limites>] [--kind <k>] [--event <e>] [--item-id <id>] [--ping-seconds <s>] [--notify true]\n  vokia-cli get-variables\n  vokia-cli set-variable --name <n> --op <set|append> --value <v> [--int] [--share]\n  vokia-cli get-orchestration\n  vokia-cli list-agents\n  vokia-cli save-item-plan --item-id <id> (--json <json> | --stdin)\n  vokia-cli set-criterion --artifact-id <a> --criterion-id <c> --done <true|false>\n  vokia-cli submit-for-review [--item-id <id>] [--note <n>]\n  vokia-cli memory-graph-query --query <q> [--limit <n>] [--intent <general|why|dependencies|change>]\n  vokia-cli memory-graph-save --fact <f> [--category <c>] [--card-id <id>] [--file <p>]... [--keyword <k>]...\n                              [--relation <depends_on|part_of|contradicts|decided_for>=<memory:id|file:p|card:id|keyword:k>]...\n  vokia-cli list-movements\n  vokia-cli post-channel-message --channel <c> --text <t>\n  vokia-cli report-problem --problem <p> [--item-id <id>]\n  vokia-cli artifact --op <list|read|create|update|check> [--id <id>] [--kind <k>] [--title <t>]\n                     [--summary <s>] [--tags <a,b>] [--index <n>] [--done <true|false>]\n                     [--expected-updated-at <ms>] [--body <md> | --stdin | --json <json_obj>]\n\nExemplos de artefato:\n  echo \"# Corpo\" | vokia-cli artifact --op update --id especificacao-1 --stdin\n  vokia-cli cmd create_artifact --json '{\"projectId\":1,\"kind\":\"especificacao\",\"title\":\"Login\"}'"
   },
+  "bundleError": {
+    "invalidJson": "JSON inválido: {value}",
+    "missingPayload": "O pacote não tem o campo payload.",
+    "invalidRole": "Papel inválido no pacote: {value}",
+    "invalidAgent": "Agente inválido no pacote: {value}",
+    "invalidFlow": "Fluxo inválido no pacote: {value}",
+    "unsupportedSchema": "Formato de pacote não suportado: {value}",
+    "unrecognized": "Formato de pacote não reconhecido: {value}",
+    "roleNotFound": "Papel {value} não encontrado.",
+    "agentNotFound": "Agente {value} não encontrado."
+  },
   "dbError": {
     "io": "Não foi possível criar a pasta de dados {path}: {error}",
     "corrupt": "O banco de dados {path} está corrompido ou não é um banco válido.",

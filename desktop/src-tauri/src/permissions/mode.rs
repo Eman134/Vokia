@@ -5,7 +5,7 @@ use serde::{Deserialize, Serialize};
 #[serde(rename_all = "lowercase")]
 pub enum ExecutionMode {
     Manual,
-    #[serde(rename = "planejamento")]
+    #[serde(rename = "planejamento", alias = "planning")]
     Planning,
     #[default]
     Auto,

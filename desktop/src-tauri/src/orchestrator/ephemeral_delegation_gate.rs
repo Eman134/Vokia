@@ -7,7 +7,7 @@ use tauri::{AppHandle, Manager};
 use crate::agents::Agent;
 use crate::claude::Access;
 use crate::i18n::locale_from_app;
-use crate::permissions::{PermissionGate, PermissionLevel};
+use crate::permissions::PermissionGate;
 use crate::providers::ProviderRegistry;
 use crate::session_key::SessionKey;
 use crate::state::AppState;
@@ -58,6 +58,8 @@ const PURE_GREETINGS: &[&str] = &[
     "oi", "ola", "olá", "eai", "e ai", "e aí", "bom dia", "boa tarde", "boa noite",
     "hello", "hi", "hey", "obrigado", "obrigada", "valeu", "thanks", "thank you", "ok", "blz",
 ];
+
+const GREETING_WORDS: &[&str] = &["oi", "olá", "ola", "hello", "hi", "hey"];
 
 const BROADCAST_CUES: &[&str] = &[
     "todos os agentes", "todo o time", "toda a equipe", "todos vocês", "todos voces",
@@ -175,7 +177,7 @@ fn should_wait_for_consolidation(
     let reply_lower = input.visible_reply.to_lowercase();
     if contains_any(&reply_lower, WAIT_CONSOLIDATE_CUES) {
         // Se o usuário só pediu que cada agente mande um oi/fale direto, não precisa síntese mesmo que o coordenador diga "aguardando".
-        if is_broadcast && (user_lower.contains("oi") || user_lower.contains("olá") || user_lower.contains("hello") || user_lower.contains("hi")) {
+        if is_broadcast && asks_for_greeting(user_lower) {
             return false;
         }
         return true;
@@ -184,6 +186,13 @@ fn should_wait_for_consolidation(
         return true;
     }
     false
+}
+
+// Palavra inteira: "depois" contém "oi" e "arquivo hipotético" contém "hi".
+fn asks_for_greeting(lower: &str) -> bool {
+    lower
+        .split(|c: char| !c.is_alphanumeric())
+        .any(|word| GREETING_WORDS.contains(&word))
 }
 
 fn is_pure_greeting(lower: &str) -> bool {
@@ -268,7 +277,6 @@ async fn evaluate_with_basic_model(
         agent,
     };
     let console = ConsoleSink::new(app, key, None);
-    let _ = PermissionLevel::Leitura;
 
     let reply = tokio::time::timeout(
         std::time::Duration::from_secs(12),

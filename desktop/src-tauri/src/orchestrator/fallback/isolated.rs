@@ -68,6 +68,7 @@ impl IsolatedAsk<'_> {
                 self.app,
                 self.state,
                 self.agent,
+                self.profile,
                 vec![candidate],
                 message,
                 role,
