@@ -18,6 +18,10 @@
     "labelRequired": "Provider display name is required.",
     "invalidCommandQuotes": "Invalid command: unclosed quotes.",
     "emptyCommand": "Provider command cannot be empty.",
+    "setupCommandNotFound": "Command \"{command}\" was not found in PATH. Install the CLI or enter its full path.",
+    "setupFolderFailed": "Could not prepare the setup folder {path}: {error}",
+    "setupOtherProgram": "The generated configuration uses the command \"{command}\", but \"{expected}\" was expected.",
+    "setupIdInUse": "The id \"{id}\" already belongs to another provider.",
     "readFileFailed": "Could not read {path}: {error}",
     "homeDirUndefined": "User HOME directory is not defined.",
     "cliIdRequired": "Provide the provider identifier in 'cli'.",
@@ -247,6 +251,7 @@
   },
   "pty": {
     "providerMissing": "No provider given to open the terminal.",
+    "commandNeedsShell": "The command parameter is only valid with the shell provider.",
     "notFound": "Terminal not found: {id}",
     "notRunning": "Terminal {id} is not running.",
     "readerStartFailed": "Failed to start the PTY reader: {error}",

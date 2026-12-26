@@ -18,6 +18,10 @@
     "labelRequired": "Nome de exibição do provedor é obrigatório.",
     "invalidCommandQuotes": "Comando inválido: aspas não fechadas.",
     "emptyCommand": "Comando do provedor não pode ficar vazio.",
+    "setupCommandNotFound": "Comando \"{command}\" não encontrado no PATH. Instale a CLI ou informe o caminho completo.",
+    "setupFolderFailed": "Não foi possível preparar a pasta de configuração {path}: {error}",
+    "setupOtherProgram": "A configuração gerada usa o comando \"{command}\", mas o esperado era \"{expected}\".",
+    "setupIdInUse": "O id \"{id}\" já pertence a outro provedor.",
     "readFileFailed": "Não foi possível ler {path}: {error}",
     "homeDirUndefined": "Diretório HOME do usuário não definido.",
     "cliIdRequired": "Informe o identificador do provedor em 'cli'.",
@@ -247,6 +251,7 @@
   },
   "pty": {
     "providerMissing": "Provedor não informado para abrir terminal.",
+    "commandNeedsShell": "O parâmetro command só vale com o provedor shell.",
     "notFound": "Terminal não encontrado: {id}",
     "notRunning": "Terminal {id} não está em execução.",
     "readerStartFailed": "Falha ao iniciar leitor do PTY: {error}",

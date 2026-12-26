@@ -291,6 +291,8 @@ pub(crate) fn run() {
             commands::provider_updates::install_provider_update,
             commands::providers::inspect_cli,
             commands::providers::build_setup_prompt,
+            commands::providers::prepare_provider_setup,
+            commands::providers::read_provider_setup,
             commands::providers::test_provider_config,
             commands::providers::auto_configure_provider,
             commands::providers::start_provider_login,

@@ -5,6 +5,7 @@ use std::path::Path;
 use portable_pty::CommandBuilder;
 
 use super::session_resume::PtySessionDriver;
+use crate::i18n::{self, Locale};
 use crate::silent_process::build_quota_env;
 use crate::provider_env;
 use crate::providers::{pty_driver_for, ProviderConfig};
@@ -84,6 +85,25 @@ pub fn resolve_shell_command() -> ResolvedPtyCommand {
         cli_session_id: None,
         resumed: false,
     }
+}
+
+pub fn resolve_custom_command(locale: Locale, command: &str) -> Result<ResolvedPtyCommand, String> {
+    let tokens = shlex::split(command.trim())
+        .ok_or_else(|| i18n::text(locale, "providers.invalidCommandQuotes").to_string())?;
+    let Some((program, args)) = tokens.split_first() else {
+        return Err(i18n::text(locale, "providers.emptyCommand").to_string());
+    };
+    Ok(ResolvedPtyCommand {
+        display_command: command.trim().to_string(),
+        program: program.clone(),
+        args: args.to_vec(),
+        provider_label: program.clone(),
+        model_label: program.clone(),
+        env: BTreeMap::new(),
+        session_driver: None,
+        cli_session_id: None,
+        resumed: false,
+    })
 }
 
 pub fn parse_provider_program(provider: &ProviderConfig) -> (String, Vec<String>) {

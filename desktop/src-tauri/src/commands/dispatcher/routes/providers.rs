@@ -40,6 +40,10 @@ pub(super) async fn run(call: CommandCall<'_>) -> Result<Value, DispatchError> {
         }
         "inspect_cli" => json_result(providers::inspect_cli_exec(app, parse_args(arguments)?).await),
         "build_setup_prompt" => json_ok(providers::build_setup_prompt_exec(app, parse_args(arguments)?)),
+        "prepare_provider_setup" => {
+            json_result(providers::prepare_provider_setup_exec(app, parse_args(arguments)?).await)
+        }
+        "read_provider_setup" => json_result(providers::read_provider_setup_exec(app, parse_args(arguments)?)),
         "test_provider_config" => {
             json_result(providers::test_provider_config_exec(app, parse_args(arguments)?).await)
         }

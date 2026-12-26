@@ -11,6 +11,7 @@ pub(in crate::commands::dispatcher) fn schema_pty_spawn(_locale: Locale) -> Valu
             "model": { "type": ["string", "null"] },
             "effort": { "type": ["string", "null"] },
             "cwd": { "type": ["string", "null"] },
+            "command": { "type": ["string", "null"] },
             "cols": { "type": ["integer", "null"] },
             "rows": { "type": ["integer", "null"] },
             "title": { "type": ["string", "null"] },

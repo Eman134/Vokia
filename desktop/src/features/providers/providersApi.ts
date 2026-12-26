@@ -33,6 +33,8 @@ const DELETE_PROVIDER_COMMAND = 'delete_provider'
 const DISCOVER_PROVIDER_MODELS_COMMAND = 'discover_provider_models'
 const INSPECT_CLI_COMMAND = 'inspect_cli'
 const BUILD_SETUP_PROMPT_COMMAND = 'build_setup_prompt'
+const PREPARE_PROVIDER_SETUP_COMMAND = 'prepare_provider_setup'
+const READ_PROVIDER_SETUP_COMMAND = 'read_provider_setup'
 const TEST_PROVIDER_CONFIG_COMMAND = 'test_provider_config'
 const AUTO_CONFIGURE_PROVIDER_COMMAND = 'auto_configure_provider'
 const START_PROVIDER_LOGIN_COMMAND = 'start_provider_login'
@@ -289,6 +291,25 @@ export function inspectCli(command: string): Promise<InspectCliResult> {
 
 export function buildSetupPrompt(cliName: string, command: string, helpText: string): Promise<string> {
   return invoke<string>(BUILD_SETUP_PROMPT_COMMAND, { cliName, command, helpText })
+}
+
+export interface PreparedProviderSetup {
+  directory: string
+  prompt: string
+  instructionsFile: string
+}
+
+export function prepareProviderSetup(command: string): Promise<PreparedProviderSetup> {
+  return invoke<PreparedProviderSetup>(PREPARE_PROVIDER_SETUP_COMMAND, { command })
+}
+
+export interface ProviderSetupResult {
+  ready: boolean
+  config: ProviderConfig | null
+}
+
+export function readProviderSetup(command: string): Promise<ProviderSetupResult> {
+  return invoke<ProviderSetupResult>(READ_PROVIDER_SETUP_COMMAND, { command })
 }
 
 export function testProviderConfig(config: ProviderConfig, model?: string): Promise<TestProviderResult> {

@@ -2,7 +2,7 @@ use crate::i18n::{locale_from_app, Locale};
 use tauri::{AppHandle, Manager};
 
 use crate::provider_auth::{
-    diagnose_provider_sync, ProviderDiagnosticResult,
+    diagnose_provider_quick, diagnose_provider_sync, ProviderDiagnosticResult,
     ProviderDiagnosticState,
 };
 use crate::provider_env::ProviderEnvRegistry;
@@ -45,10 +45,12 @@ pub(crate) fn list_providers_exec(app: &AppHandle) -> Result<Vec<ProviderWithSta
         .state::<ProviderRegistry>()
         .list()
         .map_err(|error| error.to_string())?;
+    let locale = locale_from_app(app);
+    let env_registry = app.try_state::<ProviderEnvRegistry>();
     Ok(list
         .into_iter()
         .map(|config| {
-            let diag = diagnose_with_app(app, &config);
+            let diag = diagnose_provider_quick(locale, &config, env_registry.as_deref());
             ProviderWithStatus {
                 config,
                 installed: diag.installed,

@@ -13,7 +13,7 @@ pub enum ProviderDiagnosticState {
     Error,
 }
 
-#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Hash, Serialize, Deserialize)]
 #[serde(rename_all = "kebab-case")]
 pub enum ExecutableSource {
     Path,
@@ -21,7 +21,7 @@ pub enum ExecutableSource {
     Explicit,
 }
 
-#[derive(Clone, Debug, PartialEq, Eq)]
+#[derive(Clone, Debug, PartialEq, Eq, Hash)]
 pub struct ResolvedExecutable {
     pub program: PathBuf,
     pub base_args: Vec<String>,

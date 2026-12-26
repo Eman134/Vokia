@@ -91,6 +91,21 @@ pub struct InspectCliResult {
 
 #[derive(Serialize)]
 #[serde(rename_all = "camelCase")]
+pub struct PreparedProviderSetup {
+    pub directory: String,
+    pub prompt: String,
+    pub instructions_file: String,
+}
+
+#[derive(Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct ProviderSetupResult {
+    pub ready: bool,
+    pub config: Option<ProviderConfig>,
+}
+
+#[derive(Serialize)]
+#[serde(rename_all = "camelCase")]
 pub struct TestProviderResult {
     pub ok: bool,
     pub latency_ms: u64,

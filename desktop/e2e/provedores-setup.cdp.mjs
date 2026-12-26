@@ -1,11 +1,16 @@
 // E2E dos diálogos de configuração de provedores. Uso (via provedores-setup-rodar.sh): node e2e/provedores-setup.cdp.mjs
 // App Tauri real e banco isolado: o provedor criado aqui é uma CLI inexistente, então o teste falha e o cadastro segue por "salvar assim mesmo".
+import { mkdirSync, rmSync, writeFileSync } from 'node:fs'
+import { tmpdir } from 'node:os'
+import { join } from 'node:path'
 import { createInvoke, selectBaseProject, waitUntil } from './cdp-comum.mjs'
 import { createVisualRun } from './frontend-visual-comum.mjs'
 
 const OUT_DIR = process.env.OUT_DIR
 const SETTLE_MS = 500
 const TEST_TIMEOUT_MS = 20000
+const SLOW_VERSION_MS = 9000
+const SLOW_ID = 'e2e-lenta'
 const PROVIDER_ID = 'e2e-fantasma'
 const PROVIDER_LABEL = 'CLI Fantasma E2E'
 const NEW_BASIC_MODEL = 'modelo-basico-e2e'
@@ -61,10 +66,120 @@ async function checkListOpens() {
   await screenshot('provedores-lista')
 }
 
+// CLI cujo --version demora: a lista e o Cancelar respondem na hora e so depois a linha dela se completa.
+async function checkSlowCliDoesNotBlock() {
+  const dir = join(tmpdir(), `vokia-e2e-slow-llm-${process.pid}`)
+  mkdirSync(dir, { recursive: true })
+  const script = join(dir, 'slow.mjs').replaceAll('\\', '/')
+  writeFileSync(script, `setTimeout(() => console.log('9.9.9-lenta'), ${SLOW_VERSION_MS})`)
+  const config = { id: SLOW_ID, label: 'CLI Lenta', protocol: 'generic-cli', defaultCommand: `node ${script}`, defaultModel: 'm', tiers: { basic: 'm', intermediate: 'm', advanced: 'm' } }
+  const row = `${PROVIDERS_JS}.providers.find((p) => p.id === '${SLOW_ID}')`
+  try {
+    await invoke('save_provider', { config })
+    await waitUntil(() => exists(row), 3000)
+    const pending = await evaluate(`({ checking: ${PROVIDERS_JS}.checkingStatus['${SLOW_ID}'], version: ${row}?.version ?? null })`)
+    check('a lista aparece antes de a CLI lenta responder', pending.checking === true && pending.version === null, pending)
+    const listMs = await evaluate(`(async () => { const t = performance.now(); await ${PROVIDERS_JS}.load(); return Math.round(performance.now() - t) })()`)
+    check('recarregar durante a verificacao nao espera as CLIs', listMs < SLOW_VERSION_MS / 3, `${listMs} ms`)
+    await evaluate(`${PROVIDERS_JS}.openSetup('${SLOW_ID}')`)
+    await waitUntil(() => exists(DIALOG('provider-edit-dialog')), 2000)
+    const startedAt = Date.now()
+    await clickElement(buttonIn(DIALOG('provider-edit-dialog'), await translate('common.cancel')))
+    const closed = await waitUntil(async () => !(await exists(DIALOG('provider-edit-dialog'))), 2000)
+    const stillChecking = await evaluate(`${PROVIDERS_JS}.checkingStatus['${SLOW_ID}']`)
+    check('Cancelar fecha na hora com a verificacao em andamento', closed && stillChecking === true, `${Date.now() - startedAt} ms`)
+    check('a versao chega depois, sozinha', await waitUntil(() => evaluate(`${row}?.version === '9.9.9-lenta'`), SLOW_VERSION_MS * 3))
+  } finally {
+    await invoke('delete_provider', { id: SLOW_ID })
+    await evaluate(`${PROVIDERS_JS}.load().then(() => true)`)
+    rmSync(dir, { recursive: true, force: true })
+  }
+}
+
+async function openAdvancedStep(labelKey) {
+  if (await exists(DIALOG('setup-switch-advanced'))) await clickElement(DIALOG('setup-switch-advanced'))
+  await sleep(SETTLE_MS / 2)
+  const label = await translate(labelKey)
+  await clickElement(`[...${DIALOG('provider-add-dialog')}.querySelectorAll('nav button')].find((b) => b.textContent.includes(${JSON.stringify(label)}))`)
+  await sleep(SETTLE_MS / 2)
+}
+
+// CLI falsa num terminal de verdade: primeiro pede confianca na pasta (ignora o resto), depois aceita o prompt e grava o JSON.
+const FAKE_CLI_SOURCE = `
+import { appendFileSync, readFileSync, writeFileSync } from 'node:fs'
+const args = process.argv.slice(2)
+if (args.includes('--help')) { console.log('fake-llm: -p <prompt> --model <modelo>'); process.exit(0) }
+if (args.includes('-p')) { console.log('OK'); process.exit(0) }
+const log = (text) => appendFileSync(new URL('./fake-llm.log', import.meta.url), JSON.stringify(text) + '\\n')
+let trusted = false, line = ''
+process.stdin.setRawMode(true)
+process.stdout.write('Fake LLM: confia nesta pasta? pressione y para continuar')
+process.stdin.on('data', (chunk) => {
+  const text = chunk.toString()
+  log(text)
+  if (!trusted) {
+    if (text === 'y') { trusted = true; process.stdout.write('\\r\\nPasta liberada, digite o pedido:\\r\\n> ') }
+    return
+  }
+  line += text
+  process.stdout.write(text)
+  if (!text.includes('\\r')) return
+  const file = line.match(/VOKIA-SETUP\\.md/)?.[0]
+  const instructions = readFileSync(file, 'utf8')
+  const command = instructions.match(/"defaultCommand": "([^"]+)"/)[1]
+  const config = { id: 'fake-llm', label: 'Fake LLM', protocol: 'generic-cli', defaultCommand: command, defaultModel: 'm2', models: ['m1', 'm2'],
+    tiers: { basic: 'm1', intermediate: 'm2', advanced: 'm2' }, generic: { promptArgs: ['-p', '{prompt}'], promptViaStdin: false, modelFlag: '--model', jsonOutputArgs: [], textJsonPaths: [], errorJsonPaths: [], sandboxArgs: {} } }
+  setTimeout(() => writeFileSync('vokia-provider.json', JSON.stringify(config)), 6000)
+})
+`
+
+async function configureInTerminal() {
+  const dir = join(tmpdir(), `vokia-e2e-fake-llm-${process.pid}`)
+  mkdirSync(dir, { recursive: true })
+  const script = join(dir, 'fake-llm.mjs').replaceAll('\\', '/')
+  writeFileSync(script, FAKE_CLI_SOURCE)
+  const status = () => evaluate(`${DIALOG('setup-terminal-status')}?.textContent.trim() ?? null`)
+  const command = `node ${script}`
+  try {
+    await clickElement(DIALOG('setup-new-provider'))
+    await sleep(SETTLE_MS)
+    await screenshot('provedores-configurar')
+    await setValue(`${DIALOG('provider-add-dialog')}.querySelector('input')`, 'cli-ausente-e2e')
+    await clickElement(DIALOG('setup-configure-btn'))
+    const refused = await waitUntil(() => evaluate(`${DIALOG('provider-add-dialog')}.textContent.includes('PATH')`), TEST_TIMEOUT_MS)
+    check('comando ausente avisa e nao abre terminal', refused && !(await exists(DIALOG('setup-terminal'))))
+    await setValue(`${DIALOG('provider-add-dialog')}.querySelector('input')`, command)
+    await clickElement(DIALOG('setup-configure-btn'))
+    const attention = await translate('providers.setup.statusAttention', { command })
+    check('CLI que pede confirmacao segura o prompt e avisa o usuario', await waitUntil(async () => (await status()) === attention, 45000), await status())
+    await screenshot('provedores-terminal-confirmacao')
+    await evaluate(`${DIALOG('setup-terminal')}.querySelector('textarea').focus()`)
+    await pressEscape()
+    check('Esc no terminal vai para a CLI e nao fecha o dialogo', await exists(DIALOG('setup-terminal')))
+    await send('Input.insertText', { text: 'y' })
+    const waiting = await translate('providers.setup.statusWaiting', { command })
+    check('respondida a confirmacao, o prompt e enviado sozinho', await waitUntil(async () => (await status()) === waiting, 30000), await status())
+    await clickElement(DIALOG('setup-terminal-copy-prompt'))
+    const copied = await translate('providers.setup.copied')
+    check('copiar prompt confirma a copia', await waitUntil(() => evaluate(`${DIALOG('setup-terminal-copy-prompt')}?.textContent.trim() === ${JSON.stringify(copied)}`), 3000))
+    await screenshot('provedores-terminal-prompt')
+    const saved = await waitUntil(() => evaluate(`${PROVIDERS_JS}.providers.some((p) => p.id === 'fake-llm')`), TEST_TIMEOUT_MS)
+    check('a configuracao gravada pela CLI e testada e salva sozinha', saved, await status())
+    await sleep(SETTLE_MS * 2)
+    const sessions = await invoke('pty_list')
+    check('ao terminar, o terminal e encerrado e volta para a lista', (sessions.ok ?? []).length === 0 && (await exists(LIST_ITEM('fake-llm'))), sessions)
+    await invoke('delete_provider', { id: 'fake-llm' })
+    await evaluate(`${PROVIDERS_JS}.load().then(() => true)`)
+  } finally {
+    rmSync(dir, { recursive: true, force: true })
+  }
+}
+
 async function addProviderByJson() {
   await clickElement(DIALOG('setup-new-provider'))
   await sleep(SETTLE_MS)
   check('"novo provedor" troca a lista pelo cadastro', (await exists(DIALOG('provider-add-dialog'))) && !(await exists(DIALOG('provider-setup-dialog'))))
+  await openAdvancedStep('providers.setup.stepJson')
   await setValue(DIALOG('setup-json-input'), '{"id": "sem-comando"}')
   await clickElement(DIALOG('setup-apply-json'))
   await sleep(SETTLE_MS)
@@ -73,7 +188,7 @@ async function addProviderByJson() {
   const config = { id: PROVIDER_ID, label: PROVIDER_LABEL, protocol: 'generic-cli', defaultCommand: 'vokia-cli-inexistente-e2e', tiers: { basic: 'b1', intermediate: 'i1', advanced: 'a1' } }
   await setValue(DIALOG('setup-json-input'), JSON.stringify(config))
   await clickElement(DIALOG('setup-apply-json'))
-  await sleep(SETTLE_MS)
+  await openAdvancedStep('providers.setup.stepModels')
   const fields = await evaluate(`[...${DIALOG('provider-add-dialog')}.querySelectorAll('input:not([type=checkbox])')].map((i) => i.value)`)
   check('aplicar o JSON preenche id, nome, comando e faixas', fields.includes(PROVIDER_ID) && fields.includes(PROVIDER_LABEL) && fields.includes('i1'), fields)
   await clickElement(DIALOG('setup-test-save-btn'))
@@ -90,7 +205,7 @@ async function addProviderByJson() {
 async function editTiers() {
   await clickElement(`${LIST_ITEM(PROVIDER_ID)}.querySelectorAll('button')[1]`)
   await sleep(SETTLE_MS)
-  const title = await evaluate(`${DIALOG('provider-edit-dialog')}?.querySelector('h2')?.textContent.trim() ?? null`)
+  const title = await evaluate(`${DIALOG('provider-edit-dialog')}?.querySelector('h3')?.textContent.trim() ?? null`)
   check('editar abre o diálogo com o nome do provedor e o foco dentro', title === (await translate('providers.setup.editTitle', { label: PROVIDER_LABEL })) && (await focusedInside('provider-edit-dialog')), title)
   await pressEscape()
   check('Esc na edição volta para a lista', !(await exists(DIALOG('provider-edit-dialog'))) && (await exists(DIALOG('provider-setup-dialog'))))
@@ -131,7 +246,7 @@ async function removeProvider() {
   await openSetup()
   await clickElement(`${LIST_ITEM(PROVIDER_ID)}.querySelectorAll('button')[2]`)
   await sleep(SETTLE_MS)
-  check('remover pede confirmação com o nome do provedor', (await evaluate(`${DIALOG('provider-remove-dialog')}?.querySelector('h2')?.textContent ?? ''`)).includes(PROVIDER_LABEL))
+  check('remover pede confirmação com o nome do provedor', (await evaluate(`${DIALOG('provider-remove-dialog')}?.querySelector('h3')?.textContent ?? ''`)).includes(PROVIDER_LABEL))
   await evaluate(`${I18N_JS}.locale = 'en-US'`)
   await sleep(SETTLE_MS)
   const cancel = await evaluate(`${DIALOG('provider-remove-dialog')}?.querySelectorAll('button')[0]?.textContent.trim() ?? null`)
@@ -152,7 +267,9 @@ await evaluate(`window.__errs = []; window.addEventListener('error', (e) => wind
 await selectBaseProject(evaluate, { composer: false })
 await waitUntil(() => evaluate(`${GLOBALS_JS}.$pinia._s.get('roster')?.load?.().then(() => true)`), TEST_TIMEOUT_MS)
 
+await checkSlowCliDoesNotBlock()
 await checkListOpens()
+await configureInTerminal()
 await addProviderByJson()
 await editTiers()
 await openDirect()

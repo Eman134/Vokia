@@ -61,10 +61,10 @@ export function useProviderAddFlow(initial: string, onSaved: () => void) {
     })
   }
 
-  async function copyPrompt(): Promise<void> {
-    if (!setupPrompt.value) return
+  async function copyPrompt(prompt = setupPrompt.value): Promise<void> {
+    if (!prompt) return
     try {
-      await navigator.clipboard.writeText(setupPrompt.value)
+      await navigator.clipboard.writeText(prompt)
       copiedPrompt.value = true
     } catch (cause) {
       error.value = t('providers.setup.copyError', { error: String(cause) })
@@ -127,7 +127,7 @@ export function useProviderAddFlow(initial: string, onSaved: () => void) {
   return {
     cliName, cliCommand, inspectConfirmed, inspecting, inspectResult, generatingPrompt, setupPrompt, copiedPrompt, autoConfiguring,
     jsonInput, jsonError, draft, testResult, testing, saving, error, hasCli, canInspect, canTestAndSave,
-    inspect, buildPrompt, copyPrompt, autoConfigure, applyJson, testAndSave, saveWithoutTest,
+    inspect, buildPrompt, copyPrompt, autoConfigure, applyConfig, applyJson, testAndSave, saveWithoutTest,
   }
 }
 

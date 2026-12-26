@@ -823,7 +823,7 @@
         "whenToUse": "Para consultar o checklist de etapas em execução de um agente ou o último plano registrado para um card."
       },
       "list_providers": {
-        "description": "Lista os provedores configurados.",
+        "description": "Lista os provedores configurados, sem executar as CLIs: version e erros são os da última check_provider_status.",
         "whenToUse": "Para ver os provedores configurados, capacidades de esforço, instalação e estado de conexão de cada um."
       },
       "check_provider_status": {
@@ -861,6 +861,14 @@
       "build_setup_prompt": {
         "description": "Monta o prompt para configurar uma CLI como provedor.",
         "whenToUse": "Para montar o prompt que pede a um agente o JSON de configuração de uma CLI."
+      },
+      "prepare_provider_setup": {
+        "description": "Prepara a pasta e o prompt para uma CLI se configurar como provedor. Parâmetro: command (comando da CLI). Roda `command --help` e devolve directory, prompt e instructionsFile.",
+        "whenToUse": "Antes de abrir a CLI em um terminal na pasta devolvida e enviar a ela o prompt."
+      },
+      "read_provider_setup": {
+        "description": "Lê a configuração de provedor que a CLI gravou na pasta preparada, sem salvar. Parâmetro: command (o mesmo do preparo). Devolve ready (false enquanto não foi gravada) e config (o ProviderConfig validado).",
+        "whenToUse": "Para acompanhar o resultado de prepare_provider_setup antes de testar e salvar o provedor."
       },
       "test_provider_config": {
         "description": "Testa a configuração de um provedor.",
@@ -1023,7 +1031,7 @@
         "whenToUse": "Para registrar aprendizados macro e conexões entre arquivos e cards."
       },
       "pty_spawn": {
-        "description": "Abre um subprocesso real de terminal (PTY) invocando a CLI interativa de um provedor/modelo ou shell do sistema. Parâmetros: providerId (ex.: claude|codex|opencode|antigravity|shell), model (opcional), effort (opcional), cwd (opcional), cols (opcional), rows (opcional), title (opcional). Devolve PtySessionInfo.",
+        "description": "Abre um subprocesso real de terminal (PTY) invocando a CLI interativa de um provedor/modelo ou shell do sistema. Parâmetros: providerId (ex.: claude|codex|opencode|antigravity|shell), model (opcional), effort (opcional), cwd (opcional), cols (opcional), rows (opcional), title (opcional), command (opcional; programa a rodar no lugar do shell, só com providerId shell). Devolve PtySessionInfo.",
         "whenToUse": "Para abrir uma sessão real interativa de terminal para um modelo ou shell."
       },
       "pty_list": {

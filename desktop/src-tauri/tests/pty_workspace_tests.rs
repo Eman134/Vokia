@@ -351,6 +351,7 @@ impl FakeClaudeTerminal {
             cols: None,
             rows: None,
             title: None,
+            command: None,
         };
         let spawned = app.state::<AppState>().pty.spawn(app.handle(), &providers, request, None).unwrap();
         drop(providers);

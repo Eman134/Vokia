@@ -823,7 +823,7 @@
         "whenToUse": "To inspect an agent's active step checklist or the latest plan recorded for a card."
       },
       "list_providers": {
-        "description": "Lists configured providers.",
+        "description": "Lists configured providers without running the CLIs: version and errors come from the last check_provider_status.",
         "whenToUse": "To view configured providers, effort capabilities, installation, and connection state."
       },
       "check_provider_status": {
@@ -861,6 +861,14 @@
       "build_setup_prompt": {
         "description": "Builds the prompt to configure a CLI as a provider.",
         "whenToUse": "To build the prompt asking an agent for a CLI configuration JSON."
+      },
+      "prepare_provider_setup": {
+        "description": "Prepares the folder and prompt for a CLI to configure itself as a provider. Parameter: command (the CLI command). Runs `command --help` and returns directory, prompt and instructionsFile.",
+        "whenToUse": "Before opening the CLI in a terminal at the returned folder and sending it the prompt."
+      },
+      "read_provider_setup": {
+        "description": "Reads the provider configuration the CLI wrote in the prepared folder, without saving it. Parameter: command (same as in the preparation). Returns ready (false until it is written) and config (the validated ProviderConfig).",
+        "whenToUse": "To follow the result of prepare_provider_setup before testing and saving the provider."
       },
       "test_provider_config": {
         "description": "Tests a provider configuration.",
@@ -1023,7 +1031,7 @@
         "whenToUse": "To record macro learnings and links between files and cards."
       },
       "pty_spawn": {
-        "description": "Spawns a real terminal (PTY) subprocess running a provider/model interactive CLI or system shell. Parameters: providerId (e.g. claude|codex|opencode|antigravity|shell), model (optional), effort (optional), cwd (optional), cols (optional), rows (optional), title (optional). Returns PtySessionInfo.",
+        "description": "Spawns a real terminal (PTY) subprocess running a provider/model interactive CLI or system shell. Parameters: providerId (e.g. claude|codex|opencode|antigravity|shell), model (optional), effort (optional), cwd (optional), cols (optional), rows (optional), title (optional), command (optional; program to run instead of the shell, only with providerId shell). Returns PtySessionInfo.",
         "whenToUse": "To open a real interactive terminal session for a model or shell."
       },
       "pty_list": {

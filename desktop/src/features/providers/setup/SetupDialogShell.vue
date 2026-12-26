@@ -1,10 +1,11 @@
 <script setup lang="ts">
 import UiModal from '../../../ui/UiModal.vue'
 
-withDefaults(defineProps<{ title: string; sizeClasses?: string; layerClass?: string; testid?: string }>(), {
+withDefaults(defineProps<{ title: string; sizeClasses?: string; layerClass?: string; testid?: string; closeOnBackdrop?: boolean }>(), {
   sizeClasses: undefined,
   layerClass: 'z-60',
   testid: undefined,
+  closeOnBackdrop: true,
 })
 const emit = defineEmits<{ close: [] }>()
 </script>
@@ -17,6 +18,7 @@ const emit = defineEmits<{ close: [] }>()
     :test-id="testid"
     :closable="true"
     :show-close-button="false"
+    :close-on-backdrop="closeOnBackdrop"
     :dialog-class="sizeClasses"
     body-class="flex flex-col gap-4"
     @close="emit('close')"

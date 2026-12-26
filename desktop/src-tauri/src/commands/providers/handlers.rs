@@ -16,21 +16,29 @@ use super::connection_test::test_provider_config_exec;
 use super::discovery::discover_provider_models_exec;
 use super::env::{delete_provider_env_exec, list_provider_env_exec, set_provider_env_exec};
 use super::login::{cancel_provider_login_exec, get_provider_login_state_exec, logout_provider_exec, start_provider_login_exec, submit_provider_login_code_exec};
-use super::model::{DiscoverModelsResult, InspectCliResult, ProviderStatusSummary, ProviderWithStatus, TestProviderResult};
+use super::model::{DiscoverModelsResult, InspectCliResult, PreparedProviderSetup, ProviderSetupResult, ProviderStatusSummary, ProviderWithStatus, TestProviderResult};
 use super::setup::{auto_configure_provider_exec, build_setup_prompt_exec, inspect_cli_exec};
+use super::terminal_setup::{prepare_provider_setup_exec, read_provider_setup_exec};
 use super::status::{check_provider_status_exec, list_providers_exec};
 
-#[tauri::command]
-pub fn list_providers(app: AppHandle) -> Result<Vec<ProviderWithStatus>, String> {
-    list_providers_exec(&app)
+// Comando síncrono roda na thread da janela: procurar e executar CLIs ali congela a interface inteira.
+async fn off_window_thread<T: Send + 'static>(
+    work: impl FnOnce() -> Result<T, String> + Send + 'static,
+) -> Result<T, String> {
+    tauri::async_runtime::spawn_blocking(work).await.map_err(|error| error.to_string())?
 }
 
 #[tauri::command]
-pub fn check_provider_status(
+pub async fn list_providers(app: AppHandle) -> Result<Vec<ProviderWithStatus>, String> {
+    off_window_thread(move || list_providers_exec(&app)).await
+}
+
+#[tauri::command]
+pub async fn check_provider_status(
     app: AppHandle,
     id: Option<String>,
 ) -> Result<Vec<ProviderStatusSummary>, String> {
-    check_provider_status_exec(&app, OptionalProviderIdArgs { id })
+    off_window_thread(move || check_provider_status_exec(&app, OptionalProviderIdArgs { id })).await
 }
 
 #[tauri::command]
@@ -102,6 +110,16 @@ pub fn build_setup_prompt(app: AppHandle, cli_name: String, command: String, hel
         command,
         help_text,
     })
+}
+
+#[tauri::command]
+pub async fn prepare_provider_setup(app: AppHandle, command: String) -> Result<PreparedProviderSetup, String> {
+    prepare_provider_setup_exec(&app, InspectCliArgs { command }).await
+}
+
+#[tauri::command]
+pub fn read_provider_setup(app: AppHandle, command: String) -> Result<ProviderSetupResult, String> {
+    read_provider_setup_exec(&app, InspectCliArgs { command })
 }
 
 #[tauri::command]

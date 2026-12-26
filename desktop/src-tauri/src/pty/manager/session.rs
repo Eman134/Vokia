@@ -53,6 +53,9 @@ pub struct PtySpawnRequest {
     pub rows: Option<u16>,
     #[serde(default)]
     pub title: Option<String>,
+    /// Programa a rodar no lugar do shell do sistema; só vale com o provedor `shell`.
+    #[serde(default)]
+    pub command: Option<String>,
 }
 
 #[derive(Clone, Debug, Serialize)]
@@ -164,6 +167,8 @@ pub(super) struct PtySessionMeta {
     pub(super) session_driver: Option<&'static dyn PtySessionDriver>,
     pub(super) storage_roots: Vec<PathBuf>,
     pub(super) updated_at: u64,
+    // Fora do banco: retomado depois de reabrir o app, o terminal volta como shell.
+    pub(super) launch_command: Option<String>,
 }
 
 pub(super) struct PtySession {
