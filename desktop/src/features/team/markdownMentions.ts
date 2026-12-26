@@ -82,6 +82,11 @@ function highlightTaskMentions(html: string, tasks: readonly MentionTask[]): str
   })
 }
 
+export function renderAttachmentTag(name: string): string {
+  const label = escapeHtml(name)
+  return `<span data-attachment-mention class="${MESSAGE_CHIP_CLASSES} ${CHIP_TONE_CLASSES.attachment}" title="${label}"><span class="truncate">${label}</span></span>`
+}
+
 export function renderArtifactLink(escapedLabel: string, escapedArtifactId: string): string {
   const label = escapedLabel || escapedArtifactId
   return `<button type="button" data-artifact-id="${escapedArtifactId}" class="${MESSAGE_CHIP_CLASSES} ${CHIP_TONE_CLASSES.artifact} cursor-pointer hover:underline" title="${escapedArtifactId}">${FILE_ICON_SVG}<span class="truncate">${label}</span></button>`

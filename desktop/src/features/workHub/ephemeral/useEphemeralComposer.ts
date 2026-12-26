@@ -1,11 +1,6 @@
 import { computed, nextTick, ref, watch, type ComputedRef, type Ref } from 'vue'
 import { useArtifacts } from '../../artifacts/useArtifacts'
-import {
-  ATTACHMENTS_FOOTER,
-  ATTACHMENTS_HEADER,
-  formatSize,
-} from '../../attachments/attachmentBlock'
-import type { Attachment as SavedAttachment } from '../../attachments/attachmentsApi'
+import { formatAttachmentsBlock } from '../../attachments/attachmentBlock'
 import { useComposerAttachments } from '../../attachments/useComposerAttachments'
 import type { ExecutionMode } from '../../permissions/executionModes'
 import { findAgentMentions } from '../../team/agentMentions'
@@ -29,15 +24,6 @@ import { roomTurnTarget } from './roomTurnTarget'
 import { useEphemeral } from './useEphemeral'
 
 const QUOTE_MAX_LINES = 8
-
-function formatAttachmentsBlock(list: readonly SavedAttachment[]): string {
-  if (list.length === 0) return ''
-  const lines = list.map((a) => {
-    const details = [a.kind, formatSize(a.size)].filter(Boolean).join(', ')
-    return `- ${a.name} (${details}): ${a.path}`
-  })
-  return `${ATTACHMENTS_HEADER}\n${lines.join('\n')}\n\n${ATTACHMENTS_FOOTER}`
-}
 
 export function useEphemeralComposer(params: {
   room: ComputedRef<EphemeralRoom>

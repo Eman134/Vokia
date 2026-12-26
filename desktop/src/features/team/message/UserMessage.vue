@@ -36,7 +36,7 @@ const message = toRef(props, 'message')
 const meta = useMessageMeta(message)
 const protocolRow = useProtocolRow(message)
 const content = computed(() => {
-  const split = extractAttachments(props.message.text)
+  const split = extractAttachments(props.message.text, { keepMarkers: true })
   const spoken = splitVoiceCall(split.text)
   const entities = extractEntityCards(spoken.text)
   const cardPaths = new Set(
@@ -53,6 +53,7 @@ const content = computed(() => {
     fullText: split.text,
     voice: spoken.voice,
     attachments: remainingAttachments,
+    mentionedAttachments: split.attachments,
     entityCards: entities.cards,
   }
 })
@@ -95,7 +96,7 @@ const runCard = computed(() => {
       </ul>
       <ProtocolRowLine v-else-if="protocolRow" :row="protocolRow" :item-id="message.itemId" />
       <div v-else-if="content.text !== '' || (content.attachments.length === 0 && content.entityCards.length === 0)" :class="[USER_TEXT_CLASSES, USER_BUBBLE_CLASSES]">
-        <MarkdownText :text="content.text" agent-mentions html-toggle />
+        <MarkdownText :text="content.text" :attachments="content.mentionedAttachments" agent-mentions html-toggle />
       </div>
       <VoiceCallDetails
         v-if="content.voice && detailsOpen"

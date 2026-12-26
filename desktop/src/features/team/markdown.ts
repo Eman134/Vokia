@@ -2,7 +2,7 @@
 // então o resultado é seguro para v-html: nada digitado pelo usuário vira tag ou atributo.
 
 import { t } from '../../i18n'
-import { fileUrlToPath } from '../attachments/attachmentBlock'
+import { attachmentMarkerRe, fileUrlToPath, type Attachment } from '../attachments/attachmentBlock'
 import {
   escapeHtml,
   FILE_ICON_SVG,
@@ -11,6 +11,7 @@ import {
   messageRefFromCode,
   renderArtifactGroupLink,
   renderArtifactLink,
+  renderAttachmentTag,
   type InlineMentions,
   type MentionAgent,
   type MentionArtifact,
@@ -72,11 +73,13 @@ export interface MarkdownOptions {
   artifactMentions?: readonly MentionArtifact[]
   artifactGroupMentions?: readonly MentionArtifactGroup[]
   findMessage?: MessageLookup
+  attachments?: readonly Pick<Attachment, 'name'>[]
 }
 
 interface RenderContext {
   githubHtml: boolean
   resolveAsset?: AssetResolver
+  attachmentMarker: RegExp | null
 }
 
 interface TaskCounter {
@@ -204,6 +207,9 @@ function formatInline(
   )
   if (ctx?.githubHtml) {
     text = stashSafeInlineHtml(text, hold, ctx.resolveAsset)
+  }
+  if (ctx?.attachmentMarker) {
+    text = text.replace(ctx.attachmentMarker, (_, name: string) => hold(renderAttachmentTag(name)))
   }
   text = escapeHtml(text)
   text = text.replace(IMAGE, (_, alt: string, url: string) =>
@@ -559,7 +565,11 @@ export function renderMarkdown(
   const tasks = options.taskList ? { next: 0 } : null
   const prepared = options.githubHtml ? stripHtmlCommentsAndDanger(source) : source
   const normalized = options.githubHtml ? prepared : normalizeRichText(prepared, agents)
-  const ctx: RenderContext = { githubHtml: options.githubHtml === true, resolveAsset: options.resolveAsset }
+  const ctx: RenderContext = {
+    githubHtml: options.githubHtml === true,
+    resolveAsset: options.resolveAsset,
+    attachmentMarker: attachmentMarkerRe(options.attachments ?? []),
+  }
   return renderBlocks(
     normalized.replace(/\r\n?/g, '\n').split('\n'),
     {

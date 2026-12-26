@@ -90,7 +90,7 @@ function agentRoleOf(agentId: string): string {
 }
 
 function userPartsOf(text: string) {
-  const split = extractAttachments(text)
+  const split = extractAttachments(text, { keepMarkers: true })
   const { text: speech, voice } = splitVoiceCall(split.text)
   return { text: speech, voice, attachments: split.attachments }
 }
@@ -120,6 +120,12 @@ function matchesSearch(msg: DisplayEphemeralMessage): boolean {
   return msg.text.toLowerCase().includes(q)
 }
 
+// Em mapa para o MarkdownText não reprocessar as mensagens a cada atualização do turno em andamento.
+const userParts = computed(
+  () => new Map(props.messages.filter((msg) => msg.fromAgent === 'user').map((msg) => [msg.id, userPartsOf(msg.text)])),
+)
+const queuedParts = computed(() => new Map(props.queuedMessages.map((item) => [item.id, userPartsOf(item.text)])))
+
 const parsedActivities = computed(() => {
   const map = new Map<number, ReturnType<typeof parseEphemeralActivity>>()
   for (const msg of props.messages) {
@@ -146,7 +152,7 @@ const roomDecisions = computed(() =>
 <template>
   <div class="flex w-full flex-col gap-4">
     <template v-for="msg in messages" :key="msg.id">
-      <VoiceCallDivider v-if="msg.fromAgent === 'user' && userPartsOf(msg.text).voice?.first" :agent="msg.toAgent" />
+      <VoiceCallDivider v-if="msg.fromAgent === 'user' && userParts.get(msg.id)!.voice?.first" :agent="msg.toAgent" />
       <!-- Mensagem do usuário -->
       <div
         v-if="msg.fromAgent === 'user'"
@@ -183,22 +189,22 @@ const roomDecisions = computed(() =>
           <span class="font-semibold text-ink">{{ t('workHub.you') }}</span>
           <span v-if="msg.pending" class="text-accent">{{ t('workHub.messageSending') }}</span>
           <span v-else-if="msg.createdAt" class="tabular-nums">{{ formatMsgTime(msg.createdAt) }}</span>
-          <span v-if="userPartsOf(msg.text).voice" role="img" :aria-label="t('voiceCall.message.spoken')" :title="t('voiceCall.message.spoken')" data-testid="voice-call-mark">
+          <span v-if="userParts.get(msg.id)!.voice" role="img" :aria-label="t('voiceCall.message.spoken')" :title="t('voiceCall.message.spoken')" data-testid="voice-call-mark">
             <Mic class="size-3" aria-hidden="true" />
           </span>
         </div>
         <div
-          v-if="userPartsOf(msg.text).text || userPartsOf(msg.text).attachments.length === 0"
+          v-if="userParts.get(msg.id)!.text || userParts.get(msg.id)!.attachments.length === 0"
           :class="[
             'rounded-md bg-surface-2 px-3.5 py-2 text-body text-ink transition-opacity',
             msg.pending ? 'opacity-85' : 'opacity-100',
           ]"
         >
-          <MarkdownText :text="userPartsOf(msg.text).text || msg.text" agent-mentions html-toggle />
+          <MarkdownText :text="userParts.get(msg.id)!.text || msg.text" :attachments="userParts.get(msg.id)!.attachments" agent-mentions html-toggle />
         </div>
         <AttachmentPreviewList
-          v-if="userPartsOf(msg.text).attachments.length > 0"
-          :attachments="userPartsOf(msg.text).attachments"
+          v-if="userParts.get(msg.id)!.attachments.length > 0"
+          :attachments="userParts.get(msg.id)!.attachments"
           align="end"
         />
       </div>
@@ -344,9 +350,10 @@ const roomDecisions = computed(() =>
             <X class="size-3" />
           </button>
         </div>
-        <div class="rounded-md border border-dashed border-line bg-surface px-3.5 py-2 text-body text-muted">
-          <MarkdownText :text="withoutVoiceCall(item.text)" agent-mentions />
+        <div v-if="queuedParts.get(item.id)!.text" class="rounded-md border border-dashed border-line bg-surface px-3.5 py-2 text-body text-muted">
+          <MarkdownText :text="queuedParts.get(item.id)!.text" :attachments="queuedParts.get(item.id)!.attachments" agent-mentions />
         </div>
+        <AttachmentPreviewList :attachments="queuedParts.get(item.id)!.attachments" align="end" />
       </li>
     </ol>
 

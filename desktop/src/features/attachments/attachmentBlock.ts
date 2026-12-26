@@ -26,6 +26,9 @@ const ICON_DOC = 'M7 3h7l5 5v13a1 1 0 0 1-1 1H7a1 1 0 0 1-1-1V4a1 1 0 0 1 1-1Zm7
 const ICON_TEXT = 'M6 4h12v16H6V4Zm3 5h6M9 13h6M9 17h4'
 const ICON_GENERIC = 'M7 3h7l5 5v13a1 1 0 0 1-1 1H7a1 1 0 0 1-1-1V4a1 1 0 0 1 1-1Zm7 0v5h5'
 
+const KIND_LABELS: Record<string, string> = { image: 'imagem', pdf: 'PDF' }
+const FILE_LABEL = 'arquivo'
+
 // Caminho absoluto na pasta de anexos do Vokia: .../attachments/<project_id>/<hex_id>/<arquivo>
 const INLINE_ATTACHMENT_PATH_RE = /`?((?:[A-Za-z]:[\\/]|\/)[^\r\n`"'<>]*?[\\/]attachments[\\/]\d+[\\/][0-9a-fA-F]+[\\/][^\\/\s`"'<>]+)`?/
 // Preserva links Markdown e URLs file:// intactos antes de capturar caminhos locais crus.
@@ -53,6 +56,17 @@ export interface AttachmentsSplit {
   attachments: Attachment[]
 }
 
+export function formatAttachmentsBlock(
+  list: readonly { name: string; kind: string; size: number; path: string }[],
+): string {
+  if (list.length === 0) return ''
+  const items = list.map(({ name, kind, size, path }) => {
+    const details = [KIND_LABELS[kind] ?? FILE_LABEL, formatSize(size)].join(DETAILS_SEPARATOR)
+    return `${ITEM_PREFIX}${name}${NAME_OPEN}${details}${PATH_SEPARATOR}${path.replace(/\\/g, '/')}`
+  })
+  return [ATTACHMENTS_HEADER, ...items, ATTACHMENTS_FOOTER].join('\n')
+}
+
 export function splitAttachments(text: string): AttachmentsSplit {
   const lines = text.split('\n')
   // A última ocorrência é a do bloco acrescentado ao fim do pedido; o texto do usuário pode citar o cabeçalho antes.
@@ -62,7 +76,9 @@ export function splitAttachments(text: string): AttachmentsSplit {
   const footer = lines.reduce((last, line, index) => (line.trim() === EMPTY_LINE ? last : index), -1)
   if (footer <= header + 1 || lines[footer] !== ATTACHMENTS_FOOTER) return withoutAttachments(text)
 
-  const attachments = parseItems(lines.slice(header + 1, footer))
+  // Threads gravaram mensagens com uma linha em branco antes do rodapé.
+  const itemsEnd = lines[footer - 1].trim() === EMPTY_LINE ? footer - 1 : footer
+  const attachments = parseItems(lines.slice(header + 1, itemsEnd))
   if (attachments === null) return withoutAttachments(text)
 
   return { text: lines.slice(0, header).join('\n').trimEnd(), attachments }
@@ -109,22 +125,24 @@ function escapeRegExp(value: string): string {
   return value.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')
 }
 
-function stripAttachmentMarkers(text: string, attachments: readonly Attachment[]): string {
-  if (attachments.length === 0 || !text.includes('[')) return text
+/** Casa os marcadores `[nome]` dos anexos, com o nome no primeiro grupo; null quando não há nome para procurar. */
+export function attachmentMarkerRe(attachments: readonly Pick<Attachment, 'name'>[]): RegExp | null {
   const names = [...new Set(attachments.map((item) => item.name).filter(Boolean))]
-  if (names.length === 0) return text
-
+  if (names.length === 0) return null
   // Ignora [nome](...) e [nome][...] para não corromper links Markdown com mesmo texto do anexo.
-  const markerRe = new RegExp(`\\[(?:${names.map(escapeRegExp).join('|')})\\](?![(\\[])`, 'g')
+  return new RegExp(`\\[(${names.map(escapeRegExp).join('|')})\\](?![(\\[])`, 'g')
+}
+
+function stripAttachmentMarkers(text: string, attachments: readonly Attachment[]): string {
+  const markerRe = attachmentMarkerRe(attachments)
+  if (markerRe === null || !text.includes('[')) return text
 
   return text
     .split('\n')
     .map((line) => {
       if (!line.includes('[')) return line
       const trimmedStart = line.trimStart()
-      const startedWithMarker = new RegExp(`^\\[(?:${names.map(escapeRegExp).join('|')})\\](?![(\\[])`).test(
-        trimmedStart,
-      )
+      const startedWithMarker = trimmedStart.search(markerRe) === 0
       let changed = false
       const rebuilt = line
         .split(INLINE_CODE_SPLIT_RE)
@@ -143,8 +161,11 @@ function stripAttachmentMarkers(text: string, attachments: readonly Attachment[]
     .join('\n')
 }
 
-/** Extrai o bloco estruturado de anexos e também caminhos inline de anexos no texto, ocultando o caminho completo. */
-export function extractAttachments(text: string): AttachmentsSplit {
+/**
+ * Extrai o bloco estruturado de anexos e também caminhos inline de anexos no texto, ocultando o caminho completo.
+ * Com `keepMarkers`, os marcadores `[nome]` ficam no texto para o MarkdownText mostrá-los como tag.
+ */
+export function extractAttachments(text: string, { keepMarkers = false } = {}): AttachmentsSplit {
   const base = splitAttachments(text)
   const attachments = [...base.attachments]
   const seen = new Set(attachments.map((item) => normalizePathKey(item.path)))
@@ -177,7 +198,7 @@ export function extractAttachments(text: string): AttachmentsSplit {
     .filter((line, index, arr) => !(line === '' && arr[index - 1] === ''))
     .join('\n')
 
-  const cleanedText = stripAttachmentMarkers(withoutInline, attachments)
+  const cleanedText = (keepMarkers ? withoutInline : stripAttachmentMarkers(withoutInline, attachments))
     .split('\n')
     .filter((line, index, arr) => !(line === '' && arr[index - 1] === ''))
     .join('\n')

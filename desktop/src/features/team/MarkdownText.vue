@@ -6,6 +6,7 @@ import { useOpenTarget } from '../sidePanel/useOpenTarget'
 import { openArtifactFile } from '../artifacts/artifactApi'
 import { fileUrlOf } from '../artifacts/preview/artifactMedia'
 import { useArtifacts } from '../artifacts/useArtifacts'
+import type { Attachment } from '../attachments/attachmentBlock'
 import { useProjects } from '../projects/useProjects'
 import { composerDraftKey, useConversationDrafts } from './useConversationDrafts'
 import { useFeed } from './useFeed'
@@ -36,6 +37,7 @@ const props = defineProps<{
   githubHtml?: boolean
   htmlToggle?: boolean
   basePath?: string
+  attachments?: readonly Attachment[]
 }>()
 const emit = defineEmits<{ toggle: [index: number, done: boolean] }>()
 
@@ -173,6 +175,7 @@ const html = computed(() =>
     artifactMentions: mentions.artifactMentions,
     artifactGroupMentions: mentions.artifactGroupMentions,
     findMessage,
+    attachments: props.attachments,
   }),
 )
 const root = ref<HTMLElement>()
