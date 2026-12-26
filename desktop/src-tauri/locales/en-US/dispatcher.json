@@ -408,7 +408,7 @@
       },
       "duplicate_backlog_item": {
         "description": "Duplicates a backlog card and returns the copy. Parameters: projectId, itemId.",
-        "whenToUse": "To create a new card from another one: copies the title (with a copy suffix), description, labels, unchecked criteria, effort and the plan as a proposal; it does not copy execution, worktree, conversation, git refs or sprint. The copy starts in Backlog."
+        "whenToUse": "To create a new card from another one: copies the title (with a copy suffix), description, labels, unchecked criteria, effort and the plan as a proposal; it does not copy execution, worktree, conversation, git refs or milestone. The copy starts in Backlog."
       },
       "restore_backlog_item": {
         "description": "Restores an archived backlog item.",
@@ -423,28 +423,28 @@
         "whenToUse": "To permanently delete a card; destructive action, requires user confirmation."
       },
       "list_sprints": {
-        "description": "Lists a project's sprints/milestones with totalItems and doneItems.",
-        "whenToUse": "To inspect planned, active, and closed sprints in a project; parameter projectId."
+        "description": "Lists a project's milestones with totalItems and doneItems.",
+        "whenToUse": "To inspect planned, active, and closed milestones in a project; parameter projectId."
       },
       "create_sprint": {
-        "description": "Creates a sprint/milestone in the project. Parameters: projectId, name (1..120), goal (optional), startsAt/endsAt (optional epoch ms), status (planejada|ativa|encerrada, default planejada).",
-        "whenToUse": "To create a sprint or milestone in the project; only one sprint can be active per project."
+        "description": "Creates a milestone in the project. Parameters: projectId, name (1..120), goal (optional), startsAt/endsAt (optional epoch ms), status (planejada|ativa|encerrada, default planejada).",
+        "whenToUse": "To create a milestone in the project; only one milestone can be active per project."
       },
       "update_sprint": {
-        "description": "Updates an existing sprint/milestone. Parameters: projectId, id, and optional fields name, goal, startsAt, endsAt, status.",
-        "whenToUse": "To rename, adjust dates/goal, or activate a sprint."
+        "description": "Updates an existing milestone. Parameters: projectId, id, and optional fields name, goal, startsAt, endsAt, status.",
+        "whenToUse": "To rename, adjust dates/goal, pause, reopen, or activate a milestone."
       },
       "close_sprint": {
-        "description": "Closes a sprint/milestone and optionally migrates pending cards. Parameters: projectId, id, movePendingToSprintId (optional).",
-        "whenToUse": "To close a sprint; when movePendingToSprintId is provided, moves incomplete, unarchived top-level cards to another non-closed sprint."
+        "description": "Closes a milestone and optionally migrates pending cards. Parameters: projectId, id, movePendingToSprintId (optional).",
+        "whenToUse": "To close a milestone; when movePendingToSprintId is provided, moves incomplete, unarchived top-level cards to another non-closed milestone."
       },
       "delete_sprint": {
-        "description": "Deletes a sprint/milestone and unlinks its cards. Parameters: projectId, id.",
-        "whenToUse": "To delete a project sprint while clearing sprintId from linked cards; requires user confirmation."
+        "description": "Deletes a milestone and unlinks its cards. Parameters: projectId, id.",
+        "whenToUse": "To delete a project milestone while clearing sprintId from linked cards; requires user confirmation."
       },
       "set_item_sprint": {
-        "description": "Links or unlinks a backlog card to a sprint. Parameters: projectId, itemId, sprintId (empty or null unlinks).",
-        "whenToUse": "To assign a card to a planned/active sprint or remove it from a sprint."
+        "description": "Links or unlinks a backlog card to a milestone. Parameters: projectId, itemId, sprintId (empty or null unlinks).",
+        "whenToUse": "To assign a card to a planned/active milestone or remove it from a milestone."
       },
       "list_artifact_kinds": {
         "description": "Lists free-form artifact kinds with label, description, and Markdown template.",

@@ -10,7 +10,7 @@ import ArchivedItemsModal from './ArchivedItemsModal.vue'
 import { DEFAULT_COLUMN, type BacklogColumn, type TaskCardAction } from './backlogTypes'
 import BatchTriageBar from './BatchTriageBar.vue'
 import ImportIssuesDialog from './ImportIssuesDialog.vue'
-import SprintManagerModal from './SprintManagerModal.vue'
+import MilestoneManagerModal from './milestones/MilestoneManagerModal.vue'
 import { COLUMN_META } from './tasksPageCopy'
 import BoardColumn from './tasksPage/BoardColumn.vue'
 import BoardShortcutsDialog from './tasksPage/BoardShortcutsDialog.vue'
@@ -21,7 +21,7 @@ import { defaultColumnSort, sortCards } from './tasksPage/columnSort'
 import DoneCollapsedStrip from './tasksPage/DoneCollapsedStrip.vue'
 import DragPreview from './tasksPage/DragPreview.vue'
 import EmptyBoardGuide from './tasksPage/EmptyBoardGuide.vue'
-import SprintProgressStrip from './tasksPage/SprintProgressStrip.vue'
+import MilestoneProgressStrip from './tasksPage/MilestoneProgressStrip.vue'
 import {
   BOARD_AREA_CLASSES,
   DIVIDER_SEED_OFFSET,
@@ -131,6 +131,13 @@ function onCardAction(itemId: string, action: TaskCardAction): void {
   else itemPlan.openDialog(itemId, PLAN_TAB_BY_ACTION[action])
 }
 
+async function assignSelectedMilestone(milestoneId: string | null): Promise<void> {
+  const ids = [...selection.selection.value.selected]
+  if (ids.length === 0) return
+  const ok = await backlog.setItemsSprint(ids, milestoneId)
+  if (ok) selection.clear()
+}
+
 // Card pedido por outra tela (busca global, notificação) abre assim que o backlog o tiver carregado.
 function tryOpenPendingCard(): void {
   const cardId = navigation.pendingCardId
@@ -156,9 +163,13 @@ watch(
 </script>
 
 <template>
-  <section :class="PAGE_CLASSES">
+  <section :class="PAGE_CLASSES" data-island-wrap="beside">
     <BoardToolbar ref="toolbar" :filters="filters" @open-archived="archivedModalOpen = true" @open-sprints="sprintManagerOpen = true" @open-import="importModalOpen = true" />
-    <SprintProgressStrip :sprint-filter="filters.sprint.value" />
+    <MilestoneProgressStrip
+      :milestone-filter="filters.sprint.value"
+      @update:milestone-filter="filters.sprint.value = $event"
+      @open-manager="sprintManagerOpen = true"
+    />
     <UiNotice
       v-if="backlog.loadError && !dismissedError"
       :text="t('backlog.loadErrorPrefix') + backlog.loadError"
@@ -188,6 +199,7 @@ watch(
           :key="projects.selected?.id"
           role="list"
           data-testid="board-grid"
+          data-island-wrap="below"
           :aria-label="t('backlog.page.columnsAria')"
           :aria-busy="backlog.loading"
           :class="[
@@ -228,11 +240,17 @@ watch(
       :selected-count="selection.selection.value.selected.size"
       :queue-count="triage.queue.length"
       :batch-active="triage.isBatchActive"
+      :milestones="backlog.sprints"
       @triage="selection.triageSelected"
+      @assign-milestone="assignSelectedMilestone"
       @clear="selection.clear"
     />
     <DragPreview :drag="drag" />
-    <SprintManagerModal :open="sprintManagerOpen" @close="sprintManagerOpen = false" />
+    <MilestoneManagerModal
+      :open="sprintManagerOpen"
+      @close="sprintManagerOpen = false"
+      @filter-milestone="filters.sprint.value = $event"
+    />
     <ArchivedItemsModal :open="archivedModalOpen" @close="archivedModalOpen = false" />
     <ImportIssuesDialog :open="importModalOpen" @close="importModalOpen = false" />
     <BoardShortcutsDialog v-if="shortcuts.helpOpen.value" @close="shortcuts.helpOpen.value = false" />

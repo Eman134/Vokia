@@ -1,10 +1,12 @@
 <script setup lang="ts">
+import { Flag } from 'lucide-vue-next'
 import { computed, watch } from 'vue'
 import { useI18n } from 'vue-i18n'
 import { useProjects } from '../projects/useProjects'
 import { cachedCardGitStatus, loadCardGitStatus } from './cardDeliveryApi'
 import { INK_FOCUS_CLASSES } from '../../ui/handDrawn'
 import UiBadge from '../../ui/UiBadge.vue'
+import UiIcon from '../../ui/UiIcon.vue'
 import UiSketchBox from '../../ui/UiSketchBox.vue'
 import AgentPortrait from '../team/AgentPortrait.vue'
 import { useRoster } from '../team/useRoster'
@@ -234,11 +236,12 @@ function onCardClick(event: MouseEvent): void {
         <span :class="ID_CLASSES" :title="displayId" data-testid="card-id">{{ displayId }}</span>
         <span
           v-if="!isCompact && sprintName"
-          class="max-w-[120px] min-w-0 shrink truncate rounded-sm border border-line bg-surface-2 px-1.5 py-0.5 text-tiny text-muted"
+          class="inline-flex max-w-[130px] min-w-0 shrink items-center gap-1 rounded-sm border border-line bg-surface-2 px-1.5 py-0.5 text-tiny text-muted"
           :title="t('backlog.card.sprintTitle', { name: sprintName })"
           data-testid="card-sprint-badge"
         >
-          {{ sprintName }}
+          <UiIcon :icon="Flag" :size="10" class="shrink-0 text-accent" />
+          <span class="truncate">{{ sprintName }}</span>
         </span>
         <UiBadge v-if="isAutoClosed" class="shrink-0" status="trabalhando" :label="AUTO_CLOSED_LABEL" />
       </div>

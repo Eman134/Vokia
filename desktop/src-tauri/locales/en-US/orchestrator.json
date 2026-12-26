@@ -138,8 +138,8 @@
         "detail": "An agent requested to delete this project channel and its messages.{target}"
       },
       "delete_sprint": {
-        "title": "Delete project sprint?",
-        "detail": "An agent requested to delete this sprint and unlink its cards.{target}"
+        "title": "Delete project milestone?",
+        "detail": "An agent requested to delete this milestone and unlink its cards.{target}"
       },
       "clear_conversation": {
         "title": "Clear project conversation?",

@@ -1,6 +1,6 @@
 <script setup lang="ts">
-import { Archive, Download, Layers } from 'lucide-vue-next'
-import { ref } from 'vue'
+import { Archive, Download, Flag } from 'lucide-vue-next'
+import { computed, ref } from 'vue'
 import { useI18n } from 'vue-i18n'
 import { TOOLBAR_BUTTON_CLASSES } from '../../../ui/handDrawn'
 import UiCreateButton from '../../../ui/UiCreateButton.vue'
@@ -19,6 +19,7 @@ const { t } = useI18n()
 const backlog = useBacklog()
 const projects = useProjects()
 const searchInput = ref<HTMLInputElement | null>(null)
+const openMilestonesCount = computed(() => backlog.sprints.filter((sprint) => sprint.status !== 'encerrada').length)
 
 defineExpose({ focusSearch: () => searchInput.value?.focus() })
 </script>
@@ -86,8 +87,14 @@ defineExpose({ focusSearch: () => searchInput.value?.focus() })
           data-testid="open-sprint-manager"
           @click="emit('openSprints')"
         >
-          <UiIcon :icon="Layers" :size="14" class="shrink-0 text-muted" />
+          <UiIcon :icon="Flag" :size="14" class="shrink-0 text-muted" />
           <span class="@max-3xl:hidden">{{ t('backlog.sprintsButton') }}</span>
+          <span
+            v-if="openMilestonesCount > 0"
+            class="rounded-full bg-surface-2 px-1.5 text-tiny font-semibold text-muted tabular-nums"
+          >
+            {{ openMilestonesCount }}
+          </span>
         </button>
       </UiTooltip>
       <UiCreateButton :disabled="!projects.selected" @press="backlog.startRequest()">

@@ -138,8 +138,8 @@
         "detail": "Um agente pediu para excluir este canal e as mensagens dele.{target}"
       },
       "delete_sprint": {
-        "title": "Excluir sprint do projeto?",
-        "detail": "Um agente pediu para excluir esta sprint e desvincular seus cards.{target}"
+        "title": "Excluir milestone do projeto?",
+        "detail": "Um agente pediu para excluir esta milestone e desvincular seus cards.{target}"
       },
       "clear_conversation": {
         "title": "Apagar conversa do projeto?",

@@ -408,7 +408,7 @@
       },
       "duplicate_backlog_item": {
         "description": "Duplica um card do backlog e devolve a cópia. Parâmetros: projectId, itemId.",
-        "whenToUse": "Para criar um card novo a partir de outro: copia título (com sufixo de cópia), descrição, etiquetas, critérios desmarcados, esforço e o plano como proposto; não copia execução, worktree, conversa, refs de git nem sprint. A cópia nasce em Backlog."
+        "whenToUse": "Para criar um card novo a partir de outro: copia título (com sufixo de cópia), descrição, etiquetas, critérios desmarcados, esforço e o plano como proposto; não copia execução, worktree, conversa, refs de git nem milestone. A cópia nasce em Backlog."
       },
       "restore_backlog_item": {
         "description": "Restaura um item arquivado do backlog.",
@@ -423,28 +423,28 @@
         "whenToUse": "Para excluir um card definitivamente; ação destrutiva, exige confirmação do usuário."
       },
       "list_sprints": {
-        "description": "Lista as sprints/milestones de um projeto com totalItems e doneItems.",
-        "whenToUse": "Para consultar as sprints planejadas, ativa e encerradas de um projeto; parâmetro projectId."
+        "description": "Lista as milestones de um projeto com totalItems e doneItems.",
+        "whenToUse": "Para consultar as milestones planejadas, ativa e encerradas de um projeto; parâmetro projectId."
       },
       "create_sprint": {
-        "description": "Cria uma sprint/milestone no projeto. Parâmetros: projectId, name (1..120), goal (opcional), startsAt/endsAt (epoch ms opcionais), status (planejada|ativa|encerrada, padrão planejada).",
-        "whenToUse": "Para criar uma sprint ou milestone no projeto; apenas uma sprint pode ficar ativa por projeto."
+        "description": "Cria uma milestone no projeto. Parâmetros: projectId, name (1..120), goal (opcional), startsAt/endsAt (epoch ms opcionais), status (planejada|ativa|encerrada, padrão planejada).",
+        "whenToUse": "Para criar uma milestone no projeto; apenas uma milestone pode ficar ativa por projeto."
       },
       "update_sprint": {
-        "description": "Atualiza uma sprint/milestone existente. Parâmetros: projectId, id, e campos opcionais name, goal, startsAt, endsAt, status.",
-        "whenToUse": "Para renomear, ajustar período/objetivo ou ativar uma sprint."
+        "description": "Atualiza uma milestone existente. Parâmetros: projectId, id, e campos opcionais name, goal, startsAt, endsAt, status.",
+        "whenToUse": "Para renomear, ajustar período/objetivo, pausar, reabrir ou ativar uma milestone."
       },
       "close_sprint": {
-        "description": "Encerra uma sprint/milestone e opcionalmente migra cards pendentes. Parâmetros: projectId, id, movePendingToSprintId (opcional).",
-        "whenToUse": "Para encerrar uma sprint; se movePendingToSprintId for informado, move os cards top-level não concluídos e não arquivados para outra sprint não encerrada."
+        "description": "Encerra uma milestone e opcionalmente migra cards pendentes. Parâmetros: projectId, id, movePendingToSprintId (opcional).",
+        "whenToUse": "Para encerrar uma milestone; se movePendingToSprintId for informado, move os cards top-level não concluídos e não arquivados para outra milestone não encerrada."
       },
       "delete_sprint": {
-        "description": "Exclui uma sprint/milestone e desvincula seus cards. Parâmetros: projectId, id.",
-        "whenToUse": "Para excluir uma sprint do projeto limpando sprintId dos cards vinculados; exige confirmação do usuário."
+        "description": "Exclui uma milestone e desvincula seus cards. Parâmetros: projectId, id.",
+        "whenToUse": "Para excluir uma milestone do projeto limpando sprintId dos cards vinculados; exige confirmação do usuário."
       },
       "set_item_sprint": {
-        "description": "Vincula ou desvincula um card do backlog a uma sprint. Parâmetros: projectId, itemId, sprintId (vazio ou null desvincula).",
-        "whenToUse": "Para associar um card a uma sprint planejada/ativa ou removê-lo da sprint."
+        "description": "Vincula ou desvincula um card do backlog a uma milestone. Parâmetros: projectId, itemId, sprintId (vazio ou null desvincula).",
+        "whenToUse": "Para associar um card a uma milestone planejada/ativa ou removê-lo da milestone."
       },
       "list_artifact_kinds": {
         "description": "Lista os tipos de artefato livre com rótulo, descrição e template Markdown.",

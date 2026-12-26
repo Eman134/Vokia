@@ -33,7 +33,7 @@ pub(crate) struct UpdateSprintArgs {
 pub(crate) struct CloseSprintArgs {
     pub project_id: i64,
     pub id: String,
-    #[serde(default)]
+    #[serde(default, alias = "movePendingToMilestoneId")]
     pub move_pending_to_sprint_id: Option<String>,
 }
 
@@ -49,7 +49,7 @@ pub(crate) struct DeleteSprintArgs {
 pub(crate) struct SetItemSprintArgs {
     pub project_id: i64,
     pub item_id: String,
-    #[serde(default)]
+    #[serde(default, alias = "milestoneId")]
     pub sprint_id: Option<String>,
 }
 
