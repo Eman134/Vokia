@@ -1,0 +1,61 @@
+name: release-cache
+
+# Uma tag só lê caches da branch padrão, nunca os de outra tag. Este workflow mantém na main as dependências
+# compiladas em `--release` que o release.yml restaura.
+on:
+  push:
+    branches: [main]
+    paths:
+      - 'desktop/src-tauri/Cargo.toml'
+      - 'desktop/src-tauri/Cargo.lock'
+      - '.github/workflows/release-cache.yml'
+  # Renova antes dos 7 dias sem uso que expiram um cache e acompanha versões novas do Rust.
+  schedule:
+    - cron: '0 6 * * 1,4'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ${{ github.workflow }}
+
+# O rust-cache inclui as variáveis CARGO_* na chave: manter iguais às do release.yml.
+env:
+  CARGO_TERM_COLOR: always
+  CARGO_INCREMENTAL: '0'
+
+jobs:
+  aquecer:
+    runs-on: windows-latest
+    timeout-minutes: 30
+    env:
+      TARGET: x86_64-pc-windows-msvc
+    steps:
+      - name: Otimizar Windows Defender para build
+        shell: pwsh
+        run: |
+          Add-MpPreference -ExclusionPath "${{ github.workspace }}", "$env:USERPROFILE\.cargo", "$env:USERPROFILE\.rustup" -ErrorAction SilentlyContinue
+          Set-MpPreference -DisableRealtimeMonitoring $true -ErrorAction SilentlyContinue
+
+      - uses: actions/checkout@v4
+
+      - uses: dtolnay/rust-toolchain@stable
+        with:
+          targets: ${{ env.TARGET }}
+
+      - uses: Swatinem/rust-cache@v2
+        id: cache
+        with:
+          workspaces: desktop/src-tauri
+          shared-key: release-${{ env.TARGET }}
+
+      # O tauri exige que frontendDist exista para compilar; o conteúdo não afeta as dependências.
+      - name: Compilar dependências de release
+        if: steps.cache.outputs.cache-hit != 'true'
+        shell: bash
+        working-directory: desktop/src-tauri
+        run: |
+          mkdir -p ../dist
+          echo '<!doctype html>' > ../dist/index.html
+          cargo build --release --bins --features tauri/custom-protocol --target "$TARGET"
