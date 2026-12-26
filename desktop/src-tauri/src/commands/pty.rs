@@ -40,6 +40,14 @@ pub struct PtyIdArgs {
 
 #[derive(Deserialize)]
 #[serde(rename_all = "camelCase")]
+pub struct PtyResumeArgs {
+    pub id: String,
+    #[serde(default)]
+    pub force: bool,
+}
+
+#[derive(Deserialize)]
+#[serde(rename_all = "camelCase")]
 pub struct PtySetTitleArgs {
     pub id: String,
     pub title: String,
@@ -90,13 +98,13 @@ pub fn pty_restore_workspace_exec(app: &AppHandle) -> Result<PtyRestoreWorkspace
         .restore_workspace(app, &providers, context.as_deref()))
 }
 
-pub fn pty_resume_exec(app: &AppHandle, args: PtyIdArgs) -> Result<PtySessionInfo, String> {
+pub fn pty_resume_exec(app: &AppHandle, args: PtyResumeArgs) -> Result<PtySessionInfo, String> {
     let state = app.state::<AppState>();
     let providers = app.state::<ProviderRegistry>();
     let context = build_projects_context(app)?;
     state
         .pty
-        .resume_session(app, &providers, &args.id, context.as_deref())
+        .resume_session(app, &providers, &args.id, context.as_deref(), args.force)
 }
 
 pub fn pty_save_workspace_state_exec(
@@ -125,7 +133,7 @@ pub fn pty_reorder_sessions_exec(app: &AppHandle, args: PtyReorderArgs) -> Resul
 pub fn pty_write_exec(app: &AppHandle, args: PtyWriteArgs) -> Result<(), String> {
     match app.state::<AppState>().pty.hibernated_input_wakes(&args.id, &args.data) {
         Some(true) => {
-            let awake = pty_resume_exec(app, PtyIdArgs { id: args.id.clone() })?;
+            let awake = pty_resume_exec(app, PtyResumeArgs { id: args.id.clone(), force: false })?;
             let _ = app.emit(PTY_SESSION_UPDATED_EVENT, awake);
         }
         Some(false) => return Ok(()),
@@ -178,8 +186,8 @@ pub fn pty_restore_workspace(app: AppHandle) -> Result<PtyRestoreWorkspaceResult
 }
 
 #[tauri::command]
-pub fn pty_resume(app: AppHandle, id: String) -> Result<PtySessionInfo, String> {
-    pty_resume_exec(&app, PtyIdArgs { id })
+pub fn pty_resume(app: AppHandle, id: String, force: Option<bool>) -> Result<PtySessionInfo, String> {
+    pty_resume_exec(&app, PtyResumeArgs { id, force: force.unwrap_or(false) })
 }
 
 #[tauri::command]

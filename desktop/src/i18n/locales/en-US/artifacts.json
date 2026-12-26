@@ -809,7 +809,13 @@
       "restart": "Restart terminal",
       "maximize": "Maximize pane",
       "restore": "Restore split",
-      "close": "Close terminal"
+      "close": "Close terminal",
+      "interruptTitle": "Multiple Ctrl+C detected",
+      "interruptHint": "What would you like to do with this terminal?",
+      "interruptReload": "Reload terminal",
+      "interruptShell": "Open system shell",
+      "interruptClose": "Close terminal",
+      "interruptDismiss": "Back to terminal"
     }
   }
 }

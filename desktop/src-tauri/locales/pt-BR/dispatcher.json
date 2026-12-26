@@ -1043,8 +1043,8 @@
         "whenToUse": "Para retomar sessões anteriores ao reabrir o workspace de terminais."
       },
       "pty_resume": {
-        "description": "Retoma um terminal encerrado no mesmo painel usando --resume quando houver sessão salva. Parâmetro: id.",
-        "whenToUse": "Para retomar uma sessão encerrada dentro do painel."
+        "description": "Retoma ou recarrega um terminal no mesmo painel usando --resume quando houver sessão salva. Parâmetros: id, force (opcional, reinicia mesmo se ainda estiver ativo).",
+        "whenToUse": "Para retomar uma sessão encerrada ou recarregar um terminal travado dentro do painel."
       },
       "pty_save_workspace_state": {
         "description": "Persiste o estado visual do workspace de terminais (workspaceOpen, dockMode, layoutMode, focusedId, zoomedId).",

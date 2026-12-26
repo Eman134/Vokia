@@ -12,6 +12,7 @@ export interface ConversationRef {
 export interface UnreadConversation extends ConversationRef {
   count: number
   lastMessageAt: number
+  channelName?: string
 }
 
 export function listUnread(): Promise<UnreadConversation[]> {

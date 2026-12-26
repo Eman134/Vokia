@@ -809,7 +809,13 @@
       "restart": "Reiniciar terminal",
       "maximize": "Maximizar painel",
       "restore": "Restaurar divisão",
-      "close": "Encerrar terminal"
+      "close": "Encerrar terminal",
+      "interruptTitle": "Muitos Ctrl+C detectados",
+      "interruptHint": "O que deseja fazer com este terminal?",
+      "interruptReload": "Recarregar terminal",
+      "interruptShell": "Abrir shell do sistema",
+      "interruptClose": "Fechar terminal",
+      "interruptDismiss": "Voltar ao terminal"
     }
   }
 }

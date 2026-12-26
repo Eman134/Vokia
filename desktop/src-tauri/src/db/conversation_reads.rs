@@ -42,6 +42,8 @@ pub struct UnreadConversation {
     pub reference: String,
     pub count: i64,
     pub last_message_at: i64,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub channel_name: Option<String>,
 }
 
 impl Db {
@@ -50,11 +52,12 @@ impl Db {
     pub fn list_unread(&self, project_id: Option<i64>) -> Result<Vec<UnreadConversation>, DbError> {
         let conn = self.read_conn()?;
         let mut statement = conn.prepare(&format!(
-            "WITH incoming(project_id, kind, reference, created_at) AS ( \
+            "WITH incoming(project_id, kind, reference, created_at, channel_name) AS ( \
                  SELECT message.project_id, \
                         CASE WHEN NULLIF(message.item_id, '') IS NULL THEN 'channel' ELSE 'thread' END, \
                         COALESCE(NULLIF(message.item_id, ''), CAST(COALESCE(message.channel_id, {GENERAL_CHANNEL_ID}) AS TEXT)), \
-                        message.created_at \
+                        message.created_at, \
+                        CASE WHEN NULLIF(message.item_id, '') IS NULL THEN channel.name ELSE NULL END \
                  FROM messages message \
                  LEFT JOIN channels channel ON channel.id = message.channel_id AND channel.project_id = message.project_id \
                  WHERE message.from_agent <> ?2 \
@@ -62,11 +65,11 @@ impl Db {
                         OR COALESCE(message.channel_id, {GENERAL_CHANNEL_ID}) = {GENERAL_CHANNEL_ID} \
                         OR (channel.id IS NOT NULL AND channel.archived_at IS NULL)) \
                  UNION ALL \
-                 SELECT room.project_id, 'room', message.room_id, message.created_at \
+                 SELECT room.project_id, 'room', message.room_id, message.created_at, NULL \
                  FROM ephemeral_messages message JOIN ephemeral_rooms room ON room.id = message.room_id \
                  WHERE message.from_agent <> ?2 \
              ) \
-             SELECT incoming.project_id, incoming.kind, incoming.reference, COUNT(*), MAX(incoming.created_at) \
+             SELECT incoming.project_id, incoming.kind, incoming.reference, COUNT(*), MAX(incoming.created_at), MAX(incoming.channel_name) \
              FROM incoming \
              LEFT JOIN conversation_reads seen ON seen.kind = incoming.kind AND seen.reference = incoming.reference \
                   AND (incoming.kind = 'room' OR seen.project_id = incoming.project_id) \
@@ -82,6 +85,7 @@ impl Db {
                 reference: row.get(2)?,
                 count: row.get(3)?,
                 last_message_at: row.get(4)?,
+                channel_name: row.get(5)?,
             })
         })?;
         Ok(rows.collect::<rusqlite::Result<Vec<_>>>()?)

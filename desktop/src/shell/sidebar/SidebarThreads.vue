@@ -14,6 +14,7 @@ import { useMinuteClock } from '../../ui/useMinuteClock'
 import { ROW_CLASSES, SEE_MORE_CLASSES } from './sidebarClasses'
 import SidebarSection from './SidebarSection.vue'
 import SidebarThreadRow, { type EntryMenuRequest } from './SidebarThreadRow.vue'
+import SidebarUnreadChannels from './SidebarUnreadChannels.vue'
 
 const { t } = useI18n()
 const threads = useSidebarThreads()
@@ -42,6 +43,7 @@ function closeThreadMenu(): void {
 </script>
 
 <template>
+  <SidebarUnreadChannels :now="now" />
   <section v-if="recent.total > 0" data-testid="sidebar-recent">
     <button
       type="button"

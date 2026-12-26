@@ -15,6 +15,7 @@ import {
   ptySetSessionTitle,
   ptySpawn,
   ptyWrite,
+  SHELL_PROVIDER_ID,
   type PtySessionInfo,
   type PtySpawnRequest,
   type PtyWorkspaceStateUpdate,
@@ -244,10 +245,10 @@ export const usePtyTerminals = defineStore('ptyTerminals', () => {
     }
   }
 
-  async function resumeSession(id: string): Promise<PtySessionInfo | null> {
+  async function resumeSession(id: string, options?: { force?: boolean }): Promise<PtySessionInfo | null> {
     error.value = null
     try {
-      const updated = await ptyResume(id)
+      const updated = await ptyResume(id, options?.force ?? false)
       const idx = sessions.value.findIndex((s) => s.id === id)
       if (idx >= 0) {
         const next = [...sessions.value]
@@ -263,6 +264,53 @@ export const usePtyTerminals = defineStore('ptyTerminals', () => {
     } catch (cause) {
       reportError(cause)
       return null
+    }
+  }
+
+  async function replaceWithSystemShell(
+    session: PtySessionInfo,
+    title: string,
+  ): Promise<PtySessionInfo | null> {
+    spawning.value = true
+    error.value = null
+    const oldId = session.id
+    const wasZoomed = zoomedId.value === oldId
+    const slotIndex = sessions.value.findIndex((s) => s.id === oldId)
+    try {
+      const created = await ptySpawn({
+        providerId: SHELL_PROVIDER_ID,
+        cwd: session.cwd || undefined,
+        cols: session.cols,
+        rows: session.rows,
+        title,
+      })
+      const next = sessions.value.filter((s) => s.id !== oldId && s.id !== created.id)
+      if (slotIndex >= 0 && slotIndex <= next.length) {
+        next.splice(slotIndex, 0, created)
+      } else {
+        next.push(created)
+      }
+      sessions.value = next
+      pendingSessions.value = pendingSessions.value.filter((s) => s.id !== oldId)
+      const { [oldId]: _removed, ...remainingTitles } = liveTitles.value
+      liveTitles.value = remainingTitles
+      focusedId.value = created.id
+      zoomedId.value = wasZoomed ? created.id : zoomedId.value === oldId ? null : zoomedId.value
+      persistState({ focusedId: focusedId.value, zoomedId: zoomedId.value })
+      if (hydrated) {
+        void ptyReorderSessions(next.map((s) => s.id)).catch(() => {
+          // Falha pontual de gravação não interrompe o uso local.
+        })
+      }
+      void ptyKill(oldId).catch(() => {
+        // Sessão anterior pode já ter sido encerrada.
+      })
+      return created
+    } catch (cause) {
+      reportError(cause)
+      return null
+    } finally {
+      spawning.value = false
     }
   }
 
@@ -503,6 +551,7 @@ export const usePtyTerminals = defineStore('ptyTerminals', () => {
     syncFromBackend,
     spawn,
     resumeSession,
+    replaceWithSystemShell,
     wake,
     setKeepAwake,
     write,

@@ -11,7 +11,9 @@ import UiIcon from '../../ui/UiIcon.vue'
 import UiTooltip from '../../ui/UiTooltip.vue'
 import { usePageVisible } from '../../ui/pageVisibility'
 import type { PtySessionInfo } from './ptyApi'
+import { createInterruptBurstDetector } from './interruptBurst'
 import { openPtyOutput, type PtyOutputStream } from './ptyOutput'
+import TerminalInterruptOverlay from './TerminalInterruptOverlay.vue'
 import { createTerminalRenderer } from './useTerminalRenderer'
 import { usePtyTerminals } from './usePtyTerminals'
 
@@ -51,8 +53,15 @@ let stopSeenWatch: (() => void) | null = null
 const inView = ref(false)
 const pageVisible = usePageVisible()
 const seen = computed(() => inView.value && pageVisible.value)
+const interruptBurst = createInterruptBurstDetector()
+const recoveryOpen = ref(false)
+const recoveryBusy = ref(false)
 
 const keepAwakeLabel = computed(() => t(props.session.keepAwake ? 'terminal.pane.allowHibernation' : 'terminal.pane.keepAwake'))
+const reloadLabel = computed(() => {
+  if (props.session.alive) return t('terminal.pane.interruptReload')
+  return props.session.resumable ? t('terminal.pane.resume') : t('terminal.pane.restart')
+})
 const shortDir = computed(() => {
   const raw = props.session.cwd.trim()
   if (!raw) return ''
@@ -87,7 +96,50 @@ function isPasteShortcut(event: KeyboardEvent): boolean {
 function focusTerminal(): void {
   pty.focusPane(props.session.id)
   void pty.wake(props.session)
+  if (!recoveryOpen.value) term?.focus()
+}
+
+function dismissRecovery(): void {
+  recoveryOpen.value = false
+  interruptBurst.reset()
   term?.focus()
+}
+
+async function reloadFromRecovery(): Promise<void> {
+  if (recoveryBusy.value) return
+  recoveryBusy.value = true
+  try {
+    const updated = await pty.resumeSession(props.session.id, { force: true })
+    if (updated) dismissRecovery()
+  } finally {
+    recoveryBusy.value = false
+  }
+}
+
+async function openShellFromRecovery(): Promise<void> {
+  if (recoveryBusy.value) return
+  recoveryBusy.value = true
+  try {
+    const created = await pty.replaceWithSystemShell(props.session, t('terminal.palette.systemShellCmd'))
+    if (created) {
+      recoveryOpen.value = false
+      interruptBurst.reset()
+    }
+  } finally {
+    recoveryBusy.value = false
+  }
+}
+
+async function closeFromRecovery(): Promise<void> {
+  if (recoveryBusy.value) return
+  recoveryBusy.value = true
+  try {
+    recoveryOpen.value = false
+    interruptBurst.reset()
+    await pty.kill(props.session.id)
+  } finally {
+    recoveryBusy.value = false
+  }
 }
 
 onMounted(() => {
@@ -159,6 +211,11 @@ onMounted(() => {
   term.attachCustomKeyEventHandler((event) => !isPasteShortcut(event))
 
   term.onData((data) => {
+    if (recoveryOpen.value) return
+    if (interruptBurst.recordInput(data)) {
+      recoveryOpen.value = true
+    }
+    if (!props.session.alive && !props.session.hibernated) return
     void pty.write(props.session.id, data)
   })
 
@@ -207,7 +264,7 @@ watch(
   () => {
     // Fora da vista o hospedeiro mede zero e o ajuste é ignorado.
     scheduleFit()
-    if (props.focused && (pty.workspaceOpen || props.external)) term?.focus()
+    if (props.focused && (pty.workspaceOpen || props.external) && !recoveryOpen.value) term?.focus()
   },
 )
 
@@ -290,13 +347,15 @@ onUnmounted(() => {
             <UiIcon :icon="Pin" :size="12" />
           </button>
         </UiTooltip>
-        <UiTooltip v-if="!session.alive && !session.hibernated" :text="session.resumable ? t('terminal.pane.resume') : t('terminal.pane.restart')">
+        <UiTooltip :text="reloadLabel">
           <button
             type="button"
             data-testid="pty-pane-resume"
-            :class="`${HEADER_BUTTON_CLASSES} hover:text-term-ok`"
-            :aria-label="session.resumable ? t('terminal.pane.resume') : t('terminal.pane.restart')"
-            @click.stop="pty.resumeSession(session.id)"
+            :disabled="recoveryBusy"
+            :class="`${HEADER_BUTTON_CLASSES} hover:text-term-ok disabled:cursor-not-allowed disabled:opacity-40`"
+            :aria-label="reloadLabel"
+            @click.stop="reloadFromRecovery"
+            @mousedown.stop
           >
             <UiIcon :icon="RotateCcw" :size="12" />
           </button>
@@ -336,6 +395,16 @@ onUnmounted(() => {
       </div>
     </header>
 
-    <div ref="hostRef" class="min-h-0 flex-1 overflow-hidden p-1.5" />
+    <div class="relative min-h-0 flex-1 overflow-hidden">
+      <div ref="hostRef" class="h-full w-full overflow-hidden p-1.5" />
+      <TerminalInterruptOverlay
+        v-if="recoveryOpen"
+        :busy="recoveryBusy"
+        @reload="reloadFromRecovery"
+        @open-shell="openShellFromRecovery"
+        @close="closeFromRecovery"
+        @dismiss="dismissRecovery"
+      />
+    </div>
   </section>
 </template>

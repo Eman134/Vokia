@@ -104,8 +104,8 @@ export function ptyRestoreWorkspace(): Promise<PtyRestoreWorkspaceResult> {
   return invoke<PtyRestoreWorkspaceResult>('pty_restore_workspace')
 }
 
-export function ptyResume(id: string): Promise<PtySessionInfo> {
-  return invoke<PtySessionInfo>('pty_resume', { id })
+export function ptyResume(id: string, force = false): Promise<PtySessionInfo> {
+  return invoke<PtySessionInfo>('pty_resume', { id, force })
 }
 
 export function ptySaveWorkspaceState(state: PtyWorkspaceStateUpdate): Promise<PtyWorkspaceState> {

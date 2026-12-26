@@ -286,7 +286,7 @@ pub(super) const COMMANDS: &[CommandMeta] = &[
     confirm_by_user("pty", "pty_list", Global, schema_pty_list),
     confirm_by_user("pty", "pty_load_workspace", Global, schema_pty_list),
     confirm_by_user("pty", "pty_restore_workspace", Global, empty_object_schema),
-    confirm_by_user("pty", "pty_resume", Global, schema_id),
+    confirm_by_user("pty", "pty_resume", Global, schema_pty_resume),
     confirm_by_user("pty", "pty_save_workspace_state", Global, schema_pty_workspace_state),
     confirm_by_user("pty", "pty_set_session_title", Global, schema_pty_title),
     confirm_by_user("pty", "pty_write", Global, schema_pty_write),

@@ -28,6 +28,16 @@ pub(in crate::commands::dispatcher) fn schema_pty_list(_locale: Locale) -> Value
     )
 }
 
+pub(in crate::commands::dispatcher) fn schema_pty_resume(_locale: Locale) -> Value {
+    obj_schema(
+        json!({
+            "id": { "type": "string" },
+            "force": { "type": "boolean" },
+        }),
+        &["id"],
+    )
+}
+
 pub(in crate::commands::dispatcher) fn schema_pty_workspace_state(_locale: Locale) -> Value {
     obj_schema(
         json!({

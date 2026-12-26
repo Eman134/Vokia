@@ -1043,8 +1043,8 @@
         "whenToUse": "To resume previous sessions when reopening the terminal workspace."
       },
       "pty_resume": {
-        "description": "Resumes a closed terminal in the same pane using --resume when a saved session exists. Parameter: id.",
-        "whenToUse": "To resume a closed session inside its pane."
+        "description": "Resumes or reloads a terminal in the same pane using --resume when a saved session exists. Parameters: id, force (optional, restarts even if still active).",
+        "whenToUse": "To resume a closed session or reload an unresponsive terminal inside its pane."
       },
       "pty_save_workspace_state": {
         "description": "Persists terminal workspace visual state (workspaceOpen, dockMode, layoutMode, focusedId, zoomedId).",
