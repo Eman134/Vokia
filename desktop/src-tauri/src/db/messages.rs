@@ -102,6 +102,7 @@ impl Db {
             .optional()?)
     }
 
+    #[cfg_attr(not(test), allow(dead_code))]
     pub fn clear_messages(&self, project_id: i64) -> Result<(), DbError> {
         self.clear_messages_scoped(project_id, None)
     }

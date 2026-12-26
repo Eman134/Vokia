@@ -33,8 +33,6 @@ import LogsChannelPanel, { type LogFilter } from './LogsChannelPanel.vue'
 import LogsFilterBar from './LogsFilterBar.vue'
 import QueuedEntry from './QueuedEntry.vue'
 import type { LinkedArtifact } from './taskCard/taskCardApi'
-import TaskRunMini from './taskCard/TaskRunMini.vue'
-import { hasRunControls } from './taskCard/taskRunView'
 import TriageChannelPanel from './TriageChannelPanel.vue'
 import { useFeed } from './useFeed'
 import { useLogs } from './useLogs'
@@ -58,10 +56,10 @@ const queueItems = useQueueItems()
 const active = useActiveThread()
 const runCards = useThreadRunCards(active.rootId)
 const title = useScreenTitle(active, runCards)
-const inbox = useScreenInbox(active, runCards)
+const inbox = useScreenInbox(active)
 const pending = usePendingActivity(active)
 const scroll = useConversationScroll()
-const { scroller, followingEnd } = scroll
+const { followingEnd } = scroll
 const { highlightedKey, scrollTo: scrollToMessage } = useMessageFocus(scroll)
 const threadSearch = useThreadSearch(scroll, scrollToMessage)
 const searchBar = ref<InstanceType<typeof ConversationSearchBar> | null>(null)
@@ -81,16 +79,6 @@ const hasVisibleElements = computed(
     (feed.screen.kind === 'triage' && backlog.triagingIds.size > 0) ||
     (feed.screen.kind === 'logs' && logs.items.length > 0),
 )
-// O card atual já tem o Parar da task inteira; um segundo no bloco do agente confundiria os dois.
-const stopsFromCard = computed(() => runCards.shownLive.value !== undefined && hasRunControls(runCards.shownLive.value))
-
-// O card pode estar fora da lista virtualizada: primeiro a posição, depois o elemento já montado.
-async function showCurrentRun(): Promise<void> {
-  const index = feed.timeline.findIndex((item) => item.key === runCards.currentKey.value)
-  if (index === -1) return
-  await scroll.virtual.scrollToIndex(index, 'center')
-  runCards.currentElement.value?.scrollIntoView({ block: 'center' })
-}
 
 function onSearchShortcut(event: KeyboardEvent): void {
   if (event.altKey || event.shiftKey || !(event.ctrlKey || event.metaKey) || event.key.toLowerCase() !== 'f') return
@@ -125,8 +113,7 @@ const showsComposer = computed(() => projects.selected !== null && feed.screen.k
     <LogsFilterBar v-if="feed.screen.kind === 'logs' && logs.items.length > 0" v-model="logsFilter" />
     <ConversationSearchBar v-if="threadSearch.open.value" ref="searchBar" :search="threadSearch" />
     <div class="relative flex min-h-0 flex-1 flex-col">
-      <section ref="scroller" :class="BODY_CLASSES" @scroll="scroll.onScroll">
-        <TaskRunMini v-if="runCards.shownLive.value" :card="runCards.shownLive.value" :target="runCards.currentElement.value" :root="scroller ?? null" @reveal="showCurrentRun" />
+      <section :ref="scroll.scroller" :class="BODY_CLASSES" @scroll="scroll.onScroll">
         <UiNotice v-if="clearFailure" class="mb-6" :text="clearFailure" @close="clearFailure = null" />
         <TriageChannelPanel v-if="feed.screen.kind === 'triage'" />
         <LogsChannelPanel v-else-if="feed.screen.kind === 'logs'" :filter="logsFilter" />
@@ -149,15 +136,13 @@ const showsComposer = computed(() => projects.selected !== null && feed.screen.k
         <ConversationTimeline
           v-if="feed.screen.kind !== 'logs'"
           :scroll="scroll"
-          :run-cards="runCards"
           :highlighted-key="highlightedKey"
           :search-matches="threadSearch.matchSet.value"
           :search-current-key="threadSearch.currentKey.value"
           @open-artifact="lightboxArtifact = $event"
-          @show-current-run="showCurrentRun"
         />
         <ScreenInboxCards :inbox="inbox" />
-        <PendingActivityList :activity="pending" :item-id="active.itemId.value" :hide-stop="stopsFromCard" />
+        <PendingActivityList :activity="pending" :item-id="active.itemId.value" />
         <ol v-if="feed.screen.kind !== 'logs' && queueItems.length > 0" :aria-label="t('team.queue.pendingLabel')" class="mt-3 flex w-full min-w-0 flex-col gap-3">
           <li v-for="request in queueItems" :key="request.id"><QueuedEntry :request="request" /></li>
         </ol>

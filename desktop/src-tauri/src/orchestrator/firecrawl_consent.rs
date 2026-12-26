@@ -48,17 +48,6 @@ pub(crate) fn request_consent(
     )
 }
 
-#[allow(dead_code)]
-pub fn is_consent_decision(state: &AppState, id: u64) -> Result<bool, FlowError> {
-    let decisions = state
-        .decisions
-        .lock()
-        .map_err(|_| FlowError::DecisionsPoisoned)?;
-    Ok(decisions
-        .get(&id)
-        .is_some_and(|decision| decision.kind == DecisionKind::Consentimento))
-}
-
 // Qualquer resposta que não seja a de ativar conta como recusa: na dúvida, nada sai da máquina.
 pub(super) fn apply_answer(app: &AppHandle, answer: &str) -> Result<(), FlowError> {
     let db_state = app.state::<DbState>();

@@ -98,7 +98,7 @@ pub fn parse_provider_program(provider: &ProviderConfig) -> (String, Vec<String>
     (program, args)
 }
 
-#[allow(dead_code)]
+#[cfg_attr(not(test), allow(dead_code))]
 pub fn resolve_provider_command(
     provider: &ProviderConfig,
     model: Option<&str>,

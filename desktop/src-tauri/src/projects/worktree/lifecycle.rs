@@ -33,6 +33,7 @@ pub(super) fn item_lock(path: &Path) -> Arc<AsyncMutex<()>> {
 }
 
 // Mesmo card, mesma pasta: a trava faz a segunda chamada esperar a primeira; depois reaproveita o worktree criado.
+#[cfg_attr(not(test), allow(dead_code))]
 pub async fn ensure(
     project_dir: &Path,
     worktrees_root: &Path,

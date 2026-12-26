@@ -31,6 +31,7 @@ pub struct TranscribeResult {
     pub language: String,
 }
 
+#[cfg_attr(not(test), allow(dead_code))]
 pub fn build_whisper_args(model_path: &Path, wav_path: &Path, language: &str) -> Vec<String> {
     build_whisper_args_with_prompt(model_path, wav_path, language, None)
 }

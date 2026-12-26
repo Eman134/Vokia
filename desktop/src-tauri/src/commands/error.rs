@@ -66,14 +66,6 @@ const ERROR_PATTERNS: &[(&str, &[&str])] = &[
 ];
 
 impl CommandError {
-    #[allow(dead_code)]
-    pub fn new(code: &'static str, message: impl Into<String>) -> Self {
-        Self {
-            code,
-            message: message.into(),
-        }
-    }
-
     pub fn classify_message(message: impl Into<String>) -> Self {
         let message = message.into();
         let lower = message.to_lowercase();

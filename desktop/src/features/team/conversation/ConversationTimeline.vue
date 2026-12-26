@@ -3,30 +3,25 @@ import { useI18n } from 'vue-i18n'
 import ArtifactMiniPreview from '../../artifacts/preview/ArtifactMiniPreview.vue'
 import DecisionCard from '../../decisions/DecisionCard.vue'
 import { useDecisions } from '../../decisions/useDecisions'
-import { useProjects } from '../../projects/useProjects'
 import { agentName } from '../agents'
 import AutoPermissionGroup from '../AutoPermissionGroup.vue'
 import MessageEntry from '../MessageEntry.vue'
 import type { LinkedArtifact } from '../taskCard/taskCardApi'
-import TaskRunMessage from '../taskCard/TaskRunMessage.vue'
 import { messageKeyOf } from './messageKeys'
 import type { ConversationScroll } from './useConversationScroll'
-import type { ThreadRunCards } from './useThreadRunCards'
 
 const HIGHLIGHT_MESSAGE_CLASSES = 'rounded-md bg-accent-soft/70 ring-1 ring-accent transition-colors'
 const SEARCH_MATCH_CLASSES = 'rounded-md bg-accent-soft/30 transition-colors'
 
 const props = defineProps<{
   scroll: ConversationScroll
-  runCards: ThreadRunCards
   highlightedKey: string | null
   searchMatches: ReadonlySet<string>
   searchCurrentKey: string | null
 }>()
-const emit = defineEmits<{ openArtifact: [artifact: LinkedArtifact]; showCurrentRun: [] }>()
+const emit = defineEmits<{ openArtifact: [artifact: LinkedArtifact] }>()
 
 const { t } = useI18n()
-const projects = useProjects()
 const decisions = useDecisions()
 
 function messageClasses(key: string | undefined): string | false {
@@ -75,21 +70,7 @@ function precedingAgentMessage(index: number, decisionId: number) {
     :style="{ paddingTop: `${scroll.virtual.virtualWindow.value.paddingTop}px`, paddingBottom: `${scroll.virtual.virtualWindow.value.paddingBottom}px` }"
   >
     <li v-for="(item, itemIndex) in scroll.virtual.visibleItems.value" :key="item.key" :ref="(element) => scroll.virtual.observeItem(item.key, element)">
-      <template v-if="item.type === 'task-run'">
-        <div
-          v-if="runCards.byKey.value.get(item.key) && projects.selected"
-          :ref="(element) => runCards.bind(item.key, element)"
-          class="my-1 scroll-mt-12"
-        >
-          <TaskRunMessage
-            :sent="runCards.byKey.value.get(item.key)!"
-            :project-id="projects.selected.id"
-            @open-artifact="emit('openArtifact', $event)"
-            @show-current="emit('showCurrentRun')"
-          />
-        </div>
-      </template>
-      <div v-else-if="item.type === 'artifact'" class="flex flex-col gap-1.5 py-1" data-testid="thread-artifact">
+      <div v-if="item.type === 'artifact'" class="flex flex-col gap-1.5 py-1" data-testid="thread-artifact">
         <p class="text-caption text-muted">
           {{
             t('taskCard.artifact.produced', {

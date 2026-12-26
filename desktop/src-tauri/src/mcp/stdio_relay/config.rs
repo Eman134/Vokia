@@ -28,7 +28,6 @@ pub struct VokiaMcpBridge {
 
 #[derive(Clone, Debug)]
 pub struct RelayEndpoint {
-    #[allow(dead_code)]
     pub vokia_url: String,
     pub token: String,
     pub server_urls: BTreeMap<String, String>,

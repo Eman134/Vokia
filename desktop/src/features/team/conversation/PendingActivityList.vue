@@ -6,7 +6,7 @@ import type { PendingActivity } from './usePendingActivity'
 
 const STATUS_DOT_CLASSES = 'absolute -right-0.5 -bottom-0.5 size-2 rounded-full bg-accent motion-reduce:animate-none animate-pulse'
 
-defineProps<{ activity: PendingActivity; itemId: string | undefined; hideStop: boolean }>()
+defineProps<{ activity: PendingActivity; itemId: string | undefined }>()
 </script>
 
 <template>
@@ -16,7 +16,7 @@ defineProps<{ activity: PendingActivity; itemId: string | undefined; hideStop: b
         <AgentPortrait :who="run.entry.agent.id" :size="PORTRAIT_SIZES.chat" live animated />
         <span :class="STATUS_DOT_CLASSES" />
       </span>
-      <AgentThinking :agent="run.entry.agent" :state="run.entry.state" :since="run.entry.since" :activity="run.activity" :item-id="itemId" :hide-stop="hideStop" />
+      <AgentThinking :agent="run.entry.agent" :state="run.entry.state" :since="run.entry.since" :activity="run.activity" :item-id="itemId" />
     </div>
     <div v-for="group in activity.quietGroups.value" :key="group.state" class="flex items-start gap-2.5">
       <div class="flex shrink-0 items-center gap-1.5" aria-hidden="true">
@@ -26,7 +26,7 @@ defineProps<{ activity: PendingActivity; itemId: string | undefined; hideStop: b
         </span>
       </div>
       <div class="flex min-w-0 flex-1 flex-col gap-2">
-        <AgentThinking v-for="entry in group.entries" :key="entry.agent.id" :agent="entry.agent" :state="entry.state" :since="entry.since" :item-id="itemId" :hide-stop="hideStop" />
+        <AgentThinking v-for="entry in group.entries" :key="entry.agent.id" :agent="entry.agent" :state="entry.state" :since="entry.since" :item-id="itemId" />
       </div>
     </div>
   </div>

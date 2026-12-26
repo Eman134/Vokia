@@ -197,6 +197,7 @@ impl Db {
         )?)
     }
 
+    #[cfg_attr(not(test), allow(dead_code))]
     pub fn create_channel(
         &self,
         project_id: i64,
@@ -237,6 +238,7 @@ impl Db {
         Ok(channel)
     }
 
+    #[cfg_attr(not(test), allow(dead_code))]
     pub fn update_channel(
         &self,
         project_id: i64,

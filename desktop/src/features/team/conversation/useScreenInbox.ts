@@ -7,7 +7,6 @@ import { useProjects } from '../../projects/useProjects'
 import type { ConversationScreen } from '../timeline'
 import { useFeed } from '../useFeed'
 import type { ActiveThread } from './useActiveThread'
-import type { ThreadRunCards } from './useThreadRunCards'
 
 const CONSENT_KIND = 'consentimento'
 const PERMISSION_KIND = 'permissao'
@@ -49,14 +48,14 @@ export function permissionMatchesScreen(
 }
 
 // Pedidos que esperam o usuário na conversa aberta: permissão, decisão, consentimento e sugestão de memória.
-export function useScreenInbox(active: ActiveThread, runCards: ThreadRunCards) {
+export function useScreenInbox(active: ActiveThread) {
   const feed = useFeed()
   const decisions = useDecisions()
   const learning = useLearningSuggestions()
   const projects = useProjects()
 
   function matchesScreen(card: ScopedCard): boolean {
-    return decisionMatchesScreen(card, feed.screen, active.rootId.value, Boolean(runCards.live.value))
+    return decisionMatchesScreen(card, feed.screen, active.rootId.value, false)
   }
 
   // Consentimento é desenhado pela linha do tempo, com o mesmo escopo de qualquer mensagem.
@@ -70,7 +69,7 @@ export function useScreenInbox(active: ActiveThread, runCards: ThreadRunCards) {
     ),
   )
   const permissions = computed(() =>
-    feed.projectPermissions.filter((permission) => permissionMatchesScreen(permission, feed.screen, Boolean(runCards.live.value))),
+    feed.projectPermissions.filter((permission) => permissionMatchesScreen(permission, feed.screen, false)),
   )
 
   const memorySuggestions = computed(() => {

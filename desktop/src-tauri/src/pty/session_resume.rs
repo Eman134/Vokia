@@ -155,7 +155,7 @@ pub fn resolve_driver<'a>(
     fallback
 }
 
-/// Função global única para extrair o ID de resume da saída do PTY delegando ao driver polimórfico.
+/// Extrai o ID de resume da saída do PTY delegando ao driver polimórfico.
 pub fn extract_resume_session_id_from_output(
     driver: &dyn PtySessionDriver,
     raw_output: &str,
@@ -180,7 +180,7 @@ pub fn extract_resume_session_id_from_output(
     None
 }
 
-/// Função global única para verificar se uma sessão salva ainda existe em disco antes de retomar.
+/// Verifica se uma sessão salva ainda existe em disco antes de retomar.
 pub fn session_exists_on_disk(
     driver: &dyn PtySessionDriver,
     roots: &[PathBuf],
@@ -197,7 +197,7 @@ pub fn session_exists_on_disk(
     driver.session_exists(roots, id, cwd)
 }
 
-/// Função global única para tirar o snapshot de sessões já existentes antes do spawn.
+/// Tira o snapshot de sessões já existentes antes do spawn.
 pub fn snapshot_existing_session_ids(
     driver: &dyn PtySessionDriver,
     roots: &[PathBuf],
@@ -209,7 +209,7 @@ pub fn snapshot_existing_session_ids(
     driver.snapshot_existing_ids(roots, cwd)
 }
 
-/// Função global única para descobrir a sessão recém-criada por um terminal no `cwd`.
+/// Descobre a sessão recém-criada por um terminal no `cwd`.
 pub fn discover_session_id(
     driver: &dyn PtySessionDriver,
     roots: &[PathBuf],

@@ -73,9 +73,9 @@ const MAX_VISIBLE_TAGS = 3
 const CARD_HOVER_CLASSES =
   'transition-[border-color,box-shadow,background-color] duration-200 ease-out hover:border-ink/35 hover:shadow-paper motion-reduce:transition-none'
 const FULL_CARD_CLASSES =
-  `group relative flex min-w-0 cursor-pointer flex-col gap-1 rounded-sm border border-line bg-surface px-2 py-2 lg:gap-1.5 lg:px-3 lg:py-2.5 ${CARD_HOVER_CLASSES}`
+  `group relative flex min-w-0 cursor-pointer flex-col gap-1 overflow-hidden rounded-sm border border-line bg-surface px-2 py-2 lg:gap-1.5 lg:px-3 lg:py-2.5 ${CARD_HOVER_CLASSES}`
 const COMPACT_CARD_CLASSES =
-  `group relative flex min-w-0 cursor-pointer select-none flex-col gap-1 rounded-sm border border-line bg-surface px-2 py-1.5 ${CARD_HOVER_CLASSES}`
+  `group relative flex min-w-0 cursor-pointer select-none flex-col gap-1 overflow-hidden rounded-sm border border-line bg-surface px-2 py-1.5 ${CARD_HOVER_CLASSES}`
 const COMPACT_EXPAND_CLASSES =
   'grid grid-rows-[0fr] opacity-0 pointer-events-none transition-[grid-template-rows,opacity] duration-200 ease-[cubic-bezier(0.22,1,0.36,1)] group-hover:grid-rows-[1fr] group-hover:opacity-100 group-hover:pointer-events-auto group-focus-within:grid-rows-[1fr] group-focus-within:opacity-100 group-focus-within:pointer-events-auto motion-reduce:transition-none'
 const SELECTED_CARD_CLASSES = 'border-accent bg-accent-soft'
@@ -84,7 +84,7 @@ const FLOATING_CARD_CLASSES = 'rotate-3 scale-[1.02] shadow-paper ring-1 ring-in
 const CHECKBOX_BASE_CLASSES = `size-4.5 shrink-0 cursor-pointer items-center justify-center rounded-sm border transition-colors ${INK_FOCUS_CLASSES}`
 const CHECKBOX_ON_CLASSES = 'inline-flex border-accent bg-accent text-accent-ink'
 const CHECKBOX_OFF_CLASSES = 'hidden border-line bg-surface text-transparent hover:border-ink group-hover:inline-flex group-focus-within:inline-flex'
-const ID_CLASSES = 'shrink-0 rounded-sm bg-surface-2 px-1.5 py-0.5 font-mono text-tiny font-bold tracking-wide text-ink'
+const ID_CLASSES = 'min-w-0 truncate rounded-sm bg-surface-2 px-1.5 py-0.5 font-mono text-tiny font-bold tracking-wide text-ink'
 const TAG_CLASSES = 'max-w-[110px] truncate rounded-sm border border-line bg-surface-2 px-1.5 py-0.5 text-tiny text-muted'
 const { t } = useI18n()
 const CHECK_PATH = 'M3.5 8.5 6.5 11.5 12.5 5'
@@ -205,10 +205,10 @@ function onCardClick(event: MouseEvent): void {
     @keydown.enter.self="emit('open')"
   >
     <UiSketchBox v-if="item.error" tone="danger" class="pointer-events-none absolute inset-0" />
-    <div v-if="isCompactDone" class="flex items-center gap-1.5" data-testid="card-done-compact-row">
+    <div v-if="isCompactDone" class="flex min-w-0 items-center gap-1.5" data-testid="card-done-compact-row">
       <span class="size-2 shrink-0 rounded-full" :class="BADGE_DOT[chip.status]" :title="chip.label" aria-hidden="true" />
       <span class="sr-only">{{ chip.label }}:</span>
-      <span :class="ID_CLASSES" data-testid="card-id">{{ displayId }}</span>
+      <span :class="[ID_CLASSES, 'max-w-[45%] shrink']" :title="displayId" data-testid="card-id">{{ displayId }}</span>
       <h3 class="min-w-0 flex-1 truncate text-caption font-bold text-ink" :title="item.title">
         {{ item.title }}
       </h3>
@@ -227,20 +227,22 @@ function onCardClick(event: MouseEvent): void {
     </div>
 
     <template v-else>
-    <header class="flex flex-wrap items-center gap-1.5">
-      <span class="size-2 shrink-0 rounded-full" :class="BADGE_DOT[chip.status]" :title="chip.label" aria-hidden="true" />
-      <span class="sr-only">{{ chip.label }}:</span>
-      <span :class="ID_CLASSES" data-testid="card-id">{{ displayId }}</span>
-      <span
-        v-if="!isCompact && sprintName"
-        class="max-w-[120px] truncate rounded-sm border border-line bg-surface-2 px-1.5 py-0.5 text-tiny text-muted"
-        :title="t('backlog.card.sprintTitle', { name: sprintName })"
-        data-testid="card-sprint-badge"
-      >
-        {{ sprintName }}
-      </span>
-      <UiBadge v-if="isAutoClosed" status="trabalhando" :label="AUTO_CLOSED_LABEL" />
-      <div v-if="!floating" class="ml-auto flex shrink-0 items-center gap-1.5">
+    <header class="flex min-w-0 items-center gap-1.5">
+      <div class="flex min-w-0 flex-1 items-center gap-1.5">
+        <span class="size-2 shrink-0 rounded-full" :class="BADGE_DOT[chip.status]" :title="chip.label" aria-hidden="true" />
+        <span class="sr-only">{{ chip.label }}:</span>
+        <span :class="ID_CLASSES" :title="displayId" data-testid="card-id">{{ displayId }}</span>
+        <span
+          v-if="!isCompact && sprintName"
+          class="max-w-[120px] min-w-0 shrink truncate rounded-sm border border-line bg-surface-2 px-1.5 py-0.5 text-tiny text-muted"
+          :title="t('backlog.card.sprintTitle', { name: sprintName })"
+          data-testid="card-sprint-badge"
+        >
+          {{ sprintName }}
+        </span>
+        <UiBadge v-if="isAutoClosed" class="shrink-0" status="trabalhando" :label="AUTO_CLOSED_LABEL" />
+      </div>
+      <div v-if="!floating" class="flex shrink-0 items-center gap-1.5">
         <button
           v-if="selectable"
           type="button"
@@ -263,7 +265,7 @@ function onCardClick(event: MouseEvent): void {
     </header>
 
     <p v-if="item.parent && !isCompact" class="hidden truncate text-meta text-muted lg:block">↳ {{ item.parent }}</p>
-    <h3 class="min-w-0 line-clamp-2 text-caption lg:text-body leading-[1.3] font-bold text-ink" :title="item.title">
+    <h3 class="min-w-0 break-words line-clamp-2 text-caption lg:text-body leading-[1.3] font-bold text-ink" :title="item.title">
       {{ item.title }}
     </h3>
     <div
@@ -272,7 +274,7 @@ function onCardClick(event: MouseEvent): void {
       data-testid="card-compact-description"
     >
       <div class="min-h-0 overflow-hidden">
-        <p class="line-clamp-3 text-meta leading-[1.35] text-muted">{{ compactDescription }}</p>
+        <p class="break-words line-clamp-3 text-meta leading-[1.35] text-muted">{{ compactDescription }}</p>
       </div>
     </div>
     <div v-if="visibleTags.length > 0 && !isCompact" class="hidden flex-wrap items-center gap-1 lg:flex" data-testid="card-tags">

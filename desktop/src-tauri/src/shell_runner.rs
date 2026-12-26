@@ -61,11 +61,6 @@ pub enum RunError {
 
 // A saída vai para arquivo, não para pipe: o fim do comando é a saída do processo, e um filho em segundo plano
 // que herdou o descritor não segura a resposta até morrer (o que acontece quando se espera o EOF do pipe).
-#[allow(dead_code)]
-pub async fn run(dir: &Path, command: &str, limit: Duration) -> Result<CommandOutcome, RunError> {
-    run_with_env(dir, command, limit, &[]).await
-}
-
 pub async fn run_with_env(
     dir: &Path,
     command: &str,

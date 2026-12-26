@@ -99,7 +99,7 @@ pub use orchestration::{
 pub use orchestration::FlowNodeDraft;
 pub(crate) use orchestration::{
     FLOW_END, FLOW_START, GATEWAY_EXCLUSIVE, GATEWAY_PARALLEL, LINK_COMMUNICATION, LINK_FLOW,
-    REQUEST_KIND_VALUES, START_EDGE_EVENT, WHEN_EVENT_VALUES,
+    REQUEST_KIND_VALUES, WHEN_EVENT_VALUES,
 };
 pub use projects::{NewProject, Project, ORIGIN_FOLDER, ORIGIN_GITHUB};
 pub use quick_run::{CardUsageSummary, NewQuickRun, QuickRunRecord};

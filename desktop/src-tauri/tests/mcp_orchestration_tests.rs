@@ -4,9 +4,6 @@ use super::backlog_tests::world;
 use super::tools::definitions;
 use crate::db::HandoffDraft;
 
-const SAVE_ITEM_PLAN_DESCRIPTION: &str = "Grava o plano de um card do backlog. state vazio limpa o plano; proposto exige proposal; vinculado exige plan com id (ID público curto), name (título bem resumido) e meta (estimativa para execução por LLM em minutos, ex: '~5min', '~15min').";
-const LIST_MOVEMENTS_DESCRIPTION: &str =
-    "Lista as passagens de trabalho recentes entre agentes do projeto.";
 const SAVE_ITEM_PLAN_BAD_ARGUMENTS: &str =
     "Argumentos inválidos para save_item_plan (missing field `item_id`): confira o schema da ferramenta.";
 

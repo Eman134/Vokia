@@ -1,12 +1,10 @@
-// Card vivo de execução: o que sai da conversa para o card e onde o card entra na thread.
+// Linha do tempo da thread: filtragem de ruído de execução, artefatos produzidos e ordenação de decisões.
 // Execução: cd desktop && node tests/task-card-timeline-validacao.mjs
 import assert from 'node:assert/strict'
 import { createJiti } from 'jiti'
 
 const jiti = createJiti(import.meta.url)
-const { buildTimeline, executionExtras, partitionThread } = jiti('../src/features/team/timeline.ts')
-const { sentRunCards } = jiti('../src/features/team/conversation/useThreadRunCards.ts')
-const { updateSentence } = jiti('../src/features/team/taskCard/taskRunSentence.ts')
+const { artifactExtras, buildTimeline, partitionThread } = jiti('../src/features/team/timeline.ts')
 
 const results = []
 
@@ -71,64 +69,26 @@ test('o resultado gravado logo após o fim da execução ainda entra no card del
   assert.equal(visible.length, 0)
 })
 
-test('o card entra antes do pedido do usuário que abriu a execução e o artefato na hora em que foi criado', () => {
+test('artefato produzido entra na linha do tempo na hora em que foi criado', () => {
   const ask = message('user', 'lead', 'Bora fazer o vídeo', 9 * MINUTE)
   const reply = message('lead', 'user', 'Roteiro pronto', 18 * MINUTE)
-  const extras = executionExtras([first], [artifact('roteiro', 15 * MINUTE)])
+  const extras = artifactExtras([artifact('roteiro', 15 * MINUTE)])
   const items = buildTimeline([ask, reply], false, extras)
   assert.deepEqual(
     items.map((item) => item.type),
-    ['entry', 'task-run', 'artifact', 'entry'],
+    ['entry', 'artifact', 'entry'],
   )
-  assert.equal(items[1].key, 'run-1-0')
+  assert.equal(items[1].key, 'artifact-roteiro')
 })
 
 test('extras depois da última mensagem ainda aparecem e as chaves não se repetem', () => {
-  const extras = executionExtras([second], [artifact('pdf', 40 * MINUTE)])
+  const extras = artifactExtras([artifact('pdf', 40 * MINUTE)])
   const items = buildTimeline([message('user', 'lead', 'oi', MINUTE)], false, extras)
   assert.deepEqual(
     items.map((item) => item.type),
-    ['entry', 'task-run', 'artifact'],
+    ['entry', 'artifact'],
   )
   assert.equal(new Set(items.map((item) => item.key)).size, items.length)
-})
-
-test('cada update entra na conversa na hora em que foi enviado, depois do que veio antes dele', () => {
-  const run = { ...second, sentAt: [30 * MINUTE, 35 * MINUTE] }
-  const between = message('user', 'lead', 'Use tom informal', 32 * MINUTE)
-  const items = buildTimeline([between], false, executionExtras([run], []))
-  assert.deepEqual(items.map((item) => item.key.startsWith('run-') ? item.key : item.type), ['run-2-0', 'entry', 'run-2-1'])
-})
-
-const face = (done, phase = 'executando') => ({
-  phase,
-  title: 'Vídeo',
-  criteriaDone: done,
-  criteriaTotal: 2,
-  stages: [],
-  criteria: ['Roteiro', 'Edição'].map((text, index) => ({ id: `c${index}`, text, done: index < done, blocked: false })),
-})
-const sentUpdate = (id, moment, done, phase) => ({ id, sentAt: id * MINUTE, agent: 'lead', moment, face: face(done, phase) })
-const snapshot = (id, updates) => ({ ...updates.at(-1).face, execution: { id }, updates })
-
-test('só o último card enviado na thread fica vivo, mesmo havendo execuções anteriores', () => {
-  const sent = sentRunCards([
-    snapshot(1, [sentUpdate(1, 'andamento', 0), sentUpdate(2, 'parada', 0)]),
-    snapshot(2, [sentUpdate(3, 'andamento', 0)]),
-  ])
-  assert.deepEqual(sent.map((entry) => entry.next?.id), [2, 3, undefined])
-  assert.deepEqual(sent.map((entry) => entry.previous?.id), [undefined, 1, undefined], 'nova execução não compara com a anterior')
-})
-
-test('a fala do agente diz o que mudou desde o envio anterior', () => {
-  const started = sentUpdate(1, 'andamento', 0)
-  assert.match(updateSentence(started, undefined), /Comecei/)
-  assert.match(updateSentence(sentUpdate(1, 'andamento', 0, 'fila'), undefined), /Recebi/)
-  assert.match(updateSentence(sentUpdate(2, 'andamento', 1), started), /Roteiro/)
-  assert.match(updateSentence(sentUpdate(2, 'andamento', 2), started), /2 critérios/)
-  assert.match(updateSentence(sentUpdate(3, 'andamento', 0), sentUpdate(2, 'pergunta', 0)), /Resposta/)
-  assert.match(updateSentence(sentUpdate(3, 'andamento', 0), sentUpdate(2, 'andamento', 1)), /mudou/, 'critério desmarcado não vira critério pronto')
-  assert.match(updateSentence(sentUpdate(3, 'falhou', 1), started), /Não consegui/)
 })
 
 const decisionExtra = (decisionId, agent, time) => ({

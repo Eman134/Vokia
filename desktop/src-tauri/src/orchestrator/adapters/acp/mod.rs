@@ -32,6 +32,7 @@ pub const WORK_HOLD_MAX_DURATION: Duration = Duration::from_secs(4 * 60 * 60);
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize)]
 #[serde(rename_all = "camelCase")]
+#[cfg_attr(not(test), allow(dead_code))]
 pub enum AcpSessionStatus {
     Stopped,
     Warm,
@@ -93,11 +94,7 @@ impl AcpRuntimePool {
         }
     }
 
-    #[allow(dead_code)]
-    pub fn relay_manager(&self) -> &Arc<McpRelayManager> {
-        &self.relay_manager
-    }
-
+    #[cfg_attr(not(test), allow(dead_code))]
     pub fn session_status(&self, key: &SessionKey) -> AcpSessionStatus {
         let guard = self.sessions.lock().unwrap_or_else(PoisonError::into_inner);
         let Some(entry) = guard.get(key) else {
@@ -116,21 +113,7 @@ impl AcpRuntimePool {
         }
     }
 
-    #[allow(dead_code)]
-    pub fn set_work_hold(&self, key: &SessionKey, active: bool, now: Instant) {
-        let mut guard = self.sessions.lock().unwrap_or_else(PoisonError::into_inner);
-        if let Some(entry) = guard.get_mut(key) {
-            if active {
-                match &mut entry.work_hold {
-                    Some(hold) => hold.last_activity = now,
-                    None => entry.work_hold = Some(WorkHoldState::new(now)),
-                }
-            } else {
-                entry.work_hold = None;
-            }
-        }
-    }
-
+    #[cfg_attr(not(test), allow(dead_code))]
     pub async fn restart_session(&self, key: &SessionKey) -> bool {
         let removed = {
             let mut guard = self.sessions.lock().unwrap_or_else(PoisonError::into_inner);

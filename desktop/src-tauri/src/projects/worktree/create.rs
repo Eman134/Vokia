@@ -23,40 +23,6 @@ pub struct CopySource {
     pub include_changes: bool,
 }
 
-pub async fn create(
-    project_dir: &Path,
-    worktrees_root: &Path,
-    item_id: &str,
-    setup_command: Option<&str>,
-) -> Result<Worktree, WorktreeError> {
-    create_with(
-        project_dir,
-        worktrees_root,
-        item_id,
-        &WorktreeRequest::default(),
-        setup_command,
-    )
-    .await
-}
-
-pub async fn create_with(
-    project_dir: &Path,
-    worktrees_root: &Path,
-    item_id: &str,
-    request: &WorktreeRequest,
-    setup_command: Option<&str>,
-) -> Result<Worktree, WorktreeError> {
-    create_with_options(
-        project_dir,
-        worktrees_root,
-        item_id,
-        request,
-        setup_command,
-        &WorktreeAccelerate::default(),
-    )
-    .await
-}
-
 pub async fn create_with_options(
     project_dir: &Path,
     worktrees_root: &Path,
