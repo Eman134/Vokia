@@ -13,7 +13,7 @@ import { POPOVER_CLASSES, POPOVER_DIVIDER_CLASSES, POPOVER_HEADING_CLASSES, POPO
 import BranchOptions from './BranchOptions.vue'
 import PingDot from './PingDot.vue'
 import { usePagePings } from './usePagePings'
-import { useProjectPages } from './useProjectPages'
+import { FILES_TARGET, useProjectPages } from './useProjectPages'
 
 // O menu do projeto é o mesmo na ilha e na SubActionsBar; só mudam o gatilho (slot) e de que lado ele abre.
 defineProps<{ triggerClass: string; panelClass: string; pinged?: boolean }>()
@@ -28,9 +28,10 @@ const panel = ref<HTMLElement>()
 const menu = usePopoverMenu(root, trigger)
 
 const label = computed(() => pages.project?.name ?? t('pages.chooseProject'))
-const heading = computed(() =>
-  pages.pendingPage ? t('pages.openIn', { page: PAGE_LABELS[pages.pendingPage] }) : t('app.topBar.switchProject'),
-)
+const heading = computed(() => {
+  if (pages.pendingPage === null) return t('app.topBar.switchProject')
+  return t('pages.openIn', { page: pages.pendingPage === FILES_TARGET ? t('sidePanel.files') : PAGE_LABELS[pages.pendingPage] })
+})
 const showBranches = computed(() => pages.pendingPage === null && pages.git.branch !== null)
 
 watch(

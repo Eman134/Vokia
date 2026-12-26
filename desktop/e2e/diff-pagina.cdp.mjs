@@ -81,6 +81,8 @@ async function checkChanges() {
 }
 
 async function checkCommitSelection() {
+  check('nada vem marcado para o commit', (await commitButtonText()).includes('0'), await commitButtonText())
+  await clickElement(`${COMMIT_BOX}.closest('aside').querySelector('label input')`)
   const allText = await commitButtonText()
   check('com tudo marcado o botão commita os dois arquivos', allText.includes('2'), allText)
   await clickElement(`${FILE_ROWS}.find((row) => row.querySelector(${BY_PATH(NEW_FILE)})).querySelector('input')`)

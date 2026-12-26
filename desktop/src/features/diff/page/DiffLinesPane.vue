@@ -12,14 +12,20 @@ import type { DiffPageState } from './useDiffPage'
 
 const LINE_NUMBER_CLASSES = 'w-10 shrink-0 select-none border-r border-line/40 px-1.5 text-right text-tiny text-faint tabular-nums'
 
-const props = defineProps<{ page: DiffPageState }>()
+const props = defineProps<{ page: DiffPageState; flush?: boolean }>()
 const { t } = useI18n()
 const { viewer, changes, history, tab, review } = props.page
 const wrapLines = ref(false)
 </script>
 
 <template>
-  <section class="flex min-h-0 min-w-0 flex-col overflow-hidden rounded-md border border-line bg-surface">
+  <section
+    :class="
+      flush
+        ? 'flex min-h-0 min-w-0 flex-col overflow-hidden bg-surface'
+        : 'flex min-h-0 min-w-0 flex-col overflow-hidden rounded-md border border-line bg-surface'
+    "
+  >
     <div class="flex items-center justify-between gap-2 border-b border-line px-3 py-1.5">
       <div class="flex min-w-0 items-center gap-2">
         <UiIcon :icon="FileDiff" :size="14" class="shrink-0 text-muted" />

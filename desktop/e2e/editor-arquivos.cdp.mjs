@@ -198,27 +198,15 @@ async function checkLiveLanguage() {
   await sleep(SETTLE_MS)
 }
 
-async function clickChanged(path) {
-  await clickElement(`document.querySelector(${JSON.stringify(`[data-testid="tree-changed-${path}"]`)})`)
-  await waitUntil(() => evaluate(`${TREE_JS}.fileData?.relativePath === ${JSON.stringify(path)} && !${TREE_JS}.fileLoading`), 10000)
-  await sleep(SETTLE_MS)
-}
-
 async function checkOpeningOrder() {
-  if (!(await exists(`document.querySelector('[data-testid=workspace-tree-panel]')`))) {
-    await evaluate(`${TREE_JS}.toggleOpen()`)
-    await sleep(SETTLE_MS)
-  }
-  await clickElement(`document.querySelector('[data-testid=workspace-tree-only-changed]')`)
-  await sleep(SETTLE_MS)
   const cases = [
-    [HTML_FILE, 'preview-html', 'HTML alterado abre na prévia, mesmo em "Só alterados"'],
-    [IMAGE_FILE, 'preview-image', 'imagem alterada abre na prévia, mesmo em "Só alterados"'],
+    [HTML_FILE, 'preview-html', 'HTML alterado abre na prévia'],
+    [IMAGE_FILE, 'preview-image', 'imagem alterada abre na prévia'],
     [DELETED_FILE, 'diff', 'arquivo apagado abre no diff, sem prévia vazia'],
     [CODE_FILE, 'diff', 'código alterado, sem prévia, abre no diff'],
   ]
   for (const [path, view, label] of cases) {
-    await clickChanged(path)
+    await openFile(path)
     check(label, await exists(`document.querySelector('[data-testid=file-modal-${view}]')`), path)
     await screenshot(`editor-ordem-${path.replace(/\W/g, '-')}`)
   }

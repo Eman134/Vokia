@@ -3,6 +3,9 @@ import { computed, onMounted, onUnmounted, ref, watch, watchEffect } from 'vue'
 import { useConnection } from './features/team/useConnection'
 import ProjectPagesDock from './shell/pagesIsland/ProjectPagesDock.vue'
 import ProjectPagesIsland from './shell/pagesIsland/ProjectPagesIsland.vue'
+import { ISLAND_OVERLAP_REM } from './shell/pagesIsland/pagesClasses'
+import ProjectPagesColumn from './shell/pagesIsland/ProjectPagesColumn.vue'
+import { useProjectPages } from './shell/pagesIsland/useProjectPages'
 import AppSidebar from './shell/sidebar/AppSidebar.vue'
 import { useSidebarVisibility } from './shell/sidebar/useSidebarVisibility'
 import AppTopBar from './shell/AppTopBar.vue'
@@ -51,6 +54,7 @@ const connection = useConnection()
 const providerProblems = useProviderProblems()
 const navigation = useNavigation()
 const shellLayout = useShellLayout()
+const projectPages = useProjectPages()
 const appPreferences = useAppPreferences()
 const sidebar = useSidebarVisibility()
 const backlog = useBacklog()
@@ -103,7 +107,12 @@ const islandFloats = computed(
   () => prototypeEditor.active && !terminalsVisible.value && prototypeEditor.inPanel === sidePanel.columnShown,
 )
 const islandSpace = computed(() => (islandFloats.value ? 0 : islandWidth.value))
-const space = computed(() => panelSpace(rowWidth.value - islandSpace.value, sidePanel.filesShown ? treeWidth.value : 0, sidePanel.columnShown))
+// Os avisos do canto param antes da ilha, inclusive do que ela cobre quando expandida.
+const islandCover = computed(() => {
+  if (islandFloats.value) return `calc(${islandWidth.value}px + ${prototypeEditor.sidePanelRem}rem)`
+  return projectPages.floating && shellLayout.islandExpanded ? `${ISLAND_OVERLAP_REM}rem` : '0px'
+})
+const space = computed(() => panelSpace(rowWidth.value - islandSpace.value, sidePanel.filesShown || projectPages.columnFixed ? treeWidth.value : 0, sidePanel.columnShown))
 const pageHidden = computed(() => isEditorFull.value || space.value.hidePage)
 // O editor em tela cheia cobre o workspace de terminais: a barra de ação volta a ficar disponível sobre ele.
 const terminalsVisible = computed(() => ptyTerminals.workspaceOpen && !isEditorFull.value)
@@ -122,7 +131,7 @@ watchEffect(() => {
   root.setProperty('--bar-right', `${barRight}px`)
   root.setProperty('--bar-left', `calc(100vw - ${barRight + panelWidth.value}px)`)
   prototypeEditor.coveredRightPx = islandWidth.value - islandSpace.value
-  root.setProperty('--island-cover', islandFloats.value ? `calc(${islandWidth.value}px + ${prototypeEditor.sidePanelRem}rem)` : '0px')
+  root.setProperty('--island-cover', islandCover.value)
   root.setProperty('--bar-lift', panelWidth.value + treeWidth.value > 0 ? SIDE_FOOTER_CLEARANCE : '0px')
 })
 
@@ -259,6 +268,7 @@ onUnmounted(() => window.removeEventListener('keydown', onGlobalKeydown))
           <WorkspaceTreePanel v-show="!terminalsVisible">
             <template #footer><ProjectPagesDock /></template>
           </WorkspaceTreePanel>
+          <ProjectPagesColumn />
         </div>
       </div>
     </div>

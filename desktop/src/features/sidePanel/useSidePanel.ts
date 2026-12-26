@@ -69,6 +69,7 @@ export const useSidePanel = defineStore('sidePanel', () => {
 
   function openFiles(): void {
     choosing.value = false
+    if (!isDiffActive.value) tree.onlyChanged = false
     tree.setOpen(true)
   }
 
@@ -80,7 +81,42 @@ export const useSidePanel = defineStore('sidePanel', () => {
 
   async function openDiff(target: DiffTarget | null = null): Promise<void> {
     diffTarget.value = target
-    await openTab(DIFF_TAB_KEY)
+    choosing.value = false
+    // Abre como prévia: fecha ao sair do modo, a não ser que o usuário a mantenha.
+    await tree.selectOpenFile(DIFF_TAB_KEY)
+    if (tree.available) {
+      tree.setOpen(true)
+      if (tree.hasGit) tree.onlyChanged = true
+    }
+  }
+
+  async function closeDiffPreview(): Promise<void> {
+    if (tree.previewFilePath === DIFF_TAB_KEY) await tree.closeOpenFile(DIFF_TAB_KEY)
+  }
+
+  // Tira o Diff da vista sem fechar a aba mantida.
+  async function leaveDiffTab(): Promise<void> {
+    await closeDiffPreview()
+    if (!isDiffActive.value) return
+    const other = tree.openFiles.find((key) => key !== DIFF_TAB_KEY)
+    if (other) await tree.selectOpenFile(other)
+    else tree.setEditorLayout('collapsed')
+  }
+
+  // Sai do modo Diff fechando o panel: as abas mantidas ficam guardadas para quando ele voltar.
+  async function closeDiff(): Promise<void> {
+    await closeDiffPreview()
+    if (tabsOpen.value) tree.setEditorLayout('collapsed')
+    tree.setOpen(false)
+  }
+
+  // Files e Diff são modos exclusivos da mesma coluna: vindo do Diff, o panel segue aberto.
+  async function toggleFiles(): Promise<void> {
+    if (isDiffActive.value) {
+      await leaveDiffTab()
+      openFiles()
+    } else if (tree.visible) tree.setOpen(false)
+    else openFiles()
   }
 
   async function openTerminal(): Promise<void> {
@@ -121,6 +157,31 @@ export const useSidePanel = defineStore('sidePanel', () => {
       if (path) choosing.value = false
     },
   )
+
+  // A aba Diff e o modo "só alterados" da coluna andam juntos: sair de um sai do outro.
+  const isDiffActive = computed(() => tabsShown.value && activeKind.value === 'diff')
+  const isFilesActive = computed(() => filesShown.value && !isDiffActive.value)
+  watch(
+    [isDiffActive, () => tree.hasGit],
+    ([isDiff, hasGit], [wasDiff]) => {
+      if (isDiff && tree.available) tree.setOpen(true)
+      if (isDiff || wasDiff) tree.onlyChanged = isDiff && hasGit
+    },
+  )
+  // O Diff não existe sem a coluna: fechá-la encerra o modo.
+  watch(
+    () => tree.open,
+    (isOpen) => {
+      if (!isOpen && isDiffActive.value) void closeDiff()
+    },
+  )
+
+  // O botão de alterados da coluna entra no Diff, já com o panel aberto, e sai dele.
+  async function toggleOnlyChanged(): Promise<void> {
+    if (!tree.onlyChanged) return openDiff()
+    tree.onlyChanged = false
+    if (isDiffActive.value) await leaveDiffTab()
+  }
 
   let owner: number | null = null
   function snapshot(): string {
@@ -176,6 +237,11 @@ export const useSidePanel = defineStore('sidePanel', () => {
     openFiles,
     openTab,
     openDiff,
+    closeDiff,
+    toggleFiles,
+    isDiffActive,
+    isFilesActive,
+    toggleOnlyChanged,
     openTerminal,
     openArtifact,
     toggleExpanded,

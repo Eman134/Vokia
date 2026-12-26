@@ -104,7 +104,7 @@ onUnmounted(() => window.removeEventListener('keydown', onKeydown))
       <SidebarViewBar />
       <UiNotice v-if="failure" :text="failure" @close="failure = null" />
     </div>
-    <nav class="min-h-0 flex-1 overflow-x-hidden overflow-y-auto px-2 pb-3 [scrollbar-width:thin]" :aria-label="t('sidebar.conversationsAria')">
+    <nav class="min-h-0 flex-1 overflow-x-hidden overflow-y-auto px-2 pb-3" :aria-label="t('sidebar.conversationsAria')">
       <SidebarChannels v-if="scope.showsChannels && scope.project" :key="scope.project.id" :project-id="scope.project.id" />
       <SidebarThreads v-else />
     </nav>

@@ -3,7 +3,7 @@ import type { ActiveFile } from './useActiveFile'
 import type { EditorLayout } from './useEditorLayout'
 import { draftKey, isDraftDirty, type FileDraft, type FileDrafts } from './fileDrafts'
 import { moveTab, orderWithPins, tabsKeptAfter, type CloseScope } from './openFileTabs'
-import { panelTabKind } from './panelTabs'
+import { DIFF_TAB_KEY, TERMINAL_TAB_KEY, panelTabKind } from './panelTabs'
 
 export interface OpenTabsSnapshot {
   tabs: string[]
@@ -45,7 +45,9 @@ export function useOpenFiles(active: ActiveFile, layout: EditorLayout, currentRo
     if (isDraftDirty(draft)) keepFileOpen(path)
   }
 
+  // Diff e terminal são ferramentas: entram ao lado do arquivo em prévia, sem tomar o lugar dele.
   function replaceablePreview(next: string): string | null {
+    if (next === DIFF_TAB_KEY || next === TERMINAL_TAB_KEY) return null
     const preview = previewFilePath.value
     return preview && preview !== next && !pinnedFiles.value.has(preview) && !dirtyFiles.value.has(preview) ? preview : null
   }

@@ -20,7 +20,7 @@ import FlowSteps from './FlowSteps.vue'
 import BarNotices from './bar/BarNotices.vue'
 import { useErrorNotices } from '../balloon/useErrorNotices'
 import PanelShell from '../panel/PanelShell.vue'
-import { BAR_COLLAPSE_TOTAL_MS, BAR_ELEVATED_WRAP_CLASSES, BAR_FADE_CLASSES, BAR_POPUPS_CLASSES, BAR_PROTOTYPE_WRAP_CLASSES, BAR_SPRING, BAR_WRAP_CLASSES, PILL_CLASSES, PILL_ULTRA_CLASSES } from './bar/barClasses'
+import { BAR_COLLAPSE_TOTAL_MS, BAR_ELEVATED_WRAP_CLASSES, BAR_FADE_ABOVE_SCROLLBAR_CLASSES, BAR_FADE_CLASSES, BAR_FADE_EDGE_CLASSES, BAR_POPUPS_CLASSES, BAR_PROTOTYPE_WRAP_CLASSES, BAR_SPRING, BAR_WRAP_CLASSES, PILL_CLASSES, PILL_ULTRA_CLASSES } from './bar/barClasses'
 import { useProjectPages } from '../../shell/pagesIsland/useProjectPages'
 import { useNavigation } from '../../shell/useNavigation'
 import { useShellLayout } from '../../shell/useShellLayout'
@@ -116,6 +116,7 @@ const isConversationPage = computed(() => props.docked || (railPage.value === 'w
 const conversationTakesDrops = computed(() => props.docked || railPage.value === 'work-hub' || navigation.conversationOpen)
 // A faixa atravessa a página inteira: com a barra no panel, ela cobriria o compositor da conversa.
 const showsFade = computed(() => connection.online && !props.docked && !isConversationPage.value && !overPrototype.value)
+const fadeEdgeClasses = computed(() => (railPage.value === 'backlog' ? BAR_FADE_ABOVE_SCROLLBAR_CLASSES : BAR_FADE_EDGE_CLASSES))
 const wrapClasses = computed(() => {
   if (props.docked) return 'relative z-40 flex w-full flex-col items-center gap-1.5'
   if (overPrototype.value) return [BAR_PROTOTYPE_WRAP_CLASSES, STACK_CLASS]
@@ -255,7 +256,7 @@ function onFocusOut(event: FocusEvent): void {
 </script>
 
 <template>
-  <div v-if="showsFade" :class="BAR_FADE_CLASSES" aria-hidden="true" data-testid="action-bar-fade" />
+  <div v-if="showsFade" :class="[BAR_FADE_CLASSES, fadeEdgeClasses]" aria-hidden="true" data-testid="action-bar-fade" />
   <div
     v-if="connection.online"
     :class="wrapClasses"

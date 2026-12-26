@@ -89,14 +89,17 @@
     "placementTitle": "Mostrar páginas em",
     "placement": {
       "island": "Painel",
+      "fixed": "Painel fixo embaixo",
       "subbar": "SubActionsBar",
       "hidden": "Ocultas"
     },
     "placementHint": {
       "island": "À direita, compacto por padrão",
+      "fixed": "Sempre aberto à direita, com o que abrir no panel em cima",
       "subbar": "Acima da ActionBar",
       "hidden": "Traga de volta por este botão"
     },
+    "opensInPanel": "Abre no panel",
     "visibleTitle": "Páginas",
     "showPage": "Mostrar {page}",
     "hidePage": "Ocultar {page}"

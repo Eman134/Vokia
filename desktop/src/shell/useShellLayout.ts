@@ -4,7 +4,7 @@ import { fetchSettings, saveSetting, SHELL_LAYOUT_SETTING_KEY } from '../feature
 
 const STORAGE_KEY = 'vokia.shellLayout.v1'
 
-export const PAGES_PLACEMENTS = ['island', 'subbar', 'hidden'] as const
+export const PAGES_PLACEMENTS = ['island', 'fixed', 'subbar', 'hidden'] as const
 export type PagesPlacement = (typeof PAGES_PLACEMENTS)[number]
 
 interface ShellToggles {

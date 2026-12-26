@@ -200,6 +200,55 @@ async function checkCategories({ alfa }) {
   await click(TESTID('sidebar-tab-threads'))
 }
 
+async function checkIslandOverlay() {
+  await click(TESTID('project-page-backlog'))
+  await until(TESTID('board-grid'))
+  await sleep(SETTLE_MS)
+  const measure = () => evaluate(`(() => {
+    const island = document.querySelector('.island-surface').getBoundingClientRect()
+    const columns = [...${TESTID('board-grid')}.children].map((column) => column.getBoundingClientRect())
+    return { boxes: columns.map((box) => [box.left, box.top, box.width].map(Math.round)), covers: columns.at(-1).right > island.left, onTop: Boolean(document.elementFromPoint(island.left + 20, island.top + 30)?.closest('.island-surface')), right: island.right, inner: innerWidth }
+  })()`)
+  const wide = await measure()
+  await screenshot('ilha-expandida-quadro')
+  await click(TESTID('project-pages-collapse'))
+  const slim = await measure()
+  check('expandida, a ilha sobrepõe a página sem mover nada', wide.covers && wide.onTop && wide.right === wide.inner && JSON.stringify(wide.boxes) === JSON.stringify(slim.boxes), { wide, slim })
+  await click(TESTID('project-pages-expand'))
+  const marks = await evaluate(`[...document.querySelectorAll('[data-testid="project-pages-island"] [data-testid="panel-mark"]')].map((mark) => mark.closest('button').dataset.testid)`)
+  check('Files e Diff indicam que abrem no panel', JSON.stringify(marks) === JSON.stringify(['project-pages-files', 'project-page-diff']), marks)
+  await click(TESTID('project-pages-files'))
+  const opened = await exists(TESTID('workspace-tree-panel'))
+  await click(TESTID('project-pages-files'))
+  check('o botão Files abre e fecha a coluna', opened && !(await exists(TESTID('workspace-tree-panel'))) && (await exists(TESTID('project-pages-island'))))
+  await click(TESTID('project-page-backlog'))
+}
+
+async function checkFixedColumn() {
+  await click(TESTID('topbar-view-settings'))
+  await click(TESTID('pages-placement-fixed'))
+  await pressEscape()
+  const column = `${TESTID('project-pages-column')}`
+  const layout = await evaluate(`(() => {
+    const column = ${column}.getBoundingClientRect(), dock = ${TESTID('project-pages-dock')}.getBoundingClientRect(), options = ${TESTID('panel-launcher-files')}.getBoundingClientRect()
+    return { atRight: column.right === innerWidth, atBottom: Math.abs(dock.bottom - innerHeight) <= 1, optionsAbove: options.bottom < dock.top, collapsible: Boolean(${TESTID('project-pages-collapse')}), island: Boolean(${TESTID('project-pages-island')}) }
+  })()`)
+  check('fixo embaixo: opções do panel em cima, páginas completas embaixo', layout.atRight && layout.atBottom && layout.optionsAbove && !layout.collapsible && !layout.island, layout)
+  await click(TESTID('project-page-backlog'))
+  await screenshot('paginas-fixas')
+  await theme('dark')
+  await screenshot('paginas-fixas-escuro')
+  await theme('light')
+  await click(TESTID('panel-launcher-files'))
+  check('abrir Files leva as páginas para o rodapé dele', (await exists(TESTID('workspace-tree-panel'))) && !(await exists(column)) && (await exists(TESTID('project-pages-dock'))) && !(await exists(TESTID('project-pages-collapse'))))
+  await screenshot('paginas-fixas-files')
+  await click(TESTID('project-pages-files'))
+  check('fechar Files devolve a coluna fixa', await exists(column))
+  await click(TESTID('project-page-backlog'))
+  await evaluate(`${STORE('shellLayout')}.reset()`)
+  await sleep(SETTLE_MS)
+}
+
 async function checkIsland({ folder, beta }) {
   await openConversation()
   check('o painel de páginas começa compacto', (await evaluate(`${TESTID('project-pages-island')}?.dataset.slim`)) === 'true')
@@ -212,6 +261,7 @@ async function checkIsland({ folder, beta }) {
   const totals = await evaluate(`${TESTID('project-pages-diff-totals')}?.innerText ?? null`)
   check('expandido mostra as linhas alteradas do projeto', /^\+3\s*\u22121$/.test((totals ?? '').trim()), totals)
   await screenshot('ilha-expandida-claro')
+  await checkIslandOverlay()
   const composerBranch = `document.querySelector('#app').innerText.split('${EXTRA_BRANCH}').length > 2`
   await click(TESTID('project-pages-picker'))
   await until(TESTID('project-pages-branch'))
@@ -278,7 +328,7 @@ async function checkIsland({ folder, beta }) {
   await sleep(SETTLE_MS)
   const dockButtons = () => evaluate(`[...document.querySelectorAll('[data-testid="project-pages-dock"] button')].map((b) => [b.dataset.testid, b.disabled])`)
   const noProject = await dockButtons()
-  check('sem projeto, as páginas ficam desativadas e o seletor ativo', noProject.every(([id, disabled]) => disabled === (id.startsWith('project-page-'))), noProject)
+  check('sem projeto, as páginas ficam desativadas e o seletor ativo', noProject.every(([id, disabled]) => disabled === (id.startsWith('project-page-') || id === 'project-pages-files')), noProject)
   await screenshot('rodape-sem-projeto')
   await click(TESTID('project-pages-picker'))
   const rows = await evaluate(`[...document.querySelectorAll('[data-testid="project-pages-picker-menu"] [role=menuitem] span')].map((name) => ({ name: name.textContent.trim(), shown: name.getBoundingClientRect().width > 0 && name.scrollWidth <= name.clientWidth, inside: name.getBoundingClientRect().right <= innerWidth }))`)
@@ -301,12 +351,53 @@ async function checkCommitRefreshesIsland() {
   await click(TESTID('project-page-diff'))
   const box = TESTID('diff-commit-box')
   await until(`${box}?.querySelector('input')`)
+  // Nada vem marcado para o commit: marca todos os arquivos.
+  await until(`${box}.parentElement.querySelector('[data-file-row]')`)
+  await sleep(SETTLE_MS)
+  await click(`${box}.parentElement.querySelector('input[type=checkbox]')`)
   await evaluate(`${box}.querySelector('input').focus()`)
   await send('Input.insertText', { text: 'registra tudo' })
   await sleep(SETTLE_MS)
   await click(`[...${box}.querySelectorAll('button')].find((button) => button.textContent.includes('Commitar'))`)
   check('o commit feito no Diff atualiza as linhas alteradas do painel', await until(`${STORE('projectPages')}.git.totals?.additions === 0`), await evaluate(`${STORE('projectPages')}.git.totals`))
+  await screenshot('diff-no-panel')
+  await click(TESTID('project-page-diff'))
   await openConversation()
+}
+
+async function checkPanelModes() {
+  const state = () => evaluate(`(() => {
+    const pressed = (id) => document.querySelector('[data-testid="' + id + '"]')?.getAttribute('aria-pressed') === 'true'
+    const shown = (id) => { const element = document.querySelector('[data-testid="' + id + '"]'); return Boolean(element && element.getBoundingClientRect().width > 0) }
+    return { files: pressed('project-pages-files'), diff: pressed('project-page-diff'), column: shown('workspace-tree-panel'), changes: shown('diff-commit-box'), panel: shown('workspace-editor-pane'), diffTab: shown('panel-diff') }
+  })()`)
+  const same = (actual, expected) => JSON.stringify(actual) === JSON.stringify(expected)
+  const CLOSED = { files: false, diff: false, column: false, changes: false, panel: false, diffTab: false }
+  const DIFF = { files: false, diff: true, column: true, changes: true, panel: true, diffTab: true }
+  const FILES = { files: true, diff: false, column: true, changes: false, panel: false, diffTab: false }
+  const expectState = async (name, expected) => {
+    await sleep(SETTLE_MS)
+    const actual = await state()
+    check(name, same(actual, expected), actual)
+  }
+  await click(TESTID('project-page-diff'))
+  await expectState('Diff abre com a coluna em modo diff e só ele marcado', DIFF)
+  await screenshot('modo-diff')
+  await click(TESTID('project-pages-files'))
+  await expectState('Files no modo Diff só alterna a coluna e fecha o Diff', FILES)
+  await evaluate(`${STORE('workspaceTree')}.openFile('app.txt')`)
+  await click(TESTID('project-page-diff'))
+  await expectState('Diff a partir de Files troca o modo', DIFF)
+  await click(TESTID('project-pages-files'))
+  await expectState('voltar a Files mantém o que estava aberto no panel', { ...FILES, panel: true })
+  await screenshot('modo-files')
+  await click(TESTID('project-page-diff'))
+  await click(TESTID('project-page-diff'))
+  await expectState('desativar o Diff fecha o panel e a coluna', CLOSED)
+  await click(TESTID('project-page-diff'))
+  await click(TESTID('workspace-tree-close'))
+  await expectState('fechar a coluna no modo Diff fecha os dois', CLOSED)
+  await evaluate(`${STORE('workspaceTree')}.closeAllFiles()`)
 }
 
 async function checkProviderLimits() {
@@ -430,7 +521,7 @@ const data = await seedData()
 await evaluate(`window.__errs = []; window.addEventListener('error', (e) => window.__errs.push(String(e.message))); window.addEventListener('unhandledrejection', (e) => window.__errs.push(String(e.reason)))`)
 await theme('light')
 
-const scenarios = [checkSidebar, checkFreeThread, checkFirstSend, checkUnread, checkChannelScope, checkCategories, checkIsland, checkCommitRefreshesIsland, checkPlacement, checkGlobalWork, checkNarrow, checkLanguage, checkProviderLimits, checkProjectRemoval]
+const scenarios = [checkSidebar, checkFreeThread, checkFirstSend, checkUnread, checkChannelScope, checkCategories, checkIsland, checkCommitRefreshesIsland, checkPanelModes, checkPlacement, checkFixedColumn, checkGlobalWork, checkNarrow, checkLanguage, checkProviderLimits, checkProjectRemoval]
 for (const scenario of scenarios) {
   try {
     // O aviso de atualização dos CLIs chega a qualquer momento e cobriria a barra.

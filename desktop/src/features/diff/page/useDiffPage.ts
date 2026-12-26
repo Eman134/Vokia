@@ -10,9 +10,17 @@ import { useWorkingChanges } from './useWorkingChanges'
 
 export type DiffSidebarTab = 'changes' | 'history'
 
+export interface DiffPageOptions {
+  embeddedTarget?: () => DiffTarget | null
+  autoMount?: boolean
+  shouldLoad?: () => boolean
+  onMutated?: () => void | Promise<void>
+}
+
 // Monta as partes da página de diff e decide o que recarregar quando o projeto, o escopo ou a aba mudam.
 // Embutida no panel, o alvo vem de quem a abriu e o alvo pendente da página fica para a página.
-export function useDiffPage(embeddedTarget?: () => DiffTarget | null) {
+export function useDiffPage(options: DiffPageOptions = {}) {
+  const { embeddedTarget, autoMount = true, shouldLoad = () => true, onMutated } = options
   const projects = useProjects()
   const error = ref<string | null>(null)
   const tab = ref<DiffSidebarTab>('changes')
@@ -20,7 +28,7 @@ export function useDiffPage(embeddedTarget?: () => DiffTarget | null) {
   const viewer = useDiffViewer()
   const changes = useWorkingChanges(scope, viewer, error)
   const history = useCommitHistory(scope, viewer)
-  const git = useGitActions({ scope, error, refreshAll })
+  const git = useGitActions({ scope, error, refreshAll, onMutated })
   const review = useReviewComment({ scope, filePath: changes.selectedPath, branch: changes.branch })
 
   async function refreshAll(): Promise<void> {
@@ -30,10 +38,12 @@ export function useDiffPage(embeddedTarget?: () => DiffTarget | null) {
 
   const applyOpeningTarget = () => (embeddedTarget ? scope.applyTarget(embeddedTarget()) : scope.applyPendingTarget())
 
-  onMounted(() => {
-    applyOpeningTarget()
-    void refreshAll()
-  })
+  if (autoMount) {
+    onMounted(() => {
+      applyOpeningTarget()
+      void refreshAll()
+    })
+  }
 
   if (embeddedTarget) watch(embeddedTarget, (target) => scope.applyTarget(target))
 
@@ -42,11 +52,12 @@ export function useDiffPage(embeddedTarget?: () => DiffTarget | null) {
     () => {
       scope.reset()
       applyOpeningTarget()
-      void refreshAll()
+      if (shouldLoad()) void refreshAll()
     },
   )
 
   watch([scope.rootPath, scope.baseRef, scope.targetRef], () => {
+    if (!shouldLoad()) return
     void changes.load()
     void git.loadSummary()
     if (tab.value === 'history') {
@@ -55,9 +66,12 @@ export function useDiffPage(embeddedTarget?: () => DiffTarget | null) {
     }
   })
 
-  watch(tab, (next) => void (next === 'history' ? history.reopenSelection() : changes.load()))
+  watch(tab, (next) => {
+    if (!shouldLoad()) return
+    void (next === 'history' ? history.reopenSelection() : changes.load())
+  })
 
-  return { error, tab, scope, viewer, changes, history, git, review, refreshAll }
+  return { error, tab, scope, viewer, changes, history, git, review, refreshAll, applyOpeningTarget }
 }
 
 export type DiffPageState = ReturnType<typeof useDiffPage>

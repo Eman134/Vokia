@@ -115,9 +115,9 @@ export const useQuickRun = defineStore('quick-run', () => {
     }
   }
 
-  function openDiff(run: QuickRunRecord, event?: MouseEvent): void {
+  function openDiff(run: QuickRunRecord): void {
     isOpen.value = false
-    openTarget.diff({ rootPath: run.worktreePath, baseRef: run.baseRef }, event)
+    openTarget.diff({ rootPath: run.worktreePath, baseRef: run.baseRef })
   }
 
   return {

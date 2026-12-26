@@ -13,6 +13,5 @@ export const PAGE_VIEWS: Partial<Record<AppPage, readonly Component[]>> = {
   memoria: [defineAsyncComponent(() => import('../features/memory/MemoriaPage.vue'))],
   'novo-projeto': [defineAsyncComponent(() => import('../features/projects/NovoProjetoPage.vue'))],
   backlog: [defineAsyncComponent(() => import('../features/backlog/TasksPage.vue'))],
-  diff: [defineAsyncComponent(() => import('../features/diff/DiffPage.vue'))],
   mapa: [defineAsyncComponent(() => import('../features/teammap/MapaPage.vue'))],
 }

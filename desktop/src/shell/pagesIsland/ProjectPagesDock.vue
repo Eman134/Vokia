@@ -18,9 +18,9 @@ const pages = useProjectPages()
 
 <template>
   <!-- `w-0 min-w-full`: o rodapé não dita a largura automática da coluna. -->
-  <nav v-if="pages.docked" class="w-0 min-w-full shrink-0 border-t-2 border-line bg-surface-2/40" :aria-label="t('pages.aria')" data-testid="project-pages-dock">
-    <div v-if="layout.dockExpanded" class="flex flex-col px-2 py-2">
-      <ProjectPagesList :collapse-icon="ChevronsDown" :picker-panel-class="PICKER_PANEL_CLASSES" @collapse="layout.patch({ dockExpanded: false })" />
+  <nav v-if="pages.docked || pages.columnFixed" class="w-0 min-w-full shrink-0 border-t-2 border-line bg-surface-2/40" :aria-label="t('pages.aria')" data-testid="project-pages-dock">
+    <div v-if="pages.alwaysComplete || layout.dockExpanded" class="flex flex-col px-2 py-2">
+      <ProjectPagesList :collapse-icon="pages.alwaysComplete ? undefined : ChevronsDown" :picker-panel-class="PICKER_PANEL_CLASSES" @collapse="layout.patch({ dockExpanded: false })" />
     </div>
     <!-- Botões menores: projeto, páginas e expandir cabem numa linha na largura mínima da coluna. -->
     <div v-else class="flex items-center justify-between px-1 py-1 [&>button]:size-7.5 [&>div>button]:size-7.5">

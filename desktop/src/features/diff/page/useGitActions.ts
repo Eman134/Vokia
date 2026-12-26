@@ -20,10 +20,11 @@ interface GitActionsArgs {
   scope: DiffScope
   error: Ref<string | null>
   refreshAll: () => Promise<void>
+  onMutated?: () => void | Promise<void>
 }
 
 // Ações que mudam o repositório (commit, desfazer, sincronizar, trocar de branch) e o resumo do remoto.
-export function useGitActions({ scope, error, refreshAll }: GitActionsArgs) {
+export function useGitActions({ scope, error, refreshAll, onMutated }: GitActionsArgs) {
   const projects = useProjects()
   const projectPages = useProjectPages()
   const summary = ref<GitRepoSummary | null>(null)
@@ -54,6 +55,7 @@ export function useGitActions({ scope, error, refreshAll }: GitActionsArgs) {
     try {
       await action(project.id, scope.activeRootPath.value)
       await refreshAll()
+      await onMutated?.()
       // Branch e linhas alteradas da ilha não têm evento próprio.
       void projectPages.git.refresh()
       return true

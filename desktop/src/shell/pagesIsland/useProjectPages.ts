@@ -7,11 +7,17 @@ import { usePtyTerminals } from '../../features/terminal/usePtyTerminals'
 import { useSidebarScope } from '../../features/workHub/sidebar/useSidebarScope'
 import { useWorkHub } from '../../features/workHub/useWorkHub'
 import { useProjectGit } from '../../features/workspaceTree/useProjectGit'
+import { useSidePanel } from '../../features/sidePanel/useSidePanel'
 import { useWorkspaceTree } from '../../features/workspaceTree/useWorkspaceTree'
 import { VISIBLE_PROJECT_TOOLS, type AppPage } from '../railNav'
+import { useSidebarVisibility } from '../sidebar/useSidebarVisibility'
 import { useNavigation } from '../useNavigation'
 import { useShellLayout } from '../useShellLayout'
 import { usePagePings } from './usePagePings'
+
+// Files não é página: abre a coluna de arquivos ao lado da página atual.
+export const FILES_TARGET = 'files'
+export type ProjectPageTarget = AppPage | typeof FILES_TARGET
 
 const PAGES_WITHOUT_ISLAND: ReadonlySet<AppPage> = new Set(['novo-projeto', 'onboarding'])
 const GLOBAL_PAGES: ReadonlySet<AppPage> = new Set(['inbox', 'estatisticas', 'skills'])
@@ -23,15 +29,18 @@ export const useProjectPages = defineStore('projectPages', () => {
   usePagePings()
   const navigation = useNavigation()
   const layout = useShellLayout()
+  const sidebar = useSidebarVisibility()
   const projects = useProjects()
   const scope = useSidebarScope()
   const workHub = useWorkHub()
   const backlog = useBacklog()
   const terminals = usePtyTerminals()
   const workspaceTree = useWorkspaceTree()
+  const sidePanel = useSidePanel()
   const prototypeEditor = usePrototypeEditor()
+  const isDiffOpen = computed(() => sidePanel.isDiffActive)
   // Página pedida sem projeto definido: abre assim que o usuário escolher um.
-  const pendingPage = ref<AppPage | null>(null)
+  const pendingPage = ref<ProjectPageTarget | null>(null)
   // Projeto escolhido na ilha enquanto a tela é global ou sem projeto, sem sair da aba atual nem de All projects.
   const pickedProjectId = ref<number | null>(null)
 
@@ -83,14 +92,41 @@ export const useProjectPages = defineStore('projectPages', () => {
       !workspaceTree.isEditorPageActive,
   )
   // Com a árvore de arquivos aberta, as páginas vão para o rodapé dela: uma coluna só para ícones sobraria vazia.
-  const inIslandMode = computed(() => available.value && layout.pagesPlacement === 'island')
-  const floating = computed(() => inIslandMode.value && !workspaceTree.visible)
+  const inIslandMode = computed(() => available.value && (layout.pagesPlacement === 'island' || layout.pagesPlacement === 'fixed'))
+  const alwaysComplete = computed(() => layout.pagesPlacement === 'fixed')
+  // Em janela estreita não cabe uma coluna sempre aberta: a ilha assume.
+  const columnFixed = computed(() => inIslandMode.value && alwaysComplete.value && !sidebar.narrow && !workspaceTree.visible)
+  const floating = computed(() => inIslandMode.value && !columnFixed.value && !workspaceTree.visible)
   const docked = computed(() => inIslandMode.value && workspaceTree.visible)
+  const isFilesOpen = computed(() => sidePanel.isFilesActive)
+  const filesAvailable = computed(() => project.value === null || project.value.path.trim() !== '')
   const openTasks = computed(() =>
     project.value !== null && project.value.id === projects.selected?.id ? backlog.items.filter((item) => item.column !== DONE_COLUMN).length : 0,
   )
 
-  async function open(page: AppPage): Promise<void> {
+  const isOpen = (page: AppPage): boolean => (page === 'diff' ? isDiffOpen.value : navigation.page === page)
+
+  async function open(page: ProjectPageTarget): Promise<void> {
+    if (page === FILES_TARGET) {
+      if (isFilesOpen.value || isDiffOpen.value) return sidePanel.toggleFiles()
+      if (project.value === null) {
+        pendingPage.value = page
+        return
+      }
+      if (projects.selected?.id !== project.value.id) await projects.select(project.value.id)
+      sidePanel.openFiles()
+      return
+    }
+    if (page === 'diff') {
+      if (isDiffOpen.value) return sidePanel.closeDiff()
+      if (project.value === null) {
+        pendingPage.value = page
+        return
+      }
+      if (projects.selected?.id !== project.value.id) await projects.select(project.value.id)
+      await sidePanel.openDiff()
+      return
+    }
     if (navigation.page === page) {
       navigation.goTo('work-hub')
       return
@@ -108,8 +144,10 @@ export const useProjectPages = defineStore('projectPages', () => {
     pendingPage.value = null
     pickedProjectId.value = projectId
     if (projects.selected?.id !== projectId) await projects.select(projectId)
-    if (target !== null) navigation.goTo(target)
+    if (target === FILES_TARGET) sidePanel.openFiles()
+    else if (target === 'diff') await sidePanel.openDiff()
+    else if (target !== null) navigation.goTo(target)
   }
 
-  return { project, git, pages, available, floating, docked, openTasks, pendingPage, open, pickProject }
+  return { project, git, pages, available, floating, docked, columnFixed, alwaysComplete, isFilesOpen, filesAvailable, openTasks, isOpen, isDiffOpen, pendingPage, open, pickProject }
 })

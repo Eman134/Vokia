@@ -1,6 +1,5 @@
 import type { InjectionKey, Ref } from 'vue'
 import { INK_FOCUS_CLASSES } from '../../../ui/handDrawn'
-import type { ArtifactSummary } from '../../artifacts/artifactApi'
 import type { WorkspaceGitFileStatus } from '../workspaceTreeApi'
 import type { TreeMenuAction } from './treeMenuActions'
 
@@ -14,10 +13,8 @@ export interface TreeMenuTarget {
 
 export type OpenTreeContextMenu = (event: MouseEvent, target: TreeMenuTarget) => void
 
-// Árvore, lista de alterados e editores abertos compartilham o menu de contexto e o contêiner da navegação por teclado.
+// Árvore e lista de alterados compartilham o menu de contexto e o contêiner da navegação por teclado.
 export const OPEN_TREE_CONTEXT_MENU: InjectionKey<OpenTreeContextMenu> = Symbol('openTreeContextMenu')
-export type OpenArtifactContextMenu = (event: MouseEvent, document: ArtifactSummary) => void
-export const OPEN_ARTIFACT_CONTEXT_MENU: InjectionKey<OpenArtifactContextMenu> = Symbol('openArtifactContextMenu')
 export const TREE_LIST_CONTAINER: InjectionKey<Ref<HTMLElement | undefined>> = Symbol('treeListContainer')
 
 // Letras do git: iguais em qualquer idioma.

@@ -28,23 +28,19 @@ body {
 }
 
 @layer base {
-  * {
-    scrollbar-width: auto;
-    scrollbar-color: color-mix(in srgb, var(--color-muted) 65%, transparent) transparent;
-  }
-
+  /* Não use scrollbar-width/scrollbar-color: no Chromium eles desligam os pseudo-elementos abaixo. */
   *::-webkit-scrollbar {
-    width: 8px;
-    height: 8px;
+    width: 10px;
+    height: 10px;
   }
 
-  *::-webkit-scrollbar-track {
-    background: color-mix(in srgb, var(--color-ink) 5%, transparent);
-    border-radius: 9999px;
+  *::-webkit-scrollbar-track,
+  *::-webkit-scrollbar-corner {
+    background: color-mix(in srgb, var(--color-ink) 6%, transparent);
   }
 
   *::-webkit-scrollbar-thumb {
-    background-color: color-mix(in srgb, var(--color-muted) 65%, transparent);
+    background-color: var(--color-graphite);
     border-radius: 9999px;
   }
 

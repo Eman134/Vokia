@@ -20,7 +20,7 @@ import { useSidePanel } from './useSidePanel'
 const PLUS_ICON = 'M8 3v10M3 8h10'
 
 const MENU_WIDTH_PX = 220
-const MENU_HEIGHT_PX = 340
+const MENU_HEIGHT_PX = 380
 const MENU_EDGE_PX = 8
 const FOCUS_KEYS = new Set(['ArrowLeft', 'ArrowRight', 'Home', 'End'])
 const TAB_CLASSES = 'group relative flex h-8 max-w-[200px] shrink-0 items-center gap-1.5 rounded-t-sm px-2.5 text-caption transition-colors'
@@ -62,7 +62,6 @@ function gitStatusOf(key: string) {
 
 // O menu se encaixa dentro da janela mesmo quando aberto perto da borda.
 function openMenu(event: MouseEvent, path: string): void {
-  if (panelTabKind(path) !== 'file') return
   menu.value = {
     path,
     x: Math.max(MENU_EDGE_PX, Math.min(event.clientX, window.innerWidth - MENU_WIDTH_PX)),

@@ -89,14 +89,17 @@
     "placementTitle": "Show pages in",
     "placement": {
       "island": "Panel",
+      "fixed": "Panel pinned to the bottom",
       "subbar": "SubActionsBar",
       "hidden": "Hidden"
     },
     "placementHint": {
       "island": "On the right, compact by default",
+      "fixed": "Always open on the right, with what to open in the panel above",
       "subbar": "Above the ActionBar",
       "hidden": "Bring back from this button"
     },
+    "opensInPanel": "Opens in the panel",
     "visibleTitle": "Pages",
     "showPage": "Show {page}",
     "hidePage": "Hide {page}"

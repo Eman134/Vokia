@@ -47,7 +47,7 @@ onBeforeUnmount(() => (panel.terminalHost = null))
     <!-- Mantido vivo: escopo, arquivo selecionado e rascunho do comentário sobrevivem a trocar de aba. -->
     <KeepAlive>
       <div v-if="kind === 'diff'" class="@container/page flex min-h-0 min-w-0 flex-1" data-testid="panel-diff">
-        <DiffPage embedded :target="panel.diffTarget" />
+        <DiffPage />
       </div>
     </KeepAlive>
   </section>

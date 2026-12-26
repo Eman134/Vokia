@@ -22,6 +22,9 @@ interface Option {
   run: () => void
 }
 
+// `fixed`: sempre à vista ao lado da página, sem tomar o foco nem sugerir uma opção.
+const props = defineProps<{ fixed?: boolean }>()
+
 const { t } = useI18n()
 const panel = useSidePanel()
 const tree = useWorkspaceTree()
@@ -29,14 +32,14 @@ const artifacts = useArtifacts()
 const root = ref<HTMLElement>()
 
 const options = computed<Option[]>(() => [
-  { id: 'files', icon: FolderTree, label: t('sidePanel.files'), hint: t('sidePanel.filesHint'), disabled: !tree.available, suggested: tree.available, run: panel.openFiles },
+  { id: 'files', icon: FolderTree, label: t('sidePanel.files'), hint: t('sidePanel.filesHint'), disabled: !tree.available, suggested: !props.fixed && tree.available, run: panel.openFiles },
   { id: 'diff', icon: FileDiff, label: t('sidePanel.diff'), hint: t('sidePanel.diffHint'), disabled: !tree.available, suggested: false, run: () => void panel.openDiff() },
-  { id: 'terminal', icon: SquareTerminal, label: t('sidePanel.terminal'), hint: t('sidePanel.terminalHint'), disabled: false, suggested: !tree.available, run: () => void panel.openTerminal() },
+  { id: 'terminal', icon: SquareTerminal, label: t('sidePanel.terminal'), hint: t('sidePanel.terminalHint'), disabled: false, suggested: !props.fixed && !tree.available, run: () => void panel.openTerminal() },
 ])
 const recent = computed(() => artifacts.documents.slice(0, RECENT_ARTIFACTS))
 
 function onKeydown(event: KeyboardEvent): void {
-  if (event.key === 'Escape') return panel.hide()
+  if (event.key === 'Escape' && !props.fixed) return panel.hide()
   if (moveFocusInContainer(root.value, '[data-launcher-item]', event.key, event.target as HTMLElement)) event.preventDefault()
 }
 
@@ -48,7 +51,7 @@ onMounted(async () => {
 </script>
 
 <template>
-  <div ref="root" data-testid="panel-launcher" class="flex min-h-0 flex-1 flex-col gap-1.5 overflow-y-auto bg-paper p-4" @keydown="onKeydown">
+  <div ref="root" data-testid="panel-launcher" class="flex min-h-0 flex-1 flex-col gap-1.5 overflow-y-auto bg-paper" :class="fixed ? 'p-2.5' : 'p-4'" @keydown="onKeydown">
     <p class="px-1 pb-1 text-tiny font-semibold uppercase tracking-wide text-faint">{{ t('sidePanel.choose') }}</p>
     <button
       v-for="option in options"

@@ -3,7 +3,7 @@ import { useI18n } from 'vue-i18n'
 import { ChevronLeft, ChevronRight } from 'lucide-vue-next'
 import UiIcon from '../../ui/UiIcon.vue'
 import { useShellLayout } from '../useShellLayout'
-import { IDLE_CLASSES, SLIM_BUTTON_CLASSES } from './pagesClasses'
+import { IDLE_CLASSES, ISLAND_COMPACT_CLASSES, ISLAND_EXPANDED_CLASSES, SLIM_BUTTON_CLASSES } from './pagesClasses'
 import ProjectPagesIcons from './ProjectPagesIcons.vue'
 import ProjectPagesList from './ProjectPagesList.vue'
 import ProjectPicker from './ProjectPicker.vue'
@@ -23,8 +23,8 @@ const pages = useProjectPages()
 
 <template>
   <Transition name="island" appear>
-    <nav v-if="pages.floating" class="relative z-20 shrink-0" :class="overCanvas ? OVER_CANVAS_CLASSES : COLUMN_CLASSES" :aria-label="t('pages.aria')" data-testid="project-pages-island" :data-slim="!layout.islandExpanded">
-      <div class="island-surface pointer-events-auto relative border border-r-0 border-line bg-surface" :class="layout.islandExpanded ? 'flex w-56.5 flex-col px-2 py-2.5' : 'flex flex-col items-center gap-0.5 px-1.25 py-1.75'">
+    <nav v-if="pages.floating" class="relative z-20 shrink-0" :class="overCanvas ? OVER_CANVAS_CLASSES : [COLUMN_CLASSES, ISLAND_COMPACT_CLASSES]" :aria-label="t('pages.aria')" data-testid="project-pages-island" :data-slim="!layout.islandExpanded">
+      <div class="island-surface pointer-events-auto relative flex flex-col border border-r-0 border-line bg-surface" :class="layout.islandExpanded ? [ISLAND_EXPANDED_CLASSES, 'px-2 py-2.5', !overCanvas && 'float-right'] : 'items-center gap-0.5 px-1.25 py-1.75'">
         <ProjectPagesList v-if="layout.islandExpanded" :collapse-icon="ChevronRight" :picker-panel-class="PICKER_PANEL_CLASSES" @collapse="layout.patch({ islandExpanded: false })" />
         <template v-else>
           <ProjectPicker pinged :trigger-class="`relative ${SLIM_BUTTON_CLASSES} ${IDLE_CLASSES}`" :panel-class="PICKER_PANEL_CLASSES" />

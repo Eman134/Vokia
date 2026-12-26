@@ -2,7 +2,6 @@ import { useNavigation } from '../../shell/useNavigation'
 import { useSidePanel, type DiffTarget } from './useSidePanel'
 
 const ARTIFACTS_PAGE = 'canvas'
-const DIFF_PAGE = 'diff'
 
 // Ctrl/⌘ ou botão do meio pedem a página cheia.
 export function wantsFullPage(event?: MouseEvent | null): boolean {
@@ -19,8 +18,7 @@ export function useOpenTarget() {
     void panel.openArtifact(artifactId)
   }
 
-  function diff(target: DiffTarget, event?: MouseEvent | null): void {
-    if (wantsFullPage(event) || navigation.page === DIFF_PAGE) return navigation.openDiff(target)
+  function diff(target: DiffTarget): void {
     void panel.openDiff(target)
   }
 

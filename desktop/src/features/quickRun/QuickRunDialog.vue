@@ -132,7 +132,7 @@ function openRunThread(quickId: string): void {
                 v-if="run.worktreePath"
                 variant="quiet"
                 size="sm"
-                @press="quickRun.openDiff(run, $event)"
+                @press="quickRun.openDiff(run)"
               >
                 <UiIcon :icon="FileDiff" :size="13" />
                 {{ t('quickRun.openDiff') }}

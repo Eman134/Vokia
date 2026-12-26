@@ -32,6 +32,7 @@ export function useWorkingChanges(scope: DiffScope, viewer: DiffViewer, error: R
   const entries = ref<WorkspaceGitEntry[]>([])
   const selectedPath = ref<string | null>(null)
   const selectedForCommit = ref<Set<string>>(new Set())
+  let selectionScope = ''
 
   const selectedEntry = computed(() => entries.value.find((entry) => entry.path === selectedPath.value) ?? null)
   const allSelected = computed(() => entries.value.length > 0 && entries.value.every((entry) => selectedForCommit.value.has(entry.path)))
@@ -43,6 +44,15 @@ export function useWorkingChanges(scope: DiffScope, viewer: DiffViewer, error: R
   function toggleFile(path: string): void {
     const next = new Set(selectedForCommit.value)
     if (!next.delete(path)) next.add(path)
+    selectedForCommit.value = next
+  }
+
+  function setChecked(paths: readonly string[], checked: boolean): void {
+    const next = new Set(selectedForCommit.value)
+    for (const path of paths) {
+      if (checked) next.add(path)
+      else next.delete(path)
+    }
     selectedForCommit.value = next
   }
 
@@ -78,13 +88,20 @@ export function useWorkingChanges(scope: DiffScope, viewer: DiffViewer, error: R
       isGitRepo.value = status.isGitRepo
       branch.value = status.branch
       entries.value = status.entries
-      selectedForCommit.value = new Set(status.entries.map((entry) => entry.path))
+      keepSelection(`${project.id}:${scope.activeRootPath.value ?? ''}`)
       await reopenSelection()
     } catch (cause) {
       error.value = causeMessage(cause)
     } finally {
       loading.value = false
     }
+  }
+
+  // Nada vem marcado; recarregar preserva o que o usuário marcou, sem levar a marca a outro projeto ou worktree.
+  function keepSelection(scopeKey: string): void {
+    const kept = scopeKey === selectionScope ? entries.value.filter((entry) => selectedForCommit.value.has(entry.path)) : []
+    selectedForCommit.value = new Set(kept.map((entry) => entry.path))
+    selectionScope = scopeKey
   }
 
   // Mantém o arquivo aberto se ele ainda mudou; senão abre o primeiro da lista.
@@ -98,7 +115,7 @@ export function useWorkingChanges(scope: DiffScope, viewer: DiffViewer, error: R
     await selectFile(stillChanged ? selectedPath.value! : entries.value[0].path)
   }
 
-  return { loading, isGitRepo, branch, entries, selectedPath, selectedEntry, selectedForCommit, allSelected, toggleAll, toggleFile, selectFile, load }
+  return { loading, isGitRepo, branch, entries, selectedPath, selectedEntry, selectedForCommit, allSelected, toggleAll, toggleFile, setChecked, selectFile, load }
 }
 
 export type WorkingChanges = ReturnType<typeof useWorkingChanges>

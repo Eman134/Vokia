@@ -34,6 +34,8 @@ const { evaluate, send, clickElement } = cdp
 const visible = (id) => evaluate(VISIBLE(id))
 const until = (js) => waitUntil(() => evaluate(js), LOAD_TIMEOUT_MS)
 async function click(id) {
+  // O aviso de atualização dos CLIs chega a qualquer momento e cobre a barra do panel.
+  await dismissCornerOverlays(evaluate)
   await clickElement(BY_TESTID(id))
   await sleep(SETTLE_MS)
 }

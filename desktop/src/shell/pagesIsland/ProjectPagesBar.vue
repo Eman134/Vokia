@@ -1,13 +1,13 @@
 <script setup lang="ts">
 import { useI18n } from 'vue-i18n'
-import { ChevronDown } from 'lucide-vue-next'
+import { ChevronDown, FolderTree } from 'lucide-vue-next'
 import UiIcon from '../../ui/UiIcon.vue'
 import UiTooltip from '../../ui/UiTooltip.vue'
 import { INK_FOCUS_CLASSES } from '../../ui/handDrawn'
-import { useNavigation } from '../useNavigation'
 import DiffTotals from './DiffTotals.vue'
+import PanelMark from './PanelMark.vue'
 import ProjectPicker from './ProjectPicker.vue'
-import { useProjectPages } from './useProjectPages'
+import { FILES_TARGET, useProjectPages } from './useProjectPages'
 
 const BUTTON_CLASSES = `inline-flex h-8 min-w-0 shrink-0 cursor-pointer items-center gap-1.5 whitespace-nowrap rounded-full px-2.5 text-caption transition-colors motion-reduce:transition-none ${INK_FOCUS_CLASSES}`
 
@@ -15,7 +15,6 @@ const BUTTON_CLASSES = `inline-flex h-8 min-w-0 shrink-0 cursor-pointer items-ce
 defineProps<{ compact: boolean }>()
 
 const { t } = useI18n()
-const navigation = useNavigation()
 const pages = useProjectPages()
 </script>
 
@@ -30,8 +29,8 @@ const pages = useProjectPages()
       <button
         type="button"
         :data-testid="`project-page-${item.page}`"
-        :class="[BUTTON_CLASSES, navigation.page === item.page ? 'bg-surface-2 text-ink' : 'text-muted hover:bg-hover hover:text-ink']"
-        :aria-pressed="navigation.page === item.page"
+        :class="[BUTTON_CLASSES, pages.isOpen(item.page) ? 'bg-surface-2 text-ink' : 'text-muted hover:bg-hover hover:text-ink']"
+        :aria-pressed="pages.isOpen(item.page)"
         :aria-label="item.label"
         @click="pages.open(item.page)"
       >
@@ -39,6 +38,23 @@ const pages = useProjectPages()
         <template v-if="!compact">
           <span class="truncate max-lg:hidden">{{ item.label }}</span>
           <DiffTotals v-if="item.page === 'diff'" class="max-md:hidden" />
+          <PanelMark v-if="item.page === 'diff'" class="max-lg:hidden" />
+        </template>
+      </button>
+    </UiTooltip>
+    <UiTooltip v-if="pages.filesAvailable" :text="t('sidePanel.files')">
+      <button
+        type="button"
+        data-testid="project-pages-files"
+        :class="[BUTTON_CLASSES, pages.isFilesOpen ? 'bg-surface-2 text-ink' : 'text-muted hover:bg-hover hover:text-ink']"
+        :aria-pressed="pages.isFilesOpen"
+        :aria-label="t('sidePanel.files')"
+        @click="pages.open(FILES_TARGET)"
+      >
+        <UiIcon :icon="FolderTree" :size="15" class="shrink-0" />
+        <template v-if="!compact">
+          <span class="truncate max-lg:hidden">{{ t('sidePanel.files') }}</span>
+          <PanelMark class="max-lg:hidden" />
         </template>
       </button>
     </UiTooltip>

@@ -26,7 +26,10 @@ export const SUB_PILL_CLASSES =
 export const PILL_ULTRA_CLASSES =
   'pointer-events-auto relative flex flex-col items-stretch gap-2 rounded-[28px] border border-line bg-surface px-3 py-2.5 shadow-bar'
 // O conteúdo some aos poucos antes da barra, em vez de aparecer cortado atrás dela; não captura o ponteiro.
-export const BAR_FADE_CLASSES = `pointer-events-none fixed z-30 bottom-0 left-[var(--rail-w,0px)] right-[var(--side-w,0px)] h-24 bg-linear-to-t from-bg to-transparent transition-[left] ${BAR_MOTION_CLASSES}`
+export const BAR_FADE_CLASSES = `pointer-events-none fixed z-30 left-[var(--rail-w,0px)] right-[var(--side-w,0px)] h-24 bg-linear-to-t from-bg to-transparent transition-[left] ${BAR_MOTION_CLASSES}`
+export const BAR_FADE_EDGE_CLASSES = 'bottom-0'
+// O quadro rola na horizontal rente ao rodapé: o degradê para acima da barra de rolagem (10px) para não apagá-la.
+export const BAR_FADE_ABOVE_SCROLLBAR_CLASSES = 'bottom-2.5'
 export const BAR_SPRING = { duration: 0.22, ease: [0.22, 1, 0.36, 1] } as const
 // Rótulo do recolhimento do texto de status (overflow-hidden), enquanto a pílula muda de tamanho.
 export const BAR_COLLAPSE_TOTAL_MS = 240

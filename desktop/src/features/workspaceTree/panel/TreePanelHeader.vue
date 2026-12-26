@@ -4,13 +4,19 @@ import { useI18n } from 'vue-i18n'
 import UiCloseButton from '../../../ui/UiCloseButton.vue'
 import UiIcon from '../../../ui/UiIcon.vue'
 import UiTooltip from '../../../ui/UiTooltip.vue'
+import { usePanelDiff } from '../../diff/page/usePanelDiff'
 import { useWorkspaceTree } from '../useWorkspaceTree'
-import OnlyChangedToggle from './OnlyChangedToggle.vue'
 import { ICON_BTN_CLASSES } from './treePanelShared'
 import WorkspaceScopeSelector from './WorkspaceScopeSelector.vue'
 
 const { t } = useI18n()
 const tree = useWorkspaceTree()
+const panelDiff = usePanelDiff()
+
+function refresh(): void {
+  void tree.refreshAll()
+  if (panelDiff.active) void panelDiff.page.refreshAll()
+}
 </script>
 
 <template>
@@ -18,15 +24,13 @@ const tree = useWorkspaceTree()
     <WorkspaceScopeSelector class="min-w-0 flex-1" />
 
     <div class="flex shrink-0 items-center gap-0.5">
-      <OnlyChangedToggle v-if="tree.hasGit" />
-
       <UiTooltip :text="t('workspaceTree.refresh')">
         <button
           type="button"
           :class="ICON_BTN_CLASSES"
           :aria-label="t('workspaceTree.refresh')"
           data-testid="workspace-tree-refresh"
-          @click="tree.refreshAll()"
+          @click="refresh"
         >
           <UiIcon :icon="RefreshCw" :size="13" />
         </button>

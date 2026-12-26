@@ -2,15 +2,14 @@ import { ref } from 'vue'
 
 const DRAG_START_DISTANCE_PX = 6
 const COMPOSER_DROP_ZONE_SELECTOR = '[data-composer-drop-zone]'
-export const ARTIFACT_DROP_PREFIX = 'vokia-artifact://'
 
-type DropHandler = (payload: string) => void | Promise<void>
+type DropHandler = (absolutePath: string) => void | Promise<void>
 
 function isOverComposer(x: number, y: number): boolean {
   return Boolean(document.elementFromPoint(x, y)?.closest(COMPOSER_DROP_ZONE_SELECTOR))
 }
 
-// Arrastar um arquivo ou artefato do Painel até o campo de mensagem vira menção; o clique que encerra o arrasto não abre o item.
+// Arrastar um arquivo do Painel até o campo de mensagem vira menção; o clique que encerra o arrasto não abre o item.
 export function useFileDrag(absolutePathOf: (relativePath: string) => string) {
   const draggingFilePath = ref<string | null>(null)
   const dragPointer = ref<{ x: number; y: number } | null>(null)
@@ -36,7 +35,7 @@ export function useFileDrag(absolutePathOf: (relativePath: string) => string) {
     return suppressed
   }
 
-  function startPayloadDrag(label: string, dropPayload: string, event: PointerEvent): void {
+  function startFileDrag(relativePath: string, event: PointerEvent): void {
     if (event.button !== 0) return
     stopActiveDrag?.()
     const start = { x: event.clientX, y: event.clientY }
@@ -62,7 +61,7 @@ export function useFileDrag(absolutePathOf: (relativePath: string) => string) {
       previousCursor = document.body.style.cursor
       document.body.style.cursor = 'grabbing'
       document.body.classList.add('select-none')
-      draggingFilePath.value = label
+      draggingFilePath.value = relativePath
     }
 
     const onMove = (move: PointerEvent): void => {
@@ -80,21 +79,13 @@ export function useFileDrag(absolutePathOf: (relativePath: string) => string) {
         suppressedClick = true
         requestAnimationFrame(() => (suppressedClick = false))
       }
-      if (droppedOnComposer && dropHandler) void dropHandler(dropPayload)
+      if (droppedOnComposer && dropHandler) void dropHandler(absolutePathOf(relativePath))
     }
 
     stopActiveDrag = cleanup
     window.addEventListener('pointermove', onMove)
     window.addEventListener('pointerup', onUp)
     window.addEventListener('pointercancel', cleanup)
-  }
-
-  function startFileDrag(relativePath: string, event: PointerEvent): void {
-    startPayloadDrag(relativePath, absolutePathOf(relativePath), event)
-  }
-
-  function startArtifactDrag(artifactId: string, title: string, event: PointerEvent): void {
-    startPayloadDrag(title, `${ARTIFACT_DROP_PREFIX}${artifactId}|${title}`, event)
   }
 
   function stop(): void {
@@ -109,7 +100,6 @@ export function useFileDrag(absolutePathOf: (relativePath: string) => string) {
     registerComposerDropHandler,
     consumeSuppressedClick,
     startFileDrag,
-    startArtifactDrag,
     stop,
   }
 }

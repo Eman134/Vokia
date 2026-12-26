@@ -2,9 +2,8 @@ import { computed, onMounted, onUnmounted, ref } from 'vue'
 import { listenFileDrops } from '../../attachments/windowFileDrops'
 import { useProjects } from '../../projects/useProjects'
 import { fileBasename, fileIconSpec } from '../../workspaceTree/filePresentation'
-import { ARTIFACT_DROP_PREFIX } from '../../workspaceTree/store/useFileDrag'
 import { useWorkspaceTree } from '../../workspaceTree/useWorkspaceTree'
-import { artifactToken, fileToken } from '../draftTokens'
+import { fileToken } from '../draftTokens'
 import type { ComposerAttachments } from '../composer/composerTypes'
 
 const VOKIA_FILE_MIME = 'application/x-vokia-file'
@@ -85,16 +84,8 @@ export function useWorkspaceFileDrop({ attachments, disabled, insertText }: File
   let stopWindowDrops: (() => void) | undefined
 
   onMounted(() => {
-    unregisterDropHandler = workspaceTree.registerComposerDropHandler(async (payload) => {
-      if (disabled()) return
-      if (payload.startsWith(ARTIFACT_DROP_PREFIX)) {
-        const rest = payload.slice(ARTIFACT_DROP_PREFIX.length)
-        const sep = rest.indexOf('|')
-        const id = sep >= 0 ? rest.slice(0, sep) : rest
-        insertText(artifactToken(id))
-        return
-      }
-      insertFileMention(payload)
+    unregisterDropHandler = workspaceTree.registerComposerDropHandler((absolutePath) => {
+      if (!disabled()) insertFileMention(absolutePath)
     })
     stopWindowDrops = listenFileDrops({
       onHover(over) {

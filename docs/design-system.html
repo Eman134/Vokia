@@ -42,6 +42,9 @@
       --color-warn-text: light-dark(#a55917, #ffa257);
       --color-warn-soft: light-dark(#fdf0e4, #38281c);
       --color-danger: light-dark(#be3c2f, #ff7f70);
+      --color-git-modified: light-dark(#e8710a, #ffa257);
+      --color-git-added: light-dark(#16a34a, #5fd08e);
+      --color-git-deleted: light-dark(#e5252a, #ff7f70);
 
       /* Grade, post-it e marca-texto */
       --color-dot: light-dark(#e3e3e8, #2c2a27);
@@ -241,14 +244,10 @@
       text-rendering: optimizeLegibility;
     }
 
-    * {
-      scrollbar-width: thin;
-      scrollbar-color: var(--color-line) transparent;
-    }
-    *::-webkit-scrollbar { width: 6px; height: 6px; }
-    *::-webkit-scrollbar-track { background: transparent; }
-    *::-webkit-scrollbar-thumb { background-color: var(--color-line); border-radius: 9999px; }
-    *::-webkit-scrollbar-thumb:hover { background-color: var(--color-faint); }
+    *::-webkit-scrollbar { width: 10px; height: 10px; }
+    *::-webkit-scrollbar-track, *::-webkit-scrollbar-corner { background: color-mix(in srgb, var(--color-ink) 6%, transparent); }
+    *::-webkit-scrollbar-thumb { background-color: var(--color-graphite); border-radius: 9999px; }
+    *::-webkit-scrollbar-thumb:hover { background-color: var(--color-muted); }
 
     button:not(:disabled), [role="button"]:not([aria-disabled="true"]) { cursor: pointer; }
     button:disabled { cursor: not-allowed; }
@@ -2801,6 +2800,9 @@
             ['--color-warn-text', '#a55917', '#ffa257', 'Texto de aviso acessível'],
             ['--color-warn-soft', '#fdf0e4', '#38281c', 'Fundo suave de aviso'],
             ['--color-danger', '#be3c2f', '#ff7f70', 'Erro e ação destrutiva'],
+            ['--color-git-modified', '#e8710a', '#ffa257', 'Arquivo modificado no git'],
+            ['--color-git-added', '#16a34a', '#5fd08e', 'Arquivo novo no git'],
+            ['--color-git-deleted', '#e5252a', '#ff7f70', 'Arquivo apagado no git'],
           ],
         },
         {

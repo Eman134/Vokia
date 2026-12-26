@@ -23,7 +23,7 @@ const parentPath = computed<string | null>(() => {
 })
 
 const ROW_CLASSES =
-  'group flex h-6.5 w-full cursor-pointer items-center gap-1.5 rounded-sm pr-2 text-left text-caption transition-colors hover:bg-hover focus-visible:outline-2 focus-visible:outline-ink-pen'
+  'group flex h-6.5 w-full cursor-pointer items-center gap-1.5 rounded-sm pr-2 text-left text-caption transition-colors hover:bg-hover focus:outline-none focus-visible:bg-accent-soft'
 
 const expanded = computed(() => props.entry.isDir && tree.expandedDirs.has(props.entry.relativePath))
 const loading = computed(() => props.entry.isDir && tree.loadingDirs.has(props.entry.relativePath))

@@ -44,9 +44,9 @@ function toggleMemory(projectId: number): void {
       type="button"
       data-testid="topbar-files-button"
       :aria-label="t('sidePanel.toggleFiles')"
-      :aria-pressed="panel.filesShown"
-      :class="[TOOL_BUTTON_CLASSES, panel.filesShown ? TOOL_ACTIVE_CLASSES : TOOL_IDLE_CLASSES]"
-      @click="tree.toggleOpen()"
+      :aria-pressed="panel.isFilesActive"
+      :class="[TOOL_BUTTON_CLASSES, panel.isFilesActive ? TOOL_ACTIVE_CLASSES : TOOL_IDLE_CLASSES]"
+      @click="panel.toggleFiles()"
     >
       <UiIcon :icon="FolderTree" :size="14" />
       <span v-if="tree.changedCount > 0" data-testid="topbar-files-count" :class="[BADGE_CLASSES, 'bg-warn/20 text-warn-text']">{{ tree.changedCount }}</span>

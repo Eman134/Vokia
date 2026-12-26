@@ -1,16 +1,19 @@
 <script setup lang="ts">
+import { Search } from 'lucide-vue-next'
 import { computed, provide, ref } from 'vue'
 import { useI18n } from 'vue-i18n'
 import { moveFocusInContainer } from '../../ui/keyboardNav'
 import { HIDDEN_SCROLLBAR_CLASSES } from '../../ui/pageLayout'
+import UiIcon from '../../ui/UiIcon.vue'
+import UiTooltip from '../../ui/UiTooltip.vue'
+import DiffSidebar from '../diff/page/DiffSidebar.vue'
+import { usePanelDiff } from '../diff/page/usePanelDiff'
 import { useSidePanel } from '../sidePanel/useSidePanel'
-import ChangedFilesList from './panel/ChangedFilesList.vue'
 import FileDragGhost from './panel/FileDragGhost.vue'
-import OpenEditorsList from './panel/OpenEditorsList.vue'
-import PanelArtifactMenu from './panel/PanelArtifactMenu.vue'
 import TreeContextMenu from './panel/TreeContextMenu.vue'
 import TreePanelHeader from './panel/TreePanelHeader.vue'
-import { OPEN_ARTIFACT_CONTEXT_MENU, OPEN_TREE_CONTEXT_MENU, TREE_LIST_CONTAINER } from './panel/treePanelShared'
+import TreePanelModeTabs from './panel/TreePanelModeTabs.vue'
+import { OPEN_TREE_CONTEXT_MENU, TREE_LIST_CONTAINER } from './panel/treePanelShared'
 import { usePanelResize } from './panel/usePanelResize'
 import WorkspaceSearchResults from './panel/WorkspaceSearchResults.vue'
 import { AUTO_WIDTH_STYLE } from './store/usePanelLayout'
@@ -22,17 +25,20 @@ const COLUMN_CLASSES = 'relative flex h-full min-h-0 max-w-[45vw] shrink-0 flex-
 const { t } = useI18n()
 const tree = useWorkspaceTree()
 const sidePanel = useSidePanel()
+const panelDiff = usePanelDiff()
 const treeContainer = ref<HTMLElement>()
 const contextMenu = ref<InstanceType<typeof TreeContextMenu>>()
-const artifactMenu = ref<InstanceType<typeof PanelArtifactMenu>>()
 const { startResize } = usePanelResize()
 
 provide(TREE_LIST_CONTAINER, treeContainer)
 provide(OPEN_TREE_CONTEXT_MENU, (event, target) => void contextMenu.value?.openAt(event, target))
-provide(OPEN_ARTIFACT_CONTEXT_MENU, (event, document) => artifactMenu.value?.openAt(event, document))
 
 const widthStyle = computed(() => (tree.width === null ? AUTO_WIDTH_STYLE : { width: `${tree.width}px` }))
-
+const isChangesMode = computed(() => tree.onlyChanged && !tree.dirError && panelDiff.page.tab.value === 'changes')
+const isHistoryMode = computed(() => tree.onlyChanged && !tree.dirError && panelDiff.page.tab.value === 'history')
+const someSelected = computed(
+  () => panelDiff.page.changes.selectedForCommit.value.size > 0 && !panelDiff.page.changes.allSelected.value,
+)
 const rootEntries = computed(() => {
   const list = tree.childrenByDir[''] ?? []
   const query = tree.filterQuery.trim().toLowerCase()
@@ -52,29 +58,50 @@ function onFilterKeydown(event: KeyboardEvent): void {
 
     <!-- `w-0 min-w-full`: cabeçalho e trechos de busca não ditam a largura automática. -->
     <TreePanelHeader class="w-0 min-w-full" />
+    <TreePanelModeTabs class="w-0 min-w-full" />
 
-    <div class="border-b border-line px-2 py-1.5">
-      <input
-        v-model="tree.filterQuery"
-        type="search"
-        :placeholder="t('workspaceTree.filterPlaceholder')"
-        :aria-label="t('workspaceTree.filterPlaceholder')"
-        data-testid="workspace-tree-filter"
-        class="h-7 w-full rounded-sm border border-line bg-paper px-2 text-caption text-ink placeholder:text-muted focus:border-accent focus:outline-none"
-        @keydown="onFilterKeydown"
-      />
+    <div v-if="!isHistoryMode" class="flex shrink-0 items-center gap-2 border-b border-line px-2 py-1.5">
+      <UiTooltip v-if="isChangesMode" :text="t('diffPage.selectAllFiles')">
+        <input
+          type="checkbox"
+          :checked="panelDiff.page.changes.allSelected.value"
+          :indeterminate="someSelected"
+          :aria-label="t('diffPage.selectAllFiles')"
+          data-testid="diff-select-all"
+          class="ml-1 size-3.5 shrink-0 cursor-pointer accent-accent"
+          @change="panelDiff.page.changes.toggleAll"
+        />
+      </UiTooltip>
+      <div class="relative flex min-w-0 flex-1 items-center">
+        <UiIcon :icon="Search" :size="13" class="pointer-events-none absolute left-2 text-muted" />
+        <input
+          v-model="tree.filterQuery"
+          type="search"
+          :placeholder="t('workspaceTree.filterShortPlaceholder')"
+          :aria-label="t('workspaceTree.filterPlaceholder')"
+          data-testid="workspace-tree-filter"
+          class="h-7 w-full rounded-sm border border-line bg-paper pl-7 pr-2 text-caption text-ink placeholder:text-muted focus:border-accent focus:outline-none"
+          @keydown="onFilterKeydown"
+        />
+      </div>
     </div>
 
-    <OpenEditorsList />
-
+    <div v-if="tree.onlyChanged && !tree.dirError" ref="treeContainer" class="flex min-h-0 flex-1 flex-col">
+      <DiffSidebar
+        :page="panelDiff.page"
+        flush
+        :filter-query="tree.filterQuery"
+        enable-file-drag
+      />
+    </div>
     <div
+      v-else
       ref="treeContainer"
-      :role="tree.onlyChanged ? 'listbox' : 'tree'"
-      :aria-label="tree.onlyChanged ? t('workspaceTree.onlyChanged') : t('workspaceTree.title')"
+      role="tree"
+      :aria-label="t('workspaceTree.title')"
       :class="`min-h-0 flex-1 overflow-y-auto py-1.5 ${HIDDEN_SCROLLBAR_CLASSES}`"
     >
       <p v-if="tree.dirError" class="px-3 py-2 text-caption text-danger">{{ tree.dirError }}</p>
-      <ChangedFilesList v-else-if="tree.onlyChanged" />
       <div v-else-if="tree.filterQuery.trim().length >= 2" class="w-0 min-w-full">
         <WorkspaceSearchResults :query="tree.filterQuery" />
       </div>
@@ -87,7 +114,6 @@ function onFilterKeydown(event: KeyboardEvent): void {
     <slot name="footer" />
 
     <TreeContextMenu ref="contextMenu" />
-    <PanelArtifactMenu ref="artifactMenu" />
     <FileDragGhost />
   </aside>
 </template>

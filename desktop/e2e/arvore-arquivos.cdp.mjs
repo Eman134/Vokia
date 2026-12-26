@@ -1,6 +1,6 @@
 // E2E do painel da árvore de arquivos. Uso (via arvore-arquivos-rodar.sh): node e2e/arvore-arquivos.cdp.mjs
 // App Tauri real num projeto git descartável: coluna Files, filtro, teclado, menu de contexto, alterados,
-// editores abertos, arrasto de arquivo, redimensionamento e troca de idioma. Teclado e mouse reais do CDP.
+// abas do panel, arrasto de arquivo, redimensionamento e troca de idioma. Teclado e mouse reais do CDP.
 import { rmSync } from 'node:fs'
 import { waitUntil } from './cdp-comum.mjs'
 import { createVisualRun } from './frontend-visual-comum.mjs'
@@ -17,6 +17,8 @@ const UNTRACKED_FILE = 'novo.txt'
 const FILTER_TEXT = 'notes'
 const DRAG_DISTANCE_PX = 40
 const RESIZE_DELTA_PX = 60
+const CTRL = 2
+const SHIFT = 8
 const GLOBALS_JS = `document.querySelector('#app').__vue_app__.config.globalProperties`
 const I18N_JS = `${GLOBALS_JS}.$i18n`
 const T_JS = `${GLOBALS_JS}.$t`
@@ -28,8 +30,11 @@ const NODE = (path) => BY_TESTID(`tree-node-${path}`)
 const CHANGED = (path) => BY_TESTID(`tree-changed-${path}`)
 const MENU = BY_TESTID('workspace-tree-context-menu')
 const MENU_ACTION = (action) => `${MENU}?.querySelector('[data-tree-menu-action=${action}]')`
-const OPEN_EDITORS = BY_TESTID('workspace-open-editors')
-const OPEN_EDITOR_ITEMS = `[...(${OPEN_EDITORS}?.querySelectorAll('[data-open-editor-item]') ?? [])]`
+const PANEL_TABS = `[...document.querySelectorAll('[data-testid="panel-tab-file"] [role=tab]')]`
+const TAB_MENU_ACTION = (action) => `[...(${BY_TESTID('editor-tab-context-menu')}?.querySelectorAll('[role=menuitem]') ?? [])].find((b) => b.textContent.trim() === ${T_JS}('workspaceTree.tabMenu.${action}'))`
+
+const SIDE_JS = STORE_JS('sidePanel')
+const DIFF_TAB = BY_TESTID('panel-tab-diff')
 
 const run = createVisualRun({
   outDir: OUT_DIR,
@@ -46,9 +51,9 @@ const exists = (js) => evaluate(`Boolean(${js})`)
 const activeTestId = () => evaluate(`document.activeElement?.dataset?.testid ?? null`)
 const centerOf = (js) => evaluate(`(() => { const b = ${js}.getBoundingClientRect(); return { x: b.left + b.width / 2, y: b.top + b.height / 2 } })()`)
 
-async function pressKey(key, code, keyCode) {
-  await send('Input.dispatchKeyEvent', { type: 'keyDown', key, code, windowsVirtualKeyCode: keyCode })
-  await send('Input.dispatchKeyEvent', { type: 'keyUp', key, code, windowsVirtualKeyCode: keyCode })
+async function pressKey(key, code, keyCode, modifiers = 0) {
+  await send('Input.dispatchKeyEvent', { type: 'keyDown', key, code, windowsVirtualKeyCode: keyCode, modifiers })
+  await send('Input.dispatchKeyEvent', { type: 'keyUp', key, code, windowsVirtualKeyCode: keyCode, modifiers })
   await sleep(SETTLE_MS)
 }
 const pressEscape = () => pressKey('Escape', 'Escape', 27)
@@ -58,6 +63,14 @@ const pressArrowRight = () => pressKey('ArrowRight', 'ArrowRight', 39)
 
 async function mouse(type, point, button = 'left', buttons = 0) {
   await send('Input.dispatchMouseEvent', { type, x: point.x, y: point.y, button, buttons, clickCount: 1 })
+}
+
+async function clickWith(js, modifiers) {
+  const point = await centerOf(js)
+  for (const type of ['mousePressed', 'mouseReleased']) {
+    await send('Input.dispatchMouseEvent', { type, x: point.x, y: point.y, button: 'left', clickCount: 1, modifiers })
+  }
+  await sleep(SETTLE_MS)
 }
 
 async function rightClick(js) {
@@ -83,6 +96,8 @@ async function openColumn() {
   await waitUntil(() => exists(NODE(NOTES_FILE)), LOAD_TIMEOUT_MS)
   await sleep(SETTLE_MS)
 }
+
+const diffState = () => evaluate(`({ diff: ${SIDE_JS}.isDiffActive, onlyChanged: ${TREE_JS}.onlyChanged })`)
 
 async function checkColumnAndHeader() {
   await openColumn()
@@ -142,37 +157,91 @@ async function checkOpenFromMenu() {
   await rightClick(NODE(NOTES_FILE))
   await clickElement(MENU_ACTION('open'))
   await waitUntil(() => evaluate(`${TREE_JS}.fileData?.relativePath === ${JSON.stringify(NOTES_FILE)}`), LOAD_TIMEOUT_MS)
-  info('estado após abrir pelo menu', await evaluate(`({ active: ${TREE_JS}.activeFilePath, open: [...${TREE_JS}.openFiles], items: ${OPEN_EDITOR_ITEMS}.map((b) => b.title) })`))
+  info('estado após abrir pelo menu', await evaluate(`({ active: ${TREE_JS}.activeFilePath, open: [...${TREE_JS}.openFiles], items: ${PANEL_TABS}.map((b) => b.title) })`))
   check('abrir pelo menu abre o arquivo no panel, com a coluna ao lado', (await evaluate(`${TREE_JS}.activeFilePath`)) === NOTES_FILE && (await exists(BY_TESTID('workspace-editor-pane'))) && (await exists(PANEL)))
-  check('o arquivo aparece em editores abertos', (await evaluate(`${OPEN_EDITOR_ITEMS}.map((b) => b.title)`)).includes(NOTES_FILE))
-  await rightClick(`${OPEN_EDITOR_ITEMS}.find((b) => b.title === ${JSON.stringify(NOTES_FILE)})`)
-  check('o menu de um editor aberto traz fixar e fechar a aba', (await exists(MENU_ACTION('pinTab'))) && (await exists(MENU_ACTION('closeTab'))))
-  await clickElement(MENU_ACTION('pinTab'))
+  check('o arquivo aparece nas abas do panel', (await evaluate(`${PANEL_TABS}.map((b) => b.title)`)).includes(NOTES_FILE))
+  await rightClick(`${PANEL_TABS}.find((b) => b.title === ${JSON.stringify(NOTES_FILE)})`)
+  check('o menu de uma aba traz fixar e fechar', (await exists(TAB_MENU_ACTION('pin'))) && (await exists(TAB_MENU_ACTION('close'))))
+  await clickElement(TAB_MENU_ACTION('pin'))
   check('fixar pelo menu fixa a aba', await evaluate(`${TREE_JS}.pinnedFiles.has(${JSON.stringify(NOTES_FILE)})`))
-  await screenshot('arvore-editores-abertos')
+  await screenshot('arvore-abas')
 }
 
 async function checkChangedList() {
   await clickElement(BY_TESTID('workspace-tree-only-changed'))
+  await waitUntil(() => exists(CHANGED(CODE_FILE)), LOAD_TIMEOUT_MS)
+  check('os arquivos alterados vêm desmarcados', await evaluate(`[...${PANEL}.querySelectorAll('input[type=checkbox]')].every((box) => !box.checked)`))
   const letters = await evaluate(`[${JSON.stringify(CODE_FILE)}, ${JSON.stringify(UNTRACKED_FILE)}].map((p) => document.querySelector('[data-testid="tree-changed-' + p + '"]')?.lastElementChild?.textContent.trim() ?? null)`)
   check('só alterados lista o modificado (M) e o novo (U)', letters[0] === 'M' && letters[1] === 'U', letters)
   await clickElement(CHANGED(CODE_FILE))
-  await waitUntil(() => evaluate(`${TREE_JS}.fileData?.relativePath === ${JSON.stringify(CODE_FILE)}`), LOAD_TIMEOUT_MS)
-  check('clicar num alterado abre o arquivo', (await evaluate(`${TREE_JS}.activeFilePath`)) === CODE_FILE)
+  await sleep(SETTLE_MS)
+  check('clicar num alterado o seleciona no diff', (await evaluate(`${CHANGED(CODE_FILE)}.getAttribute('aria-selected') === 'true' && ${SIDE_JS}.isDiffActive`)) === true)
   // A lista vem ordenada com o novo arquivo antes do modificado: do último, a seta para cima sobe um item.
   await evaluate(`${CHANGED(CODE_FILE)}.focus()`)
   await pressArrowUp()
   check('setas percorrem a lista de alterados', (await activeTestId()) === `tree-changed-${UNTRACKED_FILE}`)
+  await checkMultiSelect()
   await clickElement(BY_TESTID('workspace-tree-only-changed'))
+  await sleep(SETTLE_MS)
+  const left = await diffState()
+  check('sair do modo de alterados fecha a aba de diff', !left.diff && !left.onlyChanged, left)
+}
+
+// A lista traz o arquivo novo antes do modificado.
+async function checkMultiSelect() {
+  const checked = () => evaluate(`[...${PANEL}.querySelectorAll('[data-file-path] input')].map((box) => box.checked)`)
+  const is = async (label, expected) => {
+    const found = await checked()
+    check(label, JSON.stringify(found) === JSON.stringify(expected), found)
+  }
+  await clickWith(CHANGED(UNTRACKED_FILE), CTRL)
+  await is('Ctrl+clique marca um arquivo', [true, false])
+  await clickWith(CHANGED(UNTRACKED_FILE), CTRL)
+  await is('Ctrl+clique de novo desmarca', [false, false])
+  await clickWith(CHANGED(CODE_FILE), SHIFT)
+  await is('Shift+clique marca o intervalo', [true, true])
+  await clickElement(`${PANEL}.querySelector('[data-file-path="${CODE_FILE}"] input')`)
+  await is('clique na caixa desmarca só ela', [true, false])
+  await evaluate(`${CHANGED(CODE_FILE)}.focus()`)
+  await pressKey(' ', 'Space', 32)
+  await is('Espaço marca o arquivo com foco', [true, true])
+  await clickWith(`${PANEL}.querySelector('[data-file-path="${UNTRACKED_FILE}"] input')`, SHIFT)
+  await is('Shift+clique na caixa aplica o novo estado ao intervalo', [false, false])
+  await evaluate(`${CHANGED(CODE_FILE)}.focus()`)
+  await pressKey('a', 'KeyA', 65, CTRL)
+  await is('Ctrl+A marca todos', [true, true])
+}
+
+async function checkDiffModeSync() {
+  await clickElement(BY_TESTID('workspace-tree-only-changed'))
+  await sleep(SETTLE_MS)
+  const opened = await diffState()
+  check('o botão de alterados abre o diff no panel', opened.diff && opened.onlyChanged, opened)
+  await evaluate(`${TREE_JS}.closeOpenFile(${TREE_JS}.activeFilePath)`)
+  await sleep(SETTLE_MS)
+  const closed = await diffState()
+  check('fechar a aba de diff volta a coluna para os arquivos', !closed.diff && !closed.onlyChanged, closed)
+}
+
+async function checkKeptDiff() {
+  await clickElement(BY_TESTID('workspace-tree-only-changed'))
+  await sleep(SETTLE_MS)
+  await rightClick(`${DIFF_TAB}.querySelector('[role=tab]')`)
+  await clickElement(TAB_MENU_ACTION('keep'))
+  await clickElement(BY_TESTID('workspace-tree-only-changed'))
+  await sleep(SETTLE_MS)
+  const left = await diffState()
+  check('a aba de diff mantida continua aberta ao voltar aos arquivos', !left.diff && !left.onlyChanged && (await exists(DIFF_TAB)), left)
 }
 
 async function checkDeleteClosesTab() {
-  const before = await evaluate(`${OPEN_EDITOR_ITEMS}.map((b) => b.title)`)
-  // A navegação por setas na lista de alterados deixou o arquivo novo na aba de prévia, no lugar do modificado.
-  await evaluate(`${OPEN_EDITOR_ITEMS}.find((b) => b.title === ${JSON.stringify(UNTRACKED_FILE)})?.focus()`)
+  const before = await evaluate(`${PANEL_TABS}.map((b) => b.title)`)
+  await clickElement(NODE(UNTRACKED_FILE))
+  await sleep(SETTLE_MS)
+  await evaluate(`${PANEL_TABS}.find((b) => b.title === ${JSON.stringify(UNTRACKED_FILE)})?.focus()`)
   await pressKey('Delete', 'Delete', 46)
-  const after = await evaluate(`${OPEN_EDITOR_ITEMS}.map((b) => b.title)`)
-  check('Delete num editor aberto fecha a aba', before.includes(UNTRACKED_FILE) && !after.includes(UNTRACKED_FILE), { before, after })
+  const after = await evaluate(`${PANEL_TABS}.map((b) => b.title)`)
+  check('Delete numa aba a fecha', before.includes(UNTRACKED_FILE) && !after.includes(UNTRACKED_FILE), { before, after })
 }
 
 async function checkFileDrag() {
@@ -239,6 +308,9 @@ try {
   await checkOpenFromMenu()
   await checkChangedList()
   await checkDeleteClosesTab()
+  await checkDiffModeSync()
+  await checkKeptDiff()
+  await openColumn()
   await checkFileDrag()
   await checkResize()
   await checkCloseButton()

@@ -163,7 +163,7 @@ watch(
 </script>
 
 <template>
-  <section :class="PAGE_CLASSES" data-island-wrap="beside">
+  <section :class="PAGE_CLASSES">
     <BoardToolbar ref="toolbar" :filters="filters" @open-archived="archivedModalOpen = true" @open-sprints="sprintManagerOpen = true" @open-import="importModalOpen = true" />
     <MilestoneProgressStrip
       :milestone-filter="filters.sprint.value"
@@ -199,7 +199,6 @@ watch(
           :key="projects.selected?.id"
           role="list"
           data-testid="board-grid"
-          data-island-wrap="below"
           :aria-label="t('backlog.page.columnsAria')"
           :aria-busy="backlog.loading"
           :class="[

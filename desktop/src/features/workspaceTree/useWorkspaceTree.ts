@@ -316,7 +316,6 @@ export const useWorkspaceTree = defineStore('workspaceTree', () => {
     dragOverComposer: drag.dragOverComposer,
     setDraggingFile: drag.setDraggingFile,
     startFileDrag: drag.startFileDrag,
-    startArtifactDrag: drag.startArtifactDrag,
     consumeSuppressedClick: drag.consumeSuppressedClick,
     registerComposerDropHandler: drag.registerComposerDropHandler,
     openFiles: tabs.openFiles,

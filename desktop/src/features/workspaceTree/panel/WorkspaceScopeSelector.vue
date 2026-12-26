@@ -1,9 +1,11 @@
 <script setup lang="ts">
-import UiSelectionMark from '../../../ui/UiSelectionMark.vue'
+import { GitBranch } from 'lucide-vue-next'
 import { nextTick, ref } from 'vue'
 import { useI18n } from 'vue-i18n'
 import { INK_FOCUS_CLASSES, SELECTED_ROW_CLASSES } from '../../../ui/handDrawn'
 import { focusElement, moveFocusInContainer } from '../../../ui/keyboardNav'
+import UiIcon from '../../../ui/UiIcon.vue'
+import UiSelectionMark from '../../../ui/UiSelectionMark.vue'
 import { usePopoverMenu } from '../../../ui/usePopoverMenu'
 import { useWorkspaceTree } from '../useWorkspaceTree'
 import { worktreeFolderName } from '../worktreeScope'
@@ -49,9 +51,9 @@ function onListKeydown(event: KeyboardEvent): void {
 
 <template>
   <div ref="root" class="relative">
-    <div v-if="!tree.hasWorktrees" class="flex min-w-0 items-center gap-1.5 px-0.5 py-0.5 text-tiny">
-      <span class="shrink-0 rounded-sm bg-surface-2 px-1.5 py-0.5 font-medium text-muted">{{ t('workspaceTree.projectBadge') }}</span>
-      <span class="truncate font-mono text-muted" :title="scope.title.value">{{ scope.label.value }}</span>
+    <div v-if="!tree.hasWorktrees" class="flex min-w-0 items-center gap-1.5 px-1 py-0.5 text-caption">
+      <UiIcon v-if="tree.hasGit" :icon="GitBranch" :size="13" class="shrink-0 text-muted" />
+      <span class="truncate font-mono text-ink" :title="scope.title.value">{{ scope.label.value }}</span>
     </div>
 
     <button

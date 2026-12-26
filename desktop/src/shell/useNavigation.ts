@@ -6,6 +6,7 @@ import { useUserProfile } from '../features/profile/useUserProfile'
 import { useTriage } from '../features/backlog/useTriage'
 import { useEphemeral } from '../features/workHub/ephemeral/useEphemeral'
 import { useFeed } from '../features/team/useFeed'
+import { useSidePanel, type DiffTarget } from '../features/sidePanel/useSidePanel'
 import { usePtyTerminals } from '../features/terminal/usePtyTerminals'
 import { useWorkspaceTree } from '../features/workspaceTree/useWorkspaceTree'
 import { PROJECT_LIST_PAGE, WORK_PAGE, isProjectPage, type AppPage } from './railNav'
@@ -81,6 +82,10 @@ export const useNavigation = defineStore('navigation', () => {
     }
     if (target === 'config') {
       settingsOpen.value = true
+      return
+    }
+    if (target === 'diff') {
+      openDiff()
       return
     }
     closeSettings()
@@ -221,9 +226,8 @@ export const useNavigation = defineStore('navigation', () => {
     openConversation()
   }
 
-  function openDiff(target?: { rootPath?: string | null; baseRef?: string | null; targetRef?: string | null }): void {
-    pendingDiffTarget.value = target ?? null
-    goTo('diff')
+  function openDiff(target?: DiffTarget): void {
+    void useSidePanel().openDiff(target ?? null)
   }
 
   function takePendingDiffTarget() {
