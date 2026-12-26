@@ -3,7 +3,7 @@ import { computed, ref, watch } from 'vue'
 import { useI18n } from 'vue-i18n'
 import UiButton from '../../../ui/UiButton.vue'
 import UiInput from '../../../ui/UiInput.vue'
-import UiSegmented from '../../../ui/UiSegmented.vue'
+import UiSelect from '../../../ui/UiSelect.vue'
 import {
   STT_API_PRESETS,
   TRANSCRIPTION_ENGINES,
@@ -62,8 +62,9 @@ const deepgramDirty = computed(
     deepgramModel.value.trim() !== props.status.deepgramModel,
 )
 
-function chooseEngine(engine: TranscriptionEngine): void {
-  emit('save', { engine })
+function chooseEngine(engine: string | undefined): void {
+  if (!engine || engine === props.status.engine) return
+  emit('save', { engine: engine as TranscriptionEngine })
 }
 
 function applyPreset(preset: SttApiPreset): void {
@@ -103,12 +104,12 @@ function saveDeepgram(): void {
         :label="t('settings.transcription.engineLabel')"
         :hint="t(`settings.transcription.engineHints.${status.engine}`)"
       />
-      <UiSegmented
+      <UiSelect
         :model-value="status.engine"
         :options="engineOptions"
         :label="t('settings.transcription.engineLabel')"
         data-testid="settings-transcription-engine-select"
-        @update:model-value="chooseEngine($event as TranscriptionEngine)"
+        @update:model-value="chooseEngine"
       />
     </div>
 
