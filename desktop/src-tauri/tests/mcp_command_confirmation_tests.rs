@@ -333,3 +333,47 @@ fn agente_fixa_um_terminal_aberto_so_depois_da_aprovacao() {
     world.app.state::<AppState>().pty.kill(handle, &terminal.id).expect("fechar");
     assert!(world.db().terminals_kept_awake().unwrap().is_empty(), "terminal fechado não deixa rastro");
 }
+
+#[test]
+fn agente_reordena_terminais_so_depois_da_aprovacao() {
+    let world = world();
+    let sandbox = Sandbox::new();
+    let (_, ember) = setup(&world, &sandbox);
+    let handle = world.app.handle();
+    let req = || serde_json::from_value(json!({ "providerId": "shell" })).expect("pedido de terminal");
+    let first = crate::commands::pty::pty_spawn_exec(handle, req()).expect("primeiro terminal");
+    let second = crate::commands::pty::pty_spawn_exec(handle, req()).expect("segundo terminal");
+    let current_ids = || {
+        world
+            .app
+            .state::<AppState>()
+            .pty
+            .list_raw(false)
+            .into_iter()
+            .map(|s| s.id)
+            .collect::<Vec<_>>()
+    };
+
+    assert_eq!(current_ids(), vec![first.id.clone(), second.id.clone()]);
+    let id = request_confirmation(
+        &world,
+        &ember,
+        "pty_reorder_sessions",
+        json!({ "orderedIds": [second.id.clone(), first.id.clone()] }),
+    );
+    assert_eq!(current_ids(), vec![first.id.clone(), second.id.clone()], "nada muda antes da confirmação");
+    answer(&world, id, COMMAND_CONFIRM_ALLOW);
+
+    assert_eq!(current_ids(), vec![second.id.clone(), first.id.clone()]);
+    let persisted: Vec<String> = world
+        .db()
+        .load_pty_workspace()
+        .unwrap()
+        .sessions
+        .into_iter()
+        .map(|s| s.id)
+        .collect();
+    assert_eq!(persisted, vec![second.id.clone(), first.id.clone()]);
+    world.app.state::<AppState>().pty.kill(handle, &first.id).expect("fechar primeiro");
+    world.app.state::<AppState>().pty.kill(handle, &second.id).expect("fechar segundo");
+}

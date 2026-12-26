@@ -293,6 +293,7 @@ pub(super) const COMMANDS: &[CommandMeta] = &[
     confirm_by_user("pty", "pty_resize", Global, schema_pty_resize),
     confirm_by_user("pty", "pty_kill", Global, schema_id),
     confirm_by_user("pty", "pty_set_keep_awake", Global, schema_pty_keep_awake),
+    confirm_by_user("pty", "pty_reorder_sessions", Global, schema_pty_reorder),
     ui_only("pty", "pty_attach_output"),
     ui_only("pty", "pty_detach_output"),
     ui_only("pty", "pty_set_output_visible"),

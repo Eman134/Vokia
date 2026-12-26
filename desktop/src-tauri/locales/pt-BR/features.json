@@ -258,7 +258,8 @@
     "startFailed": "Falha ao iniciar '{command}': {error}",
     "readOpenFailed": "Falha ao abrir leitura do PTY: {error}",
     "writeOpenFailed": "Falha ao abrir escrita do PTY: {error}",
-    "workspaceSaveFailed": "Falha ao salvar estado do workspace de terminais: {error}"
+    "workspaceSaveFailed": "Falha ao salvar estado do workspace de terminais: {error}",
+    "reorderFailed": "Falha ao salvar a ordem dos terminais: {error}"
   },
   "reader": {
     "fileNotFound": "Arquivo não encontrado {path}: {error}",

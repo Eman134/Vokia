@@ -13,7 +13,7 @@ use super::session_resume::{
     PtySessionDriver,
 };
 use crate::claude::process_started_at_ms;
-use crate::commands::pty::{pty_write_exec, PtyWriteArgs};
+use crate::commands::pty::{pty_reorder_sessions_exec, pty_write_exec, PtyReorderArgs, PtyWriteArgs};
 use crate::i18n::Locale;
 use crate::provider_env::ProviderEnvRegistry;
 use crate::db::{DbState, PersistedPtySession, PersistedPtyWorkspaceState, LAYOUT_COLUMNS};
@@ -159,6 +159,44 @@ fn load_workspace_resets_empty_workspace_open_flag() {
     let snapshot = PtyManager::default().load_workspace(handle, false);
     assert!(snapshot.pending_sessions.is_empty());
     assert!(!snapshot.state.workspace_open);
+
+    let _ = fs::remove_dir_all(&dir);
+}
+
+#[test]
+fn reorder_sessions_persists_new_order_across_restart() {
+    let dir = temp_dir("reorder");
+    let s1 = "pty-11111111-1111-4111-8111-111111111111";
+    let s2 = "pty-22222222-2222-4222-8222-222222222222";
+    let s3 = "pty-33333333-3333-4333-8333-333333333333";
+
+    {
+        let app = build_app(&dir);
+        let handle = app.handle();
+        let db_state = handle.state::<DbState>();
+        let db = db_state.require().unwrap();
+        let state = handle.state::<AppState>();
+
+        db.upsert_pty_session(&saved_session(s1, 0, "claude", None)).unwrap();
+        db.upsert_pty_session(&saved_session(s2, 1, "codex", None)).unwrap();
+        db.upsert_pty_session(&saved_session(s3, 2, "claude", None)).unwrap();
+
+        pty_reorder_sessions_exec(
+            handle,
+            PtyReorderArgs {
+                ordered_ids: vec![s3.to_string(), s1.to_string()],
+            },
+        )
+        .unwrap();
+
+        graceful_shutdown(handle, &state);
+    }
+
+    let app2 = build_app(&dir);
+    let handle2 = app2.handle();
+    let snapshot = handle2.state::<AppState>().pty.load_workspace(handle2, false);
+    let ids: Vec<&str> = snapshot.pending_sessions.iter().map(|s| s.id.as_str()).collect();
+    assert_eq!(ids, vec![s3, s1, s2]);
 
     let _ = fs::remove_dir_all(&dir);
 }

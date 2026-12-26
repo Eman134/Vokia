@@ -6,6 +6,7 @@ import {
   listenPtySessionUpdated,
   ptyKill,
   ptyLoadWorkspace,
+  ptyReorderSessions,
   ptyResize,
   ptyRestoreWorkspace,
   ptyResume,
@@ -455,6 +456,21 @@ export const usePtyTerminals = defineStore('ptyTerminals', () => {
     persistState({ focusedId: id })
   }
 
+  function reorderSessions(fromId: string, toId: string): void {
+    const fromIndex = sessions.value.findIndex((s) => s.id === fromId)
+    const toIndex = sessions.value.findIndex((s) => s.id === toId)
+    if (fromIndex < 0 || toIndex < 0 || fromIndex === toIndex) return
+    const next = [...sessions.value]
+    const [moved] = next.splice(fromIndex, 1)
+    next.splice(toIndex, 0, moved)
+    sessions.value = next
+    if (hydrated) {
+      void ptyReorderSessions(next.map((s) => s.id)).catch(() => {
+        // Falha pontual de gravação não interrompe o uso local.
+      })
+    }
+  }
+
   function reportError(cause: unknown): void {
     error.value = cause instanceof Error ? cause.message : String(cause)
   }
@@ -505,6 +521,7 @@ export const usePtyTerminals = defineStore('ptyTerminals', () => {
     detach,
     setLayoutMode,
     focusPane,
+    reorderSessions,
     dismissError,
     reportError,
   }

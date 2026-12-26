@@ -797,6 +797,7 @@
       "restoring": "Retomando sessões do workspace…"
     },
     "pane": {
+      "dragToReorder": "Arraste para reordenar",
       "hibernated": "hibernado · use para retomar",
       "keepAwake": "Manter sempre aberto",
       "allowHibernation": "Deixar hibernar quando parado",

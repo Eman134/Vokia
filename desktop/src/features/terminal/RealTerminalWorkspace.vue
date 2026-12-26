@@ -7,7 +7,10 @@ import UiNotice from '../../ui/UiNotice.vue'
 import UiTooltip from '../../ui/UiTooltip.vue'
 import { INK_FOCUS_CLASSES } from '../../ui/handDrawn'
 import PtyTerminalPane from './PtyTerminalPane.vue'
+import TerminalDragPreview from './TerminalDragPreview.vue'
+import TerminalDropGhost from './TerminalDropGhost.vue'
 import { usePtyTerminals } from './usePtyTerminals'
+import { useTerminalReorder } from './useTerminalReorder'
 
 const LAYOUT_MODES = [
   { mode: 'auto', labelKey: 'terminal.workspace.layoutAuto', icon: LayoutGrid },
@@ -20,6 +23,11 @@ const props = defineProps<{ inPanel: boolean }>()
 
 const { t } = useI18n()
 const pty = usePtyTerminals()
+const reorder = useTerminalReorder(
+  () => pty.attachedSessions,
+  (fromId, toId) => pty.reorderSessions(fromId, toId),
+)
+const canReorder = computed(() => pty.zoomedId === null && pty.attachedSessions.length > 1)
 const gridClasses = computed(() => {
   if (pty.zoomedId !== null) {
     return 'grid-cols-1 grid-rows-1'
@@ -37,13 +45,22 @@ const gridClasses = computed(() => {
   return 'grid-cols-1 @xl:grid-cols-2 @4xl:grid-cols-3 @4xl:grid-rows-2'
 })
 
-function paneSpanClass(sessionId: string): string | undefined {
+function paneSpanClassForIndex(index: number): string | undefined {
   if (pty.zoomedId !== null) return undefined
-  const index = pty.attachedSessions.findIndex((session) => session.id === sessionId)
   if (pty.layoutMode === 'auto' && pty.attachedSessions.length === 3 && index === 2) {
     return '@xl:col-span-2'
   }
   return undefined
+}
+
+function paneSpanClass(sessionId: string): string | undefined {
+  return paneSpanClassForIndex(reorder.previewSlotFor(sessionId))
+}
+
+function paneOrderStyle(sessionId: string): { order: number } | undefined {
+  if (!reorder.showGhost.value) return undefined
+  const slot = reorder.previewSlotFor(sessionId)
+  return slot >= 0 ? { order: slot } : undefined
 }
 </script>
 
@@ -120,13 +137,28 @@ function paneSpanClass(sessionId: string): string | undefined {
     <div v-else class="grid min-h-0 flex-1 auto-rows-fr gap-px bg-term-line" :class="gridClasses">
       <PtyTerminalPane
         v-for="session in pty.sessions"
-        v-show="!pty.isDetached(session.id) && (pty.zoomedId === null || pty.zoomedId === session.id)"
+        v-show="
+          !pty.isDetached(session.id) &&
+            (pty.zoomedId === null || pty.zoomedId === session.id) &&
+            !reorder.isHiddenByGhost(session.id)
+        "
         :key="session.id"
         :session="session"
         :focused="pty.focusedId === session.id"
         :zoomed="pty.zoomedId === session.id"
+        :reorderable="canReorder"
+        :dragging="reorder.draggingId.value === session.id"
+        :style="paneOrderStyle(session.id)"
         :class="paneSpanClass(session.id)"
+        @drag-start="reorder.startDrag($event, session)"
+      />
+      <TerminalDropGhost
+        v-if="reorder.showGhost.value && reorder.draggingSession.value && reorder.overIndex.value !== null"
+        :session="reorder.draggingSession.value"
+        :style="{ order: reorder.overIndex.value }"
+        :class="paneSpanClassForIndex(reorder.overIndex.value)"
       />
     </div>
+    <TerminalDragPreview :reorder="reorder" />
   </section>
 </template>

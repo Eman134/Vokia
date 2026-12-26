@@ -120,6 +120,10 @@ export function ptySetKeepAwake(id: string, keepAwake: boolean): Promise<PtySess
   return invoke<PtySessionInfo>('pty_set_keep_awake', { id, keepAwake })
 }
 
+export function ptyReorderSessions(orderedIds: string[]): Promise<void> {
+  return invoke<void>('pty_reorder_sessions', { orderedIds })
+}
+
 export function ptyWrite(id: string, data: string): Promise<void> {
   return invoke<void>('pty_write', { id, data })
 }

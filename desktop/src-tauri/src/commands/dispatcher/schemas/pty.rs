@@ -81,3 +81,15 @@ pub(in crate::commands::dispatcher) fn schema_pty_keep_awake(_locale: Locale) ->
         &["id", "keepAwake"],
     )
 }
+
+pub(in crate::commands::dispatcher) fn schema_pty_reorder(_locale: Locale) -> Value {
+    obj_schema(
+        json!({
+            "orderedIds": {
+                "type": "array",
+                "items": { "type": "string" },
+            },
+        }),
+        &["orderedIds"],
+    )
+}

@@ -1070,6 +1070,10 @@
         "description": "Keeps a real terminal (PTY) always open (keepAwake true) or lets it hibernate when idle (false). Parameters: id, keepAwake. Returns the terminal with hibernated and keepAwake.",
         "whenToUse": "To prevent an idle terminal from having its process closed."
       },
+      "pty_reorder_sessions": {
+        "description": "Reorders the active and persisted terminal panes in the workspace. Parameter: orderedIds (array of session ids in the new order).",
+        "whenToUse": "To reorganize the display order of terminals in the grid."
+      },
       "pty_attach_output": {
         "description": "Connects an interface pane to the output of a real terminal (PTY).",
         "whenToUse": ""

@@ -258,7 +258,8 @@
     "startFailed": "Failed to start '{command}': {error}",
     "readOpenFailed": "Failed to open the PTY for reading: {error}",
     "writeOpenFailed": "Failed to open the PTY for writing: {error}",
-    "workspaceSaveFailed": "Failed to save the terminal workspace state: {error}"
+    "workspaceSaveFailed": "Failed to save the terminal workspace state: {error}",
+    "reorderFailed": "Failed to save terminal order: {error}"
   },
   "reader": {
     "fileNotFound": "File not found {path}: {error}",

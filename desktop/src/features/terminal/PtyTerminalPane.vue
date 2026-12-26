@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { ExternalLink, Maximize2, Minimize2, Pin, RotateCcw, X } from 'lucide-vue-next'
+import { ExternalLink, GripVertical, Maximize2, Minimize2, Pin, RotateCcw, X } from 'lucide-vue-next'
 import { computed, onMounted, onUnmounted, ref, watch } from 'vue'
 import { useI18n } from 'vue-i18n'
 import { Terminal } from '@xterm/xterm'
@@ -17,6 +17,8 @@ import { usePtyTerminals } from './usePtyTerminals'
 
 const HEADER_BUTTON_CLASSES =
   'grid size-5.5 cursor-pointer place-items-center rounded-sm text-term-muted transition-colors duration-150 hover:bg-term-ink/10 focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-term-ink motion-reduce:transition-none'
+const DRAG_HANDLE_CLASSES =
+  '-ml-1 grid size-5 shrink-0 cursor-grab touch-none place-items-center rounded-sm text-term-muted transition-opacity duration-150 hover:bg-term-ink/10 hover:text-term-ink active:cursor-grabbing focus-visible:opacity-100 focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-term-ink motion-reduce:transition-none'
 const RESIZE_DEBOUNCE_MS = 45
 
 const props = defineProps<{
@@ -24,6 +26,12 @@ const props = defineProps<{
   focused: boolean
   zoomed: boolean
   external?: boolean
+  reorderable?: boolean
+  dragging?: boolean
+}>()
+
+const emit = defineEmits<{
+  dragStart: [event: PointerEvent]
 }>()
 
 const { t } = useI18n()
@@ -220,8 +228,12 @@ onUnmounted(() => {
 
 <template>
   <section
-    class="flex min-h-0 min-w-0 flex-col bg-term-bg text-term-ink"
-    :class="zoomed ? 'col-span-full row-span-full' : undefined"
+    class="group flex min-h-0 min-w-0 flex-col bg-term-bg text-term-ink"
+    :class="[
+      zoomed ? 'col-span-full row-span-full' : undefined,
+      dragging ? 'pointer-events-none select-none opacity-35' : undefined,
+    ]"
+    :data-pty-pane-id="session.id"
     data-testid="pty-terminal-pane"
     @mousedown="focusTerminal"
   >
@@ -230,6 +242,21 @@ onUnmounted(() => {
       :class="focused ? 'shadow-[inset_0_2px_0_var(--color-ink-pen)]' : undefined"
     >
       <div class="flex min-w-0 items-center gap-2">
+        <UiTooltip v-if="reorderable && !external && !zoomed" :text="t('terminal.pane.dragToReorder')">
+          <button
+            type="button"
+            data-testid="pty-pane-drag-handle"
+            :aria-label="t('terminal.pane.dragToReorder')"
+            :class="[
+              DRAG_HANDLE_CLASSES,
+              dragging ? 'opacity-100 text-term-ink' : 'opacity-0 group-hover:opacity-100 group-focus-within:opacity-100',
+            ]"
+            @pointerdown.stop="emit('dragStart', $event)"
+            @mousedown.stop
+          >
+            <UiIcon :icon="GripVertical" :size="12" />
+          </button>
+        </UiTooltip>
         <span
           class="size-1.5 shrink-0 rounded-full"
           :class="session.alive ? 'bg-term-ok' : 'bg-term-muted/45'"

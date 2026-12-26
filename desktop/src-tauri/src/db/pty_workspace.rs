@@ -253,6 +253,43 @@ impl Db {
         Ok(())
     }
 
+    pub fn reorder_pty_sessions(
+        &self,
+        ordered_ids: &[String],
+        updated_at: u64,
+    ) -> Result<(), DbError> {
+        let mut conn = self.conn()?;
+        let tx = conn.transaction()?;
+        let existing_ids: Vec<String> = {
+            let mut stmt = tx.prepare(
+                "SELECT id FROM pty_workspace_sessions ORDER BY position ASC, created_at ASC",
+            )?;
+            let rows = stmt.query_map([], |row| row.get(0))?;
+            rows.collect::<rusqlite::Result<Vec<_>>>()?
+        };
+        let mut final_order: Vec<&str> = Vec::with_capacity(existing_ids.len());
+        for id in ordered_ids {
+            if existing_ids.iter().any(|known| known == id)
+                && !final_order.iter().any(|added| *added == id.as_str())
+            {
+                final_order.push(id.as_str());
+            }
+        }
+        for id in &existing_ids {
+            if !final_order.iter().any(|added| *added == id.as_str()) {
+                final_order.push(id.as_str());
+            }
+        }
+        for (position, id) in final_order.iter().enumerate() {
+            tx.execute(
+                "UPDATE pty_workspace_sessions SET position = ?1, updated_at = ?2 WHERE id = ?3",
+                params![position as i64, updated_at as i64, id],
+            )?;
+        }
+        tx.commit()?;
+        Ok(())
+    }
+
     pub fn delete_pty_session(&self, id: &str) -> Result<(), DbError> {
         let mut conn = self.conn()?;
         let tx = conn.transaction()?;

@@ -1070,6 +1070,10 @@
         "description": "Mantém um terminal real (PTY) sempre aberto (keepAwake true) ou o deixa hibernar quando fica parado (false). Parâmetros: id, keepAwake. Devolve o terminal com hibernated e keepAwake.",
         "whenToUse": "Para impedir que um terminal parado tenha o processo fechado por ociosidade."
       },
+      "pty_reorder_sessions": {
+        "description": "Reordena os painéis de terminal salvos e ativos no workspace. Parâmetro: orderedIds (lista de ids na nova ordem).",
+        "whenToUse": "Para reorganizar a ordem dos terminais exibidos na grade."
+      },
       "pty_attach_output": {
         "description": "Liga um painel da interface à saída de um terminal real (PTY).",
         "whenToUse": ""

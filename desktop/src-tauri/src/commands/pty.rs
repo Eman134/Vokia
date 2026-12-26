@@ -52,6 +52,12 @@ pub struct PtyKeepAwakeArgs {
     pub keep_awake: bool,
 }
 
+#[derive(Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct PtyReorderArgs {
+    pub ordered_ids: Vec<String>,
+}
+
 fn build_projects_context(app: &AppHandle) -> Result<Option<String>, String> {
     let projects = list_projects_exec(app)
         .map_err(|error| format!("Falha ao listar projetos para o contexto do terminal: {error}"))?;
@@ -108,6 +114,12 @@ pub fn pty_set_session_title_exec(app: &AppHandle, args: PtySetTitleArgs) -> Res
 
 pub fn pty_set_keep_awake_exec(app: &AppHandle, args: PtyKeepAwakeArgs) -> Result<PtySessionInfo, String> {
     app.state::<AppState>().pty.set_keep_awake(app, &args.id, args.keep_awake)
+}
+
+pub fn pty_reorder_sessions_exec(app: &AppHandle, args: PtyReorderArgs) -> Result<(), String> {
+    app.state::<AppState>()
+        .pty
+        .reorder_sessions(app, &args.ordered_ids)
 }
 
 pub fn pty_write_exec(app: &AppHandle, args: PtyWriteArgs) -> Result<(), String> {
@@ -186,6 +198,11 @@ pub fn pty_set_session_title(app: AppHandle, id: String, title: String) -> Resul
 #[tauri::command]
 pub fn pty_set_keep_awake(app: AppHandle, id: String, keep_awake: bool) -> Result<PtySessionInfo, String> {
     pty_set_keep_awake_exec(&app, PtyKeepAwakeArgs { id, keep_awake })
+}
+
+#[tauri::command]
+pub fn pty_reorder_sessions(app: AppHandle, ordered_ids: Vec<String>) -> Result<(), String> {
+    pty_reorder_sessions_exec(&app, PtyReorderArgs { ordered_ids })
 }
 
 #[tauri::command]
