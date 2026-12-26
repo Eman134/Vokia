@@ -12,10 +12,9 @@ export const CHIP_TONE_CLASSES: Record<ChipTone, string> = {
   quote: 'bg-accent/8 text-accent ring-accent/22',
 }
 
-// No compositor o chip precisa ter exatamente a mesma largura do texto do campo (cursor 100% alinhado),
-// sem cortar nomes curtos como "Scout"/"Flint" e sem criar espaços vazios nas pontas.
-export const COMPOSER_CHIP_CLASSES =
-  'rounded-sm ring-1 ring-inset box-decoration-clone font-medium text-small leading-none'
+// No compositor o chip precisa manter exatamente as mesmas métricas de fonte do campo
+// (sem mudar tamanho, peso, line-height nem adicionar padding/margem horizontal), senão o cursor desalinha.
+export const COMPOSER_CHIP_CLASSES = 'rounded-sm ring-1 ring-inset box-decoration-clone'
 
 // Overlay apenas para anexos inline onde precisamos de área clicável limpa.
 export const COMPOSER_CHIP_OVERLAY_CLASSES =

@@ -51,6 +51,7 @@ import { useBarPlacement } from './bar/useBarPlacement'
 import { useBarPopovers } from './bar/useBarPopovers'
 import { listenFileDrops } from '../attachments/windowFileDrops'
 import SubActionsBar from './bar/SubActionsBar.vue'
+import { setBarStackSlot } from './bar/barStackSlot'
 import { useVoiceCallStore } from './bar/voiceCall/useVoiceCallStore'
 import MicrophoneSilencePopover from '../transcription/MicrophoneSilencePopover.vue'
 import VoiceCallCard from './bar/voiceCall/VoiceCallCard.vue'
@@ -267,6 +268,7 @@ function onFocusOut(event: FocusEvent): void {
         <PanelShell v-if="!panelAnchoredToIcon" />
       </template>
     </div>
+    <div v-if="!props.docked" :ref="setBarStackSlot" class="contents" />
     <SubActionsBar />
     <motion.form
       ref="pillRef"

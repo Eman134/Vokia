@@ -3,6 +3,7 @@ import { computed, ref } from 'vue'
 import { useI18n } from 'vue-i18n'
 import UiButton from '../../ui/UiButton.vue'
 import { BATCH_BAR_WRAP_CLASSES } from '../team/bar/barClasses'
+import { barStackSlot } from '../team/bar/barStackSlot'
 
 const props = defineProps<{
   selectedCount: number
@@ -16,6 +17,7 @@ const emit = defineEmits<{
   clear: []
 }>()
 
+const STACKED_WRAP_CLASSES = 'flex justify-center'
 const PILL_CLASSES =
   'pointer-events-auto flex items-center gap-2.5 rounded-full border border-line bg-surface py-1.5 pr-2 pl-3.5 shadow-bar'
 
@@ -54,48 +56,50 @@ defineExpose({ restoreFocusIfInside })
 </script>
 
 <template>
-  <div
-    v-if="isVisible"
-    ref="barRef"
-    :class="BATCH_BAR_WRAP_CLASSES"
-    role="region"
-    :aria-label="t('backlog.batch.regionAria')"
-    data-testid="batch-triage-bar"
-    @focusin="onFocusIn"
-  >
-    <div :class="PILL_CLASSES">
-      <template v-if="selectedCount > 0">
-        <span class="text-caption font-medium text-ink tabular-nums" data-testid="batch-selected-count">
-          {{ countLabel }}
+  <Teleport :to="barStackSlot ?? 'body'" :disabled="!barStackSlot">
+    <div
+      v-if="isVisible"
+      ref="barRef"
+      :class="barStackSlot ? STACKED_WRAP_CLASSES : BATCH_BAR_WRAP_CLASSES"
+      role="region"
+      :aria-label="t('backlog.batch.regionAria')"
+      data-testid="batch-triage-bar"
+      @focusin="onFocusIn"
+    >
+      <div :class="PILL_CLASSES">
+        <template v-if="selectedCount > 0">
+          <span class="text-caption font-medium text-ink tabular-nums" data-testid="batch-selected-count">
+            {{ countLabel }}
+          </span>
+          <span v-if="queueCount && queueCount > 0" class="text-meta text-muted tabular-nums">
+            {{ t('backlog.batch.inQueue', { count: queueCount }) }}
+          </span>
+          <UiButton
+            variant="primary"
+            size="sm"
+            class="h-7 rounded-full px-3 text-small font-semibold"
+            :disabled="disabled"
+            data-testid="batch-triage-submit"
+            @press="emit('triage')"
+          >
+            {{ triageLabel }}
+          </UiButton>
+          <UiButton
+            variant="quiet"
+            size="sm"
+            class="h-7 rounded-full px-2 text-small"
+            :title="t('backlog.batch.clearTitle')"
+            :aria-label="t('backlog.batch.clearAria')"
+            data-testid="batch-triage-clear"
+            @press="onClear"
+          >
+            {{ t('backlog.batch.clear') }}
+          </UiButton>
+        </template>
+        <span v-else class="pr-1.5 text-caption text-muted tabular-nums" data-testid="batch-triage-status">
+          {{ batchStatusLabel }}
         </span>
-        <span v-if="queueCount && queueCount > 0" class="text-meta text-muted tabular-nums">
-          {{ t('backlog.batch.inQueue', { count: queueCount }) }}
-        </span>
-        <UiButton
-          variant="primary"
-          size="sm"
-          class="h-7 rounded-full px-3 text-small font-semibold"
-          :disabled="disabled"
-          data-testid="batch-triage-submit"
-          @press="emit('triage')"
-        >
-          {{ triageLabel }}
-        </UiButton>
-        <UiButton
-          variant="quiet"
-          size="sm"
-          class="h-7 rounded-full px-2 text-small"
-          :title="t('backlog.batch.clearTitle')"
-          :aria-label="t('backlog.batch.clearAria')"
-          data-testid="batch-triage-clear"
-          @press="onClear"
-        >
-          {{ t('backlog.batch.clear') }}
-        </UiButton>
-      </template>
-      <span v-else class="pr-1.5 text-caption text-muted tabular-nums" data-testid="batch-triage-status">
-        {{ batchStatusLabel }}
-      </span>
+      </div>
     </div>
-  </div>
+  </Teleport>
 </template>

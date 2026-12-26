@@ -4,7 +4,7 @@
 import { mkdtempSync, rmSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
-import { createCdp, sleep } from './cdp-comum.mjs'
+import { applyLanguage, createCdp, dismissCornerOverlays, sleep } from './cdp-comum.mjs'
 import { createKit } from './apoio-fases.mjs'
 import { STORE } from './store-acessor.mjs'
 
@@ -23,8 +23,6 @@ const DRAG_STEPS = 8
 // O ícone precisa existir no catálogo de ícones do projeto.
 const PROJECT_SYMBOL = 'folder'
 const GLOBALS_JS = `document.querySelector('#app').__vue_app__.config.globalProperties`
-// Em modo composition o `$i18n` só expõe `locale`; a tradução sai do `$t` global.
-const I18N_JS = `${GLOBALS_JS}.$i18n`
 const T_JS = `${GLOBALS_JS}.$t`
 const BACKLOG = STORE('backlog')
 const DONE_STORAGE_KEY = (projectId) => `vokia.tasks.doneCollapsed.${projectId}`
@@ -161,6 +159,12 @@ async function screenshot(name) {
   writeFileSync(join(OUT_DIR, `${name}.png`), Buffer.from(shot.data, 'base64'))
 }
 
+// O aviso de atualização dos CLIs cobre a coluna Done e só dá para dispensar depois que a consulta responde.
+async function closeCornerOverlays() {
+  await evaluate(`${STORE('providers')}.checkUpdates().then(() => null)`)
+  await dismissCornerOverlays(evaluate)
+}
+
 async function checkColumns() {
   const layout = {}
   for (const name of ['Backlog', 'Ready', 'In progress', 'In review']) layout[name] = await columnCards(name)
@@ -258,6 +262,19 @@ async function checkReorderWithinColumn() {
   check('arrastar dentro da coluna reordena (Q-3 antes de Q-2)', true)
 }
 
+async function checkBatchBarAboveActionBar() {
+  const geometry = await evaluate(`(() => {
+    const submit = ${TESTID('batch-triage-submit')}
+    const bar = ${TESTID('batch-triage-bar')}.getBoundingClientRect()
+    const pill = ${TESTID('action-bar-popups')}.parentElement.querySelector(':scope > form').getBoundingClientRect()
+    const box = submit.getBoundingClientRect()
+    const at = document.elementFromPoint(box.left + box.width / 2, box.top + box.height / 2)
+    return { barBottom: bar.bottom, pillTop: pill.top, submitReachable: submit.contains(at) }
+  })()`)
+  check('a barra de triagem fica acima da ActionBar, sem sobreposição', geometry.barBottom <= geometry.pillTop && geometry.submitReachable, geometry)
+  await screenshot('quadro-selecao')
+}
+
 async function checkSelectionAndShortcuts() {
   // A caixa de seleção desmarcada só aparece com o mouse sobre o card, como para o usuário.
   await mouse('mouseMoved', await centerOf(CARD('Q-2')), { button: 'none' })
@@ -268,6 +285,7 @@ async function checkSelectionAndShortcuts() {
   await sleep(SETTLE_MS)
   const marked = await evaluate(`({ checked: ${checkbox}?.getAttribute('aria-checked'), bar: ${TESTID('batch-selected-count')}?.textContent ?? null })`)
   check('marcar um card mostra a barra com 1 selecionado', marked.checked === 'true' && (marked.bar ?? '').includes('1'), { hit, ...marked })
+  await checkBatchBarAboveActionBar()
   await evaluate('document.activeElement?.blur()')
   await press('Escape')
   check('Escape no quadro limpa a seleção', !(await exists(TESTID('batch-selected-count'))))
@@ -311,7 +329,7 @@ async function checkEmptyBoard(projectId) {
 
 async function checkEnglish(projectId) {
   await openBoard(projectId)
-  await evaluate(`${I18N_JS}.locale = 'en-US'`)
+  await applyLanguage(evaluate, 'en-US')
   await sleep(SETTLE_MS)
   const ready = await evaluate(`${COLUMN('Ready')}.getAttribute('aria-label')`)
   check('em en-US as colunas usam o rótulo em inglês', ready === (await translate('backlog.columns.ready')), ready)
@@ -320,7 +338,7 @@ async function checkEnglish(projectId) {
   const collapse = await evaluate(`${TESTID('done-collapse-btn')}.getAttribute('aria-label')`)
   check('em en-US o botão de recolher diz "Collapse Done"', collapse === 'Collapse Done', collapse)
   await screenshot('quadro-en-us')
-  await evaluate(`${I18N_JS}.locale = 'pt-BR'`)
+  await applyLanguage(evaluate, 'pt-BR')
 }
 
 const RUN = {
@@ -328,11 +346,12 @@ const RUN = {
     const roots = [mkdtempSync(join(tmpdir(), 'vokia-e2e-quadro-a-')), mkdtempSync(join(tmpdir(), 'vokia-e2e-quadro-b-'))]
     try {
       await evaluate(`window.__errs = []; window.addEventListener('error', (e) => window.__errs.push(String(e.message))); window.addEventListener('unhandledrejection', (e) => window.__errs.push(String(e.reason)))`)
-      await evaluate(`${I18N_JS}.locale = 'pt-BR'`)
+      await applyLanguage(evaluate, 'pt-BR')
       const filled = await addProject('Quadro A', roots[0])
       const empty = await addProject('Quadro B', roots[1])
       await seed(filled.id)
       await openBoard(filled.id)
+      await closeCornerOverlays()
       await checkColumns()
       await checkSearch()
       await checkFiltersPopover()

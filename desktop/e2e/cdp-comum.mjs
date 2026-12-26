@@ -43,6 +43,10 @@ export async function dismissCornerOverlays(evaluate) {
   await evaluate(`${stores}.get('guidedTour')?.skipAll()`)
 }
 
+// Escrever só o `locale` não basta: en-US é carregado sob demanda por quem o app usa para trocar de idioma.
+export const applyLanguage = (evaluate, language) =>
+  evaluate(`import('/src/i18n/index.ts').then((i18n) => i18n.applyAppLanguage(${JSON.stringify(language)}))`)
+
 // Devolve { ok } ou { err }: err é a string rejeitada pelo comando ou, para ProjectError, o objeto { code, message }.
 export const createInvoke = (evaluate) => (cmd, args = {}) =>
   evaluate(`window.__TAURI_INTERNALS__.invoke(${JSON.stringify(cmd)}, ${JSON.stringify(args)}).then((ok) => ({ ok }), (err) => ({ err: typeof err === 'object' && err !== null && !(err instanceof Error) ? err : String(err) }))`)
