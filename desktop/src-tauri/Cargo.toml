@@ -68,6 +68,10 @@ debug = "line-tables-only"
 [profile.dev.package."*"]
 debug = 0
 
+# Quase todo teste cria um banco do zero; sem otimização o SQLite domina o tempo da suíte.
+[profile.dev.package.libsqlite3-sys]
+opt-level = 3
+
 [profile.release]
 debug = 0
 strip = "symbols"
