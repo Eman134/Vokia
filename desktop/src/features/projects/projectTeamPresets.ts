@@ -1,3 +1,4 @@
+import packageJson from '../../../package.json' with { type: 'json' }
 import { applyImportBundle } from '../portability/portabilityApi'
 
 type LayerKind = 'planejar' | 'implementar' | 'revisar'
@@ -272,7 +273,7 @@ export function buildTeamPresetBundleJson(playbook: ProjectPlaybook): string {
   const bundle = {
     schema: 'vokia/flow@1',
     exportedAt: new Date().toISOString(),
-    appVersion: '0.40.5',
+    appVersion: packageJson.version,
     payload: {
       slug: `preset-${preset.id}`,
       name: preset.flowName,

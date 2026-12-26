@@ -1,7 +1,11 @@
 [package]
 name = "vokia"
-version = "0.40.5"
+version = "0.50.0"
 edition = "2021"
+authors = ["Kayke (Eman134) <38622418+Eman134@users.noreply.github.com>"]
+homepage = "https://github.com/Eman134/Vokia"
+repository = "https://github.com/Eman134/Vokia"
+license-file = "../../LICENSE"
 default-run = "vokia"
 # tests/ guarda módulos de teste incluídos por #[path] nos fontes, não crates de integração.
 autotests = false

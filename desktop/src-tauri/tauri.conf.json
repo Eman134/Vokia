@@ -33,6 +33,8 @@
   },
   "bundle": {
     "active": true,
+    "copyright": "Copyright (c) 2026 Kayke (Eman134). All Rights Reserved.",
+    "homepage": "https://github.com/Eman134/Vokia",
     "targets": ["nsis", "dmg", "app"],
     "createUpdaterArtifacts": false,
     "icon": [
