@@ -6,6 +6,7 @@ const emit = defineEmits<{ close: [] }>()
 </script>
 
 <template>
+  <Teleport to="body">
   <!-- Gaveta lateral direita: mantém o canvas visível à esquerda enquanto o usuário configura nós e ligações. -->
   <div class="fixed inset-0 z-50 flex items-stretch justify-end bg-overlay/45 p-3" @click.self="emit('close')">
     <div
@@ -17,4 +18,5 @@ const emit = defineEmits<{ close: [] }>()
       <slot />
     </div>
   </div>
+  </Teleport>
 </template>

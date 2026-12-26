@@ -10,7 +10,7 @@ import { useWorkHub } from '../../features/workHub/useWorkHub'
 import UiSelectionMark from '../../ui/UiSelectionMark.vue'
 import UiUnreadPing from '../../ui/UiUnreadPing.vue'
 import { useNavigation } from '../useNavigation'
-import { NEEDS_YOU_DOT_CLASSES, ROW_CLASSES } from './sidebarClasses'
+import { NEEDS_YOU_DOT_CLASSES, ROW_CLASSES, ROW_SELECTION_MARK_CLASSES } from './sidebarClasses'
 
 const props = defineProps<{ projectId: number; name: string; target: number | typeof GENERAL_CHANNEL_NAME }>()
 
@@ -40,6 +40,6 @@ const isUnread = computed(() => unread.isUnread({ projectId: props.projectId, ki
     <span class="min-w-0 flex-1 truncate">{{ name }}</span>
     <span v-if="needsYou" role="img" :class="NEEDS_YOU_DOT_CLASSES" :aria-label="t('sidebar.needsYou')" :title="t('sidebar.needsYou')" />
     <UiUnreadPing v-else-if="isUnread" :label="t('sidebar.unread')" />
-    <UiSelectionMark v-if="current" />
+    <UiSelectionMark v-if="current" :class="ROW_SELECTION_MARK_CLASSES" />
   </button>
 </template>

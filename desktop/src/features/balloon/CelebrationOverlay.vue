@@ -84,6 +84,7 @@ watch(
 </script>
 
 <template>
+  <Teleport to="body">
   <div
     v-if="balloons.length > 0 || confetti.length > 0"
     aria-hidden="true"
@@ -125,6 +126,7 @@ watch(
       <ellipse cx="13" cy="12" rx="3.2" ry="5.5" fill="#ffffff" fill-opacity="0.35" transform="rotate(-20 13 12)" />
     </svg>
   </div>
+  </Teleport>
 </template>
 
 <style scoped>

@@ -1,8 +1,9 @@
 <script setup lang="ts">
-import { nextTick, ref, watch } from 'vue'
+import { computed, nextTick, ref, watch } from 'vue'
 import { useI18n } from 'vue-i18n'
 import { Check } from 'lucide-vue-next'
 import { INK_FOCUS_CLASSES } from '../../ui/handDrawn'
+import { useAnchoredPopover } from '../../ui/useAnchoredPopover'
 import { EXECUTION_MODE_ICONS } from './executionModeIcons'
 import { EXECUTION_MODES, EXECUTION_MODE_INFO, type ExecutionMode } from './executionModes'
 
@@ -13,10 +14,12 @@ const props = withDefaults(
     placement?: 'up' | 'down'
     align?: 'left' | 'right'
     listId?: string
+    anchor?: HTMLElement | null
   }>(),
   {
     placement: 'up',
     align: 'right',
+    anchor: null,
   },
 )
 
@@ -26,6 +29,19 @@ const emit = defineEmits<{
 
 const { t } = useI18n()
 const optionRefs = ref<HTMLElement[]>([])
+const menuRef = ref<HTMLElement>()
+const usePortal = computed(() => props.anchor !== null)
+const anchored = useAnchoredPopover({
+  anchor: () => props.anchor,
+  panel: menuRef,
+  active: () => usePortal.value && props.open,
+  placement: () => props.placement,
+  align: () => props.align,
+  gap: 6,
+  estimatedWidth: 288,
+})
+
+defineExpose({ menuRef })
 
 watch(
   () => props.open,
@@ -47,22 +63,30 @@ function onListKeydown(event: KeyboardEvent): void {
 </script>
 
 <template>
-  <Transition
-    enter-active-class="transition duration-120 ease-out"
-    enter-from-class="opacity-0 scale-98 translate-y-1"
-    enter-to-class="opacity-100 scale-100 translate-y-0"
-    leave-active-class="transition duration-80 ease-in"
-    leave-from-class="opacity-100 scale-100 translate-y-0"
-    leave-to-class="opacity-0 scale-98 translate-y-1"
-  >
-    <div
-      v-if="open"
-      :class="[
-        'absolute z-50 w-72 rounded-md border border-line bg-surface p-1 shadow-paper',
-        align === 'left' ? 'left-0' : 'right-0',
-        placement === 'down' ? 'top-full mt-1.5' : 'bottom-full mb-1.5',
-      ]"
+  <Teleport to="body" :disabled="!usePortal">
+    <Transition
+      enter-active-class="transition duration-120 ease-out"
+      enter-from-class="opacity-0 scale-98 translate-y-1"
+      enter-to-class="opacity-100 scale-100 translate-y-0"
+      leave-active-class="transition duration-80 ease-in"
+      leave-from-class="opacity-100 scale-100 translate-y-0"
+      leave-to-class="opacity-0 scale-98 translate-y-1"
     >
+      <div
+        v-if="open"
+        ref="menuRef"
+        :class="[
+          'z-50 w-72 rounded-md border border-line bg-surface p-1 shadow-paper',
+          usePortal
+            ? 'fixed'
+            : [
+                'absolute',
+                align === 'left' ? 'left-0' : 'right-0',
+                placement === 'down' ? 'top-full mt-1.5' : 'bottom-full mb-1.5',
+              ],
+        ]"
+        :style="usePortal ? anchored.style.value : undefined"
+      >
       <ul
         :id="listId"
         role="listbox"
@@ -120,6 +144,7 @@ function onListKeydown(event: KeyboardEvent): void {
           </button>
         </li>
       </ul>
-    </div>
-  </Transition>
+      </div>
+    </Transition>
+  </Teleport>
 </template>

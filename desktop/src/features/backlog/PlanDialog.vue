@@ -58,6 +58,7 @@ watch(
 </script>
 
 <template>
+  <Teleport to="body">
   <div
     v-if="item"
     class="fixed inset-0 z-50 flex items-center justify-center bg-overlay p-4"
@@ -83,4 +84,5 @@ watch(
       <PlanPanel :key="item.id" :item="item" />
     </section>
   </div>
+  </Teleport>
 </template>

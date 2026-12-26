@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { onMounted, onUnmounted, watch } from 'vue'
+import { onMounted, onUnmounted, ref, watch } from 'vue'
 import { useI18n } from 'vue-i18n'
 import { agentName } from './agents'
 import AgentPortrait from './AgentPortrait.vue'
@@ -7,12 +7,24 @@ import { PORTRAIT_SIZES } from './portraitArt'
 import { useRequests } from './useRequests'
 import QueueItemEditor from './QueueItemEditor.vue'
 import UiButton from '../../ui/UiButton.vue'
+import { useAnchoredPopover } from '../../ui/useAnchoredPopover'
 import { withoutVoiceCall } from './message/voiceCallBlock'
 
+const props = defineProps<{ anchor?: HTMLElement | null }>()
 const emit = defineEmits<{ close: [] }>()
 
 const { t } = useI18n()
 const requests = useRequests()
+const popover = ref<HTMLElement>()
+const anchored = useAnchoredPopover({
+  anchor: () => props.anchor,
+  panel: popover,
+  active: () => true,
+  placement: () => 'up',
+  align: () => 'right',
+  gap: 8,
+  estimatedWidth: 320,
+})
 
 function onKeydown(event: KeyboardEvent): void {
   if (event.key === 'Escape' && !event.defaultPrevented) {
@@ -35,7 +47,8 @@ onUnmounted(() => window.removeEventListener('keydown', onKeydown))
 </script>
 
 <template>
-  <div class="absolute bottom-full right-0 pb-2">
+  <Teleport to="body">
+    <div ref="popover" class="fixed z-50" :style="anchored.style.value">
     <div class="w-80 max-w-[calc(100vw-2rem)] rounded-md border border-line bg-surface p-1.5 shadow-paper">
       <p class="px-2 py-1.5 text-caption text-muted">{{ t('team.queue.popoverTitle') }}</p>
       <ol :aria-label="t('team.queue.popoverTitle')" class="flex flex-col gap-1">
@@ -96,4 +109,5 @@ onUnmounted(() => window.removeEventListener('keydown', onKeydown))
       </ol>
     </div>
   </div>
+  </Teleport>
 </template>

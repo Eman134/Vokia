@@ -25,6 +25,7 @@ onMounted(() => dialog.value?.querySelector<HTMLElement>('input')?.focus())
 </script>
 
 <template>
+  <Teleport to="body">
   <Transition appear :enter-from-class="ENTER_FROM_CLASS" :enter-active-class="ENTER_ACTIVE_CLASS">
     <div :class="OVERLAY_CLASSES" @click.self="emit('close')">
       <section
@@ -49,4 +50,5 @@ onMounted(() => dialog.value?.querySelector<HTMLElement>('input')?.focus())
       </section>
     </div>
   </Transition>
+  </Teleport>
 </template>

@@ -266,6 +266,7 @@ const tabOptions = computed(() => TABS.map((value) => ({ label: t(`mcp.dialog.ta
 </script>
 
 <template>
+  <Teleport to="body">
   <div class="fixed inset-0 z-50 flex items-center justify-center bg-overlay p-4" @click.self="close">
     <section
       ref="dialog"
@@ -416,4 +417,5 @@ const tabOptions = computed(() => TABS.map((value) => ({ label: t(`mcp.dialog.ta
       </footer>
     </section>
   </div>
+  </Teleport>
 </template>

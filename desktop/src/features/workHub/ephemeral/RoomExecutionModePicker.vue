@@ -33,6 +33,7 @@ const store = useExecutionMode()
 const open = ref(false)
 const warningOpen = ref(false)
 const rootRef = ref<HTMLElement | null>(null)
+const menuCompRef = ref<{ menuRef: HTMLElement | undefined } | null>(null)
 
 watch(
   () => props.projectId,
@@ -70,7 +71,7 @@ function acceptWarning(): void {
 
 useDismiss({
   active: () => open.value,
-  roots: () => [rootRef.value],
+  roots: () => [rootRef.value, menuCompRef.value?.menuRef],
   onOutside: () => (open.value = false),
   onEscape: () => (open.value = false),
 })
@@ -98,10 +99,12 @@ useDismiss({
     </UiTooltip>
 
     <ExecutionModeMenu
+      ref="menuCompRef"
       :open="open"
       :active-mode="activeMode"
       :placement="placement"
       align="right"
+      :anchor="rootRef"
       @select="select"
     />
 

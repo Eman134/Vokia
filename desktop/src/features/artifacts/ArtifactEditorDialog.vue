@@ -195,6 +195,7 @@ async function reload(): Promise<void> {
 </script>
 
 <template>
+  <Teleport to="body">
   <div :class="OVERLAY_CLASSES" @click.self="requestClose">
     <div :class="FRAME_CLASSES">
       <UiCloseButton class="absolute right-3 top-3 z-10" @press="requestClose" />
@@ -341,4 +342,5 @@ async function reload(): Promise<void> {
     </section>
     </div>
   </div>
+  </Teleport>
 </template>

@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { onMounted, watch } from 'vue'
+import { onMounted, ref, watch } from 'vue'
 import { useI18n } from 'vue-i18n'
 import { useFlow } from '../useFlow'
 import { useProjects } from '../../projects/useProjects'
@@ -8,6 +8,7 @@ import UiButton from '../../../ui/UiButton.vue'
 import MemorySuggestionsPopover from './MemorySuggestionsPopover.vue'
 
 const open = defineModel<boolean>('open')
+const anchorRef = ref<HTMLElement | null>(null)
 
 const { t } = useI18n()
 const flow = useFlow()
@@ -39,7 +40,7 @@ onMounted(() => {
 </script>
 
 <template>
-  <div v-if="!flow.active && learning.pendingCount > 0" class="relative">
+  <div v-if="!flow.active && learning.pendingCount > 0" ref="anchorRef" class="relative">
     <UiButton
       variant="quiet"
       size="sm"
@@ -71,6 +72,6 @@ onMounted(() => {
         <path d="M8 3.5v9" />
       </svg>
     </UiButton>
-    <MemorySuggestionsPopover v-if="open" @close="open = false" />
+    <MemorySuggestionsPopover v-if="open" :anchor="anchorRef" @close="open = false" />
   </div>
 </template>

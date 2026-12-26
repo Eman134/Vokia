@@ -154,6 +154,7 @@ watch(
 </script>
 
 <template>
+  <Teleport to="body">
   <div v-if="item" :class="OVERLAY_CLASSES" @click.self="closeModal()">
     <div :class="FRAME_CLASSES">
       <section
@@ -303,4 +304,5 @@ watch(
       @close="graphModalOpen = false"
     />
   </div>
+  </Teleport>
 </template>

@@ -117,7 +117,7 @@ const conversationTakesDrops = computed(() => props.docked || railPage.value ===
 // A faixa atravessa a página inteira: com a barra no panel, ela cobriria o compositor da conversa.
 const showsFade = computed(() => connection.online && !props.docked && !isConversationPage.value && !overPrototype.value)
 const wrapClasses = computed(() => {
-  if (props.docked) return 'relative z-20 flex w-full flex-col items-center gap-1.5'
+  if (props.docked) return 'relative z-40 flex w-full flex-col items-center gap-1.5'
   if (overPrototype.value) return [BAR_PROTOTYPE_WRAP_CLASSES, STACK_CLASS]
   return [hasSubActions.value ? BAR_WRAP_CLASSES : BAR_ELEVATED_WRAP_CLASSES, NARROW_WRAP_CLASS, STACK_CLASS]
 })
@@ -130,11 +130,13 @@ const interacting = computed(
     focusWithin.value ||
     menuOpen.value ||
     queueOpen.value ||
+    memoryOpen.value ||
     modeOpen.value ||
     globalStatusOpen.value ||
     agentPickerOpen.value ||
     promptModalOpen.value ||
     dictating.value ||
+    decisions.open ||
     voiceCall.target !== null,
 )
 const inlinePermissions = useInlinePermissions(() => props.docked)

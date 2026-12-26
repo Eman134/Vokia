@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { computed } from 'vue'
+import { computed, ref } from 'vue'
 import { useTeamStatus } from '../useTeamStatus'
 import { useFlow } from '../useFlow'
 import { panelTitleFor } from '../../decisions/decisionCopy'
@@ -15,6 +15,7 @@ const statusStore = useTeamStatus()
 const decisions = useDecisions()
 const panelTab = usePanelTab()
 const flow = useFlow()
+const anchorRef = ref<HTMLElement | null>(null)
 const decisionsTitle = computed(() => panelTitleFor(decisions.pendingCount))
 // Minimizada e sem pendência nem check, o botão ficaria vazio e deixaria um vão à direita da pílula.
 const showDecisionsButton = computed(
@@ -23,7 +24,7 @@ const showDecisionsButton = computed(
 </script>
 
 <template>
-  <div v-if="showDecisionsButton" class="relative">
+  <div v-if="showDecisionsButton" ref="anchorRef" class="relative">
     <UiButton
       variant="quiet"
       size="sm"
@@ -67,6 +68,6 @@ const showDecisionsButton = computed(
         <path d="M2.5 3.5h11v6h-3l-1 2h-3l-1-2h-3z" />
       </svg>
     </UiButton>
-    <PanelShell v-if="expanded" placement="icon" @shifted="emit('crowded', $event)" />
+    <PanelShell v-if="expanded" placement="icon" :anchor="anchorRef" @shifted="emit('crowded', $event)" />
   </div>
 </template>

@@ -6,6 +6,7 @@ import { ECONOMY_LEVELS, useEconomy } from '../../usage/useEconomy'
 import type { EconomyLevel } from '../../usage/economyApi'
 import UiButton from '../../../ui/UiButton.vue'
 import { INK_FOCUS_CLASSES, SELECTED_ROW_CLASSES } from '../../../ui/handDrawn'
+import { useAnchoredPopover } from '../../../ui/useAnchoredPopover'
 import { useDismiss } from '../../../ui/useDismiss'
 
 const { t } = useI18n()
@@ -16,9 +17,19 @@ const store = useEconomy()
 const open = ref(false)
 const rootRef = ref<HTMLElement>()
 const triggerRef = ref<{ $el: HTMLElement } | null>(null)
+const panelRef = ref<HTMLElement>()
 const optionRefs = ref<HTMLElement[]>([])
 const listId = useId()
 const buttonLabel = computed(() => t('economy.selectorLabel', { label: t(`economy.level.${store.level}.label`) }))
+const anchored = useAnchoredPopover({
+  anchor: () => rootRef.value,
+  panel: panelRef,
+  active: () => open.value,
+  placement: () => 'up',
+  align: () => 'left',
+  gap: 8,
+  estimatedWidth: 288,
+})
 
 watch(open, async (isOpen) => {
   if (!isOpen) return
@@ -47,7 +58,7 @@ function onListKeydown(event: KeyboardEvent): void {
 
 useDismiss({
   active: () => open.value,
-  roots: () => [rootRef.value],
+  roots: () => [rootRef.value, panelRef.value],
   onOutside: () => (open.value = false),
   onEscape: close,
 })
@@ -78,7 +89,8 @@ onMounted(() => {
         <path :d="LEAF_PATH" />
       </svg>
     </UiButton>
-    <div v-if="open" class="absolute left-0 bottom-full z-40 pb-2">
+    <Teleport to="body">
+      <div v-if="open" ref="panelRef" class="fixed z-50" :style="anchored.style.value">
       <ul
         :id="listId"
         role="listbox"
@@ -106,5 +118,6 @@ onMounted(() => {
         </li>
       </ul>
     </div>
+    </Teleport>
   </div>
 </template>

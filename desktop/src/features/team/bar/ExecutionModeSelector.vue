@@ -23,6 +23,7 @@ const buttonLabel = computed(() => t('team.executionMode.buttonLabel', { label: 
 const warningOpen = ref(false)
 const rootRef = ref<HTMLElement>()
 const triggerRef = ref<{ $el: HTMLElement } | null>(null)
+const menuCompRef = ref<{ menuRef: HTMLElement | undefined } | null>(null)
 const listId = useId()
 const modeAnimating = ref(false)
 let modeAnimTimer: ReturnType<typeof setTimeout> | null = null
@@ -71,7 +72,7 @@ function acceptWarning(): void {
 
 useDismiss({
   active: () => open.value,
-  roots: () => [rootRef.value],
+  roots: () => [rootRef.value, menuCompRef.value?.menuRef],
   onOutside: () => (open.value = false),
   onEscape: close,
 })
@@ -101,11 +102,13 @@ onUnmounted(() => {
       <component :is="currentIcon" class="size-4 shrink-0" :stroke-width="1.5" aria-hidden="true" />
     </UiButton>
     <ExecutionModeMenu
+      ref="menuCompRef"
       :open="open"
       :active-mode="mode"
       placement="up"
       align="left"
       :list-id="listId"
+      :anchor="rootRef"
       @select="select"
     />
     <BypassWarning v-model:open="warningOpen" @accept="acceptWarning" />
