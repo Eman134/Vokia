@@ -1,5 +1,6 @@
 <script setup lang="ts">
 import { useI18n } from 'vue-i18n'
+import UiCloseButton from '../../ui/UiCloseButton.vue'
 import { HAND_DRAWN_RADIUS, STICKY_INK_VARS } from '../../ui/handDrawn'
 import { agentName } from './agents'
 import AgentPortrait from './AgentPortrait.vue'
@@ -7,15 +8,15 @@ import PermissionActions from './PermissionActions.vue'
 import type { VokiaPermission } from './eventTypes/permissionTypes'
 
 // Selo carimbado à mão: raio irregular e traço da própria cor do botão.
-const STAMP_CLASSES = `${HAND_DRAWN_RADIUS} border-[1.5px] border-current`
+const STAMP_CLASSES = `${HAND_DRAWN_RADIUS} border-[1.5px] border-current!`
 const STICKY_CLASSES = `flex min-w-0 flex-1 items-center gap-2 -rotate-1 rounded-sm bg-mark-yellow px-2.5 py-1 text-ink shadow-paper ${STICKY_INK_VARS}`
 
 const PORTRAIT_SIZE = 20
 
 defineProps<{ permissions: readonly VokiaPermission[] }>()
+const emit = defineEmits<{ hide: [] }>()
 
 const { t } = useI18n()
-
 </script>
 
 <template>
@@ -28,5 +29,6 @@ const { t } = useI18n()
       {{ t('team.permissions.oneOf', { count: permissions.length }) }}
     </span>
     <PermissionActions :permission="permissions[0]" :button-class="STAMP_CLASSES" />
+    <UiCloseButton compact class="-mr-1" :label="t('team.permissions.hideFromBar')" data-testid="permission-inline-hide" @press="emit('hide')" />
   </span>
 </template>

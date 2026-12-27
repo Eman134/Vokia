@@ -149,7 +149,7 @@ fn cls1_settlement_ended_persiste_task_result_somente_para_demanda_ou_conversa_p
     use crate::agents::AgentRegistry;
     use crate::claude::ProjectAccess;
     use crate::db::{DbState, NewProject};
-    use crate::permissions::PermissionLevel;
+    use crate::permissions::ExecutionMode;
     use crate::session_key::SessionKey;
     use crate::state::AppState;
     use crate::task::{TaskOutcome, TaskKind};
@@ -172,7 +172,7 @@ fn cls1_settlement_ended_persiste_task_result_somente_para_demanda_ou_conversa_p
                 dir: project_dir,
                 attachments,
                 extra_dirs: &[],
-                level: PermissionLevel::Edicao,
+                mode: ExecutionMode::Auto,
                 builtin_tools: true,
             },
             project_context: "",
@@ -284,7 +284,7 @@ fn objetivo_incompleto_libera_quem_falava_ao_devolver_o_turno() {
     use crate::db::{DbState, NewProject};
     use crate::mcp::support::{build_app, run, use_fake_claude, FakeCli};
     use crate::orchestrator::emit::emit_state;
-    use crate::permissions::PermissionLevel;
+    use crate::permissions::ExecutionMode;
     use crate::session_key::SessionKey;
     use crate::state::AppState;
     use tauri::Manager;
@@ -322,7 +322,7 @@ fn objetivo_incompleto_libera_quem_falava_ao_devolver_o_turno() {
             dir: &project_dir,
             attachments: &project_dir,
             extra_dirs: &[],
-            level: PermissionLevel::Edicao,
+            mode: ExecutionMode::Auto,
             builtin_tools: true,
         },
         project_context: "",

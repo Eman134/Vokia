@@ -3,9 +3,10 @@ use std::time::Instant;
 
 use super::{acp, codex_app_server};
 use crate::agents::Agent;
-use crate::claude::ClaudeError;
+use crate::claude::{Access, ClaudeError};
+use crate::i18n::Locale;
 use crate::orchestrator::error::FlowError;
-use crate::providers::{ProviderConfig, ProviderProtocol};
+use crate::providers::{ProviderCommand, ProviderConfig, ProviderProtocol};
 use crate::session_key::SessionKey;
 use crate::usage::model::ProviderPlanUsage;
 
@@ -117,6 +118,21 @@ impl AdapterRuntimePool {
                 .map(Some)
                 .map_err(|err| err.to_string()),
             _ => Ok(None),
+        }
+    }
+
+    pub(crate) async fn list_commands(
+        &self,
+        provider: &ProviderConfig,
+        program: &Path,
+        user_args: &[String],
+        access: Access<'_>,
+        locale: Locale,
+    ) -> Result<Vec<ProviderCommand>, ClaudeError> {
+        match provider.protocol {
+            ProviderProtocol::CodexAppServer => self.codex.list_commands(program, user_args, access, locale).await,
+            ProviderProtocol::Acp => self.acp.discover_commands(program, user_args, Some(provider), access).await,
+            _ => Ok(Vec::new()),
         }
     }
 

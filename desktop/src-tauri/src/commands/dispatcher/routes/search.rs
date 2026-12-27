@@ -34,7 +34,7 @@ pub(super) async fn run(call: CommandCall<'_>) -> Result<Value, DispatchError> {
             parse_args(arguments)?,
         )),
         "web_search" => json_result(
-            web_search::web_search_exec(app, bound_project_id, parse_args(arguments)?).await,
+            web_search::web_search_exec(app, parse_args(arguments)?).await,
         ),
         "firecrawl" => json_result(
             firecrawl::firecrawl_exec(app, caller, bound_project_id, parse_args(arguments)?).await,

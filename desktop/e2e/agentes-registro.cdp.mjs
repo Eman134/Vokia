@@ -70,7 +70,7 @@ const sessionEvents = () =>
     : []
 const resumeTried = (id) => sessionEvents().some((event) => event.resume === id)
 const request = (text, to, projectId) => invoke('send_request', { text, to, projectId, runId: null, itemId: null })
-const draft = (extra = {}) => ({ name: 'Zoe', role: 'Designer', avatar: 'selene', cli: 'claude', model: 'haiku', ...extra })
+const draft = (extra = {}) => ({ name: 'Zoe', role: 'Designer', avatar: 'selene', cli: 'claude', model: 'haiku', modelTier: 'basic', ...extra })
 
 const LOAD_PREFIX = 'Não foi possível carregar o time de '
 const ROSTER_5 = 'Time desta sessão: Ember (Tech lead), Vexa (Frontend Developer), Kairo (Backend Developer), Sentry (QA Engineer) e Oracle (Researcher).'

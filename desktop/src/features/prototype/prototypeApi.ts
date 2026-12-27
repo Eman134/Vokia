@@ -52,8 +52,22 @@ export function putPrototypeAsset(projectId: number, id: string, name: string, d
   return invoke<{ assets: string[] }>('prototype_put_asset', { projectId, id, name, dataUri, remove: dataUri === null })
 }
 
-export function exportPrototype(projectId: number, id: string, dir: string): Promise<{ dir: string; files: string[] }> {
-  return invoke<{ dir: string; files: string[] }>('prototype_export', { projectId, id, dir })
+export interface PrototypeZipResult {
+  path: string
+  files: string[]
+}
+
+export function exportPrototypeZip(projectId: number, id: string, path: string): Promise<PrototypeZipResult> {
+  return invoke<PrototypeZipResult>('prototype_export_zip', { projectId, id, path })
+}
+
+export function importPrototypeZip(projectId: number, path: string): Promise<ArtifactDocument> {
+  return invoke<ArtifactDocument>('prototype_import_zip', { projectId, path })
+}
+
+// null quando a pessoa cancela o diálogo.
+export function pickPrototypeZipTarget(suggestedName: string): Promise<string | null> {
+  return invoke<string | null>('pick_prototype_zip_target', { suggestedName })
 }
 
 export interface PrototypeTurn {

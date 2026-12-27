@@ -53,6 +53,7 @@ impl PtyManager {
                 cols: req.cols,
                 rows: req.rows,
                 title: req.title,
+                command: req.command,
                 live_title: None,
                 candidate_cli_session_id: None,
                 created_at,
@@ -106,7 +107,8 @@ impl PtyManager {
                 return Ok(session.snapshot(false));
             }
             let persisted = session.to_persisted();
-            let spec = SlotLaunchSpec::from_persisted(&persisted);
+            let launch_command = session.meta.lock().unwrap_or_else(PoisonError::into_inner).launch_command.clone();
+            let spec = SlotLaunchSpec { command: launch_command, ..SlotLaunchSpec::from_persisted(&persisted) };
             let updated = self.spawn_slot(app, providers, spec, initial_context, Some(session))?;
             let record = updated.to_persisted();
             with_app_db(app, |db| {

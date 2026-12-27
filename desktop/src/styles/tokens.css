@@ -39,6 +39,7 @@
   --color-mark-pink: light-dark(#f9cfd6, #eeb0bb);
   --color-mark-blue: light-dark(#cfe0fa, #a8c4ee);
   --color-mark-ink: #1c1c21;
+  --color-mark-danger: #9f2417;
   --color-overlay: light-dark(rgb(24 22 31 / 36%), rgb(24 22 31 / 36%));
 
   /* O quadro do protótipo só tem valores claros; o escuro repete o mesmo hex. Blue e green claros foram escurecidos para a etiqueta chegar a 4,5:1. */

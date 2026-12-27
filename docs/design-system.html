@@ -54,6 +54,7 @@
       --color-mark-pink: light-dark(#f9cfd6, #eeb0bb);
       --color-mark-blue: light-dark(#cfe0fa, #a8c4ee);
       --color-mark-ink: #1c1c21;
+      --color-mark-danger: #9f2417;
       --color-overlay: light-dark(rgb(24 22 31 / 36%), rgb(24 22 31 / 36%));
 
       /* Features e cliente */
@@ -1060,6 +1061,10 @@
     }
     .ui-notice p { margin: 0; flex: 1; }
 
+    /* --- UiLabelDivider --- */
+    .ui-label-divider { display: flex; align-items: center; gap: 12px; font-size: var(--text-tiny); color: var(--color-muted); }
+    .ui-label-divider::before, .ui-label-divider::after { content: ""; flex: 1; height: 1px; background: var(--color-line); }
+
     /* --- UiSkeleton --- */
     .ui-skel-bone {
       border-radius: var(--radius-sm);
@@ -1125,6 +1130,7 @@
       --color-ink: var(--color-mark-ink);
       --color-muted: color-mix(in srgb, var(--color-mark-ink) 70%, transparent);
       --color-ok: var(--color-mark-ink);
+      --color-danger: var(--color-mark-danger);
       --color-bg: var(--color-mark-yellow);
       --color-surface: var(--color-mark-yellow);
       background: var(--color-mark-yellow);
@@ -1382,11 +1388,13 @@
       position: absolute;
       top: calc(100% + 4px);
       left: 0;
-      right: 0;
+      min-width: 100%;
+      width: max-content;
+      max-width: min(26rem, calc(100vw - 1rem));
       z-index: 70;
       display: none;
-      max-height: 200px;
-      overflow-y: auto;
+      max-height: 224px;
+      overflow: hidden auto;
       margin: 0;
       padding: 4px 0;
       list-style: none;
@@ -1398,6 +1406,9 @@
     .ui-combobox-list.is-open { display: block; }
     .ui-combobox-opt {
       position: relative;
+      overflow: hidden;
+      text-overflow: ellipsis;
+      white-space: nowrap;
       padding: 6px 12px;
       font-size: var(--text-control);
       color: var(--color-ink);
@@ -2011,7 +2022,7 @@
               <button type="button" class="ui-icon-btn ui-icon-btn--danger" aria-label="Excluir" title="UiDeleteButton">
                 <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 6h18M19 6v14c0 1-1 2-2 2H7c-1 0-2-1-2-2V6M8 6V4c0-1 1-2 2-2h4c1 0 2 1 2 2v2"/></svg>
               </button>
-              <button type="button" class="ui-icon-btn" aria-label="Fechar" title="UiCloseButton">
+              <button type="button" class="ui-icon-btn" aria-label="Fechar" title="UiCloseButton (compact em avisos e post-its)">
                 <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M18 6 6 18M6 6l12 12"/></svg>
               </button>
             </div>
@@ -2104,7 +2115,7 @@
               </div>
             </label>
             <div class="ui-field">
-              <span class="ui-field-head">UiCombobox <kbd class="ui-field-hint">filtrável</kbd></span>
+              <span class="ui-field-head">UiCombobox <kbd class="ui-field-hint">filtrável · lista mais larga que o campo quando o texto pede</kbd></span>
               <div class="ui-combobox" id="demo-combobox">
                 <input class="ui-input" id="demo-combobox-input" type="text" value="claude-sonnet-4" placeholder="Escolha um modelo..." autocomplete="off" role="combobox" aria-expanded="false" aria-controls="demo-combobox-list" />
                 <ul class="ui-combobox-list" id="demo-combobox-list" role="listbox"></ul>
@@ -2203,6 +2214,8 @@
             </div>
 
             <div class="ds-panel ds-stack" style="gap: 14px">
+              <strong style="font-size: var(--text-label); color: var(--color-muted)">UiLabelDivider</strong>
+              <div class="ui-label-divider">Hoje</div>
               <strong style="font-size: var(--text-label); color: var(--color-muted)">UiSkeleton & UiEmpty</strong>
               <div style="display: flex; align-items: center; gap: 12px; border: 1px solid var(--color-line); border-radius: var(--radius-md); padding: 12px">
                 <div class="ui-skel-bone" style="width: 32px; height: 32px; border-radius: 9999px; flex: none"></div>

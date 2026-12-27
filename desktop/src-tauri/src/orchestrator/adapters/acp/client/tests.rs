@@ -88,7 +88,7 @@ fn agy_call_mcp_tool_vira_a_ferramenta_real_com_os_argumentos_nas_etapas() {
 }
 
 #[test]
-fn extract_usage_from_result_estima_custo_para_gemini_4_hydrogen_com_cached_read_tokens() {
+fn extract_usage_from_result_le_cached_read_tokens_sem_inventar_custo() {
     let payload = json!({
         "stopReason": "end_turn",
         "usage": {
@@ -106,11 +106,7 @@ fn extract_usage_from_result_estima_custo_para_gemini_4_hydrogen_com_cached_read
     assert_eq!(usage.cached_input_tokens, Some(8393));
     assert_eq!(usage.cache_write_tokens, Some(0));
     assert_eq!(usage.thought_tokens, Some(145));
-    assert!(
-        usage.cost_usd.is_some_and(|c| c > 0.0),
-        "cost_usd={:?}",
-        usage.cost_usd
-    );
+    assert_eq!(usage.cost_usd, None, "só o custo informado pelo provedor sai do adaptador");
 }
 
 #[test]

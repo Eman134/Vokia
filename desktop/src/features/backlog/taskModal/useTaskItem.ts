@@ -2,7 +2,7 @@ import { computed } from 'vue'
 import { stagesOf } from '../../artifacts/planProgress'
 import { useFeed } from '../../team/useFeed'
 import { CLOSED_BY_AUTOMATIC, DONE_COLUMN_NAME } from '../backlogLabels'
-import { DEFAULT_COLUMN, type BacklogColumn, type BacklogItem } from '../backlogTypes'
+import { DEFAULT_COLUMN, PLANNABLE_COLUMNS, type BacklogColumn, type BacklogItem } from '../backlogTypes'
 import { effectivePlanState } from '../cardAction'
 import { breakdownOf } from '../planBreakdown'
 import { useBacklog } from '../useBacklog'
@@ -26,6 +26,7 @@ export function useTaskItem(source: () => BacklogItem | null) {
     item.value ? effectivePlanState(itemPlan.stateFor(item.value), item.value) : 'vazio',
   )
   const hasPlan = computed(() => planState.value === 'proposto' || planState.value === 'vinculado')
+  const showsPlanSection = computed(() => planState.value !== 'vazio' || PLANNABLE_COLUMNS.includes(column.value))
   // Só o card concluído pela validação automática pode ser reaberto por aqui; o manual o usuário mesmo moveu.
   const autoClosed = computed(
     () => column.value === DONE_COLUMN_NAME && item.value?.closedBy === CLOSED_BY_AUTOMATIC,
@@ -58,7 +59,7 @@ export function useTaskItem(source: () => BacklogItem | null) {
     backlog.moveTo(current.id, target)
   }
 
-  return { item, column, planState, hasPlan, autoClosed, isActiveRun, isActivelyTriaging, isPlanBusy, breakdown, moveTo }
+  return { item, column, planState, hasPlan, showsPlanSection, autoClosed, isActiveRun, isActivelyTriaging, isPlanBusy, breakdown, moveTo }
 }
 
 export type TaskItemState = ReturnType<typeof useTaskItem>

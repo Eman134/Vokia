@@ -108,6 +108,7 @@ useDismiss({
         type="button"
         role="menuitem"
         class="flex w-full cursor-pointer items-center gap-2.5 rounded-sm px-2.5 py-1.5 text-left text-caption text-ink transition hover:bg-hover focus:outline-none focus-visible:outline-2 focus-visible:outline-solid focus-visible:outline-ink"
+        data-testid="artifact-menu-export"
         @click="emit('export')"
       >
         <svg viewBox="0 0 16 16" width="14" height="14" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" class="text-muted" aria-hidden="true">

@@ -365,7 +365,7 @@ function pickAgent(item: ThreadAgentOption): void {
   close()
 }
 
-function pickModel(providerId: string, modelId: string, displayName: string, effort?: ReasoningEffort): void {
+function pickModel(providerId: string, modelId: string, displayName: string, effort: ReasoningEffort | null): void {
   const levels = effortsForModel(providerId, modelId)
   const finalEffort = levels.length > 0 ? effectiveEffortFor(levels, effort) : null
   if (finalEffort) selectedEffort.value = finalEffort
@@ -636,7 +636,7 @@ watch(open, async (isOpen) => {
                     :compact="compact"
                     :effort-highlighted="highlightedEffortKey === effortTargetKey('provider', group.id, m.baseModelId)"
                     :effort-target-key="effortTargetKey('provider', group.id, m.baseModelId)"
-                    @pick="pickModel(group.id, m.baseModelId, m.displayName)"
+                    @pick="pickModel(group.id, m.baseModelId, m.displayName, m.tierEffort)"
                     @effort="pickEffort(group.id, m.baseModelId, m.displayName, $event)"
                     @confirm-effort="close"
                   />
@@ -656,7 +656,7 @@ watch(open, async (isOpen) => {
                   :compact="compact"
                   :effort-highlighted="highlightedEffortKey === effortTargetKey('provider', activeRail, m.baseModelId)"
                   :effort-target-key="effortTargetKey('provider', activeRail, m.baseModelId)"
-                  @pick="pickModel(activeRail, m.baseModelId, m.displayName)"
+                  @pick="pickModel(activeRail, m.baseModelId, m.displayName, m.tierEffort)"
                   @effort="pickEffort(activeRail, m.baseModelId, m.displayName, $event)"
                   @confirm-effort="close"
                 />

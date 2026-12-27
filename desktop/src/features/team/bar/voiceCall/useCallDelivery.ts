@@ -52,7 +52,7 @@ export function useCallDelivery(target: VoiceCallTarget) {
   async function sendToPrototype(prototype: PrototypeCallTarget, speech: string, origin: CallOrigin, outcome: DeliveryOutcome): Promise<void> {
     if (prototype.itemId === undefined) prototype.itemId = await ensurePrototypeThread(prototype)
     const notes = prototypeCallNotes(
-      { documentId: prototype.documentId, title: prototype.title, elements: editor.selectedElements },
+      { documentId: prototype.documentId, title: prototype.title, elements: editor.selectedElements, area: editor.selectedArea },
       call.intent,
     )
     await sendToProject(prototype, voiceCallMessage(speech, { ...origin, notes }), outcome)

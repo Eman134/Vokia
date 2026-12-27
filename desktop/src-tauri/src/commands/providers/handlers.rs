@@ -7,30 +7,39 @@ use crate::provider_auth::{
 };
 use crate::provider_env::ProviderEnvVarView;
 use crate::providers::{
-    ModelTier, ProviderConfig, ProviderRegistry,
+    ModelTier, ProviderCommand, ProviderConfig, ProviderRegistry,
 };
 
-use super::args::{BuildSetupPromptArgs, DeleteProviderEnvArgs, InspectCliArgs, OptionalProviderIdArgs, ProviderIdArgs, SaveProviderArgs, SetActiveLlmArgs, SetProviderEnabledArgs, SetProviderEnvArgs, StartProviderLoginArgs, SubmitProviderLoginCodeArgs, TestProviderConfigArgs};
+use super::args::{BuildSetupPromptArgs, DeleteProviderEnvArgs, InspectCliArgs, OptionalProviderIdArgs, ProviderCommandsArgs, ProviderIdArgs, SaveProviderArgs, SetActiveLlmArgs, SetProviderEnabledArgs, SetProviderEnvArgs, StartProviderLoginArgs, SubmitProviderLoginCodeArgs, TestProviderConfigArgs};
 use super::catalog::{delete_provider_impl, get_active_llm_exec, save_provider_exec, set_active_llm_exec, set_provider_enabled_exec};
 use super::connection_test::test_provider_config_exec;
 use super::discovery::discover_provider_models_exec;
 use super::env::{delete_provider_env_exec, list_provider_env_exec, set_provider_env_exec};
 use super::login::{cancel_provider_login_exec, get_provider_login_state_exec, logout_provider_exec, start_provider_login_exec, submit_provider_login_code_exec};
-use super::model::{DiscoverModelsResult, InspectCliResult, ProviderStatusSummary, ProviderWithStatus, TestProviderResult};
+use super::model::{DiscoverModelsResult, InspectCliResult, PreparedProviderSetup, ProviderSetupResult, ProviderStatusSummary, ProviderWithStatus, TestProviderResult};
+use super::slash_commands::list_provider_commands_exec;
 use super::setup::{auto_configure_provider_exec, build_setup_prompt_exec, inspect_cli_exec};
+use super::terminal_setup::{prepare_provider_setup_exec, read_provider_setup_exec};
 use super::status::{check_provider_status_exec, list_providers_exec};
 
-#[tauri::command]
-pub fn list_providers(app: AppHandle) -> Result<Vec<ProviderWithStatus>, String> {
-    list_providers_exec(&app)
+// Comando síncrono roda na thread da janela: procurar e executar CLIs ali congela a interface inteira.
+async fn off_window_thread<T: Send + 'static>(
+    work: impl FnOnce() -> Result<T, String> + Send + 'static,
+) -> Result<T, String> {
+    tauri::async_runtime::spawn_blocking(work).await.map_err(|error| error.to_string())?
 }
 
 #[tauri::command]
-pub fn check_provider_status(
+pub async fn list_providers(app: AppHandle) -> Result<Vec<ProviderWithStatus>, String> {
+    off_window_thread(move || list_providers_exec(&app)).await
+}
+
+#[tauri::command]
+pub async fn check_provider_status(
     app: AppHandle,
     id: Option<String>,
 ) -> Result<Vec<ProviderStatusSummary>, String> {
-    check_provider_status_exec(&app, OptionalProviderIdArgs { id })
+    off_window_thread(move || check_provider_status_exec(&app, OptionalProviderIdArgs { id })).await
 }
 
 #[tauri::command]
@@ -59,8 +68,8 @@ pub async fn set_active_llm(
 }
 
 #[tauri::command]
-pub fn save_provider(app: AppHandle, config: ProviderConfig) -> Result<ProviderConfig, String> {
-    save_provider_exec(&app, SaveProviderArgs { config })
+pub async fn save_provider(app: AppHandle, config: ProviderConfig) -> Result<ProviderConfig, String> {
+    save_provider_exec(&app, SaveProviderArgs { config }).await
 }
 
 #[tauri::command]
@@ -91,6 +100,15 @@ pub async fn discover_provider_models(
 }
 
 #[tauri::command]
+pub async fn list_provider_commands(
+    app: AppHandle,
+    id: String,
+    project_id: Option<i64>,
+) -> Result<Vec<ProviderCommand>, String> {
+    list_provider_commands_exec(&app, ProviderCommandsArgs { id, project_id }).await
+}
+
+#[tauri::command]
 pub async fn inspect_cli(app: AppHandle, command: String) -> Result<InspectCliResult, String> {
     inspect_cli_exec(&app, InspectCliArgs { command }).await
 }
@@ -102,6 +120,16 @@ pub fn build_setup_prompt(app: AppHandle, cli_name: String, command: String, hel
         command,
         help_text,
     })
+}
+
+#[tauri::command]
+pub async fn prepare_provider_setup(app: AppHandle, command: String) -> Result<PreparedProviderSetup, String> {
+    prepare_provider_setup_exec(&app, InspectCliArgs { command }).await
+}
+
+#[tauri::command]
+pub fn read_provider_setup(app: AppHandle, command: String) -> Result<ProviderSetupResult, String> {
+    read_provider_setup_exec(&app, InspectCliArgs { command })
 }
 
 #[tauri::command]

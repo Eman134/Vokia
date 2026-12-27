@@ -152,7 +152,7 @@ async function recheck(): Promise<void> {
   try {
     await providers.checkStatus(id)
     const updated = providers.providers.find((provider) => provider.id === id)
-    if (updated?.installed && updated.discovery) await providers.discover(id).catch(() => undefined)
+    if (updated?.installed) await providers.discover(id).catch(() => undefined)
     await usage.refresh(id).catch(() => undefined)
   } finally {
     rechecking.value = null

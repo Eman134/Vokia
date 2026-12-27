@@ -7,6 +7,7 @@ use crate::claude::{ProjectAccess, TurnActivity, TurnUsage};
 use crate::events::{AgentState, Speaker, VokiaEvent};
 use crate::mcp::McpState;
 use crate::orchestration::{instances, policy};
+use crate::permissions::ExecutionOrigin;
 use crate::providers::ToolTransport;
 use crate::session_key::SessionKey;
 use crate::state::AppState;
@@ -95,6 +96,8 @@ pub(super) async fn run_parallel_item(
     let working = working_dir(app, state, key.project_id, item_id, orchestration.as_ref(), &project_dir, true, batch).await?;
     let (objective, variables) = batch_task(state, batch).unwrap_or_else(|| (request.to_string(), Vec::new()));
     let definition = parallel_definition(&key.agent, objective, variables);
+    let origin = ExecutionOrigin { item_id: item_id.map(str::to_string), channel_id, ..ExecutionOrigin::project(key.project_id) };
+    let mode = state.permissions.mode(app, &origin);
     let exchange = Exchange {
         app,
         state,
@@ -102,7 +105,7 @@ pub(super) async fn run_parallel_item(
             dir: &working,
             attachments: &attachments_dir,
             extra_dirs: &[],
-            level: project.permission_level,
+            mode,
             builtin_tools: true,
         },
         project_context: &context,
@@ -133,7 +136,7 @@ fn tool_mode_for(exchange: &Exchange<'_>, agent: &Agent) -> ToolPromptMode {
         exchange.state,
         exchange.team,
         agent,
-        Some(exchange.project.level),
+        Some(exchange.project.mode),
     );
     match transport {
         ToolTransport::McpNative => ToolPromptMode::Mcp,

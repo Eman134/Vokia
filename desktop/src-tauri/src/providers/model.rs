@@ -2,6 +2,8 @@ use std::collections::BTreeMap;
 
 use serde::{Deserialize, Serialize};
 
+use super::effort::validate_reasoning_effort;
+
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(rename_all = "kebab-case")]
 pub enum ToolTransport {
@@ -11,10 +13,11 @@ pub enum ToolTransport {
     VokiaCli,
 }
 
-#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(rename_all = "lowercase")]
 pub enum ModelTier {
     Basic,
+    #[default]
     Intermediate,
     Advanced,
 }
@@ -28,7 +31,7 @@ pub struct ModelTiers {
 }
 
 pub(super) const BASIC_MODEL_KEYWORDS: &[&str] = &["flash-lite", "flash", "haiku", "mini", "fast", "low"];
-pub(super) const INTERMEDIATE_MODEL_KEYWORDS: &[&str] = &["sonnet", "pro", "medium"];
+pub(super) const INTERMEDIATE_MODEL_KEYWORDS: &[&str] = &["sonnet", "medium", "pro"];
 pub(super) const ADVANCED_MODEL_KEYWORDS: &[&str] = &["opus", "fable", "max", "high", "ultra"];
 
 // Só a palavra inteira conta: "mini" está dentro de "gemini", e "max", dentro de "minimax".
@@ -52,11 +55,15 @@ fn tier_by_family(model: &str) -> Option<ModelTier> {
     .map(|(tier, _)| tier)
 }
 
+impl ModelTier {
+    pub const ALL: [ModelTier; 3] = [ModelTier::Basic, ModelTier::Intermediate, ModelTier::Advanced];
+}
+
 impl ModelTiers {
     // O apelido ("haiku") não é igual ao id cadastrado, e a lista pode nem ter sido baixada: aí vale a família do nome.
     pub fn tier_of(&self, model: &str) -> Option<ModelTier> {
         let name = model.trim();
-        [ModelTier::Basic, ModelTier::Intermediate, ModelTier::Advanced]
+        ModelTier::ALL
             .into_iter()
             .find(|tier| self.get(*tier) == name)
             .or_else(|| tier_by_family(name))
@@ -68,6 +75,40 @@ impl ModelTiers {
             ModelTier::Intermediate => &self.intermediate,
             ModelTier::Advanced => &self.advanced,
         }
+    }
+}
+
+// Esforço padrão de cada nível; ausente, a CLI usa o dela.
+#[derive(Clone, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct TierEfforts {
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub basic: Option<String>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub intermediate: Option<String>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub advanced: Option<String>,
+}
+
+impl TierEfforts {
+    pub fn is_empty(&self) -> bool {
+        *self == TierEfforts::default()
+    }
+
+    pub fn get(&self, tier: ModelTier) -> Option<&str> {
+        match tier {
+            ModelTier::Basic => self.basic.as_deref(),
+            ModelTier::Intermediate => self.intermediate.as_deref(),
+            ModelTier::Advanced => self.advanced.as_deref(),
+        }
+    }
+
+    pub fn validated(&self) -> Result<TierEfforts, String> {
+        Ok(TierEfforts {
+            basic: validate_reasoning_effort(self.basic.as_deref())?,
+            intermediate: validate_reasoning_effort(self.intermediate.as_deref())?,
+            advanced: validate_reasoning_effort(self.advanced.as_deref())?,
+        })
     }
 }
 

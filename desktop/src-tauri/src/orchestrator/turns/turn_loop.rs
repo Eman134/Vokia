@@ -171,7 +171,7 @@ impl<'a, 's> TurnLoop<'a, 's> {
             exchange.state,
             exchange.team,
             &self.turn.speaker,
-            Some(exchange.project.level),
+            Some(exchange.project.mode),
         );
         match transport {
             ToolTransport::McpNative => ToolPromptMode::Mcp,

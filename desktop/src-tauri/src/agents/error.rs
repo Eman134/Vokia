@@ -31,6 +31,7 @@ pub enum AgentError {
     InvalidNotificationMode(String),
     InvalidBackupMode(String),
     ProviderRequired,
+    ModelTierRequired,
 }
 
 impl From<DbError> for AgentError {
@@ -61,6 +62,7 @@ impl AgentError {
             AgentError::AvatarInUse(name) => i18n::format(locale, "agents.avatarInUse", &[("name", name)]),
             AgentError::UnknownCli(cli) => i18n::format(locale, "agents.unknownCli", &[("cli", cli)]),
             AgentError::ProviderRequired => i18n::text(locale, "agents.providerRequired").to_string(),
+            AgentError::ModelTierRequired => i18n::text(locale, "agents.modelTierRequired").to_string(),
             AgentError::InvalidModel(model) => i18n::format(locale, "agents.invalidModel", &[("model", model)]),
             AgentError::InvalidReasoningEffort(detail) => detail.clone(),
             AgentError::InvalidCommand => i18n::text(locale, "agents.invalidCommand").to_string(),

@@ -1,7 +1,7 @@
 use super::config::ProviderConfig;
 use super::model::ModelGroupingMode;
 
-const ANTIGRAVITY_ID: &str = "antigravity";
+pub(super) const ANTIGRAVITY_ID: &str = "antigravity";
 const ANTIGRAVITY_OLD_LABEL: &str = "Antigravity";
 
 fn sync<T: PartialEq + Copy>(target: &mut T, seed: T) -> bool {

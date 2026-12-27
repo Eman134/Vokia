@@ -1,5 +1,7 @@
+use std::collections::HashMap;
 use std::path::Path;
 use std::process::Stdio;
+use std::sync::{LazyLock, Mutex, PoisonError};
 
 use super::classify::{classify_auth_diagnostic_error, CATEGORY_OTHER};
 use super::executable::{resolve_provider_executable, user_path};
@@ -8,6 +10,11 @@ use super::texts::text;
 use crate::i18n::Locale;
 use crate::provider_env::ProviderEnvRegistry;
 use crate::providers::{ProviderAuthProbe, ProviderConfig};
+
+type VersionProbe = Result<Option<String>, (String, String)>;
+
+// Última resposta de `--version` por executável: a lista de provedores a mostra sem abrir processo.
+static LAST_PROBES: LazyLock<Mutex<HashMap<ResolvedExecutable, VersionProbe>>> = LazyLock::new(Mutex::default);
 
 fn probe_signals_login(
     probe: &ProviderAuthProbe,
@@ -29,10 +36,43 @@ fn probe_signals_login(
     has_process_env || has_stored_env || has_cred_file
 }
 
+/// Executa a CLI para conferir a versão; demora o que ela demorar para responder.
 pub fn diagnose_provider_sync(
     locale: Locale,
     config: &ProviderConfig,
     env_registry: Option<&ProviderEnvRegistry>,
+) -> ProviderDiagnosticResult {
+    diagnose_with(locale, config, env_registry, |resolved| {
+        let probe = probe_version_sync(locale, &resolved.program, &resolved.base_args, config);
+        LAST_PROBES
+            .lock()
+            .unwrap_or_else(PoisonError::into_inner)
+            .insert(resolved.clone(), probe.clone());
+        probe
+    })
+}
+
+/// Só olha arquivos e ambiente; a versão e o erro da CLI são os da última verificação, se houve uma.
+pub fn diagnose_provider_quick(
+    locale: Locale,
+    config: &ProviderConfig,
+    env_registry: Option<&ProviderEnvRegistry>,
+) -> ProviderDiagnosticResult {
+    diagnose_with(locale, config, env_registry, |resolved| {
+        LAST_PROBES
+            .lock()
+            .unwrap_or_else(PoisonError::into_inner)
+            .get(resolved)
+            .cloned()
+            .unwrap_or(Ok(None))
+    })
+}
+
+fn diagnose_with(
+    locale: Locale,
+    config: &ProviderConfig,
+    env_registry: Option<&ProviderEnvRegistry>,
+    probe_version: impl FnOnce(&ResolvedExecutable) -> VersionProbe,
 ) -> ProviderDiagnosticResult {
     let Ok(resolved) = resolve_provider_executable(locale, &config.default_command) else {
         let detail = config
@@ -41,7 +81,7 @@ pub fn diagnose_provider_sync(
             .unwrap_or_else(|| text(locale, "cliNotFound"));
         return ProviderDiagnosticResult::not_installed(detail);
     };
-    let version = match probe_version_sync(locale, &resolved.program, &resolved.base_args, config) {
+    let version = match probe_version(&resolved) {
         Ok(version) => version,
         Err((category, message)) => {
             return ProviderDiagnosticResult::probe_failed(&resolved, category, message)
@@ -87,7 +127,7 @@ fn probe_version_sync(
     program: &Path,
     base_args: &[String],
     config: &ProviderConfig,
-) -> Result<Option<String>, (String, String)> {
+) -> VersionProbe {
     let version_args = config
         .auth_diagnostics
         .as_ref()

@@ -55,7 +55,6 @@ fn sensitive_commands_require_user_confirmation_for_agents() {
         ("erase_all_data", json!({ "confirm": true })),
         ("delete_project", json!({ "id": project_id })),
         ("create_project", json!({ "input": { "name": "Novo", "symbol": "folder", "description": "", "origin": { "kind": "folder", "path": "/tmp/novo" } } })),
-        ("set_permission_level", json!({ "projectId": project_id, "level": "liberado" })),
         ("set_setting", json!({ "key": "permission_grant", "value": "all" })),
         ("pty_spawn", json!({ "providerId": "shell" })),
     ];

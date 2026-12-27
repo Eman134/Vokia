@@ -1,7 +1,7 @@
 use std::sync::atomic::Ordering;
 use std::time::Duration;
 
-use serde_json::json;
+use serde_json::{json, Value as Json};
 
 use crate::claude::{Access, ClaudeError};
 use crate::providers::ProviderConfig;
@@ -13,6 +13,7 @@ use super::process::terminate_process_tree;
 use super::rpc::CodexRpcClient;
 use super::thread_params::{
     approval_policy_for, build_thread_resume_params, build_thread_start_params, extract_thread_id,
+    sandbox_policy_for,
     extract_turn_id, parse_model_list_result, ThreadParams,
 };
 
@@ -121,10 +122,20 @@ impl CodexRpcClient {
         provider: Option<&ProviderConfig>,
         rpc_timeout: Duration,
     ) -> Result<String, ClaudeError> {
-        let mut body = json!({
-            "threadId": thread_id,
-            "input": [{ "type": "text", "text": message }],
-        });
+        let input = json!([{ "type": "text", "text": message }]);
+        self.turn_start_with_input(thread_id, input, model, access, provider, rpc_timeout).await
+    }
+
+    pub(super) async fn turn_start_with_input(
+        &self,
+        thread_id: &str,
+        input: Json,
+        model: &str,
+        access: Access<'_>,
+        provider: Option<&ProviderConfig>,
+        rpc_timeout: Duration,
+    ) -> Result<String, ClaudeError> {
+        let mut body = json!({ "threadId": thread_id, "input": input });
         if let Some(obj) = body.as_object_mut() {
             if !model.trim().is_empty() {
                 obj.insert("model".to_string(), json!(model));
@@ -136,8 +147,9 @@ impl CodexRpcClient {
                 );
                 obj.insert(
                     "approvalPolicy".to_string(),
-                    json!(approval_policy_for(project.level)),
+                    json!(approval_policy_for(project.mode)),
                 );
+                obj.insert("sandboxPolicy".to_string(), sandbox_policy_for(project));
             }
         }
         let result = self

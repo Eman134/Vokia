@@ -26,6 +26,7 @@ mod workspace;
 mod worktree_context;
 
 pub(in crate::orchestrator) use batch::*;
+pub(crate) use batch::base_agent;
 pub use decisions::{answer_decision, dismiss_decision};
 pub(in crate::orchestrator) use dispatch::{dispatch_flow, dispatch_notice, dispatch_request};
 pub(in crate::orchestrator) use exchange::profile_of;

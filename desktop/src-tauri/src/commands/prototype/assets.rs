@@ -12,9 +12,9 @@ use crate::commands::artifacts::absolutize_in_project;
 use super::model::{load_prototype, save_prototype, PrototypeWrite};
 
 const MAX_ASSET_BYTES: usize = 1536 * 1024;
-const MAX_TOTAL_ASSET_BYTES: usize = 6 * 1024 * 1024;
+pub(super) const MAX_TOTAL_ASSET_BYTES: usize = 6 * 1024 * 1024;
 const MAX_NAME_CHARS: usize = 60;
-const DATA_URI_PREFIX: &str = "data:";
+pub(super) const DATA_URI_PREFIX: &str = "data:";
 
 #[derive(Deserialize)]
 #[serde(rename_all = "camelCase")]
@@ -50,7 +50,7 @@ fn mime_of(path: &Path) -> Option<&'static str> {
     }
 }
 
-fn valid_name(name: &str) -> bool {
+pub(super) fn valid_name(name: &str) -> bool {
     !name.is_empty() && name.chars().count() <= MAX_NAME_CHARS && name.chars().all(|c| c.is_ascii_alphanumeric() || c == '-' || c == '_' || c == '.')
 }
 

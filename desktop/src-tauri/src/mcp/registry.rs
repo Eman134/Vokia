@@ -36,7 +36,7 @@ pub struct Binding {
     pub scope: ToolScope,
     // Thread avulsa em que o agente fala: permissões e confirmações pedidas por ferramenta aparecem só nela.
     pub room_id: Option<String>,
-    // Só no nível Liberado: sem isto a tool `shell` não aparece nem executa.
+    // Ausente no Ember: sem isto a tool `shell` não aparece nem executa.
     pub shell: Option<ShellAccess>,
 }
 

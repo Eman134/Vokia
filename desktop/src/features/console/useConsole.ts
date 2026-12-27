@@ -43,8 +43,8 @@ export const useConsole = defineStore('console', () => {
       entries.value[key] = next.length > CONSOLE_BUFFER_LINES ? next.slice(-CONSOLE_BUFFER_LINES) : next
       return
     }
-    const known = new Set(current.map((entry) => entry.seq))
-    const merged = [...current, ...rawIncoming.filter((entry) => !known.has(entry.seq))]
+    const bySeq = new Map([...rawIncoming, ...current].map((entry) => [entry.seq, entry]))
+    const merged = [...bySeq.values()]
     merged.sort((first, second) => first.seq - second.seq)
     entries.value[key] = merged.slice(-CONSOLE_BUFFER_LINES)
   }

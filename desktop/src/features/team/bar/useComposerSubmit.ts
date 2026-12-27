@@ -254,7 +254,7 @@ export function useComposerSubmit(scope: ComposerScope = 'bar') {
     const prototypeEditor = usePrototypeEditor()
     const prototypeTarget = scope === 'bar' && !expandedCommand ? prototypeEditor.barTarget : null
     const prototypeRoute = prototypeTarget
-      ? prototypeBarRoute(prototypeTarget, mention, text, prototypeEditor.selectedElements)
+      ? prototypeBarRoute(prototypeTarget, mention, text, prototypeEditor.selectedElements, prototypeEditor.selectedArea)
       : null
     let resolvedChannelId: number | null | undefined = destination.channelId
     let resolvedItemId: string | null | undefined = destination.itemId

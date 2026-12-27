@@ -8,14 +8,15 @@ mod error;
 mod live_session;
 mod output;
 mod reset_time;
+mod session_cost;
 mod stream;
 
 pub use activity::{ToolActivity, ToolCategory, ToolDetail, ToolStatus, TurnActivity};
-pub(crate) use activity::{tool_args_summary, unwrap_mcp_proxy};
+pub(crate) use activity::{app_command, tool_args_summary, unwrap_mcp_proxy};
 pub use ask::ask;
 #[cfg(test)]
 pub(crate) use command::agent_command;
-pub(crate) use command::{base_command, base_command_for_provider, timeout_for};
+pub(crate) use command::{base_command, base_command_for_provider, isolated_listing_args, timeout_for};
 pub use command::{
     has_active_child_process, kill_process_tree, list_descendant_processes, process_started_at_ms, Access,
     MAX_DESCENDANT_PROCESSES,

@@ -8,7 +8,8 @@ mod branch_wake;
 mod leader_wake;
 mod settlements;
 
-pub(in crate::orchestrator) use batch_state::{open_batch, is_batch_open, batch_task, finish_item, seal_batch, announce_batch, with_batch, base_agent};
+pub(in crate::orchestrator) use batch_state::{open_batch, is_batch_open, batch_task, finish_item, seal_batch, announce_batch, with_batch};
+pub(crate) use batch_state::base_agent;
 #[cfg(test)]
 pub(in crate::orchestrator) use merge::{merge_batch_activity, merge_batch_usage};
 pub(in crate::orchestrator) use branches::{mark_flow_end, mark_user_order, register_main_branch, count_branch, BranchOutcome, release_branch, close_branch};

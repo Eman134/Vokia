@@ -1,11 +1,10 @@
 import { ref } from 'vue'
 import { defineStore } from 'pinia'
-import type { ModelTier } from '../team/teamApi'
+import type { ModelTier, ReasoningEffort } from '../team/teamApi'
+import { resolvedTierEfforts } from '../providers/catalog/tierEffort'
+import { MODEL_TIERS } from '../providers/setup/providerConfigDraft'
+import { useActiveLlm } from '../providers/useActiveLlm'
 import { useProviders } from '../providers/useProviders'
-import { fetchSettings, saveSetting } from '../settings/settingsApi'
-
-export const ACTIVE_LLM_SETTING_KEY = 'active_llm'
-export const LLM_FALLBACK_SETTING_KEY = 'llm_fallback'
 
 export const useOnboardingLlm = defineStore('onboardingLlm', () => {
   const defaultCli = ref('')
@@ -15,43 +14,44 @@ export const useOnboardingLlm = defineStore('onboardingLlm', () => {
     intermediate: '',
     advanced: '',
   })
-  const fallbackCli = ref('')
+  const tierEfforts = ref<Record<ModelTier, ReasoningEffort | null>>({ basic: null, intermediate: null, advanced: null })
+  const fallbackClis = ref<string[]>([])
   const initialized = ref(false)
 
   async function initFromSettings(connectedIds: string[]): Promise<void> {
     if (initialized.value) return
-    try {
-      const settings = await fetchSettings()
-      if (settings[ACTIVE_LLM_SETTING_KEY]) {
-        const parsed = JSON.parse(settings[ACTIVE_LLM_SETTING_KEY]) as {
-          cli?: string
-          modelTier?: ModelTier | null
-          tier?: ModelTier | null
-        }
-        if (parsed.cli) defaultCli.value = parsed.cli
-        const tier = parsed.modelTier ?? parsed.tier
-        if (tier) effortLevel.value = tier
-      }
-      if (settings[LLM_FALLBACK_SETTING_KEY]) {
-        const raw = JSON.parse(settings[LLM_FALLBACK_SETTING_KEY]) as
-          | { cli?: string; chain?: { cli?: string }[] }
-          | { cli?: string }[]
-        if (Array.isArray(raw)) {
-          if (raw[0]?.cli) fallbackCli.value = raw[0].cli
-        } else if (Array.isArray(raw.chain) && raw.chain[0]?.cli) {
-          fallbackCli.value = raw.chain[0].cli
-        } else if (raw.cli) {
-          fallbackCli.value = raw.cli
-        }
-      }
-    } catch {
-      // Settings opcionais no onboarding inicial
-    }
+    const activeLlm = useActiveLlm()
+    await activeLlm.load()
+    if (activeLlm.active.cli) defaultCli.value = activeLlm.active.cli
+    if (activeLlm.active.modelTier) effortLevel.value = activeLlm.active.modelTier
     // Sem provedor padrão obrigatório: só pré-seleciona se houver algum provedor já conectado.
     if (!defaultCli.value && connectedIds.length > 0) {
       defaultCli.value = connectedIds[0]
     }
+    fallbackClis.value = activeLlm.fallback.chain.map(({ cli }) => cli).filter((cli) => cli !== defaultCli.value)
     initialized.value = true
+  }
+
+  function selectPrimary(cli: string): void {
+    defaultCli.value = cli
+    removeFallback(cli)
+  }
+
+  function addFallback(cli: string): void {
+    if (cli === defaultCli.value || fallbackClis.value.includes(cli)) return
+    fallbackClis.value = [...fallbackClis.value, cli]
+  }
+
+  function removeFallback(cli: string): void {
+    fallbackClis.value = fallbackClis.value.filter((item) => item !== cli)
+  }
+
+  // Cadeia igual à salva não é regravada: gravar religaria a troca automática que a pessoa desligou em Configurações.
+  async function persistFallback(): Promise<void> {
+    const activeLlm = useActiveLlm()
+    const saved = activeLlm.fallback.chain.map(({ cli }) => cli)
+    if (!initialized.value || saved.join() === fallbackClis.value.join()) return
+    await activeLlm.saveFallback({ ...activeLlm.fallback, enabled: true, chain: fallbackClis.value.map((cli) => ({ cli })) })
   }
 
   async function persist(): Promise<void> {
@@ -64,30 +64,32 @@ export const useOnboardingLlm = defineStore('onboardingLlm', () => {
           intermediate: tierModels.value.intermediate.trim() || current.tiers.intermediate,
           advanced: tierModels.value.advanced.trim() || current.tiers.advanced,
         }
-        if (
-          nextTiers.basic !== current.tiers.basic ||
-          nextTiers.intermediate !== current.tiers.intermediate ||
-          nextTiers.advanced !== current.tiers.advanced
-        ) {
-          await providersStore.save({ ...current, tiers: nextTiers })
-        }
+        const chosen = Object.fromEntries(MODEL_TIERS.map((tier) => [tier, tierEfforts.value[tier] ?? undefined]))
+        const nextEfforts = resolvedTierEfforts({ ...current, tiers: nextTiers, tierEfforts: chosen })
+        const changed = MODEL_TIERS.some(
+          (tier) => nextTiers[tier] !== current.tiers[tier] || nextEfforts[tier] !== current.tierEfforts?.[tier],
+        )
+        if (changed) await providersStore.save({ ...current, tiers: nextTiers, tierEfforts: nextEfforts })
       }
-      await saveSetting(
-        ACTIVE_LLM_SETTING_KEY,
-        JSON.stringify({ cli: defaultCli.value, modelTier: effortLevel.value, model: null }),
-      )
     }
-    if (fallbackCli.value) {
-      await saveSetting(
-        LLM_FALLBACK_SETTING_KEY,
-        JSON.stringify({
-          enabled: true,
-          cooldownSecs: 300,
-          chain: [{ cli: fallbackCli.value, modelTier: effortLevel.value, model: null }],
-        }),
-      )
+    // O backup vem antes: gravar o principal emite `providers-changed`, que relê as duas configurações do banco.
+    await persistFallback()
+    if (defaultCli.value) {
+      await useActiveLlm().saveActive({ cli: defaultCli.value, modelTier: effortLevel.value, model: null })
     }
   }
 
-  return { defaultCli, effortLevel, tierModels, fallbackCli, initialized, initFromSettings, persist }
+  return {
+    defaultCli,
+    effortLevel,
+    tierModels,
+    tierEfforts,
+    fallbackClis,
+    initialized,
+    initFromSettings,
+    selectPrimary,
+    addFallback,
+    removeFallback,
+    persist,
+  }
 })

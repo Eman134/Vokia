@@ -15,7 +15,6 @@ pub use execute::execute_web_search;
 pub(crate) use query::truncate_chars;
 pub use response::WebSearchResponse;
 pub use selection::is_web_search_configured_for_app;
-pub use texts::restricted_network_error;
 
 #[cfg(test)]
 pub use query::{sanitize_query, step_label_for_query, MAX_WEB_SEARCH_RESPONSE_CHARS};

@@ -54,6 +54,7 @@ export const useProviderProblems = defineStore('providerProblems', () => {
     checking.value = true
     try {
       await refresh()
+      await providers.checkStatus()
       stillBroken.value = problems.value.length > 0
       dismissed.value = false
     } finally {

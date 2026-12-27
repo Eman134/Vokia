@@ -207,3 +207,54 @@ fn erro_sem_texto_de_outro_subtipo_mantem_o_subtipo() {
         "sem texto (subtype: error_during_execution)"
     );
 }
+
+const CUMULATIVE_COST_CLI: &str = r#"
+const totals = [0.1061067, 0.6091439, 0.05]
+let turn = 0
+require('readline').createInterface({ input: process.stdin }).on('line', () => {
+  const total_cost_usd = totals[turn++]
+  const usage = { input_tokens: 10, output_tokens: 5 }
+  console.log(JSON.stringify({ type: 'result', subtype: 'success', is_error: false, result: 'ok', session_id: 's', total_cost_usd, usage }))
+})
+"#;
+
+#[test]
+fn conversa_com_varios_turnos_cobra_so_a_diferenca_do_custo_acumulado() {
+    let dir = crate::test_dirs::temp_dir().join(format!("vokia-session-cost-{}", std::process::id()));
+    std::fs::create_dir_all(&dir).expect("pasta do teste");
+    let script = dir.join("cli.cjs");
+    std::fs::write(&script, CUMULATIVE_COST_CLI).expect("cli falsa");
+    let node = which::which("node").expect("node");
+    let runtime = tokio::runtime::Builder::new_current_thread().enable_all().build().expect("runtime tokio");
+    let costs = runtime.block_on(async {
+        let args = [script.to_string_lossy().into_owned()];
+        let access = crate::claude::Access::TextOnly;
+        let mut session =
+            crate::claude::LiveSession::open(&node, &args, "", "sonnet", access, None, None).expect("sessão");
+        let mut costs = Vec::new();
+        for _ in 0..3 {
+            let deny = |_| async { crate::claude::PermissionVerdict::Deny(None) };
+            let reply = session.send("oi", deny, |_| {}, |_| {}).await.expect("resposta");
+            costs.push(reply.usage.and_then(|usage| usage.cost_usd).expect("custo"));
+        }
+        session.close(std::time::Duration::from_secs(5)).await;
+        costs
+    });
+    let _ = std::fs::remove_dir_all(&dir);
+
+    for (cost, expected) in costs.iter().zip([0.1061067, 0.5030372, 0.05]) {
+        assert!((cost - expected).abs() < 1e-9, "{costs:?}");
+    }
+}
+
+#[test]
+fn modelo_do_turno_e_o_da_conversa_principal_e_nao_o_do_subagente() {
+    let main = r#"{"type":"assistant","message":{"model":"claude-opus-5-6","usage":{"input_tokens":900}}}"#;
+    let subagent = r#"{"type":"assistant","parent_tool_use_id":"t1","message":{"model":"claude-haiku-5-5","usage":{"input_tokens":10}}}"#;
+    let result = r#"{"type":"result","subtype":"success","is_error":false,"result":"ok","session_id":"s","total_cost_usd":0.2,"modelUsage":{"claude-haiku-5-5":{"contextWindow":200000},"claude-opus-5-6[1m]":{"contextWindow":1000000}}}"#;
+    let (response, limits) = parse_stream(&stream(&[main, subagent, result])).unwrap();
+    let usage = into_reply(response, limits).ok().and_then(|reply| reply.usage).expect("uso");
+
+    assert_eq!(usage.model.as_deref(), Some("claude-opus-5-6[1m]"));
+    assert_eq!((usage.context_window, usage.context_tokens), (Some(1_000_000), Some(900)));
+}

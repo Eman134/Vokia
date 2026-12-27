@@ -296,16 +296,6 @@ pub(in crate::commands::dispatcher) fn schema_clear_conversation(_locale: Locale
     )
 }
 
-pub(in crate::commands::dispatcher) fn schema_set_permission_level(_locale: Locale) -> Value {
-    obj_schema(
-        json!({
-            "projectId": { "type": "integer" },
-            "level": { "type": "string", "description": "Nível de permissão do projeto." },
-        }),
-        &["projectId", "level"],
-    )
-}
-
 pub(in crate::commands::dispatcher) fn schema_delete_permission_rule(_locale: Locale) -> Value {
     obj_schema(
         json!({

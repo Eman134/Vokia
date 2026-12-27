@@ -7,6 +7,8 @@ fn preferencias_da_barra_de_acao_sao_aceitas_e_validadas() {
     assert!(!is_valid_setting("actionbar_mode", "sempre"));
     assert!(is_valid_setting("actionbar_show_flame", "false"));
     assert!(is_valid_setting("actionbar_show_steps", "true"));
+    assert!(is_valid_setting("prototype_help_dismissed", "true"));
+    assert!(!is_valid_setting("prototype_help_dismissed", "sim"));
     assert!(is_valid_setting("balloon_duration_sec", "8"));
     assert!(!is_valid_setting("balloon_duration_sec", "2"));
     assert!(!is_valid_setting("balloon_duration_sec", "61"));

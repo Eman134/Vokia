@@ -239,12 +239,8 @@
         "whenToUse": "Para paginar mensagens antigas de um canal ou thread sem perder mensagens além do limite global."
       },
       "load_thread_summaries": {
-        "description": "Devolve o resumo de atividade das threads de um projeto (itemId, lastActivity, messageCount, exchangeCount, participants). Parâmetro: projectId.",
+        "description": "Devolve o resumo de atividade das threads de um projeto (itemId, lastActivity, messageCount, exchangeCount, participants e usage com custo e tempo de trabalho por agente). Parâmetro: projectId.",
         "whenToUse": "Para listar e ordenar threads recentes sem carregar o texto completo do histórico."
-      },
-      "set_permission_level": {
-        "description": "Define o nível de permissão de um projeto.",
-        "whenToUse": "Para mudar o nível de permissão dos agentes em um projeto; recusa se houver fluxo em andamento."
       },
       "list_permission_rules": {
         "description": "Lista as regras de permissão de um projeto.",
@@ -574,6 +570,18 @@
         "description": "Exporta cada frame como um HTML independente (tokens e assets embutidos, navegação data-go-to funcionando) e um index.html. Parâmetros: projectId, id, dir opcional (relativo ao projeto, padrão prototypes/<id>). Devolve {dir, files}.",
         "whenToUse": "Para entregar o protótipo para implementação ou abri-lo fora do Vokia."
       },
+      "prototype_export_zip": {
+        "description": "Exporta o protótipo inteiro num .zip que o Vokia reabre: telas, componentes, assets, tokens, comentários e um preview navegável. Parâmetros: projectId, id, path opcional (arquivo .zip, relativo ao projeto; padrão prototypes/<id>.zip). Devolve {path, files}.",
+        "whenToUse": "Para guardar, compartilhar ou levar um protótipo para outro projeto."
+      },
+      "prototype_import_zip": {
+        "description": "Cria um protótipo novo a partir de um .zip gerado por prototype_export_zip. Parâmetros: projectId, path (arquivo .zip, relativo ao projeto ou absoluto). Devolve o artefato criado.",
+        "whenToUse": "Para trazer um protótipo exportado de outro projeto ou de outra pessoa."
+      },
+      "pick_prototype_zip_target": {
+        "description": "Abre o diálogo de salvar para escolher onde gravar o .zip do protótipo.",
+        "whenToUse": ""
+      },
       "prototype_inspect_frame": {
         "description": "Renderiza um frame na janela aberta do Vokia e relata erros de execução, erros do console, problemas de layout (estouro, elementos fora da tela, texto minúsculo, sobreposição) e, se pedido, o caminho de um PNG da tela. Parâmetros: projectId, id, frameId, screenshot opcional. Exige a janela do app aberta.",
         "whenToUse": "Depois de escrever um frame, para conferir se funciona e está bem antes de dizer ao usuário que terminou."
@@ -594,8 +602,8 @@
         "description": "Salva o plano em Markdown num arquivo escolhido pelo usuário.",
         "whenToUse": ""
       },
-      "pick_plan_file": {
-        "description": "Abre o seletor de arquivo para importar um plano em Markdown ou texto.",
+      "pick_import_file": {
+        "description": "Abre o seletor de arquivo do importador: plano em Markdown ou texto, ou protótipo em .zip, reconhecido pelo manifesto.",
         "whenToUse": ""
       },
       "pick_artifact_file": {
@@ -656,11 +664,11 @@
       },
       "create_agent": {
         "description": "Cria um agente.",
-        "whenToUse": "Para criar um agente novo (draft aceita cli, model, modelTier, reasoningEffort, followDefaultLlm, fallback, title, description, chatColor, extraDirs, notificationMode, backupMode); o papel precisa existir: informe roleId (veja role_list; vale sobre role, que é o nome) e o provedor, estar configurado."
+        "whenToUse": "Para criar um agente novo (draft aceita cli, model, modelTier, reasoningEffort, followDefaultLlm, fallback, title, description, chatColor, extraDirs, notificationMode, backupMode); o papel precisa existir: informe roleId (veja role_list; vale sobre role, que é o nome) e o provedor, estar configurado. modelTier (basic|intermediate|advanced) é obrigatório com followDefaultLlm true, que é o padrão."
       },
       "update_agent": {
         "description": "Edita um agente.",
-        "whenToUse": "Para alterar nome, papel (roleId), provedor, modelo, esforço de raciocínio (reasoningEffort), title, description, chatColor, extraDirs, notificationMode ou backupMode de um agente existente."
+        "whenToUse": "Para alterar nome, papel (roleId), provedor, modelo, esforço de raciocínio (reasoningEffort), title, description, chatColor, extraDirs, notificationMode ou backupMode de um agente existente. O draft substitui o perfil inteiro; modelTier (basic|intermediate|advanced) é obrigatório com followDefaultLlm true, que é o padrão."
       },
       "delete_agent": {
         "description": "Exclui um agente.",
@@ -687,7 +695,7 @@
         "whenToUse": "Para desfazer todas as trocas temporárias de LLM de uma vez."
       },
       "update_builtin_llm": {
-        "description": "Atualiza o LLM de um agente embutido. Parâmetros: agent (\"ember\"|\"advisor\"), cli, modelTier, model, reasoningEffort, fallback, followDefaultLlm (true segue o provedor principal).",
+        "description": "Atualiza o LLM de um agente embutido. Parâmetros: agent (\"ember\"|\"advisor\"), cli, modelTier, model, reasoningEffort, fallback, followDefaultLlm (true, o padrão, segue o provedor principal e exige modelTier basic|intermediate|advanced).",
         "whenToUse": "Para mudar o LLM do Ember ou do Advisor e a lista de fallback; o Ember exige provedor com ferramentas."
       },
       "role_list": {
@@ -827,7 +835,7 @@
         "whenToUse": "Para consultar o checklist de etapas em execução de um agente ou o último plano registrado para um card."
       },
       "list_providers": {
-        "description": "Lista os provedores configurados.",
+        "description": "Lista os provedores configurados, sem executar as CLIs: version e erros são os da última check_provider_status.",
         "whenToUse": "Para ver os provedores configurados, capacidades de esforço, instalação e estado de conexão de cada um."
       },
       "check_provider_status": {
@@ -848,7 +856,7 @@
       },
       "save_provider": {
         "description": "Grava a configuração de um provedor.",
-        "whenToUse": "Para criar ou atualizar a configuração de um provedor; o id usa letras, números, hífen ou sublinhado."
+        "whenToUse": "Para criar ou atualizar a configuração de um provedor; o id usa letras, números, hífen ou sublinhado. config.tiers define o modelo de cada nível (basic, intermediate, advanced) e config.tierEfforts, opcional, o esforço padrão de cada um (low, medium, high, xhigh, max). Devolve a configuração gravada."
       },
       "delete_provider": {
         "description": "Remove um provedor.",
@@ -858,6 +866,10 @@
         "description": "Descobre os modelos disponíveis de um provedor.",
         "whenToUse": "Para descobrir os modelos de um provedor antes de escolher um modelo para um agente."
       },
+      "list_provider_commands": {
+        "description": "Lista os comandos de barra (/) que um provedor executa nas threads diretas. Parâmetros: id (provedor) e projectId (opcional; inclui os comandos do projeto). Devolve uma lista de name, description e argumentHint.",
+        "whenToUse": "Para saber quais /comandos podem ser enviados em uma thread aberta direto com o provedor."
+      },
       "inspect_cli": {
         "description": "Inspeciona uma CLI e devolve seu texto de ajuda.",
         "whenToUse": "Para ler o --help de uma CLI nova antes de configurá-la como provedor."
@@ -865,6 +877,14 @@
       "build_setup_prompt": {
         "description": "Monta o prompt para configurar uma CLI como provedor.",
         "whenToUse": "Para montar o prompt que pede a um agente o JSON de configuração de uma CLI."
+      },
+      "prepare_provider_setup": {
+        "description": "Prepara a pasta e o prompt para uma CLI se configurar como provedor. Parâmetro: command (comando da CLI). Roda `command --help` e devolve directory, prompt e instructionsFile.",
+        "whenToUse": "Antes de abrir a CLI em um terminal na pasta devolvida e enviar a ela o prompt."
+      },
+      "read_provider_setup": {
+        "description": "Lê a configuração de provedor que a CLI gravou na pasta preparada, sem salvar. Parâmetro: command (o mesmo do preparo). Devolve ready (false enquanto não foi gravada) e config (o ProviderConfig validado).",
+        "whenToUse": "Para acompanhar o resultado de prepare_provider_setup antes de testar e salvar o provedor."
       },
       "test_provider_config": {
         "description": "Testa a configuração de um provedor.",
@@ -955,12 +975,12 @@
         "whenToUse": "Para consultar de forma leve as etapas compactas executadas por um agente ou card sem carregar mensagens."
       },
       "web_search": {
-        "description": "Pesquisa na web via provedor auxiliar com busca nativa ou conector MCP configurado em Configurações › Pesquisa. Parâmetros: query (obrigatório), projectId (opcional). Devolve summary conciso, lista de sources com URLs verificáveis, backend utilizado e stepLabel.",
+        "description": "Pesquisa na web via provedor auxiliar com busca nativa ou conector MCP configurado em Configurações › Pesquisa. Parâmetro: query (obrigatório). Devolve summary conciso, lista de sources com URLs verificáveis, backend utilizado e stepLabel.",
         "whenToUse": "Para provedores sem busca web nativa (ex.: OpenCode ou CLI customizada) pesquisarem documentação e referências atualizadas na web."
       },
       "firecrawl": {
         "description": "Lê páginas e documentos em Markdown. Rodam no próprio Vokia, sem consentimento: firecrawl_scrape {url, onlyMainContent} (HTML, PDF ou Office servido pela URL; sem JavaScript) e firecrawl_parse {filePath} para PDF/Word/Excel/PowerPoint/ODT/RTF/EPUB/CSV/HTML da pasta do projeto, anexos ou worktrees (até 50 MB). Usam a nuvem da Firecrawl: firecrawl_search {query, limit}, firecrawl_map {url}, firecrawl_crawl {url, limit}, firecrawl_check_crawl_status {id} (map e crawl exigem Firecrawl Local ou chave), e a reserva de scrape/parse quando a leitura local não basta (página que exige JavaScript, site que bloqueia robôs, PDF escaneado). O uso da nuvem abre uma decisão de consentimento para o usuário e falha até ele responder. Parâmetros: tool, arguments (objeto da ferramenta), projectId (opcional). Devolve engine (vokia|firecrawl), backend (api_key|local|keyless, só na nuvem), tool, text (Markdown com front matter source/title) e truncated.",
-        "whenToUse": "Para extrair o conteúdo de páginas, rastrear sites ou converter documentos do projeto (PDF, Office) em Markdown; em projetos Somente leitura só o parse funciona."
+        "whenToUse": "Para extrair o conteúdo de páginas, rastrear sites ou converter documentos do projeto (PDF, Office) em Markdown."
       },
       "get_firecrawl_status": {
         "description": "Devolve o estado do Firecrawl: consent (pending|granted|declined), backend (api_key|local|keyless), hasApiKey, localAvailable (Firecrawl Local em localhost:3002) e npxAvailable.",
@@ -1027,7 +1047,7 @@
         "whenToUse": "Para registrar aprendizados macro e conexões entre arquivos e cards."
       },
       "pty_spawn": {
-        "description": "Abre um subprocesso real de terminal (PTY) invocando a CLI interativa de um provedor/modelo ou shell do sistema. Parâmetros: providerId (ex.: claude|codex|opencode|antigravity|shell), model (opcional), effort (opcional), cwd (opcional), cols (opcional), rows (opcional), title (opcional). Devolve PtySessionInfo.",
+        "description": "Abre um subprocesso real de terminal (PTY) invocando a CLI interativa de um provedor/modelo ou shell do sistema. Parâmetros: providerId (ex.: claude|codex|opencode|antigravity|shell), model (opcional), effort (opcional), cwd (opcional), cols (opcional), rows (opcional), title (opcional), command (opcional; programa a rodar no lugar do shell, só com providerId shell). Devolve PtySessionInfo.",
         "whenToUse": "Para abrir uma sessão real interativa de terminal para um modelo ou shell."
       },
       "pty_list": {

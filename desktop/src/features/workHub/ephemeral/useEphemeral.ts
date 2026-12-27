@@ -60,7 +60,7 @@ export const DRAFT_ROOM_ID = 'draft'
 const DEFAULT_PENDING_TARGET: PendingTurnTarget = {
   targetAgentId: 'ember',
   targetAgentName: 'Ember',
-  providerId: 'claude',
+  providerId: null,
   model: null,
 }
 

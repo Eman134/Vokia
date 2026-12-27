@@ -11,6 +11,7 @@ use tokio::time::MissedTickBehavior;
 use crate::agents::{is_agent_or_replica, Agent, AgentRegistry};
 use crate::claude::kill_process_tree;
 use crate::db::{Db, DbError, DbState};
+use crate::permissions::ExecutionOrigin;
 use crate::providers::{ProviderProtocol, ProviderRegistry};
 use crate::session_key::SessionKey;
 use crate::state::AppState;
@@ -301,6 +302,7 @@ impl SessionPool {
         }
         let context = project_context(&project, tree.as_ref());
         let ember_context = project_context_without_tree(&project);
+        let mode = state.permissions.mode(app, &ExecutionOrigin::project(project_id));
         let providers = app.state::<ProviderRegistry>();
         let global_active = load_global_active_llm(app);
         let global_fallback = load_global_fallback(app);
@@ -315,7 +317,7 @@ impl SessionPool {
                 &state,
                 global_active.as_ref(),
                 &global_fallback,
-                project.permission_level,
+                mode,
             ) else {
                 continue;
             };
@@ -345,7 +347,7 @@ impl SessionPool {
                         project_id,
                         &project_dir,
                         &attachments_dir,
-                        project.permission_level,
+                        mode,
                         &agent,
                         profile,
                         &team,

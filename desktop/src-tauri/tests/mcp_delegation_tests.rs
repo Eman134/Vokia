@@ -566,6 +566,7 @@ mod map_rules {
                     avatar: avatar.to_string(),
                     cli: "claude".to_string(),
                     model: "sonnet".to_string(),
+                    model_tier: Some(crate::providers::ModelTier::Intermediate),
                     command: "claude".to_string(),
                     ..Default::default()
                 },

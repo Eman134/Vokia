@@ -1,10 +1,16 @@
 import { t } from '../../i18n'
 import { findTrigger, type TriggerMatch } from './composerMentions'
 
-export interface SlashCommand {
-  id: 'plano' | 'revisar' | 'pausar' | 'lembrar' | 'setup' | 'triar' | 'iniciar' | 'btw'
+// O que a lista do campo mostra: comando do Vokia ou do provedor da thread.
+export interface MenuCommand {
+  id: string
   description: string
   enabled: boolean
+  argumentHint?: string | null
+}
+
+export interface SlashCommand extends MenuCommand {
+  id: 'plano' | 'revisar' | 'pausar' | 'lembrar' | 'setup' | 'triar' | 'iniciar' | 'btw'
   prompt?: string
   action?: 'setup' | 'triar' | 'iniciar' | 'btw' | 'pausar' | 'lembrar'
 }

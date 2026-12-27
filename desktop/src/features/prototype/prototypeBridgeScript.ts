@@ -1,7 +1,12 @@
 // Script injetado em cada frame. Roda num iframe sandbox (origem opaca): só conversa com a tela por postMessage.
 // Modos: "canvas" (ferramentas do editor) e "inspect" (iframe fora da vista que mede o frame).
-// Ferramentas do canvas: "select" (esquerdo seleciona, Shift/Ctrl soma), "pan" (esquerdo arrasta a tela) e
-// "interact" (o protótipo roda e data-go-to navega). O botão do meio arrasta a tela em todas.
+// Ferramentas do canvas: "interact" (o esquerdo usa o protótipo e data-go-to navega), "select" (o hover marca, o
+// esquerdo seleciona e arrastar com ele marca uma área) e "pan" (o esquerdo arrasta a tela). Em todas, o direito
+// seleciona, e segurar o direito ou o do meio arrasta a tela.
+import { AREA_SCRIPT } from './prototypeAreaScript'
+import { INSPECT_SCRIPT } from './prototypeInspectScript'
+import { POINTER_SCRIPT, STORAGE_SCRIPT } from './prototypePointerScript'
+
 export type BridgeMode = 'canvas' | 'inspect'
 
 export function bridgeScript(frameId: string, mode: BridgeMode): string {
@@ -9,13 +14,14 @@ export function bridgeScript(frameId: string, mode: BridgeMode): string {
 (function(){
   var FRAME_ID = ${JSON.stringify(frameId).replace(/</g, '\\u003c')};
   var MODE = ${JSON.stringify(mode)};
-  var tool = 'select';
+  var tool = 'interact';
   var selected = [];
   var hovered = null;
   var drag = null;
   var errors = [];
   var MAX_ERRORS = 20;
-
+  var MAX_OUTER_HTML = 60000;
+${STORAGE_SCRIPT}
   function post(msg) { msg.frameId = FRAME_ID; window.parent.postMessage(msg, '*'); }
 
   function recordError(text) {
@@ -62,7 +68,7 @@ export function bridgeScript(frameId: string, mode: BridgeMode): string {
   function describe(el, pointer) {
     return {
       type: 'vokia-proto-select', selector: selectorOf(el), path: pathOf(el), tag: el.tagName.toLowerCase(),
-      text: (el.innerText || '').trim().slice(0, 140), outerHtml: (el.outerHTML || '').slice(0, 480),
+      text: (el.innerText || '').trim().slice(0, 140), outerHtml: (el.outerHTML || '').slice(0, MAX_OUTER_HTML),
       rect: rectOf(el), pointer: pointer || { x: 0, y: 0 }
     };
   }
@@ -86,7 +92,12 @@ export function bridgeScript(frameId: string, mode: BridgeMode): string {
   function setTool(next) {
     tool = next;
     document.documentElement.classList.toggle('__vokia_panning__', tool === 'pan');
-    if (tool !== 'select' && hovered) { hovered.classList.remove('__vokia_hover__'); hovered = null; }
+    if (tool !== 'select') clearHover();
+  }
+
+  function clearHover() {
+    if (hovered) hovered.classList.remove('__vokia_hover__');
+    hovered = null;
   }
 
   function targetOf(e) { return e.target && e.target !== document.documentElement && e.target.nodeType === 1 ? e.target : document.body; }
@@ -323,58 +334,7 @@ export function bridgeScript(frameId: string, mode: BridgeMode): string {
     assembly = null;
   }
 
-  function intersects(a, b) {
-    var x = Math.max(0, Math.min(a.right, b.right) - Math.max(a.left, b.left));
-    var y = Math.max(0, Math.min(a.bottom, b.bottom) - Math.max(a.top, b.top));
-    return x * y > 0.25 * Math.min(a.width * a.height, b.width * b.height);
-  }
-
-  function layoutReport() {
-    var root = document.documentElement, vw = window.innerWidth, vh = window.innerHeight;
-    var offscreen = [], tinyText = [], overlapping = [];
-    var all = document.body ? document.body.querySelectorAll('*') : [];
-    for (var i = 0; i < all.length && i < 1500; i++) {
-      var el = all[i], r = el.getBoundingClientRect();
-      if (!r.width || !r.height) continue;
-      if ((r.right > vw + 1 || r.left < -1) && offscreen.length < 10) offscreen.push(pathOf(el));
-      var own = false;
-      for (var k = 0; k < el.childNodes.length; k++) if (el.childNodes[k].nodeType === 3 && el.childNodes[k].nodeValue.trim()) own = true;
-      if (own && parseFloat(getComputedStyle(el).fontSize) < 11 && tinyText.length < 10) tinyText.push(pathOf(el));
-    }
-    var interactive = Array.prototype.slice.call(document.querySelectorAll('a,button,input,select,textarea,[onclick],[data-go-to]'), 0, 150);
-    for (var p = 0; p < interactive.length && overlapping.length < 10; p++)
-      for (var q = p + 1; q < interactive.length; q++) {
-        var ra = interactive[p].getBoundingClientRect(), rb = interactive[q].getBoundingClientRect();
-        if (ra.width && rb.width && !interactive[p].contains(interactive[q]) && !interactive[q].contains(interactive[p]) && intersects(ra, rb)) {
-          overlapping.push(pathOf(interactive[p]) + ' × ' + pathOf(interactive[q])); break;
-        }
-      }
-    return { viewport: { width: vw, height: vh }, scroll: { width: root.scrollWidth, height: root.scrollHeight },
-      overflowX: root.scrollWidth > vw + 1, overflowY: root.scrollHeight > vh + 1, offscreen: offscreen, tinyText: tinyText, overlapping: overlapping };
-  }
-
-  // PNG via SVG foreignObject: desenha o próprio DOM num canvas, sem biblioteca. Imagens externas podem faltar.
-  function screenshot(done) {
-    try {
-      var clone = document.documentElement.cloneNode(true);
-      Array.prototype.forEach.call(clone.querySelectorAll('script'), function(s){ s.remove(); });
-      var w = window.innerWidth, h = window.innerHeight;
-      var xml = new XMLSerializer().serializeToString(clone);
-      var svg = '<svg xmlns="http://www.w3.org/2000/svg" width="' + w + '" height="' + h + '"><foreignObject width="100%" height="100%">' + xml + '</foreignObject></svg>';
-      var img = new Image();
-      img.onload = function() {
-        try {
-          var canvas = document.createElement('canvas'); canvas.width = w; canvas.height = h;
-          var ctx = canvas.getContext('2d'); ctx.fillStyle = getComputedStyle(document.body).backgroundColor || '#fff';
-          ctx.fillRect(0, 0, w, h); ctx.drawImage(img, 0, 0);
-          done({ png: canvas.toDataURL('image/png') });
-        } catch (e) { done({ error: String(e && e.message || e) }); }
-      };
-      img.onerror = function() { done({ error: 'svg render failed' }); };
-      img.src = 'data:image/svg+xml;charset=utf-8,' + encodeURIComponent(svg);
-    } catch (e) { done({ error: String(e && e.message || e) }); }
-  }
-
+${INSPECT_SCRIPT}
   // Com "focus" age como o botão direito no elemento: rola até ele e pede o menu no centro dele.
   function selectByRequest(p) {
     var target = find(p.selector);
@@ -390,7 +350,7 @@ export function bridgeScript(frameId: string, mode: BridgeMode): string {
 
   // Pré-seleção vinda da lista de layers: mesmo contorno do mouse sobre o elemento. Seletor vazio limpa.
   function hoverBySelector(selector) {
-    if (hovered) hovered.classList.remove('__vokia_hover__');
+    clearHover();
     hovered = find(selector);
     if (hovered) hovered.classList.add('__vokia_hover__');
   }
@@ -399,13 +359,18 @@ export function bridgeScript(frameId: string, mode: BridgeMode): string {
 
   function handleRequest(msg) {
     var p = msg.payload || {};
+    if (msg.action === 'scroll') {
+      if (p.to) window.scrollTo({ left: p.to.x, top: p.to.y, behavior: 'instant' });
+      return reply(msg.token, { x: window.scrollX, y: window.scrollY });
+    }
     if (msg.action === 'locate') { var el = find(p.selector); return reply(msg.token, el ? { rect: rectOf(el) } : null); }
     if (msg.action === 'select') return reply(msg.token, selectByRequest(p));
+    if (msg.action === 'area' && MODE === 'canvas') return reply(msg.token, describeArea(p.area));
     if (msg.action === 'outline') return reply(msg.token, document.body ? outline(document.body, 0) : null);
     if (msg.action === 'html') {
       endAssembly();
       var prev = p.assemble && p.diffOnly ? snapshotPieces() : null;
-      morph(String(p.html || ''));
+      if (typeof p.html === 'string') morph(p.html);
       return reply(msg.token, p.assemble ? { pieces: startAssembly(prev) } : true);
     }
     if (msg.action === 'reveal') return reply(msg.token, { rect: revealPiece(Number(p.index)) });
@@ -421,62 +386,7 @@ export function bridgeScript(frameId: string, mode: BridgeMode): string {
     }
   }
 
-  if (MODE === 'canvas') {
-    setTool('select');
-    // Botão direito sobre a seleção abre o menu dela inteira; fora dela, seleciona só o alvo.
-    document.addEventListener('contextmenu', function(e) {
-      e.preventDefault();
-      var target = targetOf(e);
-      var pointer = { x: e.clientX, y: e.clientY };
-      var msg = selected.indexOf(target) >= 0 ? describe(target, pointer) : select(target, pointer, false);
-      msg.keep = selected.length > 1;
-      msg.menu = true;
-      post(msg);
-    }, true);
-    document.addEventListener('mousedown', function(e) {
-      var pans = e.button === 1 || (e.button === 0 && tool === 'pan');
-      // Selecionar não pode focar campos nem iniciar seleção de texto dentro do frame.
-      if (e.button === 0 && tool === 'select') e.preventDefault();
-      if (!pans) return;
-      e.preventDefault();
-      drag = { x: e.screenX, y: e.screenY, mask: e.button === 1 ? 4 : 1 };
-    }, true);
-    // Ctrl/⌘ + roda sobre o frame é zoom do canvas, não do conteúdo: a ponte repassa à tela.
-    window.addEventListener('wheel', function(e) {
-      if (!e.ctrlKey && !e.metaKey) return;
-      e.preventDefault();
-      post({ type: 'vokia-proto-zoom', x: e.clientX, y: e.clientY, deltaY: e.deltaY });
-    }, { passive: false, capture: true });
-    document.documentElement.addEventListener('mouseleave', function() {
-      if (hovered) { hovered.classList.remove('__vokia_hover__'); hovered = null; }
-    });
-    document.addEventListener('mouseover', function(e) {
-      if (tool !== 'select') return;
-      if (hovered) hovered.classList.remove('__vokia_hover__');
-      hovered = targetOf(e);
-      hovered.classList.add('__vokia_hover__');
-    }, true);
-    document.addEventListener('mousemove', function(e) {
-      if (!drag) return;
-      // A tela anda e o frame sai de baixo do cursor: o mouseup cai fora do iframe e nunca chega aqui.
-      if ((e.buttons & drag.mask) === 0) { drag = null; return; }
-      post({ type: 'vokia-proto-pan', dx: e.screenX - drag.x, dy: e.screenY - drag.y });
-      drag = { x: e.screenX, y: e.screenY, mask: drag.mask };
-    }, true);
-    window.addEventListener('mouseup', function() { drag = null; }, true);
-    document.addEventListener('click', function(e) {
-      if (tool === 'pan') { e.preventDefault(); e.stopPropagation(); return; }
-      if (tool === 'select') {
-        e.preventDefault();
-        e.stopPropagation();
-        post(select(targetOf(e), { x: e.clientX, y: e.clientY }, e.shiftKey || e.ctrlKey || e.metaKey));
-        return;
-      }
-      var node = e.target && e.target.nodeType === 1 ? e.target : (e.target && e.target.parentElement);
-      var link = node && node.closest ? node.closest('[data-go-to]') : null;
-      if (link) { e.preventDefault(); post({ type: 'vokia-proto-goto', target: link.getAttribute('data-go-to') }); }
-    }, true);
-  }
+  if (MODE === 'canvas') {${POINTER_SCRIPT}${AREA_SCRIPT}  }
 
   window.addEventListener('message', function(e) {
     var msg = e.data;

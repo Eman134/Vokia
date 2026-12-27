@@ -11,7 +11,7 @@ use crate::mcp::{
     Binding, ShellAccess, ExchangeSlot, ExternalMcpServer, McpServer, McpSession, McpState,
     ToolScope, CONFIG_DIR,
 };
-use crate::permissions::{PermissionGate, PermissionLevel};
+use crate::permissions::PermissionGate;
 
 use super::call::AgentCall;
 use super::settings::grants_per_session;
@@ -36,7 +36,6 @@ pub(in crate::orchestrator) struct McpLaunch {
 pub(in crate::orchestrator) struct ProjectShell<'a> {
     pub(in crate::orchestrator) id: i64,
     pub(in crate::orchestrator) dir: &'a Path,
-    pub(in crate::orchestrator) level: PermissionLevel,
 }
 
 pub(super) struct ShellLaunch {
@@ -48,11 +47,6 @@ pub(in crate::orchestrator) fn offers_shell(mcp: Option<&McpLaunch>) -> bool {
     mcp.is_some_and(|launch| launch.shell.is_some())
 }
 
-// A tool `shell` substitui o Bash nativo, que só o nível Liberado tinha.
-fn shell_dir(level: PermissionLevel, dir: &Path) -> Option<&Path> {
-    (level == PermissionLevel::Liberado).then_some(dir)
-}
-
 impl McpLaunch {
     // Política única de acesso: só coordenadores recebem as ferramentas de coordenação e o Ember fica sem shell.
     pub(in crate::orchestrator) fn for_agent(
@@ -62,9 +56,7 @@ impl McpLaunch {
         agent_name: &str,
         orchestration: Option<&OrchestrationSnapshot>,
     ) -> Result<Option<McpLaunch>, FlowError> {
-        let shell = has_builtin_tools(agent)
-            .then(|| shell_dir(project.level, project.dir))
-            .flatten();
+        let shell = has_builtin_tools(agent).then_some(project.dir);
         Self::new(app, project.id, agent, agent_name, tool_scope(orchestration, agent), shell)
     }
 
@@ -98,7 +90,7 @@ impl McpLaunch {
             scope,
             room_id: None,
             shell,
-            external: crate::firecrawl::session_server(app, project_id)
+            external: crate::firecrawl::session_server(app)
                 .into_iter()
                 .chain(crate::mcp::connections::session_servers(app, project_id))
                 .collect(),

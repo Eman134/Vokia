@@ -1,5 +1,9 @@
 {
   "team": {
+    "day": {
+      "today": "Today",
+      "yesterday": "Yesterday"
+    },
     "pageTitle": "Conversations",
     "conversationBar": {
       "general": "#general",
@@ -149,6 +153,7 @@
       "hintRun": "run",
       "hintLink": "link",
       "commandsAria": "Commands",
+      "loadingCommands": "Loading provider commands…",
       "noCommands": "No commands",
       "agentsAria": "Agents",
       "noAgents": "No agents",
@@ -168,6 +173,7 @@
       "allow": "Allow",
       "always": "Always",
       "root": "Root",
+      "hideFromBar": "Hide from the bar (still in Decisions)",
       "deny": "Deny",
       "reasonLabel": "Reason for denying (optional)",
       "suggestAlways": "You usually allow this in this project. Always allow it in this project?",
@@ -317,13 +323,6 @@
     },
     "flow": {
       "steps": {
-        "onboarding": [
-          "Welcome",
-          "Name",
-          "Photo",
-          "Providers",
-          "Ready"
-        ],
         "novo-projeto": [
           "Source",
           "Flow",
@@ -331,11 +330,9 @@
         ]
       },
       "placeholders": {
-        "onboarding": "Ask Vokia about the setup",
         "novo-projeto": "Ask something about project setup"
       },
       "labels": {
-        "onboarding": "Onboarding",
         "novo-projeto": "New project"
       }
     },
@@ -626,7 +623,7 @@
       },
       "research": {
         "label": "Research",
-        "hint": "Lead researcher, analyst and reviewer in read-only mode."
+        "hint": "Lead researcher, analyst and reviewer."
       },
       "ops": {
         "label": "Operations & Infra",
@@ -905,7 +902,7 @@
     },
     "bypass": {
       "title": "Enable full bypass?",
-      "text": "With full bypass, agents in this project have permission requests approved automatically without asking. Nothing requires your confirmation, not even deleting files or force-pushing outside the project. Only use this in projects where you trust the agents; the mode resets to manual when closing the app.",
+      "text": "With full bypass, agents in this project have permission requests approved automatically without asking. Nothing requires your confirmation, not even deleting files or force-pushing outside the project. Only use this in projects where you trust the agents.",
       "confirm": "Enable bypass"
     },
     "executionMode": {
@@ -919,7 +916,7 @@
       },
       "auto": {
         "label": "Auto",
-        "description": "Approves safe actions within the project and only asks on more sensitive requests."
+        "description": "Works on its own inside the project and only asks about what needs attention: deleting or discarding work for good, pushing or publishing, installing new packages, and leaving the project folder."
       },
       "bypass": {
         "label": "Full bypass",

@@ -55,6 +55,8 @@ export const useProviders = defineStore('providers', () => {
   const dismissedUpdates = ref(readDismissedUpdates())
   const startupSyncStarted = ref(false)
   const setupOpen = ref(false)
+  const runningChecks = new Map<string, Promise<ProviderStatusSummary[]>>()
+  const verifiedCommands = new Set<string>()
   const setupInitialProvider = ref('')
 
   const autoUpdate = useProviderAutoUpdate()
@@ -88,6 +90,7 @@ export const useProviders = defineStore('providers', () => {
     error.value = null
     try {
       providers.value = await listProviders()
+      verifyPending()
     } catch (err) {
       error.value = String(err)
       throw err
@@ -96,43 +99,59 @@ export const useProviders = defineStore('providers', () => {
     }
   }
 
-  async function checkStatus(id?: string): Promise<ProviderStatusSummary[]> {
-    const targetIds = id ? [id] : providers.value.map((p) => p.id)
-    const nextFlags = { ...checkingStatus.value }
-    for (const targetId of targetIds) {
-      nextFlags[targetId] = true
-    }
-    checkingStatus.value = nextFlags
-    try {
-      const summaries = await checkProviderStatus(id)
-      const byId = new Map(summaries.map((item) => [item.id, item]))
-      providers.value = providers.value.map((provider) => {
-        const match = byId.get(provider.id)
-        if (!match) return provider
-        return {
-          ...provider,
-          installed: match.installed,
-          connectionStatus: match.connectionStatus,
-          diagnosticState: match.diagnosticState,
-          version: match.version ?? null,
-          executablePath: match.executablePath ?? null,
-          executableSource: match.executableSource ?? null,
-          errorCategory: match.errorCategory ?? null,
-          statusDetail: match.statusDetail ?? null,
-          installHint: match.installHint ?? provider.installHint ?? null,
-          connectHint: match.connectHint ?? provider.connectHint ?? null,
-        }
+  // A lista chega na hora; cada CLI ainda não executada nesta sessão é verificada em segundo plano.
+  function verifyPending(): void {
+    const pending = providers.value.filter((provider) => provider.installed && !verifiedCommands.has(provider.defaultCommand))
+    void Promise.allSettled(pending.map((provider) => checkOne(provider.id)))
+  }
+
+  function checkOne(id: string): Promise<ProviderStatusSummary[]> {
+    const running = runningChecks.get(id)
+    if (running) return running
+    const command = providers.value.find((provider) => provider.id === id)?.defaultCommand
+    if (command) verifiedCommands.add(command)
+    checkingStatus.value = { ...checkingStatus.value, [id]: true }
+    const check = checkProviderStatus(id)
+      .then((summaries) => {
+        summaries.forEach(applyStatus)
+        return summaries
       })
-      return summaries
+      .finally(() => {
+        runningChecks.delete(id)
+        checkingStatus.value = { ...checkingStatus.value, [id]: false }
+      })
+    runningChecks.set(id, check)
+    return check
+  }
+
+  function applyStatus(status: ProviderStatusSummary): void {
+    providers.value = providers.value.map((provider) =>
+      provider.id !== status.id
+        ? provider
+        : {
+            ...provider,
+            installed: status.installed,
+            connectionStatus: status.connectionStatus,
+            diagnosticState: status.diagnosticState,
+            version: status.version ?? null,
+            executablePath: status.executablePath ?? null,
+            executableSource: status.executableSource ?? null,
+            errorCategory: status.errorCategory ?? null,
+            statusDetail: status.statusDetail ?? null,
+            installHint: status.installHint ?? provider.installHint ?? null,
+            connectHint: status.connectHint ?? provider.connectHint ?? null,
+          },
+    )
+  }
+
+  // Um pedido por provedor: cada linha se atualiza quando a própria CLI responde, sem esperar a mais lenta.
+  async function checkStatus(id?: string): Promise<ProviderStatusSummary[]> {
+    const ids = id ? [id] : providers.value.map((provider) => provider.id)
+    try {
+      return (await Promise.all(ids.map(checkOne))).flat()
     } catch (err) {
       error.value = String(err)
       throw err
-    } finally {
-      const cleared = { ...checkingStatus.value }
-      for (const targetId of targetIds) {
-        cleared[targetId] = false
-      }
-      checkingStatus.value = cleared
     }
   }
 
@@ -141,9 +160,14 @@ export const useProviders = defineStore('providers', () => {
     error.value = null
     try {
       const result = await discoverProviderModels(id)
-      providers.value = providers.value.map((provider) =>
-        provider.id === id ? { ...provider, models: result.models } : provider,
-      )
+      // A descoberta também preenche níveis, modelo padrão e modelos grátis no backend.
+      const discovered = (await listProviders()).find((provider) => provider.id === id)
+      if (discovered) {
+        const { models, freeModels, defaultModel, tiers } = discovered
+        providers.value = providers.value.map((provider) =>
+          provider.id === id ? { ...provider, models, freeModels, defaultModel, tiers } : provider,
+        )
+      }
       return result
     } catch (err) {
       error.value = String(err)
@@ -157,7 +181,6 @@ export const useProviders = defineStore('providers', () => {
     const targets = providers.value.filter(
       (provider) =>
         provider.installed &&
-        provider.discovery != null &&
         (force || !discoveredOnce.value[provider.id]),
     )
     if (targets.length === 0) return

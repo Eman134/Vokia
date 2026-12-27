@@ -12,8 +12,8 @@ use crate::commands::ephemeral::{EphemeralTurnAgentEvent, EPHEMERAL_TURN_AGENT_E
 use crate::db::{DbState, OrchestrationSnapshot};
 use crate::i18n::{locale_from_app, Locale};
 use crate::mcp::Delegation;
-use crate::permissions::{ExecutionMode, ExecutionOrigin, PermissionGate, PermissionLevel};
-use crate::providers::ProviderRegistry;
+use crate::permissions::{ExecutionMode, ExecutionOrigin, PermissionGate};
+use crate::providers::{CommandInvocation, ProviderRegistry};
 use crate::session_key::SessionKey;
 use crate::state::AppState;
 use crate::usage::UsageLimitGate;
@@ -21,7 +21,7 @@ use crate::usage::UsageLimitGate;
 use super::adapters::ProviderAdapter;
 use super::agent_session::{
     decode_provider_session, encode_provider_session, grants_per_session, has_builtin_tools, interrupted_error,
-    offers_shell, tool_mode_for, AgentCall, Failover, McpLaunch, ProjectShell, SESSION_CLOSE_GRACE,
+    offers_shell, tool_mode_for, AgentCall, DirectCall, Failover, McpLaunch, ProjectShell, SESSION_CLOSE_GRACE,
 };
 use super::console::ConsoleSink;
 use super::economy::ModelPolicy;
@@ -53,6 +53,8 @@ pub(crate) struct EphemeralTurnRequest {
     pub project_id: Option<i64>,
     pub member: ResolvedMember,
     pub direct_provider: bool,
+    pub command: Option<CommandInvocation>,
+    pub has_history: bool,
     pub cwd: PathBuf,
     pub cwd_override: Option<String>,
     pub prompt: String,
@@ -121,7 +123,7 @@ async fn run_member(
         &state,
         global_active.as_ref(),
         &load_global_fallback(app),
-        Some(runner.level),
+        Some(runner.mode),
         &ModelPolicy { agent: Some(agent.clone()), route: None },
     );
     runner.console.started();
@@ -144,12 +146,13 @@ pub(crate) fn resolve_direct_candidate(
         ))
     })?;
     let base_model = resolve_model_for_provider(&provider, None, &profile.model);
-    let model = provider.resolve_model_with_effort(&base_model, profile.reasoning_effort.as_deref());
+    let reasoning_effort = provider.effort_or_default(profile.reasoning_effort.clone(), None, &base_model);
+    let model = provider.resolve_model_with_effort(&base_model, reasoning_effort.as_deref());
     Ok(ResolvedCandidate {
         cli: provider.id.clone(),
         model,
         model_tier: None,
-        reasoning_effort: profile.reasoning_effort.clone(),
+        reasoning_effort,
         command: provider.default_command.clone(),
         provider,
     })
@@ -160,10 +163,10 @@ fn collect_direct_fallback_options(
     providers: &ProviderRegistry,
     state: &AppState,
     global_fallback: &[LlmTarget],
-    permission_level: PermissionLevel,
+    execution_mode: ExecutionMode,
 ) -> Vec<ResolvedCandidate> {
     let now_ms = now_millis_u64();
-    let requires_sandbox = permission_level == PermissionLevel::Liberado;
+    let requires_sandbox = execution_mode == ExecutionMode::Bypass;
     let mut cooldowns = state.cooldowns.lock().unwrap_or_else(|e| e.into_inner());
     let mut seen: HashSet<(String, String)> = HashSet::new();
     seen.insert((failed.cli.clone(), failed.model.clone()));
@@ -183,7 +186,9 @@ fn collect_direct_fallback_options(
             target.model_tier,
             target.model.as_deref().unwrap_or_default(),
         );
-        let model = provider.resolve_model_with_effort(&base_model, target.reasoning_effort.as_deref());
+        let reasoning_effort =
+            provider.effort_or_default(target.reasoning_effort.clone(), target.model_tier, &base_model);
+        let model = provider.resolve_model_with_effort(&base_model, reasoning_effort.as_deref());
         if !seen.insert((provider.id.clone(), model.clone())) {
             continue;
         }
@@ -199,7 +204,7 @@ fn collect_direct_fallback_options(
             cli: provider.id.clone(),
             model,
             model_tier: target.model_tier,
-            reasoning_effort: target.reasoning_effort.clone(),
+            reasoning_effort,
             command: provider.default_command.clone(),
             provider,
         });
@@ -218,7 +223,7 @@ struct MemberRunner<'a> {
     request: &'a EphemeralTurnRequest,
     agent: &'a Agent,
     origin: ExecutionOrigin,
-    level: PermissionLevel,
+    mode: ExecutionMode,
     project_context: Option<String>,
     orchestration: Option<OrchestrationSnapshot>,
     attachments: PathBuf,
@@ -238,10 +243,7 @@ impl<'a> MemberRunner<'a> {
         let project_id = request.project_id.unwrap_or_default();
         let project = request.project_id.map(|id| load_project(app, id)).transpose()?;
         let origin = ExecutionOrigin::room(project_id, &request.room_id);
-        let by_mode = level_of(state.permissions.mode(app, &origin));
-        let level = project
-            .as_ref()
-            .map_or(by_mode, |project| by_mode.most_restrictive(project.permission_level));
+        let mode = state.permissions.mode(app, &origin);
         let attachments = room_dir(app, &request.room_id).join(ATTACHMENTS_FOLDER);
         for dir in [&request.cwd, &attachments] {
             std::fs::create_dir_all(dir).map_err(|error| FlowError::ProjectFolder(error.to_string()))?;
@@ -253,7 +255,7 @@ impl<'a> MemberRunner<'a> {
             request,
             agent,
             origin,
-            level,
+            mode,
             project_context: project.as_ref().map(project_context_without_tree),
             orchestration: load_orchestration(app)?,
             attachments,
@@ -319,7 +321,7 @@ impl<'a> MemberRunner<'a> {
                         providers,
                         self.state,
                         &load_global_fallback(self.app),
-                        self.level,
+                        self.mode,
                     );
                     if !alternatives.is_empty() {
                         let reason = error.user_message_in(self.locale);
@@ -413,7 +415,7 @@ impl<'a> MemberRunner<'a> {
         let mcp = if adapter.has_tools() {
             McpLaunch::for_agent(
                 self.app,
-                ProjectShell { id: self.origin.project_id, dir: &request.cwd, level: self.level },
+                ProjectShell { id: self.origin.project_id, dir: &request.cwd },
                 self.agent,
                 &request.member.agent_name,
                 self.orchestration.as_ref(),
@@ -474,6 +476,9 @@ impl<'a> MemberRunner<'a> {
             mcp,
             has_variables: false,
             collected: StdMutex::default(),
+            direct: request
+                .direct_provider
+                .then(|| DirectCall { command: request.command.clone(), has_history: request.has_history }),
         })
     }
 
@@ -498,7 +503,7 @@ impl<'a> MemberRunner<'a> {
             dir: &self.request.cwd,
             attachments: &self.attachments,
             extra_dirs: &self.request.member.profile.extra_dirs,
-            level: self.level,
+            mode: self.mode,
             builtin_tools: self.request.direct_provider || has_builtin_tools(self.agent),
         });
         let access = if call.adapter.has_tools() { access } else { Access::TextOnly };
@@ -536,7 +541,8 @@ impl<'a> MemberRunner<'a> {
     ) -> Result<EphemeralTurnOutput, FlowError> {
         let request = self.request;
         report_limits(self.app, reply.limits)?;
-        if let Some(session_id) = reply.session_id.as_deref().filter(|id| !id.trim().is_empty()) {
+        let resumable = !request.direct_provider || call.keeps_session();
+        if let Some(session_id) = reply.session_id.as_deref().filter(|id| resumable && !id.trim().is_empty()) {
             let session_owner = if request.direct_provider {
                 format!("provider:{}", candidate.cli)
             } else {
@@ -586,13 +592,5 @@ fn kill_turn(pid: &AtomicU32) {
     let running = pid.swap(NO_PID, Ordering::SeqCst);
     if running != NO_PID {
         kill_process_tree(running);
-    }
-}
-
-fn level_of(mode: ExecutionMode) -> PermissionLevel {
-    match mode {
-        ExecutionMode::Planning => PermissionLevel::Leitura,
-        ExecutionMode::Manual => PermissionLevel::Edicao,
-        ExecutionMode::Auto | ExecutionMode::Bypass => PermissionLevel::Liberado,
     }
 }

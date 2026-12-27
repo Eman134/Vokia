@@ -140,7 +140,7 @@ const interacting = computed(
     decisions.open ||
     voiceCall.target !== null,
 )
-const inlinePermissions = useInlinePermissions(() => props.docked)
+const { permissions: inlinePermissions, hide: hideInlinePermissions } = useInlinePermissions(() => props.docked)
 const inlinePermission = computed(() =>
   showsInlinePermission({
     flowActive: flow.active,
@@ -155,14 +155,12 @@ const pillExpanded = computed(() => composerOpen.value || inlinePermission.value
 const expanded = computed(() => flow.active || pillExpanded.value)
 // O botão de decisões só existe fora do fluxo; sem ele, ou na barra compacta, o painel centraliza.
 const panelAnchoredToIcon = computed(() => expanded.value && !flow.active)
-const canAsk = computed(() => flow.flow !== 'onboarding')
 const ultraExpanded = computed(
   () =>
     !isConversationPage.value &&
     !voiceCall.target &&
     !dictating.value &&
     !promptModalOpen.value &&
-    canAsk.value &&
     expanded.value &&
     !inlinePermission.value &&
     !flow.active &&
@@ -211,7 +209,7 @@ const pillWidthClass = computed(() => {
   if (isConversationPage.value && expanded.value && !flow.active) {
     return CONVERSATION_EXPANDED_WIDTH_CLASS
   }
-  if (canAsk.value && !isConversationPage.value && pillExpanded.value) {
+  if (!isConversationPage.value && pillExpanded.value) {
     return EXPANDED_WIDTH_CLASS
   }
   return flow.active ? CONTENT_WIDTH_CLASS : COMPACT_WIDTH_CLASS
@@ -236,7 +234,7 @@ let stopFileDrops: (() => void) | undefined
 onMounted(() => {
   stopFileDrops = listenFileDrops({
     onDrop(files) {
-      if (!conversationTakesDrops.value && canAsk.value && connection.online) {
+      if (!conversationTakesDrops.value && connection.online) {
         void attachments.addFiles(files)
       }
     },
@@ -300,7 +298,6 @@ function onFocusOut(event: FocusEvent): void {
           v-model:delivery-mode="deliveryMode"
           v-model:agent-picker-open="agentPickerOpen"
           v-model:handoff="fieldHandoff"
-          :can-ask="canAsk"
           :interacting="composerOpen"
           :inline-permission="inlinePermission"
           :rail-page="railPage"
@@ -318,7 +315,6 @@ function onFocusOut(event: FocusEvent): void {
               v-if="prefs.actionBarShowFlame"
               :expanded="expanded"
               :collapsing="collapsing"
-              :can-ask="canAsk"
               :has-draft="hasDraft"
               :decision-score="decisionResult?.score ?? null"
               :decision-thinking="decisionThinking"
@@ -353,20 +349,19 @@ function onFocusOut(event: FocusEvent): void {
           v-if="prefs.actionBarShowFlame"
           :expanded="expanded"
           :collapsing="collapsing"
-          :can-ask="canAsk"
           :has-draft="hasDraft"
           :decision-score="decisionResult?.score ?? null"
           :decision-thinking="decisionThinking"
           :decision-suggestion="decisionResult?.suggestions[0] ?? null"
         />
         <GlobalStatus v-if="!flow.active" @toggle="globalStatusOpen = $event" />
-        <PermissionInline v-if="inlinePermission" :permissions="inlinePermissions" />
+        <PermissionInline v-if="inlinePermission" :permissions="inlinePermissions" @hide="hideInlinePermissions" />
         <PausedAgents />
         <UsageLimitNotice />
         <FlowSteps v-if="flow.active && prefs.actionBarShowSteps" />
         <div class="flex shrink-0 items-center gap-0.5 empty:hidden">
-          <ExecutionModeSelector v-if="canAsk && expanded && !flow.active && !inlinePermission" v-model:open="modeOpen" />
-          <EconomyModeSelector v-if="canAsk && expanded && !flow.active && !inlinePermission" />
+          <ExecutionModeSelector v-if="expanded && !flow.active && !inlinePermission" v-model:open="modeOpen" />
+          <EconomyModeSelector v-if="expanded && !flow.active && !inlinePermission" />
         </div>
         <PendingQuoteMention v-if="expanded" />
         <ComposerField
@@ -376,7 +371,6 @@ function onFocusOut(event: FocusEvent): void {
           v-model:delivery-mode="deliveryMode"
           v-model:agent-picker-open="agentPickerOpen"
           v-model:handoff="fieldHandoff"
-          :can-ask="canAsk"
           :interacting="composerOpen"
           :inline-permission="inlinePermission"
           :rail-page="railPage"

@@ -3,9 +3,10 @@ use std::fs;
 use tauri::ipc::Request;
 use tauri::{AppHandle, Manager};
 
-use super::shared::{artifact_files_dir, notify_artifacts_changed};
+use super::shared::{artifact_files_dir, is_zip, notify_artifacts_changed};
 use crate::attachments::sanitize_name;
 use crate::commands::attachments::{body_bytes, upload_target};
+use crate::commands::prototype::import_archived_prototype;
 use crate::db::{ArtifactDocument, DbState, NewArtifactDocument, KIND_FILE};
 use crate::i18n::{self, locale_from_app};
 use crate::mcp::random_hex;
@@ -32,6 +33,11 @@ pub async fn import_artifact_file(app: AppHandle, request: Request<'_>) -> Resul
     let state = app.state::<DbState>();
     let db = state.require().map_err(|error| error.to_string())?;
     db.project(project_id).map_err(|error| error.to_string())?;
+    if is_zip(&name) {
+        if let Some(prototype) = import_archived_prototype(&app, project_id, &name, &bytes) {
+            return prototype;
+        }
+    }
 
     let dir = artifact_files_dir(&app, project_id)?;
     fs::create_dir_all(&dir).map_err(|error| error.to_string())?;

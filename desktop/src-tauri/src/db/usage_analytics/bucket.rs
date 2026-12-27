@@ -1,4 +1,4 @@
-use super::super::usage_pricing::TokenCounts;
+use super::super::usage_pricing::{PriceQuery, TokenCounts};
 use super::model::{AgentBreakdown, DailyProviderUsage, DailyUsage, ModelBreakdown, ProviderBreakdown, UsageTotals};
 
 const USD_PRECISION: f64 = 1_000_000.0;
@@ -61,14 +61,15 @@ impl StoredUsageRow {
         })
     }
 
-    pub(super) fn token_counts(&self) -> TokenCounts {
-        TokenCounts {
+    pub(super) fn price_query(&self) -> PriceQuery<'_> {
+        let tokens = TokenCounts {
             input_tokens: self.input_tokens,
             cached_input_tokens: self.cached_input_tokens,
             cache_write_tokens: self.cache_write_tokens,
             output_tokens: self.output_tokens,
             thought_tokens: self.thought_tokens,
-        }
+        };
+        PriceQuery { provider: &self.provider_id, model: &self.model, tokens, request_prompt_tokens: None }
     }
 }
 

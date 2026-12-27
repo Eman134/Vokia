@@ -2,7 +2,7 @@ const DEFAULT_TIMEOUT_MS = 4000
 const REPLY_TYPE = 'vokia-proto-reply'
 const REQUEST_TYPE = 'vokia-proto-request'
 
-export type FrameAction = 'locate' | 'select' | 'outline' | 'html' | 'inspect' | 'reveal' | 'assemble-end'
+export type FrameAction = 'locate' | 'select' | 'area' | 'outline' | 'html' | 'inspect' | 'scroll' | 'reveal' | 'assemble-end'
 
 interface Pending {
   source: MessageEventSource

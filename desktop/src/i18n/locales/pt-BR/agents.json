@@ -110,7 +110,7 @@
       "selectModelTitle": "Selecionar modelo do agente",
       "identitySection": "Identidade",
       "modelSection": "Modelo e execução",
-      "followGlobalHint": "Usa o provedor, modelo e nível configurados nas preferências globais.",
+      "followGlobalHint": "Usa o provedor principal das preferências globais, no nível escolhido abaixo.",
       "builtinIdentityHint": "Nome, papel e avatar de agentes embutidos são gerenciados pelo Vokia.",
       "newAgentSubtitle": "Configure identidade, avatar e modelo do agente."
     },
@@ -194,7 +194,6 @@
       "transportMcp": "MCP nativo",
       "transportCli": "Vokia CLI",
       "transportTextOnly": "Só texto",
-      "permReadFallback": "Leitura",
       "foldersNone": "Nenhuma adicionada",
       "foldersCount": "{count} pasta | {count} pastas",
       "charsCount": "{count} chars",
@@ -586,15 +585,35 @@
         },
         "research": {
           "label": "Pesquisa & Síntese",
-          "hint": "Leitura segura, coleta de fontes e síntese em artefatos estruturados"
+          "hint": "Coleta e comparação de fontes, com síntese em artefatos estruturados"
         },
         "ops": {
           "label": "Documentos & Fluxos",
           "hint": "Checklists, aprovações e entregas guiadas por etapas sob demanda"
         }
       },
-      "step2PermissionLabel": "Permissão inicial do projeto",
+      "step2ExecutionModeLabel": "Modo de execução padrão do projeto",
       "step2TeamLabel": "Elenco ativo neste projeto",
+      "teamSetup": {
+        "title": "Setup de flows, agentes e roles",
+        "sourceProject": "Projeto de origem",
+        "selectProject": "Selecione um projeto…",
+        "pasteJson": "Cole o JSON exportado ou carregue um arquivo .json",
+        "chooseFile": "Escolher arquivo",
+        "presetSummary": "Flow {flow} · {agents} agentes e {roles} roles prontos.",
+        "preset": {
+          "label": "Preset inicial",
+          "hint": "Começa com o fluxo padrão do playbook."
+        },
+        "copy": {
+          "label": "Copiar de outro projeto",
+          "hint": "Clona flows, agentes e roles."
+        },
+        "import": {
+          "label": "Importar JSON",
+          "hint": "Usa um bundle {schema}."
+        }
+      },
       "step2AutoScanLabel": "Mapear grafo de memória automaticamente após criar",
       "step2AutoScanHint": "Indexa arquivos, decisões e módulos do repositório em segundo plano.",
       "step3AgentLabel": "Destinatário do primeiro pedido (opcional)",
@@ -607,7 +626,6 @@
       "summaryOrigin": "Origem",
       "summaryType": "Tipo",
       "summaryName": "Nome",
-      "summaryPermission": "Permissão",
       "summaryGraph": "Grafo inicial",
       "summaryGraphOn": "Mapear automaticamente",
       "summaryGraphOff": "Manual",
@@ -717,13 +735,6 @@
       "teardownCommandLabel": "Antes de remover o worktree",
       "teardownCommandHint": "Roda antes de apagar o worktree do item. Até {max} caracteres.",
       "commandTooLong": "Use no máximo {max} caracteres.",
-      "permissionLabel": "Nível de acesso dos agentes",
-      "permissionFull": "Liberado",
-      "permissionEdit": "Edição",
-      "permissionRead": "Leitura",
-      "permissionFullHint": "Lê, edita e roda comandos de leitura do git e scripts de build/teste do projeto (npm, cargo).",
-      "permissionEditHint": "Lê e edita arquivos, sem rodar comandos.",
-      "permissionReadHint": "Só lê os arquivos da pasta.",
       "deleteMessage": "Remove o projeto, conversas, backlog e planos do app. A pasta no disco não é apagada.",
       "deleteConfirm": "Excluir projeto",
       "colorLabel": "Cor do projeto",
@@ -819,20 +830,25 @@
     },
     "providers": {
       "title": "Conecte suas LLMs",
-      "text": "Escolha livremente qualquer provedor para conectar (Claude, Codex, OpenCode, Gemini ou customizado) e avance assim que quiser.",
+      "text": "Escolha o provedor principal e, ao lado, quem assume se ele falhar. Dá para mudar depois em Configurações.",
       "noneConnectedNotice": "Nenhum provedor conectado ainda. Conecte qualquer provedor abaixo (ou ative o modo gratuito do OpenCode) ou avance para configurar depois.",
       "connectedCount": "{connected} de {total} conectados",
       "checking": "Verificando…",
-      "recheck": "Reverificar conexão",
-      "addCustom": "+ Adicionar provedor customizado",
-      "teamPreference": "Preferência para os agentes",
-      "preferredProvider": "Provedor preferido",
-      "effortLevel": "Nível de Esforço/Inteligência",
-      "fallbackProvider": "Provedor Fallback",
-      "chooseLater": "Escolher depois",
-      "notLoggedInSuffix": " (sem login)",
-      "notInstalledSuffix": " (não instalado)",
-      "tierModelsTitle": "Modelos por nível (Básico, Intermediário e Avançado)"
+      "recheck": "Verificar de novo",
+      "addCustom": "+ Adicionar",
+      "preferredProvider": "Provedor principal",
+      "chainTitle": "Ordem de fallback",
+      "chainPrimary": "principal",
+      "chainFallback": "fallback {position}",
+      "chainIfFails": "se falhar",
+      "addFallback": "Adicionar fallback",
+      "editProvider": "Modelos e esforço do {provider}",
+      "removeFallback": "Remover {provider} dos fallbacks",
+      "modelsTitle": "Modelos do {provider}",
+      "adjustModels": "Ajustar",
+      "doneModels": "Concluir",
+      "loadingModels": "Buscando modelos…",
+      "noModels": "Nenhum modelo encontrado."
     },
     "tour": {
       "stepOf": "Etapa {current} de {total}",
@@ -841,12 +857,19 @@
       "guidedTour": "Tour guiado",
       "finish": "Concluir",
       "gotIt": "Entendi",
+      "open": {
+        "newThreadMenu": "Abrir o menu Nova thread",
+        "projectPage": "Abrir Tasks",
+        "sidePanel": "Abrir o panel"
+      },
       "trial": {
-        "prompt": "Leia este projeto sem alterar nenhum arquivo e me diga, em poucas linhas, o que ele faz e por onde começar.",
         "run": "Enviar pedido",
         "running": "Enviado…",
         "status": {
-          "running": "Acompanhe a resposta no #geral.",
+          "running": {
+            "thread": "Acompanhe a resposta nesta conversa.",
+            "general": "Acompanhe a resposta no #geral."
+          },
           "done": "Pronto! A resposta está na conversa.",
           "error": "O pedido não foi concluído. Veja o motivo na conversa."
         }
@@ -855,7 +878,8 @@
         "inicio": {
           "title": "Comece por uma thread",
           "description": "Esta é a tela inicial do Work. Escreva aqui o que você quer fazer e escolha o projeto, o agente e o modelo que vão responder.",
-          "firstActionHint": "Experimente: escreva um pedido ou digite {'@'} e / para ver os atalhos."
+          "firstActionHint": "Experimente: envie o pedido abaixo ou escreva o seu no campo, com {'@'} e / para ver os atalhos.",
+          "trialPrompt": "Explique em poucas linhas como você pode me ajudar no dia a dia e sugira três pedidos para eu começar."
         },
         "sidebar": {
           "title": "Suas conversas ficam aqui",
@@ -870,7 +894,8 @@
         "pedido": {
           "title": "Faça o primeiro pedido",
           "description": "Esta é a conversa do projeto. O orquestrador recebe o pedido e delega aos agentes; use {'@'} para chamar um agente específico.",
-          "firstActionHint": "Envie um pedido de leitura para ver os agentes respondendo. Ele usa o seu provedor de IA."
+          "firstActionHint": "Envie um pedido de leitura para ver os agentes respondendo. Ele usa o seu provedor de IA.",
+          "trialPrompt": "Leia este projeto sem alterar nenhum arquivo e me diga, em poucas linhas, o que ele faz e por onde começar."
         },
         "paginas": {
           "title": "As páginas do projeto",
@@ -880,12 +905,14 @@
         "agentes": {
           "title": "Flows, agentes e papéis",
           "description": "Em Flows você desenha como os agentes trabalham; em Agentes ajusta modelo, instruções e permissões; em Papéis define responsabilidades.",
-          "firstActionHint": "Experimente: abra um flow para ver quem faz cada etapa."
+          "firstActionHint": "Experimente: abra um flow ou envie o pedido abaixo para saber quem faz cada etapa.",
+          "trialPrompt": "Explique o flow ativo deste projeto: quais agentes participam e o que cada um faz em cada etapa. Não altere nada."
         },
         "backlog": {
           "title": "Acompanhe pelas Tasks",
           "description": "Cada pedido maior vira um card no quadro, com plano, critérios e thread própria. O card anda pelas colunas enquanto os agentes trabalham.",
-          "firstActionHint": "Experimente: crie um card com \"Novo pedido\"."
+          "firstActionHint": "Experimente: envie o pedido abaixo ou crie um card com \"Novo pedido\".",
+          "trialPrompt": "Crie um card nas Tasks para revisar o README deste projeto, com critérios de aceite. Só crie o card, sem começar a execução."
         },
         "canvas": {
           "title": "Artefatos dos agentes",
@@ -946,7 +973,10 @@
     "sentToAssignee": "Pedido para {agent} sobre {layer} preparado na conversa.",
     "zoomIn": "Aumentar zoom",
     "zoomOut": "Diminuir zoom",
-    "toolInteract": "Interagir com o protótipo",
+    "toolInteract": "Interagir (o botão direito seleciona)",
+    "toolSelect": "Selecionar (arraste para marcar uma área; Shift/Ctrl soma)",
+    "resizeFrame": "Arraste para redimensionar",
+    "freeSize": "Livre",
     "toolPan": "Mover canvas",
     "addFrame": "Novo frame",
     "editCode": "Editar HTML/CSS/JS",
@@ -963,7 +993,7 @@
     "openInMain": "Abrir na aba principal",
     "createCard": "Criar card",
     "copyOf": "{title} (cópia)",
-    "exported": "Exportado em {dir} ({count} arquivos).",
+    "exported": "Exportado em {path} ({count} arquivos).",
     "assetRejected": "{name} não pode virar asset: use PNG, JPG, GIF, WebP, SVG ou WOFF de até 1,5 MB.",
     "assetAdded": "Asset adicionado. Use {ref} no HTML.",
     "assetCopied": "{ref} copiado.",
@@ -1009,24 +1039,46 @@
       "empty": "Nenhuma versão salva ainda.",
       "before": "Antes"
     },
-    "export": "Exportar",
+    "export": "Exportar (.zip)",
     "commentPlaceholder": "Comentário sobre {layer}",
     "addComment": "Comentar",
     "menuComment": "Comentar",
     "request": {
       "untitled": "Protótipo",
-      "element": "{'@'}{agent} no protótipo {link}, em {targets}: {prompt}",
+      "element": "{'@'}{agent} no protótipo {link}: {prompt}\n\n{targets}",
       "canvas": "{'@'}{agent} no protótipo {link}: {prompt}",
       "bar": "No protótipo {link}: {prompt}",
-      "barSelection": "No protótipo {link}, em {targets}: {prompt}",
+      "barSelection": "No protótipo {link}: {prompt}\n\n{targets}",
       "create": "Novo protótipo: {prompt}",
+      "target": {
+        "screen": "{title}, rev. {revision}",
+        "component": "componente={name}",
+        "file": "arquivo={name}",
+        "find": "Trecho exato: {html}",
+        "findRepeated": "Trecho exato ({count} ocorrências no frame): {html}",
+        "approximate": "Trecho aproximado: {html}",
+        "similar": "Iguais em outras telas: {frames}",
+        "area": "Área marcada em {frame}: x {x}, y {y}, {width}×{height} px, a partir do topo da página. A alteração vale só para o que está nessa área.",
+        "areaInside": "Fica dentro de {path}, a {x} px da esquerda e {y} px do topo dele.",
+        "areaCovers": "O que há nela, só para achar o ponto no código (não é para mudar tudo):",
+        "areaPart": "[{percent}% na área] ",
+        "areaNear": "É um espaço vazio; em volta: {elements}.",
+        "side": {
+          "above": "acima da área",
+          "below": "abaixo da área",
+          "left": "à esquerda da área",
+          "right": "à direita da área"
+        },
+        "freeArea": "Área livre marcada no canvas: x {x}, y {y}, {width}×{height} px.",
+        "more": "A área alcança mais {count} elementos além dos listados."
+      },
       "callNotes": {
         "target": "Protótipo",
         "selection": "Elementos selecionados",
         "doubt": "Se houver dúvida",
         "transcript": "Transcrição"
       },
-      "callSelection": "{targets}. Se a fala disser \"isso\", \"esse\", \"aqui\" ou similar, refere-se a eles.",
+      "callSelection": "{targets}\n\nSe a fala disser \"isso\", \"esse\", \"aqui\" ou similar, refere-se a eles.",
       "callTranscript": "Pode ter pequenos erros fonéticos (nomes de telas, componentes ou cores); interprete pelo contexto e responda em uma frase curta.",
       "callGuidance": {
         "direct": "Faça na hora a menor alteração que atenda à fala. Só pergunte, em uma linha, se não der para saber o que mudar.",
@@ -1043,7 +1095,20 @@
       "screenTitle": "Implementar a tela {screen} de {prototype}",
       "screenDescription": "Implementar a tela {screen} conforme o protótipo {link}, incluindo as interações e a navegação dela."
     },
-    "toolSelect": "Selecionar (Shift/Ctrl soma à seleção)",
+    "help": {
+      "title": "Como usar o canvas",
+      "open": "Ajuda do canvas",
+      "items": {
+        "interact": "Interagir",
+        "menu": "Abrir menu",
+        "pan": "Mover canvas",
+        "zoom": "Zoom",
+        "select": "Selecionar",
+        "add": "Somar à seleção",
+        "area": "Marcar área"
+      }
+    },
+    "areaLabel": "área marcada",
     "selectedCount": "{count} elementos",
     "fitView": "Ajustar à tela",
     "autoArrange": "Auto-organizar telas",

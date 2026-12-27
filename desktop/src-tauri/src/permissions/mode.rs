@@ -11,3 +11,22 @@ pub enum ExecutionMode {
     Auto,
     Bypass,
 }
+
+impl ExecutionMode {
+    // Manual e Auto abrem a CLI do mesmo jeito (só o gate decide diferente): trocar entre eles não reabre a sessão.
+    pub fn session_mode(self) -> Self {
+        match self {
+            ExecutionMode::Manual | ExecutionMode::Auto => ExecutionMode::Auto,
+            other => other,
+        }
+    }
+
+    pub fn as_str(self) -> &'static str {
+        match self {
+            ExecutionMode::Planning => "planejamento",
+            ExecutionMode::Manual => "manual",
+            ExecutionMode::Auto => "auto",
+            ExecutionMode::Bypass => "bypass",
+        }
+    }
+}

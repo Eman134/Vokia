@@ -245,6 +245,14 @@ export const usePtyTerminals = defineStore('ptyTerminals', () => {
     }
   }
 
+  // Terminal desenhado por quem o pediu: não abre a tela de terminais nem aparece nela.
+  async function spawnEmbedded(request: PtySpawnRequest): Promise<PtySessionInfo> {
+    const info = await ptySpawn(request)
+    detachedIds.value = [...detachedIds.value, info.id]
+    sessions.value = [...sessions.value.filter((session) => session.id !== info.id), info]
+    return info
+  }
+
   async function resumeSession(id: string, options?: { force?: boolean }): Promise<PtySessionInfo | null> {
     error.value = null
     try {
@@ -361,6 +369,7 @@ export const usePtyTerminals = defineStore('ptyTerminals', () => {
     }
     sessions.value = sessions.value.filter((s) => s.id !== id)
     pendingSessions.value = pendingSessions.value.filter((s) => s.id !== id)
+    forgetDetached(id)
     const { [id]: _removed, ...remainingTitles } = liveTitles.value
     liveTitles.value = remainingTitles
     if (zoomedId.value === id) zoomedId.value = null
@@ -550,6 +559,7 @@ export const usePtyTerminals = defineStore('ptyTerminals', () => {
     setAppReady,
     syncFromBackend,
     spawn,
+    spawnEmbedded,
     resumeSession,
     replaceWithSystemShell,
     wake,

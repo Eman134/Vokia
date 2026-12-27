@@ -3,6 +3,7 @@ import { useArtifacts } from '../../artifacts/useArtifacts'
 import { formatAttachmentsBlock } from '../../attachments/attachmentBlock'
 import { useComposerAttachments } from '../../attachments/useComposerAttachments'
 import type { ExecutionMode } from '../../permissions/executionModes'
+import { useProviderCommands } from '../../providers/useProviderCommands'
 import { findAgentMentions } from '../../team/agentMentions'
 import { useComposerMenus } from '../../team/bar/useComposerMenus'
 import { quoteBlock } from '../../team/quote'
@@ -14,16 +15,17 @@ import { useInlineAttachments } from '../../team/composer/useInlineAttachments'
 import { useFileTrigger } from '../../team/conversationComposer/useFileTrigger'
 import { useWorkspaceFileDrop } from '../../team/conversationComposer/useWorkspaceFileDrop'
 import { expandDraftTokens } from '../../team/draftTokens'
-import { expandCommand, parseLocalCommand } from '../../team/slashCommands'
+import { expandCommand, SLASH_COMMANDS, type MenuCommand } from '../../team/slashCommands'
 import { useConversationDrafts } from '../../team/useConversationDrafts'
 import { useRoster } from '../../team/useRoster'
-import { useWorkHub } from '../useWorkHub'
 import type { EphemeralRoom } from './ephemeralApi'
 import type { SelectedGitRef } from './GitRefPicker.vue'
-import { roomTurnTarget } from './roomTurnTarget'
+import { isDirectProviderRoom, roomTurnTarget } from './roomTurnTarget'
+import { submitRoomTurn } from './submitRoomTurn'
 import { useEphemeral } from './useEphemeral'
 
 const QUOTE_MAX_LINES = 8
+const DEFAULT_PROVIDER_ID = 'claude'
 
 export function useEphemeralComposer(params: {
   room: ComputedRef<EphemeralRoom>
@@ -41,7 +43,6 @@ export function useEphemeralComposer(params: {
   const artifacts = useArtifacts()
   const roster = useRoster()
   const ephemeral = useEphemeral()
-  const workHub = useWorkHub()
   const attachments = useComposerAttachments()
 
   const draftKey = computed(() => `ephemeral:${room.value.id}`)
@@ -86,7 +87,30 @@ export function useEphemeralComposer(params: {
 
   const draftState = { draft, caret, confirmed, placeCaret }
   const voice = useComposerVoice(draftState)
-  const menus = useComposerMenus({ draft, caret, confirmed, locked, placeCaret })
+  const providerCommands = useProviderCommands(
+    computed(() =>
+      isDirectProviderRoom(room.value)
+        ? { providerId: room.value.providerId || DEFAULT_PROVIDER_ID, projectId: room.value.projectId }
+        : null,
+    ),
+  )
+  const menuCommands = computed<readonly MenuCommand[] | null>(() => {
+    if (!isDirectProviderRoom(room.value)) return null
+    const native = providerCommands.commands.value.map(({ name, description, argumentHint }) => ({
+      id: name,
+      description,
+      argumentHint,
+      enabled: true,
+    }))
+    const expandable = SLASH_COMMANDS.filter(
+      (command) => command.prompt !== undefined && !native.some(({ id }) => id === command.id),
+    )
+    return [...native, ...expandable]
+  })
+  const menus = useComposerMenus({ draft, caret, confirmed, locked, placeCaret, providerCommands: menuCommands })
+  watch([menus.menuKind, () => room.value.providerId, () => room.value.projectId], ([kind]) => {
+    if (kind === 'command') void providerCommands.load()
+  })
   const fileTrigger = useFileTrigger({ draft, caret, placeCaret, menuOpen: menus.menuOpen })
   const inline = useInlineAttachments({
     draft,
@@ -114,19 +138,18 @@ export function useEphemeralComposer(params: {
     const attachedList = [...attachments.attachments.value]
     if (!rawTrimmed && attachedList.length === 0) return
 
-    const local = parseLocalCommand(rawTrimmed)
     if (rawTrimmed === '/clear' && attachedList.length === 0) {
       drafts.clear(draftKey.value)
       await ephemeral.clearRoom(room.value.id)
       return
     }
-    void local
 
     const expandedTokens = expandDraftTokens(rawTrimmed, {
       artifact: (id) => artifacts.documents.find((doc) => doc.id === id)?.title ?? null,
       group: (id) => artifacts.groups.find((group) => group.id === id)?.name ?? null,
     })
-    const expandedCmd = expandCommand(expandedTokens)
+    const isNative = providerCommands.commands.value.some(({ name }) => expandedTokens.split(/\s/, 1)[0] === `/${name}`)
+    const expandedCmd = isNative ? null : expandCommand(expandedTokens)
     const body = expandedCmd?.text ?? expandedTokens
     const attachBlock = formatAttachmentsBlock(attachedList, {
       directProvider: room.value.members.length === 0,
@@ -152,18 +175,9 @@ export function useEphemeralComposer(params: {
       return
     }
 
-    ephemeral.startPendingTurn(initialRoomId, text, target)
+    const turn = submitRoomTurn({ room: room.value, text, target, options })
     params.onAfterSend()
-    try {
-      const roomId = await workHub.persistRoom(room.value)
-      if (roomId !== initialRoomId) {
-        ephemeral.transferPendingTurn(initialRoomId, roomId)
-      }
-      await ephemeral.sendTurn(roomId, text, options, target)
-    } catch (e) {
-      ephemeral.clearPendingTurn(initialRoomId)
-      ephemeral.setError(room.value.id, String(e))
-    }
+    await turn
   }
 
   function onKeydown(event: KeyboardEvent): void {
@@ -183,6 +197,7 @@ export function useEphemeralComposer(params: {
     attachments,
     voice,
     menus,
+    providerCommands,
     fileTrigger,
     inline,
     highlight,

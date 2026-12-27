@@ -40,6 +40,7 @@ impl FreshTurn<'_, '_> {
                 Some(&self.gate),
                 self.pid,
                 Some(self.console),
+                call.turn_session(),
             )
             .await;
         drop(slot);
@@ -65,6 +66,7 @@ impl FreshTurn<'_, '_> {
                 Some(&self.gate),
                 self.pid,
                 Some(self.console),
+                call.turn_session(),
             )
             .await;
         drop(slot);

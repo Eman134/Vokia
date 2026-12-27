@@ -103,6 +103,13 @@ const SECRET_LINES = [
 const DELEGATE_RE = /^peça ao ([\p{L}\d]+): (.+)$/u
 const ANSWERED_RE = /^([\p{L}\d]+) respondeu: (.+)$/su
 const MS_PER_SECOND = 1000
+// Mesmo formato da CLI real: "default" traz o modelo resolvido e os demais, o alias.
+const DISCOVERY_MODELS = [
+  { value: 'default', resolvedModel: 'claude-opus-fake' },
+  { value: 'opus', resolvedModel: 'claude-opus-fake' },
+  { value: 'sonnet', resolvedModel: 'claude-sonnet-fake' },
+  { value: 'haiku', resolvedModel: 'claude-haiku-fake' },
+]
 const RESUME_NOT_FOUND = 'No conversation found with session ID:'
 
 const args = process.argv.slice(2)
@@ -573,6 +580,15 @@ async function sessionReply(session, message, nextLine, state) {
   return null
 }
 
+// A descoberta de modelos não passa papel nem modelo; responder antes de abrir a sessão mantém limpo o registro de sessões.
+async function answerDiscovery() {
+  const line = await createLines()()
+  const request = line === null ? null : JSON.parse(line)
+  if (request?.type !== 'control_request' || request.request?.subtype !== 'initialize') return
+  const response = { subtype: 'success', request_id: request.request_id, response: { models: DISCOVERY_MODELS } }
+  process.stdout.write(`${JSON.stringify({ type: 'control_response', response })}\n`)
+}
+
 async function runLive() {
   const session = openSession()
   logSession({ ev: 'spawn', session_id: session, resume: option('--resume'), cwd: process.cwd(), role })
@@ -604,6 +620,11 @@ async function runLive() {
     first = false
   }
   logSession({ ev: 'exit', code: 0 })
+  process.exit(0)
+}
+
+if (LIVE_MODE && !REAL_CLI && option('--append-system-prompt') === null && option('--model') === null && option('--resume') === null) {
+  await answerDiscovery()
   process.exit(0)
 }
 

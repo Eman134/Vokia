@@ -178,10 +178,9 @@ impl<'a> StreamParse<'a> {
         };
         if tokens.any() {
             let model = self.requested_model();
-            let cost = tokens.estimate_cost_usd(model.as_deref());
             self.usage = Some(TurnUsage {
                 context_tokens,
-                ..tokens.into_usage(self.provider, model, cost)
+                ..tokens.into_usage(self.provider, model, None)
             });
         }
         Ok(())
@@ -222,11 +221,10 @@ impl<'a> StreamParse<'a> {
             .or_else(|| self.assistant_model.clone())
             .or_else(|| self.requested_model());
         let tokens = TokenCounts::from_type_result(value);
-        let reported_cost = value
+        let cost = value
             .get("total_cost_usd")
             .or_else(|| value.get("cost_usd"))
             .and_then(Json::as_f64);
-        let cost = reported_cost.or_else(|| tokens.estimate_cost_usd(model.as_deref()));
         if model.is_some() || tokens.any() || cost.is_some() {
             self.usage = Some(tokens.into_usage(self.provider, model, cost));
         }

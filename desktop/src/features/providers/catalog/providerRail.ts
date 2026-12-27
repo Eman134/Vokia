@@ -36,6 +36,7 @@ export function providerSourceFromStatus(provider: ProviderWithStatus): Provider
     freeModels: provider.freeModels ?? [],
     defaultModel: provider.defaultModel,
     tiers: provider.tiers,
+    tierEfforts: provider.tierEfforts,
     modelGrouping: provider.modelGrouping,
     effort: provider.effort ?? null,
     supportsFreeWithoutLogin: Boolean(provider.authProbe?.freeWithoutLogin),

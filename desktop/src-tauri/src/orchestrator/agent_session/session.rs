@@ -144,7 +144,7 @@ impl AgentSession {
         place: &Place,
         provider_key: &(String, String),
     ) -> Result<Option<Attempt>, FlowError> {
-        // Sessão aberta em outro diretório ou de outro item não atende este pedido; o --resume só vale para o mesmo item.
+        // Sessão aberta em outro diretório, com outro acesso ou de outro item não atende este pedido; o --resume só vale para o mesmo item.
         if let Some(known) = self.place.replace(place.clone()) {
             if known != *place {
                 self.close_live().await;

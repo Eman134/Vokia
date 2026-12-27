@@ -8,6 +8,7 @@ import type {
   ModelTiers,
   ReasoningEffort,
   ReasoningEffortSpec,
+  TierEfforts,
   ToolTransport,
 } from '../team/teamApi'
 
@@ -31,8 +32,11 @@ const SET_PROVIDER_ENABLED_COMMAND = 'set_provider_enabled'
 const SAVE_PROVIDER_COMMAND = 'save_provider'
 const DELETE_PROVIDER_COMMAND = 'delete_provider'
 const DISCOVER_PROVIDER_MODELS_COMMAND = 'discover_provider_models'
+const LIST_PROVIDER_COMMANDS_COMMAND = 'list_provider_commands'
 const INSPECT_CLI_COMMAND = 'inspect_cli'
 const BUILD_SETUP_PROMPT_COMMAND = 'build_setup_prompt'
+const PREPARE_PROVIDER_SETUP_COMMAND = 'prepare_provider_setup'
+const READ_PROVIDER_SETUP_COMMAND = 'read_provider_setup'
 const TEST_PROVIDER_CONFIG_COMMAND = 'test_provider_config'
 const AUTO_CONFIGURE_PROVIDER_COMMAND = 'auto_configure_provider'
 const START_PROVIDER_LOGIN_COMMAND = 'start_provider_login'
@@ -178,6 +182,7 @@ export interface ProviderConfig {
   models: string[]
   freeModels?: string[]
   tiers: ModelTiers
+  tierEfforts?: TierEfforts
   supportsMcp: boolean
   toolTransport?: ToolTransport | null
   hasNativeWebSearch?: boolean
@@ -283,12 +288,41 @@ export function discoverProviderModels(id: string): Promise<DiscoverModelsResult
   return invoke<DiscoverModelsResult>(DISCOVER_PROVIDER_MODELS_COMMAND, { id })
 }
 
+export interface ProviderCommand {
+  name: string
+  description: string
+  argumentHint: string | null
+}
+
+export function listProviderCommands(id: string, projectId: number | null): Promise<ProviderCommand[]> {
+  return invoke<ProviderCommand[]>(LIST_PROVIDER_COMMANDS_COMMAND, { id, projectId })
+}
+
 export function inspectCli(command: string): Promise<InspectCliResult> {
   return invoke<InspectCliResult>(INSPECT_CLI_COMMAND, { command })
 }
 
 export function buildSetupPrompt(cliName: string, command: string, helpText: string): Promise<string> {
   return invoke<string>(BUILD_SETUP_PROMPT_COMMAND, { cliName, command, helpText })
+}
+
+export interface PreparedProviderSetup {
+  directory: string
+  prompt: string
+  instructionsFile: string
+}
+
+export function prepareProviderSetup(command: string): Promise<PreparedProviderSetup> {
+  return invoke<PreparedProviderSetup>(PREPARE_PROVIDER_SETUP_COMMAND, { command })
+}
+
+export interface ProviderSetupResult {
+  ready: boolean
+  config: ProviderConfig | null
+}
+
+export function readProviderSetup(command: string): Promise<ProviderSetupResult> {
+  return invoke<ProviderSetupResult>(READ_PROVIDER_SETUP_COMMAND, { command })
 }
 
 export function testProviderConfig(config: ProviderConfig, model?: string): Promise<TestProviderResult> {

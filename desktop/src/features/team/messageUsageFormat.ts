@@ -64,7 +64,7 @@ const NEAR_FULL_PERCENT = 99
 
 export function tokenSplit(usage?: TurnUsage): TokenSplit | null {
   const input = Math.max(usage?.inputTokens ?? 0, 0)
-  const output = Math.max(usage?.outputTokens ?? 0, 0)
+  const output = Math.max(usage?.outputTokens ?? 0, 0) + Math.max(usage?.thoughtTokens ?? 0, 0)
   const total = input + output
   if (!Number.isFinite(total) || total <= 0) return null
 
@@ -113,7 +113,7 @@ export function formatUsageDetails(usage?: TurnUsage): UsageDetail[] {
     details.push({ label: t('team.usage.thought'), value: t('team.usage.tokensValue', { count: formatInt(usage.thoughtTokens) }) })
   }
   if (usage.inputTokens != null || usage.outputTokens != null) {
-    const total = (usage.inputTokens ?? 0) + (usage.outputTokens ?? 0)
+    const total = (usage.inputTokens ?? 0) + (usage.outputTokens ?? 0) + (usage.thoughtTokens ?? 0)
     details.push({ label: t('team.usage.total'), value: t('team.usage.tokensValue', { count: formatInt(total) }) })
   }
   const cost = formatCostUsd(usage.costUsd)

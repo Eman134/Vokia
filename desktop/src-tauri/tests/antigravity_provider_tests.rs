@@ -63,3 +63,39 @@ fn extracts_antigravity_resume_and_discovers_metadata_candidate() {
     );
     let _ = fs::remove_dir_all(&root);
 }
+
+// O Antigravity também oferece modelos Claude; quem escolhe Gemini não pode cair neles sem pedir.
+#[test]
+fn gemini_fills_empty_tiers_with_its_own_models() {
+    let registry = crate::providers::ProviderRegistry::seeded();
+    let discovered = [
+        "claude-opus-5-5-low",
+        "claude-sonnet-5-5-medium",
+        "gemini-4-neon-high",
+        "gemini-4-neon-medium",
+        "gemini-4-neon-low",
+        "gemini-pro-orchestrator",
+    ];
+    registry
+        .update_cached_models("antigravity", discovered.map(String::from).to_vec())
+        .unwrap();
+
+    let provider = registry.get("antigravity").unwrap();
+    assert_eq!(provider.default_model, "gemini-4-neon-high");
+    assert_eq!(provider.tiers.basic, "gemini-4-neon-low");
+    assert_eq!(provider.tiers.intermediate, "gemini-4-neon-medium");
+    assert_eq!(provider.tiers.advanced, "gemini-4-neon-high");
+    assert_eq!(provider.models.len(), discovered.len());
+}
+
+#[test]
+fn provider_with_only_foreign_models_still_fills_its_tiers() {
+    let registry = crate::providers::ProviderRegistry::seeded();
+    registry
+        .update_cached_models("antigravity", vec!["claude-sonnet-5-5-medium".to_string()])
+        .unwrap();
+
+    let provider = registry.get("antigravity").unwrap();
+    assert_eq!(provider.default_model, "claude-sonnet-5-5-medium");
+    assert_eq!(provider.tiers.intermediate, "claude-sonnet-5-5-medium");
+}

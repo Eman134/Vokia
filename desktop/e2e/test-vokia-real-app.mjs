@@ -30,6 +30,7 @@ async function main() {
       avatar: 'quarzo',
       cli: 'claude',
       model: 'haiku',
+      modelTier: 'basic',
       command: 'claude'
     }
   })

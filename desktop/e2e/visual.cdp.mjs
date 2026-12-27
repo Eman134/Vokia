@@ -70,11 +70,6 @@ async function sendRequest(text) {
 
 const waitIdle = () => waitFor(`Object.values(${TEAM}.states).every((state) => state === 'idle')`, TURN_TIMEOUT_MS)
 
-async function checkFlowBar(expected) {
-  const shown = await evaluate(`document.body.textContent.match(/Etapa [0-9]+ de [0-9]+/)?.[0] ?? null`)
-  check(`barra de fluxo do onboarding mostra "${expected}"`, shown === expected, shown)
-}
-
 const NEAR_MASCOT_MAX_GAP_PX = 60
 const ARROW_MAX_GAP_PX = 40
 const HOVER_ATTEMPTS = 3
@@ -107,13 +102,11 @@ async function onboardingShots() {
   await send('Input.insertText', { text: NAME })
   await sleep(TYPE_MS)
   await checkNameLayout()
-  await checkFlowBar('Etapa 2 de 4')
   await shot('onboarding-nome-1280.png')
   await click('Continuar')
   await clickElement(`document.querySelector('button[aria-label="${PICK_LABEL}"]')`)
   await sleep(SETTLE_MS * 2)
   await checkPhotoLayout()
-  await checkFlowBar('Etapa 3 de 4')
   await shot('onboarding-foto-1280.png')
   await click('Continuar')
   await click('Abrir o mapa do time')

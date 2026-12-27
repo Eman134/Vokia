@@ -4,6 +4,7 @@ const SCHEMA: &str = include_str!("bootstrap.sql");
 
 // Versão do esquema criado por `bootstrap.sql`. Não há migrações: toda mudança de esquema
 // edita o `bootstrap.sql` e incrementa esta constante, e quem tem um banco antigo o recria.
+// Exceção: tirar uma coluna que tinha DEFAULT não muda a versão, porque o banco antigo continua servindo com ela sobrando.
 const SCHEMA_VERSION: i64 = 1;
 
 // Cria o esquema num banco novo; num banco já criado, só confere se a versão é a esperada.

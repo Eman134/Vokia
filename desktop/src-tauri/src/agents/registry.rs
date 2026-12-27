@@ -5,16 +5,16 @@ use std::sync::{Mutex, MutexGuard, PoisonError};
 use serde::{Deserialize, Serialize};
 
 use crate::i18n::Locale;
-use crate::providers::ProviderRegistry;
+use crate::providers::{ModelTier, ProviderRegistry};
 
-use super::catalog::builtins;
+use super::catalog::{builtins, initial_tier};
 use super::error::AgentError;
 use super::model::{Agent, AgentDraft, AgentProfile, BuiltinOverride, TeamListing};
 use super::naming::{allocate_agent_id, name_key};
 use super::loading::load_or_recover;
 use super::storage::{AGENTS_FILE, write_file};
 use super::team::{BuiltinOverrides, Team, team_of, with_instructions};
-use super::validation::{own_provider, validate};
+use super::validation::{own_provider, require_tier, validate};
 
 #[derive(Serialize, Deserialize)]
 #[serde(rename_all = "camelCase")]
@@ -106,6 +106,7 @@ impl AgentRegistry {
         let mut state = self.lock();
         let stored = stored_mut(&mut state)?;
         let team = team_of(&stored.agents, &stored.builtin_overrides, Locale::default());
+        require_tier(draft.follow_default_llm, draft.model_tier)?;
         let (id, next_id) = allocate_agent_id(&team, stored.next_id);
         let profile = validate(draft, &team, &id, provider.as_ref())?;
         let mut next = stored.agents.clone();
@@ -143,6 +144,7 @@ impl AgentRegistry {
             .iter()
             .position(|profile| &profile.id == id)
             .ok_or_else(|| AgentError::UnknownAgent(id.to_string()))?;
+        require_tier(draft.follow_default_llm, draft.model_tier)?;
         let profile = validate(
             draft,
             &team_of(&stored.agents, &stored.builtin_overrides, Locale::default()),
@@ -195,6 +197,26 @@ impl AgentRegistry {
             profile.role_id = id_of_name(&profile.role);
             profile.role_id.is_some()
         })
+    }
+
+    // Quem seguia o provedor principal sem nível próprio usava o nível dele: gravá-lo mantém o modelo de antes.
+    pub fn backfill_tiers(&self, primary: Option<ModelTier>) -> Result<(), AgentError> {
+        let mut state = self.lock();
+        let stored = stored_mut(&mut state)?;
+        let mut next = stored.clone();
+        for profile in next.agents.iter_mut().filter(|profile| profile.follow_default_llm) {
+            profile.model_tier = profile.model_tier.or(primary).or_else(|| Some(initial_tier(&profile.id)));
+        }
+        for choice in next.builtin_overrides.values_mut().filter(|choice| choice.follow_default_llm.unwrap_or(true)) {
+            choice.model_tier = choice.model_tier.or(primary).or_else(|| Some(ModelTier::default()));
+        }
+        if next.agents == stored.agents && next.builtin_overrides == stored.builtin_overrides {
+            return Ok(());
+        }
+        write_file(&self.file, &next.agents, &next.instructions, &next.builtin_overrides, next.next_id)
+            .map_err(AgentError::SaveFailed)?;
+        *stored = next;
+        Ok(())
     }
 
     // O nome do papel é só exibição: ao renomeá-lo, os agentes que o usam seguem a referência pelo id.

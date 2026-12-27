@@ -239,7 +239,7 @@ watch(
               :breakdown="task.breakdown.value"
               @open-plan="openPlanArtifact()"
             />
-            <section v-else class="flex flex-col gap-1">
+            <section v-else-if="task.showsPlanSection.value" class="flex flex-col gap-1">
               <h3 :class="SECTION_HEADING_CLASSES">{{ t('backlog.modal.planHeading') }}</h3>
               <p v-if="planText" class="whitespace-pre-wrap text-control text-ink">{{ planText }}</p>
               <p class="text-caption text-muted">{{ PLAN_HINT[task.planState.value] }}</p>

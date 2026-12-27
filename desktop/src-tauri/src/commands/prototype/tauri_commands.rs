@@ -1,8 +1,12 @@
 use serde_json::Value;
 use tauri::AppHandle;
+use tauri_plugin_dialog::DialogExt;
 
 use crate::db::ArtifactDocument;
 
+use super::archive::{
+    prototype_export_zip_exec, prototype_import_zip_exec, PrototypeExportZipArgs, PrototypeImportZipArgs, PrototypeZipResult,
+};
 use super::assets::{prototype_put_asset_exec, PrototypeAssetsResult, PrototypePutAssetArgs};
 use super::comments::{prototype_comment_exec, PrototypeCommentArgs, PrototypeCommentsResult};
 use super::edit::{
@@ -17,6 +21,9 @@ use super::layers::{
 };
 use super::patch::{prototype_undo_turn_exec, PrototypeUndoResult, PrototypeUndoTurnArgs};
 use super::turns::{prototype_turns_exec, PrototypeTurn, PrototypeTurnsArgs};
+
+const ZIP_FILTER_NAME: &str = "ZIP";
+const ZIP_EXTENSIONS: [&str; 1] = ["zip"];
 
 #[tauri::command]
 pub fn prototype_read_layers(
@@ -127,6 +134,23 @@ pub fn prototype_export(
     dir: Option<String>,
 ) -> Result<PrototypeExportResult, String> {
     prototype_export_exec(&app, PrototypeExportArgs { project_id, id, dir })
+}
+
+#[tauri::command]
+pub async fn prototype_export_zip(app: AppHandle, project_id: i64, id: String, path: Option<String>) -> Result<PrototypeZipResult, String> {
+    prototype_export_zip_exec(&app, PrototypeExportZipArgs { project_id, id, path })
+}
+
+#[tauri::command]
+pub async fn prototype_import_zip(app: AppHandle, project_id: i64, path: String) -> Result<ArtifactDocument, String> {
+    prototype_import_zip_exec(&app, PrototypeImportZipArgs { project_id, path })
+}
+
+// None quando o usuário cancela o diálogo.
+#[tauri::command]
+pub async fn pick_prototype_zip_target(app: AppHandle, suggested_name: String) -> Result<Option<String>, String> {
+    let chosen = app.dialog().file().add_filter(ZIP_FILTER_NAME, &ZIP_EXTENSIONS).set_file_name(&suggested_name).blocking_save_file();
+    chosen.map(|file| file.into_path().map(|path| path.to_string_lossy().into_owned())).transpose().map_err(|error| error.to_string())
 }
 
 #[tauri::command]

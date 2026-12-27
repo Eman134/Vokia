@@ -272,6 +272,7 @@
       "edit": "Editar etapa {title}"
     },
     "import": {
+      "prototypeFound": "Protótipo do Vokia reconhecido: {title}",
       "button": "Importar",
       "title": "Importar artefato",
       "sourceFile": "Arquivo",

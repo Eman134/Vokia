@@ -5,19 +5,21 @@ import { SELECTED_ROW_CLASSES } from '../../ui/handDrawn'
 import UiSelectionMark from '../../ui/UiSelectionMark.vue'
 import ComposerMenuFrame from './ComposerMenuFrame.vue'
 import { useMenuActiveScroll } from './bar/useMenuActiveScroll'
-import type { SlashCommand } from './slashCommands'
+import type { MenuCommand } from './slashCommands'
 
 const { t } = useI18n()
 
 const props = defineProps<{
   id: string
-  commands: readonly SlashCommand[]
+  commands: readonly MenuCommand[]
   activeIndex: number
   left: number
+  loading?: boolean
+  error?: string | null
 }>()
 
 const emit = defineEmits<{
-  choose: [command: SlashCommand]
+  choose: [command: MenuCommand]
 }>()
 
 const containerRef = ref<HTMLElement | null>(null)
@@ -52,11 +54,15 @@ useMenuActiveScroll(containerRef, () => props.activeIndex, () => props.commands.
           <span class="shrink-0 rounded-sm border border-line/80 bg-paper px-1.5 py-0.5 font-mono text-tiny font-semibold text-ink">
             /{{ command.id }}
           </span>
-          <span class="min-w-0 flex-1 truncate text-meta text-muted">{{ command.description }}</span>
+          <span v-if="command.argumentHint" class="max-w-28 shrink-0 truncate font-mono text-micro text-faint">{{ command.argumentHint }}</span>
+          <span class="min-w-0 flex-1 truncate text-meta text-muted" :title="command.description">{{ command.description }}</span>
           <UiSelectionMark v-if="index === activeIndex" />
         </li>
       </ul>
-      <p v-else class="px-2.5 py-3 text-center text-caption text-muted">{{ t('team.menus.noCommands') }}</p>
+      <p v-if="error" role="alert" class="px-2.5 py-3 text-center text-caption text-muted">{{ error }}</p>
+      <p v-else-if="loading || commands.length === 0" class="px-2.5 py-3 text-center text-caption text-muted" aria-live="polite">
+        {{ loading ? t('team.menus.loadingCommands') : t('team.menus.noCommands') }}
+      </p>
     </div>
   </ComposerMenuFrame>
 </template>

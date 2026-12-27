@@ -34,9 +34,9 @@ pub(super) fn renamed_stored(profile: AgentProfile) -> AgentProfile {
     else {
         return profile;
     };
-    let Some((name, role_key, _)) = INITIAL_AGENTS
+    let Some((name, role_key, ..)) = INITIAL_AGENTS
         .iter()
-        .find(|(name, _, _)| name_key(name) == *new_id)
+        .find(|(name, ..)| name_key(name) == *new_id)
     else {
         return profile;
     };

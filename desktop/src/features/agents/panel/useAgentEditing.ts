@@ -1,7 +1,7 @@
 import { onBeforeUnmount, ref, watch, type Ref } from 'vue'
 import { useErrorBalloon } from '../../balloon/useErrorBalloon'
 import type { ModelSelectionPayload } from '../../providers/ProviderModelPickerModal.vue'
-import type { AgentDraft, AgentProfile, ModelTier } from '../../team/teamApi'
+import { DEFAULT_MODEL_TIER, type AgentDraft, type AgentProfile, type ModelTier } from '../../team/teamApi'
 import { useRoster } from '../../team/useRoster'
 import { buildDraft } from './agentDraft'
 
@@ -80,11 +80,13 @@ export function useAgentEditing(selected: Ref<AgentProfile | null>) {
   async function setFollowPrimary(follow: boolean): Promise<void> {
     const agent = selected.value
     if (!agent) return
-    if (!agent.builtin) return patch({ followDefaultLlm: follow })
+    // Quem passa a seguir o provedor principal precisa de um nível; o modelo próprio fica guardado para quando deixar de seguir.
+    const modelTier = agent.modelTier ?? (follow ? DEFAULT_MODEL_TIER : null)
+    if (!agent.builtin) return patch({ followDefaultLlm: follow, modelTier })
     await run(() =>
       roster.updateBuiltin(agent.id, {
         cli: agent.cli,
-        modelTier: agent.modelTier ?? null,
+        modelTier,
         model: agent.modelTier ? null : agent.model,
         reasoningEffort: agent.reasoningEffort ?? null,
         fallback: agent.fallback,

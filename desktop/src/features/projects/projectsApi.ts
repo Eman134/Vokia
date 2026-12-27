@@ -15,15 +15,12 @@ const UPDATE_PROJECT_COMMAND = 'update_project'
 const DELETE_PROJECT_COMMAND = 'delete_project'
 const CLEAR_CONVERSATION_COMMAND = 'clear_conversation'
 const PIN_PROJECT_COMMAND = 'pin_project'
-const SET_PERMISSION_LEVEL_COMMAND = 'set_permission_level'
 const LIST_PERMISSION_RULES_COMMAND = 'list_permission_rules'
 const LIST_PERMISSION_RESULTS_COMMAND = 'list_permission_results'
 const DELETE_PERMISSION_RULE_COMMAND = 'delete_permission_rule'
 
 export type OriginKind = 'folder' | 'github'
 export type CloneMode = 'link' | 'fork'
-export type PermissionLevel = 'liberado' | 'edicao' | 'leitura'
-
 export interface Project {
   id: number
   name: string
@@ -36,7 +33,6 @@ export interface Project {
   originRepo: string | null
   pinned: boolean
   lastActivityAt: number | null
-  permissionLevel: PermissionLevel
   color: string | null
   setupCommand: string | null
   teardownCommand: string | null
@@ -78,12 +74,22 @@ export interface HistoryPageResponse {
   nextBeforeId: number | null
 }
 
+// `lastAt` é o turno mais novo já somado pelo banco; os posteriores vêm das mensagens em memória.
+export interface ThreadAgentUsage {
+  agent: string
+  costUsd: number
+  workMs: number
+  turns: number
+  lastAt: number
+}
+
 export interface ThreadSummary {
   itemId: string
   lastActivity: number
   messageCount: number
   exchangeCount: number
   participants: string[]
+  usage: ThreadAgentUsage[]
 }
 
 export function loadHistory(projectId: number): Promise<VokiaMessage[]> {
@@ -209,10 +215,6 @@ export function clearConversation(projectId: number, scope?: ClearConversationSc
 
 export function pinProject(id: number | null): Promise<void> {
   return invoke<void>(PIN_PROJECT_COMMAND, { id })
-}
-
-export function setPermissionLevel(projectId: number, level: PermissionLevel): Promise<void> {
-  return invoke<void>(SET_PERMISSION_LEVEL_COMMAND, { projectId, level })
 }
 
 export interface PermissionRule {

@@ -9,7 +9,16 @@ import { assembleDelays, type AssemblePiece } from './prototypeAssemble'
 import { buildPrototypeSrcdoc, expandPrototypeComponents, inlineAssets, scriptsOf, type FrameSelectEvent, type HtmlElementSelection } from './prototypeHtmlBridge'
 import { DEVICE_PRESETS, type PrototypeDevice, type PrototypeFrame } from './prototypeTypes'
 import type { PrototypeTool } from './usePrototypeEditor'
+import PrototypeResizeHandles from './PrototypeResizeHandles.vue'
+import type { FramePanGesture } from './useCanvasCamera'
+import type { AreaGesture } from './usePrototypeArea'
 import { usePrototypeLive } from './usePrototypeLive'
+import type { ResizeEdge } from './usePrototypeFrameResize'
+
+interface ScrollPosition {
+  x: number
+  y: number
+}
 
 const props = defineProps<{
   frame: PrototypeFrame
@@ -20,6 +29,8 @@ const props = defineProps<{
   components?: Record<string, string>
   tool: PrototypeTool
   highlighted: boolean
+  zoom: number
+  resizing: boolean
   dragging: boolean
   codeOpen: boolean
   canDelete: boolean
@@ -28,8 +39,11 @@ const props = defineProps<{
 const emit = defineEmits<{
   select: [payload: FrameSelectEvent]
   deselect: [payload: { frameId: string; path: string }]
+  press: []
   dragStart: [event: PointerEvent]
-  pan: [payload: { dx: number; dy: number }]
+  resizeStart: [edge: ResizeEdge, event: PointerEvent]
+  pan: [gesture: FramePanGesture]
+  area: [gesture: AreaGesture]
   zoom: [payload: { clientX: number; clientY: number; deltaY: number }]
   goto: [target: string]
   resize: [payload: { frameId: string; device: PrototypeDevice; width: number; height: number }]
@@ -40,41 +54,60 @@ const emit = defineEmits<{
   assembly: [payload: { frameId: string; author: string | null; rect: { left: number; top: number; width: number; height: number } | null }]
 }>()
 
+const FREE_SIZE = 'free'
+
 const { t } = useI18n()
+// Tamanho arrastado não é o do dispositivo: o seletor mostra as medidas reais até alguém escolher um dispositivo.
+const sizeOption = computed(() => {
+  const { device, width, height } = props.frame
+  return DEVICE_PRESETS.find((item) => item.id === device && item.width === width && item.height === height)?.id ?? FREE_SIZE
+})
 const iframeRef = ref<HTMLIFrameElement>()
 const runtimeErrors = ref<string[]>([])
 const assembling = ref(false)
 const live = usePrototypeLive()
 let assemblyRun = 0
+let scrollToRestore: ScrollPosition | null = null
 
 const html = computed(() => inlineAssets(expandPrototypeComponents(props.frame.html ?? '', props.components), props.assets))
 const srcdoc = ref(buildPrototypeSrcdoc(props.frame.id, html.value, props.themeCss))
-let loadedScripts = scriptsOf(html.value)
+let hasScripts = scriptsOf(html.value) !== ''
 
-// Revisão nova entra no DOM vivo (sem piscar nem perder estado); só scripts novos exigem recarregar o frame.
+// Revisão nova entra no DOM vivo (sem piscar nem perder estado). Com script, o frame recarrega: o diff apagaria o que
+// o script desenhou e deixaria os elementos novos sem os ouvintes dele.
 // Revisão de agente entra montada peça a peça quando a animação está ligada.
 watch(html, async (next) => {
-  const scripts = scriptsOf(next)
+  const hadScripts = hasScripts
+  hasScripts = scriptsOf(next) !== ''
   assemblyRun += 1
   assembling.value = false
+  if (hadScripts || hasScripts) return reload(next)
   const staged = props.animate && !prefersReducedMotion() && live.takeAssembly(props.documentId, props.frame.id)
-  const applied = scripts === loadedScripts
-    ? await requestFrame<true | { pieces: AssemblePiece[] }>(iframeRef.value, 'html', {
-        html: next,
-        assemble: Boolean(staged),
-        diffOnly: true,
-      })
-    : null
-  if (!applied) {
-    loadedScripts = scripts
-    runtimeErrors.value = []
-    srcdoc.value = buildPrototypeSrcdoc(props.frame.id, next, props.themeCss)
-    return
-  }
+  const applied = await requestFrame<true | { pieces: AssemblePiece[] }>(iframeRef.value, 'html', {
+    html: next,
+    assemble: Boolean(staged),
+    diffOnly: true,
+  })
+  if (!applied) return reload(next)
   if (typeof applied === 'object' && staged && applied.pieces.length > 0) {
     void playAssembly(applied.pieces, staged.author)
   }
 })
+
+async function reload(next: string): Promise<void> {
+  const run = assemblyRun
+  const scroll = await requestFrame<ScrollPosition>(iframeRef.value, 'scroll')
+  if (run !== assemblyRun) return
+  scrollToRestore = scroll
+  runtimeErrors.value = []
+  srcdoc.value = buildPrototypeSrcdoc(props.frame.id, next, props.themeCss)
+}
+
+function onFrameLoad(): void {
+  postMode()
+  if (scrollToRestore) void requestFrame(iframeRef.value, 'scroll', { to: scrollToRestore })
+  scrollToRestore = null
+}
 
 function prefersReducedMotion(): boolean {
   return window.matchMedia('(prefers-reduced-motion: reduce)').matches
@@ -154,7 +187,6 @@ async function startPendingAssemblyOnReady(): Promise<void> {
   const staged = live.takeAssembly(props.documentId, props.frame.id)
   if (!staged) return
   const applied = await requestFrame<true | { pieces: AssemblePiece[] }>(iframeRef.value, 'html', {
-    html: html.value,
     assemble: true,
     diffOnly: false,
   })
@@ -170,21 +202,45 @@ function onMessage(event: MessageEvent): void {
     postMode()
     void startPendingAssemblyOnReady()
   }
-  else if (data.type === 'vokia-proto-pan') emit('pan', { dx: Number(data.dx) || 0, dy: Number(data.dy) || 0 })
+  else if (data.type === 'vokia-proto-pan') emitPan(data)
   else if (data.type === 'vokia-proto-zoom') emitZoom(data)
+  else if (data.type === 'vokia-proto-area') emitArea(data)
   else if (data.type === 'vokia-proto-select') emitSelection(data)
+  else if (data.type === 'vokia-proto-press') emit('press')
   else if (data.type === 'vokia-proto-deselect') emit('deselect', { frameId: props.frame.id, path: String(data.path ?? '') })
   else if (data.type === 'vokia-proto-goto' && typeof data.target === 'string') emit('goto', data.target)
   else if (data.type === 'vokia-proto-runtime') runtimeErrors.value = [...runtimeErrors.value, String(data.message ?? '')]
 }
 
-// A roda chega em coordenadas do iframe, que estão em escala 1: o retângulo dele diz o zoom atual.
-function emitZoom(data: Record<string, unknown>): void {
+// O frame informa o ponteiro em coordenadas do iframe, que estão em escala 1: o retângulo dele diz o zoom atual.
+function clientPoint(data: Record<string, unknown>): { clientX: number; clientY: number } | null {
   const iframe = iframeRef.value
-  if (!iframe) return
+  if (!iframe) return null
   const rect = iframe.getBoundingClientRect()
   const scale = iframe.clientWidth > 0 ? rect.width / iframe.clientWidth : 1
-  emit('zoom', { clientX: rect.left + Number(data.x) * scale, clientY: rect.top + Number(data.y) * scale, deltaY: Number(data.deltaY) || 0 })
+  return { clientX: rect.left + Number(data.x) * scale, clientY: rect.top + Number(data.y) * scale }
+}
+
+function emitZoom(data: Record<string, unknown>): void {
+  const point = clientPoint(data)
+  if (point) emit('zoom', { ...point, deltaY: Number(data.deltaY) || 0 })
+}
+
+function emitPan(data: Record<string, unknown>): void {
+  if (data.phase === 'end') return emit('pan', { phase: 'end' })
+  if (data.phase === 'start') {
+    const point = clientPoint(data)
+    if (point) emit('pan', { phase: 'start', button: Number(data.button), ...point })
+    return
+  }
+  const ratio = Number(data.screenRatio)
+  const scale = Math.abs(ratio - 1) < Math.abs(ratio - props.zoom) ? props.zoom : 1
+  emit('pan', { phase: 'move', dx: Number(data.dx) * scale, dy: Number(data.dy) * scale })
+}
+
+function emitArea(data: Record<string, unknown>): void {
+  const point = clientPoint(data)
+  if (point) emit('area', { ...point, phase: data.phase as AreaGesture['phase'] })
 }
 
 function onDeviceChange(event: Event): void {
@@ -245,11 +301,12 @@ defineExpose({ selectBySelector, hoverBySelector, loadOutline })
           {{ runtimeErrors.length }}
         </span>
         <select
-          :value="frame.device ?? 'custom'"
+          :value="sizeOption"
           class="cursor-pointer rounded-sm border border-line bg-surface px-1.5 py-0.5 font-mono text-micro text-muted outline-none hover:text-ink"
           :aria-label="frame.title"
           @change="onDeviceChange"
         >
+          <option v-if="sizeOption === FREE_SIZE" :value="FREE_SIZE">{{ t('prototype.freeSize') }} ({{ frame.width }}×{{ frame.height }})</option>
           <option v-for="preset in DEVICE_PRESETS" :key="preset.id" :value="preset.id">
             {{ preset.label }} ({{ preset.width }}×{{ preset.height }})
           </option>
@@ -301,28 +358,27 @@ defineExpose({ selectBySelector, hoverBySelector, loadOutline })
       </div>
     </div>
 
-    <div
-      data-proto-frame
-      class="relative overflow-hidden rounded-md border border-line bg-surface shadow-bar"
-      :style="{ width: `${frame.width}px`, height: `${frame.height}px` }"
-    >
-      <iframe
-        ref="iframeRef"
-        :title="frame.title"
-        :srcdoc="srcdoc"
-        @load="postMode"
-        sandbox="allow-scripts allow-forms allow-popups"
-        class="h-full w-full border-0 bg-[#ffffff]"
-        :class="dragging || assembling ? 'pointer-events-none' : ''"
-      />
-      <button
-        v-if="assembling"
-        type="button"
-        class="absolute inset-0 z-10 cursor-pointer"
-        :aria-label="t('prototype.skipAssembly')"
-        data-testid="prototype-assembly-skip"
-        @click.stop="finishAssembly"
-      />
+    <div class="relative" :style="{ width: `${frame.width}px`, height: `${frame.height}px` }">
+      <div data-proto-frame class="relative size-full overflow-hidden rounded-md border border-line bg-surface shadow-bar">
+        <iframe
+          ref="iframeRef"
+          :title="frame.title"
+          :srcdoc="srcdoc"
+          @load="onFrameLoad"
+          sandbox="allow-scripts allow-forms allow-popups"
+          class="h-full w-full border-0 bg-[#ffffff]"
+          :class="dragging || assembling ? 'pointer-events-none' : ''"
+        />
+        <button
+          v-if="assembling"
+          type="button"
+          class="absolute inset-0 z-10 cursor-pointer"
+          :aria-label="t('prototype.skipAssembly')"
+          data-testid="prototype-assembly-skip"
+          @click.stop="finishAssembly"
+        />
+      </div>
+      <PrototypeResizeHandles :zoom="zoom" :active="resizing" @start="(edge, event) => emit('resizeStart', edge, event)" />
     </div>
   </div>
 </template>

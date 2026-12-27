@@ -39,8 +39,8 @@ export const useGuidedTour = defineStore('guidedTour', () => {
   const currentStep = computed<TourStep | null>(() => {
     if (!loaded.value || state.value.skippedAll || state.value.tourCompleted || navigation.page === 'onboarding') return null
     if (isGuidedSequence.value) return sequence.value[activeIndex.value] ?? null
-    const hint = availableSteps.value.find(isHere)
-    return hint && !state.value.seenPages.includes(hint.id) ? hint : null
+    // Uma tela pode ter várias dicas: vistas as primeiras, vêm as seguintes.
+    return availableSteps.value.find((step) => isHere(step) && !state.value.seenPages.includes(step.id)) ?? null
   })
   const totalSteps = computed(() => sequence.value.length)
   const currentStepNumber = computed(() => activeIndex.value + 1)

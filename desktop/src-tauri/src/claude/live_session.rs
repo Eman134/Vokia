@@ -13,6 +13,7 @@ use super::command::{agent_command, timeout_for, Access};
 use super::console::{tool_summary, ConsoleKind, ConsoleLine, ConsoleParser};
 use super::control::{parse_control_request, ControlRequest, PermissionRequest, PermissionVerdict};
 use super::error::ClaudeError;
+use super::session_cost::SessionCost;
 use super::stream::{into_reply, CliResponse, RateLimits, Reply, StreamAccumulator};
 use crate::mcp::{ExchangeSlot, McpSession};
 use crate::silent_process::{
@@ -38,6 +39,7 @@ pub struct LiveSession {
     timeout: Duration,
     stderr_tail: Option<JoinHandle<String>>,
     mcp: Option<McpSession>,
+    cost: SessionCost,
 }
 
 impl LiveSession {
@@ -96,6 +98,7 @@ impl LiveSession {
             timeout: timeout_for(access),
             stderr_tail: Some(tokio::spawn(read_stderr_tail(stderr))),
             mcp,
+            cost: SessionCost::default(),
         })
     }
 
@@ -132,6 +135,9 @@ impl LiveSession {
         }
         let mut reply = into_reply(response, limits)?;
         reply.activity = activity;
+        if let Some(usage) = reply.usage.as_mut() {
+            usage.cost_usd = usage.cost_usd.map(|total| self.cost.turn_cost(total));
+        }
         Ok(reply)
     }
 

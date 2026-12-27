@@ -2,6 +2,7 @@
 import { Crown, SlidersHorizontal, Trash2 } from 'lucide-vue-next'
 import { computed } from 'vue'
 import UiButton from '../../../ui/UiButton.vue'
+import UiCloseButton from '../../../ui/UiCloseButton.vue'
 import UiIcon from '../../../ui/UiIcon.vue'
 import UiTooltip from '../../../ui/UiTooltip.vue'
 import { VIEW_COPY } from '../orchestrationLabels'
@@ -10,8 +11,8 @@ import { floatingMenuStyle } from './flowViewShared'
 import type { FlowEditing } from './useFlowEditing'
 import type { FlowSelection } from './useFlowSelection'
 
-const NODE_MENU_WIDTH_PX = 216
-const ALIGN_MENU_WIDTH_PX = 184
+const NODE_MENU_WIDTH_PX = 242
+const ALIGN_MENU_WIDTH_PX = 212
 const ALIGN_ICON_SIZE = 16
 const MENU_CLASSES = 'fixed z-40 rounded-md border border-line bg-surface p-1 shadow-paper'
 
@@ -68,6 +69,7 @@ function removeNode(): void {
         <UiIcon :icon="Trash2" :size="13" />
       </UiButton>
     </UiTooltip>
+    <UiCloseButton compact @press="selection.clear()" />
   </div>
 
   <div
@@ -91,5 +93,6 @@ function removeNode(): void {
         <path :d="action.path" />
       </svg>
     </UiButton>
+    <UiCloseButton compact @press="selection.clear()" />
   </div>
 </template>

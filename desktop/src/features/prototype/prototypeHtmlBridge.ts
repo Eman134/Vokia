@@ -1,4 +1,5 @@
 import { bridgeScript, type BridgeMode } from './prototypeBridgeScript'
+import type { ElementSource } from './prototypeElementSource'
 import { DESIGN_FRAME_ID, type PrototypeDocument, type PrototypeFont, type PrototypeTokens } from './prototypeTypes'
 
 export interface HtmlElementSelection {
@@ -10,9 +11,38 @@ export interface HtmlElementSelection {
   outerHtml: string
   rect: { left: number; top: number; width: number; height: number }
   pointer: { x: number; y: number }
+  source?: ElementSource
 }
 
-// Um clique de seleção vindo de um frame: `additive` soma (Shift/Ctrl), `menu` veio do botão direito e
+export interface AreaRect {
+  left: number
+  top: number
+  width: number
+  height: number
+}
+
+// `share` é quanto do elemento está dentro da área, de 0 a 1.
+export type CoveredElement = HtmlElementSelection & { share: number }
+
+// Trecho da área que caiu num frame, em coordenadas do que está visível nele. O bloco em volta, o que há dentro e, se
+// não há nada, os mais próximos só localizam o ponto para o agente: nenhum deles fica selecionado.
+export interface PrototypeAreaFrame {
+  frameId: string
+  rect: AreaRect
+  scroll: { x: number; y: number }
+  covered: CoveredElement[]
+  container: HtmlElementSelection | null
+  near: HtmlElementSelection[]
+}
+
+export interface PrototypeArea {
+  stage: { x: number; y: number; width: number; height: number }
+  // Quantos elementos a área pega além dos descritos.
+  more: number
+  frames: PrototypeAreaFrame[]
+}
+
+// Um clique de seleção vindo de um frame: `additive` soma (Shift/Ctrl), `menu` pede o menu de ações e
 // `keep` mantém a seleção múltipla em que o botão direito caiu.
 export interface FrameSelectEvent {
   selection: HtmlElementSelection

@@ -1,13 +1,13 @@
 # Vokia · Produto
 
 > O nome é **Vokia**, e a marca é uma **chama**. O projeto começou como **devflow** (e passou por flowcode); código, pastas e branches usam `vokia`.
-> Este documento descreve o produto **como ele está hoje** (versão **0.29.2**, 10/12/2026): o que cada parte faz, como funciona por dentro e as regras que ela segue. O que ainda é evolução planejada fica em [roadmap.md](roadmap.md) e na seção 13. Atualizado em 10/12/2026.
+> Este documento descreve o produto **como ele está hoje** (versão **0.50.0** e o que já está na `develop`, 27/12/2026): o que cada parte faz, como funciona por dentro e as regras que ela segue. O que ainda é evolução planejada fica em [roadmap.md](roadmap.md) e na seção 13. Atualizado em 27/12/2026.
 
 ---
 
 ## 1. Em uma frase
 
-Um app desktop open source onde você monta **times de agentes de IA**, organiza o trabalho deles em **camadas** (quem planeja, quem implementa, quem revisa) e acompanha tudo em **vários projetos ao mesmo tempo**. Os agentes rodam pelas CLIs oficiais (Claude Code, Codex, OpenCode, Antigravity/Gemini e CLIs customizadas), no seu computador e com o seu login.
+Um app desktop de código disponível (*source-available*, sem licença open source) onde você monta **times de agentes de IA**, organiza o trabalho deles em **camadas** (quem planeja, quem implementa, quem revisa) e acompanha tudo em **vários projetos ao mesmo tempo**. Os agentes rodam pelas CLIs oficiais (Claude Code, Codex, OpenCode, Antigravity/Gemini e CLIs customizadas), no seu computador e com o seu login.
 
 ## 2. O problema
 
@@ -18,7 +18,7 @@ Um app desktop open source onde você monta **times de agentes de IA**, organiza
 
 ## 3. A proposta
 
-1. **Uma tela por pergunta.** "O que está acontecendo?" é o Mapa e o painel Acontecendo agora. "O que falta e o que anda?" é Tasks. "O que eles estão dizendo e rodando?" são as Conversas. Pedir algo é sempre pela barra de ação.
+1. **Uma tela por pergunta.** "O que precisa de mim?" é a Inbox. "O que está acontecendo?" é o Mapa e o painel Acontecendo agora. "O que falta e o que anda?" é Tasks. "O que eles estão dizendo e rodando?" são as Conversas. Pedir algo é sempre pela barra de ação.
 2. **Uma barra de ação em todas as telas**, fixa no centro inferior, que mostra o estado geral, recebe pedidos, guia fluxos em etapas e abre para você decidir sem sair de onde está.
 3. **Orquestração visual.** Você desenha o fluxo do time com camadas, setas e gateways, e a orquestração executa o plano de cada card por etapas.
 4. **Tudo fica registrado.** Cards, planos, critérios, conversas, memória e uso ficam no banco local; planos e artefatos podem ser exportados em Markdown.
@@ -61,7 +61,7 @@ Um app desktop open source onde você monta **times de agentes de IA**, organiza
 | **Card pai e filhos** | Cards criados a partir de um card ficam empilhados no pai e fora das colunas principais. | `backlog_items.parent` |
 | **Plano do item** | O roteiro de execução de um card, em etapas com agente responsável, dependências (`pos`) e critérios. Estados: vazio, triagem, gerando, proposto, vinculado. | `item_plans`, `orch_task_stages` |
 | **Critério de aceite** | Item do checklist do card ou do plano; os agentes marcam ao cumprir. | `artifact_criteria` |
-| **Sprint** | Agrupamento de cards com início, fim e encerramento. | `sprints` |
+| **Milestone** | Agrupamento de cards com início, fim, progresso e encerramento (chamava-se Sprint antes da 0.50; os comandos e a tabela mantêm o nome antigo). | `sprints` |
 | **Esforço** | Classificação Fibonacci (1, 2, 3, 5, 8, 13), preenchida na triagem ou à mão. | `backlog_items.effort` |
 | **Agente** | Uma identidade com nome, retrato, papel, instruções, provedor, modelo, nível e esforço de raciocínio, skills e diretórios extras. | registro em `agents.rs` + `settings` |
 | **Instância (réplica)** | Cópia de um agente (`ember-2`, `axiom-2`) criada para trabalhar em paralelo, com reaproveitamento por afinidade. | `orchestration/instances.rs` |
@@ -70,10 +70,13 @@ Um app desktop open source onde você monta **times de agentes de IA**, organiza
 | **Camada** | Etapa do fluxo ocupada por agentes: Liderança (planeja e delega), Implementação (escreve o código) e Revisão (testa e aprova), além das que você criar. | `orch_layers`, `orch_placements` |
 | **Fluxo** | O desenho do time: setas entre agentes/camadas e gateways (decisão, paralelo, junção), com regras por seta. | `orch_flow_edges`, `orch_flow_gateways`, `orch_rules` |
 | **Execução (run)** | Uma rodada de orquestração ligada a um pedido ou card, retomável se for interrompida. | `orch_runs`, `orch_handoffs`, `flow_queue` |
-| **Canal e thread** | Canais do projeto (`#geral`, `#triagem`, `#logs` e os que você criar) e threads por card, com subthreads por agente. | `channels`, `messages` |
+| **Canal e thread** | Canais do projeto (`#geral`, `#triagem`, `#logs` e os que você criar) threads por card, com subthreads por agente, e **threads livres**, sem card, com o agente ou o modelo que você escolher. | `channels`, `messages` |
 | **Decisão** | Algo que espera você: permissão de comando, pergunta, escolha, revisão de plano, memória sugerida. | `permission_approvals`, decisões em memória |
 | **Fila** | Pedidos esperando um agente ocupado; persistida e editável. | `queued_requests` |
-| **Artefato** | Plano, documento, especificação, checklist, arquitetura ou decisão, com etapas e critérios quando for plano. | `artifacts`, `artifact_documents` |
+| **Artefato** | Plano, documento, especificação, checklist, arquitetura, decisão, protótipo, arquivo ou link, com grupos, versões e, quando for plano, etapas e critérios. | `artifacts`, `artifact_documents` |
+| **Protótipo** | Artefato com telas (frames) em HTML/CSS/JS, componentes, assets, tokens de design e comentários, editado num canvas. | corpo do artefato |
+| **Checkpoint** | Estado do código guardado antes do turno de um agente, para comparar ou voltar atrás. | refs Git ocultas (`refs/vokia/<card>/<turno>`) |
+| **Conector** | Servidor MCP externo que você liga aos agentes. | conexões MCP |
 | **Memória** | Fatos e decisões do projeto em grafo bi-temporal, organizados em ala (wing), sala (room) e gaveta. | `project_memories`, `memory_edges` |
 | **Sugestão de aprendizado** | Memória ou `SKILL.md` proposta pela revisão em segundo plano, esperando sua aprovação. | `learning_suggestions` |
 | **Uso** | Tokens, cache, raciocínio e custo equivalente por mensagem, agente, provedor e card. | `usage_records` |
@@ -89,7 +92,7 @@ Um app desktop open source onde você monta **times de agentes de IA**, organiza
 ```
 Workspace
  └─ Projeto ─┬─ Cards ─┬─ Plano (etapas → agente, deps, critérios)
-             │         ├─ Filhos, etiquetas, sprint, esforço
+             │         ├─ Filhos, etiquetas, milestone, esforço
              │         └─ Thread (subthreads por agente)
              ├─ Times ── Camadas ── Agentes (+ instâncias)
              ├─ Fluxo (setas, gateways, regras)
@@ -134,7 +137,7 @@ Regras:
 
 ### 6.3 Servidor MCP da plataforma
 
-Os agentes falam com a Vokia por um servidor MCP local (`src-tauri/src/mcp/`). O `tools/list` é **enxuto de propósito** (os agentes pagam esses tokens a cada turno), com teto de bytes verificado em teste (~10,5 KB para coordenadores, ~8,5 KB para trabalhadores).
+Os agentes falam com a Vokia por um servidor MCP local (`src-tauri/src/mcp/`). O `tools/list` é **enxuto de propósito** (os agentes pagam esses tokens a cada turno), com teto de bytes verificado em teste (11,5 KB para coordenadores, 10,2 KB para trabalhadores).
 
 | Grupo | Ferramentas |
 |---|---|
@@ -147,14 +150,14 @@ Os agentes falam com a Vokia por um servidor MCP local (`src-tauri/src/mcp/`). O
 - **Escopo:** trabalhadores não veem as ferramentas de coordenação.
 - **Decisão por marcador:** se o agente pergunta com a linha `#decisao tipo|título|contexto|opção A;opção B` em vez de chamar `request_decision`, com ou sem MCP, a linha vira a mesma decisão do painel, ligada ao card, e sai da conversa. Vale a mesma regra do `request_decision`; marcador malformado é recusado, o agente refaz a resposta com o motivo e a recusa fica na atividade do card.
 - **Card da troca:** um pedido ligado a um card (inclusive a resposta a uma decisão) continua esse card: o prompt manda registrar a mudança com `update_card` e `save_item_plan`, e o agente só cria outro card se o pedido pedir outro item. Títulos que só diferem em caixa, acento, espaços ou pontuação final são o mesmo card; criar um equivalente ao card da própria troca é recusado com o id a usar.
-- **Catálogo completo sob demanda:** os demais ~150 comandos do app saem por `app_commands_list` / `app_command_call` (e `commands/list`, `commands/call`), com descoberta por `command_search`. Histórico antigo sai por `history_search` e `history_read`, sem gastar LLM para resumir.
+- **Catálogo completo sob demanda:** os demais comandos (~290 no total) do app saem por `app_commands_list` / `app_command_call` (e `commands/list`, `commands/call`), com descoberta por `command_search`. Histórico antigo sai por `history_search` e `history_read`, sem gastar LLM para resumir.
 - **Watchdog de delegações:** `ping_seconds` configurável (5 a 300 s, padrão 20 s). Uma etapa parada há 180 s recebe um ping silencioso de retomada.
 
 ### 6.4 Comandos, dispatcher e `vokia-cli`
 
 - Toda lógica de comando fica em `commands/*.rs`, numa função `<nome>_exec(app, args)`; o `#[tauri::command]` só delega.
-- `commands/dispatcher` é o catálogo único: cada comando é `exposed` (MCP + CLI) ou `ui_only` (diálogos nativos: escolher pasta/arquivo, salvar plano, modo de execução).
-- Domínios expostos: agents, analytics, artifacts, attachments, backlog (cards, sprints, refs de git, prioridade, esforço, arquivar/restaurar), channels, learning (memória e sugestões), orchestration (times, camadas, fluxo, métricas de fila), permissions, projects, providers (cadastro, login, variáveis, descoberta de modelos), roles, search, settings, team (pedidos, decisões, permissões, filas, pausas, execuções interrompidas) e usage.
+- `commands/dispatcher` é o catálogo único: cada comando é de leitura, de escrita, de escrita com confirmação sua (ações destrutivas no projeto) ou `ui_only` (diálogos nativos e ajustes que só o usuário faz).
+- Domínios expostos: agents, analytics, artifacts, attachments, backlog (cards, milestones, issues, refs de git, prioridade, esforço, arquivar/restaurar), channels, learning (memória e sugestões), orchestration (times, camadas, fluxo, métricas de fila), permissions, projects, providers (cadastro, login, variáveis, descoberta de modelos), roles, search, settings, team (pedidos, decisões, permissões, filas, pausas, execuções interrompidas) e usage.
 - **`vokia-cli`**: `vokia-cli commands` lista, `vokia-cli cmd <nome>` executa; subcomandos dedicados para os fluxos mais usados (`submit-for-review`, `memory-graph-query`, `memory-graph-save`…). Comandos `ui_only` respondem com erro explícito.
 
 ### 6.5 Orquestração
@@ -180,6 +183,11 @@ O núcleo fica em `orchestrator/` (turnos, sessões, fluxo, continuação) e `or
 
 - Cada card que executa ganha um **git worktree** na pasta `worktrees` do projeto e uma branch `vokia/<id>`. A política de worktree é por projeto.
 - **Preparo:** comando de setup e de encerramento (teardown) por projeto, com as variáveis `VOKIA_WORKTREE_PATH`, `VOKIA_PROJECT_ROOT`, `VOKIA_CARD_ID` e `VOKIA_PORT` (porta própria por card). Se o setup falha, o worktree é revertido; falhas aparecem na atividade do card.
+- **Onde o card roda:** seguir a política do mapa, sempre em worktree próprio ou sempre na pasta do projeto. Dá para mudar no modal do card, e o projeto define o padrão e a branch de origem.
+- **De onde o worktree nasce:** de uma branch, commit, PR ou de outro worktree (levando alterações não commitadas), com branch nova ou existente. O arquivo `.worktreeinclude` lista ignorados pelo Git (ex.: `.env`) que são copiados para cada worktree novo.
+- **Checkpoints:** antes do turno de um agente, o estado do código fica guardado sem mexer no `HEAD`. "Voltar para antes deste turno" mostra quantos arquivos mudam, guarda uma cópia e pede confirmação.
+- **Verificação do projeto:** os comandos configurados (build, tipos, testes, lint) rodam no worktree do card antes da revisão.
+- **Pull request:** um card aceito pode virar PR no GitHub (`gh`), com acompanhamento de CI, conflitos e comentários.
 - **Limpeza:** o worktree é removido ao concluir o card (o teardown roda antes) e worktrees mortos são varridos.
 - O projeto precisa estar numa branch com pelo menos um commit. Num repositório ainda sem commits, o card roda na pasta do projeto, sem worktree, e a atividade do card diz por quê. Sem branch base, a criação falha com o motivo. Conflito de nome de worktree aparece em balão com a ação **Corrigir**.
 
@@ -188,11 +196,12 @@ O núcleo fica em `orchestrator/` (turnos, sessões, fluxo, continuação) e `or
 | Modo | Comportamento |
 |---|---|
 | **Planejamento** | Os agentes só leem e apresentam o plano; nada é alterado. |
-| **Manual** (padrão) | Cada pedido de permissão espera a sua decisão. |
-| **Auto** | Aprova o que é seguro dentro do projeto e só pergunta nos pedidos mais exigentes (classificação de risco em `permissions/risk.rs`). |
+| **Manual** | Cada pedido de permissão espera a sua decisão. |
+| **Auto** (padrão) | Lê, edita, testa, compila e encadeia comandos no projeto sem perguntar. Só pergunta o que pede atenção: apagar ou descartar trabalho sem volta, enviar ao remoto ou publicar, instalar pacotes novos, baixar da internet por comando, administrar o sistema e sair da pasta do projeto (regras em `permissions/command_risk.rs` e `tool_risk.rs`). |
 | **Bypass total** | Aprova tudo sozinho. Exige confirmação e mostra aviso. |
 
-- O modo vale para o projeto selecionado, troca pela barra de ação ou por Configurações e **volta a Manual ao fechar o app**.
+- O modo de execução é o único controle de permissão: não existe nível de acesso separado no projeto. O modo padrão do projeto é escolhido na criação (Auto) e fica salvo; cada canal, card ou thread pode ter o seu até o app fechar.
+- Todo agente técnico tem terminal. O modo também define o acesso da CLI: Planejamento só lê, Manual e Auto passam pela aprovação e só o Bypass desliga os pedidos.
 - Decisões de permissão aceitam Permitir, Negar com motivo e **Sempre neste projeto**, inclusive por comando raiz (`git *`), recusando operadores compostos. As regras ficam num modal compacto com o último uso e podem ser removidas.
 - Fora do worktree e da pasta do projeto, o acesso pede aprovação.
 
@@ -221,7 +230,7 @@ Motor local (`src-tauri/src/decision/`) que dá nota à qualidade de prompts, pl
 
 ### 6.11 Persistência
 
-- **SQLite local** na pasta de dados do app, com schema base e migrações idempotentes: projetos, cards, planos, etapas, sprints, conversas, filas, decisões, permissões, orquestração, memória, uso e eventos.
+- **SQLite local** na pasta de dados do app, com o schema criado na primeira abertura: projetos, cards, planos, etapas, milestones, conversas, filas, decisões, permissões, orquestração, memória, uso e eventos.
 - **Busca:** índices **FTS5** para projetos, cards, planos, artefatos, memórias e mensagens.
 - **Uso desacoplado:** `usage_records` guarda tokens (entrada, saída, cache, raciocínio) e custo equivalente, independente das conversas, para consultas de 7/14/30/90 dias.
 - Banco somente leitura ou inacessível vira aviso explícito na abertura e em cada tela que depende dele.
@@ -260,17 +269,31 @@ O app é **todo local**: roda, guarda dados e executa os agentes só na máquina
 - **Roteamento por tarefa:** cada etapa de um card é classificada (pesquisa, simples, padrão, complexa) por esforço e arquivos tocados, e a tabela em Configurações define modelo e esforço de cada classe. Cada duas devoluções do card sobem um nível, e um histórico ruim da classe também. A escolha manual do usuário na etapa vence a tabela e o teto do econômico; modelos grátis do provedor entram primeiro em pesquisa e etapas simples.
 - **Auto compact:** a sessão do agente recomeça com um pacote de passagem quando a última chamada passa da porcentagem configurada da janela de contexto (50 a 90%, padrão 70%, ou desligado); provedores sem janela conhecida usam a contagem de mensagens. Saída longa de terminal em bloco de código é resumida (início, linhas de erro e fim) ao passar entre agentes. No grafo de contexto da mensagem, da task e geral, só os nós longe do foco são agrupados em nós de grupo acima de 24 nós; nada é apagado e a interface mostra tudo de volta. A compactação é determinística, sem chamada a modelo.
 - **Delegação:** o líder não consome turnos enquanto espera; a junção dos ramos acorda o líder por evento, inclusive quando uma delegação desiste.
+
+### 6.15 Voz
+
+- **Chamada de voz** com agentes a partir da barra, em qualquer tela: o pedido vai para a thread, o protótipo ou o canal aberto. Tem mudo e filtro de ruído, e termina com um cartão de resumo do que foi pedido e do resultado.
+- **Ditado ao vivo** no campo de pedido, com prévia enquanto você fala e tempo de envio ajustável (Direto, Equilibrado, Cuidadoso).
+- **Transcrição com motor à escolha:** Whisper local (modelos baixados pelo app), Hex, APIs compatíveis com a OpenAI, Deepgram ou uma CLI customizada. Também transcreve arquivos de áudio.
+
+### 6.16 Conectores, web e issues
+
+- **Conectores (MCP):** catálogo com preenchimento rápido, importação de `.mcp.json`, teste e ativação por projeto e por agente. Um agente pode configurar um conector a seu pedido, com um cartão na conversa.
+- **Pesquisa web** para provedores sem busca nativa, por um provedor auxiliar ou conector.
+- **Leitura de páginas e documentos** (HTML, PDF, Office) em Markdown pelo próprio app, com Firecrawl opcional mediante consentimento, e leitura de posts do X/Twitter pelo link.
+- **Issues do GitHub e do Linear:** escolha quais viram cards, cada uma com o seu link; issue já importada é pulada. Opcionalmente, concluir o card fecha a issue. A chave do Linear fica criptografada no computador.
+- **Busca de código por símbolo** (Rust, TypeScript/JavaScript/Vue, Python e Go), num índice local.
+
 ---
 
 ## 7. Navegação
 
-### 7.1 Trilho (esquerda)
+### 7.1 Sidebar, páginas e painel lateral
 
-- **Recolhido** (só ícones) ou **expandido** (com nomes), pelo botão no rodapé. Abaixo de 640 px de largura, só recolhido.
-- **Projetos** no topo, com ícone e cor de cada projeto, separados das páginas. Criar um projeto já o seleciona.
-- **Páginas:** Projetos, Mapa do time, Tasks, Conversas, Artefatos, Memória, Agentes, Estatísticas, Skills e Configurações.
-- **Avatar do perfil** com o medidor de uso: anéis com a janela de 5 h dos provedores, priorizando o principal (ou o fallback ativo). O clique abre o painel **Uso dos planos** com todos os provedores registrados: janela de 5 h e semana em %, renovação e ritmo.
-- Janela com tamanho mínimo de 768 × 600.
+- **Sidebar única (esquerda):** seletor de projeto (um ou todos), Nova thread, busca, Inbox, canais e threads com indicador de não lidos (guardado no banco), filtro, canais arquivados, terminais, configurações e **Uso dos planos** por provedor (janela de 5 h e semana, renovação e ritmo).
+- **Páginas do projeto (direita):** Tasks, Agentes, Artefatos, Diff & review, arquivos e as demais, numa ilha que pode ser fixada ou encaixada sob o painel de arquivos.
+- **Painel lateral** (`Ctrl+Shift+B`): abre arquivos, artefatos, protótipos, Diff & review e terminais em abas ao lado da conversa. Cards, arquivos e artefatos citados numa mensagem abrem ali.
+- **Barra superior:** onde você está (projeto e página) e **Manter acordado**, que impede a suspensão do computador por um tempo, enquanto houver agente trabalhando ou sempre.
 
 ### 7.2 Barra de ação (inferior)
 
@@ -288,6 +311,9 @@ Fixa no centro inferior de **todas as telas**, inclusive no onboarding e no novo
   - a partir de 90 caracteres ou de uma quebra de linha o campo vira um textarea (modo super estendido) e volta ao input ao apagar; o foco, o cursor e a seleção passam de um para o outro, sem clicar de novo.
 - **/btw:** uma pergunta rápida a um agente sem interromper o trabalho, numa janela flutuante.
 - **Fluxos em etapas:** no onboarding e no novo projeto, a barra troca as ações por chips numerados com a etapa atual.
+- **Barra de sub-ações:** telas com ferramentas próprias, como o protótipo, mostram os botões delas logo acima da barra.
+- **Comandos do provedor:** os comandos `/` da CLI escolhida também funcionam nas threads.
+- **Execução rápida** (`Ctrl/⌘+Shift+K`): dispara uma tarefa pontual, com worktree temporário opcional, sem triagem nem plano.
 - **Ações da página** com atalho Alt+n, também acessíveis pela busca global.
 - **Painel (decisões e Acontecendo agora):**
   - **Decisões:** permissões, perguntas com respostas prontas e campo livre, escolhas, revisão de plano, memória sugerida. Dá para ignorar/descartar. Decisões de um clique (permissão e pergunta com até duas opções curtas) aparecem em linha na própria barra e na conversa.
@@ -320,13 +346,13 @@ Fixa no centro inferior de **todas as telas**, inclusive no onboarding e no novo
 Três etapas na barra:
 
 1. **Origem:** pasta local ou repositório do GitHub (via `gh`, que nunca guarda o token), com inspeção da pasta/repositório, nome, ícone, cor e descrição.
-2. **Time:** escolha do time e das permissões iniciais.
+2. **Time:** escolha do time e do modo de execução padrão.
 3. **Primeiro pedido:** o pedido para o líder e, opcionalmente, o "Mapear grafo" do repositório.
 
 ### 8.3 Onboarding e tour guiado
 
 - Primeira abertura: boas-vindas com o mascote, perfil (nome e foto obrigatórios), **provedores** (diagnóstico, login assistido e modelos por nível) e um resumo de como o app se organiza (thread, projeto e páginas). Dali o usuário começa o tour ou vai direto criar o projeto.
-- **Tour guiado** nas telas reais: contorna o elemento de cada etapa (campo da thread, sidebar, páginas do projeto, panel, Inbox) sem bloquear o clique, e avança sozinho quando o usuário abre a próxima tela. Sem projeto, vai até a criação do primeiro; depois continua na conversa dele, com um pedido de teste que só lê o projeto. Fora do tour, cada página mostra uma dica na primeira visita. Pular fica salvo. "Rever o onboarding" em Configurações › Geral.
+- **Tour guiado** nas telas reais: contorna o elemento de cada etapa (campo da thread, sidebar, páginas do projeto, panel, Inbox) sem bloquear o clique, e avança sozinho quando o usuário abre a próxima tela. Sem projeto, vai até a criação do primeiro; depois continua na conversa dele. As etapas em que dá para experimentar um pedido (tela inicial, primeiro pedido, Tasks e Agentes) trazem o texto pronto e o botão **Enviar pedido**: na tela inicial ele abre uma thread nova, nas demais vai para o #geral sem sair da página. Fora do tour, cada página mostra uma dica na primeira visita. Pular fica salvo. "Rever o onboarding" em Configurações › Geral.
 
 ### 8.4 Tasks (quadro do backlog)
 
@@ -334,9 +360,10 @@ Quadro kanban do projeto, com as colunas **Backlog** (A fazer), **Ready** (Pront
 
 - **Cada coluna rola sozinha**, com cabeçalho fixo e "Novo pedido" sempre à vista. Reordenação por arraste dentro da coluna, com prioridade, e ordenação por coluna.
 - **Done** compacto, agrupado por data de conclusão e recolhível.
-- **Busca e filtros** por texto, sprint, tempo desde a última atividade, interação (perguntas abertas, muita conversa) e ordenação por coluna.
+- **Busca e filtros** por texto, milestone, tempo desde a última atividade, interação (perguntas abertas, muita conversa) e ordenação por coluna.
 - **Seleção em lote** com triagem em fila.
-- **Sprints:** criar, editar, encerrar e atribuir cards (gerenciador de sprints).
+- **Milestones:** criar, editar, encerrar, atribuir cards e acompanhar o progresso.
+- **Criar a partir de issue ou PR** do GitHub, ou importar issues do GitHub e do Linear (6.16). Duplicar um card copia descrição, critérios e plano, não a execução.
 - **Arquivados:** modal com os cards arquivados e restauração rápida.
 - **Card:** identificador público, até 3 etiquetas, título truncado, retrato do responsável no canto, estado em forma (não só cor), esforço, tempo de pensamento e consumo, progresso pelas etapas do plano ou pelos critérios. Cards filhos empilhados no pai. Ações nos três pontinhos: copiar identificador, arquivar, remover (com confirmação).
 - **Movimento:** você move livremente entre as colunas; agentes não podem mover para Ready nem para Done. Ready com plano proposto mostra **Revisar plano**. Concluir o card limpa o worktree.
@@ -345,8 +372,10 @@ Quadro kanban do projeto, com as colunas **Backlog** (A fazer), **Ready** (Pront
 ### 8.5 Modal do card
 
 - Cabeçalho com seletor de coluna e menu `⋯` (arquivar, remover).
-- Descrição, etiquetas editáveis, responsável (reatribuível), prioridade, esforço e sprint.
+- Descrição, etiquetas editáveis, responsável (reatribuível), prioridade, esforço, milestone e onde o card roda (6.6).
+- **Execução** pelo flow do time, de ponta a ponta por um agente só, ou automática.
 - **Plano:** desdobramento por etapa em acordeão (uma aberta por vez, código como código), com agente, estado e roteiro de cada micro-tarefa; ajustar, aprovar, descartar ou importar um plano.
+- **Ponto de revisão por etapa:** uma etapa marcada espera você aprovar ou pedir ajuste antes de liberar as seguintes.
 - **Critérios de aceite** como checklist, marcados pelos agentes.
 - **Perguntas da triagem** com respostas prontas e campo livre.
 - **Atividade** com texto humano e datas relativas (data completa no hover).
@@ -356,13 +385,17 @@ Quadro kanban do projeto, com as colunas **Backlog** (A fazer), **Ready** (Pront
 
 ### 8.6 Conversas
 
-- **Esquerda:** canais (`#geral`, `#triagem`, `#logs` e os criados, com convite estilo Discord e ponto de não lidas), threads de cards com estado (viva, precisa de você, concluída) e a árvore de subthreads, e os agentes, ocupados primeiro.
+- **Escopo:** toda mensagem pertence ao canal ou à thread em que foi enviada; não há chat direto com agente. Canais têm instruções próprias, podem nascer por time e ser arquivados.
+- **Divisor de datas:** as conversas mostram "Hoje", "Ontem" ou a data por extenso onde o dia muda.
+- **Threads livres:** conversa rápida sem card, com um agente ou um provedor/modelo escolhido na hora, esforço ajustável, worktree opcional, `/btw`, título automático e retomada se a execução cair. Pode virar um card ou um canal do projeto, levando o histórico.
+- **Na sidebar:** canais (`#geral`, `#triagem`, `#logs` e os criados), threads com estado (viva, precisa de você, concluída) e a árvore de subthreads.
 - **Centro:** mensagens estilo Discord (as suas à direita), com largura de leitura limitada, Markdown, tabelas, links de arquivo como cartões, anexos com miniatura e visualizador de imagem. Cada mensagem de agente mostra modelo, tokens e custo, e tem "Virar pedido" e citação.
   - **Atividade do turno:** pensamento resumido, ferramentas em uso com rótulos humanos em PT-BR (segredos redigidos), compactação de três ou mais ferramentas seguidas, permissões automáticas recolhidas num bloco próprio e etapas de trabalho num modal.
   - **Plano vivo do turno** (`TurnPlan`): o checklist interno do agente num cartão único, também no painel Acontecendo agora.
   - **Mini árvore de subprocessos:** processos filhos e subagentes em execução, com o mesmo indicador de estado.
   - **Delegações** numa linha no eixo das mensagens, recolhidas quando longas, com custo e tokens.
   - **Decisões e permissões em linha**, com as mesmas ações do painel.
+  - **Voltar para antes deste turno** e o cartão de execução com cada mudança da tarefa.
   - **Aba Terminal** nas conversas com agente: comandos com ok/falhou, duração e saída.
 - **Painel fixo da thread:** progresso da task (etapas e critérios), subthreads e filtro por agente.
 - **Fila do agente:** pedidos com quem pediu, editar, subir ou tirar; a fila vira aba em tela estreita.
@@ -376,7 +409,9 @@ Quadro kanban do projeto, com as colunas **Backlog** (A fazer), **Ready** (Pront
 - **Times:** criar, editar, remover (os cards são reatribuídos), definir líder e camadas; "Descartar alterações" no rascunho do fluxo.
 - **Configurações da orquestração:** triagem automática, validação final, julgamento do fluxo inteiro pelo líder, paralelismo e limites de turno.
 
-### 8.8 Agentes e papéis
+### 8.8 Agentes, papéis e portabilidade
+
+- **Por projeto:** agentes, papéis e flows pertencem ao projeto. Dá para copiar de outro projeto e exportar ou importar tudo num pacote.
 
 - **Agentes:** criar pela interface, editar, duplicar como instância, excluir. Nomes únicos; `Ember` é reservado.
 - **Ficha do agente** em seções: **Identidade** (nome, retrato, papel), **Cérebro** ("Seguir o provedor principal" no topo da ficha, ou provedor próprio; nível em um clique, que vale também sobre o principal; modelo, esforço de raciocínio, desvio temporário; comando de invocação opcional, vazio usa o do provedor), **Sabe** (skills, diretórios extras com `--add-dir`), **Faz** (ferramentas e permissões), **Regras** (instruções, com editor ampliado) e **Me notificar**. Exportar perfil.
@@ -386,7 +421,10 @@ Quadro kanban do projeto, com as colunas **Backlog** (A fazer), **Ready** (Pront
 
 ### 8.9 Artefatos
 
-- Tipos: **Plano**, **Documento**, **Especificação**, **Checklist**, **Arquitetura** e **Decisão**.
+- Tipos: **Plano**, **Documento**, **Especificação**, **Checklist**, **Arquitetura**, **Decisão**, **Protótipo** (8.14), **Arquivo** e **Link**.
+- **Arraste links e arquivos** para criar artefatos: o link guarda o conteúdo da página em Markdown e pode ser relido.
+- **Triagem por agente** do conteúdo de terceiros numa sessão isolada, sem ferramentas; a resposta fica em aba própria, sem alterar o original.
+- **Grupos e versões:** organizar em grupos, duplicar, ver o histórico e restaurar.
 - Grade de folhas ou **lista**, agrupada por estado (Precisa de você, Em execução, Prontos, Concluídos recolhido) e recência, com busca por título, id e resumo e filtro de estado. Abas de tipo no plural.
 - O selo do plano segue a coluna do card ligado, e o plano leva ao card no quadro.
 - Planos com etapas, critérios e progresso; editar, baixar `.md`, importar e triar um plano. Excluir um plano remove as etapas em cascata.
@@ -407,27 +445,52 @@ Quadro kanban do projeto, com as colunas **Backlog** (A fazer), **Ready** (Pront
 
 ### 8.12 Configurações
 
-Sub-páginas com navegação à esquerda:
+Abre em janela modal, com busca e navegação à esquerda:
 
-| Sub-página | Controles funcionais hoje |
+| Sub-página | O que tem |
 |---|---|
-| **Geral** | Tema (claro/escuro), idioma, perfil, "Rever o onboarding", atalhos |
-| **Provedores** | Ordem dos provedores (o primeiro é o principal; os de baixo são o backup), tornar principal num clique sem escolher modelo, editar cada provedor, backup ligado/desligado com tempo de espera, desvios temporários, cadastro, teste, login e variáveis |
-| **Execução** | Continuação automática (ligar e máximo), modo de execução |
-| **Permissões** | Modo de execução do projeto e regras "sempre permitir" |
-| **Barra de ação e avisos** | Notificações nativas e momentos |
-| **Memória e skills** | Modo de aprendizado (perguntar/automático) e cadência da revisão |
+| **Geral** | Idioma, tema (claro/escuro), animação de montagem dos protótipos, hibernação de terminais parados, atalhos e "Rever o onboarding" |
+| **Projetos** | Base dos cards (onde rodam, branch de origem), issues do GitHub e do Linear |
+| **Provedores** | Ordem (o primeiro é o principal; os de baixo são o backup), cadastro e login, configuração da CLI num terminal embutido, modelos por nível, esforço, desvios temporários e variáveis |
+| **Permissões** | Modo de execução, regras "sempre permitir", comandos liberados, triagem de artefatos e continuação automática |
 | **Advisor** | Escopo (projeto ou app), modo, papéis revisados, níveis leve e de consulta, consultas por etapa |
-| **Uso e limites** | Uso ao vivo; limites e economia (pausa, modo econômico, ligar sozinho, personalizar com exceções por agente mostradas por retrato); modelos e contexto (modelo por tipo de etapa, compactação); editores grandes recolhidos em "Ajustar" |
-| **Atualizações** | Versão e "Verificar agora" |
-| **Pesquisa web** | Provedor auxiliar de busca para quem não tem busca nativa |
-| **Privacidade e dados** | Apagar dados do app |
-
-Linhas sem efeito ainda (modo da barra, modo fora do app, canal beta, densidade…) aparecem desativadas.
+| **Memória e skills** | Modo de aprendizado (perguntar/automático), cadência da revisão, detalhe do grafo e reindexação |
+| **Uso e limites** | Uso ao vivo, pausa, modo econômico e exceções por agente, modelo por tipo de etapa e compactação |
+| **Conectores** | Servidores MCP externos (6.16) |
+| **Pesquisa** | Provedor auxiliar de busca na web e Firecrawl |
+| **Transcrição** | Motor, modelo e microfone (6.15) |
+| **Barra de ação e avisos** | Notificações nativas, modo da barra, chama, fluxos em etapas, momentos e duração dos balões |
+| **Privacidade e dados** | Versão, atualização do app e dos provedores, pasta de dados e apagar dados |
 
 ### 8.13 Skills
 
-Página de biblioteca com exemplos (TDD, systematic-debugging, write-plan…). Ainda não lê as skills reais dos agentes; as sugestões de `SKILL.md` chegam por Memória.
+Página ainda fora da navegação, com exemplos (TDD, systematic-debugging, write-plan…). Ainda não lê as skills reais dos agentes; as sugestões de `SKILL.md` chegam por Memória.
+
+### 8.14 Protótipos
+
+Canvas para desenhar telas com os agentes: cada tela é um frame em HTML/CSS/JS que funciona de verdade, e todo protótipo tem um frame de design com cores, tipografia e componentes.
+
+- **Pedir e acompanhar:** um pedido simples vira um fluxo de telas ligadas entre si. O cursor do agente aparece no frame que ele edita, e só o que mudou é animado. Os agentes editam e inspecionam o protótipo sem pedir permissão, em qualquer modo de execução.
+- **Três ferramentas:** **Interagir** (padrão: o clique esquerdo usa a tela de verdade e o direito abre as ações do elemento), **Selecionar** e **Mover canvas**.
+- **Marcar uma área:** com Selecionar, arraste um retângulo em qualquer lugar, mesmo sem elemento ou atravessando telas. A área é o próprio alvo: nada dentro dela fica selecionado, e o agente recebe a posição na página, o bloco em volta e o código do que está ali só para achar o ponto.
+- **Pedido direto ao ponto:** cada alvo vai com o trecho exato do código, o componente e as outras telas que o repetem. O agente altera ali e depois atualiza os similares, sem reler o protótipo inteiro.
+- **Mover e dar zoom:** segurar a roda ou o botão direito arrasta o canvas em qualquer ponto, até dentro de uma tela; `Ctrl` + roda dá zoom.
+- **Ajuda:** painel com os gestos desenhados, no canto inferior direito. Vem aberto até ser fechado uma vez; em telas menores começa como ícone.
+- **Telas:** criar, mover, redimensionar pelas bordas, escolher o dispositivo, duplicar, auto-organizar, editar o código e enviar imagens e fontes.
+- **Camadas, comentários e histórico:** árvore de elementos, comentários presos a eles, versões por turno com pedido e resposta, comparação lado a lado e desfazer o último turno de um agente.
+- **Inspeção:** o agente renderiza a tela na janela e confere erros, estouro de layout e captura antes de entregar.
+- **Exportar e importar:** um `.zip` leva telas, componentes, assets, tokens, comentários e uma prévia navegável, e pode ser reaberto em outro projeto. O mesmo botão de importar (ou soltar o arquivo na página) reconhece o protótipo pelo manifesto do `.zip`. Também exporta como páginas HTML independentes.
+- **Voz e barra:** pedidos falados ou digitados vão para a thread do protótipo; um clique cria um card a partir dele.
+
+### 8.15 Inbox
+
+Decisões, permissões, revisões e erros de todos os projetos num só lugar, com um ponto no ícone quando há algo novo.
+
+### 8.16 Diff, arquivos e terminais
+
+- **Diff & review:** alterações por card e por worktree com totais, histórico de commits, comentários por linha enviados ao agente autor, commit de arquivos selecionados, desfazer o último commit, troca de branch protegida e sincronização com o remoto.
+- **Arquivos:** visões Files, Changes e History, busca por nome e conteúdo, editor com destaque de sintaxe, abas reordenáveis e arrastar arquivo para o pedido.
+- **Terminais** reais embutidos, reordenáveis por arraste e recuperados depois de uma interrupção. Os parados do Claude Code podem hibernar e voltam com a mesma conversa.
 
 ---
 
@@ -452,7 +515,7 @@ Invariantes que o código garante e que valem como critério de aceite de qualqu
 - **Card:** só nasce em triagem quando vem de pedido; agentes não movem para Ready nem Done; aprovar plano não inicia execução; a continuação automática só age em In progress e In review e nunca com plano esperando aprovação.
 - **Plano:** cobre todos os agentes configurados no fluxo; etapas só começam com as dependências concluídas; remover um card com plano remove o plano e as etapas.
 - **Delegação:** pedidos repetidos são deduplicados; delegação para agente inexistente ou fora do time é recusada com o motivo, como texto da ferramenta.
-- **Permissão:** "Sempre" por raiz recusa operadores compostos (`&&`, `|`, `;`); o modo volta a Manual ao fechar o app; Bypass pede confirmação.
+- **Permissão:** "Sempre" por raiz recusa operadores compostos (`&&`, `|`, `;`); o modo escolhido numa conversa vale até o app fechar e depois volta ao padrão do projeto; Bypass pede confirmação.
 - **Memória:** fato com arquivo inexistente é recusado; fato repetido reforça a aresta; fato substituído sai do contexto.
 - **MCP:** `tools/list` respeita o teto de bytes por escopo (teste falha se crescer); comando novo entra pelo dispatcher, não como tool.
 - **Uso:** leituras de cota têm cache de 4 min; a pausa automática só age se estiver ligada.
@@ -493,7 +556,6 @@ Visão que continua valendo, com o requisito em `docs/backlog/` quando existe:
 | Dependência entre cards | [043](backlog/043.md) |
 | Comparar agentes na mesma tarefa | [046](backlog/046.md) |
 | Automações e gatilhos | [047](backlog/047.md) |
-| Issues do GitHub e do Linear | [048](backlog/048.md) |
 | Limite de trabalho em andamento e tempo de ciclo | [049](backlog/049.md), [060](backlog/060.md) |
 | Separar decisão e efeito na orquestração | [050](backlog/050.md) |
 | Acesso remoto e celular | [051](backlog/051.md) |
@@ -502,8 +564,7 @@ Visão que continua valendo, com o requisito em `docs/backlog/` quando existe:
 | Benchmark de orquestração | [112](backlog/112.md) (adiado) |
 | Replay de feature entregue | Sem requisito |
 | Whiteboard, Mermaid, PlantUML e Casos de uso como artefatos | Sem requisito |
-| Skills reais, modo da barra, canal beta | Sem requisito |
-| Trilho com a escolha recolhido/expandido salva por pessoa | Concluído (`useRail.ts`) |
+| Skills reais, canal beta | Sem requisito |
 | macOS e Linux | Sem requisito |
 
 ## 13.1 Diagramas de arquitetura e fluxos
@@ -520,7 +581,7 @@ Visão que continua valendo, com o requisito em `docs/backlog/` quando existe:
 - **Termos de uso das CLIs:** o app executa as CLIs oficiais sem modificar e sem intermediar tokens. Isso precisa ser mantido a cada atualização delas.
 - **Mudanças nas CLIs:** os adaptadores dependem de formatos de saída (stream-json, app-server, ACP) que mudam sem aviso. Mitigação: testes de regressão com fixtures versionadas.
 - **Conflitos entre cards:** worktree por card isola a edição, mas o merge pode conflitar. Ainda não há dependência entre cards (043).
-- **Custo e limites:** muitos agentes em paralelo consomem rápido a janela de 5 h. Mitigação: medidor no trilho, avisos, pausa opcional, fallback e estatísticas.
+- **Custo e limites:** muitos agentes em paralelo consomem rápido a janela de 5 h. Mitigação: medidor na sidebar, avisos, pausa opcional, fallback e estatísticas.
 - **Release quebrada:** todos atualizam ao abrir. Mitigação: testes na Action e publicação manual do rascunho.
 - **Excesso de decisões:** modos Auto e "Sempre neste projeto", decisões em linha e descarte reduzem o ruído.
 
@@ -544,3 +605,9 @@ Visão que continua valendo, com o requisito em `docs/backlog/` quando existe:
 | 0.24 | 02/12 | Delegações paralelas sem teto, tour guiado, grafo interativo, festa ao concluir |
 | 0.25 | 02–03/12 | i18n completo, anexos inline, pedir alterações em revisão, arquivados, tempo e custo por etapa, escala automática de instâncias |
 | 0.26–0.29 | 04–10/12 | Explorer de arquivos e worktrees (`WorkspaceTreePanel`), plano vivo do turno (`TurnPlanCard`), encerramento seguro (`CloseConfirmDialog`), terminal ao vivo na mensagem (`AgentLiveTerminalCard`, Codex `outputDelta`, ACP `terminal/*`) |
+| 0.30 | 10/12 | Card a partir de issue ou PR, ambiente por card, worktree de qualquer origem, `.worktreeinclude`, editor de arquivos |
+| 0.31 | 13/12 | Transcrição com Whisper, conectores MCP, canais por time com instruções, leitura de tweets, uso por provedor |
+| 0.32 | 14/12 | Identidade Vokia flame, novos cards de projeto |
+| 0.40 | até 20/12 | Protótipos com canvas ao vivo, issues do GitHub e do Linear, decisões na linha do tempo, planos em abas |
+| 0.50 | 26/12 | Sidebar única, painel lateral, Work Hub e threads livres, chamadas de voz, Design System, milestones, portabilidade de agentes e flows, terminais reordenáveis |
+| `develop` | 27/12 | Modo de execução como único controle de permissão, comandos dos provedores nas threads, configuração de CLI em terminal embutido, prompts prontos no tour; protótipo com seleção de área, redimensionar telas, arraste do canvas em qualquer ponto, ajuda e exportação/importação em `.zip` |

@@ -5,7 +5,7 @@ use std::time::{SystemTime, UNIX_EPOCH};
 
 use crate::i18n::{self, Locale};
 
-use super::catalog::{initial_agents, EMBER};
+use super::catalog::{initial_agents, initial_tier, EMBER};
 use super::error::AgentError;
 use super::model::{Agent, AgentDraft, AgentProfile};
 use super::naming::{free_avatar, is_agent_id, max_agent_seq};
@@ -178,11 +178,13 @@ impl StoredLoader<'_> {
             } else {
                 default_avatar.to_string()
             };
+            let tier = initial_tier(&id);
             self.loaded.push(AgentProfile::roster_member(
                 id,
                 name,
                 i18n::text(Locale::default(), role_key),
                 avatar,
+                tier,
             ));
         }
         self.rewrite = true;

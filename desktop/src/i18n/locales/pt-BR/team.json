@@ -1,5 +1,9 @@
 {
   "team": {
+    "day": {
+      "today": "Hoje",
+      "yesterday": "Ontem"
+    },
     "pageTitle": "Conversas",
     "conversationBar": {
       "general": "#geral",
@@ -149,6 +153,7 @@
       "hintRun": "executar",
       "hintLink": "vincular",
       "commandsAria": "Comandos",
+      "loadingCommands": "Carregando comandos do provedor…",
       "noCommands": "Nenhum comando",
       "agentsAria": "Agentes",
       "noAgents": "Nenhum agente",
@@ -168,6 +173,7 @@
       "allow": "Permitir",
       "always": "Sempre",
       "root": "Raiz",
+      "hideFromBar": "Ocultar da barra (continua em Decisões)",
       "deny": "Negar",
       "reasonLabel": "Motivo ao negar (opcional)",
       "suggestAlways": "Você costuma permitir isto neste projeto. Quer permitir sempre neste projeto?",
@@ -317,13 +323,6 @@
     },
     "flow": {
       "steps": {
-        "onboarding": [
-          "Boas-vindas",
-          "Nome",
-          "Foto",
-          "Provedores",
-          "Pronto"
-        ],
         "novo-projeto": [
           "Origem",
           "Flow",
@@ -331,11 +330,9 @@
         ]
       },
       "placeholders": {
-        "onboarding": "Pergunte à Vokia sobre a configuração",
         "novo-projeto": "Pergunte algo sobre a configuração do projeto"
       },
       "labels": {
-        "onboarding": "Onboarding",
         "novo-projeto": "Novo projeto"
       }
     },
@@ -626,7 +623,7 @@
       },
       "research": {
         "label": "Pesquisa",
-        "hint": "Pesquisador líder, analista e revisor em modo leitura."
+        "hint": "Pesquisador líder, analista e revisor."
       },
       "ops": {
         "label": "Operações & Infra",
@@ -905,7 +902,7 @@
     },
     "bypass": {
       "title": "Ligar o bypass total?",
-      "text": "Com o bypass total, os agentes deste projeto passam a ter os pedidos de permissão aprovados automaticamente, sem perguntar. Nada pede a sua confirmação, nem apagar nem push forçado fora do projeto. Use só em projetos em que você confia nos agentes; o modo volta a manual ao fechar o app.",
+      "text": "Com o bypass total, os agentes deste projeto passam a ter os pedidos de permissão aprovados automaticamente, sem perguntar. Nada pede a sua confirmação, nem apagar nem push forçado fora do projeto. Use só em projetos em que você confia nos agentes.",
       "confirm": "Ligar bypass"
     },
     "executionMode": {
@@ -919,7 +916,7 @@
       },
       "auto": {
         "label": "Auto",
-        "description": "Aprova o que é seguro dentro do projeto e só pergunta nos pedidos mais exigentes."
+        "description": "Trabalha sozinho no projeto e só pergunta o que pede atenção: apagar ou descartar trabalho sem volta, enviar ou publicar, instalar pacotes novos e sair da pasta do projeto."
       },
       "bypass": {
         "label": "Bypass total",

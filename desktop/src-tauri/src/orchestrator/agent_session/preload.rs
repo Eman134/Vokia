@@ -8,7 +8,7 @@ use crate::claude::{Access, LiveSession, ProjectAccess};
 use crate::db::OrchestrationSnapshot;
 use crate::orchestration::instances::display_name;
 use crate::orchestration::snapshot::agent_prompt;
-use crate::permissions::PermissionLevel;
+use crate::permissions::ExecutionMode;
 use crate::providers::{ProviderProtocol, ProviderRegistry};
 use crate::roles::RoleRegistry;
 use crate::session_key::SessionKey;
@@ -48,7 +48,7 @@ pub(in crate::orchestrator) fn preload_candidate(
     state: &AppState,
     global_active: Option<&LlmTarget>,
     global_fallback: &[LlmTarget],
-    permission_level: PermissionLevel,
+    execution_mode: ExecutionMode,
 ) -> Option<ResolvedCandidate> {
     resolve_candidates(
         agent,
@@ -57,7 +57,7 @@ pub(in crate::orchestrator) fn preload_candidate(
         state,
         global_active,
         global_fallback,
-        Some(permission_level),
+        Some(execution_mode),
     )
     .into_iter()
     .next()
@@ -87,7 +87,7 @@ pub(in crate::orchestrator) fn open_preloaded_session(
     project_id: i64,
     project_dir: &Path,
     attachments_dir: &Path,
-    permission_level: PermissionLevel,
+    execution_mode: ExecutionMode,
     agent: &Agent,
     profile: &AgentProfile,
     team: &Team,
@@ -101,7 +101,7 @@ pub(in crate::orchestrator) fn open_preloaded_session(
     let mcp = if candidate.provider.has_tools() {
         McpLaunch::for_agent(
             app,
-            ProjectShell { id: project_id, dir: project_dir, level: permission_level },
+            ProjectShell { id: project_id, dir: project_dir },
             agent,
             &display_name(team, agent),
             orchestration,
@@ -169,7 +169,7 @@ pub(in crate::orchestrator) fn open_preloaded_session(
         dir: project_dir,
         attachments: attachments_dir,
         extra_dirs: &profile.extra_dirs,
-        level: permission_level,
+        mode: execution_mode,
         builtin_tools: has_builtin_tools(agent),
     });
     let live = LiveSession::open(
@@ -181,7 +181,7 @@ pub(in crate::orchestrator) fn open_preloaded_session(
         resume.as_deref(),
         mcp_session,
     )?;
-    let place = Place::for_preload(project_dir.to_path_buf());
+    let place = Place::for_preload(project_dir.to_path_buf(), execution_mode);
     let provider_key = (candidate.cli.clone(), candidate.model.clone());
     Ok((live, resume, place, provider_key))
 }

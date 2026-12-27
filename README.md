@@ -88,7 +88,8 @@ Hand any request to **Ember**, the built-in coordinator. It routes work to your 
 
 Work stays organized instead of disappearing into ephemeral chat windows:
 
-- **Kanban Cards (`T1…Tn`):** Backlog, Ready, In progress, In review, and Done columns with parent/child cards, Fibonacci effort, sprints, labels, acceptance criteria checklists, and human-vs-AI time &amp; cost comparison.
+- **Kanban Cards (`T1…Tn`):** Backlog, Ready, In progress, In review, and Done columns with parent/child cards, Fibonacci effort, milestones, labels, acceptance criteria checklists, and human-vs-AI time &amp; cost comparison.
+- **Issues in, PRs out:** import GitHub and Linear issues as cards, start from an issue or PR, run the project checks before review, and open and track the PR from the card.
 - **Scoped Channels &amp; Threads:** `#geral`, `#triagem`, `#logs`, custom channels, free threads, and **per-card threads + subthreads** with persisted unread state, auto-titling, live turn plans (`TurnPlan`), run cards, subprocess trees, tool labels, and token/cost telemetry.
 - **Mid-turn control:** send `/btw` side-questions without interrupting work, `steer` an active agent mid-turn, reorder/edit queued requests, or open any mentioned card, file, or artifact inline in the side panel.
 
@@ -155,7 +156,9 @@ Inspect, edit, and ship agent changes without switching tools:
 Every plan, spec, prototype, link, and generated file becomes a first-class, traceable artifact:
 
 - **9 artifact types:** **Plan**, **Document**, **Specification**, **Checklist**, **Architecture**, **Decision**, **Prototype**, **File**, and **Link** — organized in groups with version history and restore.
-- **Interactive Prototype Canvas:** iterate on live HTML/UI prototypes with pan/zoom, layers, inline edit boxes, side-by-side compare, code drawer, and voice/Action Bar edits linked to a dedicated prototype thread.
+- **Interactive Prototype Canvas:** iterate on live, multi-screen HTML/CSS/JS prototypes with real interaction, pan/zoom from anywhere, resizable screens, layers, pinned comments, per-turn history with undo, side-by-side compare, a code drawer, and voice/Action Bar edits linked to a dedicated prototype thread.
+- **Point at anything:** select elements or drag over any area, and the agent gets the exact code snippet, the component, nearby elements, and other screens that repeat it — so it edits the right spot first and similar ones next.
+- **Portable prototypes:** export every screen, component, and asset as a single `.zip` with a browsable preview, and import it into any project.
 - **Drop links &amp; files with safe triage:** drag-and-drop URLs or files as artifacts and triage third-party content in a **tool-less isolated session** on any CLI (Claude, Codex, OpenCode, Gemini/Antigravity, or custom CLI), plus Markdown export/import (`vokia-plano`).
 
 </td>
@@ -174,7 +177,7 @@ Every plan, spec, prototype, link, and generated file becomes a first-class, tra
 
 ### Isolated Git Worktrees &amp; Port Pool
 
-Every active card runs in its own **git worktree** (`vokia/<id>`) with an allocated local port (`VOKIA_PORT` in `4100–4999`). Configure per-project setup and teardown hooks (`VOKIA_WORKTREE_PATH`, `VOKIA_PROJECT_ROOT`, `VOKIA_CARD_ID`, `VOKIA_PORT`) so multiple agents edit, build, and test concurrently without stepping on each other — with automatic cleanup when a card finishes.
+Every active card runs in its own **git worktree** (`vokia/<id>`) with an allocated local port (`VOKIA_PORT` in `4100–4999`). Configure per-project setup and teardown hooks (`VOKIA_WORKTREE_PATH`, `VOKIA_PROJECT_ROOT`, `VOKIA_CARD_ID`, `VOKIA_PORT`) so multiple agents edit, build, and test concurrently without stepping on each other — with automatic cleanup when a card finishes. Start a worktree from any branch, commit, PR, or another worktree, copy ignored files with `.worktreeinclude`, and use per-turn **checkpoints** to restore the code to before any agent turn.
 
 </td>
 <td width="42%" align="center" valign="middle">
@@ -195,6 +198,8 @@ Every active card runs in its own **git worktree** (`vokia/<id>`) with an alloca
 Manage multiple local repositories or GitHub clones (`gh`) from a **unified single sidebar** — each with its own pinned status, icon, color, team topology, and permission rules — paired with an **adaptable side panel** and a **Settings modal**:
 
 - **4 Execution Modes (Global → Project → Thread):** switch between **Planning** (read-only), **Manual** (approve every command), **Auto** (safe local actions auto-approved, risky ones prompt), and **Bypass** with per-thread overrides synced between the Action Bar and composer.
+- **Inbox, Quick Run &amp; Keep awake:** see decisions, reviews, and errors from every project in one place, fire one-off tasks with `Cmd/Ctrl+Shift+K`, and keep the computer awake while agents work.
+- **Portable teams:** copy agents, roles, and flows between projects or export them as a bundle.
 - **Persistent Action Bar:** anchored at the bottom center to launch requests (`@agent`, `#card`, `/triar`, `/iniciar`, `/btw`), start voice calls, answer inline decisions, and monitor parallel agents in *Happening now*.
 
 </td>
@@ -214,6 +219,8 @@ Manage multiple local repositories or GitHub clones (`gh`) from a **unified sing
 ### Multi-Provider Brains, Quotas &amp; Auto-Fallback
 
 Run agents on your own CLI subscriptions (**Claude Code**, **Codex** persistent app-server, **OpenCode** ACP, **Gemini / Antigravity** ACP, or custom CLIs) with **Basic / Intermediate / Advanced** tiers and reasoning effort controls. Real quota readers monitor 5-hour, daily, weekly, and monthly windows (warn at 75%, optional auto-pause at 90%, **Economic Mode** tier capping), and automatically fail over to the next provider with a **32 KB handoff packet**.
+
+- **Connectors &amp; web:** plug external **MCP servers** into your agents from a catalog or a `.mcp.json`, and give every provider web search plus page, PDF, and Office reading as Markdown.
 
 </td>
 <td width="42%" align="center" valign="middle">
@@ -304,7 +311,7 @@ At the center is **how work flows**:
 | --- | --- | --- | --- | --- | --- | --- |
 | **Multi-provider CLIs &amp; auto-failover** | Claude, Codex, OpenCode, Gemini/ACP + 32 KB failover | Anthropic only | Multi-CLI | Multi-CLI | CLI / Claude-centric | Any model / API |
 | **Isolated git worktrees &amp; port pool** | Per card &amp; stage + port pool (`4100–4999`) &amp; hooks | Code sessions | Per card | Per workspace | Optional | — |
-| **Backlog, plans &amp; acceptance criteria** | Built-in triage, breakdown, stages, sprints &amp; protected plans | — | Kanban cards | — | Task lists | — |
+| **Backlog, plans &amp; acceptance criteria** | Built-in triage, breakdown, stages, milestones &amp; protected plans | — | Kanban cards | — | Task lists | — |
 | **Visual flow orchestration &amp; Advisor** | `FlowDiagram` + gateways, layers, replicas, Advisor &amp; anti-abandonment | — | — | Worker DAGs (Orca) | Subagents / teams | — |
 | **Channels, card threads &amp; free threads** | Scoped channels, card threads/subthreads, cardless free threads, `/btw` &amp; steer | Chats &amp; projects | Per-card logs | Parallel tiles | Terminal panes | Chat threads |
 | **Diff, inline review &amp; PTY workspace** | Per-worktree diffs, commit tree, inline comments, explorer &amp; xterm PTY | Basic diffs | Diffs &amp; logs | Diffs + terminals | Terminal multiplexer | Native diff / editor |

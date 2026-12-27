@@ -263,27 +263,28 @@ fn bypass_da_thread_vale_so_nela() {
 }
 
 #[test]
-fn thread_nao_ultrapassa_a_permissao_do_projeto() {
+fn o_modo_da_thread_define_as_ferramentas_e_o_terminal_fica_em_todos() {
     let world = world();
     world.agent("lumen", BACKUP_MODEL, "");
-    db(&world.app).set_permission_level(world.project, crate::permissions::PermissionLevel::Leitura).unwrap();
     let room = world.room(&["lumen"]);
-    let send = |mode| {
-        let result = run(execute_ephemeral_turn(world.app.handle(), message(&room, "@lumen ajuste"), Some(mode))).unwrap();
+    let modes = [
+        (ExecutionMode::Planning, "Read,Glob,Grep"),
+        (ExecutionMode::Manual, "Read,Edit,Write,Glob,Grep"),
+        (ExecutionMode::Auto, "Read,Edit,Write,Glob,Grep"),
+        (ExecutionMode::Bypass, "Read,Edit,Write,Glob,Grep"),
+    ];
+
+    for (mode, tools) in modes {
+        let turn = message(&room, "@lumen faça o commit");
+        let result = run(execute_ephemeral_turn(world.app.handle(), turn, Some(mode))).unwrap();
         assert_eq!(result.error, None, "{mode:?}");
-    };
 
-    send(ExecutionMode::Planning);
-    send(ExecutionMode::Bypass);
-
-    let access = |call: &str| {
-        let args: Vec<&str> = call.split(' ').collect();
-        let value = |flag| args.iter().position(|arg| *arg == flag).map(|at| args[at + 1].to_string());
-        (value("--permission-mode"), value("--disallowedTools"), value("--tools"))
-    };
-    let calls = world.calls();
-    assert_eq!(calls.len(), 2);
-    assert_eq!(access(&calls[0]), access(&calls[1]), "bypass na thread não libera o que o projeto só deixa ler");
+        let calls = world.calls();
+        let args: Vec<&str> = calls.last().expect("chamada da CLI").split(' ').collect();
+        let value = |flag| args.iter().position(|arg| *arg == flag).map(|at| args[at + 1]).unwrap_or_default();
+        assert_eq!(value("--tools"), tools, "{mode:?}");
+        assert!(value("--allowedTools").contains("mcp__vokia__shell"), "{mode:?}");
+    }
 }
 
 #[test]

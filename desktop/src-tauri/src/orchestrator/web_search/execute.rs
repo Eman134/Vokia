@@ -6,28 +6,19 @@ use super::query::{sanitize_query, step_label_for_query};
 use super::response::WebSearchResponse;
 use super::selection::{provider_statuses, select_auxiliary_provider};
 use super::settings::{load_web_search_settings, WebSearchMode};
-use super::texts::{no_search_backend_error, restricted_network_error};
+use super::texts::no_search_backend_error;
 use crate::db::DbState;
 use crate::i18n::locale_from_app;
-use crate::permissions::PermissionLevel;
 use crate::providers::ProviderRegistry;
 
 pub async fn execute_web_search(
     app: &AppHandle,
-    project_id: Option<i64>,
     raw_query: &str,
 ) -> Result<WebSearchResponse, String> {
     let locale = locale_from_app(app);
     let query = sanitize_query(locale, raw_query)?;
     let db_state = app.state::<DbState>();
     let db = db_state.require().map_err(|err| err.to_string())?;
-
-    let restricted = project_id
-        .and_then(|pid| db.project(pid).ok())
-        .is_some_and(|project| project.permission_level == PermissionLevel::Leitura);
-    if restricted {
-        return Err(restricted_network_error(locale));
-    }
 
     let settings = load_web_search_settings(db);
     let step_label = step_label_for_query(locale, &query);

@@ -1,4 +1,5 @@
 use std::collections::HashMap;
+use std::path::PathBuf;
 use std::sync::atomic::{AtomicU64, Ordering};
 use std::sync::{Mutex, OnceLock};
 use std::time::Duration;
@@ -55,13 +56,18 @@ fn drop_pending(request_id: &str) {
     }
 }
 
+// Capturas que o agente abre como imagem; fica fora do projeto, na pasta de cache do app.
+pub(crate) fn inspections_dir(app: &AppHandle) -> Option<PathBuf> {
+    app.path().app_cache_dir().ok().map(|dir| dir.join(SHOTS_DIR))
+}
+
 // O PNG chega em base64; o agente recebe o caminho do arquivo para abrir como imagem.
 fn store_screenshot(app: &AppHandle, report: &mut Value, id: &str, frame_id: &str, revision: i64) {
     let Some(raw) = report.get(SCREENSHOT_KEY).and_then(Value::as_str).map(str::to_string) else { return };
     report.as_object_mut().map(|obj| obj.remove(SCREENSHOT_KEY));
     let encoded = raw.strip_prefix(PNG_DATA_PREFIX).unwrap_or(&raw);
     let Ok(bytes) = base64::engine::general_purpose::STANDARD.decode(encoded) else { return };
-    let Ok(dir) = app.path().app_cache_dir().map(|dir| dir.join(SHOTS_DIR)) else { return };
+    let Some(dir) = inspections_dir(app) else { return };
     let path = dir.join(format!("{id}-{frame_id}-r{revision}.png"));
     if std::fs::create_dir_all(&dir).and_then(|_| std::fs::write(&path, bytes)).is_ok() {
         report["screenshotPath"] = json!(path.display().to_string());

@@ -13,6 +13,8 @@ export interface PtySpawnRequest {
   cols?: number
   rows?: number
   title?: string
+  // Programa a rodar no lugar do shell do sistema; só vale com SHELL_PROVIDER_ID.
+  command?: string
 }
 
 export interface PtySessionInfo {

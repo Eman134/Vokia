@@ -180,6 +180,14 @@ mod shell_tests;
 mod problem_report_tests;
 
 #[cfg(test)]
+#[path = "../../tests/mcp_agent_tier_tests.rs"]
+mod agent_tier_tests;
+
+#[cfg(test)]
+#[path = "../../tests/mcp_provider_efforts_tests.rs"]
+mod provider_efforts_tests;
+
+#[cfg(test)]
 #[path = "../../tests/mcp_btw_tests.rs"]
 mod btw_tests;
 
@@ -190,6 +198,10 @@ mod inbox_tests;
 #[cfg(test)]
 #[path = "../../tests/mcp_prototype_tests.rs"]
 mod prototype_tests;
+
+#[cfg(test)]
+#[path = "../../tests/mcp_prototype_archive_tests.rs"]
+mod prototype_archive_tests;
 
 #[cfg(test)]
 #[path = "../../tests/mcp_command_confirmation_tests.rs"]
@@ -210,6 +222,13 @@ mod search_workspace_tests;
 #[cfg(test)]
 #[path = "../../tests/mcp_call_recap_tests.rs"]
 mod call_recap_tests;
+
+#[cfg(test)]
+#[path = "../../tests/mcp_provider_commands_tests.rs"]
+mod provider_commands_tests;
+#[cfg(test)]
+#[path = "../../tests/mcp_provider_setup_tests.rs"]
+mod provider_setup_tests;
 
 #[cfg(test)]
 #[path = "../../tests/mcp_unread_tests.rs"]

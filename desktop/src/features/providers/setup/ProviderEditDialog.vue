@@ -6,8 +6,10 @@ import UiCloseButton from '../../../ui/UiCloseButton.vue'
 import UiCombobox from '../../../ui/UiCombobox.vue'
 import UiField from '../../../ui/UiField.vue'
 import UiNotice from '../../../ui/UiNotice.vue'
-import type { ModelTier } from '../../team/teamApi'
+import type { ModelTier, ReasoningEffort } from '../../team/teamApi'
 import { useRoster } from '../../team/useRoster'
+import { resolvedTierEfforts } from '../catalog/tierEffort'
+import TierEffortSlider from '../modelPicker/TierEffortSlider.vue'
 import type { ProviderWithStatus, TestProviderResult } from '../providersApi'
 import { useProviders } from '../useProviders'
 import { applyTiersToAgents } from './applyTiersToAgents'
@@ -40,8 +42,16 @@ const saving = ref(false)
 const error = ref<string | null>(null)
 const pendingTierLabels = computed(() => (pendingTiers.value ?? []).map((tier) => t(TIER_TEXT[tier].label)).join(', '))
 
+function tierInputId(tier: ModelTier): string {
+  return `provider-edit-${tier}`
+}
+
 function close(): void {
   if (!saving.value) emit('close')
+}
+
+function setTierEffort(tier: ModelTier, effort: ReasoningEffort | null): void {
+  draft.value.tierEfforts = { ...draft.value.tierEfforts, [tier]: effort ?? undefined }
 }
 
 async function refreshModels(): Promise<void> {
@@ -74,7 +84,7 @@ async function commit(applyToAgents: boolean): Promise<void> {
   saving.value = true
   error.value = null
   try {
-    await providers.save(draft.value)
+    await providers.save({ ...draft.value, tierEfforts: resolvedTierEfforts(draft.value) })
     if (applyToAgents) await applyTiersToAgents(roster, draft.value, changed)
     emit('close')
   } catch (cause) {
@@ -98,8 +108,18 @@ function save(): void {
     <template #actions><UiCloseButton @press="close()" /></template>
 
     <div class="flex flex-col gap-3">
-      <label v-for="tier in MODEL_TIERS" :key="tier" class="flex flex-col gap-1.5">
-        <span class="text-label font-medium text-muted">{{ t(TIER_TEXT[tier].label) }}</span>
+      <div v-for="tier in MODEL_TIERS" :key="tier" class="flex flex-col gap-1.5">
+        <div class="flex min-h-6 items-center justify-between gap-3">
+          <label :for="tierInputId(tier)" class="text-label font-medium text-muted">{{ t(TIER_TEXT[tier].label) }}</label>
+          <TierEffortSlider
+            v-model:model="draft.tiers[tier]"
+            :effort="draft.tierEfforts?.[tier] ?? null"
+            :provider="draft"
+            :tier-label="t(TIER_TEXT[tier].label)"
+            :data-tier-effort="tier"
+            @update:effort="setTierEffort(tier, $event)"
+          />
+        </div>
         <UiCombobox
           v-model="draft.tiers[tier]"
           :options="draft.models"
@@ -108,9 +128,10 @@ function save(): void {
           :refresh-label="t('providers.refresh')"
           :placeholder="t(TIER_TEXT[tier].placeholder)"
           :data-tier="tier"
+          :id="tierInputId(tier)"
           @refresh="refreshModels()"
         />
-      </label>
+      </div>
     </div>
     <UiField
       v-if="draft.protocol === 'generic-cli'"

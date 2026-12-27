@@ -159,3 +159,19 @@ fn cor_hex_do_seletor_e_aceita() {
 
     assert_eq!(temp.db.project(id).unwrap().color.as_deref(), Some("#ff0000"));
 }
+
+#[test]
+fn banco_criado_com_a_coluna_de_nivel_continua_abrindo_e_aceitando_projetos() {
+    let temp = TempDb::open();
+    temp.db
+        .conn()
+        .unwrap()
+        .execute_batch("ALTER TABLE projects ADD COLUMN permission_level TEXT NOT NULL DEFAULT 'liberado' CHECK (permission_level IN ('liberado','edicao','leitura'))")
+        .unwrap();
+    let created = temp.project();
+    temp.db.conn().unwrap().execute("UPDATE projects SET permission_level = 'leitura', color = '#112233'", []).unwrap();
+
+    let reopened = Db::open(&temp.dir).expect("banco antigo abre");
+    let project = reopened.project(created.id).unwrap();
+    assert_eq!((project.name.as_str(), project.color.as_deref(), project.verification_max_attempts), ("alfa", Some("#112233"), 3));
+}

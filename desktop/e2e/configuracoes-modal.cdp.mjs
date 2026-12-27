@@ -24,7 +24,7 @@ const kit = createKit({
 const { check } = kit
 // O backend Rust não roda no navegador: a API real do Tauri fala com este IPC.
 const TAURI_IPC = `(() => {
-  const project = { id: 1, name: 'loja-online', path: 'C:/loja-online', selected: true, createdAt: 0, symbol: 'folder', description: '', originKind: 'folder', originRepo: null, pinned: true, lastActivityAt: null, permissionLevel: 'edicao' }
+  const project = { id: 1, name: 'loja-online', path: 'C:/loja-online', selected: true, createdAt: 0, symbol: 'folder', description: '', originKind: 'folder', originRepo: null, pinned: true, lastActivityAt: null }
   const settings = {}
   const answers = {
     check_connection: () => true,

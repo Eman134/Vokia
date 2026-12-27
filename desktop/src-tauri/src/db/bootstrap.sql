@@ -6,7 +6,7 @@ CREATE TABLE projects (
         path TEXT NOT NULL UNIQUE,
         selected INTEGER NOT NULL DEFAULT 0,
         created_at INTEGER NOT NULL DEFAULT (CAST(unixepoch('subsec') * 1000 AS INTEGER))
-    , symbol TEXT NOT NULL DEFAULT '', description TEXT NOT NULL DEFAULT '', origin_kind TEXT NOT NULL DEFAULT 'folder', origin_repo TEXT, pinned INTEGER NOT NULL DEFAULT 0, permission_level TEXT NOT NULL DEFAULT 'liberado' CHECK (permission_level IN ('liberado','edicao','leitura')), color TEXT, setup_command TEXT, teardown_command TEXT, worktree_copy_paths TEXT, worktree_cache_node INTEGER NOT NULL DEFAULT 0, worktree_cache_rust INTEGER NOT NULL DEFAULT 0, verification_commands TEXT, verification_max_attempts INTEGER NOT NULL DEFAULT 3, default_card_budget_usd REAL);
+    , symbol TEXT NOT NULL DEFAULT '', description TEXT NOT NULL DEFAULT '', origin_kind TEXT NOT NULL DEFAULT 'folder', origin_repo TEXT, pinned INTEGER NOT NULL DEFAULT 0, color TEXT, setup_command TEXT, teardown_command TEXT, worktree_copy_paths TEXT, worktree_cache_node INTEGER NOT NULL DEFAULT 0, worktree_cache_rust INTEGER NOT NULL DEFAULT 0, verification_commands TEXT, verification_max_attempts INTEGER NOT NULL DEFAULT 3, default_card_budget_usd REAL);
 
 CREATE TABLE messages (
         id INTEGER PRIMARY KEY AUTOINCREMENT,

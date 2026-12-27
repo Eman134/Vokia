@@ -1,10 +1,12 @@
 import { ref, watch } from 'vue'
 import { useI18n } from 'vue-i18n'
+import { savePrototypeZip } from '../../prototype/prototypeExport'
 import { useFeed } from '../../team/useFeed'
 import { fetchArtifact, planArtifactId, savePlanMarkdown, type ArtifactDocument } from '../artifactApi'
 import { useArtifacts } from '../useArtifacts'
 import type { CatalogEntry } from './catalogEntry'
 
+const PROTOTYPE_KIND = 'prototipo'
 const FALLBACK_FILE_NAME = 'artifact'
 const UNSAFE_FILE_CHARS = /[\\/:*?"<>|]+/g
 
@@ -84,9 +86,24 @@ export function useArtifactContextActions(handlers: ContextHandlers) {
     }
   }
 
-  async function exportMarkdown(): Promise<void> {
+  async function exportEntry(): Promise<void> {
     const entry = take()
     if (!entry) return
+    try {
+      if (entry.document?.kind === PROTOTYPE_KIND) await exportPrototype(entry.document)
+      else await exportMarkdown(entry)
+    } catch (cause) {
+      feed.notify(String(cause))
+    }
+  }
+
+  async function exportPrototype(document: Pick<ArtifactDocument, 'id' | 'title'>): Promise<void> {
+    if (artifacts.loadedProjectId === null) return
+    const result = await savePrototypeZip(artifacts.loadedProjectId, document)
+    if (result) feed.notify(t('prototype.exported', { path: result.path, count: result.files.length }))
+  }
+
+  async function exportMarkdown(entry: CatalogEntry): Promise<void> {
     if (entry.plan) return void (await savePlanMarkdown(fileNameOf(entry), entry.plan.item.plan ?? ''))
     if (!entry.document || artifacts.loadedProjectId === null) return
     const doc = await fetchArtifact(artifacts.loadedProjectId, entry.document.id)
@@ -106,5 +123,5 @@ export function useArtifactContextActions(handlers: ContextHandlers) {
     await artifacts.remove(artifactIdOf(entry))
   }
 
-  return { menu, openAt, close: () => (menu.value = null), open, copyMention, rename, edit, exportMarkdown, toggleArchived, remove }
+  return { menu, openAt, close: () => (menu.value = null), open, copyMention, rename, edit, exportEntry, toggleArchived, remove }
 }

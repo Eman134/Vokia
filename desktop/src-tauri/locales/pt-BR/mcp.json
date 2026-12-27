@@ -221,7 +221,7 @@
     "responsibleSet": "Responsável do card {id} definido: {name}."
   },
   "mcpShell": {
-    "unrestrictedOnly": "A tool shell só está disponível em projetos no nível Liberado.",
+    "unavailable": "A tool shell não está disponível nesta sessão: o agente só encaminha pedidos.",
     "commandCountRange": "Envie de 1 a {max}.",
     "emptyCommand": "Comando vazio no lote.",
     "commandTooLong": "Comando passa do limite de caracteres: {max}.",

@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { Download, History, LayoutGrid, Layers, Minus, MousePointer2, Play, Plus, SquarePlus } from 'lucide-vue-next'
+import { Download, History, LayoutGrid, Layers, Minus, MousePointer2, Plus, SquareDashed, SquarePlus } from 'lucide-vue-next'
 import { computed, ref } from 'vue'
 import { useI18n } from 'vue-i18n'
 import { INK_FOCUS_CLASSES } from '../../ui/handDrawn'
@@ -24,17 +24,17 @@ const menuTrigger = ref<HTMLElement>()
 const addMenu = usePopoverMenu(menuRoot, menuTrigger)
 
 const TOOLS: ReadonlyArray<{ id: PrototypeTool; titleKey: string; testId: string }> = [
+  { id: 'interact', titleKey: 'prototype.toolInteract', testId: 'prototype-tool-interact' },
   { id: 'select', titleKey: 'prototype.toolSelect', testId: 'prototype-tool-select' },
   { id: 'pan', titleKey: 'prototype.toolPan', testId: 'prototype-tool-pan' },
-  { id: 'interact', titleKey: 'prototype.toolInteract', testId: 'prototype-tool-interact' },
 ]
 const PANELS: ReadonlyArray<{ id: PrototypePanel; titleKey: string; icon: typeof Layers }> = [
   { id: 'layers', titleKey: 'prototype.layersTitle', icon: Layers },
   { id: 'history', titleKey: 'prototype.history.title', icon: History },
 ]
-const ACTIONS: ReadonlyArray<{ id: 'createCard' | 'exportHtml'; titleKey: string; icon: typeof Layers; testId: string }> = [
+const ACTIONS: ReadonlyArray<{ id: 'createCard' | 'exportZip'; titleKey: string; icon: typeof Layers; testId: string }> = [
   { id: 'createCard', titleKey: 'prototype.createCard', icon: SquarePlus, testId: 'prototype-create-card' },
-  { id: 'exportHtml', titleKey: 'prototype.export', icon: Download, testId: 'prototype-export' },
+  { id: 'exportZip', titleKey: 'prototype.export', icon: Download, testId: 'prototype-export' },
 ]
 const PAN_ICON_PATH = 'M18 11V6a2 2 0 0 0-4 0v4M14 10V4a2 2 0 0 0-4 0v6M10 10.5V6a2 2 0 0 0-4 0v8l-2-2a2 2 0 0 0-2.8 2.8L7 21h9a6 6 0 0 0 6-6v-5a2 2 0 1 0-4 0'
 
@@ -64,8 +64,8 @@ function requestFrame(preset: (typeof DEVICE_PRESETS)[number]): void {
         :data-testid="item.testId"
         @click="editor.setTool(item.id)"
       >
-        <UiIcon v-if="item.id === 'select'" :icon="MousePointer2" :size="13.5" />
-        <UiIcon v-else-if="item.id === 'interact'" :icon="Play" :size="13.5" />
+        <UiIcon v-if="item.id === 'interact'" :icon="MousePointer2" :size="13.5" />
+        <UiIcon v-else-if="item.id === 'select'" :icon="SquareDashed" :size="13.5" />
         <svg v-else viewBox="0 0 24 24" class="size-3.5" fill="none" stroke="currentColor" stroke-width="2"><path :d="PAN_ICON_PATH" /></svg>
       </button>
     </div>

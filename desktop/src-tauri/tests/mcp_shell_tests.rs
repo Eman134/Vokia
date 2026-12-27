@@ -191,18 +191,34 @@ fn lote_roda_em_paralelo_e_responde_na_ordem_enviada() {
 }
 
 #[test]
-fn sem_nivel_liberado_a_tool_some_da_lista_e_recusa_a_chamada() {
+fn sessao_sem_shell_nao_lista_a_tool_e_recusa_a_chamada() {
     let world = world();
     let repo = repo();
-    let project = world.project("shell-edicao");
-    let editor = world.agent_with_scope(AGENT, "Dev", project, ToolScope::Worker);
-    let liberado = shell_agent(&world, project, &repo.0);
+    let project = world.project("shell-leitura");
+    let reader = world.agent_with_scope(AGENT, "Dev", project, ToolScope::Worker);
+    let dev = shell_agent(&world, project, &repo.0);
 
-    assert!(!listed_tools(&world, &editor).contains(&SHELL.to_string()));
-    assert!(listed_tools(&world, &liberado).contains(&SHELL.to_string()));
-    let outcome = world.call(&editor, SHELL, json!({ "commands": ["git status"] }));
+    assert!(!listed_tools(&world, &reader).contains(&SHELL.to_string()));
+    assert!(listed_tools(&world, &dev).contains(&SHELL.to_string()));
+    let outcome = world.call(&reader, SHELL, json!({ "commands": ["git status"] }));
     assert!(outcome.is_error);
-    assert!(outcome.text.contains("Liberado"), "{}", outcome.text);
+    assert!(outcome.text.contains("só encaminha pedidos"), "{}", outcome.text);
+}
+
+#[test]
+fn planejamento_so_roda_leitura_mesmo_com_o_comando_na_allowlist() {
+    let world = world();
+    let repo = repo();
+    let project = world.project("shell-planejamento");
+    let dev = shell_agent(&world, project, &repo.0);
+    let origin = crate::permissions::ExecutionOrigin::project(project);
+    world.app.state::<AppState>().permissions.set_mode(world.app.handle(), origin, ExecutionMode::Planning).expect("modo");
+
+    let read = world.call(&dev, SHELL, json!({ "commands": ["git status --short"] }));
+    assert!(!read.is_error, "{}", read.text);
+    let build = world.call(&dev, SHELL, json!({ "commands": ["cargo build --quiet"] }));
+    assert!(build.is_error);
+    assert!(build.text.contains("plano"), "{}", build.text);
 }
 
 #[test]

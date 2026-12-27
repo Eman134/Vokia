@@ -1,5 +1,6 @@
 {
   "providers": {
+    "listCommandsFailed": "Não foi possível listar os comandos de {provider}: {error}",
     "invalidJson": "JSON inválido: {error}",
     "modelsCacheMissingArray": "Formato de models_cache.json sem array de modelos.",
     "jsonPathNotFound": "Caminho JSON '{path}' não encontrado.",
@@ -18,6 +19,10 @@
     "labelRequired": "Nome de exibição do provedor é obrigatório.",
     "invalidCommandQuotes": "Comando inválido: aspas não fechadas.",
     "emptyCommand": "Comando do provedor não pode ficar vazio.",
+    "setupCommandNotFound": "Comando \"{command}\" não encontrado no PATH. Instale a CLI ou informe o caminho completo.",
+    "setupFolderFailed": "Não foi possível preparar a pasta de configuração {path}: {error}",
+    "setupOtherProgram": "A configuração gerada usa o comando \"{command}\", mas o esperado era \"{expected}\".",
+    "setupIdInUse": "O id \"{id}\" já pertence a outro provedor.",
     "readFileFailed": "Não foi possível ler {path}: {error}",
     "homeDirUndefined": "Diretório HOME do usuário não definido.",
     "cliIdRequired": "Informe o identificador do provedor em 'cli'.",
@@ -202,6 +207,7 @@
       "assetTooLarge": "O asset '{name}' passa do limite de {limit} bytes.",
       "assetsTotalTooLarge": "Os assets do protótipo passam do total de {limit} bytes.",
       "exportFailed": "Não foi possível exportar para {path}: {error}",
+      "importFailed": "Não foi possível importar o protótipo de {path}: o arquivo não é um .zip de protótipo do Vokia ou está danificado ({error}).",
       "inspectNeedsWindow": "A inspeção precisa da janela do Vokia aberta. Peça ao usuário para abrir o Vokia e tente de novo.",
       "inspectTimeout": "A janela não respondeu à inspeção em {seconds}s. Peça ao usuário para manter o Vokia aberto e tente de novo."
     },
@@ -247,6 +253,7 @@
   },
   "pty": {
     "providerMissing": "Provedor não informado para abrir terminal.",
+    "commandNeedsShell": "O parâmetro command só vale com o provedor shell.",
     "notFound": "Terminal não encontrado: {id}",
     "notRunning": "Terminal {id} não está em execução.",
     "readerStartFailed": "Falha ao iniciar leitor do PTY: {error}",

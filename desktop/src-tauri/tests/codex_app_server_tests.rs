@@ -15,7 +15,7 @@ use crate::orchestrator::adapters::ProviderAdapter;
 use crate::orchestrator::session_pool::NO_PID;
 use crate::orchestrator::turn_plan::{TurnPlan, TurnPlanStepStatus};
 use crate::orchestrator::work_steps::WorkStepCollector;
-use crate::permissions::PermissionLevel;
+use crate::permissions::ExecutionMode;
 use crate::providers::{ProviderProtocol, ProviderRegistry};
 use crate::session_key::SessionKey;
 use crate::usage::model::{ProviderPlanUsage, UsageWindowKind};
@@ -38,12 +38,12 @@ fn args_of(command: &tokio::process::Command) -> Vec<String> {
         .collect()
 }
 
-fn project_access<'a>(dir: &'a Path, attachments: &'a Path, level: PermissionLevel) -> Access<'a> {
+fn project_access<'a>(dir: &'a Path, attachments: &'a Path, mode: ExecutionMode) -> Access<'a> {
     Access::Project(ProjectAccess {
         dir,
         attachments,
         extra_dirs: &[],
-        level,
+        mode,
         builtin_tools: true,
     })
 }
@@ -540,7 +540,7 @@ fn protocolo_dois_turnos_consecutivos_reutilizam_app_server_e_retomam_thread_id(
                 &[],
                 "Engenheiro",
                 "gpt-6-luna",
-                project_access(dir, att, PermissionLevel::Edicao),
+                project_access(dir, att, ExecutionMode::Auto),
                 "Primeira mensagem",
                 "Seguimento 1",
                 None,
@@ -555,8 +555,8 @@ fn protocolo_dois_turnos_consecutivos_reutilizam_app_server_e_retomam_thread_id(
         assert_eq!(reply1.session_id.as_deref(), Some("thr_1"));
         assert!(reply1.text.contains("Primeira mensagem"));
         let usage1 = reply1.usage.as_ref().expect("usage no turno 1");
-        assert_eq!(usage1.input_tokens, Some(1_000));
-        assert_eq!(usage1.output_tokens, Some(400));
+        assert_eq!(usage1.input_tokens, Some(700));
+        assert_eq!(usage1.output_tokens, Some(300));
         assert_eq!(usage1.context_tokens, Some(1_500));
         assert_eq!(usage1.context_window, Some(200_000));
 
@@ -581,7 +581,7 @@ fn protocolo_dois_turnos_consecutivos_reutilizam_app_server_e_retomam_thread_id(
                 &[],
                 "Engenheiro",
                 "gpt-6-luna",
-                project_access(dir, att, PermissionLevel::Edicao),
+                project_access(dir, att, ExecutionMode::Auto),
                 "Primeira mensagem",
                 "Segunda mensagem",
                 Some("thr_1"),
@@ -595,10 +595,10 @@ fn protocolo_dois_turnos_consecutivos_reutilizam_app_server_e_retomam_thread_id(
             .expect("segundo turno deve retomar thread");
         assert_eq!(reply2.session_id.as_deref(), Some("thr_1"));
         assert!(reply2.text.contains("Segunda mensagem"));
-        // Delta de tokens sem dupla contagem (total passou de 1000 -> 2000, delta = 1000)
+        // Delta de tokens sem dupla contagem (delta de 1000, dos quais 300 em cache)
         let usage2 = reply2.usage.as_ref().expect("usage no turno 2");
-        assert_eq!(usage2.input_tokens, Some(1_000));
-        assert_eq!(usage2.output_tokens, Some(400));
+        assert_eq!(usage2.input_tokens, Some(700));
+        assert_eq!(usage2.output_tokens, Some(300));
 
         let methods = server.method_names();
         assert!(methods.contains(&"initialize".to_string()));
@@ -758,7 +758,7 @@ fn thread_archive_enviado_ao_remover_agente_encerrar_projeto_ou_limpar_worktree(
             project_access(
                 Path::new("C:/worktrees/1/CARD-10"),
                 att,
-                PermissionLevel::Edicao,
+                ExecutionMode::Auto,
             ),
             "t1",
             "t1",
@@ -786,7 +786,7 @@ fn thread_archive_enviado_ao_remover_agente_encerrar_projeto_ou_limpar_worktree(
             project_access(
                 Path::new("C:/worktrees/1/CARD-11"),
                 att,
-                PermissionLevel::Edicao,
+                ExecutionMode::Auto,
             ),
             "t2",
             "t2",
@@ -811,7 +811,7 @@ fn thread_archive_enviado_ao_remover_agente_encerrar_projeto_ou_limpar_worktree(
             &[],
             "",
             "gpt-6-luna",
-            project_access(Path::new("C:/projects/p2"), att, PermissionLevel::Edicao),
+            project_access(Path::new("C:/projects/p2"), att, ExecutionMode::Auto),
             "t3",
             "t3",
             None,
@@ -1222,7 +1222,8 @@ fn coletor_de_eventos_alimenta_turn_plan_cotas_step_labels_work_steps_e_contexto
     let turn_usage = reply.usage.as_ref().expect("TurnUsage presente");
     assert_eq!(turn_usage.context_tokens, Some(4_200));
     assert_eq!(turn_usage.context_window, Some(200_000));
-    assert_eq!(turn_usage.input_tokens, Some(9_000));
+    assert_eq!(turn_usage.input_tokens, Some(5_000), "o cache sai da entrada");
+    assert_eq!(turn_usage.output_tokens, Some(2_000), "o raciocínio sai da saída");
     assert_eq!(turn_usage.cached_input_tokens, Some(4_000));
     assert_eq!(turn_usage.thought_tokens, Some(500));
 
@@ -1495,4 +1496,69 @@ fn thread_resume_params_omitem_developer_instructions_enquanto_thread_start_incl
         resume.get("developerInstructions").is_none(),
         "thread/resume não deve reenviar developerInstructions: {resume}"
     );
+}
+
+#[test]
+fn mudar_o_modo_troca_o_sandbox_da_thread_ja_carregada() {
+    crate::mcp::support::run(async {
+        let server = FakeAppServer::spawn(false);
+        server.client.initialize(Duration::from_secs(5)).await.unwrap();
+        let pool = CodexIdleSessions::default();
+        let program = PathBuf::from("fake-codex");
+        pool.register_client_for_test(ServerKey::new(&program, &[]), Arc::clone(&server.client), Instant::now()).await;
+        let key = SessionKey { project_id: 7, agent: Agent::from_stored("flint").unwrap() };
+        let pid = AtomicU32::new(NO_PID);
+        let (dir, att) = (Path::new("C:/test/repo"), Path::new("C:/test/att"));
+
+        for mode in [ExecutionMode::Auto, ExecutionMode::Planning, ExecutionMode::Bypass] {
+            pool.run_persistent_turn(
+                key.clone(), None, &program, &[], "", "gpt-6-luna", project_access(dir, att, mode),
+                "oi", "oi", None, None, None, None, &pid, None,
+            )
+            .await
+            .unwrap();
+        }
+
+        let received = server.received_methods.lock().unwrap();
+        let sent: Vec<_> = received
+            .iter()
+            .filter(|(method, _)| method == "turn/start")
+            .map(|(_, params)| (params["sandboxPolicy"]["type"].as_str().unwrap(), params["approvalPolicy"].as_str().unwrap()))
+            .collect();
+        assert_eq!(sent, [("workspaceWrite", "on-request"), ("readOnly", "on-request"), ("dangerFullAccess", "never")]);
+        assert_eq!(received.iter().filter(|(method, _)| method == "thread/start").count(), 1);
+    });
+}
+
+#[test]
+fn pastas_extras_do_agente_podem_ser_escritas_na_abertura_e_em_cada_turno() {
+    crate::mcp::support::run(async {
+        let server = FakeAppServer::spawn(false);
+        server.client.initialize(Duration::from_secs(5)).await.unwrap();
+        let pool = CodexIdleSessions::default();
+        let program = PathBuf::from("fake-codex");
+        pool.register_client_for_test(ServerKey::new(&program, &[]), Arc::clone(&server.client), Instant::now()).await;
+        let key = SessionKey { project_id: 8, agent: Agent::from_stored("flint").unwrap() };
+        let pid = AtomicU32::new(NO_PID);
+        let extra_dirs = ["C:/test/design".to_string()];
+        let access = ProjectAccess {
+            dir: Path::new("C:/test/repo"),
+            attachments: Path::new("C:/test/att"),
+            extra_dirs: &extra_dirs,
+            mode: ExecutionMode::Auto,
+            builtin_tools: true,
+        };
+        pool.run_persistent_turn(
+            key, None, &program, &[], "", "gpt-6-luna", Access::Project(access),
+            "oi", "oi", None, None, None, None, &pid, None,
+        )
+        .await
+        .unwrap();
+
+        let received = server.received_methods.lock().unwrap();
+        let params_of = |name: &str| received.iter().find(|(method, _)| method == name).map(|(_, params)| params.clone()).unwrap();
+        let expected = json!(["C:/test/att", "C:/test/design"]);
+        assert_eq!(params_of("thread/start")["config"]["sandbox_workspace_write.writable_roots"], expected);
+        assert_eq!(params_of("turn/start")["sandboxPolicy"]["writableRoots"], expected);
+    });
 }

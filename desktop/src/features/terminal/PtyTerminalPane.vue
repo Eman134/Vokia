@@ -34,6 +34,8 @@ const props = defineProps<{
 
 const emit = defineEmits<{
   dragStart: [event: PointerEvent]
+  // O backend aceita um leitor por janela: quem precisa acompanhar a saída recebe daqui.
+  output: [bytes: Uint8Array]
 }>()
 
 const { t } = useI18n()
@@ -225,7 +227,10 @@ onMounted(() => {
   output = openPtyOutput(
     props.session.id,
     seen.value,
-    (bytes, done) => term?.write(bytes, done),
+    (bytes, done) => {
+      term?.write(bytes, done)
+      emit('output', bytes)
+    },
     (cause) => pty.reportError(cause),
   )
 

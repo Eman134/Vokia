@@ -4,6 +4,7 @@ import { useI18n } from 'vue-i18n'
 import AgentPicker from '../agents/AgentPicker.vue'
 import type { Agent } from '../team/events'
 import UiButton from '../../ui/UiButton.vue'
+import UiCloseButton from '../../ui/UiCloseButton.vue'
 
 // "comment" fixa uma nota no elemento; "agent" pede a alteração a um agente.
 const props = defineProps<{ x: number; y: number; layerId: string; mode: 'agent' | 'comment' }>()
@@ -70,5 +71,6 @@ onMounted(() => inputRef.value?.focus())
     <UiButton variant="primary" size="sm" :disabled="!promptText.trim() || (mode === 'agent' && !assignee)" data-testid="prototype-inline-send" @press="send">
       {{ t(mode === 'comment' ? 'prototype.addComment' : 'prototype.sendEdit') }}
     </UiButton>
+    <UiCloseButton compact data-testid="prototype-inline-close" @press="emit('close')" />
   </div>
 </template>

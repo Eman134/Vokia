@@ -5,7 +5,7 @@ use serde::{Deserialize, Serialize};
 use crate::agents::CliPreset;
 
 use super::effort::{ReasoningEffortSpec, nearest_supported_effort, normalize_reasoning_effort};
-use super::model::{EffortMode, GenericCliSpec, ModelDiscoveryConfig, ModelGroupingMode, ModelTiers, ProviderAuthDiagnosticRules, ProviderAuthFlowSpec, ProviderAuthProbe, ProviderEnvPreset, ProviderLogoutSpec, ProviderProtocol, ToolTransport};
+use super::model::{EffortMode, GenericCliSpec, ModelDiscoveryConfig, ModelGroupingMode, ModelTier, ModelTiers, TierEfforts, ProviderAuthDiagnosticRules, ProviderAuthFlowSpec, ProviderAuthProbe, ProviderEnvPreset, ProviderLogoutSpec, ProviderProtocol, ToolTransport};
 
 pub(super) fn default_provider_enabled() -> bool {
     true
@@ -28,6 +28,8 @@ pub struct ProviderConfig {
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub free_models: Vec<String>,
     pub tiers: ModelTiers,
+    #[serde(default, skip_serializing_if = "TierEfforts::is_empty")]
+    pub tier_efforts: TierEfforts,
     #[serde(default)]
     pub supports_mcp: bool,
     #[serde(default)]
@@ -114,6 +116,19 @@ impl ProviderConfig {
             }
         }
         levels
+    }
+
+    // Esforço escolhido vale sobre o padrão do nível; sem nível, vale o do nível que usa exatamente este modelo.
+    pub fn effort_or_default(&self, chosen: Option<String>, tier: Option<ModelTier>, model: &str) -> Option<String> {
+        let explicit = chosen.filter(|effort| !effort.trim().is_empty());
+        let default = || match tier {
+            Some(tier) => self.tier_efforts.get(tier),
+            None => ModelTier::ALL
+                .into_iter()
+                .filter(|tier| self.tiers.get(*tier).trim() == model.trim())
+                .find_map(|tier| self.tier_efforts.get(tier)),
+        };
+        explicit.or_else(|| default().map(str::to_string))
     }
 
     pub fn resolve_model_with_effort(&self, model: &str, effort: Option<&str>) -> String {

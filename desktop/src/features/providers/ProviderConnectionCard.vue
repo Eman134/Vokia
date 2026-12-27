@@ -12,10 +12,9 @@ import type { ProviderWithStatus, TestProviderResult } from './providersApi'
 import { useProviders } from './useProviders'
 
 const props = withDefaults(
-  defineProps<{ provider: ProviderWithStatus; selected?: boolean; selectable?: boolean; showSettingsControls?: boolean }>(),
-  { selected: false, selectable: false, showSettingsControls: false },
+  defineProps<{ provider: ProviderWithStatus; showSettingsControls?: boolean }>(),
+  { showSettingsControls: false },
 )
-const emit = defineEmits<{ select: [id: string] }>()
 
 const { t } = useI18n()
 const store = useProviders()
@@ -66,8 +65,7 @@ async function onLoggedOut(message: string): Promise<void> {
 <template>
   <article
     :data-testid="`provider-card-${provider.id}`"
-    class="flex flex-col gap-3 rounded-md border bg-surface p-4 transition-colors"
-    :class="selected ? 'border-accent ring-1 ring-accent' : 'border-line'"
+    class="flex flex-col gap-3 rounded-md border border-line bg-surface p-4"
   >
     <div class="flex flex-wrap items-start justify-between gap-3">
       <div class="flex min-w-0 grow basis-64 items-start gap-2.5">
@@ -93,16 +91,6 @@ async function onLoggedOut(message: string): Promise<void> {
       </div>
 
       <div class="flex shrink-0 flex-wrap items-center gap-1.5">
-        <UiButton
-          v-if="selectable"
-          :data-testid="`select-provider-${provider.id}`"
-          :variant="selected ? 'primary' : 'quiet'"
-          size="sm"
-          :disabled="!isEnabled"
-          @press="emit('select', provider.id)"
-        >
-          {{ selected ? t('providers.card.selected') : t('providers.card.useThis') }}
-        </UiButton>
         <UiButton
           v-if="canConnect"
           :data-testid="`connect-provider-${provider.id}`"

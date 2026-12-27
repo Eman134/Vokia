@@ -6,12 +6,61 @@ use serde_json::{json, Value as Json};
 
 use crate::claude::{Access, ClaudeError};
 use crate::mcp::McpRelayManager;
-use crate::providers::ProviderConfig;
+use crate::providers::{parse_command_list, ProviderCommand, ProviderConfig};
 
 use super::super::flavor::DiscoveredModel;
-use super::super::transport::AcpTransport;
+use super::super::transport::{AcpTransport, IncomingRpc};
 use super::prompt::run_acp_prompt;
 use super::session::{open_acp_session, AcpLaunch, ACP_RPC_TIMEOUT};
+
+const COMMANDS_TIMEOUT: Duration = Duration::from_secs(10);
+// O servidor pode completar a lista (skills, plugins) logo depois de publicá-la.
+const COMMANDS_SETTLE: Duration = Duration::from_millis(400);
+const COMMANDS_UPDATE: &str = "available_commands_update";
+
+pub async fn discover_acp_commands(
+    program: &Path,
+    user_args: &[String],
+    provider: Option<&ProviderConfig>,
+    access: Access<'_>,
+    relay_manager: &Arc<McpRelayManager>,
+) -> Result<Vec<ProviderCommand>, ClaudeError> {
+    let (handle, _, _) = open_acp_session(
+        AcpLaunch {
+            program,
+            user_args,
+            model: "",
+            access,
+            provider,
+            mcp_session: None,
+            stdio_servers: Vec::new(),
+            persisted_session_id: None,
+            pid_sink: None,
+        },
+        relay_manager,
+    )
+    .await?;
+    let mut commands = Vec::new();
+    let mut wait = COMMANDS_TIMEOUT;
+    while let Ok(Some(update)) = tokio::time::timeout(wait, next_command_list(&handle.transport)).await {
+        commands = update;
+        wait = COMMANDS_SETTLE;
+    }
+    handle.terminate();
+    Ok(commands)
+}
+
+async fn next_command_list(transport: &AcpTransport) -> Option<Vec<ProviderCommand>> {
+    loop {
+        let IncomingRpc::Notification { params, .. } = transport.recv_incoming().await? else {
+            continue;
+        };
+        let update = &params["update"];
+        if update["sessionUpdate"] == COMMANDS_UPDATE {
+            return Some(parse_command_list(&update["availableCommands"]));
+        }
+    }
+}
 
 pub async fn discover_acp_models(
     program: &Path,

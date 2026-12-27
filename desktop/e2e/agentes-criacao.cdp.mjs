@@ -297,7 +297,7 @@ async function limite() {
   await prepare()
   const current = (await listed()).agents.length
   for (let index = current; index < MAX_AGENTS; index += 1) {
-    const created = await invoke('create_agent', { draft: { name: `Extra${index}`, role: 'Preenchimento', avatar: 'lume', cli: 'claude', model: 'haiku' } })
+    const created = await invoke('create_agent', { draft: { name: `Extra${index}`, role: 'Preenchimento', avatar: 'lume', cli: 'claude', model: 'haiku', modelTier: 'basic' } })
     if (created.err !== undefined) throw new Error(`create_agent Extra${index}: ${JSON.stringify(created.err)}`)
   }
   await roster('load()')

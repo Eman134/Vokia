@@ -55,3 +55,9 @@ pub(crate) fn absolutize_in_project(db: &Db, project_id: i64, path: &Path) -> Pa
         _ => path.to_path_buf(),
     }
 }
+
+pub(crate) const ZIP_EXTENSION: &str = "zip";
+
+pub(crate) fn is_zip(name: &str) -> bool {
+    Path::new(name).extension().is_some_and(|extension| extension.eq_ignore_ascii_case(ZIP_EXTENSION))
+}

@@ -4,7 +4,7 @@ use tokio::process::Command;
 
 use crate::claude::{base_command_for_provider, Access};
 use crate::orchestrator::adapters::isolation::lock_antigravity;
-use crate::permissions::PermissionLevel;
+use crate::permissions::ExecutionMode;
 
 #[cfg_attr(not(test), allow(dead_code))] // usado só nos testes
 pub(crate) fn build_command(
@@ -68,14 +68,14 @@ pub(crate) fn build_command_with_resume(
             for extra_dir in project.extra_dirs {
                 command.arg("--add-dir").arg(extra_dir);
             }
-            match project.level {
-                PermissionLevel::Leitura => {
+            match project.mode {
+                ExecutionMode::Planning => {
                     command.args(["--sandbox", "--mode", "plan"]);
                 }
-                PermissionLevel::Edicao => {
+                ExecutionMode::Manual | ExecutionMode::Auto => {
                     command.args(["--sandbox", "--mode", "accept-edits"]);
                 }
-                PermissionLevel::Liberado => {
+                ExecutionMode::Bypass => {
                     command.arg("--dangerously-skip-permissions");
                 }
             }

@@ -6,9 +6,7 @@ import {
   listProjects,
   pinProject,
   selectProject,
-  setPermissionLevel,
   updateProject,
-  type PermissionLevel,
   type Project,
   type ProjectEdit,
 } from './projectsApi'
@@ -44,17 +42,12 @@ export const useProjects = defineStore('projects', () => {
     await load()
   }
 
-  async function setPermission(id: number, level: PermissionLevel): Promise<void> {
-    await setPermissionLevel(id, level)
-    await load()
-  }
-
   function touchActivity(id: number, time: number): void {
     const project = projects.value.find((candidate) => candidate.id === id)
     if (project && time > (project.lastActivityAt ?? 0)) project.lastActivityAt = time
   }
 
-  return { projects, loaded, selected, pinned, load, select, update, remove, pin, setPermission, touchActivity }
+  return { projects, loaded, selected, pinned, load, select, update, remove, pin, touchActivity }
 })
 
 export function registerProjectEvents(): void {

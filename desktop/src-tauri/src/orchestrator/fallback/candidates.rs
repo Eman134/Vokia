@@ -8,7 +8,7 @@ use super::settings::{load_global_active_llm, load_global_fallback};
 use crate::agents::Agent;
 use crate::agents::AgentProfile;
 use crate::agents::Team;
-use crate::permissions::PermissionLevel;
+use crate::permissions::ExecutionMode;
 use crate::providers::ModelTier;
 use crate::providers::ProviderConfig;
 use crate::providers::ProviderRegistry;
@@ -43,7 +43,7 @@ pub fn resolve_candidates(
     state: &AppState,
     global_active: Option<&LlmTarget>,
     global_fallback: &[LlmTarget],
-    permission_level: Option<PermissionLevel>,
+    execution_mode: Option<ExecutionMode>,
 ) -> Vec<ResolvedCandidate> {
     resolve_candidates_with(
         agent,
@@ -52,7 +52,7 @@ pub fn resolve_candidates(
         state,
         global_active,
         global_fallback,
-        permission_level,
+        execution_mode,
         &ModelPolicy::default(),
     )
 }
@@ -65,7 +65,7 @@ pub fn resolve_candidates_with(
     state: &AppState,
     global_active: Option<&LlmTarget>,
     global_fallback: &[LlmTarget],
-    permission_level: Option<PermissionLevel>,
+    execution_mode: Option<ExecutionMode>,
     policy: &ModelPolicy,
 ) -> Vec<ResolvedCandidate> {
     let now_ms = now_millis_u64();
@@ -114,11 +114,15 @@ pub fn resolve_candidates_with(
 
     if profile.follow_default_llm {
         if let Some(global) = global_active {
-            // O nível escolhido no agente vale sobre o modelo fixo do provedor global.
-            let (tier, model) = match profile.model_tier {
-                Some(tier) => (Some(tier), String::new()),
-                None => (global.model_tier, global.model.clone().unwrap_or_default()),
+            // O nível escolhido no agente vale sobre o modelo fixo do provedor global, se o provedor tem modelo nesse nível.
+            let has_model = |tier: &ModelTier| {
+                providers.get(&global.cli).is_ok_and(|provider| !provider.tiers.get(*tier).trim().is_empty())
             };
+            let model = match profile.model_tier.filter(has_model) {
+                Some(_) => String::new(),
+                None => global.model.clone().unwrap_or_default(),
+            };
+            let tier = profile.model_tier.or(global.model_tier);
             raw_targets.push((
                 global.cli.clone(),
                 tier,
@@ -168,7 +172,7 @@ pub fn resolve_candidates_with(
     }
 
     let is_ember = agent == &Agent::ember();
-    let requires_sandbox = permission_level == Some(PermissionLevel::Liberado);
+    let requires_sandbox = execution_mode == Some(ExecutionMode::Bypass);
     let mut cooldowns = state.cooldowns.lock().unwrap_or_else(|e| e.into_inner());
     let mut seen: HashSet<(String, String)> = HashSet::new();
     let mut result = Vec::new();
@@ -218,10 +222,12 @@ pub fn resolve_candidates_with(
         } = if is_free_pick {
             chosen
         } else {
-            let routed = match &policy.route {
+            let mut routed = match &policy.route {
                 Some(route) => route.apply(chosen),
                 None => chosen,
             };
+            // Antes do teto do modo Econômico, para o padrão do nível também respeitá-lo.
+            routed.effort = provider.effort_or_default(routed.effort, routed.tier, &routed.model);
             let user_chosen = policy.route.as_ref().is_some_and(|route| route.user_chosen);
             if user_chosen {
                 routed
@@ -269,9 +275,9 @@ pub(crate) fn effective_tool_transport_for(
     state: &AppState,
     team: &Team,
     agent: &Agent,
-    permission_level: Option<PermissionLevel>,
+    execution_mode: Option<ExecutionMode>,
 ) -> ToolTransport {
-    effective_provider_for(app, state, team, agent, permission_level)
+    effective_provider_for(app, state, team, agent, execution_mode)
         .map(|provider| provider.effective_tool_transport())
         .unwrap_or_default()
 }
@@ -282,7 +288,7 @@ pub(crate) fn effective_provider_for(
     state: &AppState,
     team: &Team,
     agent: &Agent,
-    permission_level: Option<PermissionLevel>,
+    execution_mode: Option<ExecutionMode>,
 ) -> Option<ProviderConfig> {
     let profile = team.profile(agent)?;
     let providers = app.state::<ProviderRegistry>();
@@ -295,7 +301,7 @@ pub(crate) fn effective_provider_for(
         state,
         global_active.as_ref(),
         &global_fallback,
-        permission_level,
+        execution_mode,
     );
     if let Some(first) = candidates.into_iter().next() {
         return Some(first.provider);

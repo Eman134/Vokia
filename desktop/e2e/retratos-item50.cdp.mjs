@@ -43,7 +43,7 @@ const IPC_STUB = `(() => {
       if (cmd === 'list_agents') return Promise.resolve(${TEAM_LISTING_JS})
       if (cmd === 'check_connection') return Promise.resolve(true)
       if (cmd === 'get_settings') return Promise.resolve({ user_name: 'Retratos E2E' })
-      if (cmd === 'list_projects') return Promise.resolve([{ id: 1, name: 'retratos-e2e', path: 'C:/retratos-e2e', selected: true, createdAt: 0, symbol: 'folder', description: '', originKind: 'folder', originRepo: null, pinned: true, lastActivityAt: null, permissionLevel: 'edicao' }])
+      if (cmd === 'list_projects') return Promise.resolve([{ id: 1, name: 'retratos-e2e', path: 'C:/retratos-e2e', selected: true, createdAt: 0, symbol: 'folder', description: '', originKind: 'folder', originRepo: null, pinned: true, lastActivityAt: null }])
       if (cmd === 'list_backlog') return Promise.resolve({ items: [], columns: [], archivedCount: 0 })
       if (cmd.startsWith('list_') || cmd === 'load_history') return Promise.resolve([])
       if (cmd === 'plugin:event|listen') {

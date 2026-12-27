@@ -2,16 +2,17 @@ use std::path::Path;
 
 use crate::agents::BuiltinLlmChoice;
 use crate::claude::{Access, ClaudeError, ProjectAccess};
-use crate::permissions::PermissionLevel;
+use crate::i18n::Locale;
+use crate::permissions::ExecutionMode;
 
 use super::*;
 
-fn project_access(level: PermissionLevel) -> ProjectAccess<'static> {
+fn project_access(mode: ExecutionMode) -> ProjectAccess<'static> {
     ProjectAccess {
         dir: Path::new("C:/test/project"),
         attachments: Path::new("C:/test/attachments"),
         extra_dirs: &[],
-        level,
+        mode,
         builtin_tools: true,
     }
 }
@@ -161,7 +162,7 @@ fn codex_build_command_text_only_e_project_levels_com_user_args_antes_das_flags(
         program,
         &user_args,
         model,
-        Access::Project(project_access(PermissionLevel::Leitura)),
+        Access::Project(project_access(ExecutionMode::Planning)),
         None,
     );
     let args_leitura = args_of(&cmd_leitura);
@@ -169,30 +170,30 @@ fn codex_build_command_text_only_e_project_levels_com_user_args_antes_das_flags(
     assert_eq!(args_leitura[position(&args_leitura, "-s") + 1], "read-only");
 
     // Project: Edicao
-    let cmd_edicao = codex::build_command(
+    let cmd_auto = codex::build_command(
         program,
         &user_args,
         model,
-        Access::Project(project_access(PermissionLevel::Edicao)),
+        Access::Project(project_access(ExecutionMode::Auto)),
         None,
     );
-    let args_edicao = args_of(&cmd_edicao);
+    let args_auto = args_of(&cmd_auto);
     assert_eq!(
-        args_edicao[position(&args_edicao, "-s") + 1],
+        args_auto[position(&args_auto, "-s") + 1],
         "workspace-write"
     );
 
     // Project: Liberado
-    let cmd_liberado = codex::build_command(
+    let cmd_bypass = codex::build_command(
         program,
         &user_args,
         model,
-        Access::Project(project_access(PermissionLevel::Liberado)),
+        Access::Project(project_access(ExecutionMode::Bypass)),
         None,
     );
-    let args_liberado = args_of(&cmd_liberado);
+    let args_bypass = args_of(&cmd_bypass);
     assert_eq!(
-        args_liberado[position(&args_liberado, "-s") + 1],
+        args_bypass[position(&args_bypass, "-s") + 1],
         "danger-full-access"
     );
 }
@@ -237,7 +238,7 @@ fn codex_parse_jsonl_output_processa_eventos_item_completed_turn_failed_e_ignora
 // ==========================================
 
 #[test]
-fn opencode_build_command_text_only_e_leitura_e_edicao_e_recusa_liberado_conforme_d4() {
+fn opencode_build_command_text_only_e_planejamento_e_auto_e_recusa_bypass_conforme_d4() {
     let program = Path::new("opencode");
     let user_args = vec!["--user-arg".to_string()];
     let role = "Backend Lead";
@@ -264,7 +265,7 @@ fn opencode_build_command_text_only_e_leitura_e_edicao_e_recusa_liberado_conform
         &user_args,
         role,
         model,
-        Access::Project(project_access(PermissionLevel::Leitura)),
+        Access::Project(project_access(ExecutionMode::Planning)),
         message,
     )
     .unwrap();
@@ -273,37 +274,32 @@ fn opencode_build_command_text_only_e_leitura_e_edicao_e_recusa_liberado_conform
     assert!(!args_leitura.iter().any(|arg| arg.contains('\n')));
 
     // Project: Edicao
-    let cmd_edicao = opencode::build_command(
+    let cmd_auto = opencode::build_command(
         program,
         &user_args,
         role,
         model,
-        Access::Project(project_access(PermissionLevel::Edicao)),
+        Access::Project(project_access(ExecutionMode::Auto)),
         message,
     )
     .unwrap();
-    let args_edicao = args_of(&cmd_edicao);
-    assert!(args_edicao.contains(&"--dir".to_string()));
+    let args_auto = args_of(&cmd_auto);
+    assert!(args_auto.contains(&"--dir".to_string()));
 
     // Project: Liberado -> DEVE SER RECUSADO CONFORME DECISÃO D4
-    let err_liberado = opencode::build_command(
+    let err_bypass = opencode::build_command(
         program,
         &user_args,
         role,
         model,
-        Access::Project(project_access(PermissionLevel::Liberado)),
+        Access::Project(project_access(ExecutionMode::Bypass)),
         message,
     )
     .unwrap_err();
-    match err_liberado {
-        ClaudeError::Reported(msg) => {
-            assert!(
-                msg.contains("OpenCode não oferece sandbox"),
-                "mensagem inesperada para Liberado no OpenCode: {msg}"
-            );
-        }
+    match err_bypass {
+        ClaudeError::BypassUnsupported { provider } => assert_eq!(provider, "OpenCode"),
         other => panic!(
-            "esperava Reported para Liberado no OpenCode, obteve {:?}",
+            "esperava BypassUnsupported para Liberado no OpenCode, obteve {:?}",
             other
         ),
     }
@@ -340,7 +336,7 @@ fn opencode_parse_json_output_extrai_text_reporta_error_e_ignora_desconhecidos()
 // ==========================================
 
 #[test]
-fn antigravity_build_command_text_only_leitura_edicao_e_liberado() {
+fn antigravity_build_command_text_only_planejamento_auto_e_bypass() {
     let program = Path::new("agy");
     let user_args = vec!["--user-agy".to_string()];
     let role = "Tech Lead";
@@ -372,7 +368,7 @@ fn antigravity_build_command_text_only_leitura_edicao_e_liberado() {
         &user_args,
         role,
         model,
-        Access::Project(project_access(PermissionLevel::Leitura)),
+        Access::Project(project_access(ExecutionMode::Planning)),
         message,
     );
     let args_leitura = args_of(&cmd_leitura);
@@ -380,33 +376,33 @@ fn antigravity_build_command_text_only_leitura_edicao_e_liberado() {
     assert!(args_leitura.contains(&"--sandbox".to_string()));
 
     // Project: Edicao
-    let cmd_edicao = antigravity::build_command(
+    let cmd_auto = antigravity::build_command(
         program,
         &user_args,
         role,
         model,
-        Access::Project(project_access(PermissionLevel::Edicao)),
+        Access::Project(project_access(ExecutionMode::Auto)),
         message,
     );
-    let args_edicao = args_of(&cmd_edicao);
+    let args_auto = args_of(&cmd_auto);
     assert_eq!(
-        args_edicao[position(&args_edicao, "--mode") + 1],
+        args_auto[position(&args_auto, "--mode") + 1],
         "accept-edits"
     );
-    assert!(args_edicao.contains(&"--sandbox".to_string()));
+    assert!(args_auto.contains(&"--sandbox".to_string()));
 
     // Project: Liberado
-    let cmd_liberado = antigravity::build_command(
+    let cmd_bypass = antigravity::build_command(
         program,
         &user_args,
         role,
         model,
-        Access::Project(project_access(PermissionLevel::Liberado)),
+        Access::Project(project_access(ExecutionMode::Bypass)),
         message,
     );
-    let args_liberado = args_of(&cmd_liberado);
-    assert!(args_liberado.contains(&"--dangerously-skip-permissions".to_string()));
-    assert!(!args_liberado.contains(&"--sandbox".to_string()));
+    let args_bypass = args_of(&cmd_bypass);
+    assert!(args_bypass.contains(&"--dangerously-skip-permissions".to_string()));
+    assert!(!args_bypass.contains(&"--sandbox".to_string()));
 }
 
 #[test]
@@ -461,9 +457,9 @@ fn antigravity_build_command_p_colado_nunca_seguido_de_valor_solto_e_prompt_fora
     let message = "linha um\nlinha dois MENSAGEM-SECRETA";
     let acessos = vec![
         Access::TextOnly,
-        Access::Project(project_access(PermissionLevel::Leitura)),
-        Access::Project(project_access(PermissionLevel::Edicao)),
-        Access::Project(project_access(PermissionLevel::Liberado)),
+        Access::Project(project_access(ExecutionMode::Planning)),
+        Access::Project(project_access(ExecutionMode::Auto)),
+        Access::Project(project_access(ExecutionMode::Bypass)),
     ];
     for access in acessos {
         let cmd = antigravity::build_command(program, &[], role, "m", access, message);
@@ -665,6 +661,7 @@ fn llm1_adicao_de_provedor_customizado_sem_recompilar_e_persistencia() {
         default_model: "modelo-base".to_string(),
         models: vec!["modelo-base".to_string(), "modelo-avancado".to_string()],
         free_models: vec![],
+        tier_efforts: Default::default(),
         tiers: crate::providers::ModelTiers {
             basic: "modelo-base".to_string(),
             intermediate: "modelo-base".to_string(),
@@ -892,7 +889,7 @@ fn llm1_model_tier_basic_intermediate_advanced_resolvido_via_tiers() {
 // ==========================================
 
 #[test]
-fn llm2_generic_build_command_sem_shell_e_recusa_liberado_quando_sandbox_false() {
+fn llm2_generic_build_command_sem_shell_e_recusa_bypass_quando_sandbox_false() {
     let mut provider = crate::providers::initial_providers()[0].clone();
     provider.id = "custom-cli".to_string();
     provider.label = "Custom CLI".to_string();
@@ -949,7 +946,7 @@ fn llm2_generic_build_command_sem_shell_e_recusa_liberado_quando_sandbox_false()
         &user_args,
         role,
         model,
-        Access::Project(project_access(PermissionLevel::Leitura)),
+        Access::Project(project_access(ExecutionMode::Planning)),
         message,
         &provider,
     )
@@ -958,25 +955,25 @@ fn llm2_generic_build_command_sem_shell_e_recusa_liberado_quando_sandbox_false()
     assert!(args_leitura.contains(&"--cwd".to_string()));
 
     // 3. Project com Liberado mas supports_sandbox == false: recusa explícita
-    let err_liberado = generic::build_command(
+    let err_bypass = generic::build_command(
         program,
         &user_args,
         role,
         model,
-        Access::Project(project_access(PermissionLevel::Liberado)),
+        Access::Project(project_access(ExecutionMode::Bypass)),
         message,
         &provider,
     )
     .expect_err("Liberado sem supports_sandbox deve falhar");
 
-    match err_liberado {
-        ClaudeError::Reported(msg) => {
-            assert!(
-                msg.contains("não oferece sandbox equivalente para o nível Liberado"),
-                "mensagem inesperada: {msg}"
-            );
+    match err_bypass {
+        error @ ClaudeError::BypassUnsupported { .. } => {
+            for locale in [Locale::PtBr, Locale::EnUs] {
+                let message = error.display(locale);
+                assert!(message.contains(&provider.label) && !message.contains("claudeError"), "{message}");
+            }
         }
-        other => panic!("esperava Reported, obteve: {other:?}"),
+        other => panic!("esperava BypassUnsupported, obteve: {other:?}"),
     }
 }
 
@@ -1386,26 +1383,30 @@ fn mdl1_modelo_especifico_em_active_llm_propaga_para_ember_e_lider_e_faz_fallbac
         ..ember_profile.clone()
     };
     let fresh_state = crate::state::AppState::default();
-    let tiered = crate::orchestrator::fallback::resolve_candidates(
-        &ember,
-        &tiered_profile,
-        &providers,
-        &fresh_state,
-        Some(&global_active),
-        &global_fallback,
-        None,
-    );
-    let opencode = providers.get("opencode").unwrap();
+    let resolve_tiered = || {
+        crate::orchestrator::fallback::resolve_candidates(
+            &ember,
+            &tiered_profile,
+            &providers,
+            &fresh_state,
+            Some(&global_active),
+            &global_fallback,
+            None,
+        )
+    };
+    assert_eq!(resolve_tiered()[0].model, "openai/gpt-5.4-mini", "nível sem modelo cadastrado mantém o modelo do principal");
+
+    let mut opencode = providers.get("opencode").unwrap();
+    opencode.tiers.advanced = "openai/gpt-5.4".to_string();
+    let opencode = providers.save_provider(opencode).expect("níveis do opencode");
+    let tiered = resolve_tiered();
     assert_eq!(tiered[0].cli, "opencode");
-    assert_eq!(
-        tiered[0].model,
-        opencode.tiers.get(crate::providers::ModelTier::Advanced)
-    );
+    assert_eq!(tiered[0].model, "openai/gpt-5.4");
     assert_eq!(tiered[0].command, opencode.default_command);
 }
 
 #[test]
-fn llm4_resolve_candidates_filtra_ember_mcp_sandbox_liberado_e_cooldown_tracker() {
+fn llm4_resolve_candidates_filtra_ember_mcp_sandbox_bypass_e_cooldown_tracker() {
     let providers = crate::providers::ProviderRegistry::seeded();
     let state = crate::state::AppState::default();
 
@@ -1461,7 +1462,7 @@ fn llm4_resolve_candidates_filtra_ember_mcp_sandbox_liberado_e_cooldown_tracker(
     assert!(ember_candidates.iter().all(|c| c.provider.has_tools()));
     assert_eq!(ember_candidates.len(), 3); // haiku, opencode e sonnet
 
-    // 2. Filtro Sandbox no nível Liberado:
+    // 2. Filtro Sandbox no modo Bypass total:
     // OpenCode tem supports_sandbox: false, então deve ser filtrado no Liberado
     let argo = crate::agents::Agent::from_stored("argo").unwrap();
     let axiom_profile = crate::agents::AgentProfile {
@@ -1499,7 +1500,7 @@ fn llm4_resolve_candidates_filtra_ember_mcp_sandbox_liberado_e_cooldown_tracker(
         &state,
         None,
         &[],
-        Some(PermissionLevel::Liberado),
+        Some(ExecutionMode::Bypass),
     );
     // opencode via ACP agora suporta sandbox/aprovações em modo Liberado, junto com claude
     assert_eq!(liberado_candidates.len(), 2);
@@ -1517,7 +1518,7 @@ fn llm4_resolve_candidates_filtra_ember_mcp_sandbox_liberado_e_cooldown_tracker(
         &state,
         None,
         &[],
-        Some(PermissionLevel::Liberado),
+        Some(ExecutionMode::Bypass),
     );
     assert!(
         after_cooldown.is_empty(),
@@ -1724,7 +1725,7 @@ fn llm4_update_builtin_llm_aceita_mcp_e_recusa_sem_mcp() {
             &crate::agents::Agent::ember(),
             BuiltinLlmChoice {
                 cli: Some("claude".to_string()),
-                model_tier: None,
+                model_tier: Some(crate::providers::ModelTier::Advanced),
                 model: Some("opus".to_string()),
                 reasoning_effort: Some("high".to_string()),
                 fallback: vec![],
@@ -1747,6 +1748,7 @@ fn llm4_update_builtin_llm_aceita_mcp_e_recusa_sem_mcp() {
         default_model: "base".to_string(),
         models: vec!["base".to_string()],
         free_models: vec![],
+        tier_efforts: Default::default(),
         tiers: crate::providers::ModelTiers {
             basic: "base".to_string(),
             intermediate: "base".to_string(),
@@ -1975,6 +1977,7 @@ fn req085_evaluate_provider_status_abstract_probe() {
         default_model: "m1".to_string(),
         models: vec!["m1".to_string()],
         free_models: vec![],
+        tier_efforts: Default::default(),
         tiers: crate::providers::ModelTiers {
             basic: "m1".to_string(),
             intermediate: "m1".to_string(),
@@ -2157,7 +2160,8 @@ fn antigravity_conversa_retomada_conta_so_o_turno_e_informa_o_tamanho_do_context
     let usage = antigravity::parse_stream_output(stdout.as_bytes()).unwrap().usage.expect("uso");
 
     assert_eq!(usage.input_tokens, Some(2417 + 2280));
-    assert_eq!(usage.output_tokens, Some(14 + 22));
+    assert_eq!(usage.output_tokens, Some(2 + 3), "o raciocínio sai da saída");
+    assert_eq!(usage.thought_tokens, Some(12 + 19));
     assert_eq!(usage.cached_input_tokens, Some(11975 + 12351));
     assert_eq!(usage.context_tokens, Some(2280 + 12351), "o contexto é o da última chamada");
 }

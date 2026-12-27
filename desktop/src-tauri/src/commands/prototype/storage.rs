@@ -6,11 +6,11 @@ use tauri::{AppHandle, Manager};
 
 use super::model::PrototypeDocument;
 
-const MANIFEST_FILE: &str = "prototype.json";
-const FRAMES_DIR: &str = "frames";
-const COMPONENTS_DIR: &str = "components";
+pub(super) const MANIFEST_FILE: &str = "prototype.json";
+pub(super) const FRAMES_DIR: &str = "frames";
+pub(super) const COMPONENTS_DIR: &str = "components";
 
-fn safe_segment(raw: &str) -> String {
+pub(super) fn safe_segment(raw: &str) -> String {
     let cleaned: String = raw
         .chars()
         .map(|c| if c.is_ascii_alphanumeric() || c == '-' || c == '_' { c } else { '_' })

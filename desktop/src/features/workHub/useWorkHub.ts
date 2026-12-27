@@ -5,6 +5,7 @@ import { useNavigation } from '../../shell/useNavigation'
 import { useBacklog } from '../backlog/useBacklog'
 import { GENERAL_CHANNEL_NAME } from '../channels/channelRouting'
 import { useProjects } from '../projects/useProjects'
+import { useActiveLlm } from '../providers/useActiveLlm'
 import { DEFAULT_RECIPIENT } from '../team/agents'
 import { onEvent } from '../team/eventRegistry'
 import { useFeed } from '../team/useFeed'
@@ -19,7 +20,6 @@ import { useExecutionMode } from '../permissions/useExecutionMode'
 import { DRAFT_ROOM_ID, useEphemeral } from './ephemeral/useEphemeral'
 import { useSidebarScope } from './sidebar/useSidebarScope'
 
-const DEFAULT_ROOM_PROVIDER = 'claude'
 // Um turno emite vários eventos seguidos: a lista recarrega uma vez, depois do último.
 const RELOAD_DELAY_MS = 400
 
@@ -34,6 +34,7 @@ export const useWorkHub = defineStore('workHub', () => {
   const roster = useRoster()
   const ephemeral = useEphemeral()
   const scope = useSidebarScope()
+  const activeLlm = useActiveLlm()
 
   const threads = ref<GlobalActiveThread[]>([])
   const conversion = ref<{ room: EphemeralRoom; mode: 'task' | 'channel' } | null>(null)
@@ -56,6 +57,7 @@ export const useWorkHub = defineStore('workHub', () => {
   }
 
   async function load(): Promise<void> {
+    if (!activeLlm.loaded) void activeLlm.load()
     try {
       await Promise.all([reloadThreads(), ephemeral.loadRooms()])
     } catch (error) {
@@ -103,7 +105,7 @@ export const useWorkHub = defineStore('workHub', () => {
       instructions: '',
       autoCleanupHours: null,
       isTemporary: false,
-      providerId: DEFAULT_ROOM_PROVIDER,
+      providerId: activeLlm.active.cli || null,
       model: null,
       reasoningEffort: null,
     }

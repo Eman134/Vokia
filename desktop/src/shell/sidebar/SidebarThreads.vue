@@ -11,7 +11,7 @@ import { useSidebarThreads } from '../../features/workHub/sidebar/useSidebarThre
 import { useWorkHub } from '../../features/workHub/useWorkHub'
 import UiIcon from '../../ui/UiIcon.vue'
 import { useMinuteClock } from '../../ui/useMinuteClock'
-import { ROW_CLASSES, SEE_MORE_CLASSES } from './sidebarClasses'
+import { ROW_CLASSES, ROW_LIST_CLASSES, SEE_MORE_CLASSES } from './sidebarClasses'
 import SidebarSection from './SidebarSection.vue'
 import SidebarThreadRow, { type EntryMenuRequest } from './SidebarThreadRow.vue'
 import SidebarUnreadChannels from './SidebarUnreadChannels.vue'
@@ -44,7 +44,7 @@ function closeThreadMenu(): void {
 
 <template>
   <SidebarUnreadChannels :now="now" />
-  <section v-if="recent.total > 0" data-testid="sidebar-recent">
+  <section v-if="recent.total > 0" :class="ROW_LIST_CLASSES" data-testid="sidebar-recent">
     <button
       type="button"
       :class="[ROW_CLASSES, 'pl-1.5 font-semibold text-ink hover:bg-hover']"

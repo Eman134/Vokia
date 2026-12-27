@@ -4,10 +4,6 @@ pub fn no_search_backend_error(locale: Locale) -> String {
     i18n::text(locale, "orchestrator.webSearch.noBackend").to_string()
 }
 
-pub fn restricted_network_error(locale: Locale) -> String {
-    i18n::text(locale, "orchestrator.webSearch.restrictedNetwork").to_string()
-}
-
 pub fn captcha_blocked_error(locale: Locale) -> String {
     i18n::text(locale, "orchestrator.webSearch.captchaBlocked").to_string()
 }

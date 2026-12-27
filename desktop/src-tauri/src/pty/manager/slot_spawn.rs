@@ -18,7 +18,8 @@ use super::output_stream::OutputStream;
 use super::registry::PtyManager;
 use super::session::{clamp_size, now_ms, with_app_db, PtyRuntime, PtySession, PtySessionInfo, PtySessionMeta, DEFAULT_COLS, DEFAULT_ROWS};
 use super::super::command_builder::{
-    build_pty_command, parse_provider_program, resolve_provider_command_with_driver, resolve_shell_command,
+    build_pty_command, parse_provider_program, resolve_custom_command,
+    resolve_provider_command_with_driver, resolve_shell_command,
     PtySessionMode, ResolvedPtyCommand, SHELL_PROVIDER_ID,
 };
 use super::super::session_resume::{
@@ -35,6 +36,7 @@ pub(super) struct SlotLaunchSpec {
     pub(super) cols: Option<u16>,
     pub(super) rows: Option<u16>,
     pub(super) title: Option<String>,
+    pub(super) command: Option<String>,
     pub(super) live_title: Option<String>,
     pub(super) candidate_cli_session_id: Option<String>,
     pub(super) created_at: u64,
@@ -53,6 +55,7 @@ impl SlotLaunchSpec {
             cols: Some(saved.cols),
             rows: Some(saved.rows),
             title: (!saved.title.trim().is_empty()).then(|| saved.title.clone()),
+            command: None,
             live_title: saved.live_title.clone(),
             candidate_cli_session_id: saved.cli_session_id.clone(),
             created_at: saved.created_at,
@@ -136,6 +139,7 @@ impl PtyManager {
             session_driver: resolved.session_driver,
             storage_roots,
             updated_at: spawned_at_ms,
+            launch_command: spec.command,
         };
         let session = match reuse_session {
             Some(existing) => {
@@ -169,7 +173,14 @@ impl PtyManager {
         initial_context: Option<&str>,
     ) -> Result<(ResolvedPtyCommand, Vec<PathBuf>), String> {
         if spec.provider_id.eq_ignore_ascii_case(SHELL_PROVIDER_ID) {
-            return Ok((resolve_shell_command(), Vec::new()));
+            let resolved = match spec.command.as_deref() {
+                Some(command) => resolve_custom_command(locale, command)?,
+                None => resolve_shell_command(),
+            };
+            return Ok((resolved, Vec::new()));
+        }
+        if spec.command.is_some() {
+            return Err(i18n::text(locale, "pty.commandNeedsShell").to_string());
         }
         let config = providers
             .get(&spec.provider_id)
@@ -228,6 +239,7 @@ impl PtySession {
             current.session_driver = meta.session_driver;
             current.storage_roots = meta.storage_roots;
             current.updated_at = meta.updated_at;
+            current.launch_command = meta.launch_command;
         }
         let mut slot = self.runtime.lock().unwrap_or_else(PoisonError::into_inner);
         if let Some(old) = slot.take() {

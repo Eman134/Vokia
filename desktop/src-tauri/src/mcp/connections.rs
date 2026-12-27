@@ -9,7 +9,7 @@ use crate::db::{Db, DbState, SETTING_MCP_CONNECTIONS};
 use crate::provider_env::{validate_env_var_name, ProviderEnvRegistry};
 use crate::silent_process::resolve_direct_executable;
 
-use super::catalog::{self, Transport};
+use super::catalog::Transport;
 use super::{ExternalMcpServer, StdioMcpServerConfig, SERVER_NAME};
 
 const MAX_ID_LEN: usize = 40;
@@ -92,17 +92,6 @@ impl McpConnection {
             }
         }
         Ok(())
-    }
-
-    // Só o que o catálogo marca como local, sem edição do comando, fica disponível em projeto sem rede.
-    pub fn is_local(&self) -> bool {
-        let Some(entry) = self.catalog_id.as_deref().and_then(catalog::find) else {
-            return false;
-        };
-        entry.local
-            && self.command.as_deref() == entry.command
-            && self.url.as_deref() == entry.url
-            && self.args.starts_with(&entry.args.iter().map(|arg| arg.to_string()).collect::<Vec<_>>())
     }
 
     // Mudar o que será executado ou o destino dos dados invalida o consentimento dado antes.
@@ -215,18 +204,16 @@ pub fn to_external(connection: &McpConnection, secrets: &BTreeMap<String, String
     }
 }
 
-// Conexões que valem neste projeto: consentidas, ligadas (padrão ou ajuste do projeto) e, em projeto sem rede, só as locais.
+// Conexões que valem neste projeto: consentidas, ligadas (padrão ou ajuste do projeto).
 pub fn session_servers(app: &AppHandle, project_id: i64) -> Vec<ExternalMcpServer> {
     let db_state = app.state::<DbState>();
     let Some(db) = db_state.db() else { return Vec::new() };
     let config = McpConnectionsConfig::load(db);
-    let restricted = crate::firecrawl::is_network_restricted(db, project_id);
     let registry = app.try_state::<ProviderEnvRegistry>();
     config
         .servers
         .iter()
         .filter(|server| server.consented_at.is_some() && config.enabled_in(project_id, server))
-        .filter(|server| !restricted || server.is_local())
         .filter_map(|server| {
             let secrets = registry
                 .as_ref()

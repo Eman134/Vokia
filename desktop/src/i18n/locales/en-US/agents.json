@@ -110,7 +110,7 @@
       "selectModelTitle": "Select agent model",
       "identitySection": "Identity",
       "modelSection": "Model & execution",
-      "followGlobalHint": "Uses the provider, model, and tier configured in global preferences.",
+      "followGlobalHint": "Uses the primary provider from global preferences, at the level chosen below.",
       "builtinIdentityHint": "Name, role, and avatar of built-in agents are managed by Vokia.",
       "newAgentSubtitle": "Configure the agent's identity, avatar, and model."
     },
@@ -194,7 +194,6 @@
       "transportMcp": "Native MCP",
       "transportCli": "Vokia CLI",
       "transportTextOnly": "Text only",
-      "permReadFallback": "Read-only",
       "foldersNone": "None added",
       "foldersCount": "{count} folder | {count} folders",
       "charsCount": "{count} chars",
@@ -586,15 +585,35 @@
         },
         "research": {
           "label": "Research & Synthesis",
-          "hint": "Read-safe exploration, source gathering, and structured artifact synthesis"
+          "hint": "Source gathering and comparison, with structured artifact synthesis"
         },
         "ops": {
           "label": "Docs & Workflows",
           "hint": "Checklists, approvals, and on-demand step-by-step deliverables"
         }
       },
-      "step2PermissionLabel": "Initial project permission",
+      "step2ExecutionModeLabel": "Default execution mode for the project",
       "step2TeamLabel": "Active roster for this project",
+      "teamSetup": {
+        "title": "Flow, agent, and role setup",
+        "sourceProject": "Source project",
+        "selectProject": "Select a project…",
+        "pasteJson": "Paste the exported JSON or load a .json file",
+        "chooseFile": "Choose file",
+        "presetSummary": "Flow {flow} · {agents} agents and {roles} roles ready.",
+        "preset": {
+          "label": "Starter preset",
+          "hint": "Starts with the playbook's default flow."
+        },
+        "copy": {
+          "label": "Copy from another project",
+          "hint": "Clones flows, agents, and roles."
+        },
+        "import": {
+          "label": "Import JSON",
+          "hint": "Uses a {schema} bundle."
+        }
+      },
       "step2AutoScanLabel": "Automatically scan memory graph after creation",
       "step2AutoScanHint": "Indexes repository files, decisions, and modules in the background.",
       "step3AgentLabel": "First request recipient (optional)",
@@ -607,7 +626,6 @@
       "summaryOrigin": "Origin",
       "summaryType": "Type",
       "summaryName": "Name",
-      "summaryPermission": "Permission",
       "summaryGraph": "Initial graph",
       "summaryGraphOn": "Scan automatically",
       "summaryGraphOff": "Manual",
@@ -717,13 +735,6 @@
       "teardownCommandLabel": "Before the worktree is removed",
       "teardownCommandHint": "Runs before the item's worktree is deleted. Up to {max} characters.",
       "commandTooLong": "Use at most {max} characters.",
-      "permissionLabel": "Agent access level",
-      "permissionFull": "Allowed",
-      "permissionEdit": "Edit only",
-      "permissionRead": "Read only",
-      "permissionFullHint": "Reads, edits, and runs read-only git commands and project build/test scripts (npm, cargo).",
-      "permissionEditHint": "Reads and edits files, without running commands.",
-      "permissionReadHint": "Only reads files in the folder.",
       "deleteMessage": "Removes the project, conversations, backlog, and plans from the app. The folder on disk is not deleted.",
       "deleteConfirm": "Delete project",
       "colorLabel": "Project color",
@@ -819,20 +830,25 @@
     },
     "providers": {
       "title": "Connect your LLMs",
-      "text": "Freely choose any provider to connect (Claude, Codex, OpenCode, Gemini or custom) and continue whenever you're ready.",
+      "text": "Choose the main provider and, next to it, who takes over if it fails. You can change it later in Settings.",
       "noneConnectedNotice": "No provider connected yet. Connect any provider below (or enable OpenCode's free mode) or continue to configure later.",
       "connectedCount": "{connected} of {total} connected",
       "checking": "Checking…",
-      "recheck": "Recheck connection",
-      "addCustom": "+ Add custom provider",
-      "teamPreference": "Agent preference",
-      "preferredProvider": "Preferred provider",
-      "effortLevel": "Effort/Intelligence Level",
-      "fallbackProvider": "Fallback Provider",
-      "chooseLater": "Choose later",
-      "notLoggedInSuffix": " (not logged in)",
-      "notInstalledSuffix": " (not installed)",
-      "tierModelsTitle": "Models by tier (Basic, Intermediate, and Advanced)"
+      "recheck": "Check again",
+      "addCustom": "+ Add",
+      "preferredProvider": "Main provider",
+      "chainTitle": "Fallback order",
+      "chainPrimary": "main",
+      "chainFallback": "fallback {position}",
+      "chainIfFails": "if it fails",
+      "addFallback": "Add fallback",
+      "editProvider": "Models and effort for {provider}",
+      "removeFallback": "Remove {provider} from fallbacks",
+      "modelsTitle": "{provider} models",
+      "adjustModels": "Adjust",
+      "doneModels": "Done",
+      "loadingModels": "Looking for models…",
+      "noModels": "No models found."
     },
     "tour": {
       "stepOf": "Step {current} of {total}",
@@ -841,12 +857,19 @@
       "guidedTour": "Guided tour",
       "finish": "Finish",
       "gotIt": "Got it",
+      "open": {
+        "newThreadMenu": "Open the New thread menu",
+        "projectPage": "Open Tasks",
+        "sidePanel": "Open the panel"
+      },
       "trial": {
-        "prompt": "Read this project without changing any files and tell me, in a few lines, what it does and where to start.",
         "run": "Send request",
         "running": "Sent…",
         "status": {
-          "running": "Follow the answer in #geral.",
+          "running": {
+            "thread": "Follow the answer in this conversation.",
+            "general": "Follow the answer in #geral."
+          },
           "done": "Done! The answer is in the conversation.",
           "error": "The request was not completed. See why in the conversation."
         }
@@ -855,7 +878,8 @@
         "inicio": {
           "title": "Start with a thread",
           "description": "This is the Work home screen. Write what you want to do here and choose the project, agent, and model that will answer.",
-          "firstActionHint": "Try it: write a request, or type {'@'} and / to see the shortcuts."
+          "firstActionHint": "Try it: send the request below or write your own in the field, with {'@'} and / to see the shortcuts.",
+          "trialPrompt": "Explain in a few lines how you can help me day to day and suggest three requests to get me started."
         },
         "sidebar": {
           "title": "Your conversations live here",
@@ -870,7 +894,8 @@
         "pedido": {
           "title": "Send your first request",
           "description": "This is the project conversation. The orchestrator receives the request and delegates to the agents; use {'@'} to call a specific agent.",
-          "firstActionHint": "Send a read-only request to see the agents answer. It uses your AI provider."
+          "firstActionHint": "Send a read-only request to see the agents answer. It uses your AI provider.",
+          "trialPrompt": "Read this project without changing any files and tell me, in a few lines, what it does and where to start."
         },
         "paginas": {
           "title": "The project pages",
@@ -880,12 +905,14 @@
         "agentes": {
           "title": "Flows, agents, and roles",
           "description": "In Flows you design how the agents work; in Agents you adjust model, instructions, and permissions; in Roles you define responsibilities.",
-          "firstActionHint": "Try it: open a flow to see who does each step."
+          "firstActionHint": "Try it: open a flow or send the request below to learn who does each step.",
+          "trialPrompt": "Explain this project's active flow: which agents take part and what each one does at each step. Do not change anything."
         },
         "backlog": {
           "title": "Follow along in Tasks",
           "description": "Each larger request becomes a card on the board, with its own plan, criteria, and thread. The card moves across columns as the agents work.",
-          "firstActionHint": "Try it: create a card with \"New request\"."
+          "firstActionHint": "Try it: send the request below or create a card with \"New request\".",
+          "trialPrompt": "Create a card in Tasks to review this project's README, with acceptance criteria. Only create the card, without starting the work."
         },
         "canvas": {
           "title": "Agent artifacts",
@@ -946,7 +973,10 @@
     "sentToAssignee": "Request for {agent} on {layer} queued in conversation.",
     "zoomIn": "Zoom in",
     "zoomOut": "Zoom out",
-    "toolInteract": "Interact with prototype",
+    "toolInteract": "Interact (right-click selects)",
+    "toolSelect": "Select (drag to mark an area; Shift/Ctrl adds)",
+    "resizeFrame": "Drag to resize",
+    "freeSize": "Free",
     "toolPan": "Pan canvas",
     "addFrame": "New frame",
     "editCode": "Edit HTML/CSS/JS",
@@ -963,7 +993,7 @@
     "openInMain": "Open in main tab",
     "createCard": "Create card",
     "copyOf": "{title} (copy)",
-    "exported": "Exported to {dir} ({count} files).",
+    "exported": "Exported to {path} ({count} files).",
     "assetRejected": "{name} can’t become an asset: use PNG, JPG, GIF, WebP, SVG or WOFF up to 1.5 MB.",
     "assetAdded": "Asset added. Use {ref} in the HTML.",
     "assetCopied": "{ref} copied.",
@@ -1009,24 +1039,46 @@
       "empty": "No saved versions yet.",
       "before": "Before"
     },
-    "export": "Export",
+    "export": "Export (.zip)",
     "commentPlaceholder": "Comment on {layer}",
     "addComment": "Comment",
     "menuComment": "Comment",
     "request": {
       "untitled": "Prototype",
-      "element": "{'@'}{agent} in prototype {link}, at {targets}: {prompt}",
+      "element": "{'@'}{agent} in prototype {link}: {prompt}\n\n{targets}",
       "canvas": "{'@'}{agent} in prototype {link}: {prompt}",
       "bar": "In prototype {link}: {prompt}",
-      "barSelection": "In prototype {link}, at {targets}: {prompt}",
+      "barSelection": "In prototype {link}: {prompt}\n\n{targets}",
       "create": "New prototype: {prompt}",
+      "target": {
+        "screen": "{title}, rev. {revision}",
+        "component": "component={name}",
+        "file": "file={name}",
+        "find": "Exact snippet: {html}",
+        "findRepeated": "Exact snippet ({count} occurrences in the frame): {html}",
+        "approximate": "Approximate snippet: {html}",
+        "similar": "Same component in other screens: {frames}",
+        "area": "Area marked in {frame}: x {x}, y {y}, {width}×{height} px, from the top of the page. The change applies only to what is in this area.",
+        "areaInside": "It sits inside {path}, {x} px from its left and {y} px from its top.",
+        "areaCovers": "What is in it, only to locate the spot in the code (not everything should change):",
+        "areaPart": "[{percent}% in the area] ",
+        "areaNear": "It is empty space; around it: {elements}.",
+        "side": {
+          "above": "above the area",
+          "below": "below the area",
+          "left": "left of the area",
+          "right": "right of the area"
+        },
+        "freeArea": "Free area marked on the canvas: x {x}, y {y}, {width}×{height} px.",
+        "more": "The area covers {count} more elements than the ones listed."
+      },
       "callNotes": {
         "target": "Prototype",
         "selection": "Selected elements",
         "doubt": "If in doubt",
         "transcript": "Transcript"
       },
-      "callSelection": "{targets}. If the speech says \"this\", \"that\", \"here\" or similar, it refers to them.",
+      "callSelection": "{targets}\n\nIf the speech says \"this\", \"that\", \"here\" or similar, it refers to them.",
       "callTranscript": "May have minor phonetic errors (screen names, components, or colors); infer intent from context and reply in one short sentence.",
       "callGuidance": {
         "direct": "Make the smallest change that satisfies the speech right away. Ask, in one line, only if you cannot tell what to change.",
@@ -1043,7 +1095,20 @@
       "screenTitle": "Implement the {screen} screen of {prototype}",
       "screenDescription": "Implement the {screen} screen as shown in prototype {link}, including its interactions and navigation."
     },
-    "toolSelect": "Select (Shift/Ctrl adds to the selection)",
+    "help": {
+      "title": "How to use the canvas",
+      "open": "Canvas help",
+      "items": {
+        "interact": "Interact",
+        "menu": "Open menu",
+        "pan": "Pan canvas",
+        "zoom": "Zoom",
+        "select": "Select",
+        "add": "Add to selection",
+        "area": "Mark area"
+      }
+    },
+    "areaLabel": "marked area",
     "selectedCount": "{count} elements",
     "fitView": "Fit to screen",
     "autoArrange": "Auto-arrange screens",

@@ -76,6 +76,7 @@ const ACTIONBAR_MODE_VALUES: &[&str] = &["auto", "always-open"];
 const SETTING_ACTIONBAR_SHOW_FLAME: &str = "actionbar_show_flame";
 const SETTING_ACTIONBAR_SHOW_STEPS: &str = "actionbar_show_steps";
 const SETTING_PROTOTYPE_ASSEMBLE: &str = "prototype_assemble_animation";
+const SETTING_PROTOTYPE_HELP_DISMISSED: &str = "prototype_help_dismissed";
 const SETTING_BALLOON_DURATION_SEC: &str = "balloon_duration_sec";
 const BALLOON_DURATION_MIN_SEC: u32 = 3;
 const BALLOON_DURATION_MAX_SEC: u32 = 60;
@@ -178,6 +179,7 @@ const SETTINGS_SCHEMA: &[(&str, SettingRule)] = &[
     (SETTING_ACTIONBAR_MODE, SettingRule::OneOf(ACTIONBAR_MODE_VALUES)),
     (SETTING_ACTIONBAR_SHOW_FLAME, SettingRule::OneOf(BOOL_VALUES)),
     (SETTING_PROTOTYPE_ASSEMBLE, SettingRule::OneOf(BOOL_VALUES)),
+    (SETTING_PROTOTYPE_HELP_DISMISSED, SettingRule::OneOf(BOOL_VALUES)),
     (SETTING_ACTIONBAR_SHOW_STEPS, SettingRule::OneOf(BOOL_VALUES)),
     (SETTING_DEFAULT_EXECUTION_MODE, SettingRule::OneOf(EXECUTION_MODE_VALUES)),
     (SETTING_PROJECT_EXECUTION_MODES, SettingRule::Json),

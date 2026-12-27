@@ -7,6 +7,7 @@ use crate::db::{
     Db, DbError, DbState,
 };
 use crate::events::VokiaEvent;
+use crate::permissions::ExecutionMode;
 use crate::session_key::SessionKey;
 
 use super::call::AgentCall;
@@ -77,6 +78,8 @@ pub(super) enum Attempt {
 pub(in crate::orchestrator) struct Place {
     pub(super) dir: PathBuf,
     pub(super) item_id: Option<String>,
+    // As ferramentas entram na abertura do processo: mudar de modo exige reabrir a sessão.
+    pub(super) mode: ExecutionMode,
 }
 
 impl Place {
@@ -84,10 +87,11 @@ impl Place {
         Self {
             dir: project.dir.to_path_buf(),
             item_id: call.item_id.clone(),
+            mode: project.mode.session_mode(),
         }
     }
 
-    pub(in crate::orchestrator) fn for_preload(dir: PathBuf) -> Self {
-        Self { dir, item_id: None }
+    pub(in crate::orchestrator) fn for_preload(dir: PathBuf, mode: ExecutionMode) -> Self {
+        Self { dir, item_id: None, mode: mode.session_mode() }
     }
 }

@@ -94,7 +94,7 @@ impl<'a> StepRunner<'a> {
             state,
             global_active.as_ref(),
             &global_fallback,
-            Some(project.level),
+            Some(project.mode),
             &ModelPolicy {
                 agent: Some(agent.clone()),
                 route: route.clone(),

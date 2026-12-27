@@ -86,5 +86,6 @@ pub(crate) use flow::{
     save_pending,
     queue_metrics, restore_flow_queue, stop_agent_turn, stop_task_flow, QueueMetricsSnapshot,
 };
+pub(crate) use flow::base_agent;
 pub(crate) use session_pool::{schedule_preload, spawn_idle_reaper, SessionPool};
 pub(crate) use validation::return_task;

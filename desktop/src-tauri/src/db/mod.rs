@@ -43,6 +43,7 @@ mod settings;
 mod sprints;
 mod task_card_updates;
 mod task_executions;
+mod thread_summaries;
 pub mod usage_analytics;
 pub mod usage_pricing;
 mod work_steps;
@@ -61,7 +62,7 @@ pub use artifact_links::{required_source_url, AgentComplement, LinkExtraction};
 pub use artifact_versions::ArtifactVersion;
 pub use artifact_groups::{ArtifactGroup, ArtifactGroupPatch, NewArtifactGroup};
 pub use artifact_kinds::{ArtifactKind, ARTIFACT_KINDS, KIND_LINK, KIND_PLAN};
-pub use messages::{ClearConversationScope, HistoryPage, HistoryScope, StoredTaskResult, ThreadSummary, anchored_channel, GENERAL_CHANNEL_ID};
+pub use messages::{ClearConversationScope, HistoryPage, HistoryScope, StoredTaskResult, anchored_channel, GENERAL_CHANNEL_ID};
 pub use orch_events::OrchEventRecord;
 pub use permission_rules::{root_command, PermissionRule};
 pub use backlog::{
@@ -75,6 +76,7 @@ pub use inbox_acks::{InboxAck, InboxKind};
 pub use prototype_body::{ensure_prototype_body_is_visual, looks_like_html, normalize_prototype_body, KIND_PROTOTYPE};
 pub use prototype_design::{design_tokens_css, DESIGN_FRAME_ID};
 pub use task_card_updates::TaskCardUpdate;
+pub use thread_summaries::ThreadSummary;
 pub use task_executions::{TaskExecution, OUTCOME_DONE, OUTCOME_FAILED};
 #[cfg(test)]
 pub use backlog::{MicroTask, ScriptBlock};

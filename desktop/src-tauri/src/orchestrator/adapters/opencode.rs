@@ -8,8 +8,10 @@ use crate::claude::{
     TurnUsage,
 };
 use crate::mcp::McpSession;
-use crate::permissions::PermissionLevel;
+use crate::permissions::ExecutionMode;
 use crate::providers::ProviderConfig;
+
+const PROVIDER_LABEL: &str = "OpenCode";
 
 #[cfg_attr(not(test), allow(dead_code))] // usado só nos testes
 pub(crate) fn build_command(
@@ -49,11 +51,8 @@ pub(crate) fn build_command_with_resume(
         command.args(["-s", sid]);
     }
     if let Access::Project(project) = access {
-        if project.level == PermissionLevel::Liberado {
-            return Err(ClaudeError::Reported(
-                "OpenCode não oferece sandbox nem controle de aprovação equivalente para o nível Liberado."
-                    .to_string(),
-            ));
+        if project.mode == ExecutionMode::Bypass {
+            return Err(ClaudeError::BypassUnsupported { provider: PROVIDER_LABEL.to_string() });
         }
         command.arg("--dir").arg(project.dir);
     }

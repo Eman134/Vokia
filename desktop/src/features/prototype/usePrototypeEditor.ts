@@ -4,10 +4,10 @@ import type { ArtifactVersion } from '../artifacts/artifactApi'
 import { savePrototypeMode } from '../permissions/executionModeApi'
 import { useProjects } from '../projects/useProjects'
 import type { Agent } from '../team/events'
-import type { HtmlElementSelection } from './prototypeHtmlBridge'
+import type { HtmlElementSelection, PrototypeArea } from './prototypeHtmlBridge'
 import type { DEVICE_PRESETS } from './prototypeTypes'
 
-export type PrototypeTool = 'select' | 'pan' | 'interact'
+export type PrototypeTool = 'interact' | 'select' | 'pan'
 export type DevicePreset = (typeof DEVICE_PRESETS)[number]
 
 export type PrototypePlacement = 'main' | 'panel'
@@ -19,7 +19,7 @@ export interface PrototypeEditorActions {
   fitView: () => void
   autoArrange: () => void
   closeEditBox: () => void
-  exportHtml: () => void
+  exportZip: () => void
 }
 
 // Pedido digitado na ActionBar com um protótipo aberto: vai ao agente dele, com o link do protótipo.
@@ -40,7 +40,7 @@ export function clampZoom(value: number): number {
 
 // O canvas mora no painel ou na página de artefatos; as ações moram na barra de ação. Este store é o que os une.
 export const usePrototypeEditor = defineStore('prototypeEditor', () => {
-  const tool = ref<PrototypeTool>('select')
+  const tool = ref<PrototypeTool>('interact')
   const zoom = ref(ZOOM_INITIAL)
   const attachedId = ref<symbol | null>(null)
   const attachedPlacement = ref<PrototypePlacement | null>(null)
@@ -60,6 +60,7 @@ export const usePrototypeEditor = defineStore('prototypeEditor', () => {
   const comparing = shallowRef<ArtifactVersion | null>(null)
   // Elementos selecionados no canvas atual; usados por chamadas de voz para resolver "isso"/"esse botão".
   const selectedElements = shallowRef<readonly HtmlElementSelection[]>([])
+  const selectedArea = shallowRef<PrototypeArea | null>(null)
 
   const projects = useProjects()
   const active = computed(() => actions.value !== null)
@@ -110,6 +111,7 @@ export const usePrototypeEditor = defineStore('prototypeEditor', () => {
     sidePanelRem.value = 0
     comparing.value = null
     selectedElements.value = []
+    selectedArea.value = null
   }
 
   function togglePanel(next: PrototypePanel): void {
@@ -134,6 +136,7 @@ export const usePrototypeEditor = defineStore('prototypeEditor', () => {
     coveredRightPx,
     comparing,
     selectedElements,
+    selectedArea,
     assignee,
     active,
     mainDocumentId,

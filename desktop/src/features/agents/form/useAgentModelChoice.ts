@@ -1,15 +1,13 @@
 import { computed, ref, watch } from 'vue'
-import { ruleEffortsForBaseModel } from '../../providers/catalog/reasoningEffort'
+import { defaultEffortOf, ruleEffortsForBaseModel } from '../../providers/catalog/reasoningEffort'
 import type { ModelSelectionPayload } from '../../providers/ProviderModelPickerModal.vue'
 import { EFFORT_LABELS, normalizeReasoningEffort } from '../../providers/providerModelCatalog'
 import { useProviders } from '../../providers/useProviders'
 import { hasToolTransport, toolTransportOf } from '../../team/presetTransport'
-import type { AgentProfile, CliPreset, ModelTier, ReasoningEffort } from '../../team/teamApi'
+import { DEFAULT_MODEL_TIER, type AgentProfile, type CliPreset, type ModelTier, type ReasoningEffort } from '../../team/teamApi'
 import { useRoster } from '../../team/useRoster'
 
 export type ModelMode = 'tier' | 'custom'
-
-const DEFAULT_TIER: ModelTier = 'intermediate'
 
 // Provedor, modelo e esforço do agente; trocar de provedor zera o que só valia para o anterior.
 export function useAgentModelChoice(agent: AgentProfile | undefined) {
@@ -20,7 +18,7 @@ export function useAgentModelChoice(agent: AgentProfile | undefined) {
   const followDefaultLlm = ref(agent?.followDefaultLlm ?? true)
   const cli = ref(agent?.cli ?? '')
   const modelMode = ref<ModelMode>(agent && agent.modelTier == null ? 'custom' : 'tier')
-  const modelTier = ref<ModelTier>(agent?.modelTier ?? DEFAULT_TIER)
+  const modelTier = ref<ModelTier>(agent?.modelTier ?? DEFAULT_MODEL_TIER)
   const model = ref(agent?.model ?? '')
   const reasoningEffort = ref<ReasoningEffort | null>(normalizeReasoningEffort(agent?.reasoningEffort))
   const command = ref(agent?.command ?? '')
@@ -38,19 +36,20 @@ export function useAgentModelChoice(agent: AgentProfile | undefined) {
 
   const resolvedTierModel = computed(() => preset.value?.tiers?.[modelTier.value]?.trim() || preset.value?.defaultModel || '')
   const effectiveModel = computed(() => (modelMode.value === 'tier' ? resolvedTierModel.value : model.value.trim()))
-  const selectedTier = computed(() => (modelMode.value === 'tier' ? modelTier.value : null))
+  const selectedTier = computed(() => (followDefaultLlm.value || modelMode.value === 'tier' ? modelTier.value : null))
 
-  const effortSpec = computed(() => providers.providers.find((provider) => provider.id === cli.value)?.effort ?? preset.value?.effort ?? null)
+  const provider = computed(() => providers.providers.find((candidate) => candidate.id === cli.value))
+  const effortSpec = computed(() => provider.value?.effort ?? preset.value?.effort ?? null)
   const supportedEfforts = computed(() => ruleEffortsForBaseModel(effectiveModel.value, effortSpec.value))
   const effortOptions = computed(() => supportedEfforts.value.map((value) => ({ label: EFFORT_LABELS[value], value })))
-  // O esforço salvo pode não valer para o modelo atual: mostra o padrão do provedor ou o primeiro disponível.
+  // O esforço salvo pode não valer para o modelo atual: mostra o padrão do nível, o do provedor ou o primeiro disponível.
   const effortValue = computed<string>({
     get: () => {
       const supported = supportedEfforts.value
       if (reasoningEffort.value && supported.includes(reasoningEffort.value)) return reasoningEffort.value
-      const fallback = normalizeReasoningEffort(effortSpec.value?.defaultLevel)
-      if (fallback && supported.includes(fallback)) return fallback
-      return supported[0] ?? ''
+      const tierEffort = selectedTier.value ? normalizeReasoningEffort(provider.value?.tierEfforts?.[selectedTier.value]) : null
+      if (tierEffort && supported.includes(tierEffort)) return tierEffort
+      return defaultEffortOf(supported, effortSpec.value) ?? ''
     },
     set: (value) => {
       reasoningEffort.value = normalizeReasoningEffort(value)

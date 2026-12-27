@@ -6,7 +6,7 @@ use std::time::Duration;
 use tokio::process::Command;
 
 use crate::mcp::McpConfigFile;
-use crate::permissions::PermissionLevel;
+use crate::permissions::ExecutionMode;
 
 const TEXT_ONLY_MAX_TURNS: &str = "3";
 const PROJECT_MAX_TURNS: &str = "120";
@@ -33,17 +33,17 @@ const FILE_TOOLS: [&str; 4] = ["Edit(./**)", "Write(./**)", "Glob(./**)", "Grep(
 const EDIT_TOOLS: &str = "Read,Edit,Write,Glob,Grep";
 const READ_TOOLS: &str = "Read,Glob,Grep";
 const READ_ALLOWED: [&str; 2] = ["Glob(./**)", "Grep(./**)"];
-struct LevelFlags {
+struct ModeFlags {
     tools: &'static str,
     allowed: &'static [&'static [&'static str]],
 }
-// Nenhum nível recebe o Bash nativo: no Liberado o shell é a tool `shell` do Vokia, que aplica a allowlist e o
+// Nenhum nível recebe o Bash nativo: o shell é a tool `shell` do Vokia, que aplica a allowlist e o
 // PermissionGate sem esperar o EOF de pipe herdado por processo em segundo plano.
-const EDIT_FLAGS: LevelFlags = LevelFlags {
+const EDIT_FLAGS: ModeFlags = ModeFlags {
     tools: EDIT_TOOLS,
     allowed: &[&FILE_TOOLS],
 };
-const READ_FLAGS: LevelFlags = LevelFlags {
+const READ_FLAGS: ModeFlags = ModeFlags {
     tools: READ_TOOLS,
     allowed: &[&READ_ALLOWED],
 };
@@ -61,7 +61,7 @@ pub struct ProjectAccess<'a> {
     pub dir: &'a Path,
     pub attachments: &'a Path,
     pub extra_dirs: &'a [String],
-    pub level: PermissionLevel,
+    pub mode: ExecutionMode,
     // Sem as ferramentas nativas da CLI o agente só age pelo MCP do Vokia.
     pub builtin_tools: bool,
 }
@@ -69,6 +69,13 @@ pub struct ProjectAccess<'a> {
 const TEXT_ONLY_DIR_NAME: &str = "vokia-text-only";
 
 impl Access<'_> {
+    pub fn session_mode(&self) -> Option<ExecutionMode> {
+        match self {
+            Access::TextOnly | Access::Isolated => None,
+            Access::Project(project) => Some(project.mode.session_mode()),
+        }
+    }
+
     // Toda CLI lê CLAUDE.md/AGENTS.md (e memória) da pasta em que roda: em modo texto, a herdada do app entraria no
     // pedido como se fosse contexto dele. Por isso uma pasta vazia e própria, nunca a do processo.
     pub fn working_dir(&self) -> &Path {
@@ -333,13 +340,13 @@ pub(crate) fn agent_command(
                 .args(["--permission-mode", PERMISSION_MODE])
                 .args(["--setting-sources", NO_SETTING_SOURCES]);
             let tools = if project.builtin_tools {
-                flags_for(project.level).tools
+                flags_for(project.mode).tools
             } else {
                 NO_BUILTIN_TOOLS
             };
             command.args(["--tools", tools]);
             command
-                .args(["--allowedTools", &allowed_with_mcp(project.level, mcp)])
+                .args(["--allowedTools", &allowed_with_mcp(project.mode, mcp)])
                 .args(["--max-turns", PROJECT_MAX_TURNS]);
             if let Some(mcp) = mcp {
                 command
@@ -355,15 +362,20 @@ pub(crate) fn agent_command(
     command
 }
 
-fn flags_for(level: PermissionLevel) -> &'static LevelFlags {
-    match level {
-        PermissionLevel::Liberado | PermissionLevel::Edicao => &EDIT_FLAGS,
-        PermissionLevel::Leitura => &READ_FLAGS,
+// Os comandos variam com as fontes de configuração: a listagem usa as mesmas flags do turno.
+pub(crate) fn isolated_listing_args() -> [String; 3] {
+    ["--setting-sources", NO_SETTING_SOURCES, "--strict-mcp-config"].map(str::to_string)
+}
+
+fn flags_for(mode: ExecutionMode) -> &'static ModeFlags {
+    match mode {
+        ExecutionMode::Manual | ExecutionMode::Auto | ExecutionMode::Bypass => &EDIT_FLAGS,
+        ExecutionMode::Planning => &READ_FLAGS,
     }
 }
 
-fn allowed_tools(level: PermissionLevel) -> String {
-    flags_for(level)
+fn allowed_tools(mode: ExecutionMode) -> String {
+    flags_for(mode)
         .allowed
         .iter()
         .flat_map(|group| group.iter())
@@ -373,9 +385,9 @@ fn allowed_tools(level: PermissionLevel) -> String {
 }
 
 // Os nomes completos saem do registro do servidor; o curinga `mcp__vokia` não é usado.
-fn allowed_with_mcp(level: PermissionLevel, mcp: Option<&McpConfigFile>) -> String {
+fn allowed_with_mcp(mode: ExecutionMode, mcp: Option<&McpConfigFile>) -> String {
     let mcp_tools = mcp.map(McpConfigFile::allowed_tools).unwrap_or_default();
-    std::iter::once(allowed_tools(level))
+    std::iter::once(allowed_tools(mode))
         .chain(mcp_tools.iter().cloned())
         .collect::<Vec<_>>()
         .join(",")

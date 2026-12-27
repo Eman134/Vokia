@@ -31,15 +31,22 @@ pub(super) async fn run(call: CommandCall<'_>) -> Result<Value, DispatchError> {
         "set_provider_enabled" => {
             json_result(providers::set_provider_enabled_exec(app, parse_args(arguments)?))
         }
-        "save_provider" => json_result(providers::save_provider_exec(app, parse_args(arguments)?)),
+        "save_provider" => json_result(providers::save_provider_exec(app, parse_args(arguments)?).await),
         "delete_provider" => {
             json_result(providers::delete_provider_exec(app, parse_args(arguments)?))
         }
         "discover_provider_models" => {
             json_result(providers::discover_provider_models_exec(app, parse_args(arguments)?).await)
         }
+        "list_provider_commands" => {
+            json_result(providers::list_provider_commands_exec(app, parse_args(arguments)?).await)
+        }
         "inspect_cli" => json_result(providers::inspect_cli_exec(app, parse_args(arguments)?).await),
         "build_setup_prompt" => json_ok(providers::build_setup_prompt_exec(app, parse_args(arguments)?)),
+        "prepare_provider_setup" => {
+            json_result(providers::prepare_provider_setup_exec(app, parse_args(arguments)?).await)
+        }
+        "read_provider_setup" => json_result(providers::read_provider_setup_exec(app, parse_args(arguments)?)),
         "test_provider_config" => {
             json_result(providers::test_provider_config_exec(app, parse_args(arguments)?).await)
         }

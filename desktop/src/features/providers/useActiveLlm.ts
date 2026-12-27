@@ -123,10 +123,11 @@ export const useActiveLlm = defineStore('activeLlm', () => {
   async function saveQueue(queue: readonly string[]): Promise<void> {
     const [primary, ...backup] = queue
     if (!primary) return
+    // O backup vem antes: gravar o principal emite `providers-changed`, que relê as duas configurações do banco.
+    await saveFallback({ ...fallback.value, chain: backup.map((cli) => ({ cli })) })
     if (primary !== active.value.cli) {
       await saveActive({ cli: primary, modelTier: active.value.modelTier ?? null, model: null, reasoningEffort: null })
     }
-    await saveFallback({ ...fallback.value, chain: backup.map((cli) => ({ cli })) })
   }
 
   async function loadOverrides(): Promise<void> {

@@ -11,9 +11,11 @@ import type { SidebarEntry } from '../../features/workHub/sidebar/useSidebarThre
 import UiIcon from '../../ui/UiIcon.vue'
 import UiUnreadPing from '../../ui/UiUnreadPing.vue'
 import { INK_FOCUS_CLASSES } from '../../ui/handDrawn'
-import { NEEDS_YOU_DOT_CLASSES, ROW_CLASSES } from './sidebarClasses'
+import { NEEDS_YOU_DOT_CLASSES, ROW_CLASSES, ROW_IN_LIST_CLASSES, ROW_TIME_CLASSES } from './sidebarClasses'
 
 const STATUS_ICON_SIZE = 13
+// O horário só some quando os três pontos tomam o lugar dele; foco na linha não basta, senão a aberta fica vazia.
+const TIME_SWAP_CLASSES = 'transition-opacity group-hover/entry:opacity-0 group-has-[[aria-haspopup]:focus-visible]/entry:opacity-0 motion-reduce:transition-none'
 
 export interface EntryMenuRequest {
   entry: SidebarEntry
@@ -48,33 +50,35 @@ function onMoreClick(): void {
 </script>
 
 <template>
-  <div class="group/entry relative" @contextmenu.prevent="openMenuAt($event.clientX, $event.clientY)">
+  <div class="group/entry relative grid grid-cols-subgrid" @contextmenu.prevent="openMenuAt($event.clientX, $event.clientY)">
     <button
       type="button"
       data-testid="sidebar-thread"
       :data-thread-key="entry.key"
       :data-status="entry.status"
-      :class="[ROW_CLASSES, entry.current ? 'text-ink-pen' : 'text-ink hover:bg-hover', entry.unread && 'font-semibold']"
+      :class="[ROW_CLASSES, ROW_IN_LIST_CLASSES, 'col-span-full', entry.current ? 'text-ink-pen' : 'text-ink hover:bg-hover', entry.unread && 'font-semibold']"
       :aria-current="entry.current ? 'page' : undefined"
       :title="hint"
       @click="emit('open')"
     >
-      <ProjectIcon
-        v-if="showProjectIcon && entry.project"
-        :icon="entry.project.symbol"
-        :color="projectColorOf(entry.project)"
-        class="size-3.5 shrink-0"
-      />
-      <span class="min-w-0 flex-1 truncate">{{ entry.title }}</span>
-      <span class="flex shrink-0 items-center gap-1.5">
-        <span v-if="entry.needsYou" role="img" :class="NEEDS_YOU_DOT_CLASSES" :aria-label="t('sidebar.needsYou')" :title="t('sidebar.needsYou')" />
-        <span v-if="entry.status !== 'chat'" role="img" class="inline-flex" :class="look.colorClass" :aria-label="t(look.labelKey)" :title="t(look.labelKey)">
-          <UiIcon :path="look.path" :size="STATUS_ICON_SIZE" />
+      <span class="flex min-w-0 items-center gap-2">
+        <span class="min-w-0 flex-1 truncate">{{ entry.title }}</span>
+        <span class="flex shrink-0 items-center gap-1.5">
+          <span v-if="entry.needsYou" role="img" :class="NEEDS_YOU_DOT_CLASSES" :aria-label="t('sidebar.needsYou')" :title="t('sidebar.needsYou')" />
+          <span v-if="entry.status !== 'chat'" role="img" class="inline-flex" :class="look.colorClass" :aria-label="t(look.labelKey)" :title="t(look.labelKey)">
+            <UiIcon :path="look.path" :size="STATUS_ICON_SIZE" />
+          </span>
+          <UiUnreadPing v-if="entry.unread && !entry.needsYou" :label="t('sidebar.unread')" />
+          <ProjectIcon
+            v-if="showProjectIcon && entry.project"
+            :icon="entry.project.symbol"
+            :color="projectColorOf(entry.project)"
+            class="size-3.5 shrink-0"
+          />
         </span>
-        <UiUnreadPing v-if="entry.unread && !entry.needsYou" :label="t('sidebar.unread')" />
-        <span class="min-w-6 text-right text-tiny font-normal tabular-nums text-muted transition-opacity group-hover/entry:opacity-0 group-focus-within/entry:opacity-0 motion-reduce:transition-none" :class="menuOpen && 'opacity-0'">
-          {{ entry.lastActivityAt > 0 ? relativeTime(entry.lastActivityAt, now) : '' }}
-        </span>
+      </span>
+      <span :class="[ROW_TIME_CLASSES, TIME_SWAP_CLASSES, menuOpen && 'opacity-0']">
+        {{ entry.lastActivityAt > 0 ? relativeTime(entry.lastActivityAt, now) : '' }}
       </span>
     </button>
     <button

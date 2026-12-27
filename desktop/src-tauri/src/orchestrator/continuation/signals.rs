@@ -21,7 +21,8 @@ fn classify_claude_error(error: &ClaudeError) -> TurnFailureKind {
         ClaudeError::UsageLimit(_)
         | ClaudeError::LimitExhausted
         | ClaudeError::ModelUnavailable { .. }
-        | ClaudeError::ProviderAuthOrBilling { .. } => TurnFailureKind::Other,
+        | ClaudeError::ProviderAuthOrBilling { .. }
+        | ClaudeError::BypassUnsupported { .. } => TurnFailureKind::Other,
         ClaudeError::Reported(msg) => {
             if is_compaction_error_text(msg) {
                 TurnFailureKind::Compaction

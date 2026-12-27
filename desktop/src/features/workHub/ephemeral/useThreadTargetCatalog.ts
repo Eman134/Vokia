@@ -65,6 +65,7 @@ function fallbackCollapsedModels(
     tierLabels: [],
     supportedEfforts: providerId === 'claude' || providerId === 'codex' ? ['low', 'medium', 'high', 'xhigh', 'max'] : [],
     defaultEffort: 'medium',
+    tierEffort: null,
     variantModelByEffort: {},
     subGroup: null,
     limitBadge: null,

@@ -7,7 +7,7 @@ use tauri::{AppHandle, Manager};
 
 use crate::claude::{PermissionRequest, PermissionVerdict};
 use crate::i18n::{self, locale_from_app, Locale};
-use crate::permissions::PermissionGate;
+use crate::permissions::{ExecutionMode, PermissionGate};
 use crate::shell_runner::{self, CommandOutcome, Ending, RunError, DEFAULT_TIMEOUT, MAX_TIMEOUT};
 use crate::state::AppState;
 
@@ -46,7 +46,7 @@ impl Item {
 pub(in crate::mcp) async fn call(app: &AppHandle, binding: &Binding, arguments: &Value) -> Value {
     let locale = locale_from_app(app);
     let Some(shell) = binding.shell.clone() else {
-        return result(i18n::text(locale, "mcpShell.unrestrictedOnly"), true);
+        return result(i18n::text(locale, "mcpShell.unavailable"), true);
     };
     let args = match parse::<ShellArgs>(locale, SHELL, arguments)
         .and_then(|args| validate(args, locale))
@@ -175,13 +175,14 @@ async fn authorize(
     shell: &ShellAccess,
     command: &str,
 ) -> PermissionVerdict {
-    if crate::commands::command_allowlist::load_command_allowlist(app).allows(command) {
+    let state = app.state::<AppState>();
+    let planning = state.permissions.mode(app, &binding.origin()) == ExecutionMode::Planning;
+    if !planning && crate::commands::command_allowlist::load_command_allowlist(app).allows(command) {
         return PermissionVerdict::Allow;
     }
     let Ok(id) = random_hex(REQUEST_ID_BYTES) else {
         return PermissionVerdict::Deny(None);
     };
-    let state = app.state::<AppState>();
     let item_id = binding.slot.lock().item_id.clone();
     let gate = PermissionGate {
         app,

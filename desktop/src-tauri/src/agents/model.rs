@@ -282,7 +282,7 @@ impl AgentDraft {
 
 impl AgentProfile {
     // Membro do elenco sem LLM próprio: segue o padrão até o usuário configurar.
-    pub(super) fn roster_member(id: Agent, name: &str, role: &str, avatar: String) -> AgentProfile {
+    pub(super) fn roster_member(id: Agent, name: &str, role: &str, avatar: String, tier: ModelTier) -> AgentProfile {
         AgentProfile {
             id,
             name: name.to_string(),
@@ -291,7 +291,7 @@ impl AgentProfile {
             avatar,
             cli: String::new(),
             model: String::new(),
-            model_tier: None,
+            model_tier: Some(tier),
             reasoning_effort: None,
             follow_default_llm: true,
             fallback: Vec::new(),

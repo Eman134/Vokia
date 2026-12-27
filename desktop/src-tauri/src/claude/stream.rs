@@ -42,6 +42,16 @@ pub struct TurnUsage {
     pub duration_ms: Option<u64>,
 }
 
+impl TurnUsage {
+    // A OpenAI conta o cache dentro da entrada e o raciocínio dentro da saída; aqui cada token entra uma vez só.
+    pub(crate) fn without_overlap(mut self) -> Self {
+        let subtract = |total: Option<u64>, part: Option<u64>| total.map(|n| n.saturating_sub(part.unwrap_or(0)));
+        self.input_tokens = subtract(self.input_tokens, self.cached_input_tokens);
+        self.output_tokens = subtract(self.output_tokens, self.thought_tokens);
+        self
+    }
+}
+
 pub struct Reply {
     pub text: String,
     pub limits: Option<RateLimits>,
@@ -178,11 +188,8 @@ impl CliResponse {
 
     fn extract_usage(&self) -> Option<TurnUsage> {
         let model = self
-            .model_usage
-            .as_ref()
-            .and_then(Json::as_object)
-            .and_then(|map| map.keys().next())
-            .cloned()
+            .main_model_usage()
+            .map(|(model, _)| model.clone())
             .or_else(|| self.assistant_model.clone());
         let input_tokens = self
             .usage
@@ -231,12 +238,18 @@ impl CliResponse {
         })
     }
 
+    // `modelUsage` também lista os modelos dos subagentes; o do turno é o que respondeu na conversa principal.
+    fn main_model_usage(&self) -> Option<(&String, &Json)> {
+        let by_model = self.model_usage.as_ref().and_then(Json::as_object)?;
+        self.assistant_model
+            .as_deref()
+            .and_then(|main| by_model.iter().find(|(model, _)| model.split('[').next() == Some(main)))
+            .or_else(|| by_model.iter().next())
+    }
+
     fn context_window(&self) -> Option<u64> {
-        self.model_usage
-            .as_ref()
-            .and_then(Json::as_object)
-            .and_then(|map| map.values().next())
-            .and_then(|model| model.get("contextWindow"))
+        self.main_model_usage()
+            .and_then(|(_, usage)| usage.get("contextWindow"))
             .and_then(Json::as_u64)
     }
 }
@@ -294,7 +307,10 @@ impl StreamAccumulator {
                 return Ok(true);
             }
             ASSISTANT_KIND => {
-                if let Ok(value) = serde_json::from_slice::<Json>(line) {
+                let main_line = serde_json::from_slice::<Json>(line)
+                    .ok()
+                    .filter(|value| value.get("parent_tool_use_id").is_none_or(Json::is_null));
+                if let Some(value) = main_line {
                     if let Some(model) = value
                         .pointer("/message/model")
                         .and_then(Json::as_str)

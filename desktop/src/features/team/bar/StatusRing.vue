@@ -23,7 +23,6 @@ const MAX_PARALLEL_AVATARS = 4
 const props = defineProps<{
   expanded: boolean
   collapsing: boolean
-  canAsk: boolean
   hasDraft?: boolean
   decisionScore?: number | null
   decisionThinking?: boolean
@@ -237,7 +236,7 @@ function dotClass(agent: Agent): string {
       </span>
     </span>
   </span>
-  <span v-if="!expanded || flow.active || !canAsk" class="flex min-w-0 flex-col" :class="expanded ? undefined : 'pr-2'">
+  <span v-if="!expanded || flow.active" class="flex min-w-0 flex-col" :class="expanded ? undefined : 'pr-2'">
     <span
       v-if="isParallel"
       class="flex min-w-0 cursor-pointer items-center gap-1"
@@ -246,7 +245,7 @@ function dotClass(agent: Agent): string {
     >
       <span
         class="inline-flex min-w-0 items-center gap-1 text-label font-medium text-ink"
-        :class="[collapsing ? 'overflow-hidden whitespace-nowrap' : 'truncate', { 'max-xl:hidden': !canAsk }]"
+        :class="collapsing ? 'overflow-hidden whitespace-nowrap' : 'truncate'"
       >
         <template v-for="(stepItem, idx) in parallelStepItems" :key="idx">
           <span v-if="idx > 0" class="shrink-0 text-muted" aria-hidden="true">·</span>
@@ -272,7 +271,6 @@ function dotClass(agent: Agent): string {
             ? 'text-ink'
             : 'text-muted',
         collapsing ? 'overflow-hidden whitespace-nowrap' : 'truncate',
-        { 'max-xl:hidden': !canAsk },
       ]"
       :title="statusLabel"
     >

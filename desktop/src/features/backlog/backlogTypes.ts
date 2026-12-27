@@ -110,7 +110,8 @@ export const AUTO_COLUMNS_HINT = t('backlog.autoColumnsHint', {
 export const READY_COLUMN: BacklogColumn = 'Ready'
 export const READY_BLOCKED_HINT = t('backlog.readyBlockedHint', { ready: COLUMN_LABEL.Ready })
 export const DELEGATE_LABEL = t('backlog.delegateTo')
-export const UNLINKABLE_COLUMNS: readonly BacklogColumn[] = ['Backlog', 'Ready']
+// Fora daqui o card já está em execução ou encerrado: não se triam, vinculam nem desvinculam planos.
+export const PLANNABLE_COLUMNS: readonly BacklogColumn[] = ['Backlog', 'Ready']
 export const OTHER_OPTION = t('backlog.otherOption')
 export const QUESTIONS_TITLE = (leader: string): string => t('backlog.questionsTitle', { leader })
 export const OTHER_PLACEHOLDER = (leader: string): string => t('backlog.otherPlaceholder', { leader })

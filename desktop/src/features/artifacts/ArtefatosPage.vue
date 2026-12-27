@@ -282,7 +282,7 @@ function saved(document: ArtifactDocument): void {
       @copy-mention="actions.copyMention"
       @rename="actions.rename"
       @edit="actions.edit"
-      @export="actions.exportMarkdown"
+      @export="actions.exportEntry"
       @archive="actions.toggleArchived"
       @delete="actions.remove"
     />

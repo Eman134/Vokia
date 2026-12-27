@@ -14,8 +14,8 @@ use crate::agents::{
 use crate::claude::{agent_command, Access, ProjectAccess};
 use crate::mcp::support::build_app;
 use crate::orchestrator::adapters::{antigravity, codex};
-use crate::permissions::PermissionLevel;
-use crate::providers::ProviderRegistry;
+use crate::permissions::ExecutionMode;
+use crate::providers::{ModelTier, ProviderRegistry};
 
 static NEXT_DIR: AtomicU32 = AtomicU32::new(0);
 
@@ -299,7 +299,7 @@ fn extra_dirs_are_passed_as_add_dir_to_adapters() {
         dir: Path::new("C:/project"),
         attachments: Path::new("C:/attachments"),
         extra_dirs: &extra,
-        level: PermissionLevel::Edicao,
+        mode: ExecutionMode::Auto,
         builtin_tools: true,
     });
 
@@ -534,6 +534,7 @@ fn o_app_nao_escolhe_provedor_pelo_usuario() {
         role_id: None,
         avatar: "onix-negro".to_string(),
         follow_default_llm: true,
+        model_tier: Some(ModelTier::Basic),
         ..Default::default()
     };
     let created = registry.create(&following, &providers).expect("segue o LLM padrão do usuário");
@@ -557,7 +558,7 @@ fn o_app_nao_escolhe_provedor_pelo_usuario() {
             &ember,
             BuiltinLlmChoice {
                 cli: None,
-                model_tier: None,
+                model_tier: Some(ModelTier::Basic),
                 model: None,
                 reasoning_effort: None,
                 fallback: Vec::new(),
