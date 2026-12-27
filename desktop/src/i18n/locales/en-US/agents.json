@@ -973,7 +973,8 @@
     "sentToAssignee": "Request for {agent} on {layer} queued in conversation.",
     "zoomIn": "Zoom in",
     "zoomOut": "Zoom out",
-    "toolInteract": "Interact with prototype",
+    "toolInteract": "Interact (right-click selects)",
+    "toolSelect": "Select (Shift/Ctrl adds to the selection)",
     "toolPan": "Pan canvas",
     "addFrame": "New frame",
     "editCode": "Edit HTML/CSS/JS",
@@ -1070,7 +1071,6 @@
       "screenTitle": "Implement the {screen} screen of {prototype}",
       "screenDescription": "Implement the {screen} screen as shown in prototype {link}, including its interactions and navigation."
     },
-    "toolSelect": "Select (Shift/Ctrl adds to the selection)",
     "selectedCount": "{count} elements",
     "fitView": "Fit to screen",
     "autoArrange": "Auto-arrange screens",

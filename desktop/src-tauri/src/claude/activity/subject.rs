@@ -50,7 +50,7 @@ pub(super) fn name_of(text: &str) -> String {
 
 // Comando do app chamado pelo agente: via a meta-tool `app_command_call` ou direto pelo nome do comando.
 // Tool própria do MCP vem primeiro, porque pode ter o mesmo nome de um comando (ex.: list_agents).
-pub(super) fn app_command<'a>(name: &str, input: &'a Value) -> Option<(String, &'a Value)> {
+pub(crate) fn app_command<'a>(name: &str, input: &'a Value) -> Option<(String, &'a Value)> {
     let bare = name.strip_prefix(VOKIA_TOOL_PREFIX)?;
     if bare == APP_COMMAND_CALL_TOOL {
         let command = input[COMMAND_NAME_FIELD].as_str()?;

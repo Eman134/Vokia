@@ -11,6 +11,11 @@ import { DEVICE_PRESETS, type PrototypeDevice, type PrototypeFrame } from './pro
 import type { PrototypeTool } from './usePrototypeEditor'
 import { usePrototypeLive } from './usePrototypeLive'
 
+interface ScrollPosition {
+  x: number
+  y: number
+}
+
 const props = defineProps<{
   frame: PrototypeFrame
   documentId: string
@@ -28,6 +33,7 @@ const props = defineProps<{
 const emit = defineEmits<{
   select: [payload: FrameSelectEvent]
   deselect: [payload: { frameId: string; path: string }]
+  press: []
   dragStart: [event: PointerEvent]
   pan: [payload: { dx: number; dy: number }]
   zoom: [payload: { clientX: number; clientY: number; deltaY: number }]
@@ -46,35 +52,47 @@ const runtimeErrors = ref<string[]>([])
 const assembling = ref(false)
 const live = usePrototypeLive()
 let assemblyRun = 0
+let scrollToRestore: ScrollPosition | null = null
 
 const html = computed(() => inlineAssets(expandPrototypeComponents(props.frame.html ?? '', props.components), props.assets))
 const srcdoc = ref(buildPrototypeSrcdoc(props.frame.id, html.value, props.themeCss))
-let loadedScripts = scriptsOf(html.value)
+let hasScripts = scriptsOf(html.value) !== ''
 
-// Revisão nova entra no DOM vivo (sem piscar nem perder estado); só scripts novos exigem recarregar o frame.
+// Revisão nova entra no DOM vivo (sem piscar nem perder estado). Com script, o frame recarrega: o diff apagaria o que
+// o script desenhou e deixaria os elementos novos sem os ouvintes dele.
 // Revisão de agente entra montada peça a peça quando a animação está ligada.
 watch(html, async (next) => {
-  const scripts = scriptsOf(next)
+  const hadScripts = hasScripts
+  hasScripts = scriptsOf(next) !== ''
   assemblyRun += 1
   assembling.value = false
+  if (hadScripts || hasScripts) return reload(next)
   const staged = props.animate && !prefersReducedMotion() && live.takeAssembly(props.documentId, props.frame.id)
-  const applied = scripts === loadedScripts
-    ? await requestFrame<true | { pieces: AssemblePiece[] }>(iframeRef.value, 'html', {
-        html: next,
-        assemble: Boolean(staged),
-        diffOnly: true,
-      })
-    : null
-  if (!applied) {
-    loadedScripts = scripts
-    runtimeErrors.value = []
-    srcdoc.value = buildPrototypeSrcdoc(props.frame.id, next, props.themeCss)
-    return
-  }
+  const applied = await requestFrame<true | { pieces: AssemblePiece[] }>(iframeRef.value, 'html', {
+    html: next,
+    assemble: Boolean(staged),
+    diffOnly: true,
+  })
+  if (!applied) return reload(next)
   if (typeof applied === 'object' && staged && applied.pieces.length > 0) {
     void playAssembly(applied.pieces, staged.author)
   }
 })
+
+async function reload(next: string): Promise<void> {
+  const run = assemblyRun
+  const scroll = await requestFrame<ScrollPosition>(iframeRef.value, 'scroll')
+  if (run !== assemblyRun) return
+  scrollToRestore = scroll
+  runtimeErrors.value = []
+  srcdoc.value = buildPrototypeSrcdoc(props.frame.id, next, props.themeCss)
+}
+
+function onFrameLoad(): void {
+  postMode()
+  if (scrollToRestore) void requestFrame(iframeRef.value, 'scroll', { to: scrollToRestore })
+  scrollToRestore = null
+}
 
 function prefersReducedMotion(): boolean {
   return window.matchMedia('(prefers-reduced-motion: reduce)').matches
@@ -154,7 +172,6 @@ async function startPendingAssemblyOnReady(): Promise<void> {
   const staged = live.takeAssembly(props.documentId, props.frame.id)
   if (!staged) return
   const applied = await requestFrame<true | { pieces: AssemblePiece[] }>(iframeRef.value, 'html', {
-    html: html.value,
     assemble: true,
     diffOnly: false,
   })
@@ -173,6 +190,7 @@ function onMessage(event: MessageEvent): void {
   else if (data.type === 'vokia-proto-pan') emit('pan', { dx: Number(data.dx) || 0, dy: Number(data.dy) || 0 })
   else if (data.type === 'vokia-proto-zoom') emitZoom(data)
   else if (data.type === 'vokia-proto-select') emitSelection(data)
+  else if (data.type === 'vokia-proto-press') emit('press')
   else if (data.type === 'vokia-proto-deselect') emit('deselect', { frameId: props.frame.id, path: String(data.path ?? '') })
   else if (data.type === 'vokia-proto-goto' && typeof data.target === 'string') emit('goto', data.target)
   else if (data.type === 'vokia-proto-runtime') runtimeErrors.value = [...runtimeErrors.value, String(data.message ?? '')]
@@ -310,7 +328,7 @@ defineExpose({ selectBySelector, hoverBySelector, loadOutline })
         ref="iframeRef"
         :title="frame.title"
         :srcdoc="srcdoc"
-        @load="postMode"
+        @load="onFrameLoad"
         sandbox="allow-scripts allow-forms allow-popups"
         class="h-full w-full border-0 bg-[#ffffff]"
         :class="dragging || assembling ? 'pointer-events-none' : ''"

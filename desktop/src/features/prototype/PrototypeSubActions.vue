@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { Download, History, LayoutGrid, Layers, Minus, MousePointer2, Play, Plus, SquarePlus } from 'lucide-vue-next'
+import { Download, History, LayoutGrid, Layers, Minus, MousePointer2, Plus, SquareDashed, SquarePlus } from 'lucide-vue-next'
 import { computed, ref } from 'vue'
 import { useI18n } from 'vue-i18n'
 import { INK_FOCUS_CLASSES } from '../../ui/handDrawn'
@@ -24,9 +24,9 @@ const menuTrigger = ref<HTMLElement>()
 const addMenu = usePopoverMenu(menuRoot, menuTrigger)
 
 const TOOLS: ReadonlyArray<{ id: PrototypeTool; titleKey: string; testId: string }> = [
+  { id: 'interact', titleKey: 'prototype.toolInteract', testId: 'prototype-tool-interact' },
   { id: 'select', titleKey: 'prototype.toolSelect', testId: 'prototype-tool-select' },
   { id: 'pan', titleKey: 'prototype.toolPan', testId: 'prototype-tool-pan' },
-  { id: 'interact', titleKey: 'prototype.toolInteract', testId: 'prototype-tool-interact' },
 ]
 const PANELS: ReadonlyArray<{ id: PrototypePanel; titleKey: string; icon: typeof Layers }> = [
   { id: 'layers', titleKey: 'prototype.layersTitle', icon: Layers },
@@ -64,8 +64,8 @@ function requestFrame(preset: (typeof DEVICE_PRESETS)[number]): void {
         :data-testid="item.testId"
         @click="editor.setTool(item.id)"
       >
-        <UiIcon v-if="item.id === 'select'" :icon="MousePointer2" :size="13.5" />
-        <UiIcon v-else-if="item.id === 'interact'" :icon="Play" :size="13.5" />
+        <UiIcon v-if="item.id === 'interact'" :icon="MousePointer2" :size="13.5" />
+        <UiIcon v-else-if="item.id === 'select'" :icon="SquareDashed" :size="13.5" />
         <svg v-else viewBox="0 0 24 24" class="size-3.5" fill="none" stroke="currentColor" stroke-width="2"><path :d="PAN_ICON_PATH" /></svg>
       </button>
     </div>

@@ -747,3 +747,37 @@ fn modo_prototipo_libera_tools_artefatos_e_pastas_temporarias_sem_perguntar() {
     assert!(prompt_cmd.is_none());
     assert_eq!(verdict_cmd, PermissionVerdict::Allow);
 }
+
+#[test]
+fn edicao_e_inspecao_de_prototipo_passam_sem_perguntar_em_todo_modo() {
+    let world = world();
+    let shot = world
+        .app
+        .path()
+        .app_cache_dir()
+        .unwrap()
+        .join("prototype-inspections")
+        .join("prototipo-1-frame-main-r8.png");
+    let outside = shot.parent().unwrap().with_file_name("outra-pasta").join("segredo.png");
+
+    for mode in [ExecutionMode::Manual, ExecutionMode::Auto, ExecutionMode::Planning, ExecutionMode::Bypass] {
+        set_mode(&world, mode);
+        for (tool, input) in [
+            ("Read", json!({ "file_path": shot.to_string_lossy() })),
+            ("mcp__vokia__app_command_call", json!({ "name": "prototype_put_frame", "arguments": {} })),
+            ("mcp__vokia__app_command_call", json!({ "name": "prototype_inspect_frame", "arguments": {} })),
+        ] {
+            let (verdict, _) = world.ask(false, tool, input, Reply::NoPromptExpected);
+            assert_eq!(verdict, PermissionVerdict::Allow, "{tool} em {mode:?}");
+        }
+    }
+
+    set_mode(&world, ExecutionMode::Manual);
+    for (tool, input) in [
+        ("Read", json!({ "file_path": outside.to_string_lossy() })),
+        ("mcp__vokia__app_command_call", json!({ "name": "delete_project", "arguments": {} })),
+    ] {
+        let (_, prompt) = world.ask(false, tool, input, ALLOW_ONCE);
+        assert!(prompt.is_some(), "{tool} fora de protótipo continua perguntando");
+    }
+}

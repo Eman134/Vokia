@@ -7,7 +7,7 @@ import type { Agent } from '../team/events'
 import type { HtmlElementSelection } from './prototypeHtmlBridge'
 import type { DEVICE_PRESETS } from './prototypeTypes'
 
-export type PrototypeTool = 'select' | 'pan' | 'interact'
+export type PrototypeTool = 'interact' | 'select' | 'pan'
 export type DevicePreset = (typeof DEVICE_PRESETS)[number]
 
 export type PrototypePlacement = 'main' | 'panel'
@@ -40,7 +40,7 @@ export function clampZoom(value: number): number {
 
 // O canvas mora no painel ou na página de artefatos; as ações moram na barra de ação. Este store é o que os une.
 export const usePrototypeEditor = defineStore('prototypeEditor', () => {
-  const tool = ref<PrototypeTool>('select')
+  const tool = ref<PrototypeTool>('interact')
   const zoom = ref(ZOOM_INITIAL)
   const attachedId = ref<symbol | null>(null)
   const attachedPlacement = ref<PrototypePlacement | null>(null)

@@ -973,7 +973,8 @@
     "sentToAssignee": "Pedido para {agent} sobre {layer} preparado na conversa.",
     "zoomIn": "Aumentar zoom",
     "zoomOut": "Diminuir zoom",
-    "toolInteract": "Interagir com o protótipo",
+    "toolInteract": "Interagir (o botão direito seleciona)",
+    "toolSelect": "Selecionar (Shift/Ctrl soma à seleção)",
     "toolPan": "Mover canvas",
     "addFrame": "Novo frame",
     "editCode": "Editar HTML/CSS/JS",
@@ -1070,7 +1071,6 @@
       "screenTitle": "Implementar a tela {screen} de {prototype}",
       "screenDescription": "Implementar a tela {screen} conforme o protótipo {link}, incluindo as interações e a navegação dela."
     },
-    "toolSelect": "Selecionar (Shift/Ctrl soma à seleção)",
     "selectedCount": "{count} elementos",
     "fitView": "Ajustar à tela",
     "autoArrange": "Auto-organizar telas",

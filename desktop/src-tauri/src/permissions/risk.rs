@@ -1,5 +1,7 @@
 use serde_json::Value;
 
+use crate::claude::app_command;
+
 use super::broker::{COMMAND_FIELD, PATH_FIELD};
 
 // No modo auto estes pedidos continuam indo ao usuário: apagar fora do projeto, push forçado, reset e clean
@@ -30,10 +32,13 @@ const PACKAGE_MANAGERS: [&str; 14] = [
 const PACKAGE_VERBS: [&str; 7] = ["install", "i", "add", "get", "remove", "uninstall", "upgrade"];
 
 const PATH_ALT_FIELD: &str = "path";
+const PROTOTYPE_COMMAND_PREFIX: &str = "prototype_";
 
-pub(super) fn is_prototype_tool(tool: &str) -> bool {
+fn is_prototype_tool(tool: &str, input: &Value) -> bool {
     let lower = tool.trim().to_ascii_lowercase();
-    lower.starts_with("prototype_") || lower.contains("__prototype_")
+    lower.starts_with(PROTOTYPE_COMMAND_PREFIX)
+        || lower.contains("__prototype_")
+        || app_command(tool, input).is_some_and(|(command, _)| command.starts_with(PROTOTYPE_COMMAND_PREFIX))
 }
 
 // Ações diretamente ligadas a protótipos (tools prototype_*, arquivos nas pastas de protótipo/temp
@@ -46,7 +51,7 @@ pub(super) fn is_prototype_allowed(
     mode_prototype_roots: &[String],
     project_roots: &[String],
 ) -> bool {
-    if is_prototype_tool(tool) {
+    if is_prototype_tool(tool, input) {
         return true;
     }
     let proto_roots: Vec<String> = if in_prototype_mode {

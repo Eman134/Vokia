@@ -11,6 +11,7 @@ use crate::db::{
     anchored_channel, PermissionResult, SETTING_DEFAULT_EXECUTION_MODE, SETTING_PROJECT_EXECUTION_MODES,
 };
 use crate::claude::{PermissionRequest, PermissionVerdict};
+use crate::commands::prototype::inspections_dir;
 use crate::db::{root_command, ApprovalHistory, Db, DbError, DbState};
 use crate::events::{Agent, AgentState, PermissionOutcome, VokiaEvent, EVENT_NAME};
 use crate::orchestrator::now_millis;
@@ -596,7 +597,7 @@ fn worktrees_root(app: &AppHandle, project_id: i64) -> Option<String> {
     Some(project_worktrees_dir(&data_dir, project_id).to_string_lossy().into_owned())
 }
 
-// Pastas de artefatos/protótipos do projeto e pasta temporária do Vokia.
+// Pastas de artefatos/protótipos do projeto, capturas das inspeções e pasta temporária do Vokia.
 fn prototype_always_roots(app: &AppHandle, project_id: i64, project_dir: Option<&str>) -> Vec<String> {
     let mut roots = Vec::new();
     if let Ok(data_dir) = app.path().app_data_dir() {
@@ -611,6 +612,7 @@ fn prototype_always_roots(app: &AppHandle, project_id: i64, project_dir: Option<
         }
         roots.push(data_dir.join("temp").to_string_lossy().into_owned());
     }
+    roots.extend(inspections_dir(app).map(|dir| dir.to_string_lossy().into_owned()));
     if let Some(project) = project_dir {
         roots.push(
             std::path::Path::new(project)

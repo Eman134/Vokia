@@ -12,7 +12,7 @@ export interface HtmlElementSelection {
   pointer: { x: number; y: number }
 }
 
-// Um clique de seleção vindo de um frame: `additive` soma (Shift/Ctrl), `menu` veio do botão direito e
+// Um clique de seleção vindo de um frame: `additive` soma (Shift/Ctrl), `menu` pede o menu de ações e
 // `keep` mantém a seleção múltipla em que o botão direito caiu.
 export interface FrameSelectEvent {
   selection: HtmlElementSelection

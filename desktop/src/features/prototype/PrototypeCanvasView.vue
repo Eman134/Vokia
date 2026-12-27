@@ -95,6 +95,11 @@ function onViewportClick(): void {
   selection.clear()
 }
 
+// Interagir com o protótipo também desfaz a seleção, mas não descarta um pedido ou comentário em edição.
+function onFramePress(): void {
+  if (!selection.editMode.value) selection.clear()
+}
+
 function frameStyle(frameId: string): Record<string, string> {
   const position = drag.positions.value.get(frameId) ?? { x: 0, y: 0 }
   return { left: `${STAGE_PADDING + position.x}px`, top: `${STAGE_PADDING + position.y}px` }
@@ -293,6 +298,7 @@ onBeforeUnmount(() => {
               :code-open="codeFrameId === frame.id"
               :can-delete="proto.frames.length > 1"
               @select="selection.selectElement"
+              @press="onFramePress"
               @deselect="selection.deselect"
               @drag-start="drag.start(frame.id, $event)"
               @pan="camera.panBy($event.dx, $event.dy)"

@@ -10,7 +10,7 @@ const CANVAS_LAYER = 'canvas'
 
 const sameElement = (a: HtmlElementSelection, b: { frameId: string; path: string }) => a.frameId === b.frameId && a.path === b.path
 
-// Esquerdo seleciona (Shift/Ctrl soma, inclusive entre frames); direito abre o menu da seleção inteira.
+// Direito seleciona e abre o menu; na ferramenta Selecionar o esquerdo só seleciona. Shift/Ctrl soma, inclusive entre frames.
 // "Alterar" e "Comentar" abrem a caixa junto ao último elemento escolhido.
 export function usePrototypeSelection(stage: Ref<HTMLElement | undefined>, zoom: ComputedRef<number>) {
   const elements = ref<HtmlElementSelection[]>([])

@@ -207,19 +207,100 @@ const elementPoint = (frameId, selector) =>
 
 const centerOf = (js) => evaluate(`(() => { const r = (${js}).getBoundingClientRect(); return { x: r.left + Math.min(40, r.width / 2), y: r.top + r.height / 2 } })()`)
 
+const selectedCount = () => evaluate(`${EDITOR}.selectedElements.length`)
+const menuOpen = () => exists(TESTID('prototype-context-menu'))
+const hoverMarked = (frameId) =>
+  evaluate(`import('/src/features/prototype/frameChannel.ts').then(async (m) => Boolean(await m.requestFrame(${FRAME_IFRAME(frameId)}, 'locate', { selector: '.__vokia_hover__' })))`)
+const pressEscape = () => send('Input.dispatchKeyEvent', { type: 'keyDown', key: 'Escape', code: 'Escape', windowsVirtualKeyCode: 27 })
+
 async function checkSelection(loginId) {
-  check('a ferramenta padrão é Selecionar', (await evaluate(`${EDITOR}.tool`)) === 'select')
-  await clickAt(await elementPoint(loginId, '#titulo'))
+  check('a ferramenta padrão é Interagir', (await evaluate(`${EDITOR}.tool`)) === 'interact')
+  const title = await elementPoint(loginId, '#titulo')
+  await clickAt(title)
+  check('o botão esquerdo não seleciona nem abre o menu', (await selectedCount()) === 0 && !(await menuOpen()))
+  check('em Interagir o hover não marca o elemento', !(await hoverMarked(loginId)))
+  await clickAt(title, { button: 'right' })
+  check('o botão direito seleciona o elemento sob o cursor e abre o menu', (await selectedCount()) === 1 && (await menuOpen()))
+  await screenshot('prototipo-botao-direito')
+  await pressEscape()
   const button = await elementPoint(loginId, '#entrar')
-  await clickAt(button, { modifiers: SHIFT })
+  await clickAt(button, { button: 'right', modifiers: SHIFT })
+  check('Shift + direito soma à seleção sem abrir o menu', (await selectedCount()) === 2 && !(await menuOpen()), await selectedCount())
   await clickAt(button, { button: 'right' })
-  const menuOpen = await waitUntil(() => exists(`document.querySelector('[role=menu]')`), LOAD_TIMEOUT_MS)
-  check('o botão direito sobre a seleção abre o menu', menuOpen)
-  await evaluate(`[...document.querySelectorAll('[role=menu] [role=menuitem], [role=menu] button')].find((b) => b.textContent.includes('Alterar')).click()`)
-  const placeholder = await waitUntil(() => evaluate(`document.querySelector('[data-testid=prototype-inline-input]')?.placeholder ?? ''`), LOAD_TIMEOUT_MS)
-  check('Shift+clique soma elementos e o menu age sobre todos', String(placeholder).includes('2 elementos'), placeholder)
+  check('o direito sobre a seleção abre o menu dela inteira', (await selectedCount()) === 2 && (await menuOpen()))
+  await press('prototype-menu-edit')
+  const placeholder = await waitUntil(() => evaluate(`${TESTID('prototype-inline-input')}?.placeholder ?? ''`), LOAD_TIMEOUT_MS)
+  check('Alterar age sobre todos os selecionados', String(placeholder).includes('2 elementos'), placeholder)
   await screenshot('prototipo-selecao-multipla')
-  await send('Input.dispatchKeyEvent', { type: 'keyDown', key: 'Escape', code: 'Escape', windowsVirtualKeyCode: 27 })
+  await clickAt(title)
+  check('interagir com o protótipo não descarta o pedido em edição', await exists(TESTID('prototype-inline-input')))
+  await evaluate(`${TESTID('prototype-inline-input')}.focus()`)
+  await pressEscape()
+  await sleep(SETTLE_MS)
+  await clickAt(title, { button: 'right' })
+  await pressEscape()
+  await clickAt(title)
+  check('interagir com o protótipo desfaz a seleção', (await selectedCount()) === 0)
+
+  await clickAt(await centerOf(TESTID('prototype-tool-select')))
+  await clickAt(title)
+  check('em Selecionar o hover marca e o esquerdo seleciona sem abrir o menu', (await hoverMarked(loginId)) && (await selectedCount()) === 1 && !(await menuOpen()))
+  await clickAt(button, { modifiers: SHIFT })
+  check('em Selecionar, Shift + esquerdo soma à seleção', (await selectedCount()) === 2)
+  await screenshot('prototipo-ferramenta-selecionar')
+  await clickAt(await centerOf(TESTID('prototype-tool-interact')))
+  await sleep(SETTLE_MS)
+  check('voltar a Interagir tira a marcação de hover', !(await hoverMarked(loginId)))
+  await clickAt(title)
+}
+
+const livePage = (heading) => `<!DOCTYPE html><html><head><meta charset="UTF-8"><style>body{padding:8px;font-size:18px}button,a,input{display:block;margin:6px;height:30px}</style></head><body>
+<h1 id="titulo">${heading}</h1><button id="somar">Somar</button><p id="total"></p><ul id="lista"></ul>
+<form id="form"><input id="campo" name="campo"><button id="enviar">Enviar</button></form><a id="link" href="/outra-pagina">Outra página</a>
+<script>
+  let total = Number(localStorage.getItem('total') || 0)
+  const show = () => { document.getElementById('total').textContent = 'total ' + total }
+  document.getElementById('lista').innerHTML = '<li>item desenhado pelo script</li>'
+  document.getElementById('somar').addEventListener('click', () => { total += 1; localStorage.setItem('total', total); show() })
+  document.getElementById('somar').addEventListener('contextmenu', () => { total = 99; show() })
+  document.getElementById('campo').addEventListener('input', (e) => { document.getElementById('titulo').textContent = 'digitou ' + e.target.value })
+  show()
+</script></body></html>`
+
+// O iframe tem origem opaca: a ponte devolve a árvore viva, com o que os scripts do protótipo desenharam.
+const liveTree = (frameId) =>
+  evaluate(`import('/src/features/prototype/frameChannel.ts').then(async (m) => JSON.stringify(await m.requestFrame(${FRAME_IFRAME(frameId)}, 'outline')))`)
+const treeShows = (frameId, text) => waitUntil(async () => String(await liveTree(frameId)).includes(text), LOAD_TIMEOUT_MS)
+
+async function checkInteraction(loginId) {
+  const id = 'frame-home'
+  const camera = await evaluate(`${STAGE}.style.transform`)
+  await clickAt(await elementPoint(loginId, '#entrar'))
+  check('o esquerdo num data-go-to navega até a outra tela', (await evaluate(`${STAGE}.style.transform`)) !== camera)
+  await evaluate(`${EDITOR}.actions.fitView()`)
+
+  await putFrame(id, 'Home', livePage('Viva'))
+  check('o script roda com localStorage e desenha a tela', await treeShows(id, 'item desenhado pelo script'), await liveTree(id))
+  await sleep(SETTLE_MS)
+  await clickAt(await elementPoint(id, '#somar'))
+  check('o esquerdo aciona o botão do protótipo', await treeShows(id, 'total 1'))
+  await clickAt(await elementPoint(id, '#somar'), { button: 'right' })
+  check('o direito não chega aos scripts do protótipo', !String(await liveTree(id)).includes('total 99') && (await menuOpen()))
+  await pressEscape()
+  await clickAt(await elementPoint(id, '#campo'))
+  await send('Input.insertText', { text: 'oi' })
+  check('o esquerdo foca o campo e ele aceita texto', await treeShows(id, 'digitou oi'))
+  await clickAt(await elementPoint(id, '#enviar'))
+  await clickAt(await elementPoint(id, '#link'))
+  check('enviar formulário e abrir link não tiram o protótipo da tela', await treeShows(id, 'digitou oi'), await liveTree(id))
+  await screenshot('prototipo-interativo')
+
+  await putFrame(id, 'Home', livePage('Revisada'))
+  const redrawn = (await treeShows(id, 'Revisada')) && (await treeShows(id, 'item desenhado pelo script'))
+  await sleep(SETTLE_MS)
+  await clickAt(await elementPoint(id, '#somar'))
+  check('depois de uma revisão o protótipo continua interativo', redrawn && (await treeShows(id, 'total 1')), await liveTree(id))
+  await evaluate(`${EDITOR}.actions.fitView()`)
   await sleep(SETTLE_MS)
 }
 
@@ -385,6 +466,7 @@ try {
   await checkBarRequest()
   await checkHistory(loginId)
   await checkFrameDrag()
+  await checkInteraction(loginId)
   await checkExport()
   const errors = await evaluate('window.__errs')
   check('sem exceções não tratadas no WebView', errors.length === 0, errors)
