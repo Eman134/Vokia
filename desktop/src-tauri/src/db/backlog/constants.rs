@@ -27,7 +27,7 @@ pub(super) const ORIGIN_USER: &str = "usuario";
 pub(super) const ORIGIN_CONVERSATION: &str = "conversa";
 pub(super) const ORIGIN_AGENT: &str = "agente";
 pub(super) const ORIGINS: &[&str] = &[ORIGIN_USER, ORIGIN_CONVERSATION, ORIGIN_AGENT];
-pub(super) const DONE_COLUMN: &str = "Done";
+pub(in crate::db) const DONE_COLUMN: &str = "Done";
 pub(super) const READY_COLUMN: &str = "Ready";
 // Done é do usuário ou da validação final: o agente não move o card para lá nem para Ready.
 pub const AGENT_FORBIDDEN_COLUMNS: &[&str] = &[READY_COLUMN, DONE_COLUMN];

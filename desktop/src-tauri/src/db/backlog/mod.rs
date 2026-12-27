@@ -16,6 +16,7 @@ mod archive;
 mod removal;
 mod duplicate;
 
+pub(super) use constants::DONE_COLUMN;
 pub use constants::{BACKLOG_LABEL_MAX_CHARS, BACKLOG_PRIORITIES, BOARD_COLUMNS, AGENT_FORBIDDEN_COLUMNS, PLAN_STATES};
 pub use model::{Criterion, Link, GitRefLinkInput, BacklogItem, ItemPlanInput, BacklogSnapshot, NewCard, AgentActor, CardResponsible, CardOperation, CardOutcome, CardResult};
 #[cfg(test)]

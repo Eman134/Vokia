@@ -3,6 +3,7 @@ use std::fs;
 use std::path::PathBuf;
 use std::process::Command;
 use std::sync::atomic::{AtomicU32, Ordering};
+use std::time::Duration;
 
 use serde_json::{json, Value};
 use tauri::Manager;
@@ -10,7 +11,7 @@ use tauri::Manager;
 use super::backlog_tests::{world, Caller, World};
 use crate::agents::Agent;
 use crate::commands::dispatcher::dispatch;
-use crate::db::{ConversationKind, NewProject, StoredTaskResult};
+use crate::db::{ConversationKind, NewEphemeralRoom, NewProject, StoredTaskResult};
 use crate::events::Speaker;
 use crate::session_key::SessionKey;
 use crate::state::AppState;
@@ -18,6 +19,8 @@ use crate::state::AppState;
 static NEXT_REPO: AtomicU32 = AtomicU32::new(0);
 
 const GENERAL: &str = "0";
+const AFTER_CONCLUSION: u64 = 4_000_000_000_000;
+const CLOCK_STEP: Duration = Duration::from_millis(5);
 
 // Falhas que os testes cobrem: contagem vazando para outro projeto, mensagem do usuário contando como novidade,
 // mensagem de card contando também no canal, leitura que volta no tempo, agente marcando como lido no lugar do usuário,
@@ -140,6 +143,60 @@ fn leitura_vale_ate_o_horario_marcado_e_nunca_retrocede() {
         json!({ "projectId": project, "kind": "channel", "reference": GENERAL }),
     );
     assert!(refused.is_error, "só a interface marca como lido");
+}
+
+fn move_as_user(world: &World, project: i64, card: &str, column: &str) {
+    let arguments = json!({ "projectId": project, "id": card, "column": column });
+    tauri::async_runtime::block_on(dispatch(world.app.handle(), None, "move_backlog_item", arguments))
+        .expect("comando registrado")
+        .expect("card movido");
+}
+
+#[test]
+fn thread_de_card_concluida_fica_lida_e_nao_pinga() {
+    let world = world();
+    let project = world.project("a");
+    let leader = world.leader(project);
+    let by_user = world.create(&leader, "Concluída pelo usuário");
+    let by_validation = world.create(&leader, "Concluída pela validação");
+    let open = world.create(&leader, "Segue aberta");
+    for card in [&by_user, &by_validation, &open] {
+        argo_says(&world, project, 10, None, Some(card));
+    }
+
+    move_as_user(&world, project, &by_user, "Done");
+    world.db().close_card(project, &by_validation, "automatico").expect("validação conclui");
+    argo_says(&world, project, AFTER_CONCLUSION, None, Some(&by_user));
+    assert_eq!(unread(&world, &leader), vec![entry("thread", &open, 1)]);
+
+    move_as_user(&world, project, &by_user, "In review");
+    move_as_user(&world, project, &by_validation, "In review");
+    let mut reopened = vec![entry("thread", &by_user, 1), entry("thread", &open, 1)];
+    reopened.sort();
+    assert_eq!(unread(&world, &leader), reopened, "reabrir não ressuscita o que a conclusão marcou como lido");
+}
+
+#[test]
+fn conversa_sem_card_concluida_fica_lida_e_nao_pinga() {
+    let world = world();
+    let project = world.project("a");
+    let leader = world.leader(project);
+    let draft: NewEphemeralRoom =
+        serde_json::from_value(json!({ "kind": "chat", "title": "Feita", "projectId": project })).unwrap();
+    let room = world.db().create_ephemeral_room(&draft).expect("conversa de teste").id;
+    let reply = || {
+        world.db().append_ephemeral_message(&room, "argo", "user", "texto", None, None).expect("resposta de teste");
+    };
+    reply();
+    assert_eq!(unread(&world, &leader), vec![entry("room", &room, 1)]);
+
+    world.db().set_ephemeral_room_concluded(&room, true).expect("concluir");
+    std::thread::sleep(CLOCK_STEP);
+    reply();
+    assert!(unread(&world, &leader).is_empty());
+
+    world.db().set_ephemeral_room_concluded(&room, false).expect("reabrir");
+    assert_eq!(unread(&world, &leader), vec![entry("room", &room, 1)], "só a resposta que chegou depois volta");
 }
 
 #[test]

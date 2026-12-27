@@ -11,6 +11,7 @@ use super::plan_stages::sync_plan_stage_column;
 use super::plans::validate_item;
 use super::rows::{ensure_project, read_items, read_plans, upsert_item};
 use super::super::connection::Db;
+use super::super::conversation_reads::{record_read, ConversationKind};
 use super::super::error::DbError;
 use super::super::sprints::read_sprints;
 
@@ -114,6 +115,9 @@ impl Db {
         )?;
         if changed == 0 {
             return Err(DbError::BacklogItemNotFound(id.to_string()));
+        }
+        if column == DONE_COLUMN {
+            record_read(&tx, Some(project_id), ConversationKind::Thread, id, None)?;
         }
         let stage = sync_plan_stage_column(&tx, project_id, id, column)?;
         refresh_parent_of(&tx, project_id, id)?;

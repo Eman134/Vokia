@@ -98,11 +98,13 @@ export const useUnread = defineStore('unread', () => {
     },
   )
   watch(() => Math.max(0, ...ephemeral.rooms.map((room) => room.lastActivityAt)), scheduleLoad)
+  // Concluir e reabrir mudam o que conta sem chegar mensagem nova.
+  watch(() => ephemeral.rooms.filter((room) => room.isConcluded).map((room) => room.id).join(), scheduleLoad)
 
   // Excluir ou arquivar canal, ou excluir projeto, muda o que conta sem chegar mensagem nova.
   watch(() => [...channels.channels.map((channel) => channel.id), '|', ...projects.projects.map((project) => project.id)].join(), scheduleLoad)
 
-  const unregister = [onEvent('message', scheduleLoad), onEvent('task-result', scheduleLoad)]
+  const unregister = [onEvent('message', scheduleLoad), onEvent('task-result', scheduleLoad), onEvent('backlog-changed', scheduleLoad)]
   onScopeDispose(() => {
     clearTimeout(timer)
     unregister.forEach((off) => off())
