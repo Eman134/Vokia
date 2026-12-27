@@ -652,11 +652,11 @@
       },
       "create_agent": {
         "description": "Cria um agente.",
-        "whenToUse": "Para criar um agente novo (draft aceita cli, model, modelTier, reasoningEffort, followDefaultLlm, fallback, title, description, chatColor, extraDirs, notificationMode, backupMode); o papel precisa existir: informe roleId (veja role_list; vale sobre role, que é o nome) e o provedor, estar configurado."
+        "whenToUse": "Para criar um agente novo (draft aceita cli, model, modelTier, reasoningEffort, followDefaultLlm, fallback, title, description, chatColor, extraDirs, notificationMode, backupMode); o papel precisa existir: informe roleId (veja role_list; vale sobre role, que é o nome) e o provedor, estar configurado. modelTier (basic|intermediate|advanced) é obrigatório com followDefaultLlm true, que é o padrão."
       },
       "update_agent": {
         "description": "Edita um agente.",
-        "whenToUse": "Para alterar nome, papel (roleId), provedor, modelo, esforço de raciocínio (reasoningEffort), title, description, chatColor, extraDirs, notificationMode ou backupMode de um agente existente."
+        "whenToUse": "Para alterar nome, papel (roleId), provedor, modelo, esforço de raciocínio (reasoningEffort), title, description, chatColor, extraDirs, notificationMode ou backupMode de um agente existente. O draft substitui o perfil inteiro; modelTier (basic|intermediate|advanced) é obrigatório com followDefaultLlm true, que é o padrão."
       },
       "delete_agent": {
         "description": "Exclui um agente.",
@@ -683,7 +683,7 @@
         "whenToUse": "Para desfazer todas as trocas temporárias de LLM de uma vez."
       },
       "update_builtin_llm": {
-        "description": "Atualiza o LLM de um agente embutido. Parâmetros: agent (\"ember\"|\"advisor\"), cli, modelTier, model, reasoningEffort, fallback, followDefaultLlm (true segue o provedor principal).",
+        "description": "Atualiza o LLM de um agente embutido. Parâmetros: agent (\"ember\"|\"advisor\"), cli, modelTier, model, reasoningEffort, fallback, followDefaultLlm (true, o padrão, segue o provedor principal e exige modelTier basic|intermediate|advanced).",
         "whenToUse": "Para mudar o LLM do Ember ou do Advisor e a lista de fallback; o Ember exige provedor com ferramentas."
       },
       "role_list": {
@@ -844,7 +844,7 @@
       },
       "save_provider": {
         "description": "Grava a configuração de um provedor.",
-        "whenToUse": "Para criar ou atualizar a configuração de um provedor; o id usa letras, números, hífen ou sublinhado."
+        "whenToUse": "Para criar ou atualizar a configuração de um provedor; o id usa letras, números, hífen ou sublinhado. config.tiers define o modelo de cada nível (basic, intermediate, advanced) e config.tierEfforts, opcional, o esforço padrão de cada um (low, medium, high, xhigh, max). Devolve a configuração gravada."
       },
       "delete_provider": {
         "description": "Remove um provedor.",

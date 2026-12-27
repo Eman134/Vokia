@@ -9,6 +9,7 @@
     "avatarInUse": "Esse avatar já é usado por {name}.",
     "unknownCli": "CLI desconhecida: {cli}.",
     "providerRequired": "Escolha um provedor para o agente ou marque para seguir o LLM padrão.",
+    "modelTierRequired": "O nível do modelo (modelTier: basic, intermediate ou advanced) é obrigatório para o agente que segue o provedor principal.",
     "invalidModel": "Modelo inválido: {model}.",
     "invalidCommand": "Comando inválido: informe um comando válido e com aspas fechadas.",
     "reservedCommandFlag": "A flag {flag} é controlada pelo app e não pode ser usada no comando.",

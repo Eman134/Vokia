@@ -180,6 +180,14 @@ mod shell_tests;
 mod problem_report_tests;
 
 #[cfg(test)]
+#[path = "../../tests/mcp_agent_tier_tests.rs"]
+mod agent_tier_tests;
+
+#[cfg(test)]
+#[path = "../../tests/mcp_provider_efforts_tests.rs"]
+mod provider_efforts_tests;
+
+#[cfg(test)]
 #[path = "../../tests/mcp_btw_tests.rs"]
 mod btw_tests;
 

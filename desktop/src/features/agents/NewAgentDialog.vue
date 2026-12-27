@@ -3,17 +3,18 @@ import { computed, nextTick, onMounted, ref, useId } from 'vue'
 import { useI18n } from 'vue-i18n'
 import UiButton from '../../ui/UiButton.vue'
 import UiCloseButton from '../../ui/UiCloseButton.vue'
+import UiSelect from '../../ui/UiSelect.vue'
 import { trapFocus } from '../backlog/dialogFocus'
 import { renderAvatarArt, resolveAvatarProfile } from '../identities/avatarProfiles'
 import { useAvatarProfiles } from '../identities/useAvatarProfiles'
 import ProviderModelPickerModal from '../providers/ProviderModelPickerModal.vue'
 import type { AgentProfile } from '../team/teamApi'
-import { CANCEL_LABEL, CREATE_LABEL, DIALOG_TITLE, EDIT_TITLE, SAVE_LABEL } from './agentFormCopy'
+import { CANCEL_LABEL, CREATE_LABEL, DIALOG_TITLE, EDIT_TITLE, EFFORT_LEVEL_OPTIONS, SAVE_LABEL } from './agentFormCopy'
 import AgentCommandField from './form/AgentCommandField.vue'
 import AgentFallbackFields from './form/AgentFallbackFields.vue'
 import AgentIdentitySection from './form/AgentIdentitySection.vue'
 import AgentModelFields from './form/AgentModelFields.vue'
-import { SECTION_CLASSES, SECTION_TITLE_CLASSES } from './form/formClasses'
+import { LABEL_CLASSES, SECTION_CLASSES, SECTION_TITLE_CLASSES } from './form/formClasses'
 import { useAgentForm } from './form/useAgentForm'
 
 const props = defineProps<{ agent?: AgentProfile }>()
@@ -106,7 +107,11 @@ onMounted(focusName)
                 <span class="text-small text-muted">{{ t('agents.form.followGlobalHint') }}</span>
               </span>
             </label>
-            <AgentModelFields v-if="!choice.followDefaultLlm.value" :choice="choice" />
+            <div v-if="choice.followDefaultLlm.value" class="flex flex-col gap-1.5">
+              <span :class="LABEL_CLASSES">{{ t('agents.subpanel.followTierLabel') }}</span>
+              <UiSelect v-model="choice.modelTier.value" data-testid="new-agent-follow-tier" :options="EFFORT_LEVEL_OPTIONS" :label="t('agents.subpanel.followTierLabel')" />
+            </div>
+            <AgentModelFields v-else :choice="choice" />
             <AgentFallbackFields ref="fallbackFields" :form="form" />
             <AgentCommandField v-if="!choice.isBuiltin && !choice.followDefaultLlm.value" :form="form" :input-id="`${titleId}-command`" @submit="submit()" />
           </section>

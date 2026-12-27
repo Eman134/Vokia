@@ -1,5 +1,5 @@
 use crate::providers::{
-    validate_reasoning_effort, ProviderConfig,
+    validate_reasoning_effort, ModelTier, ProviderConfig,
     ProviderRegistry,
 };
 
@@ -67,6 +67,14 @@ pub(super) fn own_provider(draft: &AgentDraft, providers: &ProviderRegistry) -> 
         .get(cli)
         .map(Some)
         .map_err(|_| AgentError::UnknownCli(cli.to_string()))
+}
+
+// Fica fora de `validate`, que também lê o arquivo gravado: perfil antigo sem nível é completado, não recusado.
+pub(super) fn require_tier(follows_primary: bool, tier: Option<ModelTier>) -> Result<(), AgentError> {
+    if follows_primary && tier.is_none() {
+        return Err(AgentError::ModelTierRequired);
+    }
+    Ok(())
 }
 
 pub(super) fn validate(

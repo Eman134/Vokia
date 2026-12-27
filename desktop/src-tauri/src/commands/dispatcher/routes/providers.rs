@@ -31,7 +31,7 @@ pub(super) async fn run(call: CommandCall<'_>) -> Result<Value, DispatchError> {
         "set_provider_enabled" => {
             json_result(providers::set_provider_enabled_exec(app, parse_args(arguments)?))
         }
-        "save_provider" => json_result(providers::save_provider_exec(app, parse_args(arguments)?)),
+        "save_provider" => json_result(providers::save_provider_exec(app, parse_args(arguments)?).await),
         "delete_provider" => {
             json_result(providers::delete_provider_exec(app, parse_args(arguments)?))
         }

@@ -1,4 +1,4 @@
-import type { ModelGroupingMode, ReasoningEffort, ReasoningEffortSpec, ModelTiers } from '../../team/teamApi'
+import type { ModelGroupingMode, ReasoningEffort, ReasoningEffortSpec, ModelTiers, TierEfforts } from '../../team/teamApi'
 import type { UsageTone } from '../../usage/usagePlans'
 import type { ProviderConnectionStatus } from '../providersApi'
 
@@ -14,6 +14,7 @@ export interface ProviderCatalogSource {
   freeModels?: readonly string[]
   defaultModel: string
   tiers: ModelTiers
+  tierEfforts?: TierEfforts
   modelGrouping?: ModelGroupingMode
   effort?: ReasoningEffortSpec | null
   supportsFreeWithoutLogin?: boolean
@@ -62,6 +63,7 @@ export interface CollapsedModelItem {
   tierLabels: string[]
   supportedEfforts: ReasoningEffort[]
   defaultEffort: ReasoningEffort | null
+  tierEffort: ReasoningEffort | null
   variantModelByEffort: Partial<Record<ReasoningEffort, string>>
   subGroup: string | null
   limitBadge: ModelLimitBadge | null

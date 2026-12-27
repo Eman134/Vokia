@@ -5,6 +5,8 @@ import { stripModelEffortSuffix } from './reasoningEffort'
 const FREE_SUFFIXES = [':free', '-free', '/free'] as const
 const FREE_WORD = /\bfree\b/
 
+type BucketSource = Pick<ProviderCatalogSource, 'models' | 'freeModels' | 'defaultModel' | 'tiers' | 'effort'>
+
 export interface ModelBucket {
   baseModelId: string
   rawVariants: string[]
@@ -20,13 +22,13 @@ function isFreeModel(modelId: string, explicitFreeModels?: readonly string[]): b
 }
 
 // Todos os ids que o seletor deve oferecer, sem repetir: a lista do provedor, os modelos de cada camada e o ativo.
-function rawModelsOf(provider: ProviderCatalogSource, activeModel: string | null): string[] {
+function rawModelsOf(provider: BucketSource, activeModel: string | null): string[] {
   const candidates = [...provider.models, provider.tiers.advanced, provider.tiers.intermediate, provider.tiers.basic, provider.defaultModel, activeModel]
   return [...new Set(candidates.map((model) => model?.trim()).filter((model): model is string => Boolean(model)))]
 }
 
 // Variantes de esforço de um mesmo modelo viram uma linha só: o provedor declara sufixo ou existe outra variante da mesma base.
-export function bucketModels(provider: ProviderCatalogSource, activeModel: string | null): Map<string, ModelBucket> {
+export function bucketModels(provider: BucketSource, activeModel: string | null): Map<string, ModelBucket> {
   const rawModels = rawModelsOf(provider, activeModel)
   const baseOf = (model: string) => stripModelEffortSuffix(model, provider.effort).baseModelId
   const buckets = new Map<string, ModelBucket>()

@@ -652,11 +652,11 @@
       },
       "create_agent": {
         "description": "Creates an agent.",
-        "whenToUse": "To create a new agent (draft accepts cli, model, modelTier, reasoningEffort, followDefaultLlm, fallback, title, description, chatColor, extraDirs, notificationMode, backupMode); the role must exist: pass roleId (see role_list; it wins over role, the name) and the provider must be configured."
+        "whenToUse": "To create a new agent (draft accepts cli, model, modelTier, reasoningEffort, followDefaultLlm, fallback, title, description, chatColor, extraDirs, notificationMode, backupMode); the role must exist: pass roleId (see role_list; it wins over role, the name) and the provider must be configured. modelTier (basic|intermediate|advanced) is required with followDefaultLlm true, the default."
       },
       "update_agent": {
         "description": "Updates an agent.",
-        "whenToUse": "To update name, role (roleId), provider, model, reasoningEffort, title, description, chatColor, extraDirs, notificationMode, or backupMode of an existing agent."
+        "whenToUse": "To update name, role (roleId), provider, model, reasoningEffort, title, description, chatColor, extraDirs, notificationMode, or backupMode of an existing agent. The draft replaces the whole profile; modelTier (basic|intermediate|advanced) is required with followDefaultLlm true, the default."
       },
       "delete_agent": {
         "description": "Deletes an agent.",
@@ -683,7 +683,7 @@
         "whenToUse": "To clear all temporary LLM overrides at once."
       },
       "update_builtin_llm": {
-        "description": "Updates the LLM of a built-in agent. Parameters: agent (\"ember\"|\"advisor\"), cli, modelTier, model, reasoningEffort, fallback, followDefaultLlm (true follows the primary provider).",
+        "description": "Updates the LLM of a built-in agent. Parameters: agent (\"ember\"|\"advisor\"), cli, modelTier, model, reasoningEffort, fallback, followDefaultLlm (true, the default, follows the primary provider and requires modelTier basic|intermediate|advanced).",
         "whenToUse": "To change Ember's or Advisor's LLM and fallback list; Ember requires a provider with tools."
       },
       "role_list": {
@@ -844,7 +844,7 @@
       },
       "save_provider": {
         "description": "Saves a provider configuration.",
-        "whenToUse": "To create or update a provider configuration; id uses letters, digits, hyphens, or underscores."
+        "whenToUse": "To create or update a provider configuration; id uses letters, digits, hyphens, or underscores. config.tiers sets the model of each tier (basic, intermediate, advanced) and the optional config.tierEfforts sets each one's default effort (low, medium, high, xhigh, max). Returns the saved configuration."
       },
       "delete_provider": {
         "description": "Removes a provider.",

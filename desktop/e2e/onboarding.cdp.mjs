@@ -26,6 +26,8 @@ const PRIMARY_CLI = 'antigravity'
 const BACKUP_CLI = 'claude'
 const DESKTOP = { width: 1440, height: 900 }
 const SMALL = { width: 1024, height: 700 }
+// Tamanho mínimo da janela em tauri.conf.json.
+const NARROWEST = { width: 922, height: 720 }
 // Etapa → página e o que ela destaca. `null` = o cartão fica no canto.
 const PROJECT_STEPS = [
   { id: 'pedido', page: 'work-hub', target: '[data-composer-drop-zone]' },
@@ -179,6 +181,8 @@ async function checkModelsOf(cli, label, expected) {
   await evaluate(`${TIER_INPUTS}[2].focus()`)
   await waitFor(`Boolean(document.querySelector('[role="listbox"] [role="option"]'))`)
   await sleep(SETTLE_MS)
+  const sliders = await evaluate(`${byTestId('onboarding-agent-models')}.querySelectorAll('[data-tier-effort] [role="slider"]').length`)
+  check(`${label}: cada nível tem o controle de esforço`, sliders === 3, sliders)
   const list = await evaluate(`(() => { const list = document.querySelector('[role="listbox"]'); const box = list.getBoundingClientRect(); const field = ${TIER_INPUTS}[2].getBoundingClientRect(); return { options: list.querySelectorAll('[role="option"]').length, inside: box.left >= 0 && box.top >= 0 && box.right <= innerWidth && box.bottom <= innerHeight, apart: box.bottom <= field.top || box.top >= field.bottom, sideScroll: list.scrollWidth > list.clientWidth } })()`)
   check(`${label}: a lista de modelos abre com opções, dentro da janela e sem cobrir o campo`, list.options > 0 && list.inside && list.apart && !list.sideScroll, list)
   await screenshot(`lista-${cli}`)
@@ -189,7 +193,61 @@ async function checkModelsOf(cli, label, expected) {
 // O principal escolhido não é o primeiro da lista: a tela que caísse no "primeiro instalado" mostraria o Claude.
 async function choosePrimaryAndBackup() {
   await click(`select-provider-${PRIMARY_CLI}`)
-  await evaluate(`(() => { const select = ${byTestId('onboarding-fallback-provider')}; const field = select.matches('select') ? select : select.querySelector('select'); field.value = '${BACKUP_CLI}'; field.dispatchEvent(new Event('change', { bubbles: true })) })()`)
+  await waitFor(`Boolean(${byTestId(`onboarding-add-fallback-${BACKUP_CLI}`)})`)
+  check('a cadeia ao lado começa só com o principal', sameJson(await chainOrder(), [PRIMARY_CLI]), await chainOrder())
+  await click(`onboarding-add-fallback-${BACKUP_CLI}`)
+  check('o fallback escolhido aparece abaixo do principal', sameJson(await chainOrder(), [PRIMARY_CLI, BACKUP_CLI]), await chainOrder())
+  await checkSecondFallback()
+  await checkFallbackEffort()
+  for (const viewport of [NARROWEST, DESKTOP]) {
+    await setViewport(viewport)
+    const layout = await evaluate(`(() => { const chain = ${byTestId('onboarding-fallback-chain')}.getBoundingClientRect(); const card = document.querySelector('main').getBoundingClientRect(); return { inside: card.left >= 0 && chain.right <= innerWidth && chain.top >= 0 && chain.bottom <= innerHeight, apart: chain.left >= card.right } })()`)
+    check(`${viewport.width}x${viewport.height}: a cadeia fica ao lado do cartão, dentro da janela`, layout.inside && layout.apart, layout)
+    await screenshot(`fallbacks-${viewport.width}`)
+  }
+}
+
+const chainOrder = () => evaluate(`[...${byTestId('onboarding-fallback-chain')}.querySelectorAll('[data-chain-provider]')].map((link) => link.dataset.chainProvider)`)
+
+const EDIT_DIALOG = byTestId('provider-edit-dialog')
+
+// Clica na ponta direita do trilho, como quem arrasta até o maior esforço.
+async function dragEffortToEnd(slider) {
+  const box = await evaluate(`(() => { const r = ${slider}.getBoundingClientRect(); return { left: r.left + 4, right: r.right - 2, y: r.top + r.height / 2 } })()`)
+  const mouse = (type, x) => send('Input.dispatchMouseEvent', { type, x, y: box.y, button: 'left', buttons: type === 'mouseReleased' ? 0 : 1, clickCount: 1 })
+  await mouse('mousePressed', box.left)
+  await mouse('mouseMoved', (box.left + box.right) / 2)
+  await mouse('mouseMoved', box.right)
+async function checkFallbackEffort() {
+  await click(`onboarding-edit-fallback-${BACKUP_CLI}`)
+  await waitFor(`Boolean(${EDIT_DIALOG})`)
+  const slider = `${EDIT_DIALOG}.querySelector('[data-tier-effort="advanced"] [role="slider"]')`
+  await waitFor(`Boolean(${slider})`)
+  await dragEffortToEnd(slider)
+  check('arrastar o esforço do nível avançado vai até o máximo', (await evaluate(`${slider}.getAttribute('aria-valuenow') === ${slider}.getAttribute('aria-valuemax')`)))
+  await screenshot('esforco-fallback')
+  await clickElement(byTestId('provider-edit-save'))
+  await waitFor(`${EDIT_DIALOG} === null`)
+  const saved = (await invoke('list_providers')).ok.find(({ id }) => id === BACKUP_CLI).tierEfforts
+  check('o esforço padrão do fallback fica gravado por nível', saved?.advanced === 'max' && Boolean(saved.basic) && Boolean(saved.intermediate), saved)
+}
+
+// O segundo fallback depende de haver um terceiro CLI instalado na máquina.
+async function checkSecondFallback() {
+  const second = await evaluate(`document.querySelector('[data-testid^="onboarding-add-fallback-"]')?.dataset.testid.replace('onboarding-add-fallback-', '') ?? null`)
+  if (second === null) return
+  await click(`onboarding-add-fallback-${second}`)
+  check('o segundo fallback entra no fim da cadeia', sameJson(await chainOrder(), [PRIMARY_CLI, BACKUP_CLI, second]), await chainOrder())
+  await screenshot('fallbacks-dois')
+  await click(`select-provider-${second}`)
+  check('promover um fallback a principal o tira dos fallbacks', sameJson(await chainOrder(), [second, BACKUP_CLI]), await chainOrder())
+  await click(`select-provider-${PRIMARY_CLI}`)
+  await click(`onboarding-add-fallback-${second}`)
+  await click(`onboarding-remove-fallback-${second}`)
+  check('remover um fallback o tira da cadeia', sameJson(await chainOrder(), [PRIMARY_CLI, BACKUP_CLI]), await chainOrder())
+}
+
+  await mouse('mouseReleased', box.right)
   await sleep(SETTLE_MS)
 }
 

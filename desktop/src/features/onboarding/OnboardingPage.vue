@@ -10,6 +10,7 @@ import { useProjects } from '../projects/useProjects'
 import { useProfileDraft } from '../profile/useProfileDraft'
 import { useUserProfile } from '../profile/useUserProfile'
 import PerfilStep from './PerfilStep.vue'
+import FallbackChain from './steps/FallbackChain.vue'
 import ProvedoresStep from './steps/ProvedoresStep.vue'
 import ProntoStep from './steps/ProntoStep.vue'
 import { useGuidedTour } from './useGuidedTour'
@@ -20,12 +21,13 @@ type StepId = 'perfil' | 'provedores' | 'pronto'
 interface OnboardingStep {
   id: StepId
   view: Component
+  aside?: Component
   forwardLabelKey: string
 }
 
 const STEPS: readonly OnboardingStep[] = [
   { id: 'perfil', view: PerfilStep, forwardLabelKey: 'onboarding.steps.continue' },
-  { id: 'provedores', view: ProvedoresStep, forwardLabelKey: 'onboarding.steps.continue' },
+  { id: 'provedores', view: ProvedoresStep, aside: FallbackChain, forwardLabelKey: 'onboarding.steps.continue' },
   { id: 'pronto', view: ProntoStep, forwardLabelKey: 'onboarding.steps.startTour' },
 ]
 // Primeiro passo de perfil: nome e foto são salvos juntos ao avançar.
@@ -96,8 +98,8 @@ function leaveWithoutTour(): void {
 </script>
 
 <template>
-  <div class="relative flex min-h-0 min-w-0 flex-1 items-center justify-center overflow-y-auto bg-paper/75 px-4 py-8 text-ink">
-    <main class="flex max-h-full w-[min(600px,100%)] flex-col overflow-hidden rounded-md border border-line bg-surface shadow-paper">
+  <div class="relative grid min-h-0 min-w-0 flex-1 grid-cols-[1fr_minmax(0,600px)_1fr] grid-rows-[minmax(0,1fr)] items-center gap-x-3 overflow-y-auto bg-paper/75 px-4 py-8 text-ink">
+    <main class="col-start-2 flex max-h-full min-w-0 flex-col overflow-hidden rounded-md border border-line bg-surface shadow-paper">
       <header class="flex items-center justify-between gap-3 border-b border-line px-5 py-3">
         <div class="flex items-center gap-2">
           <UiSketchBox bold>
@@ -140,5 +142,7 @@ function leaveWithoutTour(): void {
         </UiButton>
       </footer>
     </main>
+
+    <component :is="current.aside" v-if="current.aside" class="col-start-3 justify-self-start" />
   </div>
 </template>

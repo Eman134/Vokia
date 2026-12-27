@@ -144,12 +144,13 @@ pub(crate) fn resolve_direct_candidate(
         ))
     })?;
     let base_model = resolve_model_for_provider(&provider, None, &profile.model);
-    let model = provider.resolve_model_with_effort(&base_model, profile.reasoning_effort.as_deref());
+    let reasoning_effort = provider.effort_or_default(profile.reasoning_effort.clone(), None, &base_model);
+    let model = provider.resolve_model_with_effort(&base_model, reasoning_effort.as_deref());
     Ok(ResolvedCandidate {
         cli: provider.id.clone(),
         model,
         model_tier: None,
-        reasoning_effort: profile.reasoning_effort.clone(),
+        reasoning_effort,
         command: provider.default_command.clone(),
         provider,
     })
@@ -183,7 +184,9 @@ fn collect_direct_fallback_options(
             target.model_tier,
             target.model.as_deref().unwrap_or_default(),
         );
-        let model = provider.resolve_model_with_effort(&base_model, target.reasoning_effort.as_deref());
+        let reasoning_effort =
+            provider.effort_or_default(target.reasoning_effort.clone(), target.model_tier, &base_model);
+        let model = provider.resolve_model_with_effort(&base_model, reasoning_effort.as_deref());
         if !seen.insert((provider.id.clone(), model.clone())) {
             continue;
         }
@@ -199,7 +202,7 @@ fn collect_direct_fallback_options(
             cli: provider.id.clone(),
             model,
             model_tier: target.model_tier,
-            reasoning_effort: target.reasoning_effort.clone(),
+            reasoning_effort,
             command: provider.default_command.clone(),
             provider,
         });

@@ -19,6 +19,7 @@ pub(super) fn codex() -> ProviderConfig {
         default_model: String::new(),
         models: Vec::new(),
         free_models: Vec::new(),
+        tier_efforts: Default::default(),
         tiers: empty_tiers(),
         supports_mcp: true,
         tool_transport: Some(ToolTransport::McpNative),

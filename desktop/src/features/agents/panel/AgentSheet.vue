@@ -10,8 +10,7 @@ import UiSwitch from '../../../ui/UiSwitch.vue'
 import UiTooltip from '../../../ui/UiTooltip.vue'
 import { useLearningSuggestions } from '../../memory/useLearningSuggestions'
 import { useOrchestration } from '../../orchestration/useOrchestration'
-import { useActiveLlm } from '../../providers/useActiveLlm'
-import type { AgentProfile, ModelTier } from '../../team/teamApi'
+import { DEFAULT_MODEL_TIER, type AgentProfile, type ModelTier } from '../../team/teamApi'
 import { useUsageAnalytics } from '../../usage/useUsageAnalytics'
 import { EFFORT_LEVEL_OPTIONS } from '../agentFormCopy'
 import AgentSettingsRow from '../AgentSettingsRow.vue'
@@ -26,8 +25,6 @@ import type { AgentEditing } from './useAgentEditing'
 import type { AgentSummaries } from './useAgentSummaries'
 
 const UNASSIGNED_SECTION_VALUE = ''
-const NO_TIER_VALUE = ''
-const NO_TIER_PLACEHOLDER = '—'
 const MORE_OPTIONS_BASE_COUNT = 4
 
 const props = defineProps<{ agent: AgentProfile; editing: AgentEditing; summaries: AgentSummaries }>()
@@ -43,7 +40,6 @@ const sections = useAgentSections()
 const navigation = useNavigation()
 const usageAnalytics = useUsageAnalytics()
 const learning = useLearningSuggestions()
-const activeLlm = useActiveLlm()
 const orchestration = useOrchestration()
 const rolesStore = useRoles()
 
@@ -86,8 +82,7 @@ const agentSection = computed<string>({
 })
 
 const followTier = computed<string>({
-  // Sem nível próprio o agente usa o do provedor principal; se este fixa um modelo, não há nível a mostrar.
-  get: () => props.agent.modelTier ?? activeLlm.active.modelTier ?? NO_TIER_VALUE,
+  get: () => props.agent.modelTier ?? DEFAULT_MODEL_TIER,
   set: (value) => void props.editing.setFollowTier(value as ModelTier),
 })
 
@@ -159,7 +154,6 @@ function fromAdvanced(action: () => void): void {
         <UiSelect
           v-model="followTier"
           :options="EFFORT_LEVEL_OPTIONS"
-          :placeholder="followTier ? undefined : NO_TIER_PLACEHOLDER"
           :label="t('agents.subpanel.followTierLabel')"
           :disabled="editing.saving.value"
           data-testid="agent-follow-tier-select"

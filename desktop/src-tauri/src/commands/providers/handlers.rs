@@ -67,8 +67,8 @@ pub async fn set_active_llm(
 }
 
 #[tauri::command]
-pub fn save_provider(app: AppHandle, config: ProviderConfig) -> Result<ProviderConfig, String> {
-    save_provider_exec(&app, SaveProviderArgs { config })
+pub async fn save_provider(app: AppHandle, config: ProviderConfig) -> Result<ProviderConfig, String> {
+    save_provider_exec(&app, SaveProviderArgs { config }).await
 }
 
 #[tauri::command]

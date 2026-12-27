@@ -41,6 +41,7 @@ fn ca1_diagnoses_not_installed_and_installed_signed_out_with_version() {
         default_model: "m1".to_string(),
         models: vec!["m1".to_string()],
         free_models: vec![],
+        tier_efforts: Default::default(),
         tiers: crate::providers::ModelTiers {
             basic: "m1".to_string(),
             intermediate: "m1".to_string(),

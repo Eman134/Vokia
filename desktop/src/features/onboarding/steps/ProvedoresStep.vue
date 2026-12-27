@@ -38,15 +38,15 @@ async function recheckConnections(): Promise<void> {
 onMounted(async () => {
   try {
     await providersStore.load()
-    await recheckConnections()
   } catch {
     // erro já registrado em providersStore.error
   }
   await onboardingLlm.initFromSettings(connectedProviders.value.map((provider) => provider.id))
+  await recheckConnections()
 })
 
 watch(connectedProviders, (list) => {
-  if (!onboardingLlm.defaultCli && list.length > 0) onboardingLlm.defaultCli = list[0].id
+  if (!onboardingLlm.defaultCli && list.length > 0) onboardingLlm.selectPrimary(list[0].id)
 })
 </script>
 
@@ -86,7 +86,7 @@ watch(connectedProviders, (list) => {
           :key="provider.id"
           :provider="provider"
           :selected="onboardingLlm.defaultCli === provider.id"
-          @select="(id) => (onboardingLlm.defaultCli = id)"
+          @select="onboardingLlm.selectPrimary"
         />
       </ul>
     </div>

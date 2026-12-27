@@ -3,12 +3,11 @@ import type { ProviderPlanUsage, UsageLimitEntry } from '../../team/events'
 import type { ModelTier, ReasoningEffort } from '../../team/teamApi'
 import type { CatalogModelSection, CollapsedModelItem, ProviderCatalogSource } from './catalogTypes'
 import { bucketModels, tierKeysOf, type ModelBucket } from './modelBuckets'
-import { normalizeReasoningEffort, orderCanonicalEfforts, ruleEffortsForBaseModel, stripModelEffortSuffix } from './reasoningEffort'
+import { defaultEffortOf, normalizeReasoningEffort, orderCanonicalEfforts, ruleEffortsForBaseModel, stripModelEffortSuffix } from './reasoningEffort'
 import { modelLimitBadge } from './usageLimits'
 
 const PREFIX_GROUPING = 'by-prefix-free-first'
 const SERVICE_SEPARATOR = '/'
-const PREFERRED_DEFAULT_EFFORT: ReasoningEffort = 'medium'
 // "Go" é o nome do plano próprio do provedor (ex.: OpenCode Go), igual em qualquer idioma.
 const OWN_PLAN_SUFFIX = 'Go'
 
@@ -65,11 +64,10 @@ function subGroupOf(bucket: ModelBucket, provider: ProviderCatalogSource, labels
   return slash > 0 ? serviceLabel(bucket.baseModelId.slice(0, slash), provider, labels) : labels.other
 }
 
-function defaultEffortOf(supported: readonly ReasoningEffort[], provider: ProviderCatalogSource): ReasoningEffort | null {
-  if (supported.length === 0) return null
-  const declared = normalizeReasoningEffort(provider.effort?.defaultLevel)
-  if (declared && supported.includes(declared)) return declared
-  return supported.includes(PREFERRED_DEFAULT_EFFORT) ? PREFERRED_DEFAULT_EFFORT : supported[0]
+// Esforço que a pessoa definiu para o nível que usa este modelo.
+function tierEffortOf(tiers: readonly ModelTier[], supported: readonly ReasoningEffort[], provider: ProviderCatalogSource): ReasoningEffort | null {
+  const configured = tiers.map((tier) => normalizeReasoningEffort(provider.tierEfforts?.[tier]))
+  return configured.find((effort) => effort !== null && supported.includes(effort)) ?? null
 }
 
 class SectionBuilder {
@@ -109,6 +107,8 @@ class SectionBuilder {
   private itemOf(bucket: ModelBucket): CollapsedModelItem {
     const provider = this.provider
     const supportedEfforts = orderCanonicalEfforts([...ruleEffortsForBaseModel(bucket.baseModelId, provider.effort), ...bucket.discoveredEfforts])
+    const tiers = tierKeysOf(bucket.rawVariants, provider.tiers)
+    const tierEffort = tierEffortOf(tiers, supportedEfforts, provider)
     const slash = bucket.baseModelId.indexOf(SERVICE_SEPARATOR)
     return {
       providerId: provider.id,
@@ -118,9 +118,10 @@ class SectionBuilder {
       installed: provider.installed,
       selectable: provider.installed,
       isFree: bucket.isFree,
-      tierLabels: tierKeysOf(bucket.rawVariants, provider.tiers).map((tier) => TIER_BADGE_LABELS[tier]),
+      tierLabels: tiers.map((tier) => TIER_BADGE_LABELS[tier]),
       supportedEfforts,
-      defaultEffort: defaultEffortOf(supportedEfforts, provider),
+      defaultEffort: tierEffort ?? defaultEffortOf(supportedEfforts, provider.effort),
+      tierEffort,
       variantModelByEffort: bucket.variantModelByEffort,
       subGroup: this.grouped ? subGroupOf(bucket, provider, this.labels) : null,
       limitBadge: modelLimitBadge({

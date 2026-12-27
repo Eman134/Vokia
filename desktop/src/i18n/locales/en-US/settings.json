@@ -388,6 +388,12 @@
     "tierBasic": "Basic",
     "tierIntermediate": "Intermediate",
     "tierAdvanced": "Advanced",
+    "tierEffort": "Default effort for the {tier} tier",
+    "effortHint": {
+      "low": "Faster, cheaper answers",
+      "medium": "Balances speed and quality",
+      "high": "Uses up usage limits faster"
+    },
     "modeByTier": "By tier",
     "modeSpecificModel": "Specific model",
     "reasonUsageLimit": "Usage limit",

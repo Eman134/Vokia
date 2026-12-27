@@ -14,12 +14,12 @@ pub(super) const ADVISOR: &str = "advisor";
 pub(super) const ARGO: &str = "argo";
 pub(super) const LUMEN: &str = "lumen";
 
-pub(super) const INITIAL_AGENTS: [(&str, &str, &str); 5] = [
-    ("Argo", "agents.catalog.roles.techLead", "quarzo"),
-    ("Lumen", "agents.catalog.roles.frontend", "lume"),
-    ("Flint", "agents.catalog.roles.backend", "vesper"),
-    ("Vigil", "agents.catalog.roles.qa", "selene"),
-    ("Scout", "agents.catalog.roles.researcher", "ambar-ouro"),
+pub(super) const INITIAL_AGENTS: [(&str, &str, &str, ModelTier); 5] = [
+    ("Argo", "agents.catalog.roles.techLead", "quarzo", ModelTier::Advanced),
+    ("Lumen", "agents.catalog.roles.frontend", "lume", ModelTier::Intermediate),
+    ("Flint", "agents.catalog.roles.backend", "vesper", ModelTier::Intermediate),
+    ("Vigil", "agents.catalog.roles.qa", "selene", ModelTier::Intermediate),
+    ("Scout", "agents.catalog.roles.researcher", "ambar-ouro", ModelTier::Intermediate),
 ];
 
 // Id antigo → id novo, nos dados gravados. A mesma tabela alimenta a rotina de migração do banco.
@@ -67,7 +67,7 @@ pub(super) fn builtin(
         avatar: avatar.to_string(),
         cli: String::new(),
         model: String::new(),
-        model_tier: None,
+        model_tier: Some(ModelTier::default()),
         reasoning_effort: None,
         follow_default_llm: true,
         fallback: Vec::new(),
@@ -113,27 +113,15 @@ pub(super) fn builtins(locale: Locale) -> Vec<AgentProfile> {
 pub(super) fn initial_agents(locale: Locale) -> Vec<AgentProfile> {
     INITIAL_AGENTS
         .iter()
-        .map(|(name, role_key, avatar)| AgentProfile {
-            id: Agent(name_key(name)),
-            name: name.to_string(),
-            role: i18n::text(locale, role_key).to_string(),
-            role_id: None,
-            avatar: avatar.to_string(),
-            cli: String::new(),
-            model: String::new(),
-            model_tier: None,
-            reasoning_effort: None,
-            follow_default_llm: true,
-            fallback: Vec::new(),
-            command: String::new(),
-            builtin: false,
-            extra_instructions: String::new(),
-            title: None,
-            description: None,
-            chat_color: None,
-            extra_dirs: Vec::new(),
-            notification_mode: None,
-            backup_mode: None,
+        .map(|(name, role_key, avatar, tier)| {
+            AgentProfile::roster_member(Agent(name_key(name)), name, i18n::text(locale, role_key), avatar.to_string(), *tier)
         })
         .collect()
+}
+
+pub(super) fn initial_tier(id: &Agent) -> ModelTier {
+    INITIAL_AGENTS
+        .iter()
+        .find(|(name, ..)| name_key(name) == id.as_str())
+        .map_or_else(ModelTier::default, |(.., tier)| *tier)
 }

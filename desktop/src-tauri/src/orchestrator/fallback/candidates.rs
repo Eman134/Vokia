@@ -114,11 +114,15 @@ pub fn resolve_candidates_with(
 
     if profile.follow_default_llm {
         if let Some(global) = global_active {
-            // O nível escolhido no agente vale sobre o modelo fixo do provedor global.
-            let (tier, model) = match profile.model_tier {
-                Some(tier) => (Some(tier), String::new()),
-                None => (global.model_tier, global.model.clone().unwrap_or_default()),
+            // O nível escolhido no agente vale sobre o modelo fixo do provedor global, se o provedor tem modelo nesse nível.
+            let has_model = |tier: &ModelTier| {
+                providers.get(&global.cli).is_ok_and(|provider| !provider.tiers.get(*tier).trim().is_empty())
             };
+            let model = match profile.model_tier.filter(has_model) {
+                Some(_) => String::new(),
+                None => global.model.clone().unwrap_or_default(),
+            };
+            let tier = profile.model_tier.or(global.model_tier);
             raw_targets.push((
                 global.cli.clone(),
                 tier,
@@ -218,10 +222,12 @@ pub fn resolve_candidates_with(
         } = if is_free_pick {
             chosen
         } else {
-            let routed = match &policy.route {
+            let mut routed = match &policy.route {
                 Some(route) => route.apply(chosen),
                 None => chosen,
             };
+            // Antes do teto do modo Econômico, para o padrão do nível também respeitá-lo.
+            routed.effort = provider.effort_or_default(routed.effort, routed.tier, &routed.model);
             let user_chosen = policy.route.as_ref().is_some_and(|route| route.user_chosen);
             if user_chosen {
                 routed

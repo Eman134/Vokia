@@ -8,6 +8,7 @@ import type {
   ModelTiers,
   ReasoningEffort,
   ReasoningEffortSpec,
+  TierEfforts,
   ToolTransport,
 } from '../team/teamApi'
 
@@ -180,6 +181,7 @@ export interface ProviderConfig {
   models: string[]
   freeModels?: string[]
   tiers: ModelTiers
+  tierEfforts?: TierEfforts
   supportsMcp: boolean
   toolTransport?: ToolTransport | null
   hasNativeWebSearch?: boolean

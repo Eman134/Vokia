@@ -5,6 +5,7 @@ const EFFORT_VALUES: readonly ReasoningEffort[] = ['low', 'medium', 'high', 'xhi
 // O seletor de esforço só ordena os níveis que todo provedor entende; xhigh aparece só quando a regra o cita.
 const CANONICAL_EFFORT_ORDER: readonly ReasoningEffort[] = ['low', 'medium', 'high', 'max']
 const MAXIMUM_ALIAS = 'maximum'
+const PREFERRED_DEFAULT_EFFORT: ReasoningEffort = 'medium'
 const FALLBACK_SUFFIX_SEPARATORS = ['/', '-'] as const
 
 export const EFFORT_LABELS: Record<ReasoningEffort, string> = {
@@ -25,6 +26,13 @@ export function normalizeReasoningEffort(raw?: string | null): ReasoningEffort |
 export function orderCanonicalEfforts(levels: readonly (string | null | undefined)[]): ReasoningEffort[] {
   const found = new Set(levels.map(normalizeReasoningEffort).filter((level): level is ReasoningEffort => level !== null))
   return CANONICAL_EFFORT_ORDER.filter((level) => found.has(level))
+}
+
+export function defaultEffortOf(supported: readonly ReasoningEffort[], spec: ReasoningEffortSpec | null | undefined): ReasoningEffort | null {
+  if (supported.length === 0) return null
+  const declared = normalizeReasoningEffort(spec?.defaultLevel)
+  if (declared && supported.includes(declared)) return declared
+  return supported.includes(PREFERRED_DEFAULT_EFFORT) ? PREFERRED_DEFAULT_EFFORT : supported[0]
 }
 
 // Níveis de esforço que o provedor declara para o modelo: regra por padrão no nome ou, se valer para todos, os gerais.

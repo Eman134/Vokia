@@ -1,7 +1,7 @@
 // E2E da página Agentes. Uso (via agentes-painel-rodar.sh): node e2e/agentes-painel.cdp.mjs
 // App Tauri real e banco isolado; gestos com mouse e teclado reais do CDP. Cobre filtros, busca, seções
 // (criar, renomear, arrastar agente entre seções), ficha com gravação automática, janela avançada e idioma ao vivo.
-import { dismissCornerOverlays, waitUntil } from './cdp-comum.mjs'
+import { applyLanguage, dismissCornerOverlays, selectBaseProject, waitUntil } from './cdp-comum.mjs'
 import { createVisualRun } from './frontend-visual-comum.mjs'
 
 const OUT_DIR = process.env.OUT_DIR
@@ -18,13 +18,12 @@ const SECTION_NAME = 'Seção E2E'
 const SECTION_RENAMED = 'Seção Renomeada'
 const SEARCH_TEXT = 'painele2e'
 const GLOBALS_JS = `document.querySelector('#app').__vue_app__.config.globalProperties`
-const I18N_JS = `${GLOBALS_JS}.$i18n`
 const T_JS = `${GLOBALS_JS}.$t`
 const ROSTER_JS = `${GLOBALS_JS}.$pinia._s.get('roster')`
 const SECTIONS_JS = `${GLOBALS_JS}.$pinia._s.get('agentSections')`
 const PROVIDERS_JS = `${GLOBALS_JS}.$pinia._s.get('providers')`
 const LIST = `document.querySelector('[data-testid=agents-sectioned-list]')`
-const SHEET = `document.querySelector('aside')`
+const SHEET = `document.querySelector('[data-testid=agent-follow-global]')?.closest('aside')`
 const CARD = (name) => `[...document.querySelectorAll('[data-testid=agents-mini-cards] > button')].find((b) => b.querySelector('b')?.textContent.trim() === ${JSON.stringify(name)})`
 const SECTION_OF_CARD = (name) => `${CARD(name)}?.closest('[data-section-key]')?.dataset.sectionKey ?? null`
 
@@ -44,6 +43,7 @@ const centerOf = (js) =>
   evaluate(`(() => { const e = ${js}; if (!e) return null; const b = e.getBoundingClientRect(); return { x: b.left + b.width / 2, y: b.top + b.height / 2 } })()`)
 const exists = (js) => evaluate(`Boolean(${js})`)
 const activeText = () => evaluate(`document.activeElement?.textContent.trim() ?? ''`)
+const activeLabel = () => evaluate(`document.activeElement?.getAttribute('aria-label') ?? ''`)
 const sheetName = () => evaluate(`${SHEET}?.querySelector('input')?.value ?? null`)
 const cardNames = () => evaluate(`[...document.querySelectorAll('[data-testid=agents-mini-cards] > button b')].map((b) => b.textContent.trim())`)
 
@@ -76,7 +76,7 @@ async function createCustomAgent() {
     const avatar = ['lume', 'ambar', 'vesper'].find((id) => !used.has(id)) ?? 'lume'
     const base = roster.agents.find((agent) => agent.builtin)
     try {
-      const profile = await roster.create({ name: ${JSON.stringify(CUSTOM_NAME)}, role: base.role, avatar, cli: base.cli, model: base.model, command: '', followDefaultLlm: true, fallback: [] })
+      const profile = await roster.create({ name: ${JSON.stringify(CUSTOM_NAME)}, role: base.role, avatar, cli: base.cli, model: base.model, modelTier: 'basic', command: '', followDefaultLlm: true, fallback: [] })
       return { id: profile.id }
     } catch (error) { return { error: String(error) } }
   })()`)
@@ -111,7 +111,7 @@ async function checkCreateSection() {
   await sleep(SETTLE_MS)
   check('"nova seção" abre o formulário com o campo em foco', await evaluate(`document.activeElement?.closest('[data-testid=new-agent-section-form]') !== null`))
   await pressEscape()
-  check('Esc fecha o formulário e devolve o foco ao botão', !(await evaluate(`Boolean(document.querySelector('[data-testid=new-agent-section-form]'))`)) && (await activeText()).includes(newButton), await activeText())
+  check('Esc fecha o formulário e devolve o foco ao botão', !(await evaluate(`Boolean(document.querySelector('[data-testid=new-agent-section-form]'))`)) && (await activeLabel()) === newButton, await activeLabel())
   await clickElement(`document.querySelector('[data-testid=new-agent-section-btn]')`)
   await sleep(SETTLE_MS)
   await typeText(SECTION_NAME)
@@ -145,13 +145,13 @@ async function checkRenameSection(id) {
 async function checkVokiaTeam(otherSectionId) {
   const team = `document.querySelector('[data-testid=agent-section-time-padrao]')`
   const name = await evaluate(`${team}?.querySelector('header button span:nth-child(2)')?.textContent.trim() ?? null`)
-  check('a seção fixa se chama "Vokia Team"', name === 'Vokia Team', name)
+  check('a seção fixa se chama "Vokia"', name === 'Vokia', name)
   const actions = await evaluate(`[...${team}.querySelectorAll('header button[aria-label]')].map((b) => b.getAttribute('aria-label'))`)
   const rename = await translate('agents.sections.rename')
   const remove = await translate('agents.sections.delete')
-  check('o Vokia Team não oferece renomear nem excluir', !actions.includes(rename) && !actions.includes(remove), actions)
+  check('a seção Vokia não oferece renomear nem excluir', !actions.includes(rename) && !actions.includes(remove), actions)
   for (const agent of ['Ember', 'Advisor']) {
-    check(`${agent} começa no Vokia Team`, (await evaluate(SECTION_OF_CARD(agent))) === 'time-padrao', await evaluate(SECTION_OF_CARD(agent)))
+    check(`${agent} começa na seção Vokia`, (await evaluate(SECTION_OF_CARD(agent))) === 'time-padrao', await evaluate(SECTION_OF_CARD(agent)))
   }
   const from = await centerOf(CARD('Ember'))
   const to = await centerOf(`document.querySelector('[data-testid=agent-section-${otherSectionId}] header')`)
@@ -162,7 +162,7 @@ async function checkVokiaTeam(otherSectionId) {
   }
   await mouse('mouseReleased', to.x, to.y)
   await sleep(SETTLE_MS)
-  check('arrastar o Ember não o tira do Vokia Team', (await evaluate(SECTION_OF_CARD('Ember'))) === 'time-padrao', await evaluate(SECTION_OF_CARD('Ember')))
+  check('arrastar o Ember não o tira da seção Vokia', (await evaluate(SECTION_OF_CARD('Ember'))) === 'time-padrao', await evaluate(SECTION_OF_CARD('Ember')))
   await clickElement(CARD('Ember'))
   await sleep(SETTLE_MS)
   await clickElement(`document.querySelector('[data-testid=agent-more-options-toggle]')`)
@@ -207,6 +207,37 @@ async function checkSheetAutosave(agentId) {
   check('"mais opções" mostra a seção do agente na ficha', selectedSection?.includes(SECTION_RENAMED) ?? false, selectedSection)
 }
 
+async function checkFollowTier(agentId) {
+  const select = `document.querySelector('[data-testid=agent-follow-tier-select] select')`
+  const follow = `document.querySelector('[data-testid=agent-follow-global]')`
+  const stored = () => evaluate(`(() => { const a = ${ROSTER_JS}.agents.find((agent) => agent.id === ${JSON.stringify(agentId)}); return { follow: a.followDefaultLlm, tier: a.modelTier ?? null } })()`)
+  const options = await evaluate(`[...${select}.options].map((option) => option.value)`)
+  check('quem segue o provedor principal só tem níveis reais para escolher', options.join() === 'basic,intermediate,advanced' && (await evaluate(`${select}.value`)) === 'basic', options)
+  await evaluate(`(() => { const s = ${select}; s.value = 'advanced'; s.dispatchEvent(new Event('change', { bubbles: true })) })()`)
+  check('trocar o nível na ficha grava no agente', await waitUntil(async () => (await stored()).tier === 'advanced', ROSTER_TIMEOUT_MS), await stored())
+  await screenshot('agentes-nivel')
+
+  await evaluate(`(async () => {
+    const roster = ${ROSTER_JS}
+    const { id, builtin, extraInstructions, ...profile } = roster.agents.find((agent) => agent.id === ${JSON.stringify(agentId)})
+    await roster.update(id, { ...profile, cli: 'claude', model: 'opus', modelTier: null, followDefaultLlm: false })
+  })()`)
+  await sleep(SETTLE_MS)
+  check('com modelo próprio a ficha não pede nível', !(await exists(select)) && (await stored()).tier === null, await stored())
+  await clickElement(follow)
+  await waitUntil(async () => (await stored()).follow, ROSTER_TIMEOUT_MS)
+  check('voltar a seguir o provedor principal já grava um nível', (await stored()).tier === 'intermediate' && (await evaluate(`${select}?.value ?? null`)) === 'intermediate', await stored())
+}
+
+async function checkNewAgentTier() {
+  const tier = `document.querySelector('[data-testid=new-agent-follow-tier] select')`
+  await clickElement(`[...document.querySelectorAll('button')].find((b) => b.textContent.trim() === ${JSON.stringify(await translate('agents.newAgent'))})`)
+  await sleep(SETTLE_MS)
+  check('o diálogo de novo agente pede o nível ao seguir o provedor principal', (await evaluate(`${tier}?.value ?? null`)) === 'intermediate')
+  await screenshot('agentes-novo-nivel')
+  await pressEscape()
+}
+
 async function checkModelPicker() {
   const dialog = `document.querySelector('[data-testid=model-selector-dialog]')`
   const label = await translate('agents.panel.modelLabel')
@@ -236,19 +267,19 @@ async function checkModelPicker() {
   if (!statusSettled && options === 0 && !actionable) unverified(pickerLabel, 'a checagem e a descoberta de modelos dos provedores não terminaram a tempo')
   else check(pickerLabel, rails > 0 && (options > 0 || actionable), { rails, options, actionable })
   await screenshot('agentes-seletor-modelo')
-  const highlightedBefore = await evaluate(`[...document.querySelectorAll('[data-testid=model-selector-option]')].findIndex((o) => o.className.includes('bg-hover '))`)
+  const highlightedBefore = await evaluate(`[...document.querySelectorAll('[data-testid=model-selector-option]')].findIndex((o) => o.classList.contains('bg-surface-2'))`)
   await pressKey('ArrowDown', 'ArrowDown', 40)
-  const highlightedAfter = await evaluate(`[...document.querySelectorAll('[data-testid=model-selector-option]')].findIndex((o) => o.className.includes('bg-hover '))`)
+  const highlightedAfter = await evaluate(`[...document.querySelectorAll('[data-testid=model-selector-option]')].findIndex((o) => o.classList.contains('bg-surface-2'))`)
   info('destaque do teclado', { highlightedBefore, highlightedAfter })
   if (options < 2) unverified('a seta para baixo move o destaque para outro modelo', `o provedor aberto lista ${options} modelo(s)`)
   else check('a seta para baixo move o destaque para outro modelo', highlightedAfter !== highlightedBefore, { highlightedBefore, highlightedAfter })
   await typeText('zz-nenhum-modelo-zz')
   check('a busca sem resultado mostra o aviso de vazio', await exists(`document.querySelector('[data-testid=model-selector-empty]')`))
-  await evaluate(`${I18N_JS}.locale = 'en-US'`)
+  await applyLanguage(evaluate, 'en-US')
   await sleep(SETTLE_MS)
   const empty = await evaluate(`document.querySelector('[data-testid=model-selector-empty]')?.textContent.trim() ?? null`)
   check('o seletor troca de idioma aberto', empty === (await translate('providers.picker.emptySearch')), empty)
-  await evaluate(`${I18N_JS}.locale = 'pt-BR'`)
+  await applyLanguage(evaluate, 'pt-BR')
   await sleep(SETTLE_MS)
   await pressEscape()
   check('Esc fecha o seletor e devolve o foco à linha do modelo', !(await exists(dialog)) && (await activeText()).includes(label), await activeText())
@@ -293,7 +324,7 @@ async function checkAdvancedModal() {
 async function checkLiveLanguage() {
   const chips = () => evaluate(`[...document.querySelectorAll('[data-testid^=agents-domain-chip-] span:first-child')].map((span) => span.textContent.trim())`)
   const portuguese = await chips()
-  await evaluate(`${I18N_JS}.locale = 'en-US'`)
+  await applyLanguage(evaluate, 'en-US')
   await sleep(SETTLE_MS)
   const english = await chips()
   const expected = await translate('agents.panel.filterAll')
@@ -304,7 +335,7 @@ async function checkLiveLanguage() {
   check('a janela avançada também troca de idioma', await evaluate(`[...document.querySelectorAll('[data-testid=agent-advanced-modal] h3')].some((h) => h.textContent.trim() === ${JSON.stringify(heading)})`), heading)
   await screenshot('agentes-en-us')
   await pressEscape()
-  await evaluate(`${I18N_JS}.locale = 'pt-BR'`)
+  await applyLanguage(evaluate, 'pt-BR')
   await sleep(SETTLE_MS)
 }
 
@@ -312,17 +343,23 @@ await cdp.connect()
 await cdp.waitForAppMount()
 await viewport(1600, 1000)
 await sleep(SETTLE_MS)
-await evaluate(`${I18N_JS}.locale = 'pt-BR'`)
+await applyLanguage(evaluate, 'pt-BR')
 await evaluate(`window.__errs = []; window.addEventListener('error', (e) => window.__errs.push(String(e.message))); window.addEventListener('unhandledrejection', (e) => window.__errs.push(String(e.reason)))`)
+// Sem projeto selecionado o app volta da página Agentes para o Work.
+await selectBaseProject(evaluate, { composer: false })
+await dismissCornerOverlays(evaluate)
 await navigate('agentes')
 await sleep(SETTLE_MS * 2)
 // A página abre em Fluxos; o painel testado é a aba Agentes.
-await clickByText(await translate('agents.tabAgents'))
+const agentsTab = `[...document.querySelectorAll('button')].find((b) => b.textContent.trim().startsWith(${JSON.stringify(`${await translate('agents.tabAgents')} (`)}))`
+await waitUntil(() => exists(agentsTab), ROSTER_TIMEOUT_MS)
+await clickElement(agentsTab)
+await sleep(SETTLE_MS)
 const agentId = await createCustomAgent()
 await sleep(SETTLE_MS)
 await waitUntil(() => evaluate(`Boolean(${LIST})`), 5000)
 info('seções carregadas', await evaluate(`(() => { const s = ${GLOBALS_JS}.$pinia._s.get('agentSections'); return s ? { count: s.sections?.length } : 'sem store agentSections' })()`))
-check('a lista vem dividida em seções, com o Vokia Team', await evaluate(`Boolean(${LIST})`))
+check('a lista vem dividida em seções, com a seção Vokia', await evaluate(`Boolean(${LIST})`))
 await screenshot('agentes-inicial')
 await checkDomainFiltersAndSearch()
 const sectionId = await checkCreateSection()
@@ -330,6 +367,8 @@ await checkRenameSection(sectionId)
 await checkVokiaTeam(sectionId)
 await checkDragBetweenSections(sectionId)
 await checkSheetAutosave(agentId)
+await checkFollowTier(agentId)
+await checkNewAgentTier()
 await checkModelPicker()
 await checkSubpanelFocus()
 await checkAdvancedModal()

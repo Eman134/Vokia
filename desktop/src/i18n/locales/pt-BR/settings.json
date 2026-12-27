@@ -388,6 +388,12 @@
     "tierBasic": "Básico",
     "tierIntermediate": "Intermediário",
     "tierAdvanced": "Avançado",
+    "tierEffort": "Esforço padrão do nível {tier}",
+    "effortHint": {
+      "low": "Respostas mais rápidas e econômicas",
+      "medium": "Equilíbrio entre velocidade e qualidade",
+      "high": "Consome limites de uso mais rápido"
+    },
     "modeByTier": "Por nível",
     "modeSpecificModel": "Modelo específico",
     "reasonUsageLimit": "Limite de uso",

@@ -11,7 +11,7 @@ use super::model::{Agent, AgentProfile, BuiltinOverride};
 use super::registry::{AgentRegistry, stored_mut};
 use super::storage::write_file;
 use super::team::{team_of, with_instructions};
-use super::validation::{INSTRUCTIONS_MAX_CHARS, MODEL_MAX_CHARS};
+use super::validation::{require_tier, INSTRUCTIONS_MAX_CHARS, MODEL_MAX_CHARS};
 
 impl AgentRegistry {
 
@@ -29,6 +29,8 @@ impl AgentRegistry {
         let reasoning_effort = validate_reasoning_effort(choice.reasoning_effort.as_deref())
             .map_err(AgentError::InvalidReasoningEffort)?;
         let (cli, model) = own_builtin_llm(id, &builtin_name, &choice, providers)?.unzip();
+        // Sem a escolha explícita, o embutido segue o provedor principal.
+        require_tier(choice.follow_default_llm.unwrap_or(true), choice.model_tier)?;
         let override_cfg = BuiltinOverride {
             cli,
             model,

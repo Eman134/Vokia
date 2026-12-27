@@ -77,16 +77,24 @@ pub(crate) async fn set_active_llm_exec(
     Ok(target)
 }
 
-pub(crate) fn save_provider_exec(
+pub(crate) async fn save_provider_exec(
     app: &AppHandle,
     args: SaveProviderArgs,
 ) -> Result<ProviderConfig, String> {
     let locale = crate::i18n::locale_from_app(app);
-    validate_provider_config(locale, &args.config)?;
-    let saved = app
-        .state::<ProviderRegistry>()
-        .save_provider(args.config)
+    let mut config = args.config;
+    validate_provider_config(locale, &config)?;
+    config.tier_efforts = config.tier_efforts.validated()?;
+    let registry = app.state::<ProviderRegistry>();
+    let efforts_changed = registry
+        .get(&config.id)
+        .is_ok_and(|current| current.tier_efforts != config.tier_efforts);
+    let saved = registry
+        .save_provider(config)
         .map_err(|error| error.to_string())?;
+    if efforts_changed {
+        retire_team_sessions(app).await;
+    }
     if let Some(state) = app.try_state::<AppState>() {
         state.usage.invalidate_provider(&saved.id);
     }
@@ -95,6 +103,16 @@ pub(crate) fn save_provider_exec(
         crate::events::VokiaEvent::ProvidersChanged,
     );
     Ok(saved)
+}
+
+// O esforço é argumento de abertura da CLI: sessão já aberta seguiria com o antigo.
+async fn retire_team_sessions(app: &AppHandle) {
+    let (Some(state), Ok(team)) = (app.try_state::<AppState>(), app.state::<AgentRegistry>().team()) else {
+        return;
+    };
+    for profile in team.profiles() {
+        state.sessions.retire_agent(&profile.id).await;
+    }
 }
 
 pub(crate) fn set_provider_enabled_exec(

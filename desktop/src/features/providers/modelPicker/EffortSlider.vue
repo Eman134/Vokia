@@ -1,5 +1,6 @@
 <script setup lang="ts">
 import { computed, ref } from 'vue'
+import { useI18n } from 'vue-i18n'
 import { EFFORT_LABELS } from '../providerModelCatalog'
 import type { ReasoningEffort } from '../../team/teamApi'
 
@@ -11,12 +12,14 @@ const props = withDefaults(
     compact?: boolean
     inline?: boolean
     highlighted?: boolean
+    label?: string
   }>(),
   {
     disabled: false,
     compact: false,
     inline: false,
     highlighted: false,
+    label: undefined,
   },
 )
 
@@ -26,6 +29,7 @@ const emit = defineEmits<{
   confirm: []
 }>()
 
+const { t } = useI18n()
 const trackRef = ref<HTMLElement | null>(null)
 const dragging = ref(false)
 
@@ -51,9 +55,9 @@ const shortLabel = computed(() => {
 })
 
 const hintText = computed(() => {
-  if (props.modelValue === 'low') return 'Respostas mais rápidas e econômicas'
-  if (props.modelValue === 'medium') return 'Equilíbrio entre velocidade e qualidade'
-  if (isHighCost.value) return 'Consome limites de uso mais rápido'
+  if (props.modelValue === 'low') return t('providers.effortHint.low')
+  if (props.modelValue === 'medium') return t('providers.effortHint.medium')
+  if (isHighCost.value) return t('providers.effortHint.high')
   return ''
 })
 
@@ -147,6 +151,7 @@ function onKeydown(event: KeyboardEvent): void {
       :aria-valuemin="0"
       :aria-valuemax="Math.max(0, levels.length - 1)"
       :aria-valuenow="currentIndex"
+      :aria-label="label"
       :aria-valuetext="EFFORT_LABELS[modelValue]"
       :aria-disabled="disabled"
       class="relative flex h-4 w-20 cursor-pointer items-center rounded-full border border-line bg-surface-2 p-px transition-colors duration-150 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent"
@@ -209,6 +214,7 @@ function onKeydown(event: KeyboardEvent): void {
       :aria-valuemin="0"
       :aria-valuemax="Math.max(0, levels.length - 1)"
       :aria-valuenow="currentIndex"
+      :aria-label="label"
       :aria-valuetext="EFFORT_LABELS[modelValue]"
       :aria-disabled="disabled"
       class="relative flex h-6 cursor-pointer items-center rounded-full border border-line bg-surface-2 p-0.5 transition-colors focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent"

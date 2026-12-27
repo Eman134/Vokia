@@ -665,6 +665,7 @@ fn llm1_adicao_de_provedor_customizado_sem_recompilar_e_persistencia() {
         default_model: "modelo-base".to_string(),
         models: vec!["modelo-base".to_string(), "modelo-avancado".to_string()],
         free_models: vec![],
+        tier_efforts: Default::default(),
         tiers: crate::providers::ModelTiers {
             basic: "modelo-base".to_string(),
             intermediate: "modelo-base".to_string(),
@@ -1386,21 +1387,25 @@ fn mdl1_modelo_especifico_em_active_llm_propaga_para_ember_e_lider_e_faz_fallbac
         ..ember_profile.clone()
     };
     let fresh_state = crate::state::AppState::default();
-    let tiered = crate::orchestrator::fallback::resolve_candidates(
-        &ember,
-        &tiered_profile,
-        &providers,
-        &fresh_state,
-        Some(&global_active),
-        &global_fallback,
-        None,
-    );
-    let opencode = providers.get("opencode").unwrap();
+    let resolve_tiered = || {
+        crate::orchestrator::fallback::resolve_candidates(
+            &ember,
+            &tiered_profile,
+            &providers,
+            &fresh_state,
+            Some(&global_active),
+            &global_fallback,
+            None,
+        )
+    };
+    assert_eq!(resolve_tiered()[0].model, "openai/gpt-5.4-mini", "nível sem modelo cadastrado mantém o modelo do principal");
+
+    let mut opencode = providers.get("opencode").unwrap();
+    opencode.tiers.advanced = "openai/gpt-5.4".to_string();
+    let opencode = providers.save_provider(opencode).expect("níveis do opencode");
+    let tiered = resolve_tiered();
     assert_eq!(tiered[0].cli, "opencode");
-    assert_eq!(
-        tiered[0].model,
-        opencode.tiers.get(crate::providers::ModelTier::Advanced)
-    );
+    assert_eq!(tiered[0].model, "openai/gpt-5.4");
     assert_eq!(tiered[0].command, opencode.default_command);
 }
 
@@ -1724,7 +1729,7 @@ fn llm4_update_builtin_llm_aceita_mcp_e_recusa_sem_mcp() {
             &crate::agents::Agent::ember(),
             BuiltinLlmChoice {
                 cli: Some("claude".to_string()),
-                model_tier: None,
+                model_tier: Some(crate::providers::ModelTier::Advanced),
                 model: Some("opus".to_string()),
                 reasoning_effort: Some("high".to_string()),
                 fallback: vec![],
@@ -1747,6 +1752,7 @@ fn llm4_update_builtin_llm_aceita_mcp_e_recusa_sem_mcp() {
         default_model: "base".to_string(),
         models: vec!["base".to_string()],
         free_models: vec![],
+        tier_efforts: Default::default(),
         tiers: crate::providers::ModelTiers {
             basic: "base".to_string(),
             intermediate: "base".to_string(),
@@ -1975,6 +1981,7 @@ fn req085_evaluate_provider_status_abstract_probe() {
         default_model: "m1".to_string(),
         models: vec!["m1".to_string()],
         free_models: vec![],
+        tier_efforts: Default::default(),
         tiers: crate::providers::ModelTiers {
             basic: "m1".to_string(),
             intermediate: "m1".to_string(),

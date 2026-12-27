@@ -90,7 +90,7 @@ async function createHelper() {
   const vexa = listed.ok?.agents.find((profile) => profile.id === 'vexa')
   if (vexa === undefined) throw new Error(`list_agents sem Vexa: ${JSON.stringify(listed)}`)
   const created = await invoke('create_agent', {
-    draft: { name: HELPER_NAME, role: vexa.role, avatar: HELPER_AVATAR, cli: 'claude', model: HELPER_MODEL, command: 'claude' },
+    draft: { name: HELPER_NAME, role: vexa.role, avatar: HELPER_AVATAR, cli: 'claude', model: HELPER_MODEL, modelTier: 'basic', command: 'claude' },
   })
   if (created.err !== undefined) throw new Error(`create_agent falhou: ${JSON.stringify(created.err)}`)
   await evaluate(`${STORE('roster')}?.load?.()`)

@@ -2,6 +2,8 @@ use rusqlite::{params, Connection};
 
 use crate::agents::{canonical_agent_id, Agent, AgentProfile};
 
+use crate::providers::ModelTier;
+
 use crate::db::error::DbError;
 use crate::db::project_agents::{insert_or_update_agent_row, unique_agent_id};
 
@@ -73,7 +75,7 @@ impl AgentImport {
             avatar: or_default(&agent.avatar, "droplet"),
             cli: agent.cli.clone(),
             model: agent.model.clone(),
-            model_tier: agent.model_tier.clone(),
+            model_tier: agent.model_tier.or_else(|| agent.follow_default_llm.then(ModelTier::default)),
             reasoning_effort: agent.reasoning_effort.clone(),
             follow_default_llm: agent.follow_default_llm,
             fallback: agent.fallback.clone(),

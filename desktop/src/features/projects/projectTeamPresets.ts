@@ -1,5 +1,6 @@
 import packageJson from '../../../package.json' with { type: 'json' }
 import { applyImportBundle } from '../portability/portabilityApi'
+import type { ModelTier } from '../team/teamApi'
 
 type LayerKind = 'planejar' | 'implementar' | 'revisar'
 
@@ -24,6 +25,7 @@ export interface PresetAgentDef {
   role: string
   roleSlug: string
   avatar: string
+  modelTier: ModelTier
   extraInstructions: string
   layerSlug: string
   posX: number
@@ -58,10 +60,10 @@ export const PROJECT_TEAM_PRESETS: readonly ProjectTeamPreset[] = [
       { slug: 'review', name: 'Revisão & QA', kind: 'revisar', position: 2, description: 'Verificação final.' },
     ],
     agents: [
-      { slug: 'argo', name: 'Argo', role: 'Tech Lead', roleSlug: 'tech-lead', avatar: 'argo', extraInstructions: 'Coordene a arquitetura e revise antes de concluir.', layerSlug: 'plan', posX: 120, posY: 160 },
-      { slug: 'flint', name: 'Flint', role: 'Desenvolvedor Backend', roleSlug: 'backend-dev', avatar: 'flint', extraInstructions: 'Foque em confiabilidade, tipos e testes unitários.', layerSlug: 'build', posX: 360, posY: 80 },
-      { slug: 'lumen', name: 'Lumen', role: 'Desenvolvedor Frontend', roleSlug: 'frontend-dev', avatar: 'lumen', extraInstructions: 'Priorize clareza visual, usabilidade e acessibilidade.', layerSlug: 'build', posX: 360, posY: 240 },
-      { slug: 'vigil', name: 'Vigil', role: 'Engenheiro de QA', roleSlug: 'qa-engineer', avatar: 'vigil', extraInstructions: 'Verifique testes, typecheck e possíveis regressões.', layerSlug: 'review', posX: 600, posY: 160 },
+      { slug: 'argo', name: 'Argo', role: 'Tech Lead', roleSlug: 'tech-lead', avatar: 'argo', modelTier: 'advanced', extraInstructions: 'Coordene a arquitetura e revise antes de concluir.', layerSlug: 'plan', posX: 120, posY: 160 },
+      { slug: 'flint', name: 'Flint', role: 'Desenvolvedor Backend', roleSlug: 'backend-dev', avatar: 'flint', modelTier: 'intermediate', extraInstructions: 'Foque em confiabilidade, tipos e testes unitários.', layerSlug: 'build', posX: 360, posY: 80 },
+      { slug: 'lumen', name: 'Lumen', role: 'Desenvolvedor Frontend', roleSlug: 'frontend-dev', avatar: 'lumen', modelTier: 'intermediate', extraInstructions: 'Priorize clareza visual, usabilidade e acessibilidade.', layerSlug: 'build', posX: 360, posY: 240 },
+      { slug: 'vigil', name: 'Vigil', role: 'Engenheiro de QA', roleSlug: 'qa-engineer', avatar: 'vigil', modelTier: 'intermediate', extraInstructions: 'Verifique testes, typecheck e possíveis regressões.', layerSlug: 'review', posX: 600, posY: 160 },
     ],
   },
   {
@@ -81,10 +83,10 @@ export const PROJECT_TEAM_PRESETS: readonly ProjectTeamPreset[] = [
       { slug: 'polish', name: 'Revisão Visual', kind: 'revisar', position: 2, description: 'Checklist de qualidade visual.' },
     ],
     agents: [
-      { slug: 'scout', name: 'Scout', role: 'UX Researcher', roleSlug: 'ux-researcher', avatar: 'scout', extraInstructions: 'Analise fluxos e proponha melhorias de usabilidade.', layerSlug: 'discovery', posX: 120, posY: 160 },
-      { slug: 'lumen', name: 'Lumen', role: 'UI Designer', roleSlug: 'ui-designer', avatar: 'lumen', extraInstructions: 'Crie interfaces limpas com ótima hierarquia visual.', layerSlug: 'craft', posX: 360, posY: 80 },
-      { slug: 'quill', name: 'Quill', role: 'UX Writer', roleSlug: 'ux-writer', avatar: 'quill', extraInstructions: 'Revise títulos, botões e estados vazios.', layerSlug: 'craft', posX: 360, posY: 240 },
-      { slug: 'vigil', name: 'Vigil', role: 'QA Visual', roleSlug: 'visual-qa', avatar: 'vigil', extraInstructions: 'Garanta contraste, alinhamento e consistência.', layerSlug: 'polish', posX: 600, posY: 160 },
+      { slug: 'scout', name: 'Scout', role: 'UX Researcher', roleSlug: 'ux-researcher', avatar: 'scout', modelTier: 'intermediate', extraInstructions: 'Analise fluxos e proponha melhorias de usabilidade.', layerSlug: 'discovery', posX: 120, posY: 160 },
+      { slug: 'lumen', name: 'Lumen', role: 'UI Designer', roleSlug: 'ui-designer', avatar: 'lumen', modelTier: 'advanced', extraInstructions: 'Crie interfaces limpas com ótima hierarquia visual.', layerSlug: 'craft', posX: 360, posY: 80 },
+      { slug: 'quill', name: 'Quill', role: 'UX Writer', roleSlug: 'ux-writer', avatar: 'quill', modelTier: 'basic', extraInstructions: 'Revise títulos, botões e estados vazios.', layerSlug: 'craft', posX: 360, posY: 240 },
+      { slug: 'vigil', name: 'Vigil', role: 'QA Visual', roleSlug: 'visual-qa', avatar: 'vigil', modelTier: 'intermediate', extraInstructions: 'Garanta contraste, alinhamento e consistência.', layerSlug: 'polish', posX: 600, posY: 160 },
     ],
   },
   {
@@ -103,9 +105,9 @@ export const PROJECT_TEAM_PRESETS: readonly ProjectTeamPreset[] = [
       { slug: 'verify', name: 'Revisão', kind: 'revisar', position: 2, description: 'Validação das evidências.' },
     ],
     agents: [
-      { slug: 'scout', name: 'Scout', role: 'Pesquisador Líder', roleSlug: 'lead-researcher', avatar: 'scout', extraInstructions: 'Mapeie fontes e estruture a investigação.', layerSlug: 'scope', posX: 120, posY: 160 },
-      { slug: 'argo', name: 'Argo', role: 'Analista', roleSlug: 'analyst', avatar: 'argo', extraInstructions: 'Compare opções com clareza e rigor técnico.', layerSlug: 'analyze', posX: 360, posY: 160 },
-      { slug: 'vigil', name: 'Vigil', role: 'Revisor', roleSlug: 'reviewer', avatar: 'vigil', extraInstructions: 'Verifique fatos, consistência e clareza.', layerSlug: 'verify', posX: 600, posY: 160 },
+      { slug: 'scout', name: 'Scout', role: 'Pesquisador Líder', roleSlug: 'lead-researcher', avatar: 'scout', modelTier: 'intermediate', extraInstructions: 'Mapeie fontes e estruture a investigação.', layerSlug: 'scope', posX: 120, posY: 160 },
+      { slug: 'argo', name: 'Argo', role: 'Analista', roleSlug: 'analyst', avatar: 'argo', modelTier: 'advanced', extraInstructions: 'Compare opções com clareza e rigor técnico.', layerSlug: 'analyze', posX: 360, posY: 160 },
+      { slug: 'vigil', name: 'Vigil', role: 'Revisor', roleSlug: 'reviewer', avatar: 'vigil', modelTier: 'intermediate', extraInstructions: 'Verifique fatos, consistência e clareza.', layerSlug: 'verify', posX: 600, posY: 160 },
     ],
   },
   {
@@ -124,9 +126,9 @@ export const PROJECT_TEAM_PRESETS: readonly ProjectTeamPreset[] = [
       { slug: 'audit', name: 'Auditoria', kind: 'revisar', position: 2, description: 'Verificação de segurança.' },
     ],
     agents: [
-      { slug: 'argo', name: 'Argo', role: 'SRE Lead', roleSlug: 'sre-lead', avatar: 'argo', extraInstructions: 'Avalie riscos, métricas e plano de rollback.', layerSlug: 'plan', posX: 120, posY: 160 },
-      { slug: 'flint', name: 'Flint', role: 'Engenheiro de Infra', roleSlug: 'infra-eng', avatar: 'flint', extraInstructions: 'Automatize com scripts limpos e idempotentes.', layerSlug: 'execute', posX: 360, posY: 160 },
-      { slug: 'vigil', name: 'Vigil', role: 'Auditor', roleSlug: 'auditor', avatar: 'vigil', extraInstructions: 'Audite segurança, permissões e estabilidade.', layerSlug: 'audit', posX: 600, posY: 160 },
+      { slug: 'argo', name: 'Argo', role: 'SRE Lead', roleSlug: 'sre-lead', avatar: 'argo', modelTier: 'advanced', extraInstructions: 'Avalie riscos, métricas e plano de rollback.', layerSlug: 'plan', posX: 120, posY: 160 },
+      { slug: 'flint', name: 'Flint', role: 'Engenheiro de Infra', roleSlug: 'infra-eng', avatar: 'flint', modelTier: 'intermediate', extraInstructions: 'Automatize com scripts limpos e idempotentes.', layerSlug: 'execute', posX: 360, posY: 160 },
+      { slug: 'vigil', name: 'Vigil', role: 'Auditor', roleSlug: 'auditor', avatar: 'vigil', modelTier: 'advanced', extraInstructions: 'Audite segurança, permissões e estabilidade.', layerSlug: 'audit', posX: 600, posY: 160 },
     ],
   },
   {
@@ -145,9 +147,9 @@ export const PROJECT_TEAM_PRESETS: readonly ProjectTeamPreset[] = [
       { slug: 'edit', name: 'Edição', kind: 'revisar', position: 2, description: 'Revisão final.' },
     ],
     agents: [
-      { slug: 'argo', name: 'Argo', role: 'Estrategista', roleSlug: 'strategist', avatar: 'argo', extraInstructions: 'Alinhe pauta e proposta de valor.', layerSlug: 'brief', posX: 120, posY: 160 },
-      { slug: 'quill', name: 'Quill', role: 'Redator', roleSlug: 'copywriter', avatar: 'quill', extraInstructions: 'Produza texto direto, envolvente e claro.', layerSlug: 'draft', posX: 360, posY: 160 },
-      { slug: 'scout', name: 'Scout', role: 'Editor', roleSlug: 'editor', avatar: 'scout', extraInstructions: 'Revise clareza, precisão e escaneabilidade.', layerSlug: 'edit', posX: 600, posY: 160 },
+      { slug: 'argo', name: 'Argo', role: 'Estrategista', roleSlug: 'strategist', avatar: 'argo', modelTier: 'advanced', extraInstructions: 'Alinhe pauta e proposta de valor.', layerSlug: 'brief', posX: 120, posY: 160 },
+      { slug: 'quill', name: 'Quill', role: 'Redator', roleSlug: 'copywriter', avatar: 'quill', modelTier: 'intermediate', extraInstructions: 'Produza texto direto, envolvente e claro.', layerSlug: 'draft', posX: 360, posY: 160 },
+      { slug: 'scout', name: 'Scout', role: 'Editor', roleSlug: 'editor', avatar: 'scout', modelTier: 'basic', extraInstructions: 'Revise clareza, precisão e escaneabilidade.', layerSlug: 'edit', posX: 600, posY: 160 },
     ],
   },
   {
@@ -166,9 +168,9 @@ export const PROJECT_TEAM_PRESETS: readonly ProjectTeamPreset[] = [
       { slug: 'review', name: 'Revisão', kind: 'revisar', position: 2, description: 'Checagem final.' },
     ],
     agents: [
-      { slug: 'argo', name: 'Argo', role: 'Coordenador', roleSlug: 'coordinator', avatar: 'argo', extraInstructions: 'Planeje antes de executar.', layerSlug: 'plan', posX: 120, posY: 160 },
-      { slug: 'flint', name: 'Flint', role: 'Especialista', roleSlug: 'specialist', avatar: 'flint', extraInstructions: 'Entregue com clareza e qualidade.', layerSlug: 'exec', posX: 360, posY: 160 },
-      { slug: 'vigil', name: 'Vigil', role: 'Revisor', roleSlug: 'reviewer', avatar: 'vigil', extraInstructions: 'Confira se tudo atende ao pedido.', layerSlug: 'review', posX: 600, posY: 160 },
+      { slug: 'argo', name: 'Argo', role: 'Coordenador', roleSlug: 'coordinator', avatar: 'argo', modelTier: 'advanced', extraInstructions: 'Planeje antes de executar.', layerSlug: 'plan', posX: 120, posY: 160 },
+      { slug: 'flint', name: 'Flint', role: 'Especialista', roleSlug: 'specialist', avatar: 'flint', modelTier: 'intermediate', extraInstructions: 'Entregue com clareza e qualidade.', layerSlug: 'exec', posX: 360, posY: 160 },
+      { slug: 'vigil', name: 'Vigil', role: 'Revisor', roleSlug: 'reviewer', avatar: 'vigil', modelTier: 'intermediate', extraInstructions: 'Confira se tudo atende ao pedido.', layerSlug: 'review', posX: 600, posY: 160 },
     ],
   },
 ]
@@ -300,6 +302,7 @@ export function buildTeamPresetBundleJson(playbook: ProjectPlaybook): string {
         avatar: agent.avatar,
         cli: '',
         model: '',
+        modelTier: agent.modelTier,
         followDefaultLlm: true,
         fallback: [],
         extraInstructions: agent.extraInstructions,

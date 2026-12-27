@@ -89,16 +89,16 @@ pub(in crate::db) fn read_agent_row(
         .optional()?)
 }
 
+fn tier_text(tier: ModelTier) -> Option<String> {
+    serde_json::to_string(&tier).ok().map(|text| text.trim_matches('"').to_string())
+}
+
 pub(in crate::db) fn insert_or_update_agent_row(
     conn: &rusqlite::Connection,
     project_id: i64,
     profile: &AgentProfile,
 ) -> Result<(), DbError> {
-    let model_tier = profile
-        .model_tier
-        .as_ref()
-        .and_then(|t| serde_json::to_string(t).ok())
-        .map(|s| s.trim_matches('"').to_string());
+    let model_tier = profile.model_tier.and_then(tier_text);
     let fallback_json = serde_json::to_string(&profile.fallback).unwrap_or_else(|_| "[]".into());
     let extra_dirs_json =
         serde_json::to_string(&profile.extra_dirs).unwrap_or_else(|_| "[]".into());
@@ -158,6 +158,14 @@ impl Db {
         agent_id: &str,
     ) -> Result<Option<AgentProfile>, DbError> {
         read_agent_row(&*self.conn()?, project_id, agent_id)
+    }
+
+    pub fn backfill_project_agent_tiers(&self, tier: ModelTier) -> Result<(), DbError> {
+        self.conn()?.execute(
+            "UPDATE project_agents SET model_tier = ?1 WHERE follow_default_llm = 1 AND model_tier IS NULL",
+            [tier_text(tier)],
+        )?;
+        Ok(())
     }
 
     pub fn seed_project_agents_if_empty(

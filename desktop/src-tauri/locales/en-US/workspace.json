@@ -9,6 +9,7 @@
     "avatarInUse": "That avatar is already used by {name}.",
     "unknownCli": "Unknown CLI: {cli}.",
     "providerRequired": "Choose a provider for the agent or set it to follow the default LLM.",
+    "modelTierRequired": "The model level (modelTier: basic, intermediate, or advanced) is required for an agent that follows the primary provider.",
     "invalidModel": "Invalid model: {model}.",
     "invalidCommand": "Invalid command: provide a valid command with closed quotes.",
     "reservedCommandFlag": "The flag {flag} is managed by the app and cannot be used in the command.",

@@ -19,6 +19,15 @@ fn link_roles_to_agents(role_registry: &roles::RoleRegistry, agents: &agents::Ag
     }
 }
 
+// Antes de copiar o time para os projetos, que herdam o nível de cada agente.
+fn fill_missing_tiers(app: &App) {
+    let primary = crate::orchestrator::fallback::load_global_active_llm(app.handle()).and_then(|active| active.model_tier);
+    tolerate("backfill_tiers", app.state::<agents::AgentRegistry>().backfill_tiers(primary));
+    if let Some(db) = app.state::<DbState>().db() {
+        tolerate("backfill_project_agent_tiers", db.backfill_project_agent_tiers(primary.unwrap_or_default()));
+    }
+}
+
 pub(crate) fn setup(app: &mut App) -> Result<(), Box<dyn Error>> {
     let data_dir = app.path().app_data_dir()?;
     let providers = providers::ProviderRegistry::load(&data_dir);
@@ -54,6 +63,7 @@ pub(crate) fn setup(app: &mut App) -> Result<(), Box<dyn Error>> {
             .register_optional_reader("codex", shared_codex_reader);
     }
     app.manage(DbState::open(&data_dir));
+    fill_missing_tiers(app);
     restore_persisted_state(app);
     // Um anexo nunca enviado é sobra de rascunho; falha na limpeza não pode impedir o app de abrir.
     if let Some(db) = app.state::<DbState>().db() {

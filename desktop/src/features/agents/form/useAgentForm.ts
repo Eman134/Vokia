@@ -1,12 +1,11 @@
 import { computed, ref, watch } from 'vue'
 import { useErrorBalloon } from '../../balloon/useErrorBalloon'
 import { AVATAR_PROFILES } from '../../identities/avatarProfiles'
-import type { AgentDraft, AgentProfile, LlmTarget, ModelTier } from '../../team/teamApi'
+import { DEFAULT_MODEL_TIER, type AgentDraft, type AgentProfile, type LlmTarget, type ModelTier } from '../../team/teamApi'
 import { useRoster } from '../../team/useRoster'
 import { useRoles } from '../useRoles'
 import { useAgentModelChoice } from './useAgentModelChoice'
 
-const DEFAULT_TIER: ModelTier = 'intermediate'
 // O backend recusa o comando com mensagens que citam o comando ou a flag, em qualquer dos idiomas.
 const COMMAND_ERROR_MARKERS = ['comando', 'command', 'flag']
 
@@ -34,7 +33,7 @@ export function useAgentForm(agent: AgentProfile | undefined) {
   const description = ref(agent?.description ?? '')
   const avatar = ref(agent?.avatar ?? firstFreeAvatar(new Set(roster.agents.map((candidate) => candidate.avatar))))
   const fallbackCli = ref(agent?.fallback[0]?.cli ?? '')
-  const fallbackTier = ref<ModelTier>(agent?.fallback[0]?.modelTier ?? DEFAULT_TIER)
+  const fallbackTier = ref<ModelTier>(agent?.fallback[0]?.modelTier ?? DEFAULT_MODEL_TIER)
   const submitting = ref(false)
   // Erro de comando recusado pelo backend: o único que fica junto do campo.
   const failure = ref<string | null>(null)

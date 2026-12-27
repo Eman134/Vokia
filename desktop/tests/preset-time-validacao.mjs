@@ -9,6 +9,7 @@ const { buildTeamPresetBundleJson } = await import('../src/features/projects/pro
 const LAYER_KINDS = ['planejar', 'implementar', 'revisar', 'pesquisar', 'livre']
 const EDGE_KINDS = ['planejar', 'implementar', 'testar', 'revisar', 'pesquisar']
 const EVENTS = ['plano_aprovado', 'tarefa_concluida']
+const MODEL_TIERS = ['basic', 'intermediate', 'advanced']
 const CANVAS_MAX = 1600
 const SAME_LEVEL_TOLERANCE = 38
 
@@ -81,6 +82,7 @@ for (const playbook of ['general', 'dev', 'design', 'research', 'ops', 'content'
     assert.ok(payload.roles.length > 0, 'preset deve incluir roles')
     assert.ok(payload.agents.length > 0, 'preset deve incluir agentes')
     assert.ok(payload.leaderAgentSlug, 'preset deve definir líder')
+    for (const agent of payload.agents) assert.ok(MODEL_TIERS.includes(agent.modelTier), `${agent.slug} sem nível`)
     assert.ok(payload.startX >= 0 && payload.startX <= CANVAS_MAX)
     assert.ok(payload.startY >= 0 && payload.startY <= CANVAS_MAX)
     assert.ok(payload.endX >= 0 && payload.endX <= CANVAS_MAX)

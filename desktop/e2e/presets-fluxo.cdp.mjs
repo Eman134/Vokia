@@ -50,7 +50,10 @@ try {
   await until(`(${STORE('orchestration')}.snapshot?.teams.length ?? 0) === 1`)
   const before = await snapshot(project.id)
 
-  await clickElement(`[...document.querySelectorAll('button')].find((b) => b.textContent.trim() === 'Novo fluxo')`)
+  // A página é carregada sob demanda: os dados chegam antes do botão.
+  const newFlow = `[...document.querySelectorAll('button')].find((b) => b.textContent.trim() === 'Novo fluxo')`
+  await until(`Boolean(${newFlow})`)
+  await clickElement(newFlow)
   await until(`Boolean(${BY_TESTID('team-preset-dev')})`)
   check('Novo fluxo oferece os presets e o fluxo em branco', await evaluate(`${DIALOG}.querySelectorAll('[data-testid^="team-preset-"]').length === 6 && Boolean(${BY_TESTID('new-flow-blank')})`))
   await screenshot('novo-fluxo')
@@ -61,6 +64,9 @@ try {
   check('o fluxo que já existia mantém os mesmos agentes', JSON.stringify(original.members) === JSON.stringify(before.teams[0].members), { before: before.teams, after: after.teams })
   const added = after.teams.find((team) => team.id !== original.id)
   check('o fluxo do preset nasce com o time dele', added.members.length === 4 && !added.members.some((agent) => original.members.includes(agent)), added)
+  const roster = (await invoke('list_agents')).agents.filter((agent) => added.members.includes(agent.id))
+  const tiers = Object.fromEntries(roster.map((agent) => [agent.role, agent.modelTier]))
+  check('cada agente do preset nasce com o nível do papel dele', roster.length === 4 && tiers['Tech Lead'] === 'advanced' && tiers['Engenheiro de QA'] === 'intermediate' && Object.values(tiers).every(Boolean), tiers)
   check('o diálogo fecha depois de aplicar', await evaluate(`!${DIALOG}`))
   await screenshot('dois-fluxos')
 

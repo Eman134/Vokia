@@ -72,6 +72,7 @@ export interface InterruptedRun {
 }
 
 export type ModelTier = 'basic' | 'intermediate' | 'advanced'
+export const DEFAULT_MODEL_TIER: ModelTier = 'intermediate'
 export type ToolTransport = 'none' | 'mcp-native' | 'vokia-cli'
 export type ReasoningEffort = 'low' | 'medium' | 'high' | 'xhigh' | 'max'
 export type EffortMode = 'none' | 'flag' | 'model-suffix'
@@ -98,6 +99,8 @@ export interface ModelTiers {
   intermediate: string
   advanced: string
 }
+
+export type TierEfforts = Partial<Record<ModelTier, ReasoningEffort>>
 
 export interface LlmTarget {
   cli: string

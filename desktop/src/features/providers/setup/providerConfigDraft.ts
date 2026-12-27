@@ -33,6 +33,7 @@ export function cloneConfig(provider: ProviderWithStatus): ProviderConfig {
     ...provider,
     models: [...provider.models],
     tiers: { ...provider.tiers },
+    tierEfforts: { ...provider.tierEfforts },
     reservedFlags: [...provider.reservedFlags],
     rateLimitPatterns: [...provider.rateLimitPatterns],
     modelUnavailablePatterns: [...provider.modelUnavailablePatterns],
