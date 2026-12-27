@@ -37,6 +37,10 @@ fn mcp_mode_teaches_delegate_tool_instead_of_text_marker() {
         rendered.contains("Se request_decision não aparecer"),
         "MCP mode should use decision fallback rule: {rendered}"
     );
+    assert!(
+        rendered.contains("acao_manual") && rendered.contains("próxima ação"),
+        "MCP mode must reinforce request_decision for manual human action and next-action suggestions: {rendered}"
+    );
 }
 
 #[test]
@@ -45,6 +49,10 @@ fn vokia_cli_mode_teaches_cli_delegate_command() {
     assert!(
         rendered.contains("run `vokia-cli delegate"),
         "VokiaCli mode must instruct running vokia-cli delegate: {rendered}"
+    );
+    assert!(
+        rendered.contains("vokia-cli request-decision") && rendered.contains("suggested next actions"),
+        "VokiaCli mode must reinforce request-decision for manual actions and next actions: {rendered}"
     );
     assert!(
         !rendered.contains("@<Name>: <request>"),
@@ -60,8 +68,8 @@ fn text_only_mode_teaches_text_delegation_and_decision_markers() {
         "TextOnly mode must teach @<Name>: <request>: {rendered}"
     );
     assert!(
-        rendered.contains("#decisao"),
-        "TextOnly mode must teach #decisao marker: {rendered}"
+        rendered.contains("#decisao") && rendered.contains("ação humana") && rendered.contains("próximas ações"),
+        "TextOnly mode must teach #decisao marker for human actions and next actions: {rendered}"
     );
     assert!(
         !rendered.contains("chame a ferramenta `delegate`"),
