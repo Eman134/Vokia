@@ -18,7 +18,13 @@ fn next_ephemeral_id() -> String {
 }
 
 const ROOM_COLUMNS: &str = "id, kind, title, project_id, members, instructions, \
-    auto_cleanup_hours, created_at, last_activity_at, is_temporary, provider_id, model, reasoning_effort";
+    auto_cleanup_hours, created_at, last_activity_at, is_temporary, provider_id, model, reasoning_effort, \
+    EXISTS(SELECT 1 FROM settings WHERE key = 'concluded_room:' || ephemeral_rooms.id)";
+
+// Marca na tabela de ajustes: uma coluna nova mudaria a versão do esquema e obrigaria a recriar o banco.
+fn concluded_key(room_id: &str) -> String {
+    format!("concluded_room:{room_id}")
+}
 
 #[derive(Clone, Debug, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase")]
@@ -49,6 +55,7 @@ pub struct EphemeralRoom {
     pub model: Option<String>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub reasoning_effort: Option<String>,
+    pub is_concluded: bool,
 }
 
 impl EphemeralRoom {
@@ -124,6 +131,7 @@ fn room_from_row(row: &Row<'_>) -> rusqlite::Result<EphemeralRoom> {
         provider_id: row.get(10)?,
         model: row.get(11)?,
         reasoning_effort: row.get(12)?,
+        is_concluded: row.get(13)?,
     })
 }
 
@@ -406,9 +414,26 @@ impl Db {
         Ok(rows.collect::<Result<_, _>>()?)
     }
 
+    // Conversa concluída deixa de ser temporária: a limpeza automática a apagaria da lista de concluídas.
+    pub fn set_ephemeral_room_concluded(&self, room_id: &str, concluded: bool) -> Result<EphemeralRoom, DbError> {
+        let mut conn = self.conn()?;
+        let tx = conn.transaction()?;
+        require_room(&tx, room_id)?;
+        if concluded {
+            tx.execute("INSERT OR IGNORE INTO settings (key, value) VALUES (?1, '1')", [concluded_key(room_id)])?;
+            tx.execute("UPDATE ephemeral_rooms SET is_temporary = 0, auto_cleanup_hours = NULL WHERE id = ?1", [room_id])?;
+        } else {
+            tx.execute("DELETE FROM settings WHERE key = ?1", [concluded_key(room_id)])?;
+        }
+        let room = require_room(&tx, room_id)?;
+        tx.commit()?;
+        Ok(room)
+    }
+
     pub fn discard_ephemeral_room(&self, room_id: &str) -> Result<bool, DbError> {
         let conn = self.conn()?;
         let deleted = conn.execute("DELETE FROM ephemeral_rooms WHERE id = ?1", [room_id])?;
+        conn.execute("DELETE FROM settings WHERE key = ?1", [concluded_key(room_id)])?;
         Ok(deleted > 0)
     }
 
@@ -565,6 +590,7 @@ impl Db {
         };
 
         tx.execute("DELETE FROM ephemeral_rooms WHERE id = ?1", [room_id])?;
+        tx.execute("DELETE FROM settings WHERE key = ?1", [concluded_key(room_id)])?;
         tx.commit()?;
         Ok(result)
     }

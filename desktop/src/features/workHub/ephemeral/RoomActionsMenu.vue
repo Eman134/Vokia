@@ -1,7 +1,7 @@
 <script setup lang="ts">
 import { nextTick, ref } from 'vue'
 import { useI18n } from 'vue-i18n'
-import { Pencil, Pin, Settings, SquareKanban, Trash2 } from 'lucide-vue-next'
+import { Check, Pencil, Pin, RotateCcw, Settings, SquareKanban, Trash2 } from 'lucide-vue-next'
 import { INK_FOCUS_CLASSES } from '../../../ui/handDrawn'
 import UiButton from '../../../ui/UiButton.vue'
 import UiModal from '../../../ui/UiModal.vue'
@@ -11,7 +11,7 @@ import { useEphemeral } from './useEphemeral'
 import { useDismiss } from '../../../ui/useDismiss'
 
 const MENU_WIDTH = 232
-const MENU_HEIGHT = 188
+const MENU_HEIGHT = 220
 const VIEWPORT_PADDING = 8
 const ITEM_CLASSES = `flex w-full cursor-pointer items-center gap-2 rounded-md px-2.5 py-1.5 text-left text-caption font-medium transition-colors duration-150 ${INK_FOCUS_CLASSES} motion-reduce:transition-none`
 const DEFAULT_ITEM_CLASSES = 'text-ink hover:bg-hover [&_svg]:text-muted hover:[&_svg]:text-ink'
@@ -57,6 +57,7 @@ function run(action: (room: EphemeralRoom) => void): void {
 }
 
 const makePermanent = (room: EphemeralRoom) => void ephemeral.setTemporary(room.id, false, null)
+const toggleConcluded = (room: EphemeralRoom) => void ephemeral.setConcluded(room.id, !room.isConcluded)
 const openRename = (room: EphemeralRoom) => {
   renamingRoom.value = room
   renameDraft.value = room.title
@@ -96,6 +97,10 @@ defineExpose({ open })
       :style="{ left: `${state.x}px`, top: `${state.y}px`, width: `${MENU_WIDTH}px` }"
       class="fixed z-50 flex flex-col gap-0.5 rounded-md border border-line bg-surface p-1 shadow-paper"
     >
+      <button type="button" role="menuitem" data-testid="room-menu-conclude" :class="[ITEM_CLASSES, DEFAULT_ITEM_CLASSES]" @click="run(toggleConcluded)">
+        <component :is="state.room.isConcluded ? RotateCcw : Check" class="size-3.5 shrink-0" />
+        <span>{{ state.room.isConcluded ? t('team.threads.reopen') : t('team.threads.conclude') }}</span>
+      </button>
       <button type="button" role="menuitem" data-testid="room-menu-rename" :class="[ITEM_CLASSES, DEFAULT_ITEM_CLASSES]" @click="run(openRename)">
         <Pencil class="size-3.5 shrink-0" />
         <span>{{ t('common.rename') }}</span>

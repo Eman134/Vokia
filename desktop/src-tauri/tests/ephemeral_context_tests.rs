@@ -101,6 +101,7 @@ fn matches_room_members_to_registered_flow_and_builds_anchor() {
         provider_id: Some("claude".into()),
         model: None,
         reasoning_effort: None,
+        is_concluded: false,
     };
 
     let matched = match_room_flow(&room, Some(&snapshot)).expect("matched flow");

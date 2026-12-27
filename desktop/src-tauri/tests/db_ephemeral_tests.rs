@@ -159,3 +159,28 @@ fn ephemeral_runs_recover_on_reopen_and_take_is_atomic() {
     drop(db);
     let _ = fs::remove_dir_all(&dir);
 }
+
+#[test]
+fn conversa_concluida_persiste_apos_reabrir_o_banco_e_pode_ser_reaberta() {
+    let dir = crate::test_dirs::temp_dir().join(format!("vokia-ephemeral-concluded-{}", std::process::id()));
+    let _ = fs::remove_dir_all(&dir);
+    let room_id = {
+        let db = Db::open(&dir).expect("abrir banco 1");
+        let draft: NewEphemeralRoom =
+            serde_json::from_value(serde_json::json!({ "kind": "chat", "title": "Feita", "autoCleanupHours": 1 })).unwrap();
+        let room = db.create_ephemeral_room(&draft).expect("criar sala");
+        assert!(!room.is_concluded);
+        let concluded = db.set_ephemeral_room_concluded(&room.id, true).expect("concluir");
+        assert!(concluded.is_concluded && !concluded.is_temporary);
+        room.id
+    };
+
+    let db = Db::open(&dir).expect("abrir banco 2");
+    assert!(db.cleanup_expired_ephemeral_rooms(i64::MAX).unwrap().is_empty());
+    assert!(db.list_ephemeral_rooms().unwrap()[0].is_concluded);
+    assert!(!db.set_ephemeral_room_concluded(&room_id, false).unwrap().is_concluded);
+    assert!(db.set_ephemeral_room_concluded("inexistente", true).is_err());
+
+    drop(db);
+    let _ = fs::remove_dir_all(&dir);
+}

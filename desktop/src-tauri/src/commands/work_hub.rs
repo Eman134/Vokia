@@ -91,6 +91,7 @@ pub(crate) fn global_active_threads(
              WHERE b.parent IS NULL \
                AND (?1 IS NULL OR b.project_id = ?1) \
                AND (COALESCE(NULLIF(b.\"column\", ''), 'Backlog') IN ('In progress', 'In review', 'Ready') \
+                    OR (b.\"column\" = 'Done' AND b.archived_at IS NULL) \
                     OR COALESCE(m.message_count, 0) > 0)",
         )
         .map_err(|e| e.to_string())?;

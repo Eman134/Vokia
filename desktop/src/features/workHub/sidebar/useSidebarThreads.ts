@@ -20,6 +20,7 @@ const ALL_PROJECTS_LIMIT = 4
 const PROJECT_LIMIT = 8
 export const RECENT_SECTION = 'recent'
 export const NO_PROJECT_SECTION = 'no-project'
+export const DONE_SECTION = 'done'
 
 interface EntryBase {
   key: string
@@ -94,7 +95,7 @@ export const useSidebarThreads = defineStore('sidebarThreads', () => {
       projectId: room.projectId,
       project: projectOf(room.projectId),
       title: room.title,
-      status: 'chat',
+      status: room.isConcluded ? 'done' : 'chat',
       lastActivityAt: room.lastActivityAt,
       needsYou: false,
       unread: unread.isUnread({ projectId: room.projectId, kind: 'room', reference: room.id }),
@@ -132,7 +133,7 @@ export const useSidebarThreads = defineStore('sidebarThreads', () => {
 
   const recent = computed<SidebarSection>(() => {
     const list = entries.value
-      .filter((entry) => (filtering.value ? matchesFilter(entry) : entry.status !== 'done'))
+      .filter((entry) => entry.status !== 'done' && matchesFilter(entry))
       .sort(byRecency)
     const visible = limited(list, RECENT_SECTION, RECENT_LIMIT, false)
     return {
@@ -148,7 +149,7 @@ export const useSidebarThreads = defineStore('sidebarThreads', () => {
 
   function sectionOf(project: Project | null, single: boolean): SidebarSection {
     const id = project === null ? NO_PROJECT_SECTION : `project:${project.id}`
-    const list = entries.value.filter((entry) => entry.projectId === (project?.id ?? null) && matchesFilter(entry)).sort(byStatusThenRecency)
+    const list = entries.value.filter((entry) => entry.projectId === (project?.id ?? null) && entry.status !== 'done' && matchesFilter(entry)).sort(byStatusThenRecency)
     const visible = limited(list, id, single ? PROJECT_LIMIT : ALL_PROJECTS_LIMIT, true)
     const busy = list.some((entry) => entry.needsYou || entry.current || entry.status === 'in-progress')
     return {
@@ -167,6 +168,23 @@ export const useSidebarThreads = defineStore('sidebarThreads', () => {
       ? [sectionOf(scope.project, true)]
       : [...orderedProjects.value, null].map((project) => sectionOf(project, false)).filter((section) => section.total > 0),
   )
+
+  // Concluídas saem das outras listas e ficam só aqui, recolhidas até o usuário abrir ou filtrar por elas.
+  const done = computed<SidebarSection>(() => {
+    const list = entries.value
+      .filter((entry) => entry.status === 'done' && matchesFilter(entry) && (scope.project === null || entry.projectId === scope.project.id))
+      .sort(byRecency)
+    const visible = limited(list, DONE_SECTION, PROJECT_LIMIT, true)
+    return {
+      id: DONE_SECTION,
+      project: null,
+      total: list.length,
+      visible,
+      hiddenCount: list.length - visible.length,
+      collapsible: true,
+      open: scope.openSections[DONE_SECTION] ?? filtering.value,
+    }
+  })
 
   function runningCount(projectId?: number): number {
     return workHub.threads.filter((thread) => thread.statusGroup === 'in-progress' && (projectId === undefined || thread.projectId === projectId)).length
@@ -191,5 +209,5 @@ export const useSidebarThreads = defineStore('sidebarThreads', () => {
     else navigation.openRoom(entry.room.id)
   }
 
-  return { entries, hasUnread, orderedProjects, statusCounts, recent, sections, runningCount, isWorking, open }
+  return { entries, hasUnread, orderedProjects, statusCounts, recent, sections, done, runningCount, isWorking, open }
 })

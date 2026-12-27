@@ -130,6 +130,8 @@
     "empty": "No threads here.",
     "showLess": "Show less",
     "seeMore": "See more ({count})",
+    "doneSection": "Done",
+    "doneEmpty": "No completed threads.",
     "recent": "Recent",
     "recentAll": "(all)",
     "recentAllHint": "Recent conversations from every project",

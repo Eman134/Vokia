@@ -12,6 +12,7 @@ import { useWorkHub } from '../../features/workHub/useWorkHub'
 import UiIcon from '../../ui/UiIcon.vue'
 import { useMinuteClock } from '../../ui/useMinuteClock'
 import { ROW_CLASSES, ROW_LIST_CLASSES, SEE_MORE_CLASSES } from './sidebarClasses'
+import SidebarDoneSection from './SidebarDoneSection.vue'
 import SidebarSection from './SidebarSection.vue'
 import SidebarThreadRow, { type EntryMenuRequest } from './SidebarThreadRow.vue'
 import SidebarUnreadChannels from './SidebarUnreadChannels.vue'
@@ -73,7 +74,9 @@ function closeThreadMenu(): void {
     </template>
   </section>
   <SidebarSection v-for="section in threads.sections" :key="section.id" :section="section" :now="now" :open-menu-key="openMenuKey" @menu="onMenu" />
-  <p v-if="threads.sections.length === 0" class="px-2 py-3 text-caption text-muted">{{ t('sidebar.empty') }}</p>
+  <p v-if="threads.sections.length === 0 && threads.done.total === 0" class="px-2 py-3 text-caption text-muted">{{ t('sidebar.empty') }}</p>
+
+  <SidebarDoneSection :now="now" :open-menu-key="openMenuKey" @menu="onMenu" />
 
   <RoomActionsMenu ref="roomMenu" @toggle="openRoomId = $event" />
   <ThreadActionsModal
@@ -84,6 +87,9 @@ function closeThreadMenu(): void {
     :title="threadMenu?.thread.title ?? ''"
     :public-id="threadMenu?.thread.publicId ?? undefined"
     has-card
+    can-conclude
+    :concluded="threadMenu?.thread.statusGroup === 'done'"
+    @concluded-changed="workHub.reloadThreads()"
     :is-active="threadMenu?.thread.statusGroup === 'in-progress'"
     @close="closeThreadMenu"
     @view-card="threadMenu && workHub.viewThreadCard(threadMenu.thread)"
