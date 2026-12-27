@@ -91,6 +91,8 @@ async function seedData() {
 async function checkSidebar() {
   const box = await evaluate(`(() => { const r = ${TESTID('app-sidebar')}.getBoundingClientRect(); return { width: r.width, left: r.left, bottom: r.bottom, inner: innerHeight } })()`)
   check('a sidebar é única e tem largura fixa', box.width === SIDEBAR_WIDTH && box.left === 0 && (await evaluate(`document.querySelectorAll('aside').length`)) === 1, box)
+  check('o projeto que era o único segue selecionado quando chega o segundo', (await until(TESTID('sidebar-tab-threads'))) === true && (await selectedProject()) === PROJECT_A)
+  await pickSwitcher(null)
   const guided = await until(TESTID('empty-feed-flow-guide'))
   check('o app abre no início, com todos os projetos', (await view()) === 'home' && guided === true)
   check('abrir o app não cria conversa', (await evaluate(`${STORE('ephemeral')}.rooms.length`)) === 0)

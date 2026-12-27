@@ -35,7 +35,6 @@ const READ_FAILED_LABEL = computed(() => t('usage.panel.readFailed'))
 const NO_DATA_BADGE_LABEL = computed(() => t('usage.panel.noDataBadge'))
 const UNAVAILABLE_BADGE_LABEL = computed(() => t('usage.panel.unavailableBadge'))
 const NO_DATA_TEXT = computed(() => t('usage.panel.noDataText'))
-const ABOVE_PACE_LABEL = computed(() => t('usage.panel.abovePace'))
 const REFRESH_LABEL = computed(() => t('usage.panel.refresh'))
 
 function hasWindows(provider: ProviderPlanUsage): boolean {
@@ -75,10 +74,6 @@ function paceMarkerClass(window: ProviderUsageWindow): string {
   const pace = paceInfo(window, now.value)
   if (!pace) return 'bg-graphite'
   return pace.status === 'above-pace' ? 'bg-danger' : 'bg-ok'
-}
-
-function isAbovePace(window: ProviderUsageWindow): boolean {
-  return paceInfo(window, now.value)?.status === 'above-pace'
 }
 </script>
 
@@ -197,10 +192,7 @@ function isAbovePace(window: ProviderUsageWindow): boolean {
             </span>
             <span class="text-right font-medium tabular-nums">{{ window.percent }}%</span>
           </span>
-          <span class="flex items-center justify-between gap-2 pl-[56px] text-micro leading-tight text-muted">
-            <span>{{ renewsLabel(window.resetsAt, now) }}</span>
-            <span v-if="isAbovePace(window)" class="font-medium text-warn-text">{{ ABOVE_PACE_LABEL }}</span>
-          </span>
+          <span class="pl-[56px] text-micro leading-tight text-muted">{{ renewsLabel(window.resetsAt, now) }}</span>
         </div>
 
         <div
@@ -219,10 +211,7 @@ function isAbovePace(window: ProviderUsageWindow): boolean {
               >
                 {{ group.label }}
               </span>
-              <span class="flex shrink-0 items-baseline gap-1.5 text-micro text-muted">
-                <span>{{ renewsLabel(group.window.resetsAt, now) }}</span>
-                <span v-if="isAbovePace(group.window)" class="font-medium text-warn-text">{{ ABOVE_PACE_LABEL }}</span>
-              </span>
+              <span class="shrink-0 text-micro text-muted">{{ renewsLabel(group.window.resetsAt, now) }}</span>
             </span>
             <span class="grid grid-cols-[minmax(0,1fr)_32px] items-center gap-1.5 text-tiny leading-none">
               <span

@@ -386,6 +386,9 @@ pub enum VokiaEvent {
         channel_id: Option<i64>,
         #[serde(default, skip_serializing_if = "Option::is_none")]
         room_id: Option<String>,
+        // A tela usa para mostrar a resposta como mensagem da thread antes de o backend gravá-la.
+        #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+        continues_thread: bool,
     },
     #[serde(rename_all = "camelCase")]
     DecisionResolved {

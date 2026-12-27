@@ -377,10 +377,39 @@ fn novos_comandos_aparecem_no_catalogo_de_commands_list() {
     let listed = reply.json()["result"]["commands"].to_string();
     for name in [
         "card_workspace_options",
+        "create_project_worktree",
         "list_github_items",
         "fetch_github_item",
         "set_item_workspace_mode",
     ] {
         assert!(listed.contains(name), "{name} ausente em commands/list");
     }
+}
+
+#[test]
+fn create_project_worktree_cria_worktree_isolado_a_partir_de_ref_base_e_aparece_nas_opcoes() {
+    let scenario = scenario();
+    let created = scenario
+        .call(
+            "create_project_worktree",
+            json!({
+                "projectId": scenario.project_id,
+                "baseRef": "main",
+                "branch": "feat/thread-isolada"
+            }),
+        )
+        .expect("worktree criado");
+    let wt_path = created["path"].as_str().expect("path");
+    assert_eq!(created["branch"], "feat/thread-isolada");
+    assert_eq!(created["baseRef"], "main");
+    assert!(std::path::Path::new(wt_path).is_dir(), "pasta do worktree deve existir: {wt_path}");
+
+    let options = scenario
+        .call("card_workspace_options", json!({ "projectId": scenario.project_id }))
+        .expect("opções atualizadas");
+    let worktrees = options["worktrees"].as_array().expect("worktrees");
+    assert!(
+        worktrees.iter().any(|wt| wt["branch"] == "feat/thread-isolada"),
+        "worktree recém-criado deve aparecer nas opções: {options}"
+    );
 }

@@ -1,6 +1,5 @@
 import { computed } from 'vue'
 import { defineStore } from 'pinia'
-import { useNavigation } from '../../../shell/useNavigation'
 import { GENERAL_CHANNEL_ID, GENERAL_CHANNEL_NAME } from '../../channels/channelRouting'
 import { useUnread } from '../../channels/useUnread'
 import { belongsToThread } from '../../decisions/decisionThread'
@@ -16,9 +15,11 @@ import { useWorkHub } from '../useWorkHub'
 import { THREAD_STATUSES, type SidebarStatus } from './threadStatuses'
 import { useSidebarScope } from './useSidebarScope'
 
+const PINNED_LIMIT = 8
 const RECENT_LIMIT = 5
 const ALL_PROJECTS_LIMIT = 4
 const PROJECT_LIMIT = 8
+export const PINNED_SECTION = 'pinned'
 export const RECENT_SECTION = 'recent'
 export const NO_PROJECT_SECTION = 'no-project'
 export const DONE_SECTION = 'done'
@@ -33,6 +34,7 @@ interface EntryBase {
   needsYou: boolean
   unread: boolean
   current: boolean
+  pinned: boolean
 }
 export type SidebarEntry = EntryBase & ({ kind: 'thread'; thread: GlobalActiveThread } | { kind: 'room'; room: EphemeralRoom })
 
@@ -63,7 +65,6 @@ function byStatusThenRecency(a: SidebarEntry, b: SidebarEntry): number {
 }
 
 export const useSidebarThreads = defineStore('sidebarThreads', () => {
-  const navigation = useNavigation()
   const projects = useProjects()
   const workHub = useWorkHub()
   const ephemeral = useEphemeral()
@@ -81,10 +82,11 @@ export const useSidebarThreads = defineStore('sidebarThreads', () => {
   }
 
   function fromThread(thread: GlobalActiveThread): SidebarEntry {
+    const key = `thread:${thread.projectId}:${thread.itemId}`
     return {
       kind: 'thread',
       thread,
-      key: `thread:${thread.projectId}:${thread.itemId}`,
+      key,
       projectId: thread.projectId,
       project: projectOf(thread.projectId),
       title: thread.title,
@@ -93,14 +95,16 @@ export const useSidebarThreads = defineStore('sidebarThreads', () => {
       needsYou: attention.threadWaits(thread.projectId, thread.itemId),
       unread: unread.isUnread({ projectId: thread.projectId, kind: 'thread', reference: thread.itemId }),
       current: !terminals.workspaceOpen && workHub.isThreadOpen(thread),
+      pinned: workHub.isPinned(key),
     }
   }
 
   function fromRoom(room: EphemeralRoom): SidebarEntry {
+    const key = `room:${room.id}`
     return {
       kind: 'room',
       room,
-      key: `room:${room.id}`,
+      key,
       projectId: room.projectId,
       project: projectOf(room.projectId),
       title: room.title,
@@ -109,6 +113,7 @@ export const useSidebarThreads = defineStore('sidebarThreads', () => {
       needsYou: false,
       unread: unread.isUnread({ projectId: room.projectId, kind: 'room', reference: room.id }),
       current: !terminals.workspaceOpen && workHub.selectedRoom?.id === room.id,
+      pinned: workHub.isPinned(key),
     }
   }
 
@@ -133,6 +138,7 @@ export const useSidebarThreads = defineStore('sidebarThreads', () => {
         needsYou: attention.channelWaits(projectId, channelId),
         unread: unread.isUnread({ projectId, kind: 'channel', reference: String(channelId) }),
         current: !terminals.workspaceOpen && workHub.isChannelOpen(target, projectId),
+        pinned: false,
       }
     })
   })
@@ -163,6 +169,20 @@ export const useSidebarThreads = defineStore('sidebarThreads', () => {
     const current = keepCurrent ? list.find((entry) => entry.current) : undefined
     return current && !shown.includes(current) ? [...shown, current] : shown
   }
+
+  const pinned = computed<SidebarSection<SidebarEntry>>(() => {
+    const list = entries.value.filter((entry) => entry.pinned && matchesFilter(entry)).sort(byRecency)
+    const visible = limited(list, PINNED_SECTION, PINNED_LIMIT, false)
+    return {
+      id: PINNED_SECTION,
+      project: null,
+      total: list.length,
+      visible,
+      hiddenCount: list.length - visible.length,
+      collapsible: true,
+      open: scope.openSections[PINNED_SECTION] ?? true,
+    }
+  })
 
   const recent = computed<SidebarSection<RecentEntry>>(() => {
     const threads = entries.value.filter((entry) => entry.status !== 'done' && matchesFilter(entry))
@@ -239,8 +259,8 @@ export const useSidebarThreads = defineStore('sidebarThreads', () => {
   function open(entry: RecentEntry): void {
     if (entry.kind === 'channel') void workHub.openChannel(entry.target, entry.projectId)
     else if (entry.kind === 'thread') void workHub.openThread(entry.thread)
-    else navigation.openRoom(entry.room.id)
+    else void workHub.openRoom(entry.room.id, entry.room.projectId)
   }
 
-  return { entries, hasUnread, orderedProjects, statusCounts, recent, sections, done, runningCount, isWorking, open }
+  return { entries, hasUnread, orderedProjects, statusCounts, pinned, recent, sections, done, runningCount, isWorking, open }
 })

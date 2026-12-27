@@ -27,6 +27,20 @@ pub(super) fn persist(app: &AppHandle, decision: &PendingDecision) -> Result<u64
     Ok(id as u64)
 }
 
+pub(super) fn update(app: &AppHandle, id: u64, decision: &PendingDecision) -> Result<(), FlowError> {
+    if let Some(db) = app.state::<DbState>().db() {
+        db.update_open_decision(
+            id as i64,
+            decision.kind.as_str(),
+            &decision.title,
+            &decision.detail,
+            &decision.options,
+            &decision.questions,
+        )?;
+    }
+    Ok(())
+}
+
 // Sem banco a resposta ainda segue: só o registro gravado fica aberto e volta no próximo início.
 pub(super) fn resolve(app: &AppHandle, id: u64, answer: Option<&str>) -> Result<(), FlowError> {
     if let Some(db) = app.state::<DbState>().db() {

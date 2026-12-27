@@ -67,12 +67,14 @@ export function summarizeThinking(raw: string, maxChars = DEFAULT_THINKING_CHARS
 
 // Contagem por grupo na ordem do primeiro uso, não por ranking.
 export function activityClauses(tools: readonly ToolActivity[]): string[] {
-  const counts = new Map<ClauseGroup, number>()
+  const counted = new Map<ClauseGroup, Set<ToolActivity | string>>()
   for (const tool of tools) {
     const group = GROUP_OF[tool.category]
-    counts.set(group, (counts.get(group) ?? 0) + 1)
+    // "editou N arquivos" conta arquivos: várias edições no mesmo valem uma.
+    const entry = group === 'edit' && tool.target !== '' ? tool.target : tool
+    counted.set(group, (counted.get(group) ?? new Set()).add(entry))
   }
-  return [...counts].map(([group, count]) => t(`activity.clauses.${group}`, { count }))
+  return [...counted].map(([group, entries]) => t(`activity.clauses.${group}`, { count: entries.size }))
 }
 
 function joinClauses(clauses: readonly string[]): string {

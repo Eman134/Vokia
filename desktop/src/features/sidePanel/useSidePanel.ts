@@ -141,9 +141,9 @@ export const useSidePanel = defineStore('sidePanel', () => {
     if (pty.totalCount === 0) pty.openPalette(null, { inPanel: true })
   }
 
-  async function openArtifact(artifactId: string): Promise<void> {
+  async function openArtifact(artifactId: string, projectId?: number | null): Promise<void> {
     choosing.value = false
-    await tree.openArtifact(artifactId)
+    await tree.openArtifact(artifactId, projectId)
   }
 
   function toggleExpanded(): void {

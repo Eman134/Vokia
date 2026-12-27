@@ -27,6 +27,12 @@ body {
   }
 }
 
+html[data-page-hidden] *,
+html[data-page-hidden] *::before,
+html[data-page-hidden] *::after {
+  animation-play-state: paused !important;
+}
+
 @layer base {
   /* Não use scrollbar-width/scrollbar-color: no Chromium eles desligam os pseudo-elementos abaixo. */
   *::-webkit-scrollbar {

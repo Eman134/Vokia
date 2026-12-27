@@ -87,3 +87,15 @@ test('bloco de anexos em modo direto omite instrucao de delegacao e continua sen
   ])
   assert.ok(agentBlock.endsWith(ATTACHMENTS_FOOTER))
 })
+
+test('em thread com membros o provedor e o modelo vem do mesmo agente', () => {
+  const roster = {
+    agents: [{ id: 'ember', name: 'Ember', cli: 'antigravity', model: 'gemini-helium-medium' }],
+    nameOf: () => 'Ember',
+  }
+  const room = makeRoom({ members: [{ agentId: 'ember', agentName: 'Ember' }], providerId: 'claude', model: null })
+  const target = roomTurnTarget('analisa isso', room, roster)
+  assert.deepEqual([target.providerId, target.model], ['antigravity', 'gemini-helium-medium'])
+  const fixed = roomTurnTarget('analisa isso', { ...room, model: 'opus' }, roster)
+  assert.deepEqual([fixed.providerId, fixed.model], ['claude', 'opus'])
+})

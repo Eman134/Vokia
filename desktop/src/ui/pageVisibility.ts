@@ -3,10 +3,21 @@ import { onScopeDispose, readonly, ref, type Ref } from 'vue'
 const hasDocument = typeof document !== 'undefined'
 const visible = ref(!hasDocument || document.visibilityState !== 'hidden')
 
+function syncPageHiddenAttribute(): void {
+  if (!hasDocument) return
+  document.documentElement.toggleAttribute('data-page-hidden', document.visibilityState === 'hidden')
+}
+
 if (hasDocument) {
+  syncPageHiddenAttribute()
   document.addEventListener('visibilitychange', () => {
     visible.value = document.visibilityState !== 'hidden'
+    syncPageHiddenAttribute()
   })
+}
+
+export function installPageVisibilitySync(): void {
+  syncPageHiddenAttribute()
 }
 
 // Janela à vista: falso minimizada ou só na bandeja.

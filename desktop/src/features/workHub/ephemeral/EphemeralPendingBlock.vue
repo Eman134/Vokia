@@ -8,6 +8,8 @@ import LiveTurnBody from '../../team/LiveTurnBody.vue'
 import { STATE_LABELS } from '../../team/agentStateStyle'
 import { useFeed } from '../../team/useFeed'
 import { useRoster } from '../../team/useRoster'
+import TemporaryOverrideBadge from '../../agents/TemporaryOverrideBadge.vue'
+import { useTemporaryOverrides } from '../../providers/useTemporaryOverrides'
 import EphemeralSenderAvatar from './EphemeralSenderAvatar.vue'
 import { waitsToReadMessage, type PendingEphemeralTurn } from './ephemeralTurnState'
 import { roomProviderLabel } from './roomTurnTarget'
@@ -20,7 +22,6 @@ const props = defineProps<{
   roomId: string
   pendingTurn: PendingEphemeralTurn
   providerId?: string | null
-  providerLabel: string
   model?: string | null
   projectId: number | null
   stopping: boolean
@@ -31,6 +32,7 @@ const emit = defineEmits<{ stop: [] }>()
 const { t } = useI18n()
 const roster = useRoster()
 const feed = useFeed()
+const overrides = useTemporaryOverrides()
 const now = ref(Date.now())
 let stopTimer: (() => void) | null = null
 
@@ -69,10 +71,13 @@ const agent = computed(() => {
 const directProviderId = computed(() => (agent.value ? null : props.pendingTurn.providerId || props.providerId || props.pendingTurn.targetAgentId))
 const agentName = computed(() => agent.value?.name ?? roomProviderLabel(directProviderId.value))
 const agentRole = computed(() => agent.value?.role ?? '')
+const override = computed(() => (agent.value ? overrides.byAgent(agent.value.id) : undefined))
+// Provedor e modelo saem da mesma fonte: o turno, ou a sala enquanto ele não diz quem responde.
 const modelMeta = computed(() => {
-  const model = props.pendingTurn.model || props.model
+  const { providerId, model } = props.pendingTurn.providerId ? props.pendingTurn : props
   if (directProviderId.value) return model ?? ''
-  return model ? `${props.providerLabel} · ${model}` : props.providerLabel
+  const label = roomProviderLabel(providerId ?? null)
+  return model ? `${label} · ${model}` : label
 })
 const liveStepLabel = computed(() => props.pendingTurn.activity?.currentStepLabel?.trim() || undefined)
 const statusLabel = computed(() => {
@@ -93,11 +98,17 @@ const statusLabel = computed(() => {
   >
     <EphemeralSenderAvatar :agent-id="pendingTurn.targetAgentId" :provider-id="directProviderId" live />
     <div class="flex min-w-0 flex-1 flex-col gap-1">
-      <div class="flex flex-wrap items-baseline gap-x-2 gap-y-0.5 text-caption text-muted">
+      <div class="flex flex-wrap items-center gap-x-2 gap-y-0.5 text-caption text-muted">
         <span class="font-semibold text-ink">{{ agentName }}</span>
         <span v-if="agentRole" class="text-small text-muted">{{ agentRole }}</span>
         <time class="text-small tabular-nums text-muted">{{ formatMsgTime(pendingTurn.startedAt) }}</time>
         <span v-if="modelMeta" class="text-small text-muted">· {{ modelMeta }}</span>
+        <TemporaryOverrideBadge
+          v-if="agent && override"
+          :override="override"
+          :restoring="Boolean(overrides.restoring[agent.id])"
+          @restore="overrides.restore(agent.id)"
+        />
         <button
           type="button"
           class="inline-flex shrink-0 cursor-pointer items-center gap-1 rounded-sm border border-line bg-surface px-1.5 py-0.5 text-tiny font-medium text-danger transition-opacity duration-150 hover:bg-danger-soft disabled:cursor-not-allowed disabled:opacity-40 motion-reduce:transition-none"

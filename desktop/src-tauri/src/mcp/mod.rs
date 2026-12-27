@@ -228,6 +228,10 @@ mod search_workspace_tests;
 mod call_recap_tests;
 
 #[cfg(test)]
+#[path = "../../tests/mcp_thread_error_tests.rs"]
+mod thread_error_tests;
+
+#[cfg(test)]
 #[path = "../../tests/mcp_provider_commands_tests.rs"]
 mod provider_commands_tests;
 #[cfg(test)]
@@ -237,6 +241,10 @@ mod provider_setup_tests;
 #[cfg(test)]
 #[path = "../../tests/mcp_unread_tests.rs"]
 mod unread_tests;
+
+#[cfg(test)]
+#[path = "../../tests/mcp_pinned_threads_tests.rs"]
+mod pinned_threads_tests;
 
 #[cfg(test)]
 #[path = "../../tests/mcp_portability_tests.rs"]

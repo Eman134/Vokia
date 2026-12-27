@@ -262,7 +262,7 @@
     "offline": "Sem conexão",
     "pendingStatus": "{names} está {state} | {names} estão {state}",
     "activity": {
-      "openHint": "Clique para abrir o arquivo",
+      "hiddenLines": "mais {count} linha | mais {count} linhas",
       "occurrences": "{count} ocorrências"
     },
     "executionMode": {
@@ -562,6 +562,8 @@
       "subthreadCount": "{count} subthread(s)",
       "actionsAria": "Opções da thread {title}",
       "modalTitle": "Opções da thread",
+      "pin": "Fixar",
+      "unpin": "Desafixar",
       "conclude": "Concluir",
       "reopen": "Reabrir",
       "viewCard": "Visualizar card",
@@ -724,6 +726,15 @@
     "searchRefs": "Buscar refs...",
     "noRefsFound": "Nenhuma ref encontrada.",
     "selectRefTitle": "Selecionar branch ou worktree",
+    "newWorktree": "Novo worktree",
+    "createWorktreeTitle": "Criar worktree isolado",
+    "worktreeBaseLabel": "A partir de",
+    "worktreeBranchLabel": "Nome da branch (opcional)",
+    "worktreeBranchPlaceholder": "ex.: feat/minha-tarefa",
+    "worktreeCreateAction": "Criar worktree",
+    "worktreeCreating": "Criando…",
+    "worktreeCancel": "Cancelar",
+    "worktreeActiveBadge": "worktree",
     "you": "Você",
     "messageSending": "Enviando…",
     "agentSending": "Enviando…",

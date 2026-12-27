@@ -93,13 +93,24 @@ impl DecisionRoute {
     }
 }
 
+#[cfg(test)]
 pub async fn answer_decision(
     app: &AppHandle,
     state: &AppState,
     id: u64,
     answer: &str,
 ) -> Result<(), FlowError> {
-    let (decision, round_text) = take_answerable(app, state, id, answer)?;
+    answer_decision_in_room(app, state, id, answer, None).await
+}
+
+pub async fn answer_decision_in_room(
+    app: &AppHandle,
+    state: &AppState,
+    id: u64,
+    answer: &str,
+    expected_room_id: Option<&str>,
+) -> Result<(), FlowError> {
+    let (decision, round_text) = take_answerable(app, state, id, answer, expected_room_id)?;
     let project_id = decision.project_id;
     let result = apply_decision_answer(app, state, id, decision, answer, round_text).await;
     release_held(app, state, project_id);
@@ -107,14 +118,19 @@ pub async fn answer_decision(
 }
 
 // Devolver sem motivo é recusado com a decisão ainda aberta: só some depois de aceita.
+// Quando a tela informa a thread (`expected_room_id`), recusa se a decisão pertencer a outra thread.
 fn take_answerable(
     app: &AppHandle,
     state: &AppState,
     id: u64,
     answer: &str,
+    expected_room_id: Option<&str>,
 ) -> Result<(PendingDecision, Option<String>), FlowError> {
     let mut decisions = state.decisions.lock().map_err(|_| FlowError::DecisionsPoisoned)?;
     let pending = decisions.get(&id).ok_or(FlowError::UnknownDecision)?;
+    if !matches_expected_room(pending.room_id.as_deref(), expected_room_id) {
+        return Err(FlowError::UnknownDecision);
+    }
     if motive_prefix(pending).is_some_and(|prefix| answers_without_motive(answer, prefix)) {
         return Err(DbError::ReturnMotiveRequired.into());
     }
@@ -122,6 +138,13 @@ fn take_answerable(
         .then(|| questionnaire::answers_text(locale_from_app(app), &pending.title, &pending.questions, answer))
         .transpose()?;
     Ok((decisions.remove(&id).ok_or(FlowError::UnknownDecision)?, round_text))
+}
+
+pub(crate) fn matches_expected_room(actual: Option<&str>, expected: Option<&str>) -> bool {
+    let Some(expected) = expected.map(str::trim).filter(|id| !id.is_empty()) else {
+        return true;
+    };
+    actual == Some(expected)
 }
 
 fn motive_prefix(pending: &PendingDecision) -> Option<&'static str> {

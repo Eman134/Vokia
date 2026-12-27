@@ -214,6 +214,18 @@ pub(in crate::commands::dispatcher) fn schema_set_project_card_settings(_locale:
     )
 }
 
+pub(in crate::commands::dispatcher) fn schema_create_project_worktree(_locale: Locale) -> Value {
+    obj_schema(
+        json!({
+            "projectId": { "type": "integer" },
+            "baseRef": { "type": "string" },
+            "branch": { "type": "string" },
+            "name": { "type": "string" },
+        }),
+        &["projectId"],
+    )
+}
+
 pub(in crate::commands::dispatcher) fn schema_prepare_item_workspace(_locale: Locale) -> Value {
     obj_schema(
         json!({
@@ -268,6 +280,16 @@ pub(in crate::commands::dispatcher) fn schema_id_required(_locale: Locale) -> Va
 
 pub(in crate::commands::dispatcher) fn schema_pin_project(_locale: Locale) -> Value {
     obj_schema(json!({ "id": { "type": ["integer", "null"], "description": "ID do projeto a fixar, ou null para desafixar." } }), &[])
+}
+
+pub(in crate::commands::dispatcher) fn schema_set_thread_pinned(_locale: Locale) -> Value {
+    obj_schema(
+        json!({
+            "key": { "type": "string", "description": "Chave da thread: thread:<projectId>:<itemId> ou room:<roomId>." },
+            "pinned": { "type": "boolean" },
+        }),
+        &["key", "pinned"],
+    )
 }
 
 pub(in crate::commands::dispatcher) fn schema_inspect_folder(_locale: Locale) -> Value {

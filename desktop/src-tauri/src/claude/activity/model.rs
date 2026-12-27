@@ -1,3 +1,4 @@
+use crate::commands::workspace_tree::WorkspaceDiffLine;
 use crate::orchestrator::turn_plan::TurnPlan;
 use serde::Deserialize;
 use serde::Serialize;
@@ -67,6 +68,15 @@ pub struct ToolChange {
     pub added: String,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub removed: Option<String>,
+    // Diff numerado do resultado; enquanto não chega, a tela usa o trecho antigo e o novo.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub lines: Vec<WorkspaceDiffLine>,
+    #[serde(default, skip_serializing_if = "is_zero")]
+    pub hidden_lines: u32,
+}
+
+fn is_zero(count: &u32) -> bool {
+    *count == 0
 }
 
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]

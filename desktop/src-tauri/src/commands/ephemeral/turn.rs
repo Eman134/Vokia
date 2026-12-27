@@ -10,12 +10,13 @@ use crate::orchestrator::ephemeral_progress::{publish_recap, resume_prompt, sett
 use crate::orchestrator::ephemeral_routing::find_explicit_mention;
 use crate::orchestrator::ephemeral_runtime::{
     clear_ephemeral_in_flight, discard_interrupted_ephemeral_turn, find_steer_target,
-    list_active_ephemeral_turns_state, list_interrupted_ephemeral_turns_state, mark_ephemeral_in_flight,
-    take_interrupted_ephemeral_turn, InFlightEphemeralTurn,
+    list_active_ephemeral_turns_state, list_interrupted_ephemeral_turns_state, lock_ephemeral_room,
+    mark_ephemeral_in_flight, take_interrupted_ephemeral_turn, InFlightEphemeralTurn,
 };
 use crate::permissions::{ExecutionMode, ExecutionOrigin};
 use crate::state::AppState;
 
+use super::errors::record_turn_error;
 use super::room_turn::{RoomMessage, RoomTurn, USER};
 use super::{
     EphemeralTurnFinishedEvent, EphemeralTurnResult, EphemeralUserMessageEvent,
@@ -69,14 +70,19 @@ pub(crate) async fn resume_ephemeral_from_decision(
     } else {
         format!("@{agent_id} {}", reply.shown)
     };
-    let message = RoomMessage {
+    let mut message = RoomMessage {
         room_id,
         text,
         prompt: reply.prompt,
         cwd_override: None,
         recorded: false,
     };
-    execute_ephemeral_turn(&app, message, None).await
+    // Serializa por thread: impede que duas respostas de decisão rodem duas instâncias ao mesmo tempo.
+    let _room_guard = lock_ephemeral_room(&message.room_id).await;
+    // Ninguém espera este retorno e a tela já mostra o envio: sem o evento, ela ficaria em "Enviando…".
+    let turn = open_room_turn(&app, &mut message)
+        .inspect_err(|error| emit_turn_finished(&app, &message.room_id, Some(error.clone()), None))?;
+    run_room_turn(&app, turn, message, None).await
 }
 
 // Reenvia o que o agente que parou tinha recebido: a mensagem do usuário ou o pedido delegado a ele.
@@ -258,14 +264,36 @@ pub(super) async fn execute_ephemeral_turn(
     mut message: RoomMessage,
     execution_mode: Option<ExecutionMode>,
 ) -> Result<EphemeralTurnResult, String> {
+    let _room_guard = lock_ephemeral_room(&message.room_id).await;
+    let turn = open_room_turn(app, &mut message)?;
+    run_room_turn(app, turn, message, execution_mode).await
+}
+
+fn open_room_turn<'a>(app: &'a AppHandle, message: &mut RoomMessage) -> Result<RoomTurn<'a>, String> {
     message.text = message.text.trim().to_string();
     if message.text.is_empty() {
         return Err(i18n::text(locale_from_app(app), "ephemeral.emptyMessage").to_string());
     }
-    let db_state = app.state::<DbState>();
-    let db = db_state.require().map_err(|error| error.to_string())?;
+    let db = app.state::<DbState>().inner().require().map_err(|error| error.to_string())?;
+    RoomTurn::open(app, db, message)
+}
+
+fn emit_turn_finished(app: &AppHandle, room_id: &str, error: Option<String>, interrupted: Option<InFlightEphemeralTurn>) {
+    record_turn_error(app, room_id, error.as_deref());
+    let _ = app.emit(
+        EPHEMERAL_TURN_FINISHED_EVENT,
+        EphemeralTurnFinishedEvent { room_id: room_id.to_string(), error, interrupted },
+    );
+}
+
+async fn run_room_turn(
+    app: &AppHandle,
+    turn: RoomTurn<'_>,
+    message: RoomMessage,
+    execution_mode: Option<ExecutionMode>,
+) -> Result<EphemeralTurnResult, String> {
+    let db = turn.db;
     let room_id = message.room_id.clone();
-    let turn = RoomTurn::open(app, db, &message)?;
 
     // O modo escolhido vale só para esta thread; sem escolha, ela segue o do projeto.
     let permissions = &app.state::<AppState>().permissions;
@@ -282,17 +310,13 @@ pub(super) async fn execute_ephemeral_turn(
             execution_mode: Some(permissions.mode(app, &origin)),
             agent_id: Some(turn.member.agent_id.clone()),
             agent_name: Some(turn.member.agent_name.clone()),
-            provider_id: turn
-                .room
-                .provider_id
-                .clone()
-                .or_else(|| Some(turn.member.profile.cli.clone())),
-            model: (!turn.member.profile.model.is_empty())
-                .then(|| turn.member.profile.model.clone())
-                .or_else(|| turn.room.model.clone()),
+            provider_id: (!turn.member.profile.cli.is_empty()).then(|| turn.member.profile.cli.clone()),
+            model: (!turn.member.profile.model.is_empty()).then(|| turn.member.profile.model.clone()),
             started_at: now_millis(),
         },
     );
+    // O erro anterior não pode reaparecer se o app fechar no meio deste turno.
+    record_turn_error(app, &room_id, None);
     let stop = turn.stop.clone();
     let mut result = turn.run(&message).await;
     let mut interrupted = None;
@@ -312,13 +336,6 @@ pub(super) async fn execute_ephemeral_turn(
         Ok(res) => res.error.clone(),
         Err(err) => Some(err.clone()),
     };
-    let _ = app.emit(
-        EPHEMERAL_TURN_FINISHED_EVENT,
-        EphemeralTurnFinishedEvent {
-            room_id,
-            error: finished_error,
-            interrupted,
-        },
-    );
+    emit_turn_finished(app, &room_id, finished_error, interrupted);
     result
 }

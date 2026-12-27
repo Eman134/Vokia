@@ -1,4 +1,5 @@
 mod delegation;
+mod errors;
 mod room_turn;
 mod rooms;
 mod title;
@@ -75,6 +76,7 @@ pub struct EphemeralTurnResult {
 
 pub(crate) use room_turn::{emit_assistant_message, post_agent_message};
 pub(crate) use title::{apply_agent_title, extract_thread_title};
+pub use errors::*;
 pub use rooms::*;
 pub use turn::*;
 

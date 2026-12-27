@@ -18,6 +18,7 @@ mod conversation_reads;
 mod decisions;
 mod error;
 mod ephemeral;
+mod ephemeral_errors;
 mod ephemeral_runs;
 mod free_id;
 mod inbox_acks;
@@ -28,6 +29,7 @@ mod bootstrap;
 mod orch_events;
 mod orchestration;
 mod permission_rules;
+mod pinned_threads;
 mod portability;
 mod project_agents;
 mod project_roles;
@@ -85,6 +87,7 @@ pub use channels::Channel;
 pub use ephemeral::{
     EphemeralMember, EphemeralMessage, EphemeralRoom, NewEphemeralRoom, PromoteEphemeralResult,
 };
+pub use ephemeral_errors::EphemeralRoomError;
 pub use ephemeral_runs::{
     EphemeralProgress, InFlightEphemeralTurn, EPHEMERAL_RUN_INTERRUPTED, EPHEMERAL_RUN_RUNNING,
 };

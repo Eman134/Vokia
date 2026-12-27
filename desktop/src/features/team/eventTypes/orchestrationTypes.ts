@@ -64,6 +64,7 @@ export interface VokiaDecision {
   itemId: string | null
   channelId?: number
   roomId?: string | null
+  continuesThread?: boolean
 }
 
 export interface VokiaDecisionResolved {

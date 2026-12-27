@@ -45,6 +45,49 @@ pub async fn list_global_active_threads(app: AppHandle) -> Result<Vec<GlobalActi
     .map_err(|e| e.to_string())?
 }
 
+#[derive(Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub(crate) struct SetThreadPinnedArgs {
+    pub key: String,
+    pub pinned: bool,
+}
+
+pub(crate) fn list_pinned_threads_exec(app: &AppHandle) -> Result<Vec<String>, String> {
+    let state = app.state::<DbState>();
+    let db = state.require().map_err(|e| e.to_string())?;
+    db.list_pinned_threads().map_err(|e| e.to_string())
+}
+
+#[tauri::command]
+pub async fn list_pinned_threads(app: AppHandle) -> Result<Vec<String>, String> {
+    tauri::async_runtime::spawn_blocking(move || list_pinned_threads_exec(&app))
+        .await
+        .map_err(|e| e.to_string())?
+}
+
+pub(crate) fn set_thread_pinned_exec(
+    app: &AppHandle,
+    args: SetThreadPinnedArgs,
+) -> Result<Vec<String>, String> {
+    let state = app.state::<DbState>();
+    let db = state.require().map_err(|e| e.to_string())?;
+    db.set_thread_pinned(&args.key, args.pinned)
+        .map_err(|e| e.to_string())
+}
+
+#[tauri::command]
+pub async fn set_thread_pinned(
+    app: AppHandle,
+    key: String,
+    pinned: bool,
+) -> Result<Vec<String>, String> {
+    tauri::async_runtime::spawn_blocking(move || {
+        set_thread_pinned_exec(&app, SetThreadPinnedArgs { key, pinned })
+    })
+    .await
+    .map_err(|e| e.to_string())?
+}
+
 #[tauri::command]
 pub async fn list_recent_channels(app: AppHandle) -> Result<Vec<RecentChannel>, String> {
     tauri::async_runtime::spawn_blocking(move || {

@@ -1,7 +1,7 @@
 import { currentTurn } from '../console/consoleTurn'
 import type { ConsoleEntry, TurnActivity } from './events'
 
-export const STALLED_COMMAND_THRESHOLD_MS = 120_000
+export const STALLED_COMMAND_THRESHOLD_MS = 600_000
 
 export interface StalledCommandInfo {
   commandLabel: string

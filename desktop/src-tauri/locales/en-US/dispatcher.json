@@ -60,6 +60,14 @@
         "description": "Sends a message immediately to the running agent instance in a Work Hub thread. Parameters: roomId, text. When a mention (@Agent) is present, delivers only to that agent's running instance. Returns { delivered, targetAgentId, targetAgentName, userMessage }.",
         "whenToUse": "To steer or immediately message an agent currently running in a thread."
       },
+      "list_ephemeral_room_errors": {
+        "description": "Lists the Work Hub thread errors not yet dismissed. No parameters. Returns [{ roomId, message }].",
+        "whenToUse": "To find which threads ended their last turn with a failure."
+      },
+      "set_ephemeral_room_error": {
+        "description": "Saves or dismisses a Work Hub thread's error notice. Parameters: roomId; optional: message (without it, the notice is dismissed). Returns no content.",
+        "whenToUse": "To dismiss a thread's error after handling it."
+      },
       "request_target": {
         "description": "Returns which agent instance would handle a request now and whether it is busy. Parameters: projectId, to; optional: itemId (the card stays on the instance already running it). Returns { agent, busy }; busy true means the request would queue on that instance.",
         "whenToUse": "To decide between sending immediately, steering the active turn (send_request with steer), or leaving the request queued."
@@ -283,6 +291,14 @@
       "list_global_active_threads": {
         "description": "Lists card threads with status, last activity and agent. Parameters: projectId (optional). Returns [{projectId, projectName, itemId, publicId, title, column, statusGroup (in-progress|in-review|ready|backlog|done), activeAgent, lastActivityAt, messageCount}]; Backlog and Done cards are listed only when they have a conversation.",
         "whenToUse": "To see what is under way without opening the board."
+      },
+      "list_pinned_threads": {
+        "description": "Lists the keys of pinned threads (thread:<projectId>:<itemId> or room:<roomId>).",
+        "whenToUse": "To check which threads the user has pinned in the sidebar."
+      },
+      "set_thread_pinned": {
+        "description": "Pins or unpins a thread in the sidebar. Parameters: key (thread:<projectId>:<itemId> or room:<roomId>), pinned (boolean). Returns the updated list of pinned keys.",
+        "whenToUse": "To highlight or unpin an important thread when asked by the user."
       },
       "list_recent_channels": {
         "description": "Lists the channels with messages in every project, most recent first. Interface only.",
@@ -1155,6 +1171,10 @@
       "prepare_item_workspace": {
         "description": "Prepares the environment of a card that has no worktree yet. Parameters: projectId, itemId, workspace {mode, baseRef, branch, useExistingBranch, pullRequest, copyFrom}, as in create_backlog_item. Returns the updated card.",
         "whenToUse": "To choose branch and worktree for an already created card."
+      },
+      "create_project_worktree": {
+        "description": "Creates an isolated git worktree in the project from a base branch or ref, for use in ephemeral threads or parallel work. Parameters: projectId (required), baseRef (optional), branch (optional), name (optional). Returns {path, branch, baseRef}.",
+        "whenToUse": "To create an isolated worktree for an ephemeral thread."
       },
       "save_linear_api_key": {
         "description": "Saves the Linear API key in the Vokia vault (UI-only); an empty key removes it.",

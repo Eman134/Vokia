@@ -43,6 +43,7 @@ pub struct AppState {
     pub awake: crate::awake::AwakeManager,
 }
 
+#[derive(Clone)]
 pub struct PendingDecision {
     pub agent: Agent,
     pub project_id: i64,
@@ -89,7 +90,15 @@ impl PendingDecision {
             item_id: self.item_id.clone(),
             channel_id: self.channel_id,
             room_id: self.room_id.clone(),
+            continues_thread: self.continues_thread(),
         }
+    }
+
+    // Confirmar um comando ou trocar de provedor não escreve a resposta na thread.
+    fn continues_thread(&self) -> bool {
+        self.room_id.is_some()
+            && !crate::orchestrator::fallback::is_switch_decision(&self.request)
+            && !crate::orchestrator::command_consent::is_confirmation_request(&self.request)
     }
 }
 

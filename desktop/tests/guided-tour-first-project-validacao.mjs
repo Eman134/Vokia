@@ -2,6 +2,7 @@
 // 1. visita Tasks, Agentes e Artefatos, nesta ordem, com contagem, Voltar e Concluir corretos;
 // 2. não reaparece nos projetos seguintes, nem depois de reabrir o app;
 // 3. tem os textos das três páginas em pt-BR e en-US.
+// E que o segundo projeto mostra, uma única vez, onde trocar de projeto.
 // Execução: cd desktop && node --import ./tests/setup-locale.mjs --test tests/guided-tour-first-project-validacao.mjs
 import assert from 'node:assert/strict'
 import { readFileSync } from 'node:fs'
@@ -143,10 +144,42 @@ test('fechar o app no meio do tour não o reinicia no projeto seguinte', async (
   assert.equal(reopened.tour.isGuidedSequence, false)
 })
 
+test('o segundo projeto aponta os dois seletores uma única vez', async () => {
+  const app = await openApp()
+  const { tour, navigation } = app
+  await createProject(app, 1)
+  for (let step = 0; step <= VISITED_PAGES.length; step += 1) await press(tour, 'nextStep')
+
+  tour.onSecondProjectCreated()
+  assert.equal(tour.currentStep?.id, 'trocar-projeto-direita')
+  assert.equal(tour.totalSteps, 2)
+  navigation.goTo('backlog')
+  await nextTick()
+  assert.equal(tour.currentStep?.id, 'trocar-projeto-direita')
+  await press(tour, 'nextStep')
+  assert.equal(tour.currentStep?.id, 'trocar-projeto-esquerda')
+  await press(tour, 'prevStep')
+  assert.equal(tour.currentStep?.id, 'trocar-projeto-direita')
+  await press(tour, 'nextStep')
+  await press(tour, 'nextStep')
+  assert.equal(tour.currentStep, null)
+
+  const reopened = await openApp()
+  reopened.tour.onSecondProjectCreated()
+  assert.equal(reopened.tour.currentStep, null)
+})
+
+test('quem pulou o onboarding não vê a dica do segundo projeto', async () => {
+  const app = await openApp()
+  app.tour.skipAll()
+  app.tour.onSecondProjectCreated()
+  assert.equal(app.tour.currentStep, null)
+})
+
 test('as três páginas têm todos os textos em pt-BR e en-US', () => {
   for (const locale of ['pt-BR', 'en-US']) {
     const { onboarding } = JSON.parse(readFileSync(new URL(`../src/i18n/locales/${locale}/agents.json`, import.meta.url), 'utf8'))
-    for (const page of VISITED_PAGES) {
+    for (const page of [...VISITED_PAGES, 'trocar-projeto-direita', 'trocar-projeto-esquerda']) {
       for (const field of ['title', 'description', 'firstActionHint']) {
         assert.ok(onboarding.tour.steps[page]?.[field]?.trim(), `${locale}: ${page}.${field}`)
       }

@@ -28,36 +28,6 @@ pub(crate) fn parse_copy_paths(raw: Option<&str>) -> Vec<PathBuf> {
         .collect()
 }
 
-pub(crate) fn try_link_node_modules(project_dir: &Path, worktree_path: &Path) -> bool {
-    let source_modules = project_dir.join("node_modules");
-    let target_modules = worktree_path.join("node_modules");
-    if !source_modules.is_dir() || target_modules.exists() {
-        return false;
-    }
-    const LOCKFILES: [&str; 3] = ["package-lock.json", "pnpm-lock.yaml", "yarn.lock"];
-    let mut matched = false;
-    for lockfile in LOCKFILES {
-        let src_lock = project_dir.join(lockfile);
-        let dst_lock = worktree_path.join(lockfile);
-        if src_lock.is_file() {
-            let Ok(src_bytes) = std::fs::read(&src_lock) else {
-                return false;
-            };
-            let Ok(dst_bytes) = std::fs::read(&dst_lock) else {
-                return false;
-            };
-            if src_bytes != dst_bytes {
-                return false;
-            }
-            matched = true;
-        }
-    }
-    if !matched {
-        return false;
-    }
-    create_dir_link(&source_modules, &target_modules).is_ok()
-}
-
 #[cfg(windows)]
 pub(super) fn create_dir_link(source: &Path, target: &Path) -> std::io::Result<()> {
     let mut cmd = std::process::Command::new("cmd");
@@ -65,14 +35,11 @@ pub(super) fn create_dir_link(source: &Path, target: &Path) -> std::io::Result<(
         use std::os::windows::process::CommandExt;
         cmd.creation_flags(crate::silent_process::CREATE_NO_WINDOW);
     }
+    // `mklink` interpreta `/` como flag de linha de comando no Windows: normaliza para `\`.
+    let target_arg = target.to_string_lossy().replace('/', "\\");
+    let source_arg = source.to_string_lossy().replace('/', "\\");
     let status = cmd
-        .args([
-            "/C",
-            "mklink",
-            "/J",
-            &target.to_string_lossy(),
-            &source.to_string_lossy(),
-        ])
+        .args(["/C", "mklink", "/J", &target_arg, &source_arg])
         .status()?;
     if status.success() {
         Ok(())

@@ -23,6 +23,8 @@ pub(crate) struct AnswerPermissionArgs {
 pub(crate) struct AnswerDecisionArgs {
     pub id: u64,
     pub answer: String,
+    #[serde(default)]
+    pub room_id: Option<String>,
 }
 
 #[derive(Deserialize)]
@@ -66,9 +68,15 @@ pub(crate) async fn answer_decision_exec(
     app: &AppHandle,
     args: AnswerDecisionArgs,
 ) -> Result<(), String> {
-    orchestrator::answer_decision(app, &app.state::<AppState>(), args.id, &args.answer)
-        .await
-        .map_err(|error| error.to_string())
+    orchestrator::answer_decision_in_room(
+        app,
+        &app.state::<AppState>(),
+        args.id,
+        &args.answer,
+        args.room_id.as_deref(),
+    )
+    .await
+    .map_err(|error| error.to_string())
 }
 
 pub(crate) fn dismiss_decision_exec(
@@ -101,8 +109,13 @@ pub fn answer_permission(
 }
 
 #[tauri::command]
-pub async fn answer_decision(app: AppHandle, id: u64, answer: String) -> Result<(), String> {
-    answer_decision_exec(&app, AnswerDecisionArgs { id, answer }).await
+pub async fn answer_decision(
+    app: AppHandle,
+    id: u64,
+    answer: String,
+    room_id: Option<String>,
+) -> Result<(), String> {
+    answer_decision_exec(&app, AnswerDecisionArgs { id, answer, room_id }).await
 }
 
 #[tauri::command]

@@ -671,7 +671,6 @@
       "noDataBadge": "sem dados",
       "unavailableBadge": "indisponível",
       "noDataText": "Sem dados de uso disponíveis",
-      "abovePace": "ritmo alto",
       "refresh": "Atualizar",
       "paceAbove": "Ritmo acima do sustentável: {quotaUsed}% consumido vs. {timeElapsed}% da janela",
       "paceSustainable": "Ritmo sustentável: {quotaUsed}% consumido vs. {timeElapsed}% da janela",

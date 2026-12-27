@@ -1,7 +1,9 @@
-use rusqlite::params;
+use rusqlite::{params, Connection};
 use serde::{Deserialize, Serialize};
 
+use super::backlog::DONE_COLUMN;
 use super::connection::Db;
+use super::ephemeral::room_concluded_sql;
 use super::error::DbError;
 use super::messages::GENERAL_CHANNEL_ID;
 use crate::events::Speaker;
@@ -55,6 +57,26 @@ pub struct RecentChannel {
     pub last_message_at: i64,
 }
 
+// Só avança: uma marca antiga nunca desfaz a leitura.
+pub(super) fn record_read(
+    conn: &Connection,
+    project_id: Option<i64>,
+    kind: ConversationKind,
+    reference: &str,
+    read_until: Option<i64>,
+) -> rusqlite::Result<()> {
+    conn.execute(
+        &format!(
+            "INSERT INTO conversation_reads(project_id, kind, reference, last_read_at) \
+             VALUES (?1, ?2, ?3, COALESCE(?4, {NOW_MS_SQL})) \
+             ON CONFLICT(kind, COALESCE(project_id, 0), reference) \
+             DO UPDATE SET last_read_at = MAX(last_read_at, excluded.last_read_at)"
+        ),
+        params![project_id, kind.as_str(), reference, read_until],
+    )?;
+    Ok(())
+}
+
 impl Db {
     // Canais com conversa em todos os projetos, lidos ou não. O #geral (id 0) não tem registro nem nome; arquivado fica de fora.
     pub fn list_recent_channels(&self) -> Result<Vec<RecentChannel>, DbError> {
@@ -81,9 +103,10 @@ impl Db {
     }
 
     // `reference` é o id do canal (0 = #geral), do card ou da conversa sem card. Conversa sem registro está toda não lida.
-    // Mensagem de canal excluído está excluída; canal arquivado está guardado e não pede atenção.
+    // Mensagem de canal excluído está excluída; canal arquivado e thread concluída estão guardados e não pedem atenção.
     pub fn list_unread(&self, project_id: Option<i64>) -> Result<Vec<UnreadConversation>, DbError> {
         let conn = self.read_conn()?;
+        let concluded_room = room_concluded_sql("incoming.reference");
         let mut statement = conn.prepare_cached(&format!(
             "WITH incoming(project_id, kind, reference, created_at, channel_name) AS ( \
                  SELECT message.project_id, \
@@ -108,10 +131,13 @@ impl Db {
                   AND COALESCE(seen.project_id, 0) = CASE WHEN incoming.kind = 'room' THEN 0 ELSE incoming.project_id END \
              WHERE (?1 IS NULL OR incoming.project_id = ?1) \
                AND incoming.created_at > COALESCE(seen.last_read_at, 0) \
+               AND NOT (incoming.kind = 'thread' AND EXISTS(SELECT 1 FROM backlog_items card \
+                    WHERE card.project_id = incoming.project_id AND card.id = incoming.reference AND card.\"column\" = ?3)) \
+               AND NOT (incoming.kind = 'room' AND {concluded_room}) \
              GROUP BY incoming.project_id, incoming.kind, incoming.reference \
              ORDER BY MAX(incoming.created_at) DESC"
         ))?;
-        let rows = statement.query_map(params![project_id, Speaker::User.as_str()], |row| {
+        let rows = statement.query_map(params![project_id, Speaker::User.as_str(), DONE_COLUMN], |row| {
             Ok(UnreadConversation {
                 project_id: row.get(0)?,
                 kind: ConversationKind::parse(&row.get::<_, String>(1)?),
@@ -133,15 +159,7 @@ impl Db {
         read_until: Option<i64>,
     ) -> Result<(), DbError> {
         let project_id = project_id.filter(|_| kind != ConversationKind::Room);
-        self.conn()?.execute(
-            &format!(
-                "INSERT INTO conversation_reads(project_id, kind, reference, last_read_at) \
-                 VALUES (?1, ?2, ?3, COALESCE(?4, {NOW_MS_SQL})) \
-                 ON CONFLICT(kind, COALESCE(project_id, 0), reference) \
-                 DO UPDATE SET last_read_at = MAX(last_read_at, excluded.last_read_at)"
-            ),
-            params![project_id, kind.as_str(), reference, read_until],
-        )?;
+        record_read(&*self.conn()?, project_id, kind, reference, read_until)?;
         Ok(())
     }
 }

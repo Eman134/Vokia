@@ -175,12 +175,10 @@ fn shell_env_for_project(app: &AppHandle, project_id: i64) -> Vec<(String, Strin
     let db_state = app.state::<crate::db::DbState>();
     if let Ok(db) = db_state.require() {
         if let Ok(project) = db.project(project_id) {
-            if let Some(cargo_env) = crate::projects::worktree::cargo_target_env(
+            envs.extend(crate::projects::worktree::cargo_cache_envs(
                 std::path::Path::new(&project.path),
                 project.worktree_cache_rust,
-            ) {
-                envs.push(cargo_env);
-            }
+            ));
         }
     }
     envs

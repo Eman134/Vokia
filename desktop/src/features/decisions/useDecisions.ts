@@ -9,6 +9,7 @@ import { answerDecision, dismissDecision } from '../team/teamApi'
 import { listAnsweredDecisions, listPendingDecisions, type AnsweredDecision } from '../team/taskCard/taskCardApi'
 import { useFeed } from '../team/useFeed'
 import { useLogs } from '../team/useLogs'
+import { startDecisionReplyTurn } from '../workHub/ephemeral/decisionReplyTurn'
 import { UNDO_WINDOW_MS, type CardKind, type RoundAnswer } from './decisionCopy'
 
 export interface PanelCard {
@@ -40,7 +41,8 @@ export interface ResolvedEntry {
 interface Awaiting {
   decision: VokiaDecision
   answer: string | null
-  timer: ReturnType<typeof setTimeout>
+  // Sem prazo quando a resposta segue na hora, sem janela para desfazer.
+  timer?: ReturnType<typeof setTimeout>
 }
 
 export interface RoundDraft {
@@ -146,15 +148,19 @@ export const useDecisions = defineStore('decisions', () => {
     if (createdAt.value[event.id] === undefined) {
       createdAt.value[event.id] = Date.now()
     }
-    if (!pending.value.some((decision) => decision.id === event.id)) {
-      pending.value.push(event)
-      if (belongsToSelectedProject(event.projectId)) {
-        logs.recordDecision(event)
-      }
-      // Com o painel aberto a decisão já está à vista.
-      if (!open.value && belongsToSelectedProject(event.projectId)) {
-        alertIds.set(event.id, balloons.alert(t('decisions.pendingTitle'), event.title, 'conversa', { log: false }))
-      }
+    const existingIndex = pending.value.findIndex((decision) => decision.id === event.id)
+    if (existingIndex >= 0) {
+      // Decisão agrupada (múltiplas perguntas) reutiliza o mesmo id: atualiza o cartão no lugar sem duplicar.
+      pending.value.splice(existingIndex, 1, event)
+      return
+    }
+    pending.value.push(event)
+    if (belongsToSelectedProject(event.projectId)) {
+      logs.recordDecision(event)
+    }
+    // Com o painel aberto a decisão já está à vista.
+    if (!open.value && belongsToSelectedProject(event.projectId)) {
+      alertIds.set(event.id, balloons.alert(t('decisions.pendingTitle'), event.title, 'conversa', { log: false }))
     }
   }
 
@@ -221,12 +227,10 @@ export const useDecisions = defineStore('decisions', () => {
     })
     logAnswer({ decisionId: id, text, kind: 'answered' })
     logs.recordDecisionAnswer(id, text)
-    if (decision.kind === 'consentimento') {
-      awaiting.set(id, { decision, answer: text, timer: setTimeout(() => {}, 0) })
-      void send(id)
-    } else {
-      awaiting.set(id, { decision, answer: text, timer: setTimeout(() => void send(id), UNDO_WINDOW_MS) })
-    }
+    // Numa thread avulsa a resposta é uma mensagem como as outras: sai na hora.
+    const immediate = decision.kind === 'consentimento' || Boolean(decision.roomId)
+    awaiting.set(id, { decision, answer: text, timer: immediate ? undefined : setTimeout(() => void send(id), UNDO_WINDOW_MS) })
+    if (immediate) void send(id)
   }
 
   function dismiss(id: number, message = t('decisions.dismissedDefault')): void {
@@ -267,14 +271,34 @@ export const useDecisions = defineStore('decisions', () => {
     if (record !== undefined) {
       record.sent = true
     }
+    const abortReply = entry.answer === null ? null : startDecisionReplyTurn(entry.decision, entry.answer)
     try {
       if (entry.answer === null) {
         await dismissDecision(id)
       } else {
-        await answerDecision(id, entry.answer)
+        await answerDecision(id, entry.answer, entry.decision.roomId ?? null)
       }
     } catch (error) {
       feed.feed.push({ type: 'error', message: String(error) })
+      abortReply?.(String(error))
+      await reopenIfStillPending(entry.decision)
+    }
+  }
+
+  function reopen(decision: VokiaDecision): void {
+    resolved.value = resolved.value.filter((candidate) => candidate.decisionId !== decision.id)
+    pending.value = [...pending.value, decision].sort((a, b) => a.id - b.id)
+    logAnswer({ decisionId: decision.id, text: '', kind: 'undone' })
+    logs.recordDecisionUndone(decision.id)
+  }
+
+  // O backend pode recusar a resposta sem fechar a decisão: o cartão volta para tentar de novo.
+  async function reopenIfStillPending(decision: VokiaDecision): Promise<void> {
+    try {
+      const stored = await listPendingDecisions()
+      if (stored.some((candidate) => candidate.id === decision.id)) reopen(decision)
+    } catch (error) {
+      feed.feed.push({ type: 'error', message: t('decisions.restoreError', { error: String(error) }) })
     }
   }
 
@@ -285,10 +309,7 @@ export const useDecisions = defineStore('decisions', () => {
     }
     clearTimeout(entry.timer)
     awaiting.delete(id)
-    resolved.value = resolved.value.filter((candidate) => candidate.decisionId !== id)
-    pending.value = [...pending.value, entry.decision].sort((a, b) => a.id - b.id)
-    logAnswer({ decisionId: id, text: '', kind: 'undone' })
-    logs.recordDecisionUndone(id)
+    reopen(entry.decision)
   }
 
   function answerPermission(id: string, allow: boolean, message: string, always = false): void {

@@ -27,7 +27,7 @@ node e2e/run.mjs --group visual
 
 ## Limpeza ao final
 
-Os drivers que sobem o app (`fases-rodar.sh`, `frontend-visual-rodar-comum.sh` e os `*-rodar.sh` avulsos) incluem `limpeza-comum.sh`. O build vai para `%LOCALAPPDATA%\Temp\vokia-e2e-target\<identificador>` e, na saída, `e2e_limpar` executa `cargo clean` nesse alvo e apaga os shims do roteiro (`%LOCALAPPDATA%\Temp\vokia-e2e-shim\<identificador>`) e os dados do identificador de teste em `%APPDATA%` e `%LOCALAPPDATA%`. Ficam só as evidências. Para manter tudo (inspecionar dados ou reaproveitar o build), rode com `E2E_KEEP_ARTIFACTS=1`.
+Os drivers que sobem o app (`fases-rodar.sh`, `frontend-visual-rodar-comum.sh` e os `*-rodar.sh` avulsos) incluem `limpeza-comum.sh`. O build vai para o alvo compartilhado persistente `%LOCALAPPDATA%\Temp\vokia-e2e-target\shared` (evitando recompilar ~3 GB de crates do zero a cada roteiro) e, na saída, `e2e_limpar` apaga os shims do roteiro (`%LOCALAPPDATA%\Temp\vokia-e2e-shim\<identificador>`) e os dados do identificador de teste em `%APPDATA%` e `%LOCALAPPDATA%`. Ficam só as evidências e o cache de build compartilhado. Para manter também os dados/shims (inspecionar o estado final), rode com `E2E_KEEP_ARTIFACTS=1`; para limpar o alvo compartilhado dos E2Es, rode com `E2E_CLEAN_TARGET=1`.
 
 ## Compilando os shims (quando necessário)
 

@@ -8,7 +8,11 @@ const REMOVED_CLASSES = ['line-through', 'opacity-60']
 const REMOVED_ATTRIBUTE = 'removed'
 
 // Os chips vêm de v-html: a marca de removido é aplicada no DOM a cada nova renderização ou mudança da lista de artefatos.
-export function useRemovedArtifactMarks(root: Ref<HTMLElement | undefined>, html: Ref<string>): void {
+export function useRemovedArtifactMarks(
+  root: Ref<HTMLElement | undefined>,
+  html: Ref<string>,
+  projectId?: Ref<number | null>,
+): void {
   const { t } = useI18n()
   const artifacts = useArtifacts()
   const presence = useArtifactPresence()
@@ -16,7 +20,7 @@ export function useRemovedArtifactMarks(root: Ref<HTMLElement | undefined>, html
   function mark(): void {
     root.value?.querySelectorAll<HTMLElement>(ARTIFACT_CHIP_SELECTOR).forEach((chip) => {
       const id = chip.dataset.artifactId ?? ''
-      const removed = presence.isRemoved(id)
+      const removed = presence.isRemoved(id, projectId?.value)
       REMOVED_CLASSES.forEach((name) => chip.classList.toggle(name, removed))
       if (removed) chip.dataset[REMOVED_ATTRIBUTE] = 'true'
       else delete chip.dataset[REMOVED_ATTRIBUTE]
@@ -25,5 +29,5 @@ export function useRemovedArtifactMarks(root: Ref<HTMLElement | undefined>, html
   }
 
   onMounted(mark)
-  watch([html, () => artifacts.documents, () => artifacts.loadedProjectId], mark, { flush: 'post' })
+  watch([html, () => artifacts.documents, () => artifacts.loadedProjectId, () => projectId?.value], mark, { flush: 'post' })
 }

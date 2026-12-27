@@ -82,11 +82,14 @@ const RETURN_TO_CALLER_CUES: &[&str] = &[
 
 const DIRECT_ACTION_CUES: &[&str] = &[
     "crie", "criar", "implemente", "implementar", "corrija", "corrigir", "verifique",
-    "verificar", "analise", "analisar", "liste", "listar", "pesquise", "pesquisar",
+    "verificar", "analise", "analisar", "análise", "liste", "listar", "pesquise", "pesquisar",
     "revise", "revisar", "refatore", "refatorar", "teste", "testar", "rode", "rodar",
     "execute", "executar", "investigue", "investigar", "mande", "envie", "responda",
-    "create", "implement", "fix", "check", "analyze", "list", "search", "review",
+    "extraia", "extrair", "extração", "remova", "remover", "remoção", "ajuste", "ajustar",
+    "altere", "alterar", "edite", "editar", "atualize", "atualizar", "configure", "configurar",
+    "create", "implement", "fix", "check", "analyze", "analysis", "list", "search", "review",
     "refactor", "test", "run", "execute", "investigate", "send", "reply",
+    "extract", "extraction", "remove", "adjust", "edit", "update", "configure",
 ];
 
 const TRIVIAL_REQUESTS: &[&str] = &[

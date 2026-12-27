@@ -3,7 +3,7 @@ import { computed, ref } from 'vue'
 import { useI18n } from 'vue-i18n'
 import { useArtifacts } from '../../artifacts/useArtifacts'
 import { useFeed } from '../../team/useFeed'
-import { panelTabKind, parseArtifactTabId } from '../store/panelTabs'
+import { panelTabKind, parseArtifactTab } from '../store/panelTabs'
 import { useWorkspaceTree } from '../useWorkspaceTree'
 import type { EditorSession } from './useEditorSession'
 import { useDismiss } from '../../../ui/useDismiss'
@@ -63,8 +63,10 @@ const groups = computed<{ action: TabMenuAction; label: string; disabled?: boole
 })
 
 async function copyArtifactMention(path: string): Promise<void> {
-  const id = parseArtifactTabId(path) ?? path
-  const doc = artifacts.documents.find((item) => item.id === id)
+  const ref = parseArtifactTab(path)
+  const id = ref?.artifactId ?? path
+  const sameProject = ref?.projectId == null || artifacts.loadedProjectId == null || ref.projectId === artifacts.loadedProjectId
+  const doc = sameProject ? artifacts.documents.find((item) => item.id === id) : undefined
   const title = doc?.title ?? id
   if (await props.session.copyText(`[${title}](artifact:${id})`)) feed.notify(t('artifacts.contextMenu.mentionCopied'))
 }

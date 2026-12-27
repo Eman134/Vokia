@@ -7,10 +7,8 @@ import UiButton from '../../../ui/UiButton.vue'
 import UiEmpty from '../../../ui/UiEmpty.vue'
 import UiIcon from '../../../ui/UiIcon.vue'
 import UiTooltip from '../../../ui/UiTooltip.vue'
-import { DIFF_LINE_CLASSES, DIFF_LINE_SIGN } from './diffStyle'
+import DiffLineRow from '../DiffLineRow.vue'
 import type { DiffPageState } from './useDiffPage'
-
-const LINE_NUMBER_CLASSES = 'w-10 shrink-0 select-none border-r border-line/40 px-1.5 text-right text-tiny text-faint tabular-nums'
 
 const props = defineProps<{ page: DiffPageState; flush?: boolean }>()
 const { t } = useI18n()
@@ -57,20 +55,18 @@ const wrapLines = ref(false)
     </div>
     <div v-else class="min-h-0 flex-1 overflow-auto font-mono text-small">
       <div :class="wrapLines ? 'w-full' : 'min-w-full w-max'">
-        <div
+        <DiffLineRow
           v-for="(line, index) in viewer.lines.value"
           :key="index"
-          :class="['group flex items-stretch border-b border-line/30 leading-6', DIFF_LINE_CLASSES[line.kind], line.kind !== 'hunk' && 'cursor-pointer hover:brightness-95']"
+          :line="line"
+          :wrap="wrapLines"
+          :class="['group', line.kind !== 'hunk' && 'cursor-pointer hover:brightness-95']"
           @click="review.start(line)"
         >
-          <span :class="LINE_NUMBER_CLASSES">{{ line.oldLine ?? '' }}</span>
-          <span :class="LINE_NUMBER_CLASSES">{{ line.newLine ?? '' }}</span>
-          <span class="w-5 shrink-0 select-none text-center">{{ DIFF_LINE_SIGN[line.kind] }}</span>
-          <span :class="['min-w-0 flex-1 px-2', wrapLines ? 'whitespace-pre-wrap break-all' : 'whitespace-pre']">{{ line.text }}</span>
           <span v-if="line.kind !== 'hunk'" class="mr-2 hidden shrink-0 items-center text-accent group-hover:flex" :title="t('diffPage.commentLine')">
             <UiIcon :icon="MessageSquarePlus" :size="13" />
           </span>
-        </div>
+        </DiffLineRow>
       </div>
     </div>
 

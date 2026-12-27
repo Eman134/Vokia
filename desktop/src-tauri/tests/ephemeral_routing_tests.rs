@@ -84,6 +84,42 @@ fn extracts_text_delegation_and_strips_line() {
 }
 
 #[test]
+fn recovers_prose_delegation_for_single_unambiguous_colleague() {
+    let team = default_team();
+    let post_reply = "Vou delegar ao Scout a extração do post e do vídeo de `https://fxtwitter.com/joshiscoding/status/2135791210740817988` e a análise completa do conteúdo.";
+    let (visible, delegation) = super::extract_text_delegation(post_reply, "ember", Some(&team));
+    let (target, req) = delegation.expect("should recover prose delegation to Scout");
+    assert_eq!(target.as_str(), "scout");
+    assert_eq!(req, post_reply);
+    assert_eq!(visible, post_reply);
+
+    let ui_reply = "Vou delegar ao Lumen a remoção do indicador de \"ritmo alto\" no modal de uso dos planos e o ajuste de posicionamento para abrir um pouco mais para a direita, junto com a imagem anexada.";
+    let (_, delegation) = super::extract_text_delegation(ui_reply, "ember", Some(&team));
+    let (target, _) = delegation.expect("should recover prose delegation to Lumen");
+    assert_eq!(target.as_str(), "lumen");
+
+    let en_reply = "I'll delegate to Scout the extraction and analysis of this post.";
+    let (_, delegation) = super::extract_text_delegation(en_reply, "ember", Some(&team));
+    let (target, _) = delegation.expect("should recover English prose delegation to Scout");
+    assert_eq!(target.as_str(), "scout");
+}
+
+#[test]
+fn ignores_negated_question_or_ambiguous_prose_delegation() {
+    let team = default_team();
+    for reply in [
+        "Não vou delegar ao Scout porque já sei a resposta.",
+        "Quer que eu delegue ao Scout a análise deste post?",
+        "Vou delegar ao Lumen e ao Flint as alterações do modal.",
+        "O Scout é o pesquisador do time.",
+        "Vou delegar ao Ember a coordenação disso.",
+    ] {
+        let (_, delegation) = super::extract_text_delegation(reply, "ember", Some(&team));
+        assert!(delegation.is_none(), "must not delegate for: {reply}");
+    }
+}
+
+#[test]
 fn never_pairs_the_room_default_provider_with_the_agent_model() {
     let team = default_team();
     let mut ember = team.named("ember").and_then(|a| team.profile(&a)).expect("ember").clone();

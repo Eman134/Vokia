@@ -1,10 +1,11 @@
 #!/bin/bash
 # Incluído (source) pelos drivers que sobem o app: `e2e_isolar <identificador>` antes do build e `e2e_limpar` no trap EXIT.
-# O build vai para um alvo próprio do identificador: o `cargo clean` do fim não apaga o alvo do dev nem o de outra suíte
-# rodando em paralelo, e um vokia.exe de dev aberto não trava o binário.
-# E2E_KEEP_ARTIFACTS=1 pula a limpeza (inspecionar dados ou reaproveitar o build); as evidências nunca são apagadas.
+# Todos os E2Es compartilham um único CARGO_TARGET_DIR persistente (fora de src-tauri/target) para não recompilar
+# todas as crates do zero (~3 GB) a cada roteiro; o cargo serializa via .cargo-lock e os dados/shims seguem isolados por identificador.
+# E2E_KEEP_ARTIFACTS=1 pula a limpeza de dados/shims; E2E_CLEAN_TARGET=1 limpa também o target compartilhado dos E2Es.
 E2E_IDENTIFIER_PREFIX="com.vokia.desktop.e2e"
 E2E_TARGET_ROOT="$LOCALAPPDATA/Temp/vokia-e2e-target"
+E2E_SHARED_TARGET="$E2E_TARGET_ROOT/shared"
 E2E_SHIM_ROOT="$LOCALAPPDATA/Temp/vokia-e2e-shim"
 # Na suíte, identificador e porta do Vite são os mesmos em todos os roteiros: os dois vão compilados no app, e trocá-los recompilaria a cada um.
 if [ -n "${E2E_SUITE_IDENTIFIER:-}" ]; then
@@ -15,7 +16,7 @@ fi
 
 e2e_isolar() {
   E2E_LIMPEZA_ID="${1:?e2e_isolar exige o identificador do app de teste}"
-  export CARGO_TARGET_DIR="${E2E_CARGO_TARGET_DIR:-$E2E_TARGET_ROOT/$1}"
+  export CARGO_TARGET_DIR="${E2E_CARGO_TARGET_DIR:-$E2E_SHARED_TARGET}"
 }
 
 # Um shim por identificador: com um só para todos, o roteiro que terminasse apagaria o dos outros, e o app deles chamaria a CLI real.
@@ -34,7 +35,7 @@ e2e_limpar() {
   [ "${E2E_KEEP_ARTIFACTS:-}" = "1" ] && return 0
   local root id dir
   root="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
-  if [ -n "${CARGO_TARGET_DIR:-}" ] && [ -d "$CARGO_TARGET_DIR" ]; then
+  if [ "${E2E_CLEAN_TARGET:-}" = "1" ] && [ -n "${CARGO_TARGET_DIR:-}" ] && [ -d "$CARGO_TARGET_DIR" ]; then
     cargo clean --quiet --manifest-path "$root/src-tauri/Cargo.toml" --target-dir "$CARGO_TARGET_DIR" \
       || echo "LIMPEZA_CARGO_FALHOU $CARGO_TARGET_DIR" >&2
     rmdir "$E2E_TARGET_ROOT" 2>/dev/null

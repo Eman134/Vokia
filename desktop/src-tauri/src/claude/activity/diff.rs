@@ -1,5 +1,7 @@
 use super::model::ToolChange;
+use crate::commands::workspace_tree::parse_unified_diff;
 use serde_json::Value;
+use std::fmt::Write;
 
 pub(super) const PATCH_REMOVED: char = '-';
 
@@ -16,6 +18,11 @@ pub(super) const MAX_DIFF_CHARS: usize = 96_000;
 pub(super) const MAX_DIFF_LINES: usize = 2000;
 
 pub(super) const CHANGE_PREVIEW_MAX_CHARS: usize = 400;
+
+// A atividade vai inteira em cada evento e no banco: o hover mostra só o começo do diff.
+pub(super) const CHANGE_PREVIEW_MAX_LINES: usize = 40;
+
+pub(super) const CHANGE_LINE_MAX_CHARS: usize = 200;
 
 // Contagem na chegada do tool_use; o structuredPatch, quando vem no resultado, a substitui no Edit.
 pub(super) fn written_lines(name: &str, input: &Value) -> (Option<u32>, Option<u32>) {
@@ -45,16 +52,51 @@ pub(super) fn change_of(name: &str, input: &Value) -> Option<ToolChange> {
         "write" => input["content"].as_str().map(|content| ToolChange {
             added: preview_of(content),
             removed: None,
+            lines: Vec::new(),
+            hidden_lines: 0,
         }),
         "edit" => {
             let added = input["new_string"].as_str()?;
             Some(ToolChange {
                 added: preview_of(added),
                 removed: input["old_string"].as_str().map(preview_of),
+                lines: Vec::new(),
+                hidden_lines: 0,
             })
         }
         _ => None,
     }
+}
+
+// O structuredPatch vira diff unificado para sair numerado pelo mesmo parser do Diff & review.
+pub(super) fn patch_change(patch: &Value) -> Option<ToolChange> {
+    let mut unified = String::new();
+    for hunk in patch.as_array()?.iter().take(MAX_PATCH_HUNKS) {
+        let Some(lines) = hunk["lines"].as_array() else {
+            continue;
+        };
+        let field = |key: &str| hunk[key].as_u64().unwrap_or(1);
+        let _ = writeln!(
+            unified,
+            "@@ -{},{} +{},{} @@",
+            field("oldStart"),
+            field("oldLines"),
+            field("newStart"),
+            field("newLines")
+        );
+        for line in lines.iter().take(MAX_PATCH_HUNK_LINES).filter_map(Value::as_str) {
+            // O primeiro caractere é o sinal da linha, fora do teto.
+            unified.extend(line.chars().take(CHANGE_LINE_MAX_CHARS + 1));
+            unified.push('\n');
+        }
+    }
+    let mut lines = parse_unified_diff(&unified);
+    if lines.is_empty() {
+        return None;
+    }
+    let hidden_lines = lines.len().saturating_sub(CHANGE_PREVIEW_MAX_LINES) as u32;
+    lines.truncate(CHANGE_PREVIEW_MAX_LINES);
+    Some(ToolChange { added: String::new(), removed: None, lines, hidden_lines })
 }
 
 pub(super) fn preview_of(text: &str) -> String {

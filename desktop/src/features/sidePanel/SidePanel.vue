@@ -5,7 +5,7 @@ import UiButton from '../../ui/UiButton.vue'
 import DiffPage from '../diff/DiffPage.vue'
 import ArtifactPaneView from '../workspaceTree/editorPane/ArtifactPaneView.vue'
 import { useEditorSession } from '../workspaceTree/editorPane/useEditorSession'
-import { parseArtifactTabId } from '../workspaceTree/store/panelTabs'
+import { parseArtifactTab } from '../workspaceTree/store/panelTabs'
 import { useWorkspaceTree } from '../workspaceTree/useWorkspaceTree'
 import WorkspaceEditorPane from '../workspaceTree/WorkspaceEditorPane.vue'
 import PanelLauncher from './PanelLauncher.vue'
@@ -18,7 +18,7 @@ const panel = useSidePanel()
 const session = useEditorSession()
 
 const kind = computed(() => (panel.choosing || !panel.tabsShown ? null : panel.activeKind))
-const artifactId = computed(() => parseArtifactTabId(tree.activeFilePath))
+const artifactTab = computed(() => parseArtifactTab(tree.activeFilePath))
 
 function setTerminalHost(element: unknown): void {
   panel.terminalHost = element instanceof HTMLElement ? element : null
@@ -41,7 +41,12 @@ onBeforeUnmount(() => (panel.terminalHost = null))
     </div>
 
     <PanelLauncher v-if="panel.choosing" />
-    <ArtifactPaneView v-else-if="kind === 'artifact' && artifactId" :key="artifactId" :artifact-id="artifactId" />
+    <ArtifactPaneView
+      v-else-if="kind === 'artifact' && artifactTab"
+      :key="tree.activeFilePath ?? artifactTab.artifactId"
+      :artifact-id="artifactTab.artifactId"
+      :project-id="artifactTab.projectId"
+    />
     <WorkspaceEditorPane v-else-if="kind === 'file'" :session="session" />
     <div v-else-if="kind === 'terminal'" :ref="setTerminalHost" class="flex min-h-0 flex-1 flex-col" data-testid="panel-terminal-host" />
     <!-- Mantido vivo: escopo, arquivo selecionado e rascunho do comentário sobrevivem a trocar de aba. -->

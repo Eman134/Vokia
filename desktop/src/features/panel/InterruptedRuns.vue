@@ -1,7 +1,6 @@
 <script setup lang="ts">
 import { computed } from 'vue'
 import { useI18n } from 'vue-i18n'
-import { useNavigation } from '../../shell/useNavigation'
 import UiButton from '../../ui/UiButton.vue'
 import UiConfirm from '../../ui/UiConfirm.vue'
 import { useProjects } from '../projects/useProjects'
@@ -9,13 +8,14 @@ import type { InterruptedRun } from '../team/teamApi'
 import { useRoster } from '../team/useRoster'
 import type { EphemeralRuntimeTurn } from '../workHub/ephemeral/ephemeralApi'
 import { useEphemeral } from '../workHub/ephemeral/useEphemeral'
+import { useWorkHub } from '../workHub/useWorkHub'
 import { useAgentControl } from './useAgentControl'
 import { useInterruptedRuns } from './useInterruptedRuns'
 
 const { t } = useI18n()
 const interrupted = useInterruptedRuns()
 const ephemeral = useEphemeral()
-const navigation = useNavigation()
+const workHub = useWorkHub()
 const roster = useRoster()
 const projects = useProjects()
 const control = useAgentControl()
@@ -41,7 +41,7 @@ function isPausedRun(run: InterruptedRun): boolean {
 }
 
 function resumeRoom(turn: EphemeralRuntimeTurn): void {
-  navigation.openRoom(turn.roomId)
+  void workHub.openRoom(turn.roomId)
   void ephemeral.resumeInterrupted(turn.roomId)
 }
 </script>
@@ -106,7 +106,7 @@ function resumeRoom(turn: EphemeralRuntimeTurn): void {
         <button
           type="button"
           class="cursor-pointer text-left text-caption text-muted transition-colors hover:text-ink"
-          @click="navigation.openRoom(turn.roomId)"
+          @click="void workHub.openRoom(turn.roomId)"
         >
           {{ agentName(turn.agentId || turn.providerId) }} · {{ roomTitle(turn.roomId) }}
         </button>

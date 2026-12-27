@@ -14,7 +14,10 @@ struct Migration {
     sql: &'static str,
 }
 
-const MIGRATIONS: &[Migration] = &[Migration { version: 2, sql: include_str!("migrations/0002_backend_qa.sql") }];
+const MIGRATIONS: &[Migration] = &[
+    Migration { version: 2, sql: include_str!("migrations/0002_backend_qa.sql") },
+    Migration { version: 3, sql: include_str!("migrations/0003_ephemeral_room_error.sql") },
+];
 
 const HISTORY_RETENTION_DAYS: i64 = 90;
 const MS_PER_DAY: i64 = 24 * 60 * 60 * 1000;

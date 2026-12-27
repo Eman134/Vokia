@@ -1,4 +1,5 @@
 use crate::i18n::{self, Locale};
+use crate::mcp::MAX_DELEGATIONS_PER_REPLY;
 
 use super::prompts::{shell_prompt_hint, ToolPromptMode};
 
@@ -43,13 +44,17 @@ impl RoomRole<'_> {
     }
 
     fn push_tools(&self, parts: &mut Vec<String>) {
-        let rule = match self.tool_mode {
-            ToolPromptMode::Mcp => "prompts.toolsRule",
-            ToolPromptMode::VokiaCli => "prompts.toolsRuleVokiaCli",
-            ToolPromptMode::None => return,
+        let (tools_rule, decision_rule) = match self.tool_mode {
+            ToolPromptMode::Mcp => ("prompts.toolsRule", "ephemeral.decisionToolRule"),
+            ToolPromptMode::VokiaCli => ("prompts.toolsRuleVokiaCli", "ephemeral.decisionToolRuleVokiaCli"),
+            ToolPromptMode::None => {
+                parts.push(self.text("prompts.decisionRule").to_string());
+                return;
+            }
         };
-        parts.push(self.text(rule).to_string());
-        parts.push(self.text("prompts.decisionRule").to_string());
+        parts.push(self.text(tools_rule).to_string());
+        parts.push(self.text(decision_rule).to_string());
+        parts.push(self.text("prompts.decisionFallbackRule").to_string());
         let shell_hint = shell_prompt_hint(self.tool_mode, self.has_shell, self.locale);
         if !shell_hint.trim().is_empty() {
             parts.push(shell_hint.trim().to_string());
@@ -60,9 +65,16 @@ impl RoomRole<'_> {
         let Some(roster) = self.roster_summary else {
             return;
         };
+        let max = MAX_DELEGATIONS_PER_REPLY.to_string();
+        let delegation_rule = match self.tool_mode {
+            ToolPromptMode::Mcp => i18n::format(self.locale, "ephemeral.delegationToolRule", &[("max", &max)]),
+            ToolPromptMode::VokiaCli => {
+                i18n::format(self.locale, "ephemeral.delegationToolRuleVokiaCli", &[("max", &max)])
+            }
+            ToolPromptMode::None => self.text("prompts.delegationRule").to_string(),
+        };
         parts.push(format!(
-            "{}\n\n{}\n{roster}",
-            self.text("prompts.delegationRule"),
+            "{delegation_rule}\n\n{}\n{roster}",
             self.text("ephemeral.availableAgents"),
         ));
         if self.is_orchestrator && self.tool_mode != ToolPromptMode::None {
@@ -70,3 +82,7 @@ impl RoomRole<'_> {
         }
     }
 }
+
+#[cfg(test)]
+#[path = "../../tests/ephemeral_role_tests.rs"]
+mod tests;

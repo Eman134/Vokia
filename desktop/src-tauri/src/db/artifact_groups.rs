@@ -75,8 +75,8 @@ impl Db {
         let tx = conn.transaction()?;
         ensure_project(&tx, project_id)?;
         let seq: i64 = tx.query_row(
-            "SELECT COALESCE(MAX(seq), 0) + 1 FROM artifact_groups WHERE project_id = ?1",
-            [project_id],
+            "SELECT COALESCE(MAX(seq), 0) + 1 FROM artifact_groups",
+            [],
             |row| row.get(0),
         )?;
         let id = format!("{GROUP_ID_PREFIX}-{seq}");

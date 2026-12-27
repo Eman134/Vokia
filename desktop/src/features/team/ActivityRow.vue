@@ -4,6 +4,7 @@ import { useI18n } from 'vue-i18n'
 import UiTooltip from '../../ui/UiTooltip.vue'
 import type { ActivityRowModel } from './activitySummary'
 import { ACTIVITY_ICON_PATHS as ICON_PATHS } from './activityIcons'
+import EditPreview from './activity/EditPreview.vue'
 
 
 import { INK_FOCUS_CLASSES } from '../../ui/handDrawn'
@@ -16,11 +17,10 @@ const COMMAND_PREFIX = '└ $'
 const CHIP_CLASSES = 'inline-flex min-w-0 max-w-full items-center gap-1 rounded-sm bg-surface-2 px-1.5 py-0.5 text-ink'
 const COUNT_CLASSES = 'shrink-0 rounded-sm bg-surface-2 px-1.5 text-caption font-semibold text-muted'
 const { t } = useI18n()
-const PREVIEW_CLASSES =
-  'absolute left-0 z-10 flex w-96 max-w-full flex-col gap-1.5 rounded-md border border-line bg-surface p-3 text-caption shadow-paper'
-const PREVIEW_OFFSET_PX = 4
-const PREVIEW_BELOW_CLASSES = 'top-full mt-1'
-const PREVIEW_ABOVE_CLASSES = 'bottom-full mb-1'
+const PREVIEW_CLASSES = 'absolute left-0 z-10 w-[36rem] max-w-full'
+// Respiro por padding, não margem: com vão entre a linha e o painel, o mouse não chegaria até ele para rolar.
+const PREVIEW_BELOW_CLASSES = 'top-full pt-1'
+const PREVIEW_ABOVE_CLASSES = 'bottom-full pb-1'
 
 const open = ref(false)
 const listId = useId()
@@ -40,7 +40,7 @@ function scrollAreaOf(element: HTMLElement): HTMLElement | null {
 
 function fitsBelow(item: HTMLElement, panel: HTMLElement): boolean {
   const limit = scrollAreaOf(item)?.getBoundingClientRect().bottom ?? window.innerHeight
-  return item.getBoundingClientRect().bottom + PREVIEW_OFFSET_PX + panel.offsetHeight <= limit
+  return item.getBoundingClientRect().bottom + panel.offsetHeight <= limit
 }
 
 // O painel só existe com o mouse em cima: medido já aberto, a direção vem do espaço real antes de pintar.
@@ -110,14 +110,12 @@ async function showPreview(): Promise<void> {
       </li>
     </ul>
     <div
-      v-if="row.preview && hovering"
+      v-if="row.edit?.changes.length && hovering"
       ref="panelEl"
       :class="[PREVIEW_CLASSES, openUp ? PREVIEW_ABOVE_CLASSES : PREVIEW_BELOW_CLASSES]"
       data-testid="activity-preview"
     >
-      <p v-if="row.preview.removed" class="line-clamp-4 wrap-break-word whitespace-pre-wrap text-muted line-through">{{ row.preview.removed }}</p>
-      <p v-if="row.preview.added" class="line-clamp-4 wrap-break-word whitespace-pre-wrap text-ink">{{ row.preview.added }}</p>
-      <span class="text-muted">{{ t('team.activity.openHint') }}</span>
+      <EditPreview :edit="row.edit" />
     </div>
   </li>
 </template>

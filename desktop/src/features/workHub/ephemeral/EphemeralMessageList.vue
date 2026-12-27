@@ -13,6 +13,7 @@ import AgentExchangeMessage from '../../team/message/AgentExchangeMessage.vue'
 import { dayBreaks, toMs } from '../../team/message/dayBreaks'
 import DayDivider from '../../team/message/DayDivider.vue'
 import { splitVoiceCall, withoutVoiceCall } from '../../team/message/voiceCallBlock'
+import FallbackBadge from '../../team/message/FallbackBadge.vue'
 import VoiceCallDivider from '../../team/message/VoiceCallDivider.vue'
 import TurnUsageNotices from '../../team/message/TurnUsageNotices.vue'
 import { formatCostUsd, formatUsageModel } from '../../team/messageUsageFormat'
@@ -24,6 +25,7 @@ import { useRoster } from '../../team/useRoster'
 import { useMinuteClock } from '../../../ui/useMinuteClock'
 import type { EphemeralMessage, EphemeralRuntimeTurn } from './ephemeralApi'
 import EphemeralAgentText from './EphemeralAgentText.vue'
+import EphemeralErrorBanner from './EphemeralErrorBanner.vue'
 import EphemeralInterruptedBlock from './EphemeralInterruptedBlock.vue'
 import EphemeralPendingBlock from './EphemeralPendingBlock.vue'
 import EphemeralQueuedList from './EphemeralQueuedList.vue'
@@ -63,6 +65,7 @@ const emit = defineEmits<{
   discardInterrupted: []
   removeQueued: [id: number]
   sendQueuedNow: [id: number]
+  dismissError: []
 }>()
 
 const { t } = useI18n()
@@ -118,9 +121,16 @@ function senderDisplayName(msg: DisplayEphemeralMessage): string {
 
 function senderUsageModel(msg: DisplayEphemeralMessage): string {
   const usage = parsedUsages.value.get(msg.id)
-  if (!usage) return ''
-  if (isDirectMessage(msg)) return usage.model?.trim() || ''
-  return formatUsageModel(usage) ?? ''
+  if (usage) {
+    if (isDirectMessage(msg)) return usage.model?.trim() || ''
+    return formatUsageModel(usage) ?? ''
+  }
+  if (msg.id === interruptedMessageId.value && props.interruptedTurn?.model) {
+    if (isDirectMessage(msg)) return props.interruptedTurn.model
+    const label = roomProviderLabel(props.interruptedTurn.providerId ?? null)
+    return `${label} · ${props.interruptedTurn.model}`
+  }
+  return ''
 }
 
 function agentRoleOf(agentId: string): string {
@@ -182,6 +192,13 @@ const parsedUsages = computed(() => {
   return map
 })
 
+const interruptedMessageId = computed<number | null>(() => {
+  if (props.pendingTurn || !props.interruptedTurn) return null
+  const last = props.messages[props.messages.length - 1]
+  if (!last || last.fromAgent === 'user' || isAgentExchange(last)) return null
+  return last.id
+})
+
 const roomPermissions = computed(() => feed.permissions.filter((permission) => permission.roomId === props.roomId))
 
 const roomDecisions = computed(() =>
@@ -241,7 +258,7 @@ const roomDecisions = computed(() =>
             msg.pending ? 'opacity-85' : 'opacity-100',
           ]"
         >
-          <MarkdownText :text="userParts.get(msg.id)!.text || msg.text" :attachments="userParts.get(msg.id)!.attachments" agent-mentions html-toggle />
+          <MarkdownText :text="userParts.get(msg.id)!.text || msg.text" :project-id="projectId" :attachments="userParts.get(msg.id)!.attachments" agent-mentions html-toggle />
         </div>
         <AttachmentPreviewList
           v-if="userParts.get(msg.id)!.attachments.length > 0"
@@ -275,6 +292,7 @@ const roomDecisions = computed(() =>
             <span v-if="senderUsageModel(msg)" class="text-small text-muted">
               · {{ senderUsageModel(msg) }}
             </span>
+            <FallbackBadge :message="toVokiaMessage(msg)" />
             <span
               v-if="parsedUsages.get(msg.id)"
               class="inline-flex items-center gap-1.5 opacity-0 transition-opacity duration-150 group-hover:opacity-100 focus-within:opacity-100 motion-reduce:transition-none"
@@ -332,7 +350,16 @@ const roomDecisions = computed(() =>
             class="my-1"
           />
           <ActivityRun v-if="parsedActivities.get(msg.id)" :activity="parsedActivities.get(msg.id)!" />
-          <EphemeralAgentText :text="msg.text" :scope="{ agent: msg.fromAgent, roomId }" />
+          <EphemeralAgentText :text="msg.text" :project-id="projectId" :scope="{ agent: msg.fromAgent, roomId }" />
+          <EphemeralInterruptedBlock
+            v-if="interruptedTurn && msg.id === interruptedMessageId"
+            inline
+            :turn="interruptedTurn"
+            :provider-label="providerLabel"
+            :display-name="senderDisplayName(msg)"
+            @resume="emit('resumeInterrupted')"
+            @discard="emit('discardInterrupted')"
+          />
         </div>
       </div>
     </template>
@@ -360,16 +387,15 @@ const roomDecisions = computed(() =>
       :room-id="roomId"
       :pending-turn="turn"
       :provider-id="providerId"
-      :provider-label="providerLabel"
       :model="model"
       :project-id="projectId"
       :stopping="stopping"
       @stop="emit('stop')"
     />
 
-    <!-- Turno parado pelo usuário ou cortado ao fechar o app; o que já foi feito está na mensagem acima -->
+    <!-- Turno parado pelo usuário ou cortado ao fechar o app; quando não há mensagem acima, mostra avatar e metadados -->
     <EphemeralInterruptedBlock
-      v-if="!pendingTurn && interruptedTurn"
+      v-if="!pendingTurn && interruptedTurn && interruptedMessageId === null"
       :turn="interruptedTurn"
       :provider-label="providerLabel"
       @resume="emit('resumeInterrupted')"
@@ -385,12 +411,6 @@ const roomDecisions = computed(() =>
       @remove="emit('removeQueued', $event)"
     />
 
-    <p
-      v-if="turnError"
-      role="alert"
-      class="rounded-md border border-danger/40 bg-danger/10 px-3 py-2 text-caption text-danger whitespace-pre-wrap"
-    >
-      {{ turnError }}
-    </p>
+    <EphemeralErrorBanner v-if="turnError" :message="turnError" @dismiss="emit('dismissError')" />
   </div>
 </template>

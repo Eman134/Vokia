@@ -1,5 +1,6 @@
-import type { CommandDomain, ToolCategory, ToolChange, ToolStatus } from '../events'
+import type { CommandDomain, ToolCategory, ToolStatus } from '../events'
 import { fileIconOf, type FileIconKind } from '../fileIcon'
+import type { FileEdit } from './fileEdit'
 
 export type CardTitleOf = (cardId: string) => string | undefined
 export type AgentNameOf = (id: string) => string | undefined
@@ -44,7 +45,8 @@ export interface ActivityRowModel {
   meta?: string
   groupKey?: string
   items?: string[]
-  preview?: ToolChange
+  // Presente nas linhas de edição de arquivo: é o que o hover mostra e o que junta linhas do mesmo arquivo.
+  edit?: FileEdit
   // Comando cru sob a frase do agente, quando ele explicou o que o comando faz.
   command?: string
   failed: boolean

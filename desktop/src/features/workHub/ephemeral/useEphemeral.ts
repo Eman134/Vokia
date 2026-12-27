@@ -42,6 +42,7 @@ import {
   type QueuedEphemeralMessage,
 } from './ephemeralTurnState'
 import { useEphemeralEvents } from './useEphemeralEvents'
+import { useRoomErrors } from './useRoomErrors'
 
 // A tela inicial mostra uma conversa que só vai para o banco no primeiro envio.
 export const DRAFT_ROOM_ID = 'draft'
@@ -59,7 +60,7 @@ export const useEphemeral = defineStore('ephemeral', () => {
   const pendingByRoom = ref<Record<string, PendingEphemeralTurn>>({})
   const interruptedByRoom = ref<Record<string, EphemeralRuntimeTurn>>({})
   const queuedByRoom = ref<Record<string, QueuedEphemeralMessage[]>>({})
-  const errorByRoom = ref<Record<string, string | null>>({})
+  const { errorByRoom, errorOf, showError, setError, loadErrors, forgetError, transferError } = useRoomErrors()
   const loading = ref(false)
   const draftChanges = ref<Partial<EphemeralRoom>>({})
 
@@ -96,7 +97,7 @@ export const useEphemeral = defineStore('ephemeral', () => {
     messagesByRoom,
     pendingByRoom,
     interruptedByRoom,
-    errorByRoom,
+    showError,
     fallbackTargetFor,
     clearInterruptedTurn,
     clearPendingTurn,
@@ -127,14 +128,6 @@ export const useEphemeral = defineStore('ephemeral', () => {
     return pendingByRoom.value[roomId] !== undefined
   }
 
-  function errorOf(roomId: string): string | null {
-    return errorByRoom.value[roomId] ?? null
-  }
-
-  function setError(roomId: string, error: string | null): void {
-    errorByRoom.value = { ...errorByRoom.value, [roomId]: error }
-  }
-
   function displayMessagesOf(roomId: string): DisplayEphemeralMessage[] {
     return buildDisplayMessages(roomId, messagesByRoom.value[roomId] ?? [], pendingByRoom.value[roomId])
   }
@@ -142,7 +135,7 @@ export const useEphemeral = defineStore('ephemeral', () => {
   function startPendingTurn(roomId: string, text: string, target: PendingTurnTarget): void {
     const turn = createPendingTurn(text, target)
     pendingByRoom.value = { ...pendingByRoom.value, [roomId]: turn }
-    errorByRoom.value = { ...errorByRoom.value, [roomId]: null }
+    showError(roomId, null)
   }
 
   function transferPendingTurn(fromRoomId: string, toRoomId: string): void {
@@ -159,11 +152,7 @@ export const useEphemeral = defineStore('ephemeral', () => {
       delete nextQueued[fromRoomId]
       queuedByRoom.value = nextQueued
     }
-    if (fromRoomId in errorByRoom.value) {
-      const nextErrors = { ...errorByRoom.value, [toRoomId]: errorByRoom.value[fromRoomId] }
-      delete nextErrors[fromRoomId]
-      errorByRoom.value = nextErrors
-    }
+    transferError(fromRoomId, toRoomId)
   }
 
   function clearPendingTurn(roomId: string): void {
@@ -289,6 +278,7 @@ export const useEphemeral = defineStore('ephemeral', () => {
       const [activeTurns, interruptedTurns] = await Promise.all([
         listActiveEphemeralTurns(),
         listInterruptedEphemeralTurns(),
+        loadErrors(),
       ])
       if (activeTurns.length > 0) {
         const nextPending = { ...pendingByRoom.value }
@@ -438,7 +428,7 @@ export const useEphemeral = defineStore('ephemeral', () => {
     if (!pendingByRoom.value[roomId]) {
       startPendingTurn(roomId, text, target ?? DEFAULT_PENDING_TARGET)
     } else {
-      errorByRoom.value = { ...errorByRoom.value, [roomId]: null }
+      showError(roomId, null)
     }
     try {
       const result = await sendEphemeralTurn(roomId, text, options)
@@ -453,10 +443,10 @@ export const useEphemeral = defineStore('ephemeral', () => {
           ? { ...r, lastActivityAt: lastTs, ...(result.roomTitle ? { title: result.roomTitle } : {}) }
           : r,
       )
-      errorByRoom.value = { ...errorByRoom.value, [roomId]: result.error }
+      showError(roomId, result.error)
       return result
     } catch (error) {
-      errorByRoom.value = { ...errorByRoom.value, [roomId]: String(error) }
+      setError(roomId, String(error))
       throw error
     } finally {
       clearPendingTurn(roomId)
@@ -473,7 +463,7 @@ export const useEphemeral = defineStore('ephemeral', () => {
       ...pendingByRoom.value,
       [roomId]: hydratePendingTurn({ ...turn, startedAt: Date.now() }, fallback),
     }
-    errorByRoom.value = { ...errorByRoom.value, [roomId]: null }
+    showError(roomId, null)
     try {
       const result = await resumeEphemeralTurn(roomId)
       const current = messagesByRoom.value[roomId] ?? []
@@ -487,10 +477,10 @@ export const useEphemeral = defineStore('ephemeral', () => {
           ? { ...r, lastActivityAt: lastTs, ...(result.roomTitle ? { title: result.roomTitle } : {}) }
           : r,
       )
-      errorByRoom.value = { ...errorByRoom.value, [roomId]: result.error }
+      showError(roomId, result.error)
       return result
     } catch (error) {
-      errorByRoom.value = { ...errorByRoom.value, [roomId]: String(error) }
+      setError(roomId, String(error))
       throw error
     } finally {
       clearPendingTurn(roomId)
@@ -509,9 +499,7 @@ export const useEphemeral = defineStore('ephemeral', () => {
     const nextQueued = { ...queuedByRoom.value }
     delete nextQueued[roomId]
     queuedByRoom.value = nextQueued
-    const nextErrors = { ...errorByRoom.value }
-    delete nextErrors[roomId]
-    errorByRoom.value = nextErrors
+    forgetError(roomId)
   }
 
   async function discard(roomId: string): Promise<void> {

@@ -1,3 +1,5 @@
+import type { WorkspaceDiffLine } from '../../workspaceTree/workspaceTreeApi'
+
 export type Agent = string
 
 export type Speaker = 'user' | Agent
@@ -36,6 +38,8 @@ export type ToolDetail =
 export interface ToolChange {
   added: string
   removed?: string
+  lines?: WorkspaceDiffLine[]
+  hiddenLines?: number
 }
 
 export interface ToolActivity {

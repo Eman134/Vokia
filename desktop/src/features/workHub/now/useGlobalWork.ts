@@ -109,7 +109,7 @@ export const useGlobalWork = defineStore('globalWork', () => {
 
   function open(item: GlobalWorkItem): void {
     if (item.roomId) {
-      navigation.openRoom(item.roomId)
+      void workHub.openRoom(item.roomId, item.projectId)
       return
     }
     if (item.projectId === null) return navigation.goTo('inbox')

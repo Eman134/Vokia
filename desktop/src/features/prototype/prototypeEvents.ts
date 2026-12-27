@@ -3,6 +3,7 @@ import { onEvent } from '../team/eventRegistry'
 import type { VokiaPrototypeInspectRequested } from '../team/eventTypes/changeTypes'
 import { requestFrame } from './frameChannel'
 import { buildPrototypeSrcdoc, inlineAssets } from './prototypeHtmlBridge'
+import { registerPrototypeFrame } from './prototypeFrameUrl'
 import { usePrototypeLive } from './usePrototypeLive'
 
 const SUBMIT_COMMAND = 'prototype_submit_inspection'
@@ -29,7 +30,9 @@ async function runInspection(event: VokiaPrototypeInspectRequested): Promise<voi
   const iframe = document.createElement('iframe')
   iframe.setAttribute('sandbox', 'allow-scripts allow-forms')
   iframe.style.cssText = `${OFFSCREEN_STYLE}width:${event.width}px;height:${event.height}px;`
-  iframe.srcdoc = buildPrototypeSrcdoc(event.frameId, inlineAssets(event.html, event.assets ?? {}), event.themeCss, 'inspect')
+  iframe.src = await registerPrototypeFrame(
+    buildPrototypeSrcdoc(event.frameId, inlineAssets(event.html, event.assets ?? {}), event.themeCss, 'inspect'),
+  )
   document.body.appendChild(iframe)
   try {
     const ready = await loaded(iframe)

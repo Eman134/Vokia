@@ -957,6 +957,16 @@
           "title": "Estatísticas de uso",
           "description": "Acompanhe o consumo dos provedores, as janelas de limite e o histórico dos agentes.",
           "firstActionHint": "Primeira ação: confira o ritmo de uso do provedor principal."
+        },
+        "trocar-projeto-direita": {
+          "title": "Troque de projeto por aqui",
+          "description": "Agora que você tem mais de um projeto, use este seletor no painel direito para alternar entre eles e abrir Tasks, Agentes, Artefatos e Diff.",
+          "firstActionHint": "Experimente: clique no nome do projeto para abrir o menu \"Trocar projeto\"."
+        },
+        "trocar-projeto-esquerda": {
+          "title": "Alterne também no topo esquerdo",
+          "description": "Este seletor no topo da barra lateral permite alternar entre cada projeto ou ver \"Todos os projetos\" juntos na mesma lista.",
+          "firstActionHint": "Experimente: clique aqui para buscar projetos ou alternar a visão da barra lateral."
         }
       }
     },

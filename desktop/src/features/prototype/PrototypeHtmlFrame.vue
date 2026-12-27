@@ -7,6 +7,7 @@ import { INK_FOCUS_CLASSES } from '../../ui/handDrawn'
 import { requestFrame } from './frameChannel'
 import { assembleDelays, type AssemblePiece } from './prototypeAssemble'
 import { buildPrototypeSrcdoc, expandPrototypeComponents, inlineAssets, scriptsOf, type FrameSelectEvent, type HtmlElementSelection } from './prototypeHtmlBridge'
+import { registerPrototypeFrame } from './prototypeFrameUrl'
 import { DEVICE_PRESETS, type PrototypeDevice, type PrototypeFrame } from './prototypeTypes'
 import type { PrototypeTool } from './usePrototypeEditor'
 import PrototypeResizeHandles from './PrototypeResizeHandles.vue'
@@ -70,8 +71,15 @@ let assemblyRun = 0
 let scrollToRestore: ScrollPosition | null = null
 
 const html = computed(() => inlineAssets(expandPrototypeComponents(props.frame.html ?? '', props.components), props.assets))
-const srcdoc = ref(buildPrototypeSrcdoc(props.frame.id, html.value, props.themeCss))
+const frameUrl = ref<string>()
 let hasScripts = scriptsOf(html.value) !== ''
+let loadRun = 0
+
+async function loadFrameUrl(next: string): Promise<void> {
+  const run = ++loadRun
+  const url = await registerPrototypeFrame(buildPrototypeSrcdoc(props.frame.id, next, props.themeCss))
+  if (run === loadRun) frameUrl.value = url
+}
 
 // Revisão nova entra no DOM vivo (sem piscar nem perder estado). Com script, o frame recarrega: o diff apagaria o que
 // o script desenhou e deixaria os elementos novos sem os ouvintes dele.
@@ -100,7 +108,7 @@ async function reload(next: string): Promise<void> {
   if (run !== assemblyRun) return
   scrollToRestore = scroll
   runtimeErrors.value = []
-  srcdoc.value = buildPrototypeSrcdoc(props.frame.id, next, props.themeCss)
+  await loadFrameUrl(next)
 }
 
 function onFrameLoad(): void {
@@ -270,8 +278,10 @@ const loadOutline = <T,>() => requestFrame<T>(iframeRef.value, 'outline')
 onMounted(() => {
   window.addEventListener('message', onMessage)
   window.addEventListener('keydown', onWindowKeydown)
+  void loadFrameUrl(html.value)
 })
 onUnmounted(() => {
+  loadRun += 1
   assemblyRun += 1
   emit('assembly', { frameId: props.frame.id, author: null, rect: null })
   window.removeEventListener('message', onMessage)
@@ -361,9 +371,10 @@ defineExpose({ selectBySelector, hoverBySelector, loadOutline })
     <div class="relative" :style="{ width: `${frame.width}px`, height: `${frame.height}px` }">
       <div data-proto-frame class="relative size-full overflow-hidden rounded-md border border-line bg-surface shadow-bar">
         <iframe
+          v-if="frameUrl"
           ref="iframeRef"
           :title="frame.title"
-          :srcdoc="srcdoc"
+          :src="frameUrl"
           @load="onFrameLoad"
           sandbox="allow-scripts allow-forms allow-popups"
           class="h-full w-full border-0 bg-[#ffffff]"

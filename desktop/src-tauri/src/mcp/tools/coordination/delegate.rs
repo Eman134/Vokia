@@ -127,7 +127,9 @@ pub(in crate::mcp::tools) fn delegate(
     };
     check_delegation_room(&binding.slot.lock().delegations, &helper, &intent, locale)?;
     let snapshot = orchestration_snapshot(app)?;
-    if !notify {
+    // Em thread avulsa sem card, o agente escolhe diretamente qualquer especialista disponível no elenco.
+    let in_ephemeral_room = binding.room_id.is_some() && intent.item_id.is_none();
+    if !notify && !in_ephemeral_room {
         // O Ember fica fora do mapa: a regra dele é só a de delegar a líderes, não as setas entre camadas.
         if binding.agent == Agent::ember() {
             if !solo_mode {

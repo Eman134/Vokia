@@ -114,3 +114,42 @@ fn waits_for_single_delegation_return_when_caller_expects_report_back() {
         })
     );
 }
+
+#[test]
+fn approves_portuguese_prose_fallback_for_extraction_and_ui_adjustments_at_zero_tokens() {
+    let extraction = DelegationCheckInput {
+        provider_id: "antigravity",
+        from_agent: "ember",
+        target_agent: "scout",
+        request: "Vou delegar ao Scout a extração do post e do vídeo de `https://fxtwitter.com/joshiscoding/status/2135791210740817988` e a análise completa do conteúdo.",
+        visible_reply: "Vou delegar ao Scout a extração do post e do vídeo.",
+        original_user_text: "Consegue extrair o post e o video e analisar? fxtwitter.com/joshiscoding/status/2135791210740817988",
+        source: DelegationSource::TextFallback,
+        is_parallel_batch: false,
+    };
+    assert_eq!(
+        evaluate_deterministic(&extraction),
+        HeuristicOutcome::Decided(DelegationVerdict {
+            should_delegate: true,
+            wait_for_reply: false,
+        })
+    );
+
+    let ui_fix = DelegationCheckInput {
+        provider_id: "antigravity",
+        from_agent: "ember",
+        target_agent: "lumen",
+        request: "Vou delegar ao Lumen a remoção do indicador de \"ritmo alto\" no modal de uso dos planos e o ajuste de posicionamento para abrir um pouco mais para a direita.",
+        visible_reply: "Vou delegar ao Lumen a remoção do indicador de ritmo alto.",
+        original_user_text: "Remova isso de ritmo alto no modal de uso dos planos e ajuste o posicionamento",
+        source: DelegationSource::TextFallback,
+        is_parallel_batch: false,
+    };
+    assert_eq!(
+        evaluate_deterministic(&ui_fix),
+        HeuristicOutcome::Decided(DelegationVerdict {
+            should_delegate: true,
+            wait_for_reply: false,
+        })
+    );
+}

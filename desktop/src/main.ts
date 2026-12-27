@@ -8,6 +8,7 @@ import { useTheme } from './features/theme/useTheme'
 import { useAvatarProfiles } from './features/identities/useAvatarProfiles'
 import { useUserProfile } from './features/profile/useUserProfile'
 import { installWindowDropGuard } from './features/attachments/windowFileDrops'
+import { installPageVisibilitySync } from './ui/pageVisibility'
 import './styles/main.css'
 
 async function bootstrap(): Promise<void> {
@@ -22,4 +23,5 @@ async function bootstrap(): Promise<void> {
 }
 
 installWindowDropGuard()
+installPageVisibilitySync()
 void bootstrap()

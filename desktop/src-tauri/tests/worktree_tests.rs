@@ -786,3 +786,48 @@ fn cache_rust_injeta_cargo_target_dir_compartilhado() {
     assert_eq!(key, "CARGO_TARGET_DIR");
     assert!(val.ends_with(".vokia-cargo-target"));
 }
+
+#[test]
+fn cache_worktree_linka_bun_monorepo_caches_e_copia_env_locais() {
+    let sandbox = Sandbox::with_repo();
+    // Subpasta de 1 nível (estilo monorepo como desktop/) com bun.lock e .env local.
+    fs::create_dir_all(sandbox.project.join("desktop")).unwrap();
+    fs::write(sandbox.project.join("desktop/bun.lock"), "{ \"lockfileVersion\": 1 }\n").unwrap();
+    fs::write(sandbox.project.join("uv.lock"), "version = 1\n").unwrap();
+    git_in(&sandbox.project, &["add", "desktop/bun.lock", "uv.lock"]);
+    commit(&sandbox.project, "add monorepo and python lockfiles");
+
+    // Arquivos locais não versionados e caches de build no checkout principal.
+    fs::write(sandbox.project.join(".env.local"), "SECRET=abc\n").unwrap();
+    fs::write(sandbox.project.join("desktop/.env"), "PORT=1420\n").unwrap();
+    fs::create_dir_all(sandbox.project.join("desktop/node_modules/vue")).unwrap();
+    fs::write(sandbox.project.join("desktop/node_modules/vue/index.js"), "ok").unwrap();
+    fs::create_dir_all(sandbox.project.join(".turbo/runs")).unwrap();
+    fs::write(sandbox.project.join(".turbo/runs/hit.json"), "{}").unwrap();
+    fs::create_dir_all(sandbox.project.join("desktop/.next/cache")).unwrap();
+    fs::write(sandbox.project.join("desktop/.next/cache/build.bin"), "1").unwrap();
+    fs::create_dir_all(sandbox.project.join(".venv/bin")).unwrap();
+    fs::write(sandbox.project.join(".venv/bin/python"), "ok").unwrap();
+
+    let accelerate = WorktreeAccelerate {
+        copy_paths: None,
+        cache_node: true,
+        cache_rust: true,
+    };
+    let wt = tauri::async_runtime::block_on(create_with_options(
+        &sandbox.project,
+        &sandbox.worktrees,
+        "wt-cache-full",
+        &WorktreeRequest::default(),
+        Some(SETUP_FAILS),
+        &accelerate,
+    ))
+    .expect("worktree deve reaproveitar node_modules de subpasta, caches e .env");
+
+    assert!(wt.path.join("desktop/node_modules/vue/index.js").is_file());
+    assert_eq!(fs::read_to_string(wt.path.join(".env.local")).unwrap(), "SECRET=abc\n");
+    assert_eq!(fs::read_to_string(wt.path.join("desktop/.env")).unwrap(), "PORT=1420\n");
+    assert!(wt.path.join(".turbo/runs/hit.json").is_file());
+    assert!(wt.path.join("desktop/.next/cache/build.bin").is_file());
+    assert!(wt.path.join(".venv/bin/python").is_file());
+}

@@ -70,6 +70,6 @@ function toggle(): void {
       </template>
       <span v-else class="truncate text-tiny text-muted">{{ t('usage.panel.title') }}</span>
     </button>
-    <UsagePanel v-if="panel.open.value" :panel-id="panelId" class="bottom-full left-2 mb-1" @close="panel.close" />
+    <UsagePanel v-if="panel.open.value" :panel-id="panelId" class="bottom-full left-6 mb-1" @close="panel.close" />
   </div>
 </template>

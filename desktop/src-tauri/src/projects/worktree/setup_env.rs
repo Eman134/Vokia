@@ -61,6 +61,32 @@ pub(crate) fn cargo_target_env(project_dir: &Path, cache_rust: bool) -> Option<(
     ))
 }
 
+// Compartilha o target do Cargo entre worktrees e habilita `sccache` quando disponível no PATH.
+pub(crate) fn cargo_cache_envs(project_dir: &Path, cache_rust: bool) -> Vec<(String, String)> {
+    let mut envs = Vec::new();
+    if let Some(target_env) = cargo_target_env(project_dir, cache_rust) {
+        envs.push(target_env);
+        if std::env::var_os("RUSTC_WRAPPER").is_none() && has_sccache() {
+            envs.push(("RUSTC_WRAPPER".to_string(), "sccache".to_string()));
+        }
+    }
+    envs
+}
+
+fn has_sccache() -> bool {
+    static AVAILABLE: std::sync::OnceLock<bool> = std::sync::OnceLock::new();
+    *AVAILABLE.get_or_init(|| {
+        let Some(path_var) = std::env::var_os("PATH") else {
+            return false;
+        };
+        #[cfg(windows)]
+        let bin = "sccache.exe";
+        #[cfg(not(windows))]
+        let bin = "sccache";
+        std::env::split_paths(&path_var).any(|dir| dir.join(bin).is_file())
+    })
+}
+
 pub(crate) fn worktree_env(
     project_dir: &Path,
     worktree_path: &Path,
@@ -88,9 +114,7 @@ pub(crate) fn worktree_env_with_options(
         ("VOKIA_CARD_ID".to_string(), item_id.to_string()),
         ("VOKIA_PORT".to_string(), port.to_string()),
     ];
-    if let Some(target_env) = cargo_target_env(project_dir, cache_rust) {
-        envs.push(target_env);
-    }
+    envs.extend(cargo_cache_envs(project_dir, cache_rust));
     envs
 }
 

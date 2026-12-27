@@ -12,6 +12,11 @@ pub(crate) fn run() {
         ))
         .plugin(tauri_plugin_notification::init())
         .manage(AppState::default())
+        .manage(commands::prototype::PrototypeFrameCache::default())
+        .register_uri_scheme_protocol(
+            commands::prototype::PROTO_SCHEME,
+            commands::prototype::handle_proto_request,
+        )
         .invoke_handler(tauri::generate_handler![
             // team
             commands::team::send_request,
@@ -93,6 +98,8 @@ pub(crate) fn run() {
             commands::portability::clone_from_project,
             // global work hub & ephemeral rooms
             commands::work_hub::list_global_active_threads,
+            commands::work_hub::list_pinned_threads,
+            commands::work_hub::set_thread_pinned,
             commands::work_hub::list_recent_channels,
             commands::ephemeral::list_ephemeral_rooms,
             commands::ephemeral::create_ephemeral_room,
@@ -112,6 +119,8 @@ pub(crate) fn run() {
             commands::ephemeral::list_interrupted_ephemeral_turns,
             commands::ephemeral::resume_ephemeral_turn,
             commands::ephemeral::discard_ephemeral_interrupted_turn,
+            commands::ephemeral::list_ephemeral_room_errors,
+            commands::ephemeral::set_ephemeral_room_error,
             commands::ephemeral::clear_ephemeral_messages,
             commands::ephemeral::discard_ephemeral_room,
             commands::ephemeral::promote_ephemeral_room,
@@ -142,6 +151,7 @@ pub(crate) fn run() {
             commands::backlog::unlink_git_ref,
             commands::backlog::list_git_refs,
             commands::card_workspace::card_workspace_options,
+            commands::project_worktree::create_project_worktree,
             commands::quick_run::quick_run_start,
             commands::quick_run::quick_run_list,
             commands::quick_run::quick_run_promote,
@@ -219,6 +229,7 @@ pub(crate) fn run() {
             commands::prototype::prototype_undo_turn,
             commands::prototype::prototype_turns,
             commands::prototype::prototype_submit_inspection,
+            commands::prototype::prototype_register_frame,
             // attachments
             commands::attachments::pick_attachment_files,
             commands::attachments::save_attachment_files,

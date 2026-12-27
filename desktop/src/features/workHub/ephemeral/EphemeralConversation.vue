@@ -319,6 +319,7 @@ function applySuggestion(prompt: string): void {
           @discard-interrupted="void ephemeral.discardInterrupted(room.id)"
           @remove-queued="ephemeral.removeQueuedMessage(room.id, $event)"
           @send-queued-now="void sendQueuedNow($event)"
+          @dismiss-error="ephemeral.setError(room.id, null)"
         />
         <BarNoticesSpacer v-if="hasMessages" @resize="scrollToBottom('auto')" />
       </div>

@@ -178,6 +178,14 @@ export function setEphemeralRoomConcluded(roomId: string, concluded: boolean): P
   return invoke('set_ephemeral_room_concluded', { roomId, concluded })
 }
 
+export function listPinnedThreads(): Promise<string[]> {
+  return invoke('list_pinned_threads')
+}
+
+export function setThreadPinned(key: string, pinned: boolean): Promise<string[]> {
+  return invoke('set_thread_pinned', { key, pinned })
+}
+
 export function updateEphemeralRoomModel(
   roomId: string,
   providerId: string | null,
@@ -261,6 +269,14 @@ export function listActiveEphemeralTurns(): Promise<EphemeralRuntimeTurn[]> {
 
 export function listInterruptedEphemeralTurns(): Promise<EphemeralRuntimeTurn[]> {
   return invoke('list_interrupted_ephemeral_turns')
+}
+
+export function listEphemeralRoomErrors(): Promise<{ roomId: string; message: string }[]> {
+  return invoke('list_ephemeral_room_errors')
+}
+
+export function setEphemeralRoomError(roomId: string, message: string | null): Promise<void> {
+  return invoke('set_ephemeral_room_error', { roomId, message })
 }
 
 export function resumeEphemeralTurn(roomId: string): Promise<EphemeralTurnResult> {

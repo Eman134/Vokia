@@ -1,8 +1,10 @@
 import type { ActivityRowModel } from './activityRowModel'
+import { fileEditCounts, joinFileEdits } from './fileEdit'
 
-// Só linhas simples se fundem: as que têm prévia carregam conteúdo próprio que o contador esconderia.
+// Edições se juntam pelo arquivo; o resto, só linhas simples, sem conteúdo próprio que o contador esconderia.
 function groupVerbKey(row: ActivityRowModel): string | undefined {
-  if (row.items !== undefined || row.preview !== undefined) return undefined
+  if (row.edit) return JSON.stringify(['file', row.edit.path, row.failed])
+  if (row.items !== undefined) return undefined
   return JSON.stringify([row.groupKey ?? row.verb, Boolean(row.failed)])
 }
 
@@ -13,6 +15,12 @@ function rowDetailLabel(row: ActivityRowModel): string {
 // A segunda ocorrência transforma a linha em lista: o detalhe individual sai e vira item.
 function mergeInto(last: ActivityRowModel, row: ActivityRowModel, lastSingleDetail: string | undefined): void {
   last.verb = row.verb
+  if (last.edit && row.edit) {
+    last.edit = joinFileEdits(last.edit, row.edit)
+    last.meta = fileEditCounts(last.edit)
+    last.count = (last.count ?? 1) + 1
+    return
+  }
   const detail = rowDetailLabel(row)
   if (last.items) {
     last.items.push(detail)

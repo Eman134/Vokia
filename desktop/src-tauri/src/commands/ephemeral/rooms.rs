@@ -164,6 +164,7 @@ pub fn discard_ephemeral_room(
     let db = db.require().map_err(|e| e.to_string())?;
     let removed = db.discard_ephemeral_room(&room_id).map_err(|e| e.to_string())?;
     if removed {
+        let _ = db.remove_pinned_thread(&format!("room:{room_id}"));
         dispose_room(&app, &room_id);
     }
     Ok(removed)

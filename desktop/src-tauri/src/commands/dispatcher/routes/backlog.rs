@@ -86,6 +86,13 @@ pub(super) async fn run(call: CommandCall<'_>) -> Result<Value, DispatchError> {
         "prepare_item_workspace" => json_result(
             issue_sync::prepare_item_workspace_exec(app, parse_args(arguments)?).await,
         ),
+        "create_project_worktree" => json_result(
+            crate::commands::project_worktree::create_project_worktree_exec(
+                app,
+                parse_args(arguments)?,
+            )
+            .await,
+        ),
         "set_backlog_responsible" => json_result(backlog::set_backlog_responsible_exec(
             app,
             parse_args(arguments)?,

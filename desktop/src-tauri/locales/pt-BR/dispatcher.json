@@ -60,6 +60,14 @@
         "description": "Envia uma mensagem imediatamente para a instância rodando em uma thread do Work Hub. Parâmetros: roomId, text. Se houver menção (@Agente), entrega somente à instância rodando desse agente. Devolve { delivered, targetAgentId, targetAgentName, userMessage }.",
         "whenToUse": "Para corrigir ou enviar uma mensagem imediata a um agente já em execução numa thread."
       },
+      "list_ephemeral_room_errors": {
+        "description": "Lista os erros ainda não dispensados das threads do Work Hub. Sem parâmetros. Devolve [{ roomId, message }].",
+        "whenToUse": "Para saber quais threads terminaram o último turno com falha."
+      },
+      "set_ephemeral_room_error": {
+        "description": "Grava ou dispensa o aviso de erro de uma thread do Work Hub. Parâmetros: roomId; opcional: message (sem ela, o aviso é dispensado). Não devolve conteúdo.",
+        "whenToUse": "Para dispensar o erro de uma thread depois de tratá-lo."
+      },
       "request_target": {
         "description": "Diz qual instância do agente atenderia um pedido agora e se ela está ocupada. Parâmetros: projectId, to; opcional: itemId (o card fica com a instância que já o executa). Devolve { agent, busy }; busy true quer dizer que o pedido entraria na fila dessa instância.",
         "whenToUse": "Para decidir entre enviar já, corrigir o turno ativo (send_request com steer) ou deixar o pedido pendente na fila."
@@ -283,6 +291,14 @@
       "list_global_active_threads": {
         "description": "Lista as threads de cards com status, última atividade e agente. Parâmetros: projectId (opcional). Devolve [{projectId, projectName, itemId, publicId, title, column, statusGroup (in-progress|in-review|ready|backlog|done), activeAgent, lastActivityAt, messageCount}]; card em Backlog ou Done só entra se tiver conversa.",
         "whenToUse": "Para ver o que está em andamento sem abrir o quadro."
+      },
+      "list_pinned_threads": {
+        "description": "Lista as chaves das threads fixadas (thread:<projectId>:<itemId> ou room:<roomId>).",
+        "whenToUse": "Para saber quais threads o usuário fixou na barra lateral."
+      },
+      "set_thread_pinned": {
+        "description": "Fixa ou desafixa uma thread na barra lateral. Parâmetros: key (thread:<projectId>:<itemId> ou room:<roomId>), pinned (boolean). Devolve a lista atualizada de chaves fixadas.",
+        "whenToUse": "Para destacar ou desafixar uma thread importante a pedido do usuário."
       },
       "list_recent_channels": {
         "description": "Lista os canais com mensagens de todos os projetos, do mais recente ao mais antigo. Uso exclusivo da interface.",
@@ -1159,6 +1175,10 @@
       "prepare_item_workspace": {
         "description": "Prepara o ambiente de um card que ainda não tem worktree. Parâmetros: projectId, itemId, workspace {mode, baseRef, branch, useExistingBranch, pullRequest, copyFrom}, como em create_backlog_item. Devolve o card atualizado.",
         "whenToUse": "Para escolher branch e worktree de um card já criado."
+      },
+      "create_project_worktree": {
+        "description": "Cria um worktree isolado no projeto a partir de uma branch ou ref base, para uso em threads avulsas ou trabalho paralelo. Parâmetros: projectId (obrigatório), baseRef (opcional), branch (opcional), name (opcional). Devolve {path, branch, baseRef}.",
+        "whenToUse": "Para criar um worktree isolado para uma thread avulsa."
       },
       "set_item_workspace_mode": {
         "description": "Define onde o card roda. Parâmetros: projectId, itemId, mode (auto segue a política de worktree do mapa; worktree sempre usa worktree; local sempre usa a pasta do projeto).",

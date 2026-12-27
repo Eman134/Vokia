@@ -14,6 +14,7 @@ import {
   type CriterionTextOf,
   type RowIconKind,
 } from './activityRowModel'
+import { fileEditCounts, fileEditOf } from './fileEdit'
 import { groupRepeatedRows } from './groupRepeatedRows'
 import { mcpToolRow } from './mcpToolRows'
 import { startedRow, taskCreatedRow, taskUpdatedRow } from './taskRows'
@@ -23,12 +24,10 @@ type ReadDetail = Extract<ToolDetail, { kind: 'read' }>
 type FoundDetail = Extract<ToolDetail, { kind: 'found' }>
 type CommandDetail = Extract<ToolDetail, { kind: 'command' }>
 
-const MINUS = '−'
 const LINE_BREAK = '\n'
 const VOKIA_TOOL_PREFIX = 'mcp__vokia__'
 const DELEGATION_COMMAND = /^maestri\s+ask\s+(?:"([^"]+)"|'([^']+)'|(\S+))\s*([\s\S]*)$/
 const WRAPPING_QUOTES = /^(["'])([\s\S]*)\1$/
-const FILE_CATEGORIES: readonly ToolCategory[] = ['read', 'edit']
 // Padrão de busca, caminho de listagem ou comando: o alvo inteiro vira o chip, sem cortar pelo separador.
 const WHOLE_TARGET_CATEGORIES: readonly ToolCategory[] = ['search', 'list', 'command']
 // Sem alvo, só o nome diz qual ferramenta rodou; as demais categorias já têm um verbo próprio.
@@ -110,9 +109,12 @@ function commandRow(tool: ToolActivity, detail: CommandDetail, nameOf: AgentName
 function genericRow(tool: ToolActivity, icon: RowIconKind, failed: boolean): ActivityRowModel {
   const shownName = tool.name.startsWith(VOKIA_TOOL_PREFIX) ? tool.name.slice(VOKIA_TOOL_PREFIX.length) : tool.name
   const target = tool.target === '' && NAMED_CATEGORIES.includes(tool.category) ? shownName : tool.target
-  const showChanges = tool.status === 'ok' && tool.added !== undefined && tool.removed !== undefined
-  const base = { id: tool.callId, icon, verb: verbFor(tool.category, tool.status), meta: showChanges ? `+${tool.added} ${MINUS}${tool.removed}` : undefined, groupKey: `${tool.category}:${tool.name}`, failed }
-  if (target !== '' && FILE_CATEGORIES.includes(tool.category)) return { ...base, chip: fileChip(target), preview: tool.change }
+  const base = { id: tool.callId, icon, verb: verbFor(tool.category, tool.status), groupKey: `${tool.category}:${tool.name}`, failed }
+  if (target !== '' && tool.category === 'edit') {
+    const edit = fileEditOf(tool)
+    return { ...base, chip: fileChip(target), edit, meta: fileEditCounts(edit) }
+  }
+  if (target !== '' && tool.category === 'read') return { ...base, chip: fileChip(target) }
   if (target !== '' && WHOLE_TARGET_CATEGORIES.includes(tool.category)) return { ...base, chip: patternChip(target) }
   return { ...base, text: target === '' ? undefined : target }
 }

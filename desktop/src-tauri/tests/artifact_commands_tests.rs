@@ -345,7 +345,7 @@ fn tool_mcp_artifact_com_op_create_usa_binding_project_id_e_grava_autor_binding_
     );
     assert!(!outcome_b.is_error, "erro: {}", outcome_b.text);
     let doc_b: Value = serde_json::from_str(&outcome_b.text).unwrap();
-    assert_eq!(doc_b["id"], "checklist-1");
+    assert_eq!(doc_b["id"], "checklist-2");
     assert_eq!(doc_b["author"], "lumen");
 
     let doc_db_a = match world.db().get_artifact(project_a, "checklist-1").unwrap() {
@@ -355,7 +355,7 @@ fn tool_mcp_artifact_com_op_create_usa_binding_project_id_e_grava_autor_binding_
     assert_eq!(doc_db_a.title, "Checklist do Argo");
     assert_eq!(doc_db_a.author.as_deref(), Some("argo"));
 
-    let doc_db_b = match world.db().get_artifact(project_b, "checklist-1").unwrap() {
+    let doc_db_b = match world.db().get_artifact(project_b, "checklist-2").unwrap() {
         crate::db::ArtifactDetail::Document(doc) => doc,
         other => panic!("esperava Document, obteve {other:?}"),
     };

@@ -6,6 +6,7 @@ const LIST_GITHUB_ITEMS_COMMAND = 'list_github_items'
 const FETCH_GITHUB_ITEM_COMMAND = 'fetch_github_item'
 const SET_ITEM_WORKSPACE_MODE_COMMAND = 'set_item_workspace_mode'
 const PREPARE_ITEM_WORKSPACE_COMMAND = 'prepare_item_workspace'
+const CREATE_PROJECT_WORKTREE_COMMAND = 'create_project_worktree'
 
 export type GithubItemKind = 'issue' | 'pr'
 
@@ -82,6 +83,24 @@ export function setItemWorkspaceMode(projectId: number, itemId: string, mode: Wo
   return invoke<void>(SET_ITEM_WORKSPACE_MODE_COMMAND, { projectId, itemId, mode })
 }
 
+export interface CreatedProjectWorktree {
+  path: string
+  branch: string
+  baseRef: string | null
+}
+
 export function prepareItemWorkspace(projectId: number, itemId: string, workspace: CardWorkspaceInput): Promise<BacklogItem> {
   return invoke<BacklogItem>(PREPARE_ITEM_WORKSPACE_COMMAND, { projectId, itemId, workspace })
+}
+
+export function createProjectWorktree(
+  projectId: number,
+  options?: { baseRef?: string | null; branch?: string | null; name?: string | null },
+): Promise<CreatedProjectWorktree> {
+  return invoke<CreatedProjectWorktree>(CREATE_PROJECT_WORKTREE_COMMAND, {
+    projectId,
+    baseRef: options?.baseRef?.trim() || null,
+    branch: options?.branch?.trim() || null,
+    name: options?.name?.trim() || null,
+  })
 }

@@ -51,7 +51,9 @@ const pageLabel = computed(() => {
   if (terminalsActive.value) return t('nav.terminals')
   if (editorFullActive.value) {
     const key = workspaceTree.activeFilePath
-    return key ? `${describeTab(key, artifacts.documents).stem}${describeTab(key, artifacts.documents).ext}` : t('workspaceTree.editorPageTitle')
+    if (!key) return t('workspaceTree.editorPageTitle')
+    const tab = describeTab(key, artifacts.documents, artifacts.loadedProjectId)
+    return `${tab.stem}${tab.ext}`
   }
   return PAGE_LABELS[navigation.page] ?? ''
 })

@@ -10,7 +10,7 @@ const jiti = createJiti(import.meta.url)
 const { useOpenFiles } = jiti('../src/features/workspaceTree/store/useOpenFiles.ts')
 const { parsePanel, serializePanel, EMPTY_PANEL_SNAPSHOT } = jiti('../src/features/sidePanel/panelPersistence.ts')
 const { panelSpace } = jiti('../src/features/sidePanel/panelWidths.ts')
-const { panelTabKind, TERMINAL_TAB_KEY, DIFF_TAB_KEY } = jiti('../src/features/workspaceTree/store/panelTabs.ts')
+const { artifactTabKey, parseArtifactTab, parseArtifactTabId, panelTabKind, TERMINAL_TAB_KEY, DIFF_TAB_KEY } = jiti('../src/features/workspaceTree/store/panelTabs.ts')
 
 function panel(rootPath = '/repo') {
   const root = { value: rootPath }
@@ -94,7 +94,19 @@ test('dado salvo inválido vira panel vazio ou é filtrado', () => {
 })
 
 test('cada chave de aba é classificada pelo seu conteúdo', () => {
-  assert.deepEqual(['a.ts', 'artifact:x', DIFF_TAB_KEY, TERMINAL_TAB_KEY].map(panelTabKind), ['file', 'artifact', 'diff', 'terminal'])
+  assert.deepEqual(['a.ts', 'artifact:x', 'artifact:2:documento-1', DIFF_TAB_KEY, TERMINAL_TAB_KEY].map(panelTabKind), ['file', 'artifact', 'artifact', 'diff', 'terminal'])
+})
+
+test('chave de aba de artefato preserva projectId e aceita formato legado sem projeto', () => {
+  const scoped = artifactTabKey('documento-1', 2)
+  assert.equal(scoped, 'artifact:2:documento-1')
+  assert.deepEqual(parseArtifactTab(scoped), { projectId: 2, artifactId: 'documento-1' })
+  assert.equal(parseArtifactTabId(scoped), 'documento-1')
+
+  const legacy = artifactTabKey('documento-1')
+  assert.equal(legacy, 'artifact:documento-1')
+  assert.deepEqual(parseArtifactTab(legacy), { projectId: null, artifactId: 'documento-1' })
+  assert.equal(parseArtifactTabId(legacy), 'documento-1')
 })
 
 test('em janela estreita a coluna Files flutua e depois o panel toma a área', () => {

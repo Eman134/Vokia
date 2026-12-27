@@ -17,6 +17,10 @@ pub(super) async fn run(call: CommandCall<'_>) -> Result<Value, DispatchError> {
             app,
             parse_args(arguments)?,
         )),
+        "list_pinned_threads" => json_result(work_hub::list_pinned_threads_exec(app)),
+        "set_thread_pinned" => {
+            json_result(work_hub::set_thread_pinned_exec(app, parse_args(arguments)?))
+        }
         "select_project" => json_result(projects::select_project_exec(app, parse_args(arguments)?)),
         "inspect_folder" => {
             json_project_result(projects::inspect_folder_exec(parse_args(arguments)?).await)

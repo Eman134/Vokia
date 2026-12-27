@@ -18,15 +18,15 @@ pub(super) struct DocumentInsert<'a> {
     pub group_id: Option<&'a str>,
 }
 
-// Numera dentro do tipo; quem chama já validou os campos e abriu a transação.
+// Numera globalmente dentro do tipo para evitar colisão de IDs entre projetos; quem chama já validou os campos e abriu a transação.
 pub(super) fn insert_document(
     conn: &Connection,
     project_id: i64,
     document: &DocumentInsert<'_>,
 ) -> Result<String, DbError> {
     let seq: i64 = conn.query_row(
-        "SELECT COALESCE(MAX(seq), 0) + 1 FROM artifact_documents WHERE project_id = ?1 AND kind = ?2",
-        params![project_id, document.kind],
+        "SELECT COALESCE(MAX(seq), 0) + 1 FROM artifact_documents WHERE kind = ?1",
+        params![document.kind],
         |row| row.get(0),
     )?;
     let id = format!("{}-{seq}", document.kind);

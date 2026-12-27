@@ -9,6 +9,7 @@ use super::plan_stages::plan_stage_number;
 use super::plans::write_item_plan;
 use super::rows::ensure_project;
 use super::super::connection::Db;
+use super::super::conversation_reads::{record_read, ConversationKind};
 use super::super::error::DbError;
 
 impl Db {
@@ -131,6 +132,7 @@ impl Db {
         if changed == 0 {
             return Err(DbError::BacklogItemNotFound(id.to_string()));
         }
+        record_read(&tx, Some(project_id), ConversationKind::Thread, id, None)?;
         refresh_parent_of(&tx, project_id, id)?;
         tx.commit()?;
         Ok(())
