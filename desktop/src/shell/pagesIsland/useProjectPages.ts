@@ -128,6 +128,9 @@ export const useProjectPages = defineStore('projectPages', () => {
       return
     }
     if (isShowing(page)) {
+      if (scope.allProjects && navigation.workView.kind === 'home' && project.value !== null) {
+        pickedProjectId.value = project.value.id
+      }
       navigation.goTo('work-hub')
       return
     }

@@ -36,6 +36,11 @@ export const NEW_THREAD_TARGET = testId('work-hub-new-thread')
 const COMPOSER_TARGET = '[data-composer-drop-zone]'
 const PAGES_TARGETS = ['project-pages-island', 'project-pages-dock', 'project-pages-bar'].map(testId)
 
+export const SECOND_PROJECT_STEPS: readonly TourStep[] = [
+  { id: 'trocar-projeto-direita', place: null, targets: [testId('project-pages-picker')], side: 'left' },
+  { id: 'trocar-projeto-esquerda', place: null, targets: [testId('rail-project-switcher')], side: 'right' },
+]
+
 export const TOUR_STEPS: readonly TourStep[] = [
   { id: 'inicio', place: { page: 'work-hub', view: 'home' }, targets: [COMPOSER_TARGET], side: 'right', trial: 'thread' },
   { id: 'novo-projeto', place: { page: 'novo-projeto' }, targets: [], side: 'left', needs: 'no-project' },

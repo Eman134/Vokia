@@ -61,8 +61,17 @@ export const useSidebarScope = defineStore('sidebarScope', () => {
     { deep: true },
   )
 
+  // Com um projeto só ele é a escolha, e continua escolhido quando o segundo chega.
+  watch(
+    () => projects.projects.length,
+    (count) => {
+      if (count === 1) allRequested.value = false
+    },
+    { immediate: true },
+  )
+
   function showAllProjects(): void {
-    allRequested.value = true
+    allRequested.value = projects.projects.length !== 1
     ephemeral.resetDraft()
     navigation.openHome()
   }

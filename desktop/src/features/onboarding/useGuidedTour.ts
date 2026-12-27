@@ -3,7 +3,7 @@ import { defineStore } from 'pinia'
 import { useNavigation } from '../../shell/useNavigation'
 import { useProjects } from '../projects/useProjects'
 import { fetchSettings, GUIDED_TOUR_STATE_SETTING_KEY, saveSetting } from '../settings/settingsApi'
-import { FIRST_PROJECT_STEP_ID, TOUR_STEPS, type TourStep } from './tourSteps'
+import { FIRST_PROJECT_STEP_ID, SECOND_PROJECT_STEPS, TOUR_STEPS, type TourStep } from './tourSteps'
 
 interface GuidedTourState {
   skippedAll: boolean
@@ -11,6 +11,7 @@ interface GuidedTourState {
   seenPages: string[]
   tourCompleted: boolean
   firstProjectDone: boolean
+  secondProjectDone: boolean
 }
 
 const DEFAULT_STATE: GuidedTourState = {
@@ -18,6 +19,7 @@ const DEFAULT_STATE: GuidedTourState = {
   seenPages: [],
   tourCompleted: false,
   firstProjectDone: false,
+  secondProjectDone: false,
 }
 
 export const useGuidedTour = defineStore('guidedTour', () => {
@@ -27,6 +29,7 @@ export const useGuidedTour = defineStore('guidedTour', () => {
   const loaded = ref(false)
   const state = ref<GuidedTourState>({ ...DEFAULT_STATE })
   const isGuidedSequence = ref(false)
+  const isSecondProjectSequence = ref(false)
   const activeStepId = ref<string | null>(null)
 
   const availableSteps = computed(() => {
@@ -34,17 +37,20 @@ export const useGuidedTour = defineStore('guidedTour', () => {
     return TOUR_STEPS.filter((step) => step.needs === undefined || step.needs === available)
   })
   const sequence = computed(() => availableSteps.value.filter((step) => !step.hintOnly))
-  const activeIndex = computed(() => sequence.value.findIndex((step) => step.id === activeStepId.value))
+  const activeSequence = computed(() => (isSecondProjectSequence.value ? SECOND_PROJECT_STEPS : sequence.value))
+  const activeIndex = computed(() => activeSequence.value.findIndex((step) => step.id === activeStepId.value))
 
   const currentStep = computed<TourStep | null>(() => {
-    if (!loaded.value || state.value.skippedAll || state.value.tourCompleted || navigation.page === 'onboarding') return null
+    if (!loaded.value || state.value.skippedAll || navigation.page === 'onboarding') return null
+    if (isSecondProjectSequence.value) return activeSequence.value[activeIndex.value] ?? null
+    if (state.value.tourCompleted) return null
     if (isGuidedSequence.value) return sequence.value[activeIndex.value] ?? null
     // Uma tela pode ter várias dicas: vistas as primeiras, vêm as seguintes.
     return availableSteps.value.find((step) => isHere(step) && !state.value.seenPages.includes(step.id)) ?? null
   })
-  const totalSteps = computed(() => sequence.value.length)
+  const totalSteps = computed(() => activeSequence.value.length)
   const currentStepNumber = computed(() => activeIndex.value + 1)
-  const isLastStep = computed(() => activeIndex.value === sequence.value.length - 1)
+  const isLastStep = computed(() => activeIndex.value === activeSequence.value.length - 1)
 
   function isHere({ place }: TourStep): boolean {
     return place !== null && navigation.page === place.page && (place.page !== 'work-hub' || navigation.workView.kind === place.view)
@@ -79,6 +85,7 @@ export const useGuidedTour = defineStore('guidedTour', () => {
           seenPages: Array.isArray(parsed.seenPages) ? parsed.seenPages.map(String) : [],
           tourCompleted: Boolean(parsed.tourCompleted),
           firstProjectDone: Boolean(parsed.firstProjectDone),
+          secondProjectDone: Boolean(parsed.secondProjectDone),
         }
       }
     } catch {
@@ -110,26 +117,36 @@ export const useGuidedTour = defineStore('guidedTour', () => {
     startTour(FIRST_PROJECT_STEP_ID)
   }
 
+  function onSecondProjectCreated(): void {
+    if (state.value.secondProjectDone || state.value.skippedAll) return
+    patchState({ secondProjectDone: true })
+    isSecondProjectSequence.value = true
+    isGuidedSequence.value = true
+    activeStepId.value = SECOND_PROJECT_STEPS[0]!.id
+  }
+
   function stopTour(): void {
     isGuidedSequence.value = false
+    isSecondProjectSequence.value = false
     activeStepId.value = null
   }
 
   function nextStep(): void {
     if (currentStep.value) markStepSeen(currentStep.value.id)
     if (!isGuidedSequence.value) return
-    const next = sequence.value[activeIndex.value + 1]
+    const next = activeSequence.value[activeIndex.value + 1]
     if (next) {
       showStep(next)
       return
     }
+    const wasSecondProject = isSecondProjectSequence.value
     stopTour()
     // Sem projeto só metade do tour existe: o restante começa quando o primeiro for criado.
-    if (projects.selected !== null) patchState({ tourCompleted: true })
+    if (!wasSecondProject && projects.selected !== null) patchState({ tourCompleted: true })
   }
 
   function prevStep(): void {
-    const previous = sequence.value[activeIndex.value - 1]
+    const previous = activeSequence.value[activeIndex.value - 1]
     if (previous) showStep(previous)
   }
 
@@ -147,7 +164,7 @@ export const useGuidedTour = defineStore('guidedTour', () => {
   // Quem abre a próxima tela por conta própria avança o tour, em vez de ficar com o cartão da tela anterior.
   function followNavigation(): void {
     const active = sequence.value[activeIndex.value]
-    if (!isGuidedSequence.value || (active && isHere(active))) return
+    if (!isGuidedSequence.value || isSecondProjectSequence.value || (active && isHere(active))) return
     const target = sequence.value.slice(activeIndex.value + 1).find(isHere) ?? sequence.value.find(isHere)
     if (!target) return
     if (active) markStepSeen(active.id)
@@ -167,6 +184,7 @@ export const useGuidedTour = defineStore('guidedTour', () => {
     start,
     startTour,
     onFirstProjectCreated,
+    onSecondProjectCreated,
     nextStep,
     prevStep,
     skipAll,

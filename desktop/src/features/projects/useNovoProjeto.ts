@@ -247,6 +247,7 @@ export const useNovoProjeto = defineStore('newProject', () => {
     error.value = null
     try {
       const wasEmpty = projects.projects.length === 0
+      const hadOneProject = projects.projects.length === 1
       const initialPrompt = sendInitial ? firstRequest.value.trim() : ''
       const initialAgent = firstRequestAgent.value
       const scanAfter = autoScanGraph.value
@@ -282,6 +283,8 @@ export const useNovoProjeto = defineStore('newProject', () => {
       // Só depois de entrar no projeto: antes, a navegação da criação tiraria o usuário da etapa aberta pelo tour.
       if (wasEmpty) {
         guidedTour.onFirstProjectCreated()
+      } else if (hadOneProject) {
+        guidedTour.onSecondProjectCreated()
       }
       if (initialPrompt !== '') {
         await requests.send(initialPrompt, initialAgent, { projectId: created.id, userAuthored: true })

@@ -957,6 +957,16 @@
           "title": "Usage statistics",
           "description": "Track provider consumption, limit windows, and the agents' history.",
           "firstActionHint": "First action: check the usage pace of your primary provider."
+        },
+        "trocar-projeto-direita": {
+          "title": "Switch projects here",
+          "description": "Now that you have more than one project, use this picker in the right panel to switch between them and open Tasks, Agents, Artifacts, and Diff.",
+          "firstActionHint": "Try it: click the project name to open the \"Switch project\" menu."
+        },
+        "trocar-projeto-esquerda": {
+          "title": "Switch at the top left too",
+          "description": "This switcher at the top of the sidebar lets you switch between individual projects or view \"All projects\" together in one list.",
+          "firstActionHint": "Try it: click here to search projects or change the sidebar scope."
         }
       }
     },
