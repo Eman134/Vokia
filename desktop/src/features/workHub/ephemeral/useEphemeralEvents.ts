@@ -88,6 +88,7 @@ export function useEphemeralEvents(targets: EphemeralEventTargets): void {
 
   function onTurnAgent({ roomId, agentId, agentName, providerId, model, branch }: EphemeralTurnAgentEvent): void {
     targets.clearInterruptedTurn(roomId)
+    if (!branch) errorByRoom.value = { ...errorByRoom.value, [roomId]: null }
     const target = { targetAgentId: agentId, targetAgentName: agentName, providerId, model }
     const pending = pendingByRoom.value[roomId]
     if (branch) {
@@ -105,6 +106,7 @@ export function useEphemeralEvents(targets: EphemeralEventTargets): void {
 
   function onActivity({ roomId, agentId, agentName, activity }: EphemeralActivityEvent): void {
     targets.clearInterruptedTurn(roomId)
+    if (!pendingByRoom.value[roomId]) errorByRoom.value = { ...errorByRoom.value, [roomId]: null }
     setPending(
       roomId,
       applySpeakerActivity(pendingByRoom.value[roomId], { agentId, agentName }, activity, targets.fallbackTargetFor(roomId)),

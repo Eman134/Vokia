@@ -13,6 +13,7 @@ import AgentExchangeMessage from '../../team/message/AgentExchangeMessage.vue'
 import { dayBreaks, toMs } from '../../team/message/dayBreaks'
 import DayDivider from '../../team/message/DayDivider.vue'
 import { splitVoiceCall, withoutVoiceCall } from '../../team/message/voiceCallBlock'
+import FallbackBadge from '../../team/message/FallbackBadge.vue'
 import VoiceCallDivider from '../../team/message/VoiceCallDivider.vue'
 import TurnUsageNotices from '../../team/message/TurnUsageNotices.vue'
 import { formatCostUsd, formatUsageModel } from '../../team/messageUsageFormat'
@@ -275,6 +276,7 @@ const roomDecisions = computed(() =>
             <span v-if="senderUsageModel(msg)" class="text-small text-muted">
               · {{ senderUsageModel(msg) }}
             </span>
+            <FallbackBadge :message="toVokiaMessage(msg)" />
             <span
               v-if="parsedUsages.get(msg.id)"
               class="inline-flex items-center gap-1.5 opacity-0 transition-opacity duration-150 group-hover:opacity-100 focus-within:opacity-100 motion-reduce:transition-none"
