@@ -118,7 +118,7 @@ function saveDeepgram(): void {
         <span :class="status.hexInstalled ? 'font-medium text-ok' : 'font-medium text-warn'">
           {{ t(status.hexInstalled ? 'settings.transcription.hexDetected' : 'settings.transcription.hexMissing') }}
         </span>
-        <div class="flex items-center gap-3 text-tiny">
+        <div v-if="!status.hexInstalled" class="flex items-center gap-3 text-tiny">
           <a
             href="https://anoma.ly/hex/"
             target="_blank"
