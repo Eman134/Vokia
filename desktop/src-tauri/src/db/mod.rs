@@ -28,6 +28,7 @@ mod bootstrap;
 mod orch_events;
 mod orchestration;
 mod permission_rules;
+mod pinned_threads;
 mod portability;
 mod project_agents;
 mod project_roles;

@@ -178,6 +178,14 @@ export function setEphemeralRoomConcluded(roomId: string, concluded: boolean): P
   return invoke('set_ephemeral_room_concluded', { roomId, concluded })
 }
 
+export function listPinnedThreads(): Promise<string[]> {
+  return invoke('list_pinned_threads')
+}
+
+export function setThreadPinned(key: string, pinned: boolean): Promise<string[]> {
+  return invoke('set_thread_pinned', { key, pinned })
+}
+
 export function updateEphemeralRoomModel(
   roomId: string,
   providerId: string | null,

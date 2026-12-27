@@ -1,7 +1,7 @@
 <script setup lang="ts">
 import { nextTick, ref } from 'vue'
 import { useI18n } from 'vue-i18n'
-import { Check, Pencil, Pin, RotateCcw, Settings, SquareKanban, Trash2 } from 'lucide-vue-next'
+import { Bookmark, Check, Pencil, Pin, PinOff, RotateCcw, Settings, SquareKanban, Trash2 } from 'lucide-vue-next'
 import { INK_FOCUS_CLASSES } from '../../../ui/handDrawn'
 import UiButton from '../../../ui/UiButton.vue'
 import UiModal from '../../../ui/UiModal.vue'
@@ -57,6 +57,10 @@ function run(action: (room: EphemeralRoom) => void): void {
 }
 
 const makePermanent = (room: EphemeralRoom) => void ephemeral.setTemporary(room.id, false, null)
+const togglePin = (room: EphemeralRoom) => {
+  const key = `room:${room.id}`
+  void workHub.setThreadPinned(key, !workHub.isPinned(key))
+}
 const toggleConcluded = (room: EphemeralRoom) => void ephemeral.setConcluded(room.id, !room.isConcluded)
 const openRename = (room: EphemeralRoom) => {
   renamingRoom.value = room
@@ -97,6 +101,10 @@ defineExpose({ open })
       :style="{ left: `${state.x}px`, top: `${state.y}px`, width: `${MENU_WIDTH}px` }"
       class="fixed z-50 flex flex-col gap-0.5 rounded-md border border-line bg-surface p-1 shadow-paper"
     >
+      <button type="button" role="menuitem" data-testid="room-menu-pin" :class="[ITEM_CLASSES, DEFAULT_ITEM_CLASSES]" @click="run(togglePin)">
+        <component :is="workHub.isPinned(`room:${state.room.id}`) ? PinOff : Pin" class="size-3.5 shrink-0" />
+        <span>{{ workHub.isPinned(`room:${state.room.id}`) ? t('team.threads.unpin') : t('team.threads.pin') }}</span>
+      </button>
       <button type="button" role="menuitem" data-testid="room-menu-conclude" :class="[ITEM_CLASSES, DEFAULT_ITEM_CLASSES]" @click="run(toggleConcluded)">
         <component :is="state.room.isConcluded ? RotateCcw : Check" class="size-3.5 shrink-0" />
         <span>{{ state.room.isConcluded ? t('team.threads.reopen') : t('team.threads.conclude') }}</span>
@@ -113,7 +121,7 @@ defineExpose({ open })
         :class="[ITEM_CLASSES, DEFAULT_ITEM_CLASSES]"
         @click="run(makePermanent)"
       >
-        <Pin class="size-3.5 shrink-0" />
+        <Bookmark class="size-3.5 shrink-0" />
         <span>{{ t('workHub.makePermanent') }}</span>
       </button>
       <button type="button" role="menuitem" data-testid="room-menu-settings" :class="[ITEM_CLASSES, DEFAULT_ITEM_CLASSES]" @click="run(openSettings)">

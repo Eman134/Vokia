@@ -98,6 +98,8 @@ pub(crate) fn run() {
             commands::portability::clone_from_project,
             // global work hub & ephemeral rooms
             commands::work_hub::list_global_active_threads,
+            commands::work_hub::list_pinned_threads,
+            commands::work_hub::set_thread_pinned,
             commands::work_hub::list_recent_channels,
             commands::ephemeral::list_ephemeral_rooms,
             commands::ephemeral::create_ephemeral_room,

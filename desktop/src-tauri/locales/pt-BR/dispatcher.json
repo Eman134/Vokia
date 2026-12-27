@@ -284,6 +284,14 @@
         "description": "Lista as threads de cards com status, última atividade e agente. Parâmetros: projectId (opcional). Devolve [{projectId, projectName, itemId, publicId, title, column, statusGroup (in-progress|in-review|ready|backlog|done), activeAgent, lastActivityAt, messageCount}]; card em Backlog ou Done só entra se tiver conversa.",
         "whenToUse": "Para ver o que está em andamento sem abrir o quadro."
       },
+      "list_pinned_threads": {
+        "description": "Lista as chaves das threads fixadas (thread:<projectId>:<itemId> ou room:<roomId>).",
+        "whenToUse": "Para saber quais threads o usuário fixou na barra lateral."
+      },
+      "set_thread_pinned": {
+        "description": "Fixa ou desafixa uma thread na barra lateral. Parâmetros: key (thread:<projectId>:<itemId> ou room:<roomId>), pinned (boolean). Devolve a lista atualizada de chaves fixadas.",
+        "whenToUse": "Para destacar ou desafixar uma thread importante a pedido do usuário."
+      },
       "list_recent_channels": {
         "description": "Lista os canais com mensagens de todos os projetos, do mais recente ao mais antigo. Uso exclusivo da interface.",
         "whenToUse": "Nunca: alimenta os recentes da barra lateral. Para os canais de um projeto, use list_channels."

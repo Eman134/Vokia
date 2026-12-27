@@ -270,6 +270,16 @@ pub(in crate::commands::dispatcher) fn schema_pin_project(_locale: Locale) -> Va
     obj_schema(json!({ "id": { "type": ["integer", "null"], "description": "ID do projeto a fixar, ou null para desafixar." } }), &[])
 }
 
+pub(in crate::commands::dispatcher) fn schema_set_thread_pinned(_locale: Locale) -> Value {
+    obj_schema(
+        json!({
+            "key": { "type": "string", "description": "Chave da thread: thread:<projectId>:<itemId> ou room:<roomId>." },
+            "pinned": { "type": "boolean" },
+        }),
+        &["key", "pinned"],
+    )
+}
+
 pub(in crate::commands::dispatcher) fn schema_inspect_folder(_locale: Locale) -> Value {
     obj_schema(json!({ "path": { "type": "string" } }), &["path"])
 }

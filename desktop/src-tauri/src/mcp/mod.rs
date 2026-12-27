@@ -239,5 +239,9 @@ mod provider_setup_tests;
 mod unread_tests;
 
 #[cfg(test)]
+#[path = "../../tests/mcp_pinned_threads_tests.rs"]
+mod pinned_threads_tests;
+
+#[cfg(test)]
 #[path = "../../tests/mcp_portability_tests.rs"]
 mod portability_tests;

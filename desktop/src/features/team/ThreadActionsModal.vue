@@ -5,6 +5,8 @@ import {
   Check,
   FileText,
   Pencil,
+  Pin,
+  PinOff,
   RotateCcw,
   Square,
   Trash2,
@@ -52,6 +54,8 @@ const props = withDefaults(
     subthreadIds?: string[]
     canConclude?: boolean
     concluded?: boolean
+    canPin?: boolean
+    pinned?: boolean
   }>(),
   {
     anchor: null,
@@ -68,6 +72,7 @@ const emit = defineEmits<{
   renamed: [title: string]
   deleted: []
   concludedChanged: []
+  togglePin: []
 }>()
 
 const { t } = useI18n()
@@ -284,6 +289,18 @@ useDismiss({
         >
           <Square class="size-3.5 shrink-0" />
           <span>{{ t('team.threads.stopAgents') }}</span>
+        </button>
+
+        <button
+          v-if="canPin"
+          type="button"
+          data-testid="thread-modal-pin"
+          :disabled="busy"
+          :class="[ITEM_CLASSES, DEFAULT_ITEM_CLASSES, 'disabled:cursor-not-allowed disabled:opacity-50']"
+          @click="emit('togglePin'); emit('close')"
+        >
+          <component :is="pinned ? PinOff : Pin" class="size-3.5 shrink-0" />
+          <span>{{ pinned ? t('team.threads.unpin') : t('team.threads.pin') }}</span>
         </button>
 
         <button

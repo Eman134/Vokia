@@ -562,6 +562,8 @@
       "subthreadCount": "{count} subthread(s)",
       "actionsAria": "Thread options for {title}",
       "modalTitle": "Thread options",
+      "pin": "Pin",
+      "unpin": "Unpin",
       "conclude": "Mark as done",
       "reopen": "Reopen",
       "viewCard": "View card",

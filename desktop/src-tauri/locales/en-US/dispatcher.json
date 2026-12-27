@@ -284,6 +284,14 @@
         "description": "Lists card threads with status, last activity and agent. Parameters: projectId (optional). Returns [{projectId, projectName, itemId, publicId, title, column, statusGroup (in-progress|in-review|ready|backlog|done), activeAgent, lastActivityAt, messageCount}]; Backlog and Done cards are listed only when they have a conversation.",
         "whenToUse": "To see what is under way without opening the board."
       },
+      "list_pinned_threads": {
+        "description": "Lists the keys of pinned threads (thread:<projectId>:<itemId> or room:<roomId>).",
+        "whenToUse": "To check which threads the user has pinned in the sidebar."
+      },
+      "set_thread_pinned": {
+        "description": "Pins or unpins a thread in the sidebar. Parameters: key (thread:<projectId>:<itemId> or room:<roomId>), pinned (boolean). Returns the updated list of pinned keys.",
+        "whenToUse": "To highlight or unpin an important thread when asked by the user."
+      },
       "list_recent_channels": {
         "description": "Lists the channels with messages in every project, most recent first. Interface only.",
         "whenToUse": "Never: it feeds the sidebar's recent list. Use list_channels for a project's channels."

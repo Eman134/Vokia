@@ -14,6 +14,8 @@ import { useFeed } from '../team/useFeed'
 import { useRoster } from '../team/useRoster'
 import {
   listGlobalActiveThreads,
+  listPinnedThreads,
+  setThreadPinned as invokeSetThreadPinned,
   type EphemeralRoom,
   type GlobalActiveThread,
   type PromoteEphemeralResult,
@@ -40,7 +42,9 @@ export const useWorkHub = defineStore('workHub', () => {
   const activeLlm = useActiveLlm()
 
   const threads = ref<GlobalActiveThread[]>([])
+  const pinnedKeys = ref<string[]>([])
   const recentChannels = ref<RecentChannel[]>([])
+  const pinnedSet = computed(() => new Set(pinnedKeys.value))
   const conversion = ref<{ room: EphemeralRoom; mode: 'task' | 'channel' } | null>(null)
   const settingsRoomId = ref<string | null>(null)
   const switchingProject = ref(false)
@@ -65,6 +69,18 @@ export const useWorkHub = defineStore('workHub', () => {
     threads.value = await listGlobalActiveThreads()
   }
 
+  async function reloadPinnedThreads(): Promise<void> {
+    pinnedKeys.value = await listPinnedThreads()
+  }
+
+  function isPinned(key: string): boolean {
+    return pinnedSet.value.has(key)
+  }
+
+  async function setThreadPinned(key: string, pinned: boolean): Promise<void> {
+    pinnedKeys.value = await invokeSetThreadPinned(key, pinned)
+  }
+
   async function reloadRecentChannels(): Promise<void> {
     recentChannels.value = await listRecentChannels()
   }
@@ -72,7 +88,7 @@ export const useWorkHub = defineStore('workHub', () => {
   async function load(): Promise<void> {
     if (!activeLlm.loaded) void activeLlm.load()
     try {
-      await Promise.all([reloadThreads(), reloadRecentChannels(), ephemeral.loadRooms()])
+      await Promise.all([reloadThreads(), reloadPinnedThreads(), reloadRecentChannels(), ephemeral.loadRooms()])
     } catch (error) {
       console.warn('[work-hub] falha ao carregar as conversas:', error)
     }
@@ -208,6 +224,7 @@ export const useWorkHub = defineStore('workHub', () => {
 
   return {
     threads,
+    pinnedKeys,
     recentChannels,
     selectedRoom,
     draftRoom,
@@ -216,6 +233,8 @@ export const useWorkHub = defineStore('workHub', () => {
     switchingProject,
     isThreadOpen,
     isChannelOpen,
+    isPinned,
+    setThreadPinned,
     reloadThreads,
     openThread,
     openChannel,

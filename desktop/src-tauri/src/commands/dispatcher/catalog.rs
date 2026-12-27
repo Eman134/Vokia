@@ -66,6 +66,8 @@ pub(super) const COMMANDS: &[CommandMeta] = &[
     read("projects", "load_history_page", Project, schema_load_history_page),
     read("projects", "load_thread_summaries", Project, schema_project_id),
     read("projects", "list_global_active_threads", Project, schema_optional_project_id),
+    read("projects", "list_pinned_threads", Global, empty_object_schema),
+    write("projects", "set_thread_pinned", Global, schema_set_thread_pinned),
     read("projects", "list_permission_rules", Project, schema_project_id),
     read("projects", "project_instructions_status", Project, schema_project_id),
     read("projects", "list_permission_results", Project, schema_project_id),
