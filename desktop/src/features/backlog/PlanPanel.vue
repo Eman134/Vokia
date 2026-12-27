@@ -11,7 +11,7 @@ import { DEFAULT_RECIPIENT } from '../team/agents'
 import { useConnection } from '../team/useConnection'
 import { useDecisions } from '../decisions/useDecisions'
 import { useNavigation } from '../../shell/useNavigation'
-import { COLUMN_LABEL, DEFAULT_COLUMN, UNLINKABLE_COLUMNS, type TaskCardAction, type BacklogItem, type TaskExecutionStyle } from './backlogTypes'
+import { COLUMN_LABEL, DEFAULT_COLUMN, PLANNABLE_COLUMNS, type TaskCardAction, type BacklogItem, type TaskExecutionStyle } from './backlogTypes'
 import BacklogPlanActions from './BacklogPlanActions.vue'
 import { useBacklog } from './useBacklog'
 import PlanAgentCast from './PlanAgentCast.vue'
@@ -70,7 +70,7 @@ const DETAIL_LEVEL_OPTIONS = computed<readonly { label: string; value: PlanDetai
 const note = ref(props.item.planNote ?? '')
 
 const current = computed(() => itemPlan.planOf(props.item.id))
-const canUnlink = computed(() => UNLINKABLE_COLUMNS.includes(props.item.column ?? DEFAULT_COLUMN))
+const canChangePlan = computed(() => PLANNABLE_COLUMNS.includes(props.item.column ?? DEFAULT_COLUMN))
 const agentName = computed(() => roster.profileOf(current.value.agent ?? agent.value)?.name ?? '')
 const chosenAgentName = computed(() => roster.profileOf(agent.value)?.name ?? agent.value)
 const blockedReason = computed(() => (connection.checking ? t('backlog.plan.panel.checkingReason') : null))
@@ -100,7 +100,7 @@ function onCardAction(action: TaskCardAction): void {
     <template v-if="current.state === 'vazio' && simplified">
       <p class="text-control text-ink">{{ t('backlog.plan.noPlanText') }}</p>
       <p v-if="current.error" class="text-small text-danger">{{ current.error }}</p>
-      <BacklogPlanActions :action="TRIAGE_ACTION" @action="onCardAction" />
+      <BacklogPlanActions v-if="canChangePlan" :action="TRIAGE_ACTION" @action="onCardAction" />
     </template>
 
     <template v-else-if="current.state === 'vazio'">
@@ -195,7 +195,7 @@ function onCardAction(action: TaskCardAction): void {
       <p class="text-control font-medium text-ink">{{ current.plan?.name }}</p>
       <p class="text-caption text-muted">{{ current.plan?.meta }}</p>
       <p v-if="current.plan?.meta !== REVIEWED_PLAN_META && (props.item.column ?? DEFAULT_COLUMN) === DEFAULT_COLUMN" class="text-caption text-muted">{{ t('backlog.plan.panel.unreviewedHint', { ready: COLUMN_LABEL.Ready }) }}</p>
-      <UiButton v-if="canUnlink" class="self-start" variant="quiet" size="sm" @press="itemPlan.unlink(item.id)">{{ t('backlog.plan.panel.unlink') }}</UiButton>
+      <UiButton v-if="canChangePlan" class="self-start" variant="quiet" size="sm" @press="itemPlan.unlink(item.id)">{{ t('backlog.plan.panel.unlink') }}</UiButton>
     </template>
   </div>
 </template>

@@ -3,7 +3,7 @@ import type { ComposerTranslation } from 'vue-i18n'
 import { t as globalT } from '../../i18n'
 import type { Agent } from '../team/events'
 import { withoutEditorMarks } from './prototypeElementSource'
-import type { HtmlElementSelection, PrototypeArea, PrototypeAreaFrame } from './prototypeHtmlBridge'
+import type { AreaRect, CoveredElement, HtmlElementSelection, PrototypeArea, PrototypeAreaFrame } from './prototypeHtmlBridge'
 import { STAGE_PADDING } from './prototypeLayout'
 import type { PrototypeBarTarget } from './usePrototypeEditor'
 
@@ -21,6 +21,9 @@ function artifactLink(documentId: string, title: string): string {
 }
 
 const MAX_SNIPPET_CHARS = 140
+// Acima disso o elemento conta como inteiro na área.
+const WHOLE_SHARE = 0.95
+const PAGE_TAGS = ['body', 'html']
 const ATTR_COMPONENT_RE = /\bdata-(?:v-)?component="([^"]+)"/i
 const ATTR_FILE_RE = /\bdata-(?:file|source)="([^"]+)"/i
 const ATTR_TESTID_RE = /\bdata-testid="([^"]+)"/i
@@ -91,12 +94,40 @@ function describeElement(element: HtmlElementSelection): string {
   return lines.join('\n')
 }
 
-function describeAreaFrame({ frameId, rect, container, near }: PrototypeAreaFrame): string {
-  const measures = { x: Math.round(rect.left), y: Math.round(rect.top), width: Math.round(rect.width), height: Math.round(rect.height) }
+function describeCovered(element: CoveredElement): string {
+  const part = element.share < WHOLE_SHARE ? globalT('prototype.request.target.areaPart', { percent: Math.max(1, Math.round(element.share * 100)) }) : ''
+  return `- ${part}${describeElement(element)}`
+}
+
+function sideOf(element: AreaRect, area: AreaRect): 'above' | 'below' | 'left' | 'right' {
+  const gaps = {
+    above: area.top - (element.top + element.height),
+    below: element.top - (area.top + area.height),
+    left: area.left - (element.left + element.width),
+    right: element.left - (area.left + area.width),
+  }
+  return (Object.keys(gaps) as (keyof typeof gaps)[]).reduce((best, side) => (gaps[side] > gaps[best] ? side : best))
+}
+
+function describeNear(element: HtmlElementSelection, area: AreaRect): string {
+  const text = element.text ? ` "${element.text}"` : ''
+  return `\`${element.path}\`${text} (${globalT(`prototype.request.target.side.${sideOf(element.rect, area)}`)})`
+}
+
+function describeContainer(container: HtmlElementSelection, area: AreaRect): string {
+  const offset = { x: Math.round(area.left - container.rect.left), y: Math.round(area.top - container.rect.top) }
+  const inside = globalT('prototype.request.target.areaInside', { path: `\`${container.path}\``, ...offset })
+  return [inside, ...describeSnippet(container, null)].join(' ')
+}
+
+// A área é o alvo; o que há nela e em volta vai só para o agente achar o ponto no código.
+function describeAreaFrame({ frameId, rect, scroll, covered, container, near }: PrototypeAreaFrame): string {
+  const measures = { x: Math.round(rect.left + scroll.x), y: Math.round(rect.top + scroll.y), width: Math.round(rect.width), height: Math.round(rect.height) }
   const lines = [globalT('prototype.request.target.area', { frame: `\`${frameId}\``, ...measures })]
-  if (container) lines.push(globalT('prototype.request.target.areaInside', { path: `\`${container.path}\`` }))
-  if (near.length > 0) lines.push(globalT('prototype.request.target.areaNear', { paths: near.map((element) => `\`${element.path}\``).join(', ') }))
-  return lines.join(' ')
+  if (container && !PAGE_TAGS.includes(container.tag)) lines.push(describeContainer(container, rect))
+  if (covered.length > 0) lines.push(globalT('prototype.request.target.areaCovers'), ...covered.map(describeCovered))
+  else if (near.length > 0) lines.push(globalT('prototype.request.target.areaNear', { elements: near.map((element) => describeNear(element, rect)).join('; ') }))
+  return lines.join('\n')
 }
 
 function describeArea(area: PrototypeArea): string[] {

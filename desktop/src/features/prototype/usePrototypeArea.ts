@@ -1,6 +1,6 @@
 import { computed, ref, type ComputedRef, type Ref } from 'vue'
 import { requestFrame } from './frameChannel'
-import type { AreaRect, HtmlElementSelection, PrototypeArea, PrototypeAreaFrame } from './prototypeHtmlBridge'
+import type { AreaRect, CoveredElement, HtmlElementSelection, PrototypeArea, PrototypeAreaFrame } from './prototypeHtmlBridge'
 import type { PrototypeDocument } from './prototypeTypes'
 import { usePrototypeEditor } from './usePrototypeEditor'
 import type { StageRect } from './usePrototypeOverlays'
@@ -16,7 +16,8 @@ export interface AreaGesture {
 }
 
 interface FrameAreaReply {
-  elements: Record<string, unknown>[]
+  scroll: { x: number; y: number }
+  covered: (Record<string, unknown> & { share: number })[]
   more: number
   container: Record<string, unknown>
   near: Record<string, unknown>[]
@@ -28,7 +29,7 @@ interface AreaContext {
   proto: ComputedRef<PrototypeDocument>
   frameRect: (frameId: string) => StageRect | null
   onStart: () => void
-  onArea: (area: PrototypeArea, elements: HtmlElementSelection[], release: { clientX: number; clientY: number }) => void
+  onArea: (area: PrototypeArea, release: { clientX: number; clientY: number }) => void
 }
 
 // Interseção em coordenadas do frame (sem zoom), que são as mesmas do documento dentro do iframe.
@@ -45,7 +46,7 @@ function selectionFrom(frameId: string, data: Record<string, unknown>): HtmlElem
 }
 
 // Retângulo arrastado com a ferramenta Selecionar, começando num frame ou no fundo do canvas. Ao soltar, cada frame
-// alcançado diz quais elementos estão na área.
+// alcançado descreve o que há na área.
 export function usePrototypeArea({ stage, zoom, proto, frameRect, onStart, onArea }: AreaContext) {
   const editor = usePrototypeEditor()
   const origin = ref<{ x: number; y: number } | null>(null)
@@ -66,17 +67,18 @@ export function usePrototypeArea({ stage, zoom, proto, frameRect, onStart, onAre
     return box ? { x: (clientX - box.left) / zoom.value, y: (clientY - box.top) / zoom.value } : null
   }
 
-  async function hitFrame(frameId: string, area: AreaRect): Promise<{ frame: PrototypeAreaFrame; elements: HtmlElementSelection[]; more: number }> {
+  async function hitFrame(frameId: string, area: AreaRect): Promise<{ frame: PrototypeAreaFrame; more: number }> {
     const iframe = stage.value?.querySelector<HTMLIFrameElement>(`[data-frame-id="${CSS.escape(frameId)}"] iframe`)
     const reply = await requestFrame<FrameAreaReply>(iframe, 'area', { area })
     return {
       frame: {
         frameId,
         rect: area,
+        scroll: reply?.scroll ?? { x: 0, y: 0 },
+        covered: reply?.covered.map((data): CoveredElement => ({ ...selectionFrom(frameId, data), share: data.share })) ?? [],
         container: reply ? selectionFrom(frameId, reply.container) : null,
         near: reply?.near.map((data) => selectionFrom(frameId, data)) ?? [],
       },
-      elements: reply?.elements.map((data) => selectionFrom(frameId, data)) ?? [],
       more: reply?.more ?? 0,
     }
   }
@@ -93,7 +95,7 @@ export function usePrototypeArea({ stage, zoom, proto, frameRect, onStart, onAre
     })
     const hits = await Promise.all(reached.map(({ frameId, inner }) => hitFrame(frameId, inner)))
     const more = hits.reduce((total, hit) => total + hit.more, 0)
-    onArea({ stage: area, more, frames: hits.map((hit) => hit.frame) }, hits.flatMap((hit) => hit.elements), release)
+    onArea({ stage: area, more, frames: hits.map((hit) => hit.frame) }, release)
   }
 
   function onGesture({ phase, clientX, clientY }: AreaGesture): void {

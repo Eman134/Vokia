@@ -19,5 +19,10 @@ test('vazio, proposto, erro e outras colunas', () => {
   assert.equal(cardActionFor({}, 'Backlog', 'proposto').id, 'revisar')
   assert.equal(cardActionFor({ error: { reason: 'x' } }, 'Backlog', 'vazio'), undefined)
   assert.equal(cardActionFor({}, 'Ready', 'vinculado').id, 'iniciar')
-  assert.equal(cardActionFor({}, 'In progress', 'vazio'), undefined)
+  assert.equal(cardActionFor({}, 'Ready', 'proposto').id, 'revisar')
+})
+
+test('Triar só aparece em A fazer e Pronto', () => {
+  for (const column of ['Backlog', 'Ready']) assert.equal(cardActionFor({}, column, 'vazio').id, 'triar')
+  for (const column of ['In progress', 'In review', 'Done']) assert.equal(cardActionFor({}, column, 'vazio'), undefined)
 })

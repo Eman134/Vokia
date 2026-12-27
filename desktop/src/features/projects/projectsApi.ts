@@ -74,12 +74,22 @@ export interface HistoryPageResponse {
   nextBeforeId: number | null
 }
 
+// `lastAt` é o turno mais novo já somado pelo banco; os posteriores vêm das mensagens em memória.
+export interface ThreadAgentUsage {
+  agent: string
+  costUsd: number
+  workMs: number
+  turns: number
+  lastAt: number
+}
+
 export interface ThreadSummary {
   itemId: string
   lastActivity: number
   messageCount: number
   exchangeCount: number
   participants: string[]
+  usage: ThreadAgentUsage[]
 }
 
 export function loadHistory(projectId: number): Promise<VokiaMessage[]> {

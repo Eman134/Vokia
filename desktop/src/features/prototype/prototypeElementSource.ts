@@ -1,4 +1,4 @@
-import type { HtmlElementSelection } from './prototypeHtmlBridge'
+import type { HtmlElementSelection, PrototypeArea } from './prototypeHtmlBridge'
 import type { PrototypeDocument } from './prototypeTypes'
 
 export const MAX_FIND_CHARS = 600
@@ -81,4 +81,17 @@ export function elementSource(proto: PrototypeDocument, element: HtmlElementSele
     component: componentOf(proto, outerHtml),
     similar: similarFrames(proto, element, outerHtml),
   }
+}
+
+export function withSource<T extends HtmlElementSelection>(proto: PrototypeDocument, element: T): T {
+  return { ...element, source: elementSource(proto, element) }
+}
+
+export function areaWithSources(proto: PrototypeDocument, area: PrototypeArea): PrototypeArea {
+  const frames = area.frames.map((frame) => ({
+    ...frame,
+    covered: frame.covered.map((element) => withSource(proto, element)),
+    container: frame.container && withSource(proto, frame.container),
+  }))
+  return { ...area, frames }
 }

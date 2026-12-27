@@ -1,7 +1,7 @@
 use serde::{Deserialize, Serialize};
 use tauri::{AppHandle, Manager};
 
-use crate::db::{Db, DbState};
+use crate::db::{parse_activity_timestamp_ms, Db, DbState};
 
 #[derive(Clone, Debug, Serialize)]
 #[serde(rename_all = "camelCase")]
@@ -45,6 +45,21 @@ pub async fn list_global_active_threads(app: AppHandle) -> Result<Vec<GlobalActi
     .map_err(|e| e.to_string())?
 }
 
+// Card que ainda não tem conversa: vale o último registro da atividade dele, como a criação.
+fn last_card_activity(activity: Option<&str>) -> i64 {
+    #[derive(Deserialize)]
+    struct Entry {
+        at: String,
+    }
+    activity
+        .and_then(|raw| serde_json::from_str::<Vec<Entry>>(raw).ok())
+        .unwrap_or_default()
+        .iter()
+        .filter_map(|entry| parse_activity_timestamp_ms(&entry.at))
+        .max()
+        .unwrap_or(0)
+}
+
 pub(crate) fn global_active_threads(
     db: &Db,
     project_id: Option<i64>,
@@ -67,8 +82,8 @@ pub(crate) fn global_active_threads(
                     b.id, b.public_id, b.title, COALESCE(NULLIF(b.\"column\", ''), 'Backlog'), \
                     COALESCE(b.description, ''), b.who, \
                     COALESCE(m.message_count, 0), \
-                    COALESCE(m.last_activity, b.closed_at, 0), \
-                    lm.from_agent \
+                    COALESCE(m.last_activity, b.closed_at, b.cycle_started_at), \
+                    lm.from_agent, b.activity \
              FROM backlog_items b \
              JOIN projects p ON p.id = b.project_id \
              LEFT JOIN msg_stats m ON m.project_id = b.project_id AND m.item_id = b.id \
@@ -76,8 +91,7 @@ pub(crate) fn global_active_threads(
              WHERE b.parent IS NULL \
                AND (?1 IS NULL OR b.project_id = ?1) \
                AND (COALESCE(NULLIF(b.\"column\", ''), 'Backlog') IN ('In progress', 'In review', 'Ready') \
-                    OR COALESCE(m.message_count, 0) > 0) \
-             ORDER BY COALESCE(m.last_activity, b.closed_at, 0) DESC",
+                    OR COALESCE(m.message_count, 0) > 0)",
         )
         .map_err(|e| e.to_string())?;
 
@@ -107,12 +121,18 @@ pub(crate) fn global_active_threads(
                 status_group: status_group.to_string(),
                 active_agent: last_agent.unwrap_or(who),
                 last_message_preview: description.chars().take(140).collect(),
-                last_activity_at: row.get(11)?,
+                last_activity_at: match row.get::<_, Option<i64>>(11)? {
+                    Some(at) => at,
+                    None => last_card_activity(row.get::<_, Option<String>>(13)?.as_deref()),
+                },
                 message_count,
             })
         })
         .map_err(|e| e.to_string())?;
 
-    rows.collect::<rusqlite::Result<Vec<_>>>()
-        .map_err(|e| e.to_string())
+    let mut threads = rows
+        .collect::<rusqlite::Result<Vec<_>>>()
+        .map_err(|e| e.to_string())?;
+    threads.sort_by_key(|thread| std::cmp::Reverse(thread.last_activity_at));
+    Ok(threads)
 }

@@ -1058,9 +1058,17 @@
         "findRepeated": "Exact snippet ({count} occurrences in the frame): {html}",
         "approximate": "Approximate snippet: {html}",
         "similar": "Same component in other screens: {frames}",
-        "area": "Area marked in {frame}: x {x}, y {y}, {width}×{height} px.",
-        "areaInside": "Inside {path}.",
-        "areaNear": "No element in the area; closest: {paths}.",
+        "area": "Area marked in {frame}: x {x}, y {y}, {width}×{height} px, from the top of the page. The change applies only to what is in this area.",
+        "areaInside": "It sits inside {path}, {x} px from its left and {y} px from its top.",
+        "areaCovers": "What is in it, only to locate the spot in the code (not everything should change):",
+        "areaPart": "[{percent}% in the area] ",
+        "areaNear": "It is empty space; around it: {elements}.",
+        "side": {
+          "above": "above the area",
+          "below": "below the area",
+          "left": "left of the area",
+          "right": "right of the area"
+        },
         "freeArea": "Free area marked on the canvas: x {x}, y {y}, {width}×{height} px.",
         "more": "The area covers {count} more elements than the ones listed."
       },

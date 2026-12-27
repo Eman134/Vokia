@@ -438,3 +438,28 @@ fn load_thread_summaries_agrupa_atividade_e_participantes_sem_mensagens_de_canal
     assert!(summaries[1].participants.contains(&"lumen".to_string()));
     assert!(!summaries[1].participants.contains(&"user".to_string()));
 }
+
+// Falhas cobertas: total contado só das mensagens carregadas, duração antiga perdida e valor vazando entre cards.
+#[test]
+fn load_thread_summaries_soma_custo_e_tempo_por_agente() {
+    let dir = TempDir::new();
+    let db = dir.open();
+    let project_id = project(&db, "vokia");
+    let measured: TurnUsage = serde_json::from_value(serde_json::json!({ "costUsd": 0.5, "durationMs": 9000 })).unwrap();
+    let legacy: TurnActivity = serde_json::from_value(serde_json::json!({ "thinkingMs": 2000, "tools": [] })).unwrap();
+    let say = |time, item, activity: Option<&TurnActivity>, usage: Option<&TurnUsage>| {
+        db.insert_message(project_id, agent("ember"), Speaker::User, "ok", time, None, Some(item), activity, None, usage).unwrap();
+    };
+    say(100, "card-a", None, Some(&measured));
+    say(200, "card-a", Some(&legacy), Some(&measured));
+    say(300, "card-a", Some(&legacy), None);
+    say(400, "card-a", None, None);
+    say(500, "card-b", None, None);
+
+    let summaries = db.load_thread_summaries(project_id).unwrap();
+    let usage_of = |item: &str| summaries.iter().find(|summary| summary.item_id == item).unwrap().usage.clone();
+    let card = usage_of("card-a");
+    assert_eq!(card.len(), 1);
+    assert_eq!((card[0].agent.as_str(), card[0].cost_usd, card[0].work_ms, card[0].turns, card[0].last_at), ("ember", 1.0, 20_000, 3, 300));
+    assert!(usage_of("card-b").is_empty());
+}

@@ -1,5 +1,9 @@
 {
   "team": {
+    "day": {
+      "today": "Today",
+      "yesterday": "Yesterday"
+    },
     "pageTitle": "Conversations",
     "conversationBar": {
       "general": "#general",

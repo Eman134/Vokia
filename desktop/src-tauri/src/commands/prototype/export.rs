@@ -8,6 +8,7 @@ use crate::i18n::{format, locale_from_app};
 
 use crate::commands::artifacts::absolutize_in_project;
 
+use super::components::expand_components;
 use super::model::{load_prototype, PrototypeDocument, PrototypeFrame, PrototypeTokens};
 
 pub(super) const EXPORT_ROOT: &str = "prototypes";
@@ -77,7 +78,7 @@ pub(super) fn inline_assets(html: &str, proto: &PrototypeDocument) -> String {
 
 fn standalone_html(proto: &PrototypeDocument, frame: &PrototypeFrame) -> String {
     let style = format!("<style>{}</style>", theme_css(proto));
-    let body = inline_assets(frame.html.as_deref().unwrap_or_default(), proto);
+    let body = inline_assets(&expand_components(frame.html.as_deref().unwrap_or_default(), &proto.components), proto);
     let lower = body.to_ascii_lowercase();
     match (lower.find("</head>"), lower.rfind("</body>")) {
         (Some(head), Some(end)) if head < end => {

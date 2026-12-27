@@ -11,7 +11,7 @@ const CANVAS_LAYER = 'canvas'
 const sameElement = (a: HtmlElementSelection, b: { frameId: string; path: string }) => a.frameId === b.frameId && a.path === b.path
 
 // Direito seleciona e abre o menu; na ferramenta Selecionar o esquerdo só seleciona. Shift/Ctrl soma, inclusive entre frames.
-// Uma área marcada seleciona os elementos que pega e continua valendo sozinha quando não pega nenhum.
+// Uma área marcada é o próprio alvo: não seleciona os elementos que estão nela.
 // "Alterar" e "Comentar" abrem a caixa junto ao último elemento escolhido.
 export function usePrototypeSelection(stage: Ref<HTMLElement | undefined>, zoom: ComputedRef<number>) {
   const elements = ref<HtmlElementSelection[]>([])
@@ -29,6 +29,12 @@ export function usePrototypeSelection(stage: Ref<HTMLElement | undefined>, zoom:
     const last = element.value
     if (!last) return area.value ? t('prototype.areaLabel') : null
     return elements.value.length > 1 ? t('prototype.selectedCount', { count: elements.value.length }) : last.selector || last.tag
+  })
+
+  // Um comentário fica preso a um elemento: na área, ao primeiro que está nela ou ao bloco em volta.
+  const commentAnchors = computed(() => {
+    if (elements.value.length > 0) return elements.value
+    return (area.value?.frames ?? []).flatMap(({ covered, container }) => covered[0] ?? container ?? [])
   })
 
   function stagePoint(clientX: number, clientY: number): { x: number; y: number } | null {
@@ -60,10 +66,10 @@ export function usePrototypeSelection(stage: Ref<HTMLElement | undefined>, zoom:
     elements.value = elements.value.filter((item) => !sameElement(item, target))
   }
 
-  function selectArea(next: PrototypeArea, picked: HtmlElementSelection[], release: { clientX: number; clientY: number }): void {
+  function selectArea(next: PrototypeArea, release: { clientX: number; clientY: number }): void {
     canvasTarget.value = false
     area.value = next
-    elements.value = picked
+    elements.value = []
     editBoxPos.value = { x: Math.max(STAGE_MIN_OFFSET, next.stage.x), y: next.stage.y + next.stage.height + EDIT_BOX_GAP_PX }
     editMode.value = null
     menu.value = { x: release.clientX, y: release.clientY }
@@ -103,6 +109,7 @@ export function usePrototypeSelection(stage: Ref<HTMLElement | undefined>, zoom:
     element,
     frameId,
     frameIds,
+    commentAnchors,
     layerId,
     editBoxPos,
     editMode,

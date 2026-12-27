@@ -11,6 +11,7 @@ import type {
 import type { Channel } from '../channels/channelsApi'
 import { channelOf, GENERAL_CHANNEL_ID, GENERAL_CHANNEL_NAME } from '../channels/channelRouting'
 import { runTitleOf } from '../backlog/runPrompt'
+import { startOfDay } from './message/dayBreaks'
 import type { LinkedArtifact } from './taskCard/taskCardApi'
 
 export type FeedEntry =
@@ -27,12 +28,12 @@ export type TimelineItem =
   | { type: 'group'; key: string; messages: VokiaMessage[] }
   | { type: 'permissions'; key: string; agent: Agent; results: FeedPermissionResult[] }
   | { type: 'artifact'; key: string; artifact: LinkedArtifact }
-  | { type: 'decision'; key: string; decisionId: number }
+  | { type: 'decision'; key: string; decisionId: number; time?: number }
 
 // Item que não vem do feed (artefato gerado, decisão): entra na linha do tempo pela hora dele.
 export type TimelineExtra =
   | { time: number; item: { type: 'artifact'; key: string; artifact: LinkedArtifact } }
-  | { time: number; item: { type: 'decision'; key: string; decisionId: number }; agent?: Agent }
+  | { time: number; item: { type: 'decision'; key: string; decisionId: number; time?: number }; agent?: Agent }
 
 export interface ExecutionWindow {
   id: number
@@ -269,6 +270,21 @@ function stableEntryKey(entry: FeedEntry, occurrence: Map<string, number>): stri
   return count === 1 ? base : `${base}#${count}`
 }
 
+export function timelineItemTime(item: TimelineItem): number | undefined {
+  switch (item.type) {
+    case 'entry':
+      return entryTime(item.entry)
+    case 'group':
+      return item.messages[0]?.time
+    case 'permissions':
+      return item.results[0]?.time
+    case 'artifact':
+      return item.artifact.createdAt
+    case 'decision':
+      return item.time
+  }
+}
+
 export function buildTimeline(
   feed: readonly FeedEntry[],
   includeErrors = false,
@@ -310,7 +326,7 @@ export function buildTimeline(
     const last = items.at(-1)
     if (entry.type !== 'message' || !isBetweenAgents(entry)) {
       items.push({ type: 'entry', key: stableEntryKey(entry, occurrence), entry })
-    } else if (last?.type === 'group') {
+    } else if (last?.type === 'group' && startOfDay(last.messages[0]!.time) === startOfDay(entry.time)) {
       last.messages.push(entry)
     } else {
       items.push({ type: 'group', key: stableEntryKey(entry, occurrence), messages: [entry] })

@@ -386,6 +386,7 @@ Quadro kanban do projeto, com as colunas **Backlog** (A fazer), **Ready** (Pront
 ### 8.6 Conversas
 
 - **Escopo:** toda mensagem pertence ao canal ou à thread em que foi enviada; não há chat direto com agente. Canais têm instruções próprias, podem nascer por time e ser arquivados.
+- **Divisor de datas:** as conversas mostram "Hoje", "Ontem" ou a data por extenso onde o dia muda.
 - **Threads livres:** conversa rápida sem card, com um agente ou um provedor/modelo escolhido na hora, esforço ajustável, worktree opcional, `/btw`, título automático e retomada se a execução cair. Pode virar um card ou um canal do projeto, levando o histórico.
 - **Na sidebar:** canais (`#geral`, `#triagem`, `#logs` e os criados), threads com estado (viva, precisa de você, concluída) e a árvore de subthreads.
 - **Centro:** mensagens estilo Discord (as suas à direita), com largura de leitura limitada, Markdown, tabelas, links de arquivo como cartões, anexos com miniatura e visualizador de imagem. Cada mensagem de agente mostra modelo, tokens e custo, e tem "Virar pedido" e citação.
@@ -471,14 +472,14 @@ Canvas para desenhar telas com os agentes: cada tela é um frame em HTML/CSS/JS 
 
 - **Pedir e acompanhar:** um pedido simples vira um fluxo de telas ligadas entre si. O cursor do agente aparece no frame que ele edita, e só o que mudou é animado. Os agentes editam e inspecionam o protótipo sem pedir permissão, em qualquer modo de execução.
 - **Três ferramentas:** **Interagir** (padrão: o clique esquerdo usa a tela de verdade e o direito abre as ações do elemento), **Selecionar** e **Mover canvas**.
-- **Marcar uma área:** com Selecionar, arraste um retângulo em qualquer lugar, mesmo sem elemento ou atravessando telas. O agente recebe os elementos atingidos, o bloco em volta e os vizinhos.
+- **Marcar uma área:** com Selecionar, arraste um retângulo em qualquer lugar, mesmo sem elemento ou atravessando telas. A área é o próprio alvo: nada dentro dela fica selecionado, e o agente recebe a posição na página, o bloco em volta e o código do que está ali só para achar o ponto.
 - **Pedido direto ao ponto:** cada alvo vai com o trecho exato do código, o componente e as outras telas que o repetem. O agente altera ali e depois atualiza os similares, sem reler o protótipo inteiro.
 - **Mover e dar zoom:** segurar a roda ou o botão direito arrasta o canvas em qualquer ponto, até dentro de uma tela; `Ctrl` + roda dá zoom.
 - **Ajuda:** painel com os gestos desenhados, no canto inferior direito. Vem aberto até ser fechado uma vez; em telas menores começa como ícone.
 - **Telas:** criar, mover, redimensionar pelas bordas, escolher o dispositivo, duplicar, auto-organizar, editar o código e enviar imagens e fontes.
 - **Camadas, comentários e histórico:** árvore de elementos, comentários presos a eles, versões por turno com pedido e resposta, comparação lado a lado e desfazer o último turno de um agente.
 - **Inspeção:** o agente renderiza a tela na janela e confere erros, estouro de layout e captura antes de entregar.
-- **Exportar e importar:** um `.zip` leva telas, componentes, assets, tokens, comentários e uma prévia navegável, e pode ser reaberto em outro projeto. Também exporta como páginas HTML independentes.
+- **Exportar e importar:** um `.zip` leva telas, componentes, assets, tokens, comentários e uma prévia navegável, e pode ser reaberto em outro projeto. O mesmo botão de importar (ou soltar o arquivo na página) reconhece o protótipo pelo manifesto do `.zip`. Também exporta como páginas HTML independentes.
 - **Voz e barra:** pedidos falados ou digitados vão para a thread do protótipo; um clique cria um card a partir dele.
 
 ### 8.15 Inbox

@@ -14,7 +14,7 @@ const SET_ARTIFACT_CRITERION_COMMAND = 'set_artifact_criterion'
 const UPDATE_ITEM_PLAN_COMMAND = 'update_item_plan'
 const IMPORT_PLAN_COMMAND = 'import_plan'
 const SAVE_PLAN_MARKDOWN_COMMAND = 'save_plan_markdown'
-const PICK_PLAN_FILE_COMMAND = 'pick_plan_file'
+const PICK_IMPORT_FILE_COMMAND = 'pick_import_file'
 const PICK_ARTIFACT_FILE_COMMAND = 'pick_artifact_file'
 const OPEN_ARTIFACT_FILE_COMMAND = 'open_artifact_file'
 const REVEAL_ARTIFACT_FILE_COMMAND = 'reveal_artifact_file'
@@ -150,9 +150,16 @@ export interface PlanArtifactDetail {
   updatedAt: number
 }
 
-export interface PlanFile {
+export interface PrototypeArchive {
+  path: string
+  title: string
+}
+
+// `prototype` vem preenchido quando o arquivo é um .zip exportado pelo Vokia; nesse caso `text` fica vazio.
+export interface ImportFile {
   name: string
   text: string
+  prototype: PrototypeArchive | null
 }
 
 export interface NewArtifactInput {
@@ -278,8 +285,8 @@ export function savePlanMarkdown(suggestedName: string, content: string): Promis
   return invoke<string | null>(SAVE_PLAN_MARKDOWN_COMMAND, { suggestedName, content })
 }
 
-export function pickPlanFile(): Promise<PlanFile | null> {
-  return invoke<PlanFile | null>(PICK_PLAN_FILE_COMMAND)
+export function pickImportFile(): Promise<ImportFile | null> {
+  return invoke<ImportFile | null>(PICK_IMPORT_FILE_COMMAND)
 }
 
 export function pickArtifactFile(): Promise<string | null> {

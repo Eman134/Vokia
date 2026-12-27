@@ -5,16 +5,14 @@ import { useProjects } from '../projects/useProjects'
 import {
   commentOnPrototype,
   deletePrototypeFrame,
-  exportPrototypeZip,
-  pickPrototypeZipTarget,
   putPrototypeAsset,
   putPrototypeFrame,
 } from './prototypeApi'
+import { savePrototypeZip } from './prototypeExport'
 import { defaultHtmlTemplate, type PrototypeDevice, type PrototypeDocument, type PrototypeFrame } from './prototypeTypes'
 
 const ASSET_MAX_BYTES = 1536 * 1024
 const ASSET_NAME_UNSAFE = /[^A-Za-z0-9._-]+/g
-const FILE_NAME_UNSAFE = /[\\/:*?"<>|]+/g
 const ASSET_TYPES = /^(image\/(png|jpeg|gif|webp|svg\+xml)|font\/(woff2?))$/
 
 interface FrameActionsContext {
@@ -122,11 +120,7 @@ export function usePrototypeFrameActions(ctx: FrameActionsContext) {
   }
 
   async function exportZip(): Promise<void> {
-    const name = ctx.document.value.title.replace(FILE_NAME_UNSAFE, '-').trim() || ctx.document.value.id
-    const result = await run(async (projectId, id) => {
-      const path = await pickPrototypeZipTarget(`${name}.zip`)
-      return path ? exportPrototypeZip(projectId, id, path) : null
-    })
+    const result = await run((projectId) => savePrototypeZip(projectId, ctx.document.value))
     if (result) ctx.showStatus(t('prototype.exported', { path: result.path, count: result.files.length }))
   }
 

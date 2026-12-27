@@ -20,7 +20,9 @@ import { agentName, DEFAULT_RECIPIENT } from '../team/agents'
 import type { Agent } from '../team/events'
 import { useConnection } from '../team/useConnection'
 import { useRoster } from '../team/useRoster'
-import { pickPlanFile, type ArtifactKindId } from './artifactApi'
+import { importPrototypeZip } from '../prototype/prototypeApi'
+import { pickImportFile, type PrototypeArchive } from './artifactApi'
+import { detectArtifact } from './detectArtifact'
 import { useArtifacts } from './useArtifacts'
 import { extractPlanBlock, titleFromText } from './planMarkdown'
 
@@ -71,6 +73,7 @@ const source = ref<Source>(FILE_SOURCE)
 const step = ref<Step>(ORIGIN_STEP)
 const fileName = ref('')
 const fileText = ref('')
+const pickedPrototype = ref<PrototypeArchive | null>(null)
 const pasted = ref('')
 const title = ref('')
 const titleEdited = ref(false)
@@ -83,33 +86,13 @@ const expandedSteps = ref(new Set<string>())
 
 const text = computed(() => (source.value === FILE_SOURCE ? fileText.value : pasted.value))
 const block = computed(() => extractPlanBlock(text.value))
-const detectedArtifact = computed((): { kind: ArtifactKindId | 'plano'; label: string; summary: string; tags: string[] } => {
-  const raw = text.value
-  const lower = raw.toLowerCase()
-  const lines = raw.split(/\r?\n/).map((l) => l.trim())
-  const summaryLine =
-    lines.find((l) => l !== '' && !l.startsWith('#') && !l.startsWith('```') && !l.startsWith('---')) ?? ''
-  const summary = summaryLine.length > 160 ? `${summaryLine.slice(0, 157).trimEnd()}…` : summaryLine
-  const tagMatches = [...raw.matchAll(/(?:^|\s)#([a-z0-9_-]{2,24})/gi)].map((m) => m[1]!.toLowerCase())
-  const tags = [...new Set(tagMatches)].slice(0, 5)
-
-  if (block.value !== undefined) {
-    return { kind: 'plano', label: t('artifacts.kinds.plano'), summary, tags }
-  }
-  let kind: ArtifactKindId = 'documento'
-  if (/^\s*-\s+\[[ xX]\]/m.test(raw)) {
-    kind = 'checklist'
-  } else if (/\b(decis[aã]o|decision|adr|alternativas|trade-?offs?)\b/i.test(lower)) {
-    kind = 'decisao'
-  } else if (/\b(arquitetura|architecture|mermaid|diagrama|componentes|fluxo)\b/i.test(lower)) {
-    kind = 'arquitetura'
-  } else if (/\b(especifica[cç][aã]o|specification|requisitos|requirements|crit[eé]rios)\b/i.test(lower)) {
-    kind = 'especificacao'
-  }
-  const kindInfo = artifacts.kinds.find((k) => k.kind === kind)
-  return { kind, label: kindInfo?.label ?? kind, summary, tags }
+const prototype = computed(() => (source.value === FILE_SOURCE ? pickedPrototype.value : null))
+const detected = computed(() => detectArtifact(text.value))
+const detectedLabel = computed(() => {
+  if (block.value !== undefined) return t('artifacts.kinds.plano')
+  return artifacts.kinds.find((info) => info.kind === detected.value.kind)?.label ?? detected.value.kind
 })
-const canContinue = computed(() => text.value.trim() !== '' && title.value.trim() !== '')
+const canContinue = computed(() => prototype.value !== null || (text.value.trim() !== '' && title.value.trim() !== ''))
 const plan = computed(() => (createdId.value === null ? null : itemPlan.planOf(createdId.value)))
 const createdItem = computed(() => backlog.items.find((item) => item.id === createdId.value))
 const triaging = computed(() => plan.value?.state === 'gerando')
@@ -180,10 +163,11 @@ async function run(action: () => Promise<void>): Promise<void> {
 
 function pick(): Promise<void> {
   return run(async () => {
-    const file = await pickPlanFile()
+    const file = await pickImportFile()
     if (!file) return
     fileName.value = file.name
     fileText.value = file.text
+    pickedPrototype.value = file.prototype
   })
 }
 
@@ -203,23 +187,20 @@ function saveAsIs(): Promise<void> {
   })
 }
 
-function importAuto(): Promise<void> {
-  if (block.value !== undefined) {
-    return saveExact()
-  }
-  const detected = detectedArtifact.value
-  if (detected.kind === 'plano') {
-    return saveAsIs()
-  }
-  const docKind = detected.kind
+function importPrototype(path: string): Promise<void> {
   return run(async () => {
-    const created = await artifacts.create({
-      kind: docKind,
-      title: title.value.trim(),
-      summary: detected.summary,
-      body: text.value.trim(),
-      tags: detected.tags,
-    })
+    const projectId = projects.selected?.id
+    if (projectId === undefined) return
+    const created = await artifacts.commit(projectId, (id) => importPrototypeZip(id, path))
+    emit('doneDocument', created.id)
+  })
+}
+
+function importAuto(): Promise<void> {
+  if (prototype.value) return importPrototype(prototype.value.path)
+  if (block.value !== undefined) return saveExact()
+  return run(async () => {
+    const created = await artifacts.create({ ...detected.value, title: title.value.trim(), body: text.value.trim() })
     if (created) {
       emit('doneDocument', created.id)
     }
@@ -307,7 +288,10 @@ function requestClose(): void {
           />
         </label>
 
-        <label class="flex flex-col gap-1.5">
+        <p v-if="prototype" class="text-small text-muted" data-testid="artifact-import-prototype">
+          {{ t('artifacts.import.prototypeFound', { title: prototype.title }) }}
+        </p>
+        <label v-else class="flex flex-col gap-1.5">
           <span :class="LABEL_CLASSES">{{ t('artifacts.editor.titleLabel') }}</span>
           <input
             v-model="title"
@@ -316,8 +300,8 @@ function requestClose(): void {
             @input="titleEdited = true"
           />
         </label>
-        <p v-if="text.trim() !== ''" class="text-small text-muted" data-testid="artifact-import-detected">
-          {{ t('artifacts.import.detectedCategory', { category: detectedArtifact.label }) }}
+        <p v-if="!prototype && text.trim() !== ''" class="text-small text-muted" data-testid="artifact-import-detected">
+          {{ t('artifacts.import.detectedCategory', { category: detectedLabel }) }}
         </p>
       </template>
 
@@ -407,7 +391,7 @@ function requestClose(): void {
 
         <template v-if="step === ORIGIN_STEP">
           <UiButton
-            v-if="block === undefined"
+            v-if="!prototype && block === undefined"
             variant="quiet"
             size="lg"
             data-testid="plan-import-continue"

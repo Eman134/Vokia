@@ -365,7 +365,7 @@ ${INSPECT_SCRIPT}
     }
     if (msg.action === 'locate') { var el = find(p.selector); return reply(msg.token, el ? { rect: rectOf(el) } : null); }
     if (msg.action === 'select') return reply(msg.token, selectByRequest(p));
-    if (msg.action === 'area' && MODE === 'canvas') return reply(msg.token, selectArea(p.area));
+    if (msg.action === 'area' && MODE === 'canvas') return reply(msg.token, describeArea(p.area));
     if (msg.action === 'outline') return reply(msg.token, document.body ? outline(document.body, 0) : null);
     if (msg.action === 'html') {
       endAssembly();

@@ -20,6 +20,7 @@ use super::storage::{safe_segment, COMPONENTS_DIR, FRAMES_DIR, MANIFEST_FILE};
 
 const ARCHIVE_FORMAT: &str = "vokia-prototype";
 const ARCHIVE_VERSION: u32 = 1;
+const IMPORT_FAILED: &str = "prototype.errors.importFailed";
 const ASSETS_DIR: &str = "assets";
 const PREVIEW_DIR: &str = "preview";
 const BASE64_MARK: &str = ";base64";
@@ -74,6 +75,9 @@ struct ArchivedAsset {
 struct ArchiveManifest {
     format: String,
     version: u32,
+    // Tipo do artefato guardado no zip, usado pelo importador para saber o que criar. Ausente nos zips mais antigos.
+    #[serde(default = "prototype_kind")]
+    kind: String,
     title: String,
     #[serde(default)]
     summary: String,
@@ -81,6 +85,10 @@ struct ArchiveManifest {
     tags: Vec<String>,
     files: ArchiveFiles,
     prototype: PrototypeDocument,
+}
+
+fn prototype_kind() -> String {
+    KIND_PROTOTYPE.to_string()
 }
 
 #[derive(Default)]
@@ -149,6 +157,7 @@ fn build_archive(doc: &ArtifactDocument, mut proto: PrototypeDocument) -> Result
     let manifest = ArchiveManifest {
         format: ARCHIVE_FORMAT.to_string(),
         version: ARCHIVE_VERSION,
+        kind: prototype_kind(),
         title: doc.title.clone(),
         summary: doc.summary.clone(),
         tags: doc.tags.clone(),
@@ -179,18 +188,26 @@ pub(crate) fn prototype_export_zip_exec(app: &AppHandle, args: PrototypeExportZi
 
 // Lê só as entradas citadas pelo manifesto, em memória: nada é extraído para o disco, então um caminho malicioso no zip
 // não escreve em lugar nenhum. O total lido tem teto, porque um zip pequeno pode descompactar em gigabytes.
-struct ArchiveReader {
-    archive: ZipArchive<Cursor<Vec<u8>>>,
+struct ArchiveReader<'a> {
+    archive: ZipArchive<Cursor<&'a [u8]>>,
     budget: u64,
 }
 
-impl ArchiveReader {
-    fn open(path: &Path) -> Result<Self, String> {
-        let size = std::fs::metadata(path).map_err(|error| error.to_string())?.len();
-        if size > MAX_ARCHIVE_BYTES {
-            return Err(format!("{size} > {MAX_ARCHIVE_BYTES} bytes"));
-        }
-        let bytes = std::fs::read(path).map_err(|error| error.to_string())?;
+fn check_size(size: u64) -> Result<(), String> {
+    if size > MAX_ARCHIVE_BYTES {
+        return Err(format!("{size} > {MAX_ARCHIVE_BYTES} bytes"));
+    }
+    Ok(())
+}
+
+fn read_archive(path: &Path) -> Result<Vec<u8>, String> {
+    check_size(std::fs::metadata(path).map_err(|error| error.to_string())?.len())?;
+    std::fs::read(path).map_err(|error| error.to_string())
+}
+
+impl<'a> ArchiveReader<'a> {
+    fn open(bytes: &'a [u8]) -> Result<Self, String> {
+        check_size(bytes.len() as u64)?;
         let archive = ZipArchive::new(Cursor::new(bytes)).map_err(|error| error.to_string())?;
         Ok(Self { archive, budget: MAX_ARCHIVE_BYTES })
     }
@@ -220,11 +237,16 @@ impl ArchiveReader {
         Ok(format!("{},{payload}", asset.header))
     }
 
-    fn prototype(&mut self) -> Result<ArchiveManifest, String> {
-        let mut manifest: ArchiveManifest = serde_json::from_str(&self.text(MANIFEST_FILE)?).map_err(|error| error.to_string())?;
-        if manifest.format != ARCHIVE_FORMAT || manifest.version > ARCHIVE_VERSION {
-            return Err(format!("{} v{}", manifest.format, manifest.version));
+    fn manifest(&mut self) -> Result<ArchiveManifest, String> {
+        let manifest: ArchiveManifest = serde_json::from_str(&self.text(MANIFEST_FILE)?).map_err(|error| error.to_string())?;
+        if manifest.format != ARCHIVE_FORMAT || manifest.version > ARCHIVE_VERSION || manifest.kind != KIND_PROTOTYPE {
+            return Err(format!("{} v{} ({})", manifest.format, manifest.version, manifest.kind));
         }
+        Ok(manifest)
+    }
+
+    fn prototype(&mut self) -> Result<ArchiveManifest, String> {
+        let mut manifest = self.manifest()?;
         let proto = &mut manifest.prototype;
         let ids: BTreeSet<&str> = proto.frames.iter().map(|frame| frame.id.as_str()).collect();
         if proto.frames.is_empty() || proto.frames.len() > MAX_FRAMES || ids.len() != proto.frames.len() {
@@ -249,22 +271,40 @@ impl ArchiveReader {
     }
 }
 
+// Título do protótipo guardado no zip, lido só do manifesto.
+pub(crate) fn prototype_in_archive(locale: Locale, path: &Path) -> Result<String, String> {
+    read_archive(path)
+        .and_then(|bytes| ArchiveReader::open(&bytes)?.manifest())
+        .map(|manifest| manifest.title)
+        .map_err(|error| zip_error(locale, IMPORT_FAILED, path, error))
+}
+
+// None quando o zip não é um protótipo do Vokia: quem chamou o trata como um arquivo qualquer.
+pub(crate) fn import_archived_prototype(app: &AppHandle, project_id: i64, name: &str, bytes: &[u8]) -> Option<Result<ArtifactDocument, String>> {
+    ArchiveReader::open(bytes).and_then(|mut reader| reader.manifest()).ok()?;
+    Some(create_from_archive(app, project_id, Path::new(name), bytes))
+}
+
 pub(crate) fn prototype_import_zip_exec(app: &AppHandle, args: PrototypeImportZipArgs) -> Result<ArtifactDocument, String> {
-    let locale = locale_from_app(app);
     let state = app.state::<DbState>();
     let db = state.require().map_err(|error| error.to_string())?;
     let path = absolutize_in_project(db, args.project_id, Path::new(&args.path));
-    let manifest = ArchiveReader::open(&path)
+    let bytes = read_archive(&path).map_err(|error| zip_error(locale_from_app(app), IMPORT_FAILED, &path, error))?;
+    create_from_archive(app, args.project_id, &path, &bytes)
+}
+
+fn create_from_archive(app: &AppHandle, project_id: i64, path: &Path, bytes: &[u8]) -> Result<ArtifactDocument, String> {
+    let manifest = ArchiveReader::open(bytes)
         .and_then(|mut reader| reader.prototype())
-        .map_err(|error| zip_error(locale, "prototype.errors.importFailed", &path, error))?;
+        .map_err(|error| zip_error(locale_from_app(app), IMPORT_FAILED, path, error))?;
     let body = serde_json::to_string(&manifest.prototype).map_err(|error| error.to_string())?;
     let document = NewArtifactDocument {
-        kind: KIND_PROTOTYPE.to_string(),
+        kind: manifest.kind,
         title: manifest.title,
         summary: Some(manifest.summary),
         tags: manifest.tags,
         body: Some(body),
         ..NewArtifactDocument::default()
     };
-    create_artifact_exec(app, CreateArtifactArgs { project_id: args.project_id, document })
+    create_artifact_exec(app, CreateArtifactArgs { project_id, document })
 }

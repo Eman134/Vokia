@@ -154,12 +154,6 @@ pub async fn pick_prototype_zip_target(app: AppHandle, suggested_name: String) -
 }
 
 #[tauri::command]
-pub async fn pick_prototype_zip(app: AppHandle) -> Result<Option<String>, String> {
-    let chosen = app.dialog().file().add_filter(ZIP_FILTER_NAME, &ZIP_EXTENSIONS).blocking_pick_file();
-    chosen.map(|file| file.into_path().map(|path| path.to_string_lossy().into_owned())).transpose().map_err(|error| error.to_string())
-}
-
-#[tauri::command]
 pub fn prototype_undo_turn(app: AppHandle, project_id: i64, id: String, agent: String) -> Result<PrototypeUndoResult, String> {
     prototype_undo_turn_exec(&app, PrototypeUndoTurnArgs { project_id, id, agent: Some(agent) })
 }

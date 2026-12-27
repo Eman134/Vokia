@@ -239,7 +239,7 @@
         "whenToUse": "Para paginar mensagens antigas de um canal ou thread sem perder mensagens além do limite global."
       },
       "load_thread_summaries": {
-        "description": "Devolve o resumo de atividade das threads de um projeto (itemId, lastActivity, messageCount, exchangeCount, participants). Parâmetro: projectId.",
+        "description": "Devolve o resumo de atividade das threads de um projeto (itemId, lastActivity, messageCount, exchangeCount, participants e usage com custo e tempo de trabalho por agente). Parâmetro: projectId.",
         "whenToUse": "Para listar e ordenar threads recentes sem carregar o texto completo do histórico."
       },
       "list_permission_rules": {
@@ -570,10 +570,6 @@
         "description": "Exporta cada frame como um HTML independente (tokens e assets embutidos, navegação data-go-to funcionando) e um index.html. Parâmetros: projectId, id, dir opcional (relativo ao projeto, padrão prototypes/<id>). Devolve {dir, files}.",
         "whenToUse": "Para entregar o protótipo para implementação ou abri-lo fora do Vokia."
       },
-      "prototype_inspect_frame": {
-        "description": "Renderiza um frame na janela aberta do Vokia e relata erros de execução, erros do console, problemas de layout (estouro, elementos fora da tela, texto minúsculo, sobreposição) e, se pedido, o caminho de um PNG da tela. Parâmetros: projectId, id, frameId, screenshot opcional. Exige a janela do app aberta.",
-        "whenToUse": "Depois de escrever um frame, para conferir se funciona e está bem antes de dizer ao usuário que terminou."
-      },
       "prototype_export_zip": {
         "description": "Exporta o protótipo inteiro num .zip que o Vokia reabre: telas, componentes, assets, tokens, comentários e um preview navegável. Parâmetros: projectId, id, path opcional (arquivo .zip, relativo ao projeto; padrão prototypes/<id>.zip). Devolve {path, files}.",
         "whenToUse": "Para guardar, compartilhar ou levar um protótipo para outro projeto."
@@ -586,9 +582,9 @@
         "description": "Abre o diálogo de salvar para escolher onde gravar o .zip do protótipo.",
         "whenToUse": ""
       },
-      "pick_prototype_zip": {
-        "description": "Abre o seletor de arquivo para importar um protótipo em .zip.",
-        "whenToUse": ""
+      "prototype_inspect_frame": {
+        "description": "Renderiza um frame na janela aberta do Vokia e relata erros de execução, erros do console, problemas de layout (estouro, elementos fora da tela, texto minúsculo, sobreposição) e, se pedido, o caminho de um PNG da tela. Parâmetros: projectId, id, frameId, screenshot opcional. Exige a janela do app aberta.",
+        "whenToUse": "Depois de escrever um frame, para conferir se funciona e está bem antes de dizer ao usuário que terminou."
       },
       "prototype_submit_inspection": {
         "description": "Interno: a janela responde a um pedido de inspeção de protótipo.",
@@ -606,8 +602,8 @@
         "description": "Salva o plano em Markdown num arquivo escolhido pelo usuário.",
         "whenToUse": ""
       },
-      "pick_plan_file": {
-        "description": "Abre o seletor de arquivo para importar um plano em Markdown ou texto.",
+      "pick_import_file": {
+        "description": "Abre o seletor de arquivo do importador: plano em Markdown ou texto, ou protótipo em .zip, reconhecido pelo manifesto.",
         "whenToUse": ""
       },
       "pick_artifact_file": {
@@ -870,13 +866,13 @@
         "description": "Descobre os modelos disponíveis de um provedor.",
         "whenToUse": "Para descobrir os modelos de um provedor antes de escolher um modelo para um agente."
       },
-      "inspect_cli": {
-        "description": "Inspeciona uma CLI e devolve seu texto de ajuda.",
-        "whenToUse": "Para ler o --help de uma CLI nova antes de configurá-la como provedor."
-      },
       "list_provider_commands": {
         "description": "Lista os comandos de barra (/) que um provedor executa nas threads diretas. Parâmetros: id (provedor) e projectId (opcional; inclui os comandos do projeto). Devolve uma lista de name, description e argumentHint.",
         "whenToUse": "Para saber quais /comandos podem ser enviados em uma thread aberta direto com o provedor."
+      },
+      "inspect_cli": {
+        "description": "Inspeciona uma CLI e devolve seu texto de ajuda.",
+        "whenToUse": "Para ler o --help de uma CLI nova antes de configurá-la como provedor."
       },
       "build_setup_prompt": {
         "description": "Monta o prompt para configurar uma CLI como provedor.",

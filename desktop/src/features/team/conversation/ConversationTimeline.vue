@@ -1,11 +1,17 @@
 <script setup lang="ts">
+import { computed } from 'vue'
 import { useI18n } from 'vue-i18n'
 import ArtifactMiniPreview from '../../artifacts/preview/ArtifactMiniPreview.vue'
 import DecisionCard from '../../decisions/DecisionCard.vue'
 import { useDecisions } from '../../decisions/useDecisions'
 import { agentName } from '../agents'
 import AutoPermissionGroup from '../AutoPermissionGroup.vue'
+import { dayBreaks } from '../message/dayBreaks'
+import DayDivider from '../message/DayDivider.vue'
 import MessageEntry from '../MessageEntry.vue'
+import { timelineItemTime } from '../timeline'
+import { useFeed } from '../useFeed'
+import { useMinuteClock } from '../../../ui/useMinuteClock'
 import type { LinkedArtifact } from '../taskCard/taskCardApi'
 import { messageKeyOf } from './messageKeys'
 import type { ConversationScroll } from './useConversationScroll'
@@ -23,6 +29,10 @@ const emit = defineEmits<{ openArtifact: [artifact: LinkedArtifact] }>()
 
 const { t } = useI18n()
 const decisions = useDecisions()
+const feed = useFeed()
+const now = useMinuteClock()
+// Sobre a lista inteira: a janela virtual não sabe em que dia começa.
+const days = computed(() => dayBreaks(feed.timeline, (item) => item.key, timelineItemTime))
 
 function messageClasses(key: string | undefined): string | false {
   if (key === undefined) return false
@@ -70,6 +80,7 @@ function precedingAgentMessage(index: number, decisionId: number) {
     :style="{ paddingTop: `${scroll.virtual.virtualWindow.value.paddingTop}px`, paddingBottom: `${scroll.virtual.virtualWindow.value.paddingBottom}px` }"
   >
     <li v-for="(item, itemIndex) in scroll.virtual.visibleItems.value" :key="item.key" :ref="(element) => scroll.virtual.observeItem(item.key, element)">
+      <DayDivider v-if="days.has(item.key)" :day="days.get(item.key)!" :now="now" />
       <div v-if="item.type === 'artifact'" class="flex flex-col gap-1.5 py-1" data-testid="thread-artifact">
         <p class="text-caption text-muted">
           {{

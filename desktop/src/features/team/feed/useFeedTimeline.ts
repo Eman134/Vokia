@@ -62,10 +62,11 @@ export function useFeedTimeline(feed: Ref<FeedEntry[]>, screen: Ref<Conversation
       if (decisionId === null || seen.has(decisionId)) return
       if (!decisionMatchesScreen(card, current, activeRootId, false)) return
       seen.add(decisionId)
+      const time = decisions.createdAt[decisionId] ?? 0
       extras.push({
-        time: decisions.createdAt[decisionId] ?? 0,
+        time,
         agent: card.agent,
-        item: { type: 'decision', key: `decisao-${decisionId}`, decisionId },
+        item: { type: 'decision', key: `decisao-${decisionId}`, decisionId, time },
       })
     }
     for (const card of decisions.cards) {

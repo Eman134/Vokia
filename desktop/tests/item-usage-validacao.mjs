@@ -93,3 +93,15 @@ test('activeThinkingMsForItem isola por projectId, inclui sending e exclui waiti
     0,
   )
 })
+
+test('o total do banco vale sem a thread aberta e não duplica ao carregar o histórico', () => {
+  const at = (time, costUsd) => ({ ...msg('item-1', costUsd, undefined, { durationMs: 1_000 }), from: 'ember', time })
+  const stored = [
+    { itemId: 'item-1', usage: [{ agent: 'ember', costUsd: 2, workMs: 5_000, turns: 3, lastAt: 300 }] },
+    { itemId: 'item-1.1', usage: [{ agent: 'vexa', costUsd: 1, workMs: 1_000, turns: 1, lastAt: 200 }] },
+    { itemId: 'item-10', usage: [{ agent: 'ember', costUsd: 9, workMs: 9_000, turns: 1, lastAt: 1 }] },
+  ]
+  assert.deepEqual(itemUsageIn([], 'item-1', stored), { costUsd: 3, workMs: 6_000, turns: 4 })
+  assert.deepEqual(itemUsageIn([at(100, 1), at(300, 1)], 'item-1', stored), { costUsd: 3, workMs: 6_000, turns: 4 })
+  assert.deepEqual(itemUsageIn([at(300, 1), at(400, 0.5)], 'item-1', stored), { costUsd: 3.5, workMs: 7_000, turns: 5 })
+})

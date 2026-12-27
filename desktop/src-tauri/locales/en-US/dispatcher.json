@@ -239,7 +239,7 @@
         "whenToUse": "To paginate older messages in a channel or thread without losing messages beyond the global cap."
       },
       "load_thread_summaries": {
-        "description": "Returns the activity summary for a project's threads (itemId, lastActivity, messageCount, exchangeCount, participants). Parameter: projectId.",
+        "description": "Returns the activity summary for a project's threads (itemId, lastActivity, messageCount, exchangeCount, participants, and usage with cost and work time per agent). Parameter: projectId.",
         "whenToUse": "To list and sort recent threads without loading the full message history text."
       },
       "list_permission_rules": {
@@ -570,10 +570,6 @@
         "description": "Exports every frame as a standalone HTML file (tokens and assets inlined, data-go-to navigation working) plus an index.html. Parameters: projectId, id, optional dir (relative to the project, default prototypes/<id>). Returns {dir, files}.",
         "whenToUse": "To hand the prototype off for implementation or to open it outside Vokia."
       },
-      "prototype_inspect_frame": {
-        "description": "Renders a frame in the open Vokia window and reports runtime errors, console errors, layout problems (overflow, elements off screen, tiny text, overlapping) and optionally a PNG screenshot path. Parameters: projectId, id, frameId, optional screenshot. Needs the app window open.",
-        "whenToUse": "After writing a frame, to verify it works and looks right before telling the user it is done."
-      },
       "prototype_export_zip": {
         "description": "Exports the whole prototype to a .zip that Vokia can reopen: screens, components, assets, tokens, comments and a navigable preview. Parameters: projectId, id, optional path (.zip file, relative to the project; default prototypes/<id>.zip). Returns {path, files}.",
         "whenToUse": "To back up, share or move a prototype to another project."
@@ -586,9 +582,9 @@
         "description": "Opens the save dialog to choose where to write the prototype .zip.",
         "whenToUse": ""
       },
-      "pick_prototype_zip": {
-        "description": "Opens the file picker to import a prototype .zip.",
-        "whenToUse": ""
+      "prototype_inspect_frame": {
+        "description": "Renders a frame in the open Vokia window and reports runtime errors, console errors, layout problems (overflow, elements off screen, tiny text, overlapping) and optionally a PNG screenshot path. Parameters: projectId, id, frameId, optional screenshot. Needs the app window open.",
+        "whenToUse": "After writing a frame, to verify it works and looks right before telling the user it is done."
       },
       "prototype_submit_inspection": {
         "description": "Internal: the window answers a prototype inspection request.",
@@ -606,8 +602,8 @@
         "description": "Saves the plan as Markdown to a user-chosen file.",
         "whenToUse": ""
       },
-      "pick_plan_file": {
-        "description": "Opens the file picker to import a plan in Markdown or plain text.",
+      "pick_import_file": {
+        "description": "Opens the importer file picker: a plan in Markdown or plain text, or a prototype .zip, recognized by its manifest.",
         "whenToUse": ""
       },
       "pick_artifact_file": {
@@ -870,13 +866,13 @@
         "description": "Discovers available models for a provider.",
         "whenToUse": "To discover a provider's models before choosing one for an agent."
       },
-      "inspect_cli": {
-        "description": "Inspects a CLI and returns its help output.",
-        "whenToUse": "To read --help from a new CLI before configuring it as a provider."
-      },
       "list_provider_commands": {
         "description": "Lists the slash (/) commands a provider runs in direct threads. Parameters: id (provider) and projectId (optional; includes the project's commands). Returns a list of name, description and argumentHint.",
         "whenToUse": "To find out which /commands can be sent in a thread opened directly with the provider."
+      },
+      "inspect_cli": {
+        "description": "Inspects a CLI and returns its help output.",
+        "whenToUse": "To read --help from a new CLI before configuring it as a provider."
       },
       "build_setup_prompt": {
         "description": "Builds the prompt to configure a CLI as a provider.",

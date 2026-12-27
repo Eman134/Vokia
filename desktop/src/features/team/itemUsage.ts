@@ -1,3 +1,4 @@
+import type { ThreadSummary } from '../projects/projectsApi'
 import type { Agent, AgentState } from './events'
 import { formatCostUsd, formatThinkingDuration } from './messageUsageFormat'
 import type { FeedEntry } from './timeline'
@@ -17,6 +18,8 @@ export interface ItemUsageBreakdown {
   byAgent: AgentItemUsage[]
   byStage: Record<string, ItemUsage>
 }
+
+export type StoredItemUsage = Pick<ThreadSummary, 'itemId' | 'usage'>
 
 export interface ActiveThinkingInput {
   itemId: string
@@ -53,40 +56,59 @@ function addUsage(bucket: ItemUsage, costUsd: number, workMs: number, turns: num
   bucket.turns += turns
 }
 
-// Soma custo e tempo de trabalho de todas as mensagens do item (e suas etapas delegadas), com quebra por agente e etapa.
+interface UsageBuckets {
+  total: ItemUsage
+  byAgent: Map<Agent, ItemUsage>
+  byStage: Record<string, ItemUsage>
+}
+
+function recordTurns(buckets: UsageBuckets, itemId: string, entryItemId: string, agent: string, usage: ItemUsage): void {
+  const targets = [buckets.total]
+  if (agent && agent !== 'user') {
+    const base = baseAgentId(agent)
+    const bucket = buckets.byAgent.get(base) ?? { ...EMPTY_ITEM_USAGE }
+    buckets.byAgent.set(base, bucket)
+    targets.push(bucket)
+  }
+  if (entryItemId !== itemId) targets.push((buckets.byStage[entryItemId] ??= { ...EMPTY_ITEM_USAGE }))
+  for (const target of targets) addUsage(target, usage.costUsd, usage.workMs, usage.turns)
+}
+
+function messageUsage(entry: Extract<FeedEntry, { type: 'message' }>): ItemUsage {
+  const thinkingMs = finitePositive(entry.activity?.thinkingMs)
+  const toolsMs = (entry.activity?.tools ?? []).reduce((sum, tool) => sum + finitePositive(tool.durationMs), 0)
+  return {
+    costUsd: finitePositive(entry.usage?.costUsd),
+    workMs: Math.max(finitePositive(entry.usage?.durationMs), thinkingMs + toolsMs),
+    turns: 1,
+  }
+}
+
+// O feed só tem as páginas já abertas: o total parte do que o banco somou e acrescenta as mensagens que chegaram depois.
 export function itemUsageBreakdownIn(
   feed: readonly FeedEntry[],
   itemId: string,
   active?: ActiveThinkingInput,
+  stored: readonly StoredItemUsage[] = [],
 ): ItemUsageBreakdown {
-  const total: ItemUsage = { costUsd: 0, workMs: 0, turns: 0 }
-  const agentMap = new Map<Agent, ItemUsage>()
-  const byStage: Record<string, ItemUsage> = {}
+  const buckets: UsageBuckets = { total: { ...EMPTY_ITEM_USAGE }, byAgent: new Map(), byStage: {} }
+  const { total, byAgent: agentMap, byStage } = buckets
+  const storedUntil = new Map<string, number>()
+
+  for (const summary of stored) {
+    if (!matchesItem(summary.itemId, itemId)) continue
+    for (const usage of summary.usage) {
+      storedUntil.set(`${summary.itemId}/${usage.agent}`, usage.lastAt)
+      recordTurns(buckets, itemId, summary.itemId, usage.agent, usage)
+    }
+  }
 
   for (const entry of feed) {
-    if (entry.type !== 'message' || !matchesItem(entry.itemId, itemId)) continue
-    const cost = finitePositive(entry.usage?.costUsd)
-    const thinkingMs = finitePositive(entry.activity?.thinkingMs)
-    const toolsMs = (entry.activity?.tools ?? []).reduce((sum, tool) => sum + finitePositive(tool.durationMs), 0)
-    const work = Math.max(finitePositive(entry.usage?.durationMs), thinkingMs + toolsMs)
-    if (cost === 0 && work === 0) continue
-
-    addUsage(total, cost, work, 1)
-
-    if (entry.from && entry.from !== 'user') {
-      const base = baseAgentId(entry.from)
-      let bucket = agentMap.get(base)
-      if (!bucket) {
-        bucket = { costUsd: 0, workMs: 0, turns: 0 }
-        agentMap.set(base, bucket)
-      }
-      addUsage(bucket, cost, work, 1)
-    }
-
-    if (entry.itemId && entry.itemId.startsWith(`${itemId}.`)) {
-      const stageBucket = (byStage[entry.itemId] ??= { costUsd: 0, workMs: 0, turns: 0 })
-      addUsage(stageBucket, cost, work, 1)
-    }
+    if (entry.type !== 'message' || entry.itemId === undefined || !matchesItem(entry.itemId, itemId)) continue
+    if (entry.time <= (storedUntil.get(`${entry.itemId}/${entry.from}`) ?? -1)) continue
+    const usage = messageUsage(entry)
+    if (usage.costUsd === 0 && usage.workMs === 0) continue
+    recordTurns(buckets, itemId, entry.itemId, entry.from, usage)
   }
 
   if (active && active.projectId !== null && active.projectId !== undefined) {
@@ -126,8 +148,12 @@ export function itemUsageBreakdownIn(
 }
 
 // Soma custo e tempo de trabalho de todas as mensagens do item (e suas etapas delegadas), de qualquer agente; só turnos com uso ou duração contam.
-export function itemUsageIn(feed: readonly FeedEntry[], itemId: string): ItemUsage {
-  return itemUsageBreakdownIn(feed, itemId).total
+export function itemUsageIn(
+  feed: readonly FeedEntry[],
+  itemId: string,
+  stored: readonly StoredItemUsage[] = [],
+): ItemUsage {
+  return itemUsageBreakdownIn(feed, itemId, undefined, stored).total
 }
 
 // Soma o tempo pensando ao vivo de agentes e réplicas atualmente em 'thinking' no card e projeto ativos.

@@ -1061,6 +1061,10 @@
     }
     .ui-notice p { margin: 0; flex: 1; }
 
+    /* --- UiLabelDivider --- */
+    .ui-label-divider { display: flex; align-items: center; gap: 12px; font-size: var(--text-tiny); color: var(--color-muted); }
+    .ui-label-divider::before, .ui-label-divider::after { content: ""; flex: 1; height: 1px; background: var(--color-line); }
+
     /* --- UiSkeleton --- */
     .ui-skel-bone {
       border-radius: var(--radius-sm);
@@ -2210,6 +2214,8 @@
             </div>
 
             <div class="ds-panel ds-stack" style="gap: 14px">
+              <strong style="font-size: var(--text-label); color: var(--color-muted)">UiLabelDivider</strong>
+              <div class="ui-label-divider">Hoje</div>
               <strong style="font-size: var(--text-label); color: var(--color-muted)">UiSkeleton & UiEmpty</strong>
               <div style="display: flex; align-items: center; gap: 12px; border: 1px solid var(--color-line); border-radius: var(--radius-md); padding: 12px">
                 <div class="ui-skel-bone" style="width: 32px; height: 32px; border-radius: 9999px; flex: none"></div>

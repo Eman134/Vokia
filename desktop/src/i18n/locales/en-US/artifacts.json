@@ -272,7 +272,7 @@
       "edit": "Edit stage {title}"
     },
     "import": {
-      "prototypeZip": "Import prototype (.zip)",
+      "prototypeFound": "Vokia prototype recognized: {title}",
       "button": "Import",
       "title": "Import artifact",
       "sourceFile": "File",

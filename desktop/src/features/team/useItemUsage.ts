@@ -59,7 +59,7 @@ export function useItemUsage(itemId: () => string | undefined): ComputedRef<Item
   return computed(() => {
     const id = itemId()
     if (id === undefined) return EMPTY_ITEM_USAGE
-    const base = itemUsageIn(feed.feed, id)
+    const base = itemUsageIn(feed.feed, id, feed.threadSummaries)
     if (!isThinkingOnItem.value) return base
     const activeMs = activeThinkingMsForItem({
       itemId: id,
@@ -119,6 +119,7 @@ export function useItemUsageBreakdown(itemId: () => string | undefined): Compute
             now: nowTick.value,
           }
         : undefined,
+      feed.threadSummaries,
     )
   })
 }

@@ -19,7 +19,7 @@ import PrototypeInlineEditBox from './PrototypeInlineEditBox.vue'
 import PrototypeLayersPanel, { type OutlineNode } from './PrototypeLayersPanel.vue'
 import PrototypeStageOverlays from './PrototypeStageOverlays.vue'
 import { autoLayoutFrames, CODE_DRAWER_WIDTH_REM, SIDE_PANEL_WIDTH_REM, STAGE_PADDING, stageBounds } from './prototypeLayout'
-import { elementSource } from './prototypeElementSource'
+import { areaWithSources, withSource } from './prototypeElementSource'
 import { prototypeThemeCss } from './prototypeHtmlBridge'
 import { parsePrototypeBody } from './prototypeTypes'
 import { useCanvasCamera, type FramePanGesture } from './useCanvasCamera'
@@ -75,14 +75,15 @@ const overlays = usePrototypeOverlays({ stage: stageRef, zoom: camera.zoomScale,
 const area = usePrototypeArea({ stage: stageRef, zoom: camera.zoomScale, proto, frameRect: overlays.frameRect, onStart: selection.clear, onArea: selection.selectArea })
 const framesBlocked = computed(() => camera.panning.value || area.fromBackground.value || drag.dragging.value !== null || resize.resizing.value !== null)
 // Cada elemento vai ao agente com o trecho exato do código e as telas que repetem o componente.
-const targets = computed(() => selection.elements.value.map((element) => ({ ...element, source: elementSource(proto.value, element) })))
+const targets = computed(() => selection.elements.value.map((element) => withSource(proto.value, element)))
+const areaTarget = computed(() => selection.area.value && areaWithSources(proto.value, selection.area.value))
 
 const codeFrame = computed(() => proto.value.frames.find((frame) => frame.id === codeFrameId.value) ?? null)
 const selectedFrame = computed(() => proto.value.frames.find((frame) => frame.id === selection.frameId.value) ?? proto.value.frames[0])
 
 const menuItems = computed<PrototypeMenuItem[]>(() => [
   { id: 'edit', label: t('prototype.menuEdit') },
-  ...(selection.element.value ? [{ id: 'comment', label: t('prototype.menuComment') }] : []),
+  ...(selection.commentAnchors.value.length > 0 ? [{ id: 'comment', label: t('prototype.menuComment') }] : []),
   { id: 'copyHtml', label: t('prototype.copyHtml') },
   { id: 'createCard', label: t('prototype.createCard') },
 ])
@@ -130,7 +131,7 @@ function sendToAgent(prompt: string): void {
     documentId: props.document.id,
     documentTitle: props.document.title,
     elements: targets.value,
-    area: selection.area.value,
+    area: areaTarget.value,
     prompt,
   })
   drafts.setText(composerDraftKey('conversation', projects.selected?.id ?? null, feed.screen), text)
@@ -140,9 +141,9 @@ function sendToAgent(prompt: string): void {
 }
 
 async function addComment(text: string): Promise<void> {
-  const targets = selection.elements.value
+  const anchors = selection.commentAnchors.value
   selection.clear()
-  for (const element of targets) {
+  for (const element of anchors) {
     await actions.changeComment({ action: 'add', frameId: element.frameId, selector: element.path || element.selector, text })
   }
 }
@@ -262,7 +263,7 @@ watch(() => [props.document.id, props.document.title], attachEditor)
 watch(() => props.document.id, fitWhenLaidOut)
 watch([assignee, () => editor.active], () => (editor.assignee = assignee.value), { immediate: true })
 watch(targets, (elements) => (editor.selectedElements = elements), { immediate: true })
-watch(selection.area, (next) => (editor.selectedArea = next), { immediate: true })
+watch(areaTarget, (next) => (editor.selectedArea = next), { immediate: true })
 onBeforeUnmount(() => {
   editor.detach(editorId)
   if (flashTimer !== null) clearTimeout(flashTimer)

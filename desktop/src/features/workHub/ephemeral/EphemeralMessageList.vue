@@ -11,6 +11,8 @@ import type { VokiaMessage } from '../../team/events'
 import MarkdownText from '../../team/MarkdownText.vue'
 import AgentExchangeMessage from '../../team/message/AgentExchangeMessage.vue'
 import CallRecapCard from '../../team/message/CallRecapCard.vue'
+import { dayBreaks, toMs } from '../../team/message/dayBreaks'
+import DayDivider from '../../team/message/DayDivider.vue'
 import { extractCallRecap } from '../../team/message/callRecapBlock'
 import { splitVoiceCall, withoutVoiceCall } from '../../team/message/voiceCallBlock'
 import VoiceCallDivider from '../../team/message/VoiceCallDivider.vue'
@@ -20,6 +22,7 @@ import TokenUsageChart from '../../team/TokenUsageChart.vue'
 import TurnPlanCard from '../../team/TurnPlanCard.vue'
 import { useFeed } from '../../team/useFeed'
 import { useRoster } from '../../team/useRoster'
+import { useMinuteClock } from '../../../ui/useMinuteClock'
 import type { EphemeralMessage, EphemeralRuntimeTurn } from './ephemeralApi'
 import EphemeralInterruptedBlock from './EphemeralInterruptedBlock.vue'
 import EphemeralPendingBlock from './EphemeralPendingBlock.vue'
@@ -61,6 +64,8 @@ const { t } = useI18n()
 const roster = useRoster()
 const feed = useFeed()
 const decisions = useDecisions()
+const now = useMinuteClock()
+const days = computed(() => dayBreaks(props.messages, (msg) => msg.id, (msg) => toMs(msg.createdAt)))
 const copiedMsgId = ref<number | null>(null)
 let copiedTimer: ReturnType<typeof setTimeout> | undefined
 
@@ -81,8 +86,7 @@ async function copyMessage(msg: EphemeralMessage): Promise<void> {
 function formatMsgTime(ts: number): string {
   if (!ts) return ''
   try {
-    const ms = ts < 1e12 ? ts * 1000 : ts
-    return new Date(ms).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })
+    return new Date(toMs(ts)).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })
   } catch {
     return ''
   }
@@ -132,14 +136,13 @@ function isAgentExchange(msg: DisplayEphemeralMessage): boolean {
 }
 
 function toVokiaMessage(msg: DisplayEphemeralMessage): VokiaMessage {
-  const ts = msg.createdAt < 1e12 ? msg.createdAt * 1000 : msg.createdAt
   return {
     type: 'message',
     id: msg.id,
     from: msg.fromAgent,
     to: msg.toAgent,
     text: msg.text,
-    time: ts || Date.now(),
+    time: toMs(msg.createdAt) || Date.now(),
     projectId: props.projectId,
     activity: parsedActivities.value.get(msg.id) ?? undefined,
     usage: parsedUsages.value.get(msg.id) ?? undefined,
@@ -184,6 +187,7 @@ const roomDecisions = computed(() =>
 <template>
   <div class="flex w-full flex-col gap-4">
     <template v-for="msg in messages" :key="msg.id">
+      <DayDivider v-if="days.has(msg.id)" :day="days.get(msg.id)!" :now="now" />
       <VoiceCallDivider v-if="msg.fromAgent === 'user' && userParts.get(msg.id)!.voice?.first" :agent="msg.toAgent" />
       <!-- Mensagem do usuário -->
       <div

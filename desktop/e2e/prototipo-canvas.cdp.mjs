@@ -2,7 +2,7 @@
 // App Tauri real: protótipo com duas telas ligadas por data-go-to, revisão nova aplicada sem recarregar o frame,
 // cursor do agente, comentário fixado, camadas, inspeção pela janela, histórico com comparação e exportação.
 // A gravação "do agente" é real: prototype_edit_layers com autor de agente faz o backend emitir prototype-changed.
-import { existsSync, mkdtempSync, rmSync } from 'node:fs'
+import { existsSync, mkdtempSync, readFileSync, rmSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { dismissCornerOverlays, waitUntil } from './cdp-comum.mjs'
@@ -220,8 +220,9 @@ const centerOf = (js) => evaluate(`(() => { const r = (${js}).getBoundingClientR
 
 const selectedCount = () => evaluate(`${EDITOR}.selectedElements.length`)
 const menuOpen = () => exists(TESTID('prototype-context-menu'))
-const hoverMarked = (frameId) =>
-  evaluate(`import('/src/features/prototype/frameChannel.ts').then(async (m) => Boolean(await m.requestFrame(${FRAME_IFRAME(frameId)}, 'locate', { selector: '.__vokia_hover__' })))`)
+const marksIn = (frameId, selector) =>
+  evaluate(`import('/src/features/prototype/frameChannel.ts').then(async (m) => Boolean(await m.requestFrame(${FRAME_IFRAME(frameId)}, 'locate', { selector: ${JSON.stringify(selector)} })))`)
+const hoverMarked = (frameId) => marksIn(frameId, '.__vokia_hover__')
 const pressEscape = () => send('Input.dispatchKeyEvent', { type: 'keyDown', key: 'Escape', code: 'Escape', windowsVirtualKeyCode: 27 })
 
 async function checkSelection(loginId) {
@@ -398,7 +399,7 @@ async function checkHelp() {
   await sleep(SETTLE_MS)
 }
 
-const areaState = () => evaluate(`(() => { const a = ${EDITOR}.selectedArea; return { shown: Boolean(${TESTID('prototype-area')}), paths: ${EDITOR}.selectedElements.map((e) => e.path), finds: ${EDITOR}.selectedElements.map((e) => e.source?.find ?? null), frames: a ? a.frames.map((f) => ({ id: f.frameId, container: f.container?.path, near: f.near.map((n) => n.path) })) : null } })()`)
+const areaState = () => evaluate(`(() => { const a = ${EDITOR}.selectedArea; return { shown: Boolean(${TESTID('prototype-area')}), selected: ${EDITOR}.selectedElements.length, paths: (a?.frames ?? []).flatMap((f) => f.covered.map((e) => e.path)), finds: (a?.frames ?? []).flatMap((f) => f.covered.map((e) => e.source?.find ?? null)), frames: a ? a.frames.map((f) => ({ id: f.frameId, container: f.container?.path, near: f.near.map((n) => n.path) })) : null } })()`)
 
 // Termina com o botão do Login marcado por área: o pedido da ActionBar, em seguida, tem que levar esse alvo.
 async function checkArea(loginId) {
@@ -408,10 +409,14 @@ async function checkArea(loginId) {
   const iframe = await evaluate(`(() => { const r = ${FRAME_IFRAME(loginId)}.getBoundingClientRect(); return { left: r.left, top: r.top, right: r.right, bottom: r.bottom } })()`)
 
   await dragFrom({ x: iframe.left + 3, y: iframe.top + 3 }, { x: iframe.right - iframe.left - 8, y: button.y - iframe.top + 30 })
-  // Um bloco inteiro dentro da área entra como um alvo só, com o código de tudo que está nele.
-  const both = await waitUntil(async () => ((await selectedCount()) > 0 ? areaState() : false), LOAD_TIMEOUT_MS)
-  check('arrastar dentro do frame marca a área e seleciona os elementos dela', both && both.shown && ['id="titulo"', 'id="entrar"'].every((code) => both.finds.some((find) => find?.includes(code))), both || (await areaState()))
+  // Um bloco inteiro dentro da área é descrito uma vez só, com o código de tudo que está nele.
+  const covering = async () => { const now = await areaState(); return now.paths.length ? now : false }
+  const both = await waitUntil(covering, LOAD_TIMEOUT_MS)
+  check('arrastar dentro do frame marca a área e descreve o que há nela', both && both.shown && ['id="titulo"', 'id="entrar"'].every((code) => both.finds.some((find) => find?.includes(code))), both || (await areaState()))
+  const marked = await marksIn(loginId, '.__vokia_selected__, .__vokia_hover__')
+  check('a área não seleciona nem contorna os elementos dentro dela', both && both.selected === 0 && !marked, { selected: both && both.selected, marked })
   check('soltar a área abre o menu de ações', await menuOpen())
+  check('dá para comentar na área', await exists(TESTID('prototype-menu-comment')))
   await screenshot('prototipo-area-marcada')
   await pressEscape()
 
@@ -431,7 +436,7 @@ async function checkArea(loginId) {
   check('clicar no fundo desfaz a área', !(await areaState()).shown)
 
   await dragFrom({ x: iframe.left + 3, y: button.y - 6 }, { x: iframe.right - iframe.left - 8, y: 14 })
-  const target = await waitUntil(async () => ((await selectedCount()) > 0 ? areaState() : false), LOAD_TIMEOUT_MS)
+  const target = await waitUntil(covering, LOAD_TIMEOUT_MS)
   check('a área entrega o trecho exato do código do elemento', target && target.paths.includes('#entrar') && target.finds.some((find) => find?.includes('id="entrar"')), target || (await areaState()))
   await pressEscape()
 }
@@ -550,7 +555,7 @@ async function checkBarRequest() {
   check('o pedido da ActionBar vai ao agente do protótipo', args?.to === AGENT, args?.to)
   const text = String(args?.text ?? '')
   check('o pedido leva o link do protótipo', text.includes(`artifact://${docId}`), text)
-  check('o pedido leva a área, o caminho e o trecho pronto para o patch', ['Área marcada', '#entrar', 'Trecho exato', 'id="entrar"'].every((part) => text.includes(part)) && !text.includes('__vokia_'), text)
+  check('o pedido leva a área, o caminho e o trecho pronto para o patch', ['Área marcada', 'só para o que está nessa área', '#entrar', 'Trecho exato', 'id="entrar"'].every((part) => text.includes(part)) && !text.includes('__vokia_'), text)
   await clickAt(await centerOf(TESTID('prototype-tool-interact')))
 }
 
@@ -597,12 +602,51 @@ async function checkFitAndNewFrame() {
   await sleep(SETTLE_MS)
 }
 
+// O conteúdo do zip chega ao Rust de verdade, como ao soltar o arquivo na página.
+async function checkDrop(zip) {
+  const base64 = readFileSync(zip).toString('base64')
+  const kindOf = (name, bytes) => evaluate(`(async () => {
+    const { importArtifactFile } = await import('/src/features/artifacts/artifactApi.ts')
+    const bytes = Uint8Array.from(atob(${JSON.stringify(bytes)}), (c) => c.charCodeAt(0))
+    return (await importArtifactFile(${projectId}, new File([bytes], ${JSON.stringify(name)}))).kind
+  })()`)
+  check('soltar o zip do protótipo cria um protótipo', (await kindOf('loja.zip', base64)) === 'prototipo')
+  check('soltar outro zip continua criando um arquivo', (await kindOf('outro.zip', Buffer.from('não é protótipo').toString('base64'))) === 'arquivo')
+}
+
+async function checkCardExport() {
+  const target = mkdtempSync(join(tmpdir(), 'vokia-e2e-card-'))
+  try {
+    const zip = join(target, 'card.zip')
+    await evaluate(`(() => {
+      const card = [...document.querySelectorAll('[data-testid^=artifacts-group-] button[aria-label]:not([aria-expanded])')].find((el) => el.textContent.includes(${JSON.stringify(TITLE)}))
+      const box = card.getBoundingClientRect()
+      card.dispatchEvent(new MouseEvent('contextmenu', { bubbles: true, cancelable: true, clientX: box.x + 20, clientY: box.y + 20 }))
+    })()`)
+    await waitUntil(() => exists(TESTID('artifact-menu-export')), LOAD_TIMEOUT_MS)
+    const asked = await captureIpc('pick_prototype_zip_target', () => press('artifact-menu-export'), { respond: zip })
+    check('Exportar no card do protótipo pede um .zip, não um .md', asked?.suggestedName === `${TITLE}.zip`, asked)
+    const written = await waitUntil(() => existsSync(zip) && readFileSync(zip).subarray(0, 2).toString() === 'PK', LOAD_TIMEOUT_MS)
+    check('Exportar no card grava o zip', written)
+  } finally {
+    rmSync(target, { recursive: true, force: true })
+  }
+}
+
 async function checkImport(zip) {
   const original = JSON.parse((await mustInvoke('get_artifact', { projectId, id: docId })).body)
   await press('artifacts-back')
-  await waitUntil(() => exists(TESTID('prototype-import')), LOAD_TIMEOUT_MS)
+  await waitUntil(() => exists(TESTID('plan-import-open-dialog')), LOAD_TIMEOUT_MS)
+  check('a página de artefatos tem um só botão de importar', !(await exists(TESTID('prototype-import'))))
+  await checkCardExport()
+  await press('plan-import-open-dialog')
+  await waitUntil(() => exists(TESTID('plan-import-pick')), LOAD_TIMEOUT_MS)
+  const picked = { name: 'loja.zip', text: '', prototype: { path: zip, title: TITLE } }
+  await captureIpc('pick_import_file', () => press('plan-import-pick'), { respond: picked })
+  const found = await waitUntil(() => evaluate(`${TESTID('artifact-import-prototype')}?.textContent.trim()`), LOAD_TIMEOUT_MS)
+  check('o importador reconhece o protótipo e dispensa título e triagem', found?.includes(TITLE) && !(await exists(TESTID('plan-import-title'))) && !(await exists(TESTID('plan-import-continue'))), found)
   await screenshot('prototipo-importar')
-  await captureIpc('pick_prototype_zip', () => press('prototype-import'), { respond: zip })
+  await press('artifact-import-submit')
   const opened = await waitUntil(() => evaluate(`${EDITOR}.mainDocumentId`), LOAD_TIMEOUT_MS)
   check('importar o zip abre um protótipo novo no canvas', Boolean(opened) && opened !== docId, { opened, docId })
   const copy = JSON.parse((await mustInvoke('get_artifact', { projectId, id: opened })).body)
@@ -634,6 +678,7 @@ async function checkExport() {
     await sleep(SETTLE_MS)
     check('o X do aviso amarelo fecha só ele', before > 0 && (await evaluate(`document.querySelectorAll('[data-testid=balloon-close]').length`)) === before - 1, before)
     await checkImport(zip)
+    await checkDrop(zip)
   } finally {
     rmSync(target, { recursive: true, force: true })
   }

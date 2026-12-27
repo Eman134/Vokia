@@ -1,5 +1,5 @@
 // Trecho da ponte que marca uma área livre na ferramenta Selecionar; roda no mesmo escopo de bridgeScript.
-// O frame só informa o gesto e responde quais elementos a área alcança: quem desenha o retângulo é a tela, porque a
+// O frame só informa o gesto e descreve o que há na área, sem selecionar nem marcar elementos: quem desenha o retângulo é a tela, porque a
 // área pode atravessar vários frames.
 export const AREA_SCRIPT = `
     var MARQUEE_SLOP_PX = 5;
@@ -53,7 +53,7 @@ export const AREA_SCRIPT = `
       function visit(el) {
         var r = el.getBoundingClientRect(), size = r.width * r.height, overlap = overlapOf(r, area);
         var visible = size > 0 && getComputedStyle(el).visibility !== 'hidden';
-        if (visible && overlap / size >= MOSTLY_INSIDE) { inside.push(el); return true; }
+        if (visible && overlap / size >= MOSTLY_INSIDE) { inside.push({ el: el, share: overlap / size }); return true; }
         var children = WHOLE_TAGS[el.tagName.toUpperCase()] ? [] : contentChildren(el);
         var reached = children.map(visit).some(Boolean);
         if (reached || !visible) return reached;
@@ -65,7 +65,7 @@ export const AREA_SCRIPT = `
       contentChildren(document.body).forEach(visit);
       touched.sort(function(a, b) { return b.share - a.share; });
       missed.sort(function(a, b) { return a.distance - b.distance; });
-      return { hit: inside.concat(touched.map(function(t) { return t.el; })), missed: missed.map(function(m) { return m.el; }) };
+      return { hit: inside.concat(touched), missed: missed.map(function(m) { return m.el; }) };
     }
     function containerOf(area) {
       function holds(el) {
@@ -76,12 +76,12 @@ export const AREA_SCRIPT = `
       for (var next = node; next; next = contentChildren(node).filter(holds).pop()) node = next;
       return node;
     }
-    function selectArea(area) {
-      clearSelection();
+    function describeArea(area) {
       var hits = hitsIn(area);
       var picked = hits.hit.slice(0, MAX_AREA_ELEMENTS);
       return {
-        elements: picked.map(function(el) { return select(el, null, true); }),
+        scroll: { x: Math.round(window.scrollX), y: Math.round(window.scrollY) },
+        covered: picked.map(function(hit) { return Object.assign(describe(hit.el), { share: hit.share }); }),
         more: hits.hit.length - picked.length,
         container: describe(containerOf(area)),
         near: picked.length ? [] : hits.missed.slice(0, MAX_NEAR_ELEMENTS).map(function(el) { return describe(el); })

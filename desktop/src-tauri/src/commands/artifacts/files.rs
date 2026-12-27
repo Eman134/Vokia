@@ -1,27 +1,42 @@
 use std::fs;
-use std::path::PathBuf;
+use std::path::{Path, PathBuf};
 
 use serde::Serialize;
 use tauri::{AppHandle, Manager};
 use tauri_plugin_dialog::DialogExt;
 
 use super::os_open::spawn_os_open;
-use super::shared::{absolutize_in_project, artifact_files_dir, notify_artifacts_changed, ArtifactRefArgs};
+use super::shared::{absolutize_in_project, artifact_files_dir, is_zip, notify_artifacts_changed, ArtifactRefArgs, ZIP_EXTENSION};
+use crate::commands::prototype::prototype_in_archive;
 use crate::db::{ArtifactDetail, ArtifactDocument, ArtifactDocumentPatch, DbError, DbState};
-use crate::i18n::{self, locale_from_db};
+use crate::i18n::{self, locale_from_app, locale_from_db, Locale};
 
 const PLAN_FILE_FILTER_NAME: &str = "Markdown";
+const IMPORT_FILTER_NAME: &str = "Markdown, TXT, ZIP";
 const PLAN_SAVE_EXTENSIONS: [&str; 1] = ["md"];
-const PLAN_PICK_EXTENSIONS: [&str; 2] = ["md", "txt"];
+const IMPORT_EXTENSIONS: [&str; 3] = ["md", "txt", ZIP_EXTENSION];
 const PLAN_IMPORT_MAX_BYTES: u64 = 200_000;
 
 #[derive(Serialize)]
-pub struct PlanFile {
-    pub name: String,
-    pub text: String,
+pub struct PrototypeArchive {
+    pub path: String,
+    pub title: String,
 }
 
-fn read_plan_file(path: &std::path::Path) -> Result<PlanFile, String> {
+#[derive(Serialize)]
+pub struct ImportFile {
+    pub name: String,
+    pub text: String,
+    pub prototype: Option<PrototypeArchive>,
+}
+
+pub(crate) fn read_import_file(locale: Locale, path: &Path) -> Result<ImportFile, String> {
+    let name = path.file_name().map(|name| name.to_string_lossy().into_owned()).unwrap_or_default();
+    if is_zip(&name) {
+        let title = prototype_in_archive(locale, path)?;
+        let prototype = Some(PrototypeArchive { path: path.to_string_lossy().into_owned(), title });
+        return Ok(ImportFile { name, text: String::new(), prototype });
+    }
     let size = fs::metadata(path).map_err(|error| error.to_string())?.len();
     if size > PLAN_IMPORT_MAX_BYTES {
         return Err(DbError::PlanFileTooLarge {
@@ -31,11 +46,7 @@ fn read_plan_file(path: &std::path::Path) -> Result<PlanFile, String> {
     }
     let bytes = fs::read(path).map_err(|error| error.to_string())?;
     let text = String::from_utf8(bytes).map_err(|_| DbError::PlanFileNotText.to_string())?;
-    let name = path
-        .file_name()
-        .map(|name| name.to_string_lossy().into_owned())
-        .unwrap_or_default();
-    Ok(PlanFile { name, text })
+    Ok(ImportFile { name, text, prototype: None })
 }
 
 fn artifact_file_path(app: &AppHandle, args: ArtifactRefArgs) -> Result<PathBuf, String> {
@@ -97,17 +108,17 @@ pub async fn save_plan_markdown(
 }
 
 #[tauri::command]
-pub async fn pick_plan_file(app: AppHandle) -> Result<Option<PlanFile>, String> {
+pub async fn pick_import_file(app: AppHandle) -> Result<Option<ImportFile>, String> {
     let Some(chosen) = app
         .dialog()
         .file()
-        .add_filter(PLAN_FILE_FILTER_NAME, &PLAN_PICK_EXTENSIONS)
+        .add_filter(IMPORT_FILTER_NAME, &IMPORT_EXTENSIONS)
         .blocking_pick_file()
     else {
         return Ok(None);
     };
     let path = chosen.into_path().map_err(|error| error.to_string())?;
-    read_plan_file(&path).map(Some)
+    read_import_file(locale_from_app(&app), &path).map(Some)
 }
 
 #[tauri::command]

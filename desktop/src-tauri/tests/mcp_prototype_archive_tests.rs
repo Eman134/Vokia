@@ -4,6 +4,8 @@ use std::path::Path;
 use serde_json::{json, Value};
 
 use super::backlog_tests::{world, Caller, World};
+use crate::commands::artifacts::read_import_file;
+use crate::i18n::Locale;
 
 const PNG: &str = "data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mP8z8BQDwAEhQGAhKmMIQAAAABJRU5ErkJggg==";
 const SVG: &str = "data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg'/>";
@@ -28,12 +30,12 @@ fn sample_body() -> Value {
         "tokens": { "radius": 7, "gap": 9, "theme": "dark", "font": "serif" },
         "frames": [
             frame("frame-main", "Entrada", 0, "<main><img src=\"asset:logo.png\"><button data-go-to=\"frame-fim\">Olá ação</button></main>"),
-            frame("frame-fim", "Fim", 500, "<main><v-component name=\"Tab Bar\"></v-component></main>"),
+            frame("frame-fim", "Fim", 500, "<main><v-component name=\"Tab Bar\" active=\"home\">Olá <b>ação</b></v-component><V-Component name=\"Tab_Bar\"/><v-component name=\"Sumiu\"/></main>"),
             frame("frame-design", "Design", 1000, "<style data-design-tokens>:root{--p-accent:#123456}</style>"),
         ],
         "comments": [{ "id": "c1", "frameId": "frame-fim", "selector": "main", "text": "Rever", "author": "user", "createdAt": 5, "resolved": false }],
         "assets": { "logo.png": PNG, "icone.svg": SVG },
-        "components": { "Tab Bar": "<nav>um</nav>", "Tab_Bar": "<nav>dois</nav>" },
+        "components": { "Tab Bar": "<nav data-ativo=\"{{active}}\" title=\"{{ falta }}\">{{slot}}<v-component name=\"Tab_Bar\"/></nav>", "Tab_Bar": "<i>dois</i>" },
     })
 }
 
@@ -75,6 +77,14 @@ fn zip_leva_o_prototipo_inteiro_e_volta_como_artefato_novo_em_outro_projeto() {
     let preview = std::io::read_to_string(archive.by_name("preview/frame-main.html").expect("preview")).expect("texto");
     assert!(preview.contains("iVBORw0KGgo") && preview.contains("--p-accent:#123456"), "o preview abre sozinho, com asset e tokens");
 
+    let composed = std::io::read_to_string(archive.by_name("preview/frame-fim.html").expect("preview")).expect("texto");
+    let expanded = "<nav data-ativo=\"home\" title=\"\">Olá <b>ação</b><i>dois</i></nav><i>dois</i><v-component name=\"Sumiu\"/>";
+    assert!(composed.contains(expanded), "a tela exportada mostra os componentes como no canvas: {composed}");
+    let manifest: Value = serde_json::from_reader(archive.by_name("prototype.json").expect("manifesto")).expect("manifesto em JSON");
+    assert_eq!(manifest["kind"], "prototipo", "o manifesto diz que artefato o zip guarda");
+    let picked = read_import_file(Locale::PtBr, &path).expect("o importador único reconhece o zip");
+    assert_eq!((picked.text.as_str(), picked.prototype.map(|found| found.title)), ("", Some("Loja".to_string())));
+
     let other = world.leader(world.project("zip_destino"));
     let imported = ok(&world, &other, "prototype_import_zip", json!({ "path": path.display().to_string() }));
     let beside = ok(&world, &argo, "prototype_import_zip", json!({ "path": path.display().to_string() }));
@@ -102,7 +112,9 @@ fn zip_invalido_e_recusado_sem_criar_artefato() {
     let secret = world.dir.join("segredo.html");
     std::fs::write(&secret, "segredo").expect("arquivo fora do zip");
 
-    let cases: [(&str, Vec<(&str, Vec<u8>)>); 6] = [
+    let other_kind = json!({ "format": "vokia-prototype", "version": 1, "kind": "documento", "title": "X", "files": {}, "prototype": { "frames": main.clone() } });
+    let cases: [(&str, Vec<(&str, Vec<u8>)>); 7] = [
+        ("outro-tipo", vec![("prototype.json", other_kind.to_string().into_bytes())]),
         ("sem-manifesto", vec![("frames/a.html", b"<p>a</p>".to_vec())]),
         ("outro-formato", vec![("prototype.json", manifest("outra-coisa", main.clone(), json!({})))]),
         ("sem-tela", vec![("prototype.json", manifest("vokia-prototype", main.clone(), json!({ "a": "frames/a.html" })))]),
@@ -116,6 +128,9 @@ fn zip_invalido_e_recusado_sem_criar_artefato() {
         write_zip(&path, &borrowed);
         let outcome = world.command(&argo, "prototype_import_zip", json!({ "path": path.display().to_string() }));
         assert!(outcome.is_error, "{name} deveria ser recusado: {}", outcome.text);
+        if ["sem-manifesto", "outro-formato", "outro-tipo"].contains(name) {
+            assert!(read_import_file(Locale::PtBr, &path).is_err(), "{name} não é um protótipo para o importador");
+        }
     }
     let text = world.dir.join("texto.zip");
     std::fs::write(&text, "não é zip").expect("arquivo de texto");

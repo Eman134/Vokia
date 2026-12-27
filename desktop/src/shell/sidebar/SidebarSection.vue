@@ -8,7 +8,7 @@ import { STATUS_LOOKS } from '../../features/workHub/sidebar/threadStatuses'
 import { useSidebarScope } from '../../features/workHub/sidebar/useSidebarScope'
 import { useSidebarThreads, type SidebarSection } from '../../features/workHub/sidebar/useSidebarThreads'
 import UiIcon from '../../ui/UiIcon.vue'
-import { ROW_CLASSES, SEE_MORE_CLASSES } from './sidebarClasses'
+import { ROW_CLASSES, ROW_LIST_CLASSES, SEE_MORE_CLASSES } from './sidebarClasses'
 import SidebarThreadRow, { type EntryMenuRequest } from './SidebarThreadRow.vue'
 
 const props = defineProps<{ section: SidebarSection; now: number; openMenuKey: string | null }>()
@@ -22,7 +22,7 @@ const name = computed(() => props.section.project?.name ?? t('workHub.noProject'
 </script>
 
 <template>
-  <section class="mt-5" :data-testid="`sidebar-section-${section.id}`">
+  <section :class="[ROW_LIST_CLASSES, 'mt-5']" :data-testid="`sidebar-section-${section.id}`">
     <component
       :is="section.collapsible ? 'button' : 'div'"
       :type="section.collapsible ? 'button' : undefined"

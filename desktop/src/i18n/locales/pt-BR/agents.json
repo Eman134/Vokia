@@ -1058,11 +1058,19 @@
         "findRepeated": "Trecho exato ({count} ocorrências no frame): {html}",
         "approximate": "Trecho aproximado: {html}",
         "similar": "Iguais em outras telas: {frames}",
-        "area": "Área marcada em {frame}: x {x}, y {y}, {width}×{height} px.",
-        "areaInside": "Dentro de {path}.",
-        "areaNear": "Sem elemento na área; mais próximos: {paths}.",
+        "area": "Área marcada em {frame}: x {x}, y {y}, {width}×{height} px, a partir do topo da página. A alteração vale só para o que está nessa área.",
+        "areaInside": "Fica dentro de {path}, a {x} px da esquerda e {y} px do topo dele.",
+        "areaCovers": "O que há nela, só para achar o ponto no código (não é para mudar tudo):",
+        "areaPart": "[{percent}% na área] ",
+        "areaNear": "É um espaço vazio; em volta: {elements}.",
+        "side": {
+          "above": "acima da área",
+          "below": "abaixo da área",
+          "left": "à esquerda da área",
+          "right": "à direita da área"
+        },
         "freeArea": "Área livre marcada no canvas: x {x}, y {y}, {width}×{height} px.",
-        "more": "A área pega mais {count} elementos além dos listados."
+        "more": "A área alcança mais {count} elementos além dos listados."
       },
       "callNotes": {
         "target": "Protótipo",

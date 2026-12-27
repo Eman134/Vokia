@@ -1,12 +1,13 @@
 // Falhas cobertas: marca interna do editor ou imagem embutida indo no trecho (o patch não acharia a âncora), trecho
 // longo mandado inteiro, trecho repetido apresentado como único, trecho inventado quando o navegador reescreve o HTML,
-// iguais em outras telas esquecidos, e área sem elemento chegando ao agente sem lugar.
+// iguais em outras telas esquecidos, área sem elemento chegando ao agente sem lugar, posição ignorando a rolagem da tela, e
+// elemento só encostado na área apresentado como alvo inteiro.
 import assert from 'node:assert/strict'
 import { test } from 'node:test'
 import { createJiti } from 'jiti'
 
 const jiti = createJiti(import.meta.url)
-const { elementSource, MAX_FIND_CHARS } = jiti('../src/features/prototype/prototypeElementSource.ts')
+const { areaWithSources, elementSource, MAX_FIND_CHARS } = jiti('../src/features/prototype/prototypeElementSource.ts')
 const { prototypeBarRoute, prototypeCallNotes } = jiti('../src/features/prototype/prototypeAgentRequest.ts')
 
 const LOGO = 'data:image/png;base64,AAAA'
@@ -71,12 +72,32 @@ test('área sem elemento chega com frame, medida, bloco em volta e vizinhos', ()
   const area = {
     stage: { x: 0, y: 0, width: 100, height: 40 },
     more: 0,
-    frames: [{ frameId: 'frame-login', rect: { left: 12, top: 34, width: 100, height: 40 }, container: element('main', '<main></main>', 'main'), near: [element('button', BUTTON)] }],
+    frames: [{
+      frameId: 'frame-login',
+      rect: { left: 12, top: 34, width: 100, height: 40 },
+      scroll: { x: 0, y: 500 },
+      covered: [],
+      container: { ...element('main', '<main></main>', 'main'), rect: { left: 2, top: 4, width: 390, height: 280 } },
+      near: [{ ...element('button', BUTTON), rect: { left: 12, top: 0, width: 80, height: 20 } }],
+    }],
   }
   const { body } = prototypeBarRoute(TARGET, null, 'põe um banner', [], area)
-  for (const part of ['frame-login', '12', '34', '100×40', '`main`', '`main > button`']) assert.ok(body.includes(part), `falta ${part} em ${body}`)
+  for (const part of ['frame-login', 'x 12, y 534', '100×40', '`main`, a 10 px da esquerda e 30 px do topo', '`main > button` (acima da área)']) assert.ok(body.includes(part), `falta ${part} em ${body}`)
   const notes = prototypeCallNotes({ documentId: 'proto-1', title: 'App', elements: [], area }, 'direct')
   assert.ok(notes.some((note) => note.value.includes('100×40')))
+})
+
+test('área com elementos é o alvo, e o que há nela vai como referência com o trecho e a parte alcançada', () => {
+  const inside = { ...element('button', BUTTON), rect: { left: 12, top: 40, width: 80, height: 20 }, share: 1 }
+  const cut = { ...element('section', LONG_CARD), rect: { left: 0, top: 60, width: 400, height: 200 }, share: 0.3 }
+  const area = areaWithSources(proto, {
+    stage: { x: 0, y: 0, width: 100, height: 40 },
+    more: 0,
+    frames: [{ frameId: 'frame-login', rect: { left: 12, top: 34, width: 100, height: 40 }, scroll: { x: 0, y: 0 }, covered: [inside, cut], container: null, near: [] }],
+  })
+  const { body } = prototypeBarRoute(TARGET, null, 'troca isso', [], area)
+  for (const part of ['só para o que está nessa área', BUTTON, '- [30% na área] `frame-login`', 'não é para mudar tudo']) assert.ok(body.includes(part), `falta ${part} em ${body}`)
+  assert.ok(!body.includes('[100%'), body)
 })
 
 test('área no fundo do canvas informa a posição livre', () => {

@@ -49,7 +49,7 @@ fn todo_comando_do_dominio_artifacts_responde_a_dispatch_e_recusa_argumentos_vaz
             "{expected} deveria estar exposto no domínio artifacts"
         );
     }
-    for ui_only in ["save_plan_markdown", "pick_plan_file", "import_artifact_file", "prototype_submit_inspection", "pick_prototype_zip_target", "pick_prototype_zip"] {
+    for ui_only in ["save_plan_markdown", "pick_import_file", "import_artifact_file", "prototype_submit_inspection", "pick_prototype_zip_target"] {
         assert!(
             !artifact_cmds.iter().any(|cmd| cmd["name"] == ui_only),
             "{ui_only} abre diálogo nativo e não pode ser exposto"
