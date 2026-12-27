@@ -23,19 +23,19 @@ export const useActiveTurns = defineStore('activeTurns', () => {
     return backlog.items.find((item) => item.id === id)?.title
   }
 
-  function projectStepFor(agentId: string, projectId: number): string | null {
+  function projectStepFor(agentId: string, projectId: number): Pick<ActiveTurn, 'stepLabel' | 'stepIcon'> {
     if (projectId === projects.selected?.id) {
       if (feed.stateOf(agentId) === 'waiting') {
-        return feed.waitingLabel(agentId) ?? feed.stepLabelOf(agentId, projectId) ?? null
+        return { stepLabel: feed.waitingLabel(agentId) ?? feed.stepLabelOf(agentId, projectId) ?? null }
       }
       const tool = activeToolSummary(
         feed.liveActivityOf(agentId),
         cardTitleOf,
         (id) => roster.nameOf(id),
       )
-      if (tool?.label) return tool.label
+      if (tool?.label) return { stepLabel: tool.label, stepIcon: tool.icon }
     }
-    return feed.stepLabelOf(agentId, projectId) ?? null
+    return { stepLabel: feed.stepLabelOf(agentId, projectId) ?? null }
   }
 
   function roomTurn(roomId: string, turn: PendingEphemeralTurn): ActiveTurn {
@@ -55,23 +55,28 @@ export const useActiveTurns = defineStore('activeTurns', () => {
       channelId: null,
       roomId,
       stepLabel: waiting ? STATE_LABELS.waiting : step,
+      stepIcon: waiting ? null : tool?.icon,
       state: waiting ? 'waiting' : turn.phase === 'sending' ? 'sending' : 'thinking',
     }
   }
 
   const turns = computed<ActiveTurn[]>(() => {
-    const projectTurns: ActiveTurn[] = feed.running.map(({ projectId, agent, state, itemId, channelId }) => ({
-      key: `${projectId}:${agent}`,
-      kind: 'project',
-      agentId: agent,
-      agentName: roster.nameOf(agent) || agent,
-      projectId,
-      itemId: itemId ?? null,
-      channelId: channelId ?? null,
-      roomId: null,
-      stepLabel: projectStepFor(agent, projectId) ?? STATE_LABELS[state],
-      state: state === 'waiting' ? 'waiting' : state === 'sending' ? 'sending' : 'thinking',
-    }))
+    const projectTurns: ActiveTurn[] = feed.running.map(({ projectId, agent, state, itemId, channelId }) => {
+      const step = projectStepFor(agent, projectId)
+      return {
+        key: `${projectId}:${agent}`,
+        kind: 'project',
+        agentId: agent,
+        agentName: roster.nameOf(agent) || agent,
+        projectId,
+        itemId: itemId ?? null,
+        channelId: channelId ?? null,
+        roomId: null,
+        stepLabel: step.stepLabel ?? STATE_LABELS[state],
+        stepIcon: step.stepIcon,
+        state: state === 'waiting' ? 'waiting' : state === 'sending' ? 'sending' : 'thinking',
+      }
+    })
 
     const ephemeralTurns = Object.entries(ephemeral.pendingByRoom).flatMap(([roomId, pending]) =>
       speakingTurns(pending).map((turn) => roomTurn(roomId, turn)),

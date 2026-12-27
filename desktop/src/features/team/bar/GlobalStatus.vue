@@ -6,6 +6,8 @@ import { useAnchoredPopover } from '../../../ui/useAnchoredPopover'
 import { useDismiss } from '../../../ui/useDismiss'
 import { projectColorOf } from '../../projects/projectColors'
 import ProjectIcon from '../../projects/ProjectIcon.vue'
+import { useAppPreferences } from '../../settings/useAppPreferences'
+import { useActiveTurns } from '../useActiveTurns'
 import GlobalWorkRow from '../../workHub/now/GlobalWorkRow.vue'
 import { groupWorkByProject } from '../../workHub/now/groupWorkByProject'
 import { useGlobalWork, type GlobalWorkItem } from '../../workHub/now/useGlobalWork'
@@ -14,6 +16,10 @@ const emit = defineEmits<{ toggle: [open: boolean] }>()
 
 const { t } = useI18n()
 const work = useGlobalWork()
+const activeTurns = useActiveTurns()
+const prefs = useAppPreferences()
+// Com os avatares agrupados na barra, um segundo "+N" ao lado confundiria: fica só a seta que abre a lista.
+const grouped = computed(() => prefs.actionBarShowFlame && activeTurns.agents.length >= 2)
 const headingId = useId()
 const groups = computed(() => groupWorkByProject(work.needsYou, work.running))
 const openState = ref(false)
@@ -48,6 +54,12 @@ watch(visible, (isVisible) => {
   if (!isVisible) openState.value = false
 })
 
+function show(): void {
+  if (visible.value) openState.value = true
+}
+
+defineExpose({ show })
+
 function open(item: GlobalWorkItem): void {
   openState.value = false
   work.open(item)
@@ -66,7 +78,18 @@ function open(item: GlobalWorkItem): void {
       :title="t('sidebar.now.title')"
       @click="openState = !openState"
     >
-      <span v-if="work.runningElsewhere > 0" class="text-muted" :aria-label="t('sidebar.now.runningElsewhere', { count: work.runningElsewhere })">+{{ work.runningElsewhere }}</span>
+      <template v-if="work.runningElsewhere > 0">
+        <svg
+          v-if="grouped"
+          class="size-3.5 fill-none stroke-current stroke-2 text-muted"
+          viewBox="0 0 24 24"
+          role="img"
+          :aria-label="t('sidebar.now.runningElsewhere', { count: work.runningElsewhere })"
+        >
+          <path d="m6 15 6-6 6 6" />
+        </svg>
+        <span v-else class="text-muted" :aria-label="t('sidebar.now.runningElsewhere', { count: work.runningElsewhere })">+{{ work.runningElsewhere }}</span>
+      </template>
       <span v-if="work.needsYou.length > 0" class="font-semibold whitespace-nowrap text-accent">{{ t('sidebar.now.waiting', { count: work.needsYou.length }) }}</span>
     </button>
     <Teleport to="body">

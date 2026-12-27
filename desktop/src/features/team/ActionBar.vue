@@ -4,6 +4,7 @@ import { useI18n } from 'vue-i18n'
 import { motion } from 'motion-v'
 import type { ComposeSize } from './pageActions'
 import { useConnection } from './useConnection'
+import { useActiveTurns } from './useActiveTurns'
 import { useFeed } from './useFeed'
 import { useFlow } from './useFlow'
 import { useTeamStatus } from './useTeamStatus'
@@ -85,6 +86,8 @@ const emit = defineEmits<{
 
 const { t } = useI18n()
 const globalStatusOpen = ref(false)
+const globalStatus = ref<InstanceType<typeof GlobalStatus> | null>(null)
+const activeTurns = useActiveTurns()
 const connection = useConnection()
 const navigation = useNavigation()
 const feed = useFeed()
@@ -193,6 +196,7 @@ const layoutKey = computed(() =>
     globalWork.runningElsewhere,
     inlinePermissions.value.length,
     feed.activeAgents.length,
+    activeTurns.agents.length,
     attachments.attachments.value.length,
     attachments.saving.value,
     dictating.value,
@@ -319,8 +323,9 @@ function onFocusOut(event: FocusEvent): void {
               :decision-score="decisionResult?.score ?? null"
               :decision-thinking="decisionThinking"
               :decision-suggestion="decisionResult?.suggestions[0] ?? null"
+              @open-work="globalStatus?.show()"
             />
-            <GlobalStatus @toggle="globalStatusOpen = $event" />
+            <GlobalStatus ref="globalStatus" @toggle="globalStatusOpen = $event" />
             <ExecutionModeSelector v-model:open="modeOpen" />
             <EconomyModeSelector />
             <PausedAgents />
@@ -353,8 +358,9 @@ function onFocusOut(event: FocusEvent): void {
           :decision-score="decisionResult?.score ?? null"
           :decision-thinking="decisionThinking"
           :decision-suggestion="decisionResult?.suggestions[0] ?? null"
+          @open-work="globalStatus?.show()"
         />
-        <GlobalStatus v-if="!flow.active" @toggle="globalStatusOpen = $event" />
+        <GlobalStatus v-if="!flow.active" ref="globalStatus" @toggle="globalStatusOpen = $event" />
         <PermissionInline v-if="inlinePermission" :permissions="inlinePermissions" @hide="hideInlinePermissions" />
         <PausedAgents />
         <UsageLimitNotice />
