@@ -1,7 +1,5 @@
 <script setup lang="ts">
 import { INK_FOCUS_CLASSES } from '../../../ui/handDrawn'
-import { projectColorOf } from '../../projects/projectColors'
-import ProjectIcon from '../../projects/ProjectIcon.vue'
 import AgentPortrait from '../../team/AgentPortrait.vue'
 import { agentName } from '../../team/agents'
 import type { GlobalWorkItem } from './useGlobalWork'
@@ -25,11 +23,9 @@ const emit = defineEmits<{ open: [] }>()
     <span class="flex min-w-0 flex-1 flex-col">
       <span class="truncate text-caption text-ink">{{ item.title }}</span>
       <span class="truncate text-tiny text-muted">
-        <template v-if="item.project">{{ item.project.name }} · </template>
         <template v-if="!urgent">{{ agentName(item.agent) }} · </template>
         <span :class="urgent && 'text-accent'">{{ item.detail }}</span>
       </span>
     </span>
-    <ProjectIcon v-if="item.project" :icon="item.project.symbol" :color="projectColorOf(item.project)" class="size-3.5 shrink-0" />
   </button>
 </template>

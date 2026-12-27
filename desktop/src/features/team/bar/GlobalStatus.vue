@@ -1,16 +1,21 @@
 <script setup lang="ts">
-import { computed, ref, watch } from 'vue'
+import { computed, ref, useId, watch } from 'vue'
 import { useI18n } from 'vue-i18n'
 import { INK_FOCUS_CLASSES } from '../../../ui/handDrawn'
 import { useAnchoredPopover } from '../../../ui/useAnchoredPopover'
 import { useDismiss } from '../../../ui/useDismiss'
+import { projectColorOf } from '../../projects/projectColors'
+import ProjectIcon from '../../projects/ProjectIcon.vue'
 import GlobalWorkRow from '../../workHub/now/GlobalWorkRow.vue'
+import { groupWorkByProject } from '../../workHub/now/groupWorkByProject'
 import { useGlobalWork, type GlobalWorkItem } from '../../workHub/now/useGlobalWork'
 
 const emit = defineEmits<{ toggle: [open: boolean] }>()
 
 const { t } = useI18n()
 const work = useGlobalWork()
+const headingId = useId()
+const groups = computed(() => groupWorkByProject(work.needsYou, work.running))
 const openState = ref(false)
 const root = ref<HTMLElement>()
 const trigger = ref<HTMLElement>()
@@ -75,8 +80,20 @@ function open(item: GlobalWorkItem): void {
         :style="anchored.style.value"
       >
         <p class="px-2 pt-1 pb-1.5 text-tiny font-medium text-muted">{{ t('sidebar.now.title') }}</p>
-        <GlobalWorkRow v-for="item in work.needsYou" :key="item.key" :item="item" urgent @open="open(item)" />
-        <GlobalWorkRow v-for="item in work.running" :key="item.key" :item="item" @open="open(item)" />
+        <section
+          v-for="group in groups"
+          :key="group.key"
+          :aria-labelledby="`${headingId}-${group.key}`"
+          data-testid="global-work-group"
+          class="not-first-of-type:mt-1.5 not-first-of-type:border-t not-first-of-type:border-line not-first-of-type:pt-1.5"
+        >
+          <h3 :id="`${headingId}-${group.key}`" class="flex min-w-0 items-center gap-1.5 px-2 py-1 text-caption font-semibold text-ink">
+            <ProjectIcon v-if="group.project" :icon="group.project.symbol" :color="projectColorOf(group.project)" class="size-3.5 shrink-0" />
+            <span class="truncate">{{ group.project?.name ?? t('workHub.noProject') }}</span>
+          </h3>
+          <GlobalWorkRow v-for="item in group.needsYou" :key="item.key" :item="item" urgent @open="open(item)" />
+          <GlobalWorkRow v-for="item in group.running" :key="item.key" :item="item" @open="open(item)" />
+        </section>
       </div>
     </Teleport>
   </span>
