@@ -4,6 +4,8 @@ import { ChevronDown, FolderTree } from 'lucide-vue-next'
 import UiIcon from '../../ui/UiIcon.vue'
 import UiTooltip from '../../ui/UiTooltip.vue'
 import { INK_FOCUS_CLASSES } from '../../ui/handDrawn'
+import DiffCount from './DiffCount.vue'
+import DiffPing from './DiffPing.vue'
 import DiffTotals from './DiffTotals.vue'
 import PanelMark from './PanelMark.vue'
 import ProjectPicker from './ProjectPicker.vue'
@@ -29,7 +31,7 @@ const pages = useProjectPages()
       <button
         type="button"
         :data-testid="`project-page-${item.page}`"
-        :class="[BUTTON_CLASSES, pages.isOpen(item.page) ? 'bg-surface-2 text-ink' : 'text-muted hover:bg-hover hover:text-ink']"
+        :class="['relative', BUTTON_CLASSES, pages.isOpen(item.page) ? 'bg-surface-2 text-ink' : 'text-muted hover:bg-hover hover:text-ink']"
         :aria-pressed="pages.isOpen(item.page)"
         :aria-label="item.label"
         @click="pages.open(item.page)"
@@ -38,8 +40,10 @@ const pages = useProjectPages()
         <template v-if="!compact">
           <span class="truncate max-lg:hidden">{{ item.label }}</span>
           <DiffTotals v-if="item.page === 'diff'" class="max-md:hidden" />
+          <DiffCount v-if="item.page === 'diff'" />
           <PanelMark v-if="item.page === 'diff'" class="max-lg:hidden" />
         </template>
+        <DiffPing v-else-if="item.page === 'diff'" />
       </button>
     </UiTooltip>
     <UiTooltip v-if="pages.filesAvailable" :text="t('sidePanel.files')">

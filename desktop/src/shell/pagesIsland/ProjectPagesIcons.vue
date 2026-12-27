@@ -3,6 +3,7 @@ import { computed, type Component } from 'vue'
 import { useI18n } from 'vue-i18n'
 import { FolderTree } from 'lucide-vue-next'
 import UiIcon from '../../ui/UiIcon.vue'
+import DiffPing from './DiffPing.vue'
 import PingDot from './PingDot.vue'
 import { ACTIVE_CLASSES, IDLE_CLASSES, SLIM_BUTTON_CLASSES } from './pagesClasses'
 import { usePagePings } from './usePagePings'
@@ -58,5 +59,6 @@ const hint = (label: string) => (pages.project ? label : `${label} · ${t('pages
   >
     <UiIcon :icon="item.icon" :size="16" />
     <PingDot v-if="item.pinged" />
+    <DiffPing v-else-if="item.target === 'diff'" />
   </button>
 </template>

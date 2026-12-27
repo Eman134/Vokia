@@ -4,8 +4,8 @@ import { useI18n } from 'vue-i18n'
 import { ChevronDown, FolderTree } from 'lucide-vue-next'
 import UiIcon from '../../ui/UiIcon.vue'
 import type { AppPage } from '../railNav'
-import { useNavigation } from '../useNavigation'
 import BranchPicker from './BranchPicker.vue'
+import DiffCount from './DiffCount.vue'
 import DiffTotals from './DiffTotals.vue'
 import PanelMark from './PanelMark.vue'
 import { ACTIVE_CLASSES, IDLE_CLASSES, SLIM_BUTTON_CLASSES, WIDE_ROW_CLASSES } from './pagesClasses'
@@ -20,7 +20,6 @@ defineProps<{ collapseIcon?: Component; pickerPanelClass: string }>()
 const emit = defineEmits<{ collapse: [] }>()
 
 const { t } = useI18n()
-const navigation = useNavigation()
 const pages = useProjectPages()
 
 const mainPages = computed(() => pages.pages.filter((item) => item.page !== DIFF_PAGE))
@@ -42,8 +41,8 @@ const diffPage = computed(() => pages.pages.find((item) => item.page === DIFF_PA
     :key="item.page"
     type="button"
     :data-testid="`project-page-${item.page}`"
-    :class="[WIDE_ROW_CLASSES, navigation.page === item.page ? ACTIVE_CLASSES : 'text-ink hover:bg-hover']"
-    :aria-pressed="navigation.page === item.page"
+    :class="[WIDE_ROW_CLASSES, pages.isOpen(item.page) ? ACTIVE_CLASSES : 'text-ink hover:bg-hover']"
+    :aria-pressed="pages.isOpen(item.page)"
     @click="pages.open(item.page)"
   >
     <UiIcon :icon="item.icon" :size="15" class="shrink-0 text-muted" />
@@ -75,6 +74,7 @@ const diffPage = computed(() => pages.pages.find((item) => item.page === DIFF_PA
     <UiIcon :icon="diffPage.icon" :size="15" class="shrink-0 text-muted" />
     <span class="min-w-0 flex-1 truncate">{{ diffPage.label }}</span>
     <DiffTotals />
+    <DiffCount />
     <PanelMark />
   </button>
 </template>
