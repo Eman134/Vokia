@@ -271,7 +271,7 @@ async fn settle_user_order(app: &AppHandle, state: &AppState, team: &Team, key: 
         if !flow.is_order_settled(key.project_id, item) {
             return;
         }
-        let remind = !pending.is_empty() && flow.reminded.insert((key.project_id, item.to_string()));
+        let remind = flow.record_progress_reminder(key.project_id, item, &pending);
         if !remind {
             flow.close_order(key.project_id, item);
         }

@@ -102,6 +102,7 @@ pub(super) fn wake_leader_if_needed(
         item_id: item_id.map(str::to_string),
         channel_id,
         text,
+        feedback: false,
     };
     match wake_gate(app, state, project_id, leader, item_id) {
         WakeGate::Drop => false,
@@ -206,6 +207,7 @@ pub(super) fn spawn_silent_requests(app: &AppHandle, project_id: i64, wakes: Vec
                 wake.item_id,
                 wake.channel_id,
                 wake.text,
+                wake.feedback,
             )
             .await;
         }
@@ -213,6 +215,7 @@ pub(super) fn spawn_silent_requests(app: &AppHandle, project_id: i64, wakes: Vec
 }
 
 // Pedido interno a um agente, sem gravar mensagem do usuário; agente ocupado recebe na fila.
+#[allow(clippy::too_many_arguments)]
 pub(super) async fn deliver_silent_request(
     app: &AppHandle,
     project_id: i64,
@@ -221,10 +224,12 @@ pub(super) async fn deliver_silent_request(
     item_id: Option<String>,
     channel_id: Option<i64>,
     text: String,
+    feedback: bool,
 ) {
     let state = app.state::<AppState>();
     let mut context = RequestContext::new(None, item_id, channel_id);
     context.silent = true;
+    context.feedback = feedback;
     if crate::orchestrator::task_card::hold_if_paused(app, project_id, from.clone(), recipient.clone(), &text, &context) {
         return;
     }
@@ -232,6 +237,8 @@ pub(super) async fn deliver_silent_request(
 }
 
 // Ao contrário do wake do líder, o retorno do aviso não é descartado com quem avisou ocupado: entra na fila dele.
+// Mantém o item_id/channel_id de origem para a resposta ficar na thread/canal certos, com `feedback = true`
+// (e `reply_to = None`) para não interferir em `open_branches` nem encerrar o card.
 pub(super) fn deliver_notice_feedback(app: &AppHandle, team: &Team, key: &SessionKey, outcome: &BranchOutcome<'_>) {
     let Some(requester) = outcome.reply_to else {
         return;
@@ -248,9 +255,10 @@ pub(super) fn deliver_notice_feedback(app: &AppHandle, team: &Team, key: &Sessio
         vec![DeferredWake {
             leader: requester.clone(),
             from_agent: key.agent.clone(),
-            item_id: None,
+            item_id: outcome.item_id.map(str::to_string),
             channel_id: outcome.channel_id,
             text,
+            feedback: true,
         }],
     );
 }

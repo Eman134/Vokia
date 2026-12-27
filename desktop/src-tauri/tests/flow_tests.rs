@@ -1703,6 +1703,60 @@ mod orchestration_continuity {
     }
 
     #[tokio::test]
+    async fn aviso_em_card_devolve_resposta_na_thread_do_card_com_feedback() {
+        let world = world();
+        let project = world.project();
+        let item = world.card(project, "In progress");
+        let argo = Agent::argo();
+        let ember = Agent::ember();
+        world.open_branches(project, &item, 2);
+        world.hold_leader_waiting(project, &argo);
+        let key = SessionKey { project_id: project, agent: ember.clone() };
+        let mut outcome = notice(&argo);
+        outcome.item_id = Some(&item);
+        outcome.channel_id = None;
+        outcome.parallel_result = Some("Registrado no T1.".to_string());
+
+        release_branch(world.app.handle(), &world.state(), &world.team(), &key, outcome).await;
+
+        let name = world.team().name_of(&ember).to_string();
+        assert_eq!(
+            world.wait_wake(project, &argo).await,
+            [format!("{name} respondeu ao seu aviso:\n\nRegistrado no T1.")]
+        );
+        let state = world.state();
+        let flow = state.flow.lock().unwrap();
+        let queued = flow
+            .pending
+            .get(&SessionKey { project_id: project, agent: argo.clone() })
+            .and_then(|queue| queue.front())
+            .expect("retorno do aviso na fila do remetente");
+        assert_eq!(queued.context.item_id.as_deref(), Some(item.as_str()));
+        assert_eq!(queued.context.channel_id, None);
+        assert!(queued.context.feedback, "retorno de aviso não deve encerrar nem mexer em open_branches");
+        assert_eq!(
+            flow.open_branches.get(&(project, item.clone())).copied(),
+            Some(2),
+            "aviso não pode decrementar open_branches do card"
+        );
+    }
+
+    #[test]
+    fn lembrete_de_pendencias_repete_quando_ha_progresso_e_para_quando_estagna() {
+        let mut flow = FlowQueue::default();
+        let step1 = vec!["c2: Lote 2".to_string(), "c3: Validação".to_string(), "2 etapa(s) aberta(s)".to_string()];
+        let step2 = vec!["c3: Validação".to_string(), "1 etapa(s) aberta(s)".to_string()];
+
+        assert!(flow.record_progress_reminder(1, "T1", &step1), "primeiro lembrete após lote 1");
+        assert!(flow.record_progress_reminder(1, "T1", &step2), "novo lembrete após concluir lote 2 (progresso real)");
+        assert!(!flow.record_progress_reminder(1, "T1", &step2), "sem progresso entre turnos, não repete o lembrete");
+        assert!(!flow.record_progress_reminder(1, "T1", &[]), "sem pendências não lembra");
+
+        flow.close_order(1, "T1");
+        assert!(flow.record_progress_reminder(1, "T1", &step2), "nova ordem do usuário zera o histórico de lembretes");
+    }
+
+    #[tokio::test]
     async fn ramo_interrompido_acorda_o_lider_para_retomar_a_etapa() {
         let world = world();
         let project = world.project();
@@ -2281,6 +2335,7 @@ mod orchestration_continuity {
             item_id: item.map(str::to_string),
             channel_id: None,
             text: text.to_string(),
+            feedback: false,
         }
     }
 

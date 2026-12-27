@@ -253,8 +253,8 @@ pub struct FlowQueue {
     pub stopped: HashSet<(i64, String)>,
     // Card que o usuário mandou executar ou devolveu: quando o trabalho nele acaba, vai para revisão mesmo que o agente não o envie.
     pub ordered: HashSet<(i64, String)>,
-    // Card cujo agente já foi lembrado do que falta: o lembrete sai uma vez por ordem do usuário.
-    pub reminded: HashSet<(i64, String)>,
+    // Card cujo agente já foi lembrado do que falta: repete só quando as pendências mudam (progresso real), com teto.
+    pub reminded: HashMap<(i64, String), PendingReminder>,
     // RequestSettled adiados por card até fecharem todos os ramos e lotes abertos.
     pub deferred_card_settlements: HashMap<(i64, String), Vec<DeferredSettlement>>,
     // RequestSettled adiados por lote quando o fluxo não pertence a um card.
@@ -380,6 +380,27 @@ impl FlowQueue {
         self.reminded.remove(&card);
     }
 
+    // Permite novo lembrete na primeira vez ou quando as pendências mudaram (progresso real),
+    // até o teto de segurança. Encerrar com as mesmas pendências não repete o lembrete.
+    pub fn record_progress_reminder(
+        &mut self,
+        project_id: i64,
+        item_id: &str,
+        pending: &[String],
+    ) -> bool {
+        if pending.is_empty() {
+            return false;
+        }
+        let key = (project_id, item_id.to_string());
+        let entry = self.reminded.entry(key).or_default();
+        if entry.count >= MAX_PROGRESS_REMINDERS || entry.last_pending == pending {
+            return false;
+        }
+        entry.last_pending = pending.to_vec();
+        entry.count += 1;
+        true
+    }
+
     pub fn defer_wake(&mut self, project_id: i64, leader_base: Agent, wake: DeferredWake) {
         self.deferred_wakes
             .entry((project_id, leader_base))
@@ -403,6 +424,14 @@ impl FlowQueue {
     }
 }
 
+const MAX_PROGRESS_REMINDERS: u8 = 12;
+
+#[derive(Clone, Debug, Default)]
+pub struct PendingReminder {
+    pub last_pending: Vec<String>,
+    pub count: u8,
+}
+
 #[derive(Clone, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase")]
 pub struct DeferredWake {
@@ -411,6 +440,8 @@ pub struct DeferredWake {
     pub item_id: Option<String>,
     pub channel_id: Option<i64>,
     pub text: String,
+    #[serde(default)]
+    pub feedback: bool,
 }
 
 // Um lote: as trocas paralelas de um turno do líder. A junção sai quando a última volta.

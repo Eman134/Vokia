@@ -83,16 +83,19 @@ pub(super) async fn run_flow(
             Ok(journal) => journal,
             Err(error) => {
                 let failed_item = job.item_id().map(str::to_string);
+                let is_feedback = job.context.feedback;
                 fail_job(app, state, &key, &mut job);
-                if let Some(item) = failed_item.as_deref() {
-                    let _ = close_branch(state, key.project_id, item, true);
-                    flush_card_settlements_if_settled(
-                        app,
-                        state,
-                        key.project_id,
-                        item,
-                        Some(RequestOutcome::Failed),
-                    );
+                if !is_feedback {
+                    if let Some(item) = failed_item.as_deref() {
+                        let _ = close_branch(state, key.project_id, item, true);
+                        flush_card_settlements_if_settled(
+                            app,
+                            state,
+                            key.project_id,
+                            item,
+                            Some(RequestOutcome::Failed),
+                        );
+                    }
                 }
                 if reported.is_ok() {
                     reported = Err(error);
@@ -172,12 +175,16 @@ fn prepare_job(
     job: &mut FlowJob,
     parallel_run: Option<u64>,
 ) -> Result<Option<i64>, FlowError> {
-    start_item_work(app, key.project_id, job.item_id(), &job.request)?;
-    if let Some(item_id) = job.item_id().filter(|_| is_explicit_run(&job.request)) {
-        mark_user_order(state, key.project_id, item_id)?;
+    if !job.context.feedback {
+        start_item_work(app, key.project_id, job.item_id(), &job.request)?;
+        if let Some(item_id) = job.item_id().filter(|_| is_explicit_run(&job.request)) {
+            mark_user_order(state, key.project_id, item_id)?;
+        }
     }
     set_running_item(state, key, job.item_id())?;
-    register_main_branch(state, key.project_id, job.item_id())?;
+    if !job.context.feedback {
+        register_main_branch(state, key.project_id, job.item_id())?;
+    }
     let journal_run = if job.context.parallel {
         job.context.run_id.or(parallel_run)
     } else {
