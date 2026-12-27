@@ -6,6 +6,7 @@ use crate::agents::Agent;
 use crate::mcp::SlotDecision;
 use crate::state::{AppState, PendingDecision};
 
+use super::decision_dedup::{reconcile_open_decision, DecisionOpenAction};
 use super::emit::emit;
 use super::error::FlowError;
 use super::markers::{parse_decision, ParsedDecision};
@@ -36,8 +37,7 @@ pub(super) fn publish_ephemeral_decision(
     user_text: &str,
     decision: SlotDecision,
 ) -> Result<u64, FlowError> {
-    let id = NEXT_DECISION_ID.fetch_add(1, Ordering::SeqCst);
-    let pending = PendingDecision {
+    let incoming = PendingDecision {
         agent: agent.clone(),
         project_id,
         kind: decision.kind,
@@ -50,12 +50,22 @@ pub(super) fn publish_ephemeral_decision(
         channel_id: None,
         room_id: Some(room_id.to_string()),
     };
-    let event = pending.event(id);
-    state
-        .decisions
-        .lock()
-        .map_err(|_| FlowError::DecisionsPoisoned)?
-        .insert(id, pending);
+    let (id, event) = {
+        let mut open = state
+            .decisions
+            .lock()
+            .map_err(|_| FlowError::DecisionsPoisoned)?;
+        match reconcile_open_decision(&mut open, incoming) {
+            DecisionOpenAction::Duplicate(existing_id) => return Ok(existing_id),
+            DecisionOpenAction::Merged(existing_id, updated) => (existing_id, updated.event(existing_id)),
+            DecisionOpenAction::Create(pending) => {
+                let id = NEXT_DECISION_ID.fetch_add(1, Ordering::SeqCst);
+                let event = pending.event(id);
+                open.insert(id, pending);
+                (id, event)
+            }
+        }
+    };
     emit(app, event)?;
     Ok(id)
 }

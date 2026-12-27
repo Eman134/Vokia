@@ -1,11 +1,11 @@
 use std::collections::HashMap;
 use std::path::PathBuf;
 use std::sync::atomic::{AtomicU64, Ordering};
-use std::sync::{Mutex as StdMutex, OnceLock};
+use std::sync::{Arc, Mutex as StdMutex, OnceLock};
 
 use serde::{Deserialize, Serialize};
 use tauri::{AppHandle, Manager};
-use tokio::sync::{mpsc, watch};
+use tokio::sync::{mpsc, watch, Mutex as AsyncMutex, OwnedMutexGuard};
 
 use crate::claude::TurnUsage;
 pub use crate::db::InFlightEphemeralTurn;
@@ -86,6 +86,8 @@ impl SteerTarget {
 pub(super) struct EphemeralRuntime {
     // Contador de paradas por thread: cada turno guarda o valor de quando começou e para quando ele muda.
     stops: StdMutex<HashMap<String, watch::Sender<u64>>>,
+    // Serializa turnos na mesma thread: duas respostas ou envios nunca executam duas instâncias simultâneas.
+    room_locks: StdMutex<HashMap<String, Arc<AsyncMutex<()>>>>,
     sessions: StdMutex<HashMap<String, String>>,
     loads: StdMutex<HashMap<String, SessionLoad>>,
     active_steers: StdMutex<HashMap<String, Vec<ActiveSteer>>>,
@@ -337,6 +339,19 @@ pub(crate) fn discard_interrupted_ephemeral_turn(app: &AppHandle, room_id: &str)
     with_db(app, |db| db.discard_interrupted_ephemeral_run(room_id).ok())
         .flatten()
         .unwrap_or(false)
+}
+
+pub(crate) async fn lock_ephemeral_room(room_id: &str) -> OwnedMutexGuard<()> {
+    let lock = EphemeralRuntime::global()
+        .room_locks
+        .lock()
+        .map(|mut map| {
+            map.entry(room_id.to_string())
+                .or_insert_with(|| Arc::new(AsyncMutex::new(())))
+                .clone()
+        })
+        .unwrap_or_else(|_| Arc::new(AsyncMutex::new(())));
+    lock.lock_owned().await
 }
 
 /// Restaura as sessões salvas, importa turnos legados de runtime_state.json e mostra o que os turnos cortados já tinham feito.

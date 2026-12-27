@@ -94,6 +94,28 @@ impl Db {
         Ok(conn.last_insert_rowid())
     }
 
+    pub fn update_open_decision(
+        &self,
+        id: i64,
+        kind: &str,
+        title: &str,
+        detail: &str,
+        options: &[String],
+        questions: &[DecisionQuestion],
+    ) -> Result<(), DbError> {
+        let options = serde_json::to_string(options)
+            .map_err(|error| DbError::DecisionData(error.to_string()))?;
+        let questions = serde_json::to_string(questions)
+            .map_err(|error| DbError::DecisionData(error.to_string()))?;
+        let conn = self.conn()?;
+        conn.execute(
+            "UPDATE decisions SET kind = ?2, title = ?3, detail = ?4, options = ?5, questions = ?6 \
+             WHERE id = ?1 AND resolved_at IS NULL",
+            params![id, kind, title, detail, options, questions],
+        )?;
+        Ok(())
+    }
+
     // Resposta vazia é a decisão dispensada: some das pendentes sem texto de resposta.
     pub fn resolve_decision(&self, id: i64, answer: Option<&str>, resolved_at: i64) -> Result<(), DbError> {
         let conn = self.conn()?;

@@ -148,15 +148,19 @@ export const useDecisions = defineStore('decisions', () => {
     if (createdAt.value[event.id] === undefined) {
       createdAt.value[event.id] = Date.now()
     }
-    if (!pending.value.some((decision) => decision.id === event.id)) {
-      pending.value.push(event)
-      if (belongsToSelectedProject(event.projectId)) {
-        logs.recordDecision(event)
-      }
-      // Com o painel aberto a decisão já está à vista.
-      if (!open.value && belongsToSelectedProject(event.projectId)) {
-        alertIds.set(event.id, balloons.alert(t('decisions.pendingTitle'), event.title, 'conversa', { log: false }))
-      }
+    const existingIndex = pending.value.findIndex((decision) => decision.id === event.id)
+    if (existingIndex >= 0) {
+      // Decisão agrupada (múltiplas perguntas) reutiliza o mesmo id: atualiza o cartão no lugar sem duplicar.
+      pending.value.splice(existingIndex, 1, event)
+      return
+    }
+    pending.value.push(event)
+    if (belongsToSelectedProject(event.projectId)) {
+      logs.recordDecision(event)
+    }
+    // Com o painel aberto a decisão já está à vista.
+    if (!open.value && belongsToSelectedProject(event.projectId)) {
+      alertIds.set(event.id, balloons.alert(t('decisions.pendingTitle'), event.title, 'conversa', { log: false }))
     }
   }
 

@@ -10,8 +10,8 @@ use crate::orchestrator::ephemeral_progress::{publish_recap, resume_prompt, sett
 use crate::orchestrator::ephemeral_routing::find_explicit_mention;
 use crate::orchestrator::ephemeral_runtime::{
     clear_ephemeral_in_flight, discard_interrupted_ephemeral_turn, find_steer_target,
-    list_active_ephemeral_turns_state, list_interrupted_ephemeral_turns_state, mark_ephemeral_in_flight,
-    take_interrupted_ephemeral_turn, InFlightEphemeralTurn,
+    list_active_ephemeral_turns_state, list_interrupted_ephemeral_turns_state, lock_ephemeral_room,
+    mark_ephemeral_in_flight, take_interrupted_ephemeral_turn, InFlightEphemeralTurn,
 };
 use crate::permissions::{ExecutionMode, ExecutionOrigin};
 use crate::state::AppState;
@@ -76,6 +76,8 @@ pub(crate) async fn resume_ephemeral_from_decision(
         cwd_override: None,
         recorded: false,
     };
+    // Serializa por thread: impede que duas respostas de decisão rodem duas instâncias ao mesmo tempo.
+    let _room_guard = lock_ephemeral_room(&message.room_id).await;
     // Ninguém espera este retorno e a tela já mostra o envio: sem o evento, ela ficaria em "Enviando…".
     let turn = open_room_turn(&app, &mut message)
         .inspect_err(|error| emit_turn_finished(&app, &message.room_id, Some(error.clone()), None))?;
@@ -261,6 +263,7 @@ pub(super) async fn execute_ephemeral_turn(
     mut message: RoomMessage,
     execution_mode: Option<ExecutionMode>,
 ) -> Result<EphemeralTurnResult, String> {
+    let _room_guard = lock_ephemeral_room(&message.room_id).await;
     let turn = open_room_turn(app, &mut message)?;
     run_room_turn(app, turn, message, execution_mode).await
 }
@@ -305,14 +308,8 @@ async fn run_room_turn(
             execution_mode: Some(permissions.mode(app, &origin)),
             agent_id: Some(turn.member.agent_id.clone()),
             agent_name: Some(turn.member.agent_name.clone()),
-            provider_id: turn
-                .room
-                .provider_id
-                .clone()
-                .or_else(|| Some(turn.member.profile.cli.clone())),
-            model: (!turn.member.profile.model.is_empty())
-                .then(|| turn.member.profile.model.clone())
-                .or_else(|| turn.room.model.clone()),
+            provider_id: (!turn.member.profile.cli.is_empty()).then(|| turn.member.profile.cli.clone()),
+            model: (!turn.member.profile.model.is_empty()).then(|| turn.member.profile.model.clone()),
             started_at: now_millis(),
         },
     );

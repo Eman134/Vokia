@@ -43,6 +43,7 @@ pub struct AppState {
     pub awake: crate::awake::AwakeManager,
 }
 
+#[derive(Clone)]
 pub struct PendingDecision {
     pub agent: Agent,
     pub project_id: i64,

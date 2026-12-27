@@ -15,6 +15,7 @@ pub(crate) mod advisor_config;
 pub(crate) mod delegation_brief;
 pub(crate) mod economy;
 pub(crate) mod economy_config;
+mod decision_dedup;
 pub(crate) mod decision_store;
 mod emit;
 pub(crate) mod ephemeral_context;
