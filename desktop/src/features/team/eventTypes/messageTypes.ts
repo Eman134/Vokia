@@ -105,6 +105,10 @@ export interface TurnUsage {
   contextTokens?: number
   contextWindow?: number
   durationMs?: number
+  apiCalls?: number
+  toolOutputBytes?: number
+  compactedFrom?: number
+  overLimit?: number
 }
 
 export interface VokiaMessage {

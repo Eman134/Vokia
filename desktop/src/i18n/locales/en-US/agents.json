@@ -762,6 +762,10 @@
       "verificationCommandsPlaceholder": "npm run typecheck\ncargo test --quiet",
       "verificationMaxAttemptsLabel": "Automatic retries before pausing"
     },
+    "instructions": {
+      "cut": "{file} has {chars} characters and only {limit} reach the agents' context.",
+      "omitted": "Sections left out: {sections}. Agents get the titles and read the file when they need to."
+    },
     "permissionRules": {
       "label": "Always allowed permissions",
       "emptyText": "No saved rules yet.",

@@ -18,6 +18,7 @@ export type SettingsControl =
   | { kind: 'economy-level' }
   | { kind: 'economy-auto' }
   | { kind: 'auto-compact-percent' }
+  | { kind: 'turn-usage-alert' }
   | { kind: 'continuation-enabled' }
   | { kind: 'continuation-max-count' }
   | { kind: 'learning-mode' }

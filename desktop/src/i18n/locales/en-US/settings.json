@@ -54,6 +54,8 @@
       "saveTerminalHibernation": "Could not save the terminal hibernation setting: {error}",
       "readAutoCompact": "Could not read auto-compact setting: {error}",
       "saveAutoCompact": "Could not save auto-compact setting: {error}",
+      "readTurnUsageAlert": "Could not read the per-turn usage notice: {error}",
+      "saveTurnUsageAlert": "Could not save the per-turn usage notice: {error}",
       "readGraphDetail": "Could not read graph detail setting: {error}",
       "saveGraphDetail": "Could not save graph detail setting: {error}",
       "readLanguage": "Could not read language setting: {error}",
@@ -206,6 +208,8 @@
         "routingHint": "Research and simple steps use the light model (or a free one from the provider); large and returned steps move up a level.",
         "autoCompact": "Compact context automatically",
         "autoCompactHint": "Past this share of the context window the agent's session restarts with a handoff packet (plan, current step, decisions, files and recent messages); it also restarts, whatever the percentage, when the context reaches 150k tokens.",
+        "turnUsageAlert": "Warn when a turn uses a lot",
+        "turnUsageAlertHint": "The agent's message shows a notice when the turn goes over this token total, counting input, cache and output.",
         "economyConfig": "Customize economy mode",
         "economyConfigHint": "What Economy mode limits, on top of the flows you built; applies only while it is on.",
         "groupLimits": "Limits and economy",
@@ -354,6 +358,7 @@
       "off": "Off"
     },
     "autoCompactLabel": "Context percentage to compact at",
+    "turnUsageAlertLabel": "Tokens per turn to warn at",
     "panelOpen": "Adjust",
     "panelClose": "Close",
     "search": {

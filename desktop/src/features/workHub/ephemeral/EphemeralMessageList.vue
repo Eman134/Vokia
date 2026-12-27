@@ -14,6 +14,7 @@ import { dayBreaks, toMs } from '../../team/message/dayBreaks'
 import DayDivider from '../../team/message/DayDivider.vue'
 import { splitVoiceCall, withoutVoiceCall } from '../../team/message/voiceCallBlock'
 import VoiceCallDivider from '../../team/message/VoiceCallDivider.vue'
+import TurnUsageNotices from '../../team/message/TurnUsageNotices.vue'
 import { formatCostUsd, formatUsageModel } from '../../team/messageUsageFormat'
 import PermissionRow from '../../team/PermissionRow.vue'
 import TokenUsageChart from '../../team/TokenUsageChart.vue'
@@ -319,6 +320,7 @@ const roomDecisions = computed(() =>
               </svg>
             </button>
           </div>
+          <TurnUsageNotices :usage="parsedUsages.get(msg.id)" :agent="senderDisplayName(msg)" />
           <TurnPlanCard
             v-if="parsedActivities.get(msg.id)?.plan?.steps.length"
             :plan="parsedActivities.get(msg.id)!.plan!"

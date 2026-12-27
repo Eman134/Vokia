@@ -20,6 +20,11 @@ export function formatTokenCount(value: number): string {
   return `${(value / MILLION).toFixed(1).replace(/\.0$/, '')}M`
 }
 
+export function turnTokens(usage: TurnUsage): number {
+  const parts = [usage.inputTokens, usage.cachedInputTokens, usage.cacheWriteTokens, usage.outputTokens, usage.thoughtTokens]
+  return parts.reduce<number>((total, part) => total + (part ?? 0), 0)
+}
+
 export function formatCostUsd(value?: number): string | null {
   if (value === undefined || !Number.isFinite(value) || value <= 0) {
     return null
@@ -116,6 +121,7 @@ export function formatUsageDetails(usage?: TurnUsage): UsageDetail[] {
     const total = (usage.inputTokens ?? 0) + (usage.outputTokens ?? 0) + (usage.thoughtTokens ?? 0)
     details.push({ label: t('team.usage.total'), value: t('team.usage.tokensValue', { count: formatInt(total) }) })
   }
+  if (usage.apiCalls) details.push({ label: t('team.usage.apiCalls'), value: formatInt(usage.apiCalls) })
   const cost = formatCostUsd(usage.costUsd)
   if (cost !== null) details.push({ label: t('team.usage.cost'), value: cost })
   return details

@@ -10,8 +10,10 @@ import {
   NOTIFICATIONS_ENABLED_SETTING_KEY,
   PROVIDER_AUTO_UPDATE_SETTING_KEY,
   TERMINAL_HIBERNATION_SETTING_KEY,
+  TURN_USAGE_ALERT_SETTING_KEY,
   USAGE_PAUSE_THRESHOLD_SETTING_KEY,
 } from '../settingsApi'
+import { formatTokenCount } from '../../team/messageUsageFormat'
 import type { PersistedSettingSpec } from './usePersistedSetting'
 
 const t = (key: string) => i18n.global.t(key)
@@ -58,6 +60,8 @@ const PERMISSION_GRANT_KEY = 'permission_grant'
 const GRANT_CHOICES = ['session', 'once'] as const
 const PAUSE_THRESHOLD_CHOICES = ['85', '90', '95', OFF] as const
 const AUTO_COMPACT_CHOICES = ['50', '60', '70', '80', '90', OFF] as const
+// Espelha TURN_USAGE_ALERT_VALUES de src-tauri/src/db/settings.rs.
+const TURN_USAGE_ALERT_CHOICES = ['1000000', '3000000', '5000000', OFF] as const
 // Espelha TERMINAL_HIBERNATION_VALUES de src-tauri/src/db/settings.rs.
 const HIBERNATION_CHOICES = ['15', '30', '60', OFF] as const
 const LEARNING_MODES = ['ask', OFF, 'auto'] as const
@@ -105,6 +109,18 @@ export const CHOICE_SETTINGS = {
     labelKey: 'settings.autoCompactLabel',
     testId: 'auto-compact-segmented',
     options: percentOptions(AUTO_COMPACT_CHOICES),
+  },
+  'turn-usage-alert': {
+    widget: 'segmented',
+    key: TURN_USAGE_ALERT_SETTING_KEY,
+    initial: '3000000',
+    parse: oneOf(TURN_USAGE_ALERT_CHOICES),
+    readErrorKey: 'settings.errors.readTurnUsageAlert',
+    saveErrorKey: 'settings.errors.saveTurnUsageAlert',
+    labelKey: 'settings.turnUsageAlertLabel',
+    testId: 'turn-usage-alert-segmented',
+    options: () =>
+      TURN_USAGE_ALERT_CHOICES.map((value) => ({ label: value === OFF ? t('common.off') : formatTokenCount(Number(value)), value })),
   },
   'terminal-hibernation': {
     widget: 'segmented',

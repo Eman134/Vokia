@@ -15,6 +15,7 @@ const UPDATE_PROJECT_COMMAND = 'update_project'
 const DELETE_PROJECT_COMMAND = 'delete_project'
 const CLEAR_CONVERSATION_COMMAND = 'clear_conversation'
 const PIN_PROJECT_COMMAND = 'pin_project'
+const PROJECT_INSTRUCTIONS_STATUS_COMMAND = 'project_instructions_status'
 const LIST_PERMISSION_RULES_COMMAND = 'list_permission_rules'
 const LIST_PERMISSION_RESULTS_COMMAND = 'list_permission_results'
 const DELETE_PERMISSION_RULE_COMMAND = 'delete_permission_rule'
@@ -222,6 +223,18 @@ export interface PermissionRule {
   command: string
   createdAt: number
   lastUsedAt?: number | null
+}
+
+export interface ProjectInstructionsStatus {
+  file: string
+  chars: number
+  limit: number
+  truncated: boolean
+  omittedSections: string[]
+}
+
+export function projectInstructionsStatus(projectId: number): Promise<ProjectInstructionsStatus[]> {
+  return invoke<ProjectInstructionsStatus[]>(PROJECT_INSTRUCTIONS_STATUS_COMMAND, { projectId })
 }
 
 export function listPermissionRules(projectId: number): Promise<PermissionRule[]> {

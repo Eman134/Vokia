@@ -18,6 +18,7 @@ import { AVATAR_SIZE, ERROR_ICON_PATH, ICON_SIZE } from './messageStyle'
 import MessageUsageMeta from './MessageUsageMeta.vue'
 import MessageWorkLog from './MessageWorkLog.vue'
 import ProtocolRowLine from './ProtocolRowLine.vue'
+import TurnUsageNotices from './TurnUsageNotices.vue'
 import { useMessageMeta } from './useMessageMeta'
 import { useProtocolRow } from './useProtocolRow'
 
@@ -52,6 +53,7 @@ const errorText = computed(() => errorSummary(props.message.text))
         <MessageActions :message="message" @graph="emit('graph')" />
         <TurnCheckpointAction v-if="message.itemId && message.projectId" :project-id="message.projectId" :card-id="message.itemId" :message-time="message.time" />
       </div>
+      <TurnUsageNotices v-if="isAgent" :usage="message.usage" :agent="meta.speakerName(message.from)" />
       <MessageWorkLog :message="message" :work-steps="isAgent && Boolean(message.activity || message.usage?.isFallback)" plan-class="my-1" />
       <div v-if="showsError" class="flex flex-col gap-1" data-testid="agent-error-message">
         <div class="flex items-center gap-2 text-danger">

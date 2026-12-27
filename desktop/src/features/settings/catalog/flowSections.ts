@@ -41,4 +41,5 @@ export const USAGE_LIMITS_SECTION = section(SECTION_IDS.usageLimits, `${USAGE}.d
   group(`${USAGE}.groupModels`),
   panel(`${USAGE}.routing`, `${USAGE}.routingHint`, 'routing-table'),
   row(`${USAGE}.autoCompact`, { kind: 'auto-compact-percent' }, `${USAGE}.autoCompactHint`),
+  row(`${USAGE}.turnUsageAlert`, { kind: 'turn-usage-alert' }, `${USAGE}.turnUsageAlertHint`),
 ])
