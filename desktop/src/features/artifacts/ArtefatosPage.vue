@@ -1,9 +1,10 @@
 <script setup lang="ts">
-import { ArrowLeft, FolderPlus, Upload } from 'lucide-vue-next'
+import { ArrowLeft, FileArchive, FolderPlus, Upload } from 'lucide-vue-next'
 import { computed, ref, watch } from 'vue'
 import { useI18n } from 'vue-i18n'
 import { useNavigation } from '../../shell/useNavigation'
 import { usePrototypeEditor } from '../prototype/usePrototypeEditor'
+import { usePrototypeImport } from '../prototype/usePrototypeImport'
 import { DOT_GRID_CLASSES } from '../../ui/dotGrid'
 import { TOOLBAR_BUTTON_CLASSES } from '../../ui/handDrawn'
 import { PAGE_INSET_CLASSES } from '../../ui/pageLayout'
@@ -83,6 +84,8 @@ const actions = useArtifactContextActions({
   },
   edit: (document) => (editor.value = { document }),
 })
+
+const prototypeImport = usePrototypeImport({ onImported: (document) => opened.openDocument(document.id), onError: feed.notify })
 
 // Aberto a partir de outra página (ex.: preview na conversa), o Back devolve para ela em vez de cair na lista.
 function goBack(): void {
@@ -201,6 +204,19 @@ function saved(document: ArtifactDocument): void {
               @press="creatingGroup = true"
             >
               <UiIcon :icon="FolderPlus" :size="14" />
+            </UiButton>
+          </UiTooltip>
+          <UiTooltip :text="t('artifacts.import.prototypeZip')">
+            <UiButton
+              variant="quiet"
+              size="sm"
+              class="px-2"
+              data-testid="prototype-import"
+              :aria-label="t('artifacts.import.prototypeZip')"
+              :disabled="!projects.selected || prototypeImport.importing.value"
+              @press="prototypeImport.importZip"
+            >
+              <UiIcon :icon="FileArchive" :size="14" />
             </UiButton>
           </UiTooltip>
           <UiTooltip :text="t('artifacts.import.button')">

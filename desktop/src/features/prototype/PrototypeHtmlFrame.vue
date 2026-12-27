@@ -10,6 +10,8 @@ import { buildPrototypeSrcdoc, expandPrototypeComponents, inlineAssets, scriptsO
 import { DEVICE_PRESETS, type PrototypeDevice, type PrototypeFrame } from './prototypeTypes'
 import type { PrototypeTool } from './usePrototypeEditor'
 import PrototypeResizeHandles from './PrototypeResizeHandles.vue'
+import type { FramePanGesture } from './useCanvasCamera'
+import type { AreaGesture } from './usePrototypeArea'
 import { usePrototypeLive } from './usePrototypeLive'
 import type { ResizeEdge } from './usePrototypeFrameResize'
 
@@ -40,7 +42,8 @@ const emit = defineEmits<{
   press: []
   dragStart: [event: PointerEvent]
   resizeStart: [edge: ResizeEdge, event: PointerEvent]
-  pan: [payload: { dx: number; dy: number }]
+  pan: [gesture: FramePanGesture]
+  area: [gesture: AreaGesture]
   zoom: [payload: { clientX: number; clientY: number; deltaY: number }]
   goto: [target: string]
   resize: [payload: { frameId: string; device: PrototypeDevice; width: number; height: number }]
@@ -199,8 +202,9 @@ function onMessage(event: MessageEvent): void {
     postMode()
     void startPendingAssemblyOnReady()
   }
-  else if (data.type === 'vokia-proto-pan') emit('pan', { dx: Number(data.dx) || 0, dy: Number(data.dy) || 0 })
+  else if (data.type === 'vokia-proto-pan') emitPan(data)
   else if (data.type === 'vokia-proto-zoom') emitZoom(data)
+  else if (data.type === 'vokia-proto-area') emitArea(data)
   else if (data.type === 'vokia-proto-select') emitSelection(data)
   else if (data.type === 'vokia-proto-press') emit('press')
   else if (data.type === 'vokia-proto-deselect') emit('deselect', { frameId: props.frame.id, path: String(data.path ?? '') })
@@ -208,13 +212,35 @@ function onMessage(event: MessageEvent): void {
   else if (data.type === 'vokia-proto-runtime') runtimeErrors.value = [...runtimeErrors.value, String(data.message ?? '')]
 }
 
-// A roda chega em coordenadas do iframe, que estão em escala 1: o retângulo dele diz o zoom atual.
-function emitZoom(data: Record<string, unknown>): void {
+// O frame informa o ponteiro em coordenadas do iframe, que estão em escala 1: o retângulo dele diz o zoom atual.
+function clientPoint(data: Record<string, unknown>): { clientX: number; clientY: number } | null {
   const iframe = iframeRef.value
-  if (!iframe) return
+  if (!iframe) return null
   const rect = iframe.getBoundingClientRect()
   const scale = iframe.clientWidth > 0 ? rect.width / iframe.clientWidth : 1
-  emit('zoom', { clientX: rect.left + Number(data.x) * scale, clientY: rect.top + Number(data.y) * scale, deltaY: Number(data.deltaY) || 0 })
+  return { clientX: rect.left + Number(data.x) * scale, clientY: rect.top + Number(data.y) * scale }
+}
+
+function emitZoom(data: Record<string, unknown>): void {
+  const point = clientPoint(data)
+  if (point) emit('zoom', { ...point, deltaY: Number(data.deltaY) || 0 })
+}
+
+function emitPan(data: Record<string, unknown>): void {
+  if (data.phase === 'end') return emit('pan', { phase: 'end' })
+  if (data.phase === 'start') {
+    const point = clientPoint(data)
+    if (point) emit('pan', { phase: 'start', button: Number(data.button), ...point })
+    return
+  }
+  const ratio = Number(data.screenRatio)
+  const scale = Math.abs(ratio - 1) < Math.abs(ratio - props.zoom) ? props.zoom : 1
+  emit('pan', { phase: 'move', dx: Number(data.dx) * scale, dy: Number(data.dy) * scale })
+}
+
+function emitArea(data: Record<string, unknown>): void {
+  const point = clientPoint(data)
+  if (point) emit('area', { ...point, phase: data.phase as AreaGesture['phase'] })
 }
 
 function onDeviceChange(event: Event): void {

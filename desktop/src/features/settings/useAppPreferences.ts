@@ -6,6 +6,7 @@ export const ACTIONBAR_MODE_SETTING_KEY = 'actionbar_mode'
 export const ACTIONBAR_SHOW_FLAME_SETTING_KEY = 'actionbar_show_flame'
 export const ACTIONBAR_SHOW_STEPS_SETTING_KEY = 'actionbar_show_steps'
 export const PROTOTYPE_ASSEMBLE_SETTING_KEY = 'prototype_assemble_animation'
+export const PROTOTYPE_HELP_DISMISSED_SETTING_KEY = 'prototype_help_dismissed'
 export const BALLOON_DURATION_SETTING_KEY = 'balloon_duration_sec'
 
 export type ActionBarMode = 'auto' | 'always-open'
@@ -37,6 +38,7 @@ export const useAppPreferences = defineStore('appPreferences', () => {
   const actionBarShowSteps = ref(true)
   const balloonDurationSec = ref(DEFAULT_BALLOON_DURATION_SEC)
   const prototypeAssembleAnimation = ref(true)
+  const prototypeHelpDismissed = ref(false)
 
   function hydrate(settings: Record<string, string>): void {
     actionBarMode.value = parseActionBarMode(settings[ACTIONBAR_MODE_SETTING_KEY])
@@ -44,6 +46,7 @@ export const useAppPreferences = defineStore('appPreferences', () => {
     actionBarShowSteps.value = parseBool(settings[ACTIONBAR_SHOW_STEPS_SETTING_KEY], true)
     balloonDurationSec.value = parseDuration(settings[BALLOON_DURATION_SETTING_KEY])
     prototypeAssembleAnimation.value = parseBool(settings[PROTOTYPE_ASSEMBLE_SETTING_KEY], true)
+    prototypeHelpDismissed.value = parseBool(settings[PROTOTYPE_HELP_DISMISSED_SETTING_KEY], false)
     loaded.value = true
   }
 
@@ -100,6 +103,12 @@ export const useAppPreferences = defineStore('appPreferences', () => {
     }
   }
 
+  async function dismissPrototypeHelp(): Promise<void> {
+    if (prototypeHelpDismissed.value) return
+    prototypeHelpDismissed.value = true
+    await saveSetting(PROTOTYPE_HELP_DISMISSED_SETTING_KEY, 'true')
+  }
+
   async function setBalloonDurationSec(next: number): Promise<void> {
     const clamped = parseDuration(String(next))
     const prev = balloonDurationSec.value
@@ -120,6 +129,8 @@ export const useAppPreferences = defineStore('appPreferences', () => {
     balloonDurationSec,
     prototypeAssembleAnimation,
     setPrototypeAssembleAnimation,
+    prototypeHelpDismissed,
+    dismissPrototypeHelp,
     hydrate,
     load,
     setActionBarMode,

@@ -293,7 +293,6 @@ function applySuggestion(prompt: string): void {
           :provider-id="room.providerId"
           :provider-label="providerLabel"
           :model="room.model"
-          :direct-provider="room.members.length === 0"
           :project-id="room.projectId"
           :turn-error="turnError"
           :stopping="stopping"

@@ -6,9 +6,9 @@ import UiCloseButton from '../../ui/UiCloseButton.vue'
 import { useDismiss } from '../../ui/useDismiss'
 import AgentPortrait from '../team/AgentPortrait.vue'
 import { useRoster } from '../team/useRoster'
-import type { PlacedAssembly, PlacedCursor, PlacedPin } from './usePrototypeOverlays'
+import type { PlacedAssembly, PlacedCursor, PlacedPin, StageRect } from './usePrototypeOverlays'
 
-const props = defineProps<{ cursors: PlacedCursor[]; pins: PlacedPin[]; assemblies: PlacedAssembly[] }>()
+const props = defineProps<{ cursors: PlacedCursor[]; pins: PlacedPin[]; assemblies: PlacedAssembly[]; area: StageRect | null }>()
 const emit = defineEmits<{ resolve: [commentId: string]; remove: [commentId: string] }>()
 
 const PIN_SIZE_PX = 22
@@ -37,6 +37,13 @@ useDismiss({
 </script>
 
 <template>
+  <div
+    v-if="area"
+    class="pointer-events-none absolute z-20 rounded-sm border-2 border-dashed border-accent bg-accent/10"
+    :style="{ left: `${area.x}px`, top: `${area.y}px`, width: `${area.width}px`, height: `${area.height}px` }"
+    data-testid="prototype-area"
+  />
+
   <div
     v-for="placed in cursors"
     :key="placed.cursor.author"

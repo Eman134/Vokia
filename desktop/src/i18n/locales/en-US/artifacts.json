@@ -272,6 +272,7 @@
       "edit": "Edit stage {title}"
     },
     "import": {
+      "prototypeZip": "Import prototype (.zip)",
       "button": "Import",
       "title": "Import artifact",
       "sourceFile": "File",

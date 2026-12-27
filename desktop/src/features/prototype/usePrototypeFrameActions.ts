@@ -1,12 +1,12 @@
 import { ref, type ComputedRef, type Ref } from 'vue'
 import { useI18n } from 'vue-i18n'
 import type { ArtifactDocument } from '../artifacts/artifactApi'
-import { pickFolder } from '../projects/projectsApi'
 import { useProjects } from '../projects/useProjects'
 import {
   commentOnPrototype,
   deletePrototypeFrame,
-  exportPrototype,
+  exportPrototypeZip,
+  pickPrototypeZipTarget,
   putPrototypeAsset,
   putPrototypeFrame,
 } from './prototypeApi'
@@ -14,6 +14,7 @@ import { defaultHtmlTemplate, type PrototypeDevice, type PrototypeDocument, type
 
 const ASSET_MAX_BYTES = 1536 * 1024
 const ASSET_NAME_UNSAFE = /[^A-Za-z0-9._-]+/g
+const FILE_NAME_UNSAFE = /[\\/:*?"<>|]+/g
 const ASSET_TYPES = /^(image\/(png|jpeg|gif|webp|svg\+xml)|font\/(woff2?))$/
 
 interface FrameActionsContext {
@@ -120,16 +121,13 @@ export function usePrototypeFrameActions(ctx: FrameActionsContext) {
     }
   }
 
-  // A pasta escolhida recebe uma subpasta com o id do protótipo, para não espalhar index.html entre outros arquivos.
-  async function exportHtml(): Promise<void> {
-    const picked = await pickFolder().catch((error: unknown) => {
-      ctx.showError(error)
-      return null
+  async function exportZip(): Promise<void> {
+    const name = ctx.document.value.title.replace(FILE_NAME_UNSAFE, '-').trim() || ctx.document.value.id
+    const result = await run(async (projectId, id) => {
+      const path = await pickPrototypeZipTarget(`${name}.zip`)
+      return path ? exportPrototypeZip(projectId, id, path) : null
     })
-    if (!picked) return
-    const separator = picked.includes('\\') ? '\\' : '/'
-    const result = await run((projectId, id) => exportPrototype(projectId, id, `${picked.replace(/[\\/]+$/, '')}${separator}${id}`))
-    if (result) ctx.showStatus(t('prototype.exported', { dir: result.dir, count: result.files.length }))
+    if (result) ctx.showStatus(t('prototype.exported', { path: result.path, count: result.files.length }))
   }
 
   async function uploadAsset(file: File): Promise<void> {
@@ -159,7 +157,7 @@ export function usePrototypeFrameActions(ctx: FrameActionsContext) {
     removeFrame,
     saveCode,
     copyFrameHtml,
-    exportHtml,
+    exportZip,
     uploadAsset,
     removeAsset,
     changeComment,

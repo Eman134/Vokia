@@ -1,4 +1,5 @@
 import { bridgeScript, type BridgeMode } from './prototypeBridgeScript'
+import type { ElementSource } from './prototypeElementSource'
 import { DESIGN_FRAME_ID, type PrototypeDocument, type PrototypeFont, type PrototypeTokens } from './prototypeTypes'
 
 export interface HtmlElementSelection {
@@ -10,6 +11,29 @@ export interface HtmlElementSelection {
   outerHtml: string
   rect: { left: number; top: number; width: number; height: number }
   pointer: { x: number; y: number }
+  source?: ElementSource
+}
+
+export interface AreaRect {
+  left: number
+  top: number
+  width: number
+  height: number
+}
+
+// Trecho da área que caiu num frame: o menor bloco em volta dela e, se ela não pega nenhum elemento, os mais próximos.
+export interface PrototypeAreaFrame {
+  frameId: string
+  rect: AreaRect
+  container: HtmlElementSelection | null
+  near: HtmlElementSelection[]
+}
+
+export interface PrototypeArea {
+  stage: { x: number; y: number; width: number; height: number }
+  // Quantos elementos a área pega além dos que couberam na seleção.
+  more: number
+  frames: PrototypeAreaFrame[]
 }
 
 // Um clique de seleção vindo de um frame: `additive` soma (Shift/Ctrl), `menu` pede o menu de ações e

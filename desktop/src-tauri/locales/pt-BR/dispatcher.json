@@ -574,6 +574,22 @@
         "description": "Renderiza um frame na janela aberta do Vokia e relata erros de execução, erros do console, problemas de layout (estouro, elementos fora da tela, texto minúsculo, sobreposição) e, se pedido, o caminho de um PNG da tela. Parâmetros: projectId, id, frameId, screenshot opcional. Exige a janela do app aberta.",
         "whenToUse": "Depois de escrever um frame, para conferir se funciona e está bem antes de dizer ao usuário que terminou."
       },
+      "prototype_export_zip": {
+        "description": "Exporta o protótipo inteiro num .zip que o Vokia reabre: telas, componentes, assets, tokens, comentários e um preview navegável. Parâmetros: projectId, id, path opcional (arquivo .zip, relativo ao projeto; padrão prototypes/<id>.zip). Devolve {path, files}.",
+        "whenToUse": "Para guardar, compartilhar ou levar um protótipo para outro projeto."
+      },
+      "prototype_import_zip": {
+        "description": "Cria um protótipo novo a partir de um .zip gerado por prototype_export_zip. Parâmetros: projectId, path (arquivo .zip, relativo ao projeto ou absoluto). Devolve o artefato criado.",
+        "whenToUse": "Para trazer um protótipo exportado de outro projeto ou de outra pessoa."
+      },
+      "pick_prototype_zip_target": {
+        "description": "Abre o diálogo de salvar para escolher onde gravar o .zip do protótipo.",
+        "whenToUse": ""
+      },
+      "pick_prototype_zip": {
+        "description": "Abre o seletor de arquivo para importar um protótipo em .zip.",
+        "whenToUse": ""
+      },
       "prototype_submit_inspection": {
         "description": "Interno: a janela responde a um pedido de inspeção de protótipo.",
         "whenToUse": ""

@@ -32,9 +32,9 @@ const PANELS: ReadonlyArray<{ id: PrototypePanel; titleKey: string; icon: typeof
   { id: 'layers', titleKey: 'prototype.layersTitle', icon: Layers },
   { id: 'history', titleKey: 'prototype.history.title', icon: History },
 ]
-const ACTIONS: ReadonlyArray<{ id: 'createCard' | 'exportHtml'; titleKey: string; icon: typeof Layers; testId: string }> = [
+const ACTIONS: ReadonlyArray<{ id: 'createCard' | 'exportZip'; titleKey: string; icon: typeof Layers; testId: string }> = [
   { id: 'createCard', titleKey: 'prototype.createCard', icon: SquarePlus, testId: 'prototype-create-card' },
-  { id: 'exportHtml', titleKey: 'prototype.export', icon: Download, testId: 'prototype-export' },
+  { id: 'exportZip', titleKey: 'prototype.export', icon: Download, testId: 'prototype-export' },
 ]
 const PAN_ICON_PATH = 'M18 11V6a2 2 0 0 0-4 0v4M14 10V4a2 2 0 0 0-4 0v6M10 10.5V6a2 2 0 0 0-4 0v8l-2-2a2 2 0 0 0-2.8 2.8L7 21h9a6 6 0 0 0 6-6v-5a2 2 0 1 0-4 0'
 

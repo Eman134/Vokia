@@ -15,8 +15,8 @@ fn todo_comando_do_dominio_artifacts_responde_a_dispatch_e_recusa_argumentos_vaz
 
     assert_eq!(
         artifact_cmds.len(),
-        35,
-        "devem existir 35 comandos no domínio artifacts"
+        37,
+        "devem existir 37 comandos no domínio artifacts"
     );
     for expected in [
         "update_item_plan",
@@ -40,6 +40,8 @@ fn todo_comando_do_dominio_artifacts_responde_a_dispatch_e_recusa_argumentos_vaz
         "prototype_comment",
         "prototype_put_asset",
         "prototype_export",
+        "prototype_export_zip",
+        "prototype_import_zip",
         "prototype_inspect_frame",
     ] {
         assert!(
@@ -47,7 +49,7 @@ fn todo_comando_do_dominio_artifacts_responde_a_dispatch_e_recusa_argumentos_vaz
             "{expected} deveria estar exposto no domínio artifacts"
         );
     }
-    for ui_only in ["save_plan_markdown", "pick_plan_file", "import_artifact_file", "prototype_submit_inspection"] {
+    for ui_only in ["save_plan_markdown", "pick_plan_file", "import_artifact_file", "prototype_submit_inspection", "pick_prototype_zip_target", "pick_prototype_zip"] {
         assert!(
             !artifact_cmds.iter().any(|cmd| cmd["name"] == ui_only),
             "{ui_only} abre diálogo nativo e não pode ser exposto"

@@ -200,6 +200,10 @@ mod inbox_tests;
 mod prototype_tests;
 
 #[cfg(test)]
+#[path = "../../tests/mcp_prototype_archive_tests.rs"]
+mod prototype_archive_tests;
+
+#[cfg(test)]
 #[path = "../../tests/mcp_command_confirmation_tests.rs"]
 mod command_confirmation_tests;
 

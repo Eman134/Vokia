@@ -210,6 +210,10 @@ pub(crate) fn run() {
             commands::prototype::prototype_put_asset,
             commands::prototype::prototype_export,
             commands::prototype::prototype_undo_turn,
+            commands::prototype::prototype_export_zip,
+            commands::prototype::prototype_import_zip,
+            commands::prototype::pick_prototype_zip_target,
+            commands::prototype::pick_prototype_zip,
             commands::prototype::prototype_turns,
             commands::prototype::prototype_submit_inspection,
             // attachments

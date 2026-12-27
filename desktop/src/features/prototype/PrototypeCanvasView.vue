@@ -12,16 +12,19 @@ import { agentRequestMessage, prototypeCardRequest } from './prototypeAgentReque
 import PrototypeCodeDrawer from './PrototypeCodeDrawer.vue'
 import PrototypeComparePane from './PrototypeComparePane.vue'
 import PrototypeContextMenu, { type PrototypeMenuItem } from './PrototypeContextMenu.vue'
+import PrototypeHelp from './PrototypeHelp.vue'
 import PrototypeHistoryPanel from './PrototypeHistoryPanel.vue'
 import PrototypeHtmlFrame from './PrototypeHtmlFrame.vue'
 import PrototypeInlineEditBox from './PrototypeInlineEditBox.vue'
 import PrototypeLayersPanel, { type OutlineNode } from './PrototypeLayersPanel.vue'
 import PrototypeStageOverlays from './PrototypeStageOverlays.vue'
 import { autoLayoutFrames, CODE_DRAWER_WIDTH_REM, SIDE_PANEL_WIDTH_REM, STAGE_PADDING, stageBounds } from './prototypeLayout'
+import { elementSource } from './prototypeElementSource'
 import { prototypeThemeCss } from './prototypeHtmlBridge'
 import { parsePrototypeBody } from './prototypeTypes'
-import { useCanvasCamera } from './useCanvasCamera'
+import { useCanvasCamera, type FramePanGesture } from './useCanvasCamera'
 import { useCanvasStatus } from './useCanvasStatus'
+import { usePrototypeArea } from './usePrototypeArea'
 import { usePrototypeAssignee } from './usePrototypeAssignee'
 import { usePrototypeEditor, type DevicePreset, type PrototypePlacement } from './usePrototypeEditor'
 import { usePrototypeFrameActions } from './usePrototypeFrameActions'
@@ -69,6 +72,10 @@ const frames = computed(() => resize.resized.value.frames)
 const drag = usePrototypeFrameDrag(resize.resized, camera.zoomScale, (frameId, position) => void actions.moveFrame(frameId, position))
 const stageBox = computed(() => stageBounds(frames.value, drag.positions.value))
 const overlays = usePrototypeOverlays({ stage: stageRef, zoom: camera.zoomScale, proto, documentId: computed(() => props.document.id) })
+const area = usePrototypeArea({ stage: stageRef, zoom: camera.zoomScale, proto, frameRect: overlays.frameRect, onStart: selection.clear, onArea: selection.selectArea })
+const framesBlocked = computed(() => camera.panning.value || area.fromBackground.value || drag.dragging.value !== null || resize.resizing.value !== null)
+// Cada elemento vai ao agente com o trecho exato do código e as telas que repetem o componente.
+const targets = computed(() => selection.elements.value.map((element) => ({ ...element, source: elementSource(proto.value, element) })))
 
 const codeFrame = computed(() => proto.value.frames.find((frame) => frame.id === codeFrameId.value) ?? null)
 const selectedFrame = computed(() => proto.value.frames.find((frame) => frame.id === selection.frameId.value) ?? proto.value.frames[0])
@@ -95,7 +102,13 @@ function onMenuPick(id: string): void {
 
 // Clique esquerdo no fundo do canvas desfaz a seleção (os frames param o clique antes de chegar aqui).
 function onViewportClick(): void {
-  selection.clear()
+  if (!area.consumeClick()) selection.clear()
+}
+
+// O menu do botão direito não fica parado sobre uma tela que está andando.
+function onFramePan(gesture: FramePanGesture): void {
+  selection.closeMenu()
+  camera.onFramePan(gesture)
 }
 
 // Interagir com o protótipo também desfaz a seleção, mas não descarta um pedido ou comentário em edição.
@@ -116,7 +129,8 @@ function sendToAgent(prompt: string): void {
     agentName,
     documentId: props.document.id,
     documentTitle: props.document.title,
-    elements: selection.elements.value,
+    elements: targets.value,
+    area: selection.area.value,
     prompt,
   })
   drafts.setText(composerDraftKey('conversation', projects.selected?.id ?? null, feed.screen), text)
@@ -235,7 +249,7 @@ function attachEditor(): void {
       fitView,
       autoArrange: () => void autoArrange(),
       closeEditBox: selection.clear,
-      exportHtml: () => void actions.exportHtml(),
+      exportZip: () => void actions.exportZip(),
     },
     { placement: props.placement, documentId: props.document.id, title: props.document.title },
   )
@@ -247,7 +261,8 @@ onMounted(() => {
 watch(() => [props.document.id, props.document.title], attachEditor)
 watch(() => props.document.id, fitWhenLaidOut)
 watch([assignee, () => editor.active], () => (editor.assignee = assignee.value), { immediate: true })
-watch(selection.elements, (elements) => (editor.selectedElements = elements), { immediate: true })
+watch(targets, (elements) => (editor.selectedElements = elements), { immediate: true })
+watch(selection.area, (next) => (editor.selectedArea = next), { immediate: true })
 onBeforeUnmount(() => {
   editor.detach(editorId)
   if (flashTimer !== null) clearTimeout(flashTimer)
@@ -259,11 +274,12 @@ onBeforeUnmount(() => {
     <div
       data-testid="prototype-canvas-view"
       class="relative flex h-full min-h-0 flex-1 overflow-hidden bg-paper select-none"
-      :class="[editor.tool === 'pan' ? 'cursor-grab active:cursor-grabbing' : '', dropping ? 'outline-2 -outline-offset-4 outline-accent outline-dashed' : '']"
+      :class="[camera.panning.value ? 'cursor-grabbing' : editor.tool === 'pan' ? 'cursor-grab' : editor.tool === 'select' ? 'cursor-crosshair' : '', dropping ? 'outline-2 -outline-offset-4 outline-accent outline-dashed' : '']"
       :style="DOT_GRID_STYLE"
       @contextmenu="selection.selectCanvas"
       @click="onViewportClick"
-      @pointerdown="camera.onPointerDown"
+      @pointerdown.capture="camera.onPointerDown"
+      @pointerdown="area.onPointerDown"
       @wheel="camera.onWheel"
       @dragover.prevent="dropping = true"
       @dragleave="dropping = false"
@@ -297,7 +313,7 @@ onBeforeUnmount(() => {
               :components="proto.components"
               :tool="editor.tool"
               :highlighted="selection.frameIds.value.has(frame.id)"
-              :dragging="drag.dragging.value !== null || resize.resizing.value !== null"
+              :dragging="framesBlocked"
               :zoom="camera.zoomScale.value"
               :resizing="resize.resizing.value === frame.id"
               :code-open="codeFrameId === frame.id"
@@ -307,7 +323,8 @@ onBeforeUnmount(() => {
               @deselect="selection.deselect"
               @drag-start="drag.start(frame.id, $event)"
               @resize-start="(edge, event) => resize.start(frame.id, edge, event)"
-              @pan="camera.panBy($event.dx, $event.dy)"
+              @pan="onFramePan"
+              @area="area.onGesture"
               @zoom="camera.zoomAt($event.clientX, $event.clientY, $event.deltaY)"
               @goto="goToFrame"
               @resize="actions.resizeFrame"
@@ -324,6 +341,7 @@ onBeforeUnmount(() => {
           :cursors="overlays.cursors.value"
           :pins="overlays.pins.value"
           :assemblies="overlays.assemblies.value"
+          :area="area.rect.value ?? selection.area.value?.stage ?? null"
           @resolve="actions.changeComment({ action: 'resolve', commentId: $event })"
           @remove="actions.changeComment({ action: 'delete', commentId: $event })"
         />
@@ -342,6 +360,8 @@ onBeforeUnmount(() => {
         />
       </div>
     </div>
+
+    <PrototypeHelp />
 
     <PrototypeContextMenu
       v-if="selection.menu.value"

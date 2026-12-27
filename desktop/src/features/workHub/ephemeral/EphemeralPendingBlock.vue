@@ -4,18 +4,18 @@ import { useI18n } from 'vue-i18n'
 import UiIcon from '../../../ui/UiIcon.vue'
 import { startVisibleInterval } from '../../../ui/pageVisibility'
 import { formatClock } from '../../team/activitySummary'
-import AgentPortrait from '../../team/AgentPortrait.vue'
 import LiveTurnBody from '../../team/LiveTurnBody.vue'
 import { useRoster } from '../../team/useRoster'
+import EphemeralSenderAvatar from './EphemeralSenderAvatar.vue'
 import type { PendingEphemeralTurn } from './ephemeralTurnState'
+import { roomProviderLabel } from './roomTurnTarget'
 
 const TICK_MS = 1000
 const STOP_ICON_PATH = 'M4.5 4.5h7v7h-7z'
-const STATUS_DOT_CLASSES =
-  'absolute -right-0.5 -bottom-0.5 size-2 rounded-full bg-accent motion-reduce:animate-none animate-pulse'
 
 const props = defineProps<{
   pendingTurn: PendingEphemeralTurn
+  providerId?: string | null
   providerLabel: string
   model?: string | null
   projectId: number | null
@@ -56,17 +56,18 @@ function formatMsgTime(ts: number): string {
   }
 }
 
-const agentName = computed(
-  () => roster.nameOf(props.pendingTurn.targetAgentId) || props.pendingTurn.targetAgentName || props.providerLabel,
-)
-const agentRole = computed(() => {
-  const id = props.pendingTurn.targetAgentId
-  return roster.agents.find((a) => a.id === id || a.name.toLowerCase() === id.toLowerCase())?.role ?? ''
+const agent = computed(() => {
+  const id = props.pendingTurn.targetAgentId.toLowerCase()
+  return roster.agents.find((candidate) => candidate.id.toLowerCase() === id || candidate.name.toLowerCase() === id)
 })
+// Fora do elenco, quem responde é o modelo direto: mesma identidade que a mensagem terá quando ficar pronta.
+const directProviderId = computed(() => (agent.value ? null : props.pendingTurn.providerId || props.providerId || props.pendingTurn.targetAgentId))
+const agentName = computed(() => agent.value?.name ?? roomProviderLabel(directProviderId.value))
+const agentRole = computed(() => agent.value?.role ?? '')
 const modelMeta = computed(() => {
   const model = props.pendingTurn.model || props.model
-  if (model) return `${props.providerLabel} · ${model}`
-  return agentName.value.toLowerCase() === props.providerLabel.toLowerCase() ? '' : props.providerLabel
+  if (directProviderId.value) return model ?? ''
+  return model ? `${props.providerLabel} · ${model}` : props.providerLabel
 })
 const liveStepLabel = computed(() => props.pendingTurn.activity?.currentStepLabel?.trim() || undefined)
 const statusLabel = computed(() => {
@@ -84,10 +85,7 @@ const statusLabel = computed(() => {
     data-testid="ephemeral-agent-responding"
     class="group flex min-w-0 items-start gap-2"
   >
-    <span class="relative mt-0.5 flex shrink-0" aria-hidden="true">
-      <AgentPortrait :who="pendingTurn.targetAgentId" :size="28" emotion="pensando" animated />
-      <span :class="STATUS_DOT_CLASSES" />
-    </span>
+    <EphemeralSenderAvatar :agent-id="pendingTurn.targetAgentId" :provider-id="directProviderId" live />
     <div class="flex min-w-0 flex-1 flex-col gap-1">
       <div class="flex flex-wrap items-baseline gap-x-2 gap-y-0.5 text-caption text-muted">
         <span class="font-semibold text-ink">{{ agentName }}</span>

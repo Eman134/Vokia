@@ -207,6 +207,7 @@
       "assetTooLarge": "O asset '{name}' passa do limite de {limit} bytes.",
       "assetsTotalTooLarge": "Os assets do protótipo passam do total de {limit} bytes.",
       "exportFailed": "Não foi possível exportar para {path}: {error}",
+      "importFailed": "Não foi possível importar o protótipo de {path}: o arquivo não é um .zip de protótipo do Vokia ou está danificado ({error}).",
       "inspectNeedsWindow": "A inspeção precisa da janela do Vokia aberta. Peça ao usuário para abrir o Vokia e tente de novo.",
       "inspectTimeout": "A janela não respondeu à inspeção em {seconds}s. Peça ao usuário para manter o Vokia aberto e tente de novo."
     },

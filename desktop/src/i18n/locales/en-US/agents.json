@@ -974,7 +974,7 @@
     "zoomIn": "Zoom in",
     "zoomOut": "Zoom out",
     "toolInteract": "Interact (right-click selects)",
-    "toolSelect": "Select (Shift/Ctrl adds to the selection)",
+    "toolSelect": "Select (drag to mark an area; Shift/Ctrl adds)",
     "resizeFrame": "Drag to resize",
     "freeSize": "Free",
     "toolPan": "Pan canvas",
@@ -993,7 +993,7 @@
     "openInMain": "Open in main tab",
     "createCard": "Create card",
     "copyOf": "{title} (copy)",
-    "exported": "Exported to {dir} ({count} files).",
+    "exported": "Exported to {path} ({count} files).",
     "assetRejected": "{name} can’t become an asset: use PNG, JPG, GIF, WebP, SVG or WOFF up to 1.5 MB.",
     "assetAdded": "Asset added. Use {ref} in the HTML.",
     "assetCopied": "{ref} copied.",
@@ -1039,24 +1039,38 @@
       "empty": "No saved versions yet.",
       "before": "Before"
     },
-    "export": "Export",
+    "export": "Export (.zip)",
     "commentPlaceholder": "Comment on {layer}",
     "addComment": "Comment",
     "menuComment": "Comment",
     "request": {
       "untitled": "Prototype",
-      "element": "{'@'}{agent} in prototype {link}, at {targets}: {prompt}",
+      "element": "{'@'}{agent} in prototype {link}: {prompt}\n\n{targets}",
       "canvas": "{'@'}{agent} in prototype {link}: {prompt}",
       "bar": "In prototype {link}: {prompt}",
-      "barSelection": "In prototype {link}, at {targets}: {prompt}",
+      "barSelection": "In prototype {link}: {prompt}\n\n{targets}",
       "create": "New prototype: {prompt}",
+      "target": {
+        "screen": "{title}, rev. {revision}",
+        "component": "component={name}",
+        "file": "file={name}",
+        "find": "Exact snippet: {html}",
+        "findRepeated": "Exact snippet ({count} occurrences in the frame): {html}",
+        "approximate": "Approximate snippet: {html}",
+        "similar": "Same component in other screens: {frames}",
+        "area": "Area marked in {frame}: x {x}, y {y}, {width}×{height} px.",
+        "areaInside": "Inside {path}.",
+        "areaNear": "No element in the area; closest: {paths}.",
+        "freeArea": "Free area marked on the canvas: x {x}, y {y}, {width}×{height} px.",
+        "more": "The area covers {count} more elements than the ones listed."
+      },
       "callNotes": {
         "target": "Prototype",
         "selection": "Selected elements",
         "doubt": "If in doubt",
         "transcript": "Transcript"
       },
-      "callSelection": "{targets}. If the speech says \"this\", \"that\", \"here\" or similar, it refers to them.",
+      "callSelection": "{targets}\n\nIf the speech says \"this\", \"that\", \"here\" or similar, it refers to them.",
       "callTranscript": "May have minor phonetic errors (screen names, components, or colors); infer intent from context and reply in one short sentence.",
       "callGuidance": {
         "direct": "Make the smallest change that satisfies the speech right away. Ask, in one line, only if you cannot tell what to change.",
@@ -1073,6 +1087,20 @@
       "screenTitle": "Implement the {screen} screen of {prototype}",
       "screenDescription": "Implement the {screen} screen as shown in prototype {link}, including its interactions and navigation."
     },
+    "help": {
+      "title": "How to use the canvas",
+      "open": "Canvas help",
+      "items": {
+        "interact": "Interact",
+        "menu": "Open menu",
+        "pan": "Pan canvas",
+        "zoom": "Zoom",
+        "select": "Select",
+        "add": "Add to selection",
+        "area": "Mark area"
+      }
+    },
+    "areaLabel": "marked area",
     "selectedCount": "{count} elements",
     "fitView": "Fit to screen",
     "autoArrange": "Auto-arrange screens",

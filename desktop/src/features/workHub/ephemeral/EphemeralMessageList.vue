@@ -6,9 +6,7 @@ import { extractAttachments } from '../../attachments/attachmentBlock'
 import AttachmentPreviewList from '../../attachments/AttachmentPreviewList.vue'
 import DecisionCard from '../../decisions/DecisionCard.vue'
 import { useDecisions } from '../../decisions/useDecisions'
-import ProviderIcon from '../../providers/ProviderIcon.vue'
 import ActivityRun from '../../team/ActivityRun.vue'
-import AgentPortrait from '../../team/AgentPortrait.vue'
 import type { VokiaMessage } from '../../team/events'
 import MarkdownText from '../../team/MarkdownText.vue'
 import AgentExchangeMessage from '../../team/message/AgentExchangeMessage.vue'
@@ -25,6 +23,7 @@ import { useRoster } from '../../team/useRoster'
 import type { EphemeralMessage, EphemeralRuntimeTurn } from './ephemeralApi'
 import EphemeralInterruptedBlock from './EphemeralInterruptedBlock.vue'
 import EphemeralPendingBlock from './EphemeralPendingBlock.vue'
+import EphemeralSenderAvatar from './EphemeralSenderAvatar.vue'
 import { roomProviderLabel } from './roomTurnTarget'
 import {
   parseEphemeralActivity,
@@ -43,7 +42,6 @@ const props = defineProps<{
   providerId?: string | null
   providerLabel: string
   model?: string | null
-  directProvider?: boolean
   projectId: number | null
   turnError: string | null
   stopping: boolean
@@ -259,15 +257,7 @@ const roomDecisions = computed(() =>
           matchesSearch(msg) && 'ring-2 ring-accent/50 bg-accent-soft/20 p-1.5',
         ]"
       >
-        <span class="mt-0.5 flex shrink-0" aria-hidden="true">
-          <span
-            v-if="isDirectMessage(msg)"
-            class="inline-flex size-7 items-center justify-center rounded-full border border-line bg-surface"
-          >
-            <ProviderIcon :provider-id="senderProviderId(msg)" :size="16" />
-          </span>
-          <AgentPortrait v-else :who="msg.fromAgent" :size="28" />
-        </span>
+        <EphemeralSenderAvatar :agent-id="msg.fromAgent" :provider-id="isDirectMessage(msg) ? senderProviderId(msg) : null" />
         <div class="flex min-w-0 flex-1 flex-col gap-1">
           <div class="flex flex-wrap items-center gap-x-1.5 gap-y-0.5">
             <span class="text-control font-semibold text-ink">{{ senderDisplayName(msg) }}</span>
@@ -364,7 +354,6 @@ const roomDecisions = computed(() =>
       :provider-id="providerId"
       :provider-label="providerLabel"
       :model="model"
-      :direct-provider="directProvider"
       :project-id="projectId"
       :stopping="stopping"
       @stop="emit('stop')"

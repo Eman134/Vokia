@@ -10,7 +10,7 @@ use crate::commands::artifacts::absolutize_in_project;
 
 use super::model::{load_prototype, PrototypeDocument, PrototypeFrame, PrototypeTokens};
 
-const EXPORT_ROOT: &str = "prototypes";
+pub(super) const EXPORT_ROOT: &str = "prototypes";
 const INDEX_FILE: &str = "index.html";
 // No arquivo exportado, `data-go-to` vira navegação entre os HTMLs dos frames.
 const GO_TO_SCRIPT: &str = "<script>document.addEventListener('click',function(e){var t=e.target.closest&&e.target.closest('[data-go-to]');if(t){e.preventDefault();location.href=t.getAttribute('data-go-to')+'.html';}});</script>";
@@ -100,6 +100,12 @@ fn html_escape(text: &str) -> String {
     text.replace('&', "&amp;").replace('<', "&lt;").replace('>', "&gt;").replace('"', "&quot;")
 }
 
+// index.html com a lista de telas e um HTML independente por frame.
+pub(super) fn preview_files(title: &str, proto: &PrototypeDocument) -> Vec<(String, String)> {
+    let screens = proto.frames.iter().map(|frame| (format!("{}.html", frame.id), standalone_html(proto, frame)));
+    std::iter::once((INDEX_FILE.to_string(), index_html(title, proto))).chain(screens).collect()
+}
+
 fn write_file(dir: &Path, name: &str, content: &str) -> Result<String, String> {
     let path = dir.join(name);
     std::fs::write(&path, content).map_err(|err| format!("{}: {err}", path.display()))?;
@@ -115,9 +121,9 @@ pub(crate) fn prototype_export_exec(app: &AppHandle, args: PrototypeExportArgs) 
     let dir = absolutize_in_project(db, args.project_id, &relative);
     std::fs::create_dir_all(&dir)
         .map_err(|err| format(locale, "prototype.errors.exportFailed", &[("path", &dir.display().to_string()), ("error", &err.to_string())]))?;
-    let mut files = vec![write_file(&dir, INDEX_FILE, &index_html(&doc.title, &proto))?];
-    for frame in &proto.frames {
-        files.push(write_file(&dir, &format!("{}.html", frame.id), &standalone_html(&proto, frame))?);
-    }
+    let files = preview_files(&doc.title, &proto)
+        .iter()
+        .map(|(name, html)| write_file(&dir, name, html))
+        .collect::<Result<Vec<_>, _>>()?;
     Ok(PrototypeExportResult { dir: dir.display().to_string(), files })
 }

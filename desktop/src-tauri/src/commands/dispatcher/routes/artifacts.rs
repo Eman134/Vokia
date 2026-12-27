@@ -88,6 +88,8 @@ pub(super) async fn run(call: CommandCall<'_>) -> Result<Value, DispatchError> {
             json_result(prototype::prototype_put_asset_exec(app, parse_args(arguments)?))
         }
         "prototype_export" => json_result(prototype::prototype_export_exec(app, parse_args(arguments)?)),
+        "prototype_export_zip" => json_result(prototype::prototype_export_zip_exec(app, parse_args(arguments)?)),
+        "prototype_import_zip" => json_result(prototype::prototype_import_zip_exec(app, parse_args(arguments)?)),
         "prototype_inspect_frame" => {
             json_result(prototype::prototype_inspect_frame_exec(app, parse_args(arguments)?).await)
         }

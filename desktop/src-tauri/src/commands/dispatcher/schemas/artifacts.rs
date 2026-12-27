@@ -354,6 +354,27 @@ pub(in crate::commands::dispatcher) fn schema_prototype_export(_locale: Locale) 
     )
 }
 
+pub(in crate::commands::dispatcher) fn schema_prototype_export_zip(_locale: Locale) -> Value {
+    obj_schema(
+        json!({
+            "projectId": { "type": "integer" },
+            "id": { "type": "string" },
+            "path": { "type": "string" },
+        }),
+        &["projectId", "id"],
+    )
+}
+
+pub(in crate::commands::dispatcher) fn schema_prototype_import_zip(_locale: Locale) -> Value {
+    obj_schema(
+        json!({
+            "projectId": { "type": "integer" },
+            "path": { "type": "string" },
+        }),
+        &["projectId", "path"],
+    )
+}
+
 pub(in crate::commands::dispatcher) fn schema_prototype_inspect_frame(_locale: Locale) -> Value {
     obj_schema(
         json!({

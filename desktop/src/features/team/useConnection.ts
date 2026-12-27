@@ -8,7 +8,7 @@ import {
   type UnlistenFn,
 } from './teamApi'
 import { useDecisions } from '../decisions/useDecisions'
-import { dispatchVokiaEvent } from './eventRegistry'
+import { dispatchVokiaEvent, onEventGroup } from './eventRegistry'
 import { registerEventHandlers } from './eventHandlers'
 import { fetchDbProblem, type DbProblem } from '../projects/projectsApi'
 import { createOfflineGraceController } from './offlineGrace'
@@ -26,6 +26,8 @@ export const useConnection = defineStore('connection', () => {
   const feed = useFeed()
   let offlineSignals = 0
   let unlisten: UnlistenFn | null = null
+  let unregisterHandlers: (() => void) | null = null
+  let startRun = 0
   let stopListeningConnection: (() => void) | null = null
   let pollTimer: ReturnType<typeof setInterval> | null = null
   let pendingCheck: Promise<boolean> | null = null
@@ -90,13 +92,26 @@ export const useConnection = defineStore('connection', () => {
     }
   }
 
+  // Falso quando um stop() chegou durante a espera: a escuta recém-aberta já não tem dono.
+  async function listenEvents(run: number): Promise<boolean> {
+    unregisterHandlers = onEventGroup(registerEventHandlers)
+    const cancel = await listenTeamEvents(dispatchVokiaEvent)
+    if (run !== startRun) {
+      cancel()
+      return false
+    }
+    unlisten = cancel
+    return true
+  }
+
   async function start(): Promise<void> {
+    const run = ++startRun
     try {
       await loadRoster()
       await feed.restoreHistory()
-      registerEventHandlers()
-      unlisten = await listenTeamEvents(dispatchVokiaEvent)
+      if (run !== startRun || !(await listenEvents(run))) return
       await useDecisions().restore()
+      if (run !== startRun) return
       stopListeningConnection = listenConnectionChanges(
         () => void refreshConnection(),
         () => {
@@ -113,6 +128,9 @@ export const useConnection = defineStore('connection', () => {
   }
 
   function stop(): void {
+    startRun += 1
+    unregisterHandlers?.()
+    unregisterHandlers = null
     unlisten?.()
     unlisten = null
     stopListeningConnection?.()
