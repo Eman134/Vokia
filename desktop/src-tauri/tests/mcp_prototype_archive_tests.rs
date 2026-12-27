@@ -102,6 +102,36 @@ fn zip_leva_o_prototipo_inteiro_e_volta_como_artefato_novo_em_outro_projeto() {
 }
 
 #[test]
+fn zip_sem_frame_design_importa_sem_injetar_tela_extra() {
+    let world = world();
+    let project = world.project_in_dir("zip_sem_design");
+    let argo = world.leader(project);
+    let html = "<main><script>document.body.dataset.ok='1'</script></main>";
+    let proto_manifest = json!({
+        "format": "vokia-prototype",
+        "version": 1,
+        "kind": "prototipo",
+        "title": "Legado",
+        "files": { "frames": { "frame-main": "frames/frame-main.html" } },
+        "prototype": {
+            "schemaVersion": 2,
+            "tokens": { "radius": 10, "gap": 14, "theme": "dark", "font": "system" },
+            "frames": [{ "id": "frame-main", "title": "Catálogo", "width": 800, "height": 600, "x": 0, "y": 0, "revision": 1 }]
+        }
+    });
+    let path = world.dir.join("legado.zip");
+    write_zip(&path, &[("prototype.json", proto_manifest.to_string().as_bytes()), ("frames/frame-main.html", html.as_bytes())]);
+
+    let imported = ok(&world, &argo, "prototype_import_zip", json!({ "path": path.display().to_string() }));
+    let restored = document_of(&world, &argo, imported["id"].as_str().expect("id importado"));
+    let frames = restored["frames"].as_array().expect("frames");
+    assert_eq!(frames.len(), 1, "não deveria injetar frame-design: {frames:?}");
+    assert_eq!(frames[0]["id"], "frame-main");
+    assert_eq!(frames[0]["html"], html);
+    assert!(imported["filePath"].as_str().is_some(), "importação deve espelhar arquivos do protótipo no disco");
+}
+
+#[test]
 fn zip_invalido_e_recusado_sem_criar_artefato() {
     let world = world();
     let project = world.project_in_dir("zip_invalido");

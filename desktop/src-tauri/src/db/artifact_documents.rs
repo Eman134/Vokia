@@ -167,13 +167,33 @@ impl Db {
         project_id: i64,
         new: NewArtifactDocument,
     ) -> Result<ArtifactDocument, DbError> {
+        self.create_artifact_document_inner(project_id, new, true)
+    }
+
+    pub fn create_artifact_document_exact(
+        &self,
+        project_id: i64,
+        new: NewArtifactDocument,
+    ) -> Result<ArtifactDocument, DbError> {
+        self.create_artifact_document_inner(project_id, new, false)
+    }
+
+    fn create_artifact_document_inner(
+        &self,
+        project_id: i64,
+        new: NewArtifactDocument,
+        add_design_frame: bool,
+    ) -> Result<ArtifactDocument, DbError> {
         let kind = find_kind(&new.kind)
             .ok_or_else(|| DbError::UnknownArtifactKind(new.kind.clone()))?;
         let title = valid_title(&new.title)?;
         let summary = new.summary.unwrap_or_default();
         let mut body = new.body.unwrap_or_else(|| kind.template.to_string());
         if kind.kind == KIND_PROTOTYPE {
-            body = with_design_frame(&normalize_prototype_body(&title, &body), crate::i18n::locale_from_db(self));
+            body = normalize_prototype_body(&title, &body);
+            if add_design_frame {
+                body = with_design_frame(&body, crate::i18n::locale_from_db(self));
+            }
         }
         let file_path = normalize_file_path(new.file_path.as_deref())?;
         if kind.kind == KIND_FILE && file_path.is_none() {

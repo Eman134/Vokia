@@ -12,6 +12,11 @@ pub(crate) fn run() {
         ))
         .plugin(tauri_plugin_notification::init())
         .manage(AppState::default())
+        .manage(commands::prototype::PrototypeFrameCache::default())
+        .register_uri_scheme_protocol(
+            commands::prototype::PROTO_SCHEME,
+            commands::prototype::handle_proto_request,
+        )
         .invoke_handler(tauri::generate_handler![
             // team
             commands::team::send_request,
@@ -219,6 +224,7 @@ pub(crate) fn run() {
             commands::prototype::prototype_undo_turn,
             commands::prototype::prototype_turns,
             commands::prototype::prototype_submit_inspection,
+            commands::prototype::prototype_register_frame,
             // attachments
             commands::attachments::pick_attachment_files,
             commands::attachments::save_attachment_files,

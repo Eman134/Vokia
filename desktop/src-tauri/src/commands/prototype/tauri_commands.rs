@@ -1,5 +1,5 @@
 use serde_json::Value;
-use tauri::AppHandle;
+use tauri::{AppHandle, State};
 use tauri_plugin_dialog::DialogExt;
 
 use crate::db::ArtifactDocument;
@@ -20,6 +20,7 @@ use super::layers::{
     PrototypeReadLayersArgs, PrototypeReadResult,
 };
 use super::patch::{prototype_undo_turn_exec, PrototypeUndoResult, PrototypeUndoTurnArgs};
+use super::protocol::{frame_url, PrototypeFrameCache};
 use super::turns::{prototype_turns_exec, PrototypeTurn, PrototypeTurnsArgs};
 
 const ZIP_FILTER_NAME: &str = "ZIP";
@@ -166,4 +167,9 @@ pub fn prototype_submit_inspection(app: AppHandle, request_id: String, report: V
 #[tauri::command]
 pub fn prototype_turns(app: AppHandle, project_id: i64, id: String) -> Result<Vec<PrototypeTurn>, String> {
     prototype_turns_exec(&app, PrototypeTurnsArgs { project_id, id })
+}
+
+#[tauri::command]
+pub fn prototype_register_frame(cache: State<'_, PrototypeFrameCache>, html: String) -> String {
+    frame_url(&cache.insert(html))
 }

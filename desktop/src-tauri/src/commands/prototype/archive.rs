@@ -10,14 +10,14 @@ use zip::write::SimpleFileOptions;
 use zip::{CompressionMethod, ZipArchive, ZipWriter};
 
 use crate::commands::artifacts::{
-    absolutize_in_project, create_artifact_exec, resolve_contained_in_project, CreateArtifactArgs,
+    absolutize_in_project, notify_artifacts_changed, resolve_contained_in_project,
 };
 use crate::db::{ArtifactDocument, DbState, NewArtifactDocument, KIND_PROTOTYPE};
 use crate::i18n::{format, locale_from_app, Locale};
 
 use super::assets::{valid_name, DATA_URI_PREFIX, MAX_TOTAL_ASSET_BYTES};
 use super::export::{preview_files, EXPORT_ROOT};
-use super::model::{load_prototype, PrototypeDocument};
+use super::model::{load_prototype, mirror_prototype_body, PrototypeDocument};
 use super::storage::{safe_segment, COMPONENTS_DIR, FRAMES_DIR, MANIFEST_FILE};
 
 const ARCHIVE_FORMAT: &str = "vokia-prototype";
@@ -321,5 +321,12 @@ fn create_from_archive(app: &AppHandle, project_id: i64, path: &Path, bytes: &[u
         body: Some(body),
         ..NewArtifactDocument::default()
     };
-    create_artifact_exec(app, CreateArtifactArgs { project_id, document })
+    let state = app.state::<DbState>();
+    let db = state.require().map_err(|error| error.to_string())?;
+    let created = db
+        .create_artifact_document_exact(project_id, document)
+        .map_err(|error| error.to_string())?;
+    let created = mirror_prototype_body(app, db, project_id, created)?;
+    notify_artifacts_changed(app, project_id);
+    Ok(created)
 }

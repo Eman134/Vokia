@@ -11,6 +11,7 @@ mod layers;
 mod lint;
 mod model;
 mod patch;
+mod protocol;
 mod storage;
 mod turns;
 mod tauri_commands;
@@ -27,5 +28,6 @@ pub(crate) use inspect::{inspections_dir, prototype_inspect_frame_exec, prototyp
 pub(crate) use model::mirror_prototype_body;
 pub(crate) use layers::{prototype_find_layers_exec, prototype_read_layers_exec};
 pub(crate) use patch::{prototype_patch_frame_exec, prototype_undo_turn_exec};
+pub(crate) use protocol::{handle_proto_request, PrototypeFrameCache, PROTO_SCHEME};
 pub(crate) use turns::prototype_turns_exec;
 pub use tauri_commands::*;
