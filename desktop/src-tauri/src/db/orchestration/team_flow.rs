@@ -22,11 +22,17 @@ pub(super) fn set_start_edge(
     if !is_placed_in(conn, project_id, team_id, leader)? {
         return Err(DbError::FlowNodeOutsideTeam(leader.to_string()));
     }
-    clear_start_edge(conn, project_id, team_id)?;
+    // Com o mesmo líder a ligação fica como está: recriá-la perderia curva, instruções e saída padrão.
+    conn.execute(
+        "DELETE FROM orch_flow_edges \
+         WHERE project_id = ?1 AND team_id = ?2 AND from_node = ?3 AND to_node <> ?4",
+        params![project_id, team_id, FLOW_START, leader],
+    )?;
     conn.execute(
         "INSERT INTO orch_flow_edges (project_id, team_id, from_node, to_node, when_event, action, kind, position) \
          VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, \
-            (SELECT COALESCE(MAX(position) + 1, 0) FROM orch_flow_edges WHERE project_id = ?1 AND team_id = ?2))",
+            (SELECT COALESCE(MAX(position) + 1, 0) FROM orch_flow_edges WHERE project_id = ?1 AND team_id = ?2)) \
+         ON CONFLICT (project_id, team_id, from_node, to_node) DO NOTHING",
         params![
             project_id,
             team_id,

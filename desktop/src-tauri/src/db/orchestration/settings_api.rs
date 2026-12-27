@@ -180,11 +180,14 @@ impl Db {
             .expect("uma lista de textos sempre serializa para JSON");
         let mut conn = self.conn()?;
         let tx = conn.transaction()?;
+        // Gateways também são nós das ligações, mas nunca estão no elenco.
         tx.execute(
-            "DELETE FROM orch_flow_edges \
+            "WITH kept(id) AS (SELECT value FROM json_each(?2) \
+                 UNION SELECT id FROM orch_flow_gateways WHERE project_id = ?1) \
+             DELETE FROM orch_flow_edges \
              WHERE project_id = ?1 \
-               AND ((from_node <> ?3 AND from_node NOT IN (SELECT value FROM json_each(?2))) \
-                 OR (to_node <> ?4 AND to_node NOT IN (SELECT value FROM json_each(?2))))",
+               AND ((from_node <> ?3 AND from_node NOT IN (SELECT id FROM kept)) \
+                 OR (to_node <> ?4 AND to_node NOT IN (SELECT id FROM kept)))",
             params![project_id, ids_json, FLOW_START, FLOW_END],
         )?;
         tx.execute(

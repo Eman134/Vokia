@@ -2,10 +2,12 @@ use std::fs;
 use std::path::PathBuf;
 use std::sync::atomic::{AtomicU32, Ordering};
 
+use serde_json::json;
+
 use crate::agents::Agent;
 use super::super::connection::Db;
 use super::super::error::DbError;
-use super::drafts::{HandoffDraft, LayerDraft, PlacementDraft, TeamDraft};
+use super::drafts::{HandoffDraft, LayerDraft, PlacementDraft, TeamDraft, TeamFlowDraft};
 use super::model::{Handoff, Layer, OrchestrationSettings, Placement, Team};
 use crate::db::backlog::NewCard;
 use crate::db::projects::NewProject;
@@ -742,4 +744,90 @@ fn julgamento_de_fluxo_em_time_inexistente_e_recusado() {
     let temp = TempDb::open();
     let refused = temp.db.set_judge_full_flow("time-inexistente", true);
     assert!(matches!(refused, Err(DbError::TeamNotFound(team)) if team == "time-inexistente"));
+}
+
+fn flow_with_gateways(layer: &str) -> TeamFlowDraft {
+    let node = |agent: &str| json!({ "agentId": agent, "layerId": layer, "posX": 800.0, "posY": 175.0 });
+    let gateway = |id: &str| json!({ "id": id, "kind": "paralelo", "posX": 800.0, "posY": 310.0 });
+    let edge = |from: &str, to: &str| {
+        json!({
+            "fromNode": from, "toNode": to, "link": "fluxo", "syncMode": "sincrona",
+            "whenEvent": "tarefa_concluida", "isDefault": true,
+            "action": if to == "__fim" { "escalar" } else { "delegar" },
+            "kind": "implementar", "turnLimit": null, "curve": 12.0, "instructions": "siga o plano"
+        })
+    };
+    serde_json::from_value(json!({
+        "nodes": [node("argo"), node("flint"), node("lumen"), node("vigil")],
+        "gateways": [gateway("gw-split"), gateway("gw-join")],
+        "edges": [
+            edge("__inicio", "argo"),
+            edge("argo", "gw-split"),
+            edge("gw-split", "flint"),
+            edge("gw-split", "lumen"),
+            edge("flint", "gw-join"),
+            edge("lumen", "gw-join"),
+            edge("gw-join", "vigil"),
+            edge("vigil", "__fim")
+        ],
+        "start": null,
+        "end": null
+    }))
+    .expect("o rascunho do fluxo deveria ser válido")
+}
+
+fn saved_flow(t: &TempDb) -> (Team, serde_json::Value) {
+    let layer = t.layer("Execução");
+    let team = t.team("Engenharia");
+    let snapshot = t
+        .db
+        .save_team_flow(&team.id, &flow_with_gateways(&layer.id), &|id| id.to_string())
+        .expect("o fluxo deveria ser salvo");
+    (team, serde_json::to_value(snapshot.edges).unwrap())
+}
+
+fn edges_of(t: &TempDb) -> serde_json::Value {
+    serde_json::to_value(t.db.orchestration().unwrap().edges).unwrap()
+}
+
+#[test]
+fn poda_do_elenco_mantem_as_ligacoes_dos_gateways() {
+    let t = TempDb::open();
+    let (_, saved) = saved_flow(&t);
+    let cast = ["argo", "flint", "lumen", "vigil"].map(String::from);
+
+    t.db.delete_placements_outside(&cast).unwrap();
+
+    assert_eq!(edges_of(&t), saved);
+}
+
+#[test]
+fn poda_do_elenco_ainda_apaga_as_ligacoes_de_quem_saiu() {
+    let t = TempDb::open();
+    saved_flow(&t);
+    let cast = ["argo", "flint", "vigil"].map(String::from);
+
+    t.db.delete_placements_outside(&cast).unwrap();
+
+    let edges = t.db.orchestration().unwrap().edges;
+    assert_eq!(edges.len(), 6);
+    assert!(edges.iter().all(|edge| edge.from_node != "lumen" && edge.to_node != "lumen"));
+}
+
+#[test]
+fn salvar_o_flow_com_o_mesmo_lider_mantem_a_ligacao_do_inicio() {
+    let t = TempDb::open();
+    let (team, saved) = saved_flow(&t);
+
+    t.db.set_team_leader(&team.id, "argo").unwrap();
+    assert_eq!(edges_of(&t), saved);
+
+    t.db.set_team_leader(&team.id, "vigil").unwrap();
+    let edges = t.db.orchestration().unwrap().edges;
+    let starts: Vec<&str> = edges
+        .iter()
+        .filter(|edge| edge.from_node == "__inicio")
+        .map(|edge| edge.to_node.as_str())
+        .collect();
+    assert_eq!(starts, ["vigil"]);
 }
