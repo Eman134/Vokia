@@ -2,7 +2,7 @@ use tauri::{AppHandle, Manager};
 
 use crate::agents::Agent;
 use crate::commands::ephemeral::{
-    resume_ephemeral_after_fallback, resume_ephemeral_from_decision, DecisionReply,
+    resume_ephemeral_from_decision, DecisionReply,
 };
 use crate::db::{DbError, DbState};
 use crate::events::DecisionKind;
@@ -14,20 +14,23 @@ use super::super::error::{FlowError, RequestOutcome};
 use super::super::project_context::project_id_from_choice;
 use super::super::validation::{self, VALIDATION_RETURN};
 use super::super::{
-    advisor, checkpoint, command_consent, decision_store, economy, ephemeral_decision,
+    advisor, checkpoint, command_consent, decision_store, economy,
     firecrawl_consent, plan_approval, pr_watch, questionnaire, task_card,
 };
+use super::super::fallback::is_switch_decision;
+use super::command_confirmation::{answer_confirmation, dismiss_confirmation};
 use super::fast_path::{promote_fast_path, wants_promotion};
 use super::intake::{handle_request, release_held};
+use super::provider_switch::switch_provider;
 use super::rules::{answers_without_motive, reply_answers_options};
 
-const DECISION_ANSWERED: &str = "decision_answered";
+pub(super) const DECISION_ANSWERED: &str = "decision_answered";
 const DECISION_DISMISSED: &str = "decision_dismissed";
 const ORIGINAL_REQUEST_MAX_CHARS: usize = 1500;
 
 // Cada tipo de decisão tem um destino próprio para a resposta; a ordem de `classify` decide quem reconhece primeiro.
 enum DecisionRoute {
-    DirectFallback(String),
+    ProviderSwitch,
     Ephemeral(String),
     Checkpoint,
     Validation,
@@ -50,12 +53,10 @@ impl DecisionRoute {
     ) -> Result<Self, FlowError> {
         let has_own_effect = decision.kind == DecisionKind::Plano || command_consent::is_pending(state, id)?;
         let room_id = decision.room_id.clone().filter(|_| !has_own_effect);
-        let route = if let Some(room_id) = room_id {
-            if ephemeral_decision::is_direct_fallback_decision(&decision.request) {
-                Self::DirectFallback(room_id)
-            } else {
-                Self::Ephemeral(room_id)
-            }
+        let route = if is_switch_decision(&decision.request) {
+            Self::ProviderSwitch
+        } else if let Some(room_id) = room_id {
+            Self::Ephemeral(room_id)
         } else if checkpoint::is_checkpoint(&decision.request) {
             Self::Checkpoint
         } else if decision.kind == DecisionKind::Validacao {
@@ -156,28 +157,7 @@ async fn apply_decision_answer(
         result
     };
     match route {
-        DecisionRoute::DirectFallback(room_id) => {
-            if let Some(resolved) = ephemeral_decision::parse_direct_fallback_answer(&decision.request, answer) {
-                let db_state = app.state::<DbState>();
-                let db = db_state.require()?;
-                db.update_ephemeral_room_model(
-                    &room_id,
-                    Some(&resolved.choice.cli),
-                    Some(&resolved.choice.model),
-                    resolved.choice.reasoning_effort.as_deref(),
-                )?;
-                let app_handle = app.clone();
-                tauri::async_runtime::spawn(async move {
-                    let _ = resume_ephemeral_after_fallback(
-                        app_handle,
-                        room_id,
-                        resolved.cwd_override,
-                    )
-                    .await;
-                });
-            }
-            settled(Ok(()))
-        }
+        DecisionRoute::ProviderSwitch => settled(switch_provider(app, state, decision, answer).await),
         DecisionRoute::Ephemeral(room_id) => {
             if firecrawl_consent::is_consent(&decision) {
                 firecrawl_consent::apply_answer(app, answer)?;
@@ -241,30 +221,13 @@ async fn apply_decision_answer(
             resume_agent(app, state, decision, answer, &text).await
         }
         DecisionRoute::CommandConfirmation => {
-            let answered = command_consent::apply_answer(app, state, id, answer).await?;
-            record_decision_event(app, &decision, DECISION_ANSWERED, recorded);
-            match answered {
-                Some(answered) => {
-                    let text = command_consent::resume_text(locale_from_app(app), &answered);
-                    resume_requester(app, state, without_deleted_card(app, decision)?, answer, &text).await
-                }
-                None => settled(Ok(())),
+            if answer_confirmation(app, state, id, decision, answer, recorded).await? {
+                return Ok(());
             }
+            settled(Ok(()))
         }
         DecisionRoute::Generic => answer_generic(app, state, id, decision, answer).await,
     }
-}
-
-// O comando aprovado pode ter apagado o card da decisão: retomar dentro dele falharia.
-fn without_deleted_card(app: &AppHandle, mut decision: PendingDecision) -> Result<PendingDecision, FlowError> {
-    let Some(item_id) = decision.item_id.as_deref() else {
-        return Ok(decision);
-    };
-    let db_state = app.state::<DbState>();
-    if let Err(DbError::BacklogItemNotFound(_)) = db_state.require()?.read_card(decision.project_id, item_id) {
-        decision.item_id = None;
-    }
-    Ok(decision)
 }
 
 async fn answer_generic(
@@ -430,19 +393,6 @@ async fn resume_agent(
     resume_with(app, state, decision, answer, text, context).await
 }
 
-// Quem pediu a confirmação precisa saber o desfecho: sem ele, a mesma ação pedida de novo parece ainda pendente.
-async fn resume_requester(
-    app: &AppHandle,
-    state: &AppState,
-    decision: PendingDecision,
-    answer: &str,
-    text: &str,
-) -> Result<(), FlowError> {
-    let mut context = RequestContext::new(None, decision.item_id.clone(), decision.channel_id);
-    context.same_instance = true;
-    resume_with(app, state, decision, answer, text, context).await
-}
-
 // Decisão feita numa thread avulsa continua nela: a equipe do projeto não assume o turno.
 fn resume_room(app: &AppHandle, room_id: String, agent: &Agent, reply: DecisionReply) {
     let app = app.clone();
@@ -452,7 +402,7 @@ fn resume_room(app: &AppHandle, room_id: String, agent: &Agent, reply: DecisionR
     });
 }
 
-async fn resume_with(
+pub(super) async fn resume_with(
     app: &AppHandle,
     state: &AppState,
     decision: PendingDecision,
@@ -487,7 +437,7 @@ pub fn dismiss_decision(app: &AppHandle, state: &AppState, id: u64) -> Result<()
         let mut decisions = state.decisions.lock().map_err(|_| FlowError::DecisionsPoisoned)?;
         decisions.remove(&id).ok_or(FlowError::UnknownDecision)?
     };
-    command_consent::discard(state, id);
+    dismiss_confirmation(app, state, id)?;
     decision_store::resolve(app, id, None)?;
     crate::shell::sync_user_attention(app, false);
     record_decision_event(
@@ -504,7 +454,7 @@ pub fn dismiss_decision(app: &AppHandle, state: &AppState, id: u64) -> Result<()
     Ok(())
 }
 
-fn record_decision_event(app: &AppHandle, decision: &PendingDecision, kind: &str, payload: serde_json::Value) {
+pub(super) fn record_decision_event(app: &AppHandle, decision: &PendingDecision, kind: &str, payload: serde_json::Value) {
     let Some(db_state) = app.try_state::<DbState>() else {
         return;
     };

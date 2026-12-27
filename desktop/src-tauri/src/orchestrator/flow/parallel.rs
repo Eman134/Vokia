@@ -110,6 +110,7 @@ pub(super) async fn run_parallel_item(
         },
         project_context: &context,
         request,
+        original_request: request,
         user_request: None,
         item_id,
         channel_id,

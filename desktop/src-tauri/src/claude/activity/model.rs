@@ -110,4 +110,13 @@ pub struct TurnActivity {
     pub current_step_label: Option<String>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub plan: Option<TurnPlan>,
+    // Resposta curta a uma mensagem que o usuário mandou durante o turno.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub user_reply: Option<String>,
+}
+
+impl TurnActivity {
+    pub(crate) fn is_blank(&self) -> bool {
+        self.tools.is_empty() && self.thinking_text.is_none() && self.plan.is_none() && self.user_reply.is_none()
+    }
 }

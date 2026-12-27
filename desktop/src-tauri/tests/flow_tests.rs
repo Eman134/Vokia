@@ -1367,6 +1367,7 @@ mod orchestration_continuity {
             planning: false,
             feedback: false,
             interrupted_by_user: false,
+            serial_worker: None,
         }
     }
 
@@ -1665,6 +1666,7 @@ mod orchestration_continuity {
             planning: false,
             feedback: true,
             interrupted_by_user: false,
+            serial_worker: None,
         }
     }
 
@@ -1700,6 +1702,198 @@ mod orchestration_continuity {
 
         let name = world.team().name_of(&lumen).to_string();
         assert_eq!(world.wait_wake(project, &argo).await, [format!("O aviso para {name} foi interrompido: conexão caiu.")]);
+    }
+
+    #[tokio::test]
+    async fn aviso_em_card_devolve_resposta_na_thread_do_card_com_feedback() {
+        let world = world();
+        let project = world.project();
+        let item = world.card(project, "In progress");
+        let argo = Agent::argo();
+        let ember = Agent::ember();
+        world.open_branches(project, &item, 2);
+        world.hold_leader_waiting(project, &argo);
+        let key = SessionKey { project_id: project, agent: ember.clone() };
+        let mut outcome = notice(&argo);
+        outcome.item_id = Some(&item);
+        outcome.channel_id = None;
+        outcome.parallel_result = Some("Registrado no T1.".to_string());
+
+        release_branch(world.app.handle(), &world.state(), &world.team(), &key, outcome).await;
+
+        let name = world.team().name_of(&ember).to_string();
+        assert_eq!(
+            world.wait_wake(project, &argo).await,
+            [format!("{name} respondeu ao seu aviso:\n\nRegistrado no T1.")]
+        );
+        let state = world.state();
+        let flow = state.flow.lock().unwrap();
+        let queued = flow
+            .pending
+            .get(&SessionKey { project_id: project, agent: argo.clone() })
+            .and_then(|queue| queue.front())
+            .expect("retorno do aviso na fila do remetente");
+        assert_eq!(queued.context.item_id.as_deref(), Some(item.as_str()));
+        assert_eq!(queued.context.channel_id, None);
+        assert!(queued.context.feedback, "retorno de aviso não deve encerrar nem mexer em open_branches");
+        assert_eq!(
+            flow.open_branches.get(&(project, item.clone())).copied(),
+            Some(2),
+            "aviso não pode decrementar open_branches do card"
+        );
+    }
+
+    #[test]
+    fn lembrete_de_pendencias_repete_quando_ha_progresso_e_para_quando_estagna() {
+        let mut flow = FlowQueue::default();
+        let step1 = vec!["c2: Lote 2".to_string(), "c3: Validação".to_string(), "2 etapa(s) aberta(s)".to_string()];
+        let step2 = vec!["c3: Validação".to_string(), "1 etapa(s) aberta(s)".to_string()];
+
+        assert!(flow.record_progress_reminder(1, "T1", &step1), "primeiro lembrete após lote 1");
+        assert!(flow.record_progress_reminder(1, "T1", &step2), "novo lembrete após concluir lote 2 (progresso real)");
+        assert!(!flow.record_progress_reminder(1, "T1", &step2), "sem progresso entre turnos, não repete o lembrete");
+        assert!(!flow.record_progress_reminder(1, "T1", &[]), "sem pendências não lembra");
+
+        flow.close_order(1, "T1");
+        assert!(flow.record_progress_reminder(1, "T1", &step2), "nova ordem do usuário zera o histórico de lembretes");
+    }
+
+    #[tokio::test]
+    async fn aviso_em_card_concluido_nao_acorda_remetente() {
+        let world = world();
+        let project = world.project();
+        let item = world.card(project, "In review");
+        world.db().close_card(project, &item, "usuario").unwrap();
+        let argo = Agent::argo();
+        let ember = Agent::ember();
+        world.hold_leader_waiting(project, &argo);
+        let key = SessionKey { project_id: project, agent: ember.clone() };
+        let mut outcome = notice(&argo);
+        outcome.item_id = Some(&item);
+        outcome.parallel_result = Some("Tarde demais.".to_string());
+
+        release_branch(world.app.handle(), &world.state(), &world.team(), &key, outcome).await;
+
+        assert!(
+            world.queue_after_settle(project, &argo).await.is_empty(),
+            "aviso em card já Done deve ser descartado pelo wake_gate"
+        );
+    }
+
+    #[tokio::test]
+    async fn retorno_de_aviso_com_submit_for_review_executa_validacao_final() {
+        let world = world();
+        let project = world.project();
+        let item = world.card(project, "In progress");
+        let argo = Agent::argo();
+        mark_flow_end(&world.state(), project, &item, &argo).unwrap();
+        let key = SessionKey { project_id: project, agent: argo.clone() };
+        let outcome = BranchOutcome {
+            item_id: Some(&item),
+            channel_id: None,
+            stopped: None,
+            paused: false,
+            parallel: false,
+            batch: None,
+            parallel_result: None,
+            reply_to: None,
+            awaits_return: false,
+            planning: false,
+            feedback: true,
+            interrupted_by_user: false,
+            serial_worker: None,
+        };
+
+        release_branch(world.app.handle(), &world.state(), &world.team(), &key, outcome).await;
+
+        assert_eq!(
+            world.db().read_card(project, &item).unwrap().column.as_deref(),
+            Some("In review"),
+            "retorno de aviso que chamou submit_for_review deve disparar on_flow_end"
+        );
+    }
+
+    #[tokio::test]
+    async fn delegacao_serial_em_worker_acorda_lider_quando_ha_etapas_pendentes() {
+        let world = world();
+        let project = world.project();
+        let item = world.card(project, "In progress");
+        let argo = Agent::argo();
+        let lumen = Agent::lumen();
+        let plan = format!(
+            "#lote 1|Lote 1|Meta 1|Tarefa 1\n#roteiro 1|quem:{lumen}\n#lote 2|Lote 2|Meta 2|Tarefa 2\n#roteiro 2|quem:vigil"
+        );
+        world.save_plan(
+            project,
+            &item,
+            ItemPlanInput {
+                state: "proposto".to_string(),
+                proposal: Some(plan),
+                plan: None,
+                agent: Some("ember".to_string()),
+                public_id: None,
+            },
+        );
+        world.db().approve_proposed_plan(project, &item).unwrap();
+        world.open_branches(project, &item, 1);
+        world.hold_leader_waiting(project, &argo);
+        let key = SessionKey { project_id: project, agent: argo.clone() };
+        let outcome = BranchOutcome {
+            item_id: Some(&item),
+            channel_id: None,
+            stopped: None,
+            paused: false,
+            parallel: false,
+            batch: None,
+            parallel_result: None,
+            reply_to: None,
+            awaits_return: false,
+            planning: false,
+            feedback: false,
+            interrupted_by_user: false,
+            serial_worker: Some(&lumen),
+        };
+
+        release_branch(world.app.handle(), &world.state(), &world.team(), &key, outcome).await;
+
+        let queued = world.wait_wake(project, &argo).await;
+        assert_eq!(queued.len(), 1, "líder deve ser acordado mesmo sem flow.ordered");
+        assert!(
+            queued[0].contains(&format!("no card {item} foi concluída")),
+            "esperava wake de conclusão de delegação para o líder, veio: {}",
+            queued[0]
+        );
+    }
+
+    #[test]
+    fn persistencia_preserva_ordered_e_reminded_entre_reinicios() {
+        let world = world();
+        let project = world.project();
+        let state = world.state();
+        {
+            let mut flow = state.flow.lock().unwrap();
+            flow.ordered.insert((project, "T1".to_string()));
+            assert!(flow.record_progress_reminder(project, "T1", &["c2: Lote 2".to_string()]));
+        }
+
+        save_pending(world.app.handle(), &state).unwrap();
+        {
+            let flow = state.flow.lock().unwrap();
+            assert!(flow.ordered.is_empty());
+            assert!(flow.reminded.is_empty());
+        }
+
+        restore_pending(world.app.handle()).unwrap();
+        let mut flow = state.flow.lock().unwrap();
+        assert!(flow.ordered.contains(&(project, "T1".to_string())));
+        assert!(
+            !flow.record_progress_reminder(project, "T1", &["c2: Lote 2".to_string()]),
+            "histórico de pendências lembradas deve sobreviver ao reinício"
+        );
+        assert!(
+            flow.record_progress_reminder(project, "T1", &["c3: Validação".to_string()]),
+            "progresso após o reinício deve permitir novo lembrete"
+        );
     }
 
     #[tokio::test]
@@ -2159,6 +2353,7 @@ mod orchestration_continuity {
                 tools: vec![tool("a")],
                 current_step_label: Some("Lendo".to_string()),
                 plan: Some(TurnPlan { explanation: None, steps: vec![step("1")] }),
+                user_reply: None,
             },
             TurnActivity {
                 thinking_ms: Some(50),
@@ -2166,6 +2361,7 @@ mod orchestration_continuity {
                 tools: vec![tool("b")],
                 current_step_label: Some(" ".to_string()),
                 plan: Some(TurnPlan { explanation: Some("porque".to_string()), steps: vec![step("2")] }),
+                user_reply: None,
             },
             TurnActivity {
                 thinking_text: Some("pensei C".to_string()),
@@ -2281,6 +2477,7 @@ mod orchestration_continuity {
             item_id: item.map(str::to_string),
             channel_id: None,
             text: text.to_string(),
+            feedback: false,
         }
     }
 

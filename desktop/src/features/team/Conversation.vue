@@ -74,8 +74,7 @@ const hasVisibleElements = computed(
   () =>
     feed.timeline.length > 0 ||
     inbox.hasCards.value ||
-    pending.liveRuns.value.length > 0 ||
-    pending.quietGroups.value.length > 0 ||
+    pending.runs.value.length > 0 ||
     (feed.screen.kind === 'triage' && backlog.triagingIds.size > 0) ||
     (feed.screen.kind === 'logs' && logs.items.length > 0),
 )

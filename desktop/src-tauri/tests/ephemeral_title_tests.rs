@@ -1,4 +1,4 @@
-use super::{extract_thread_title, fallback_title_from_text};
+use super::{extract_thread_title, title_from_request};
 
 #[test]
 fn extracts_and_strips_thread_title_tag() {
@@ -7,7 +7,7 @@ fn extracts_and_strips_thread_title_tag() {
     assert_eq!(title.as_deref(), Some("Configurar Blender MCP"));
     assert_eq!(body, "Sim, instale o uv primeiro.");
     assert_eq!(
-        fallback_title_from_text("Como instalar Blender MCP no Claude?").as_deref(),
+        title_from_request("Como instalar Blender MCP no Claude?").as_deref(),
         Some("Como instalar Blender MCP no Claude?")
     );
 }

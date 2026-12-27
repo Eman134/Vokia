@@ -20,6 +20,7 @@ mod emit;
 pub(crate) mod ephemeral_context;
 mod ephemeral_decision;
 pub(crate) mod ephemeral_direct;
+pub(crate) mod ephemeral_segment;
 mod ephemeral_session;
 pub(crate) mod instruction_excerpt;
 pub(crate) mod project_instructions;
@@ -92,5 +93,6 @@ pub(crate) use flow::{
     queue_metrics, restore_flow_queue, stop_agent_turn, stop_task_flow, QueueMetricsSnapshot,
 };
 pub(crate) use flow::base_agent;
+pub use flow::ConfirmationBatches;
 pub(crate) use session_pool::{schedule_preload, spawn_idle_reaper, SessionPool};
 pub(crate) use validation::return_task;

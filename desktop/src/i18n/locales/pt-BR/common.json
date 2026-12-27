@@ -100,6 +100,7 @@
       "hidden": "Traga de volta por este botão"
     },
     "opensInPanel": "Abre no panel",
+    "changedFiles": "{count} arquivo alterado | {count} arquivos alterados",
     "visibleTitle": "Páginas",
     "showPage": "Mostrar {page}",
     "hidePage": "Ocultar {page}"

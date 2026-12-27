@@ -198,7 +198,7 @@ function tabClasses(path: string): string[] {
           data-testid="editor-layout-collapse"
           :aria-label="t('sidePanel.hide')"
           :class="ICON_BUTTON_CLASSES"
-          @click="panel.hide()"
+          @click="panel.hideColumn()"
         >
           <UiIcon :path="ICONS.collapse" :size="13" />
         </button>

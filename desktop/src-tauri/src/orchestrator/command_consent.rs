@@ -123,6 +123,22 @@ pub(crate) fn is_pending(state: &AppState, id: u64) -> Result<bool, FlowError> {
     Ok(pending.contains_key(&id))
 }
 
+pub(crate) fn requester(state: &AppState, id: u64) -> Result<Option<(Agent, ExecutionOrigin)>, FlowError> {
+    let pending = state
+        .pending_command_confirmations
+        .lock()
+        .map_err(|_| FlowError::DecisionsPoisoned)?;
+    Ok(pending.get(&id).map(|entry| (entry.agent.clone(), entry.origin.clone())))
+}
+
+pub(crate) fn has_pending_from(state: &AppState, (agent, origin): &(Agent, ExecutionOrigin)) -> Result<bool, FlowError> {
+    let pending = state
+        .pending_command_confirmations
+        .lock()
+        .map_err(|_| FlowError::DecisionsPoisoned)?;
+    Ok(pending.values().any(|entry| entry.agent == *agent && entry.origin == *origin))
+}
+
 pub(crate) fn discard(state: &AppState, id: u64) {
     if let Ok(mut pending) = state.pending_command_confirmations.lock() {
         pending.remove(&id);

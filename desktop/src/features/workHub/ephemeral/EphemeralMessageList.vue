@@ -29,6 +29,7 @@ import EphemeralPendingBlock from './EphemeralPendingBlock.vue'
 import EphemeralQueuedList from './EphemeralQueuedList.vue'
 import EphemeralSenderAvatar from './EphemeralSenderAvatar.vue'
 import { roomProviderLabel } from './roomTurnTarget'
+import UserReplyNote from './UserReplyNote.vue'
 import {
   parseEphemeralActivity,
   parseEphemeralUsage,
@@ -321,6 +322,7 @@ const roomDecisions = computed(() =>
             </button>
           </div>
           <TurnUsageNotices :usage="parsedUsages.get(msg.id)" :agent="senderDisplayName(msg)" />
+          <UserReplyNote v-if="parsedActivities.get(msg.id)?.userReply" :text="parsedActivities.get(msg.id)!.userReply!" />
           <TurnPlanCard
             v-if="parsedActivities.get(msg.id)?.plan?.steps.length"
             :plan="parsedActivities.get(msg.id)!.plan!"
@@ -354,7 +356,7 @@ const roomDecisions = computed(() =>
     <!-- Estado do agente respondendo em tempo real -->
     <EphemeralPendingBlock
       v-for="turn in speaking"
-      :key="`speaking-${turn.targetAgentId}`"
+      :key="`speaking-${turn.targetAgentId}-${turn.startedAt}`"
       :room-id="roomId"
       :pending-turn="turn"
       :provider-id="providerId"

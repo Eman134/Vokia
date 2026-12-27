@@ -3,15 +3,16 @@ use tauri::AppHandle;
 use crate::agents::{Agent, AgentProfile};
 use crate::claude::{ClaudeError, TurnUsage};
 use crate::events::VokiaEvent;
+use crate::permissions::ExecutionMode;
 use crate::providers::ModelTier;
 use crate::state::AppState;
-use crate::usage::UsageLimitReturn;
 
 use super::super::emit::emit;
 use super::super::error::FlowError;
 use super::super::fallback::{
-    emit_overrides_changed, handle_provider_auth_or_billing, mark_cooldown, now_millis_u64, schedule_limit_return,
-    LlmTarget, OverrideReason, ResolvedCandidate, TemporaryOverride, DEFAULT_COOLDOWN_SECS,
+    handle_provider_auth_or_billing, install_override, mark_cooldown, now_millis_u64, offer_switch,
+    schedule_limit_return, AgentStop, LlmTarget, OverrideReason, ResolvedCandidate, SwitchOffer, SwitchPlace,
+    TemporaryOverride, DEFAULT_COOLDOWN_SECS,
 };
 
 // Primeiro provedor que bateu no limite: é para ele que o agente volta quando o limite libera.
@@ -20,6 +21,16 @@ struct LimitedOrigin {
     model: String,
     tier: Option<ModelTier>,
     release_at_ms: u64,
+}
+
+// Turno que terminou sem provedor: o que é preciso para perguntar ao usuário onde continuar.
+pub(in crate::orchestrator) struct StoppedTurn {
+    pub place: SwitchPlace,
+    pub mode: ExecutionMode,
+    // Nenhum candidato chegou a ser tentado: a cadeia já estava esgotada antes do turno.
+    pub untried: bool,
+    pub request: Option<String>,
+    pub cwd_override: Option<String>,
 }
 
 // Percorre os provedores de um agente: decide se a falha de um candidato passa ao seguinte e registra o substituto.
@@ -34,6 +45,7 @@ pub(in crate::orchestrator) struct Failover<'a> {
     expires_at: Option<u64>,
     original_limited: Option<LimitedOrigin>,
     pub(super) failed_from: Option<(String, String)>,
+    stopped_at: Option<(String, String)>,
 }
 
 impl<'a> Failover<'a> {
@@ -54,6 +66,7 @@ impl<'a> Failover<'a> {
             expires_at: None,
             original_limited: None,
             failed_from: None,
+            stopped_at: None,
         }
     }
 
@@ -88,6 +101,7 @@ impl<'a> Failover<'a> {
         err: FlowError,
     ) -> Result<(), FlowError> {
         let (app, state) = (self.app, self.state);
+        self.stopped_at = Some((candidate.cli.clone(), candidate.model.clone()));
         if let Some((err_provider, reason)) = err.auth_or_billing() {
             let target_provider = err_provider.unwrap_or(&candidate.cli).to_string();
             handle_provider_auth_or_billing(app, state, &target_provider, &reason);
@@ -105,9 +119,9 @@ impl<'a> Failover<'a> {
             let resets_at = err.usage_limit().map(|l| l.resets_at).filter(|&r| r > 0);
             let limit_entry = state.usage.mark_limit_reached(&candidate.cli, &candidate.model, resets_at, now_ms);
             schedule_limit_return(app.clone(), limit_entry.release_at_ms);
+            self.limited(candidate, limit_entry.release_at_ms);
             if can_failover {
                 mark_cooldown(state, &candidate.cli, &candidate.model);
-                self.limited(candidate, limit_entry.release_at_ms);
                 return Ok(());
             }
         } else if err.is_model_unavailable() && can_failover {
@@ -136,7 +150,9 @@ impl<'a> Failover<'a> {
             .lock()
             .unwrap_or_else(|e| e.into_inner())
             .get(self.agent)
-            .is_some_and(|active| active.cli == candidate.cli && active.model == candidate.model)
+            .is_some_and(|active| {
+                active.cli == candidate.cli && (active.model == candidate.model || active.original_cli != active.cli)
+            })
     }
 
     pub(in crate::orchestrator) fn stamp_usage(&self, usage: &mut TurnUsage, candidate: &ResolvedCandidate, idx: usize) {
@@ -154,7 +170,6 @@ impl<'a> Failover<'a> {
         let Some(reason) = self.reason else {
             return;
         };
-        let (app, state) = (self.app, self.state);
         let (original_cli, original_model, original_tier) = self.original_target();
         let temporary = TemporaryOverride {
             agent: self.agent.clone(),
@@ -163,32 +178,73 @@ impl<'a> Failover<'a> {
             model_tier: candidate.model_tier,
             reasoning_effort: candidate.reasoning_effort.clone(),
             command: candidate.command.clone(),
-            original_cli: original_cli.clone(),
-            original_model: original_model.clone(),
+            original_cli,
+            original_model,
             original_tier,
             original_reasoning_effort: self.profile.reasoning_effort.clone(),
             reason,
             applied_at: now_millis_u64(),
             expires_at: self.expires_at,
         };
-        state
-            .temporary_overrides
-            .lock()
-            .unwrap_or_else(|e| e.into_inner())
-            .insert(self.agent.clone(), temporary);
-        if let (OverrideReason::UsageLimit, Some(limited)) = (reason, self.original_limited.as_ref()) {
-            state.usage.register_limit_return(UsageLimitReturn {
-                agent: self.agent.clone(),
-                original_provider_id: original_cli,
-                original_model,
-                original_tier,
-                fallback_provider_id: candidate.cli.clone(),
-                fallback_model: candidate.model.clone(),
-                release_at_ms: limited.release_at_ms,
-            });
-            schedule_limit_return(app.clone(), limited.release_at_ms);
+        let release_at_ms = self.original_limited.as_ref().map(|limited| limited.release_at_ms);
+        install_override(self.app, self.state, temporary, release_at_ms);
+    }
+
+    // A falha do turno segue para a conversa de qualquer jeito: não conseguir perguntar só fica registrado.
+    pub(in crate::orchestrator) fn offer_switch(&self, turn: StoppedTurn, error: &FlowError) {
+        let provider_failed = matches!(error, FlowError::ProviderDisabled { .. })
+            || error.is_limit()
+            || error.is_model_unavailable()
+            || error.auth_or_billing().is_some();
+        if !turn.untried && !provider_failed {
+            return;
         }
-        emit_overrides_changed(app, state);
+        let Some((failed, stop)) = self.stop_point(turn.untried) else {
+            return;
+        };
+        let reason = if turn.untried {
+            crate::i18n::text(crate::i18n::locale_from_app(self.app), "claudeError.limitSummary").to_string()
+        } else {
+            error.user_message_in(crate::i18n::locale_from_app(self.app))
+        };
+        let offered = offer_switch(SwitchOffer {
+            app: self.app,
+            state: self.state,
+            agent: self.agent,
+            profile: Some(self.profile),
+            place: turn.place,
+            mode: turn.mode,
+            failed,
+            stop: Some(stop),
+            request: turn.request,
+            cwd_override: turn.cwd_override,
+            reason,
+        });
+        if let Err(failure) = offered {
+            crate::diagnostics::log_warn!("[provider_switch] {}: {failure}", self.agent);
+        }
+    }
+
+    // Sem tentativa, só o limite ainda ativo no provedor de origem explica a cadeia vazia.
+    fn stop_point(&self, untried: bool) -> Option<((String, String), AgentStop)> {
+        let (cli, model, tier) = self.original_target();
+        let stop = |model: String, reason, release_at_ms| AgentStop {
+            cli: cli.clone(),
+            model,
+            tier,
+            reasoning_effort: self.profile.reasoning_effort.clone(),
+            reason,
+            release_at_ms,
+        };
+        if untried {
+            let limit = self.state.usage.active_limit(&cli, now_millis_u64())?;
+            let failed = (cli.clone(), limit.model.clone());
+            return Some((failed, stop(limit.model, OverrideReason::UsageLimit, Some(limit.release_at_ms))));
+        }
+        let failed = self.stopped_at.clone()?;
+        let reason = self.reason.unwrap_or(OverrideReason::ModelUnavailable);
+        let release_at_ms = self.original_limited.as_ref().map(|limited| limited.release_at_ms);
+        Some((failed, stop(model, reason, release_at_ms)))
     }
 
     fn original_target(&self) -> (String, String, Option<ModelTier>) {

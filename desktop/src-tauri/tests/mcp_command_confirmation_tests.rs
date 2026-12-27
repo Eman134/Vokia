@@ -191,6 +191,74 @@ fn aprovar_executa_o_comando_e_o_agente_continua_com_o_resultado() {
     );
 }
 
+// Falhas cobertas: um turno por cartão respondido; desfecho perdido quando o outro cartão é ignorado ou fica sem
+// resposta.
+fn two_confirmations(world: &World, sandbox: &Sandbox, who: &Caller) -> (u64, u64) {
+    let first = request_confirmation(world, who, "create_project", create_project_args(&sandbox.folder("um")));
+    let second = request_confirmation(world, who, "create_project", create_project_args(&sandbox.folder("dois")));
+    (first, second)
+}
+
+fn wait_for_resume(sandbox: &Sandbox) -> String {
+    let deadline = std::time::Instant::now() + std::time::Duration::from_secs(30);
+    while !sandbox.received().contains("create_project") {
+        assert!(std::time::Instant::now() < deadline, "o agente nunca foi retomado");
+        std::thread::sleep(std::time::Duration::from_millis(50));
+    }
+    sandbox.received()
+}
+
+#[test]
+fn cartoes_do_mesmo_agente_respondidos_juntos_retomam_num_turno_so() {
+    let _creation = exclusive_creation();
+    let world = world();
+    let sandbox = Sandbox::new();
+    let (_, ember) = setup(&world, &sandbox);
+    let (first, second) = two_confirmations(&world, &sandbox, &ember);
+
+    answer(&world, first, COMMAND_CONFIRM_ALLOW);
+    assert!(project_named(&world, NEW_PROJECT), "a aprovação executa na hora, sem esperar o outro cartão");
+    assert_eq!(sandbox.received(), "", "o agente espera o outro cartão");
+
+    answer(&world, second, COMMAND_CONFIRM_DENY);
+    let received = sandbox.received();
+    let resumes: Vec<&str> = received.lines().filter(|line| line.contains("create_project")).collect();
+    assert_eq!(resumes.len(), 1, "um turno só: {received}");
+    assert!(resumes[0].contains(NEW_PROJECT), "leva o resultado do aprovado: {received}");
+    assert!(
+        resumes[0].contains("recusou") || resumes[0].contains("declined"),
+        "e a recusa do outro: {received}"
+    );
+}
+
+#[test]
+fn ignorar_o_ultimo_cartao_libera_o_desfecho_que_esperava() {
+    let _creation = exclusive_creation();
+    let world = world();
+    let sandbox = Sandbox::new();
+    let (_, ember) = setup(&world, &sandbox);
+    let (first, second) = two_confirmations(&world, &sandbox, &ember);
+
+    answer(&world, first, COMMAND_CONFIRM_ALLOW);
+    crate::orchestrator::dismiss_decision(world.app.handle(), &world.app.state::<AppState>(), second).expect("ignorar");
+
+    assert!(wait_for_resume(&sandbox).contains(NEW_PROJECT));
+}
+
+#[test]
+fn cartao_sem_resposta_nao_prende_o_desfecho_do_outro() {
+    let _creation = exclusive_creation();
+    let world = world();
+    let sandbox = Sandbox::new();
+    let (_, ember) = setup(&world, &sandbox);
+    let (first, _) = two_confirmations(&world, &sandbox, &ember);
+
+    answer(&world, first, COMMAND_CONFIRM_ALLOW);
+    assert_eq!(sandbox.received(), "");
+
+    assert!(wait_for_resume(&sandbox).contains(NEW_PROJECT));
+}
+
 #[test]
 fn recusar_nao_executa_e_o_agente_continua_sabendo_da_recusa() {
     let world = world();

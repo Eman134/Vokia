@@ -8,7 +8,8 @@ use crate::agents::Agent;
 use crate::db::{DbError, DbState, SETTING_PENDING_ORCHESTRATION};
 use crate::diagnostics::guard_step;
 use crate::state::{
-    AppState, DeferredWake, HeldRequest, RequestContext, WaitingDelegation, WaitingReason,
+    AppState, DeferredWake, HeldRequest, PendingReminder, RequestContext, WaitingDelegation,
+    WaitingReason,
 };
 
 use super::super::task_card::{self, PausedRequest};
@@ -26,6 +27,23 @@ struct PendingOrchestration {
     deferred_wakes: Vec<SavedWake>,
     held_requests: Vec<HeldRequest>,
     paused_requests: Vec<PausedRequest>,
+    ordered: Vec<SavedCardOrder>,
+    reminded: Vec<SavedReminder>,
+}
+
+#[derive(Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+struct SavedCardOrder {
+    project_id: i64,
+    item_id: String,
+}
+
+#[derive(Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+struct SavedReminder {
+    project_id: i64,
+    item_id: String,
+    reminder: PendingReminder,
 }
 
 #[derive(Serialize, Deserialize)]
@@ -52,6 +70,8 @@ impl PendingOrchestration {
             && self.deferred_wakes.is_empty()
             && self.held_requests.is_empty()
             && self.paused_requests.is_empty()
+            && self.ordered.is_empty()
+            && self.reminded.is_empty()
     }
 
     fn projects(&self) -> BTreeSet<i64> {
@@ -88,6 +108,29 @@ fn snapshot(state: &AppState) -> PendingOrchestration {
             }));
         }
         pending.held_requests = flow.held_requests.clone();
+        pending.ordered = flow
+            .ordered
+            .iter()
+            .map(|(project_id, item_id)| SavedCardOrder {
+                project_id: *project_id,
+                item_id: item_id.clone(),
+            })
+            .collect();
+        pending
+            .ordered
+            .sort_by(|a, b| a.project_id.cmp(&b.project_id).then_with(|| a.item_id.cmp(&b.item_id)));
+        pending.reminded = flow
+            .reminded
+            .iter()
+            .map(|((project_id, item_id), reminder)| SavedReminder {
+                project_id: *project_id,
+                item_id: item_id.clone(),
+                reminder: reminder.clone(),
+            })
+            .collect();
+        pending
+            .reminded
+            .sort_by(|a, b| a.project_id.cmp(&b.project_id).then_with(|| a.item_id.cmp(&b.item_id)));
     }
     pending
 }
@@ -115,6 +158,8 @@ pub(crate) fn save_pending(app: &AppHandle, state: &AppState) -> Result<(), DbEr
         flow.waiting.clear();
         flow.deferred_wakes.clear();
         flow.held_requests.clear();
+        flow.ordered.clear();
+        flow.reminded.clear();
     }
     Ok(())
 }
@@ -186,6 +231,13 @@ pub(crate) fn restore_pending(app: &AppHandle) -> Result<(), DbError> {
         for mut held in pending.held_requests {
             held.context.batch = None;
             flow.held_requests.push(held);
+        }
+        for order in pending.ordered {
+            flow.ordered.insert((order.project_id, order.item_id));
+        }
+        for entry in pending.reminded {
+            flow.reminded
+                .insert((entry.project_id, entry.item_id), entry.reminder);
         }
     }
     let mut paused_requests = pending.paused_requests;

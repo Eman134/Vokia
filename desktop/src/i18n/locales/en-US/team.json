@@ -289,7 +289,8 @@
       "waitingPermission": "waiting for permission",
       "waiting": "waiting",
       "working": "working",
-      "runningTasks": "Running tasks",
+      "workingOn": "Working on",
+      "waitingOn": "Waiting on",
       "openNowTab": "Open Happening now tab"
     },
     "commands": {
@@ -727,6 +728,8 @@
     "messageSending": "Sending…",
     "agentSending": "Sending…",
     "agentResponding": "Responding…",
+    "replyToYou": "Replying to you",
+    "messageWaitsCommand": "Message delivered. {name} will read it as soon as the current command finishes.",
     "interruptedBy": "{name} was interrupted",
     "resumeTurn": "Resume",
     "stop": "Stop",

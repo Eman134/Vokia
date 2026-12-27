@@ -103,10 +103,13 @@ fn never_pairs_the_room_default_provider_with_the_agent_model() {
             origin_repo: None,
         })
         .expect("project");
-    db.seed_project_agents_if_empty(project.id, &[ember]).expect("agent");
+    let mut scribe = ember.clone();
+    scribe.id = crate::agents::Agent::from_stored("scribe").expect("id");
+    scribe.name = "Scribe".into();
+    db.seed_project_agents_if_empty(project.id, &[scribe]).expect("agent");
     let mut room = sample_room(vec![EphemeralMember {
         project_id: None,
-        agent_id: "ember".into(),
+        agent_id: "scribe".into(),
         agent_name: None,
         avatar: None,
     }]);

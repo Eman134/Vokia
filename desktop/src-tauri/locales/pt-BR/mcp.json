@@ -112,6 +112,9 @@
       "description": "Executa comando de app_commands_list."
     }
   },
+  "mcpFrequentTools": {
+    "header": "Schemas das ferramentas mais usadas do servidor vokia. Chame-as direto, sem ler antes os arquivos de schema delas; para as demais, leia o schema primeiro."
+  },
   "mcpResults": {
     "titleTooLong": "O título do card passa de 200 caracteres.",
     "systemFailure": "Não foi possível acessar o backlog agora. Tente de novo mais tarde.",

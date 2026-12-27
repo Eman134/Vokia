@@ -24,7 +24,7 @@ use super::super::project_context::{
 use super::super::prompts::{interpreter_role, no_names};
 use super::super::runs::auto_pause_on_limit;
 use super::super::session_pool::ExchangeSessions;
-use super::super::turns::{first_speaker, run_turns, with_cache, Exchange, USER_LABEL};
+use super::super::turns::{first_speaker, run_turns, with_cache, Exchange, ExchangeOutcome, USER_LABEL};
 use super::channel::{find_channel, with_channel_note};
 use super::lifecycle::load_orchestration;
 use super::workspace::{attachments_dir, working_dir};
@@ -53,7 +53,7 @@ pub(super) async fn run_exchange(
     key: SessionKey,
     team: &Team,
     request: ExchangeRequest<'_>,
-) -> Result<TaskOutcome, FlowError> {
+) -> Result<ExchangeOutcome, FlowError> {
     // Lock por instância + card: réplicas, agentes ou cards distintos rodam em paralelo no mesmo projeto.
     let thread_key = format!("agent:{}:{}", key.agent, request.item_id.unwrap_or(""));
     let task = state.sessions.task_lock(key.project_id, &thread_key);
@@ -71,7 +71,7 @@ async fn exchange_turns(
     sessions: &mut ExchangeSessions<'_>,
     team: &Team,
     request: ExchangeRequest<'_>,
-) -> Result<TaskOutcome, FlowError> {
+) -> Result<ExchangeOutcome, FlowError> {
     let ExchangeRequest {
         request: raw_request,
         item_id,
@@ -137,6 +137,7 @@ async fn exchange_turns(
         },
         project_context: &context,
         request,
+        original_request: raw_request,
         user_request: user_authored.then_some(raw_request),
         item_id,
         channel_id,
@@ -150,14 +151,14 @@ async fn exchange_turns(
     };
     let result = run_turns(&exchange, sessions, &mut transcript).await;
     let outcome = match &result {
-        Ok(outcome) => *outcome,
+        Ok(exchange_outcome) => exchange_outcome.outcome,
         Err(error) if error.is_limit() && auto_pause_on_limit(app) => TaskOutcome::Paused,
         Err(_) => TaskOutcome::Failed,
     };
     let closed = close_task(state, key.project_id, outcome, transcript);
-    result?;
+    let exchange_outcome = result?;
     closed?;
-    Ok(outcome)
+    Ok(exchange_outcome)
 }
 
 async fn interpret_task(

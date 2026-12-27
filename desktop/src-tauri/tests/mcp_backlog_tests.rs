@@ -1155,6 +1155,102 @@ fn artefato_criado_por_comando_do_app_manda_o_cartao_para_a_conversa() {
 }
 
 #[test]
+fn entidades_criadas_por_comando_do_app_e_memoria_mandam_marcador_de_redirecionamento() {
+    let world = world();
+    let project = world.project("entity_redirect_markers");
+    let argo = world.agent("argo", "Argo", project);
+    let find_marker = |entity_type: &str, needle: &str| {
+        argo.slot
+            .lock()
+            .confirmations
+            .iter()
+            .find(|marker| {
+                marker.starts_with("<!-- vokia:card:")
+                    && marker.contains(&format!("\"type\":\"{entity_type}\""))
+                    && marker.contains(needle)
+            })
+            .cloned()
+    };
+
+    let card = world.command(
+        &argo,
+        "create_backlog_item",
+        json!({ "request": { "title": "Ajustar seleção de projeto", "origin": "conversa" } }),
+    );
+    assert!(!card.is_error, "{}", card.text);
+    assert!(
+        find_marker("backlog", "Ajustar seleção de projeto").is_some(),
+        "card criado via create_backlog_item deve gerar marcador"
+    );
+
+    let channel = world.command(
+        &argo,
+        "create_channel",
+        json!({ "name": "onboarding", "members": ["argo", "lumen"] }),
+    );
+    assert!(!channel.is_error, "{}", channel.text);
+    assert!(
+        find_marker("channel", "onboarding").is_some(),
+        "canal criado deve gerar marcador"
+    );
+
+    let milestone = world.command(
+        &argo,
+        "create_sprint",
+        json!({ "name": "Entrega 1" }),
+    );
+    assert!(!milestone.is_error, "{}", milestone.text);
+    assert!(
+        find_marker("milestone", "Entrega 1").is_some(),
+        "milestone criado deve gerar marcador"
+    );
+
+    let group = world.command(
+        &argo,
+        "create_artifact_group",
+        json!({ "name": "Specs" }),
+    );
+    assert!(!group.is_error, "{}", group.text);
+    assert!(
+        find_marker("artifact_group", "Specs").is_some(),
+        "grupo de artefatos criado deve gerar marcador"
+    );
+
+    let role = world.command(
+        &argo,
+        "role_create",
+        json!({ "draft": { "name": "Revisor UX", "description": "Revê fluxos", "instructions": "Foque em clareza." } }),
+    );
+    assert!(!role.is_error, "{}", role.text);
+    assert!(
+        find_marker("role", "Revisor UX").is_some(),
+        "papel criado deve gerar marcador"
+    );
+
+    let memory = world.command(
+        &argo,
+        "save_project_memory",
+        json!({ "fact": "Projeto usa Tailwind v4 com tokens semânticos" }),
+    );
+    assert!(!memory.is_error, "{}", memory.text);
+    assert!(
+        find_marker("memory", "Projeto usa Tailwind v4").is_some(),
+        "memória salva via comando deve gerar marcador"
+    );
+
+    let graph_memory = world.call(
+        &argo,
+        "memory_graph_save",
+        json!({ "fact": "Navegação lateral não desmarca projeto ao clicar duas vezes" }),
+    );
+    assert!(!graph_memory.is_error, "{}", graph_memory.text);
+    assert!(
+        find_marker("memory", "Navegação lateral").is_some(),
+        "memória salva via memory_graph_save deve gerar marcador"
+    );
+}
+
+#[test]
 fn worker_lista_so_as_ferramentas_de_trabalho_e_coordenador_lista_todas() {
     let world = world();
     let project = world.project("a");

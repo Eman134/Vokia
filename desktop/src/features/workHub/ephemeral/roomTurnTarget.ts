@@ -1,19 +1,14 @@
+import { knownProviderLabel } from '../../providers/providerLabels'
 import { findAgentMentions } from '../../team/agentMentions'
 import type { useRoster } from '../../team/useRoster'
 import type { EphemeralRoom } from './ephemeralApi'
 import type { PendingTurnTarget } from './ephemeralTurnState'
 
-const PROVIDER_LABELS: Record<string, string> = {
-  claude: 'Claude',
-  codex: 'Codex',
-  gemini: 'Gemini',
-  opencode: 'OpenCode',
-  antigravity: 'Antigravity',
-}
+const DEFAULT_PROVIDER_ID = 'claude'
 
 export function roomProviderLabel(providerId: string | null): string {
-  if (!providerId) return PROVIDER_LABELS.claude
-  return PROVIDER_LABELS[providerId.toLowerCase()] ?? providerId
+  const id = providerId || DEFAULT_PROVIDER_ID
+  return knownProviderLabel(id) ?? id
 }
 
 export function isDirectProviderRoom(room: Pick<EphemeralRoom, 'members'>): boolean {
@@ -27,7 +22,7 @@ export function roomTurnTarget(
   roster: ReturnType<typeof useRoster>,
 ): PendingTurnTarget {
   if (isDirectProviderRoom(room)) {
-    const providerId = room.providerId || 'claude'
+    const providerId = room.providerId || DEFAULT_PROVIDER_ID
     return {
       targetAgentId: providerId,
       targetAgentName: roomProviderLabel(providerId),

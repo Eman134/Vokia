@@ -376,6 +376,7 @@ fn finish_check_dispara_ate_3_vezes_sem_evidencia_e_conclui_com_evidencia() {
         thinking_text: None,
         current_step_label: None,
         plan: None,
+        user_reply: None,
         tools: vec![ToolActivity {
             call_id: "c1".to_string(),
             name: "Bash".to_string(),

@@ -18,33 +18,37 @@ const { t } = useI18n()
 const work = useGlobalWork()
 const activeTurns = useActiveTurns()
 const prefs = useAppPreferences()
-// Com os avatares agrupados na barra, um segundo "+N" ao lado confundiria: fica só a seta que abre a lista.
+// Com os avatares agrupados na barra, um segundo "+N" ao lado confundiria: os próprios avatares abrem a lista.
 const grouped = computed(() => prefs.actionBarShowFlame && activeTurns.agents.length >= 2)
+const countsRunning = computed(() => work.runningElsewhere > 0 && !grouped.value)
+const showsTrigger = computed(() => work.needsYou.length > 0 || countsRunning.value)
 const headingId = useId()
 const groups = computed(() => groupWorkByProject(work.needsYou, work.running))
 const openState = ref(false)
 const root = ref<HTMLElement>()
 const trigger = ref<HTMLElement>()
+const opener = ref<HTMLElement>()
 const panel = ref<HTMLElement>()
 const visible = computed(() => work.needsYou.length > 0 || work.runningElsewhere > 0)
 const anchored = useAnchoredPopover({
-  anchor: () => trigger.value,
+  anchor: () => trigger.value ?? opener.value,
   panel,
   active: () => openState.value,
   placement: () => 'up',
-  align: () => 'center',
+  align: () => (trigger.value ? 'center' : 'left'),
   gap: 12,
   estimatedWidth: 416,
 })
 
 function close(): void {
   openState.value = false
-  trigger.value?.focus()
+  const target = trigger.value ?? opener.value
+  target?.focus()
 }
 
 useDismiss({
   active: () => openState.value,
-  roots: () => [root.value, panel.value],
+  roots: () => [root.value, panel.value, opener.value],
   onOutside: () => (openState.value = false),
   onEscape: close,
 })
@@ -54,11 +58,12 @@ watch(visible, (isVisible) => {
   if (!isVisible) openState.value = false
 })
 
-function show(): void {
-  if (visible.value) openState.value = true
+function toggleFrom(element: HTMLElement): void {
+  opener.value = element
+  if (visible.value) openState.value = !openState.value
 }
 
-defineExpose({ show })
+defineExpose({ toggleFrom })
 
 function open(item: GlobalWorkItem): void {
   openState.value = false
@@ -67,8 +72,9 @@ function open(item: GlobalWorkItem): void {
 </script>
 
 <template>
-  <span v-if="visible" ref="root" class="inline-flex shrink-0">
+  <span v-if="visible" ref="root" :class="showsTrigger ? 'inline-flex shrink-0' : 'contents'">
     <button
+      v-if="showsTrigger"
       ref="trigger"
       type="button"
       data-testid="global-status"
@@ -78,18 +84,7 @@ function open(item: GlobalWorkItem): void {
       :title="t('sidebar.now.title')"
       @click="openState = !openState"
     >
-      <template v-if="work.runningElsewhere > 0">
-        <svg
-          v-if="grouped"
-          class="size-3.5 fill-none stroke-current stroke-2 text-muted"
-          viewBox="0 0 24 24"
-          role="img"
-          :aria-label="t('sidebar.now.runningElsewhere', { count: work.runningElsewhere })"
-        >
-          <path d="m6 15 6-6 6 6" />
-        </svg>
-        <span v-else class="text-muted" :aria-label="t('sidebar.now.runningElsewhere', { count: work.runningElsewhere })">+{{ work.runningElsewhere }}</span>
-      </template>
+      <span v-if="countsRunning" class="text-muted" :aria-label="t('sidebar.now.runningElsewhere', { count: work.runningElsewhere })">+{{ work.runningElsewhere }}</span>
       <span v-if="work.needsYou.length > 0" class="font-semibold whitespace-nowrap text-accent">{{ t('sidebar.now.waiting', { count: work.needsYou.length }) }}</span>
     </button>
     <Teleport to="body">

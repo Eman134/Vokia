@@ -16,7 +16,7 @@ mod gates;
 mod human_wait;
 
 pub(super) use exchange::Exchange;
-pub(super) use turn_loop::run_turns;
+pub(super) use turn_loop::{run_turns, ExchangeOutcome};
 pub(super) use decisions::{open_decision, open_decision_returning_id};
 pub(super) use passages::{briefed_text_delegation, count_passage, edge_passages, record_passage};
 pub(super) use turn::first_speaker;

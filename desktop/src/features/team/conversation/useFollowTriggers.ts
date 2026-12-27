@@ -26,7 +26,7 @@ export function useFollowTriggers(scroll: ConversationScroll, inbox: ScreenInbox
       () => feed.timeline.length,
       () => inbox.permissions.value.length,
       () => pending.agents.value.map((agent) => agent.id).join(','),
-      () => pending.liveRuns.value.reduce((total, run) => total + run.activity.tools.length, 0),
+      () => pending.runs.value.reduce((total, run) => total + (run.activity?.tools.length ?? 0), 0),
       () => feed.screen,
       thinkingSeq,
       planStamps,

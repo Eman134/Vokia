@@ -61,7 +61,7 @@ async function nowPanel(evidence) {
 async function foreignProjectChannel() {
   const folder = mkdtempSync(join(tmpdir(), 'vokia-e2e-outro-'))
   const other = await must('create_project', { input: { name: 'Outro projeto', symbol: 'folder', description: '', origin: { kind: 'folder', path: folder } } })
-  const channel = await must('create_channel', { projectId: other.id, name: 'suporte', members: ['ember'] })
+  const channel = await must('create_channel', { projectId: other.id, name: 'suporte', members: ['ember', 'argo'] })
   return { projectId: other.id, channelId: channel.id, folder }
 }
 
@@ -152,6 +152,36 @@ async function scenario(projectId) {
   await screenshot('06-conector')
 }
 
+// Falhas cobertas: provedor direto com avatar de agente sorteado e nome cru na decisão ou na ActionBar, e agente do elenco trocado por logo.
+async function directProviderScenario() {
+  const draft = { kind: 'chat', projectId: null, instructions: '', isTemporary: false, model: null }
+  const direct = await must('create_ephemeral_room', { draft: { ...draft, title: 'Direto no Claude', providerId: 'claude', members: [] } })
+  const team = await must('create_ephemeral_room', {
+    draft: { ...draft, title: 'Com o Argo', providerId: null, members: [{ projectId: null, agentId: 'argo', agentName: 'Argo' }] },
+  })
+  await must('append_ephemeral_message', { roomId: direct.id, fromAgent: 'claude', toAgent: 'user', text: 'Há dois caminhos.' })
+  await evaluate(`${STORE('ephemeral')}.loadRooms().then(() => true)`)
+  await openRoom(direct.id)
+  await evaluate(`${STORE('ephemeral')}.loadMessages(${JSON.stringify(direct.id)}).then(() => true)`)
+  const speakIn = (roomId, agentId, agentName) =>
+    emit('ephemeral:turn-agent', { roomId, agentId, agentName, providerId: 'claude', model: 'opus', branch: false })
+  await speakIn(direct.id, 'claude', 'Claude')
+  await speakIn(team.id, 'argo', 'Argo')
+  await vokia({ type: 'decision', id: 9801, agent: 'claude', kind: 'escolha', title: 'Quando restaurar?', detail: '', options: ['Agora', 'Depois'], projectId: null, itemId: null, roomId: direct.id })
+
+  const card = testId('decision-card-decisao-9801')
+  await waitUntil(() => count(card), TIMEOUT_MS)
+  check('provedor direto: a decisão traz o logo do provedor', (await count(`${card} [data-provider-avatar=claude]`)) === 1)
+  const cardText = await evaluate(`document.querySelector(${JSON.stringify(card)})?.innerText ?? ''`)
+  check('provedor direto: a decisão traz o nome do provedor', cardText.includes('Claude · Quando restaurar?'), cardText)
+
+  const dash = testId('agent-dash')
+  await waitUntil(() => count(dash), TIMEOUT_MS)
+  check('provedor direto: a ActionBar traz o logo do provedor', (await count(`${dash} [data-provider-avatar=claude]`)) === 1)
+  check('agente do elenco: a ActionBar mantém o retrato dele', (await count(`${dash} svg[aria-label="Avatar de Argo"]`)) === 1)
+  await screenshot('07-provedor-direto')
+}
+
 let exitCode = 1
 try {
   await cdp.connect()
@@ -160,6 +190,7 @@ try {
   const project = await selectBaseProject(evaluate, { composer: false })
   await dismissCornerOverlays(evaluate)
   await scenario(project.id)
+  await directProviderScenario()
 } catch (error) {
   check('roteiro sem exceção', false, String(error?.stack ?? error))
   await screenshot('99-erro').catch(() => {})

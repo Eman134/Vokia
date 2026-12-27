@@ -50,6 +50,9 @@ import { usePageActions } from './bar/usePageActions'
 import { useBarHover } from './bar/useBarHover'
 import { useBarPlacement } from './bar/useBarPlacement'
 import { useBarPopovers } from './bar/useBarPopovers'
+import { pillWidthClassOf } from './bar/pillWidth'
+import { useThreadSteps } from './bar/useThreadSteps'
+import { ENDED_PHASES } from './taskCard/taskCardApi'
 import { listenFileDrops } from '../attachments/windowFileDrops'
 import SubActionsBar from './bar/SubActionsBar.vue'
 import { setBarStackSlot } from './bar/barStackSlot'
@@ -60,18 +63,13 @@ import VoiceCallIsland from './bar/voiceCall/VoiceCallIsland.vue'
 import StartVoiceCallButton from './bar/voiceCall/StartVoiceCallButton.vue'
 import { voiceCallSession } from './bar/voiceCall/voiceCallSession'
 
-const COMPACT_WIDTH_CLASS = 'w-fit max-w-[min(32rem,100%)]'
 const COLLAPSE_MS = BAR_COLLAPSE_TOTAL_MS
-const EXPANDED_WIDTH_CLASS = 'w-full max-w-[min(var(--container-bar),100%)]'
-const ULTRA_EXPANDED_WIDTH_CLASS = 'w-full max-w-[min(var(--container-bar),100%)]'
 // Em janelas estreitas os controles ao redor do campo tomam a largura toda; menos espaço entre eles devolve o mínimo ao campo.
 const NARROW_GAP_CLASS = 'max-sm:gap-1.5'
 // Abaixo de sm a coluna do trilho deixaria a pílula estreita demais para os controles: ela passa a ocupar a janela com 16 px de margem.
 const NARROW_WRAP_CLASS = 'max-sm:left-4 max-sm:right-4'
 // Coluna: a SubActionsBar fica acima da pílula e conta na altura que os popups usam para se ancorar.
 const STACK_CLASS = 'flex-col items-center gap-2'
-const CONVERSATION_EXPANDED_WIDTH_CLASS = 'w-fit max-w-full'
-const CONTENT_WIDTH_CLASS = 'w-fit max-w-full'
 
 const props = defineProps<{
   docked?: boolean
@@ -154,7 +152,14 @@ const inlinePermission = computed(() =>
 const prefs = useAppPreferences()
 // Sempre aberta vale para a pílula inteira: largura, campo de texto e controles, sem passar pelo modo compacto.
 const composerOpen = computed(() => prefs.actionBarMode === 'always-open' || interacting.value)
-const pillExpanded = computed(() => composerOpen.value || inlinePermission.value)
+const threadSteps = useThreadSteps(() => props.stepsCard, () => props.roomId)
+// Na thread com execução ou plano, a barra fica estendida: recolhida, o resumo dos comandos espreme a etapa ativa.
+const pinnedByThread = computed(
+  () =>
+    props.docked &&
+    (threadSteps.value.length > 0 || (!!props.stepsCard && !ENDED_PHASES.has(props.stepsCard.phase))),
+)
+const pillExpanded = computed(() => composerOpen.value || inlinePermission.value || pinnedByThread.value)
 const expanded = computed(() => flow.active || pillExpanded.value)
 // O botão de decisões só existe fora do fluxo; sem ele, ou na barra compacta, o painel centraliza.
 const panelAnchoredToIcon = computed(() => expanded.value && !flow.active)
@@ -181,6 +186,8 @@ useErrorNotices()
 const layoutKey = computed(() =>
   [
     interacting.value,
+    pinnedByThread.value,
+    threadSteps.value.length,
     ultraExpanded.value,
     inlinePermission.value,
     flow.active,
@@ -194,6 +201,7 @@ const layoutKey = computed(() =>
     usageLimit.visible,
     globalWork.needsYou.length,
     globalWork.runningElsewhere,
+    ...globalWork.activePlaces.titles,
     inlinePermissions.value.length,
     feed.activeAgents.length,
     activeTurns.agents.length,
@@ -203,21 +211,16 @@ const layoutKey = computed(() =>
     voiceCall.target !== null,
   ].join('|'),
 )
-const pillWidthClass = computed(() => {
-  if (voiceCall.target) {
-    return 'w-fit min-w-[min(22rem,100%)] max-w-[min(34rem,100%)]'
-  }
-  if (ultraExpanded.value) {
-    return ULTRA_EXPANDED_WIDTH_CLASS
-  }
-  if (isConversationPage.value && expanded.value && !flow.active) {
-    return CONVERSATION_EXPANDED_WIDTH_CLASS
-  }
-  if (!isConversationPage.value && pillExpanded.value) {
-    return EXPANDED_WIDTH_CLASS
-  }
-  return flow.active ? CONTENT_WIDTH_CLASS : COMPACT_WIDTH_CLASS
-})
+const pillWidthClass = computed(() =>
+  pillWidthClassOf({
+    voiceCall: voiceCall.target !== null,
+    ultraExpanded: ultraExpanded.value,
+    conversationPage: isConversationPage.value,
+    expanded: expanded.value,
+    pillExpanded: pillExpanded.value,
+    flowActive: flow.active,
+  }),
+)
 
 watch([expanded, memoryOpen], ([isExpanded, isOpen]) => {
   if (!isExpanded && isOpen) memoryOpen.value = false
@@ -323,7 +326,7 @@ function onFocusOut(event: FocusEvent): void {
               :decision-score="decisionResult?.score ?? null"
               :decision-thinking="decisionThinking"
               :decision-suggestion="decisionResult?.suggestions[0] ?? null"
-              @open-work="globalStatus?.show()"
+              @open-work="globalStatus?.toggleFrom($event)"
             />
             <GlobalStatus ref="globalStatus" @toggle="globalStatusOpen = $event" />
             <ExecutionModeSelector v-model:open="modeOpen" />
@@ -358,7 +361,7 @@ function onFocusOut(event: FocusEvent): void {
           :decision-score="decisionResult?.score ?? null"
           :decision-thinking="decisionThinking"
           :decision-suggestion="decisionResult?.suggestions[0] ?? null"
-          @open-work="globalStatus?.show()"
+          @open-work="globalStatus?.toggleFrom($event)"
         />
         <GlobalStatus v-if="!flow.active" ref="globalStatus" @toggle="globalStatusOpen = $event" />
         <PermissionInline v-if="inlinePermission" :permissions="inlinePermissions" @hide="hideInlinePermissions" />
@@ -388,8 +391,8 @@ function onFocusOut(event: FocusEvent): void {
         />
         <ThreadStepsBar
           v-else-if="!flow.active && !inlinePermission"
+          :steps="threadSteps"
           :card="props.stepsCard"
-          :room-id="props.roomId"
           :expanded="expanded"
           @new-request="emit('compose', 'feature')"
         />

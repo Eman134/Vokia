@@ -1,5 +1,6 @@
 pub mod client;
 pub mod flavor;
+mod opening;
 pub mod terminal;
 pub mod transport;
 
@@ -22,6 +23,7 @@ use crate::permissions::{ExecutionMode, PermissionGate};
 use crate::providers::{ProviderCommand, ProviderConfig};
 use crate::session_key::SessionKey;
 
+use self::opening::opening_message;
 use self::client::{
     discover_acp_commands, discover_acp_models, interrupt_acp_session, open_acp_session, run_acp_prompt,
     steer_acp_session, test_acp_connection, AcpLaunch, SharedAcpSession,
@@ -271,11 +273,8 @@ impl AcpRuntimePool {
         };
 
         let base_prompt = if needs_opening_context {
-            if role.trim().is_empty() {
-                opening_prompt.to_string()
-            } else {
-                format!("{role}\n\n{opening_prompt}")
-            }
+            let handle = shared_handle.lock().await;
+            opening_message(role, opening_prompt, handle.flavor.as_ref(), mcp_session)
         } else {
             follow_up_prompt.to_string()
         };
@@ -359,10 +358,10 @@ impl AcpRuntimePool {
         }
 
         // O provedor só reconhece o comando quando ele abre a mensagem.
-        let prompt = if resumed || session.command.is_some() || role.trim().is_empty() {
+        let prompt = if resumed || session.command.is_some() {
             message.to_string()
         } else {
-            format!("{role}\n\n{message}")
+            opening_message(role, message, handle.flavor.as_ref(), mcp_session)
         };
 
         let res = run_acp_prompt(&mut handle, access, &prompt, gate, console).await;

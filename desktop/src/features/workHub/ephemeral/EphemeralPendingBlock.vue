@@ -9,8 +9,9 @@ import { STATE_LABELS } from '../../team/agentStateStyle'
 import { useFeed } from '../../team/useFeed'
 import { useRoster } from '../../team/useRoster'
 import EphemeralSenderAvatar from './EphemeralSenderAvatar.vue'
-import type { PendingEphemeralTurn } from './ephemeralTurnState'
+import { waitsToReadMessage, type PendingEphemeralTurn } from './ephemeralTurnState'
 import { roomProviderLabel } from './roomTurnTarget'
+import UserReplyNote from './UserReplyNote.vue'
 
 const TICK_MS = 1000
 const STOP_ICON_PATH = 'M4.5 4.5h7v7h-7z'
@@ -110,6 +111,10 @@ const statusLabel = computed(() => {
           <span>{{ t('workHub.stop') }}</span>
         </button>
       </div>
+      <UserReplyNote v-if="pendingTurn.activity?.userReply" :text="pendingTurn.activity.userReply" />
+      <p v-else-if="waitsToReadMessage(pendingTurn)" class="text-caption text-muted" data-testid="ephemeral-message-waiting">
+        {{ t('workHub.messageWaitsCommand', { name: agentName }) }}
+      </p>
       <LiveTurnBody
         :agent-id="pendingTurn.targetAgentId"
         :project-id="projectId"
@@ -117,7 +122,7 @@ const statusLabel = computed(() => {
         :activity="pendingTurn.activity"
         :working="true"
         :now="now"
-        :since="pendingTurn.startedAt"
+        :since="pendingTurn.activityAt ?? pendingTurn.startedAt"
         :status-label="statusLabel"
         activity-test-id="ephemeral-activity-live"
         status-test-id="ephemeral-agent-status-label"

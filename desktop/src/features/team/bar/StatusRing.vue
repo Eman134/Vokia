@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { computed } from 'vue'
+import { computed, ref } from 'vue'
 import { useI18n } from 'vue-i18n'
 import AgentPortrait from '../AgentPortrait.vue'
 import { useFeed } from '../useFeed'
@@ -18,6 +18,7 @@ import { usePanelTab } from '../../panel/usePanelTab'
 import { MAX_PERCENT } from '../../usage/usagePlans'
 import { DEFAULT_JITTER, sketchEllipse } from '../../../ui/sketch/sketchPath'
 import VokiaDecisionRing from './VokiaDecisionRing.vue'
+import WorkingThreads from './WorkingThreads.vue'
 
 const MAX_PARALLEL_AVATARS = 4
 
@@ -30,12 +31,14 @@ const props = defineProps<{
   decisionSuggestion?: string | null
 }>()
 
-const emit = defineEmits<{ openWork: [] }>()
+const emit = defineEmits<{ openWork: [opener: HTMLElement] }>()
 
 const { t } = useI18n()
 const activeTurns = useActiveTurns()
 const projects = useProjects()
 const work = useGlobalWork()
+
+const avatars = ref<HTMLElement>()
 
 const RING_BOX = 32
 const RING_CENTER = RING_BOX / 2
@@ -98,17 +101,6 @@ const parallelTooltip = computed(() =>
     .join('\n'),
 )
 
-const parallelStepItems = computed<Array<{ icon: RowIconKind | null; label: string }>>(() => {
-  const items = new Map<string, RowIconKind | null>()
-  // Quem trabalha fica no fim da pilha e é quem descreve o que está acontecendo.
-  for (const turn of [...members.value].reverse()) {
-    const label = turn.stepLabel?.trim()
-    if (label && !items.has(label)) items.set(label, turn.stepIcon ?? null)
-  }
-  if (items.size === 0) return [{ icon: null, label: t('team.statusRing.runningTasks') }]
-  return [...items].slice(0, 2).map(([label, icon]) => ({ label, icon }))
-})
-
 const singleActiveIcon = computed<RowIconKind | null>(() => {
   if (isParallel.value || flow.flow !== null || statusStore.status !== 'working') return null
   return members.value[0]?.stepIcon ?? null
@@ -117,7 +109,7 @@ const singleActiveIcon = computed<RowIconKind | null>(() => {
 // A aba Agora só lista o projeto aberto; com trabalho fora dele, abre a lista global.
 function openNowPanel(): void {
   if (!isParallel.value) return
-  if (work.runningElsewhere > 0) emit('openWork')
+  if (work.runningElsewhere > 0 && avatars.value) emit('openWork', avatars.value)
   else panelTab.openOn('agora')
 }
 
@@ -144,6 +136,7 @@ function dotClass(turn: ActiveTurn): string {
 
 <template>
   <span
+    ref="avatars"
     class="inline-flex shrink-0 items-center"
     :class="isParallel ? 'cursor-pointer transition-opacity hover:opacity-85' : undefined"
     :role="isParallel ? 'button' : undefined"
@@ -193,7 +186,7 @@ function dotClass(turn: ActiveTurn): string {
       >
         +{{ extraParallelCount }}
       </span>
-      <span class="flex items-center -space-x-2.5">
+      <span class="flex items-center -space-x-1.5">
         <span
           v-for="(turn, idx) in visibleParallelAgents"
           :key="turn.agentId"
@@ -210,30 +203,14 @@ function dotClass(turn: ActiveTurn): string {
       </span>
     </span>
   </span>
-  <span v-if="!expanded || flow.active" class="flex min-w-0 flex-col" :class="expanded ? undefined : 'pr-2'">
+  <span v-if="!expanded || flow.active" class="flex min-w-0 flex-col" :class="[!expanded && 'pr-2', flow.active && 'max-w-56 max-lg:max-w-44 max-md:hidden']">
     <span
       v-if="isParallel"
       class="flex min-w-0 cursor-pointer items-center gap-1"
       :title="parallelTooltip"
       @click.stop="openNowPanel"
     >
-      <span
-        class="inline-flex min-w-0 items-center gap-1 text-label font-medium text-ink"
-        :class="collapsing ? 'overflow-hidden whitespace-nowrap' : 'truncate'"
-      >
-        <template v-for="(stepItem, idx) in parallelStepItems" :key="idx">
-          <span v-if="idx > 0" class="shrink-0 text-muted" aria-hidden="true">·</span>
-          <svg
-            v-if="stepItem.icon"
-            class="size-3.5 shrink-0 fill-none stroke-current stroke-2 text-muted"
-            viewBox="0 0 24 24"
-            aria-hidden="true"
-          >
-            <path :d="ACTIVITY_ICON_PATHS[stepItem.icon]" />
-          </svg>
-          <span class="truncate">{{ stepItem.label }}</span>
-        </template>
-      </span>
+      <WorkingThreads />
     </span>
     <span
       v-else

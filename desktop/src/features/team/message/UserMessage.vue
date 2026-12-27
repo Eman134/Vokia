@@ -106,7 +106,7 @@ const runCard = computed(() => {
       />
       <div
         v-if="content.entityCards.length > 0"
-        class="mt-1 flex flex-wrap justify-end gap-2"
+        class="mt-1 flex flex-wrap justify-end gap-1.5"
         data-testid="message-entity-cards"
       >
         <EntityMessageCard v-for="card in content.entityCards" :key="`${card.type}:${card.id}`" :card="card" />

@@ -39,6 +39,12 @@
       "noticeAnswered": "{agent} respondeu ao seu aviso:\n\n{result}"
     },
     "worktreeWait": "Aguardando worktree livre para {item} (limite {max}).",
+    "gatewayRouted": "Gateway enviou a {agent} pelo evento {event}.",
+    "validation": {
+      "branchStopped": "Validação final de {item} não aberta: um ramo parou antes do fim.",
+      "notOpened": "Validação final de {item} não aberta: {motive}.",
+      "autoClosed": "Concluí {item} automaticamente: critérios {met}/{total}."
+    },
     "advisor": {
       "assessFailed": "O Advisor não conseguiu avaliar o plano: {error}",
       "adjusted": "O Advisor ajustou o modelo das etapas: {steps} — {summary}",
@@ -481,6 +487,7 @@
     "cliFailed": "Falha ao executar '{command}': {error}",
     "delegatedPrompt": "{from} delegou a você:\n{request}\n\nPedido original do usuário:\n{userText}",
     "synthesisPrompt": "Respostas dos agentes delegados:\n\n{replies}\n\nConsolide a resposta final para o usuário sem delegar novamente.",
+    "steerPrompt": "O usuário mandou esta mensagem enquanto você trabalha:\n\n{text}\n\nAntes de qualquer outra ação, responda a ela em uma ou duas frases curtas dentro de <user_reply></user_reply>. Se for uma pergunta sobre o andamento, diga o estado real: o que está rodando e o que falta. Depois continue o trabalho de onde estava, já considerando a mensagem.",
     "resumePrompt": "Este pedido foi interrompido antes de terminar. Continue de onde parou: confira o estado real antes de repetir uma ação e não refaça o que já foi concluído.\n\nPedido original do usuário:\n{userText}\n\nO que {agent} já tinha feito:\n{progress}",
     "resumeTools": "Ferramentas usadas:\n{tools}",
     "resumeText": "Texto que o usuário já recebeu:\n{text}",
@@ -490,6 +497,7 @@
     "providerDisabled": "O provedor selecionado ({provider}) está desativado ou não está configurado.",
     "fallbackAskTitle": "Modelo indisponível — trocar para outro?",
     "fallbackAskDetail": "{provider} ({model}) não pôde responder ({reason}). Escolha outro modelo para continuar ou cancele para manter o atual.",
+    "fallbackAskAgentDetail": "{agent} parou: {provider} ({model}) não pôde responder ({reason}). Quer continuar em outro provedor? O pedido é reenviado do início.",
     "fallbackUseOption": "Usar {provider} · {model}",
     "fallbackCancel": "Cancelar"
   },

@@ -90,6 +90,7 @@ impl ActivityParser {
             tools: self.tools.clone(),
             current_step_label: self.current_step_label.clone(),
             plan: self.plan.clone(),
+            user_reply: None,
         }
     }
 
@@ -100,6 +101,7 @@ impl ActivityParser {
             tools: self.tools,
             current_step_label: None,
             plan: self.plan,
+            user_reply: None,
         }
     }
 

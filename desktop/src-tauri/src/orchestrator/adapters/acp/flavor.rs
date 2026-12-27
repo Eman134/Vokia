@@ -81,6 +81,14 @@ pub trait AcpFlavor: Send + Sync {
         false
     }
 
+    fn hides_mcp_schemas(&self) -> bool {
+        false
+    }
+
+    fn counts_thought_as_output(&self) -> bool {
+        false
+    }
+
     fn is_lost_session_error(&self, code: i64, message: &str) -> bool {
         if matches!(code, -32602 | -32002) {
             return true;
@@ -343,6 +351,14 @@ impl AcpFlavor for GeminiFlavor {
 
     fn wakes_after_prompt_ends(&self) -> bool {
         true
+    }
+
+    fn hides_mcp_schemas(&self) -> bool {
+        !self.is_gemini_cli
+    }
+
+    fn counts_thought_as_output(&self) -> bool {
+        !self.is_gemini_cli
     }
 
     fn supports_context_rotation(&self) -> bool {

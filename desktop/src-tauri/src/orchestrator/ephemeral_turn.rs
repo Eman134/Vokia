@@ -33,6 +33,7 @@ use super::ephemeral_progress::ProgressRecorder;
 use super::ephemeral_role::RoomRole;
 use super::ephemeral_routing::ResolvedMember;
 use super::ephemeral_runtime::{register_ephemeral_steer, room_dir, RoomStop};
+use super::ephemeral_segment::RoomSegment;
 use super::error::FlowError;
 use super::fallback::{
     load_global_active_llm, load_global_fallback, no_provider_error, resolve_candidates_with, ResolvedCandidate,
@@ -103,7 +104,7 @@ async fn run_member(
     if request.direct_provider {
         let candidate = resolve_direct_candidate(&request.member.profile, &providers, locale)?;
         runner.console.started();
-        let result = runner.run_direct(&candidate, &providers).await;
+        let result = runner.run_direct(&candidate).await;
         runner.console.finished(&result);
         return result;
     }
@@ -125,6 +126,9 @@ async fn run_member(
     runner.console.started();
     let mut failover = Failover::new(app, &state, &agent, &profile, global_active.as_ref());
     let result = runner.first_reply(&candidates, &mut failover).await;
+    if let Err(error) = &result {
+        runner.ask_where_to_continue(&failover, candidates.is_empty(), error);
+    }
     runner.console.finished(&result);
     result
 }
@@ -144,6 +148,7 @@ pub(super) struct MemberRunner<'a> {
     pub(super) grant_per_session: bool,
     pub(super) granted: StdMutex<HashSet<String>>,
     pub(super) console: ConsoleSink<'a>,
+    segment: RoomSegment,
 }
 
 impl<'a> MemberRunner<'a> {
@@ -164,6 +169,15 @@ impl<'a> MemberRunner<'a> {
         for dir in [&request.cwd, &attachments] {
             std::fs::create_dir_all(dir).map_err(|error| FlowError::ProjectFolder(error.to_string()))?;
         }
+        let segment = RoomSegment::new(
+            app,
+            RoomSpeaker {
+                room_id: request.room_id.clone(),
+                agent_id: request.member.agent_id.clone(),
+                agent_name: request.member.agent_name.clone(),
+            },
+            request.announces.then(|| ProgressRecorder::new(app, &request.room_id)),
+        );
         Ok(Self {
             app,
             state,
@@ -179,16 +193,8 @@ impl<'a> MemberRunner<'a> {
             attachments,
             grant_per_session: grants_per_session(app)?,
             granted: StdMutex::default(),
-            console: ConsoleSink::for_room(
-                app,
-                SessionKey { project_id, agent: agent.clone() },
-                RoomSpeaker {
-                    room_id: request.room_id.clone(),
-                    agent_id: request.member.agent_id.clone(),
-                    agent_name: request.member.agent_name.clone(),
-                },
-                request.announces.then(|| ProgressRecorder::new(app, &request.room_id)),
-            ),
+            console: ConsoleSink::for_room(app, SessionKey { project_id, agent: agent.clone() }, segment.clone()),
+            segment,
         })
     }
 
@@ -357,13 +363,8 @@ impl<'a> MemberRunner<'a> {
         };
         let pid = AtomicU32::new(NO_PID);
         let adapters = self.state.sessions.adapters();
-        let mut steer_registration = call.adapter.supports_ephemeral_steer().then(|| {
-            register_ephemeral_steer(
-                &self.request.room_id,
-                &self.request.member.agent_id,
-                &self.request.member.agent_name,
-            )
-        });
+        let mut steer_registration =
+            call.adapter.supports_ephemeral_steer().then(|| register_ephemeral_steer(&self.segment));
         let steer_rx = steer_registration.as_mut().map(|(_, rx)| rx);
         let turn = call.adapter.run_fresh_with_steer(
             access,
@@ -402,7 +403,8 @@ impl<'a> MemberRunner<'a> {
             .lock()
             .map(|mut collected| std::mem::take(&mut *collected))
             .unwrap_or_default();
-        let (text, marked) = split_marked_decision(reply.text);
+        let (text, activity) = self.segment.finish(&reply.text, reply.activity);
+        let (text, marked) = split_marked_decision(text);
         if let Some(decision) = outcome.decision.or(marked) {
             publish_ephemeral_decision(
                 self.app,
@@ -414,11 +416,6 @@ impl<'a> MemberRunner<'a> {
                 decision,
             )?;
         }
-        let activity = if reply.activity.tools.is_empty() && reply.activity.thinking_text.is_none() {
-            self.console.take_last_activity()
-        } else {
-            Some(reply.activity)
-        };
         Ok(EphemeralTurnOutput {
             text,
             activity,

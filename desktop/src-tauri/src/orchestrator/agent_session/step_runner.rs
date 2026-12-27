@@ -11,7 +11,7 @@ use crate::session_key::SessionKey;
 use crate::usage::UsageLimitGate;
 
 use super::call::AgentCall;
-use super::failover::Failover;
+use super::failover::{Failover, StoppedTurn};
 use super::handoff::{detect_previous_provider, record_provider_switch_card_activity};
 use super::provider_session::{decode_provider_session, encode_provider_session};
 use super::session_store::SessionStore;
@@ -21,7 +21,7 @@ use super::super::console::ConsoleSink;
 use super::super::economy::ModelPolicy;
 use super::super::emit::{emit, report_limits};
 use super::super::error::FlowError;
-use super::super::fallback::{load_global_active_llm, load_global_fallback, resolve_candidates_with, LlmTarget, ResolvedCandidate};
+use super::super::fallback::{load_global_active_llm, load_global_fallback, resolve_candidates_with, LlmTarget, ResolvedCandidate, SwitchPlace};
 use super::super::flow::profile_of;
 use super::super::prompts::StepPrompts;
 use super::super::session_pool::{ExchangeSessions, Held};
@@ -59,13 +59,11 @@ pub(super) async fn run_step(
 ) -> Result<StepReply, FlowError> {
     let (runner, candidates) = StepRunner::prepare(exchange, agent, prompts, console, sessions.is_per_step())?;
     let mut failover = Failover::new(exchange.app, exchange.state, agent, runner.profile, runner.global_active.as_ref());
-    for (idx, candidate) in candidates.iter().enumerate() {
-        let has_backup = idx + 1 < candidates.len();
-        if let Some(reply) = runner.try_candidate(sessions, candidate, idx, has_backup, &mut failover).await? {
-            return Ok(reply);
-        }
+    let result = runner.first_answer(sessions, &candidates, &mut failover).await;
+    if let Err(error) = &result {
+        failover.offer_switch(runner.stopped_turn(candidates.is_empty()), error);
     }
-    Err(crate::orchestrator::fallback::no_provider_error(exchange.app, exchange.team.name_of(agent)))
+    result
 }
 
 impl<'a> StepRunner<'a> {
@@ -119,9 +117,6 @@ impl<'a> StepRunner<'a> {
                 },
             )?;
         }
-        if candidates.is_empty() {
-            return Err(crate::orchestrator::fallback::no_provider_error(app, team.name_of(agent)));
-        }
         let grant_per_session = grants_per_session(app)?;
         let store = SessionStore {
             app,
@@ -153,6 +148,37 @@ impl<'a> StepRunner<'a> {
 
     pub(super) fn stopped_by_user(&self) -> bool {
         self.exchange.state.sessions.stop_epoch(&self.store.key) != self.stop_epoch
+    }
+
+    async fn first_answer(
+        &self,
+        sessions: &mut ExchangeSessions<'_>,
+        candidates: &[ResolvedCandidate],
+        failover: &mut Failover<'_>,
+    ) -> Result<StepReply, FlowError> {
+        for (idx, candidate) in candidates.iter().enumerate() {
+            let has_backup = idx + 1 < candidates.len();
+            if let Some(reply) = self.try_candidate(sessions, candidate, idx, has_backup, failover).await? {
+                return Ok(reply);
+            }
+        }
+        Err(crate::orchestrator::fallback::no_provider_error(self.exchange.app, self.exchange.team.name_of(self.agent)))
+    }
+
+    fn stopped_turn(&self, untried: bool) -> StoppedTurn {
+        let exchange = self.exchange;
+        StoppedTurn {
+            place: SwitchPlace {
+                project_id: self.project_id(),
+                room_id: None,
+                channel_id: exchange.channel_id,
+                item_id: exchange.item_id.map(str::to_string),
+            },
+            mode: exchange.project.mode,
+            untried,
+            request: Some(exchange.original_request.to_string()),
+            cwd_override: None,
+        }
     }
 
     // `None` passa ao próximo candidato; erro encerra a etapa.

@@ -23,6 +23,10 @@ export interface PendingEphemeralTurn extends PendingTurnTarget {
   phase: EphemeralTurnPhase
   persistedUserMessageId: number | null
   activity?: TurnActivity
+  // Último sinal de progresso do agente: é daqui que se conta o tempo de um comando parado.
+  activityAt?: number
+  // Ferramentas que rodavam quando o usuário escreveu: o agente só lê a mensagem quando elas terminam.
+  busyWhenAsked?: string[]
   // Agentes chamados em paralelo que ainda trabalham; enquanto houver algum, quem delegou só espera.
   branches?: PendingEphemeralTurn[]
   isBranch?: boolean
@@ -84,20 +88,46 @@ export function mergeEphemeralMessages(
   if (incoming.length === 0) return [...current]
   const incomingIds = new Set(incoming.map((msg) => msg.id))
   const kept = current.filter((msg) => !incomingIds.has(msg.id))
-  return [...kept, ...incoming]
+  // O id é a ordem de gravação: a mensagem que abriu o turno volta no resultado dele e não pode ir para o fim.
+  return [...kept, ...incoming].sort((a, b) => a.id - b.id)
+}
+
+function runningCalls(turn: PendingEphemeralTurn): string[] {
+  return (turn.activity?.tools ?? []).filter((tool) => tool.status === 'running').map((tool) => tool.callId)
+}
+
+function askedTurn(turn: PendingEphemeralTurn, now: number): PendingEphemeralTurn {
+  return { ...turn, startedAt: now, activityAt: now, busyWhenAsked: runningCalls(turn) }
+}
+
+// Mensagem no meio do turno: o que veio antes já está na conversa, e o agente que a recebeu começa outro trecho.
+function askDuringTurn(pending: PendingEphemeralTurn, agentName: string, now: number): PendingEphemeralTurn {
+  if (!pending.branches?.length) return askedTurn(pending, now)
+  return {
+    ...pending,
+    branches: pending.branches.map((branch) => (branch.targetAgentName === agentName ? askedTurn(branch, now) : branch)),
+  }
+}
+
+export function waitsToReadMessage(turn: PendingEphemeralTurn): boolean {
+  if (!turn.busyWhenAsked?.length || turn.activity?.userReply) return false
+  const running = new Set(runningCalls(turn))
+  return turn.busyWhenAsked.some((callId) => running.has(callId))
 }
 
 export function confirmPendingUserMessage(
   current: readonly EphemeralMessage[],
   pending: PendingEphemeralTurn | undefined,
   userMessage: EphemeralMessage,
+  now = Date.now(),
 ): { messages: EphemeralMessage[]; pending: PendingEphemeralTurn | undefined } {
   const messages = mergeEphemeralMessages(current, [userMessage])
   if (!pending) return { messages, pending }
+  const turn = pending.phase === 'responding' ? askDuringTurn(pending, userMessage.toAgent, now) : pending
   return {
     messages,
     pending: {
-      ...pending,
+      ...turn,
       phase: 'responding',
       persistedUserMessageId: userMessage.id,
     },
@@ -151,6 +181,8 @@ export function updatePendingAgent(
     providerId: target.providerId,
     model: target.model,
     activity: switched ? undefined : pending.activity,
+    activityAt: switched ? undefined : pending.activityAt,
+    busyWhenAsked: switched ? undefined : pending.busyWhenAsked,
     branches: undefined,
   }
 }
@@ -195,9 +227,9 @@ export function applySpeakerActivity(
 ): PendingEphemeralTurn {
   const target = { ...fallback, targetAgentId: speaker.agentId, targetAgentName: speaker.agentName }
   if (!pending || pending.targetAgentId === speaker.agentId) {
-    return { ...(pending ?? updatePendingAgent(undefined, target, now)), phase: 'responding', activity }
+    return { ...(pending ?? updatePendingAgent(undefined, target, now)), phase: 'responding', activity, activityAt: now }
   }
-  return upsertBranch(pending, speaker.agentId, (branch) => ({ ...(branch ?? updatePendingAgent(undefined, target, now)), activity }))
+  return upsertBranch(pending, speaker.agentId, (branch) => ({ ...(branch ?? updatePendingAgent(undefined, target, now)), activity, activityAt: now }))
 }
 
 export function speakingTurns(pending: PendingEphemeralTurn): PendingEphemeralTurn[] {
@@ -246,9 +278,10 @@ export function buildDisplayMessages(
     pending.persistedUserMessageId !== null &&
     persisted.some((msg) => msg.id === pending.persistedUserMessageId)
   if (alreadyPersisted) return [...persisted]
-  // Se a lista recarregou do banco antes do evento chegar, evita duplicar a última mensagem igual do usuário.
-  const last = persisted[persisted.length - 1]
-  if (last && last.fromAgent === 'user' && last.text.trim() === pending.text.trim()) {
+  // Se a lista recarregou do banco antes do evento chegar, o pedido já está nela; com o turno em andamento, pode haver
+  // mensagens mais novas depois dele.
+  const candidates = pending.phase === 'responding' ? persisted : persisted.slice(-1)
+  if (candidates.some((msg) => msg.fromAgent === 'user' && msg.text.trim() === pending.text.trim())) {
     return [...persisted]
   }
   const optimistic: DisplayEphemeralMessage = {

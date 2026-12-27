@@ -823,6 +823,7 @@
       "channel": "Channel",
       "artifact_group": "Artifact group",
       "agent": "Agent",
+      "role": "Role",
       "project": "Project"
     },
     "savedBadge": {
@@ -835,6 +836,7 @@
       "channel": "Saved in Conversations",
       "artifact_group": "Saved in Artifacts",
       "agent": "Saved in Agents",
+      "role": "Saved in Roles",
       "project": "Saved in Projects"
     }
   },

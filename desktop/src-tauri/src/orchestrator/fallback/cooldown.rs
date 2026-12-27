@@ -3,6 +3,7 @@ use super::model::{OverrideReason, TemporaryOverride, DEFAULT_COOLDOWN_SECS};
 use crate::agents::Agent;
 use crate::events::VokiaEvent;
 use crate::state::AppState;
+use crate::usage::UsageLimitReturn;
 use std::collections::HashMap;
 use std::time::Duration;
 use std::time::Instant;
@@ -53,6 +54,29 @@ pub fn emit_overrides_changed(app: &AppHandle, state: &AppState) {
         .cloned()
         .collect();
     let _ = emit(app, VokiaEvent::TemporaryOverridesChanged { overrides });
+}
+
+// Desvio temporário de um agente: o de limite também agenda a volta ao provedor original.
+pub(crate) fn install_override(app: &AppHandle, state: &AppState, temporary: TemporaryOverride, release_at_ms: Option<u64>) {
+    let back = (temporary.reason == OverrideReason::UsageLimit).then_some(release_at_ms).flatten();
+    if let Some(release_at_ms) = back {
+        state.usage.register_limit_return(UsageLimitReturn {
+            agent: temporary.agent.clone(),
+            original_provider_id: temporary.original_cli.clone(),
+            original_model: temporary.original_model.clone(),
+            original_tier: temporary.original_tier,
+            fallback_provider_id: temporary.cli.clone(),
+            fallback_model: temporary.model.clone(),
+            release_at_ms,
+        });
+        schedule_limit_return(app.clone(), release_at_ms);
+    }
+    state
+        .temporary_overrides
+        .lock()
+        .unwrap_or_else(|e| e.into_inner())
+        .insert(temporary.agent.clone(), temporary);
+    emit_overrides_changed(app, state);
 }
 
 /// Releases expired `(provider_id, model)` limits and restores any agents whose

@@ -85,6 +85,8 @@ export interface TurnActivity {
   tools: ToolActivity[]
   currentStepLabel?: string
   plan?: TurnPlan
+  // Resposta curta a uma mensagem que o usuário mandou durante o turno.
+  userReply?: string
 }
 
 export interface RequestProposal {

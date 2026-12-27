@@ -32,12 +32,12 @@ function stepTitle(name: string, index: number): string {
 </script>
 
 <template>
-  <div class="flex min-w-0 max-w-full items-center overflow-hidden">
+  <div class="flex max-w-full shrink-0 items-center overflow-hidden">
     <ol class="flex min-w-0 max-w-full items-center gap-1 max-md:gap-0.5">
       <li
         v-for="(name, index) in flow.names"
         :key="name"
-        :class="stateOf(index) === 'atual' ? 'min-w-0 max-w-full' : 'shrink-0'"
+        :class="stateOf(index) === 'atual' ? 'min-w-7.5 max-w-full' : 'shrink-0'"
       >
         <button
           type="button"

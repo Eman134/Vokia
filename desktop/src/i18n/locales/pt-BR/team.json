@@ -289,7 +289,8 @@
       "waitingPermission": "aguardando permissão",
       "waiting": "aguardando",
       "working": "trabalhando",
-      "runningTasks": "Executando tarefas",
+      "workingOn": "Trabalhando em",
+      "waitingOn": "Aguardando em",
       "openNowTab": "Abrir aba Acontecendo agora"
     },
     "commands": {
@@ -727,6 +728,8 @@
     "messageSending": "Enviando…",
     "agentSending": "Enviando…",
     "agentResponding": "Respondendo…",
+    "replyToYou": "Respondendo a você",
+    "messageWaitsCommand": "Mensagem entregue. {name} lê assim que o comando atual terminar.",
     "interruptedBy": "{name} foi interrompido",
     "resumeTurn": "Retomar",
     "stop": "Parar",

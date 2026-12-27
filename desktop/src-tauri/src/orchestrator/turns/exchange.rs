@@ -21,6 +21,8 @@ pub(in crate::orchestrator) struct Exchange<'a> {
     pub(in crate::orchestrator) project: ProjectAccess<'a>,
     pub(in crate::orchestrator) project_context: &'a str,
     pub(in crate::orchestrator) request: &'a str,
+    // O pedido sem a nota do canal, para reenviar sem repeti-la.
+    pub(in crate::orchestrator) original_request: &'a str,
     // Só quando o pedido foi digitado pelo usuário; prompts do app e delegações não contam.
     pub(in crate::orchestrator) user_request: Option<&'a str>,
     pub(in crate::orchestrator) item_id: Option<&'a str>,

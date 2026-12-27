@@ -42,6 +42,12 @@ export const EPHEMERAL_TURN_AGENT_EVENT = 'ephemeral:turn-agent'
 export const EPHEMERAL_ACTIVITY_EVENT = 'ephemeral:activity'
 export const EPHEMERAL_BRANCH_FINISHED_EVENT = 'ephemeral:branch-finished'
 export const EPHEMERAL_TURN_FINISHED_EVENT = 'ephemeral:turn-finished'
+export const EPHEMERAL_ROOM_RENAMED_EVENT = 'ephemeral:room-renamed'
+
+export interface EphemeralRoomRenamedEvent {
+  roomId: string
+  title: string
+}
 
 export interface EphemeralUserMessageEvent {
   roomId: string

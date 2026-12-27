@@ -55,15 +55,25 @@ impl Drop for TurnWaitersGuard<'_> {
     }
 }
 
+pub(in crate::orchestrator) struct ExchangeOutcome {
+    pub(in crate::orchestrator) outcome: TaskOutcome,
+    // Quando uma delegação serial dentro da troca terminou em um worker diferente de quem abriu a sessão.
+    pub(in crate::orchestrator) serial_worker: Option<Agent>,
+}
+
 pub(in crate::orchestrator) async fn run_turns(
     exchange: &Exchange<'_>,
     sessions: &mut ExchangeSessions<'_>,
     transcript: &mut Vec<String>,
-) -> Result<TaskOutcome, FlowError> {
+) -> Result<ExchangeOutcome, FlowError> {
     let mut turns = TurnLoop::new(exchange, sessions, transcript);
     loop {
         if let Some(outcome) = turns.play_turn().await? {
-            return Ok(outcome);
+            let serial_worker = (outcome == TaskOutcome::Finished
+                && !turns.turn.requesters.is_empty()
+                && turns.turn.speaker != exchange.key.agent)
+                .then(|| turns.turn.speaker.clone());
+            return Ok(ExchangeOutcome { outcome, serial_worker });
         }
     }
 }
