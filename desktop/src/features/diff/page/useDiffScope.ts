@@ -3,6 +3,7 @@ import { useNavigation } from '../../../shell/useNavigation'
 import { fetchCardWorkspaceOptions, type CardWorkspaceOptions } from '../../backlog/cardWorkspaceApi'
 import { useProjects } from '../../projects/useProjects'
 import type { DiffTarget } from '../../sidePanel/useSidePanel'
+import { normalizeWorktreePath } from '../../workspaceTree/worktreeScope'
 
 // Escopo do diff: qual worktree e quais refs de base e alvo a página compara.
 export function useDiffScope() {
@@ -13,7 +14,8 @@ export function useDiffScope() {
   const baseRef = ref('')
   const targetRef = ref('')
 
-  const worktree = computed(() => options.value?.worktrees.find((wt) => wt.path === rootPath.value) ?? null)
+  const matchesPath = (a: string, b: string | null) => b !== null && normalizeWorktreePath(a) === normalizeWorktreePath(b)
+  const worktree = computed(() => options.value?.worktrees.find((wt) => matchesPath(wt.path, rootPath.value)) ?? null)
   const activeRootPath = computed(() => rootPath.value || null)
   const activeBaseRef = computed(() => baseRef.value.trim() || null)
   const activeTargetRef = computed(() => targetRef.value.trim() || null)
@@ -28,7 +30,7 @@ export function useDiffScope() {
     }
     try {
       options.value = await fetchCardWorkspaceOptions(project.id)
-      if (rootPath.value && !options.value.worktrees.some((wt) => wt.path === rootPath.value)) rootPath.value = null
+      if (rootPath.value && !options.value.worktrees.some((wt) => matchesPath(wt.path, rootPath.value))) rootPath.value = null
     } catch {
       // Sem worktrees e branches a página ainda mostra o diff do diretório principal.
       options.value = null

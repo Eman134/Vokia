@@ -33,6 +33,16 @@ export const usePanelDiff = defineStore('panelDiff', () => {
   )
 
   watch(
+    () => (tree.usingWorktree ? tree.activeRoot : null),
+    (nextRoot) => {
+      if (page.scope.rootPath.value === nextRoot) return
+      page.scope.rootPath.value = nextRoot
+      if (active.value) void page.refreshAll()
+    },
+    { immediate: true },
+  )
+
+  watch(
     () => tree.gitRevision,
     () => {
       if (active.value) void page.changes.load({ silent: true, showSelection: page.tab.value === 'changes' })

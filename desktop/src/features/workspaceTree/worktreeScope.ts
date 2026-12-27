@@ -1,4 +1,5 @@
 import type { BacklogItem } from '../backlog/backlogTypes'
+import type { WorktreeEntry } from '../backlog/cardWorkspaceApi'
 import type { ConversationScreen } from '../team/timeline'
 
 export interface WorkspaceWorktreeOption {
@@ -18,9 +19,16 @@ export type WorkspaceScopeSelection =
   | { kind: 'worktree'; path: string }
 
 const PATH_SEPARATOR = /[\\/]/
+const WINDOWS_DRIVE = /^[a-zA-Z]:/
 
 export function worktreeFolderName(path: string): string {
   return path.split(PATH_SEPARATOR).filter(Boolean).pop() ?? path
+}
+
+// Normaliza barras e caixa da unidade Windows para casar caminhos vindos do git e do banco.
+export function normalizeWorktreePath(path: string): string {
+  const unified = path.trim().replace(/\\/g, '/').replace(/\/+$/, '')
+  return WINDOWS_DRIVE.test(unified) ? unified.toLowerCase() : unified
 }
 
 export function screenThreadContext(screen: ConversationScreen): {
@@ -49,14 +57,16 @@ export function buildWorktreeOptions(
   >[],
   projectRoot: string,
   screen: ConversationScreen,
+  gitWorktrees: readonly Pick<WorktreeEntry, 'path' | 'branch' | 'isMain' | 'itemId'>[] = [],
 ): WorkspaceWorktreeOption[] {
-  const normalizedProjectRoot = projectRoot.trim()
+  const normalizedProjectRoot = normalizeWorktreePath(projectRoot)
   const { itemId: currentItemId, parentId } = screenThreadContext(screen)
   const byPath = new Map<string, WorkspaceWorktreeOption>()
 
   for (const item of items) {
     const wt = item.worktreePath?.trim()
-    if (!wt || wt === normalizedProjectRoot) continue
+    const key = wt ? normalizeWorktreePath(wt) : ''
+    if (!wt || !key || key === normalizedProjectRoot) continue
 
     const isCurrentThread = currentItemId !== null && item.id === currentItemId
     const isChildOfCurrentThread = !isCurrentThread && parentId !== null && item.parent === parentId
@@ -71,9 +81,9 @@ export function buildWorktreeOptions(
       lastActivityAt: item.lastActivityAt ?? 0,
     }
 
-    const existing = byPath.get(wt)
+    const existing = byPath.get(key)
     if (!existing) {
-      byPath.set(wt, candidate)
+      byPath.set(key, candidate)
       continue
     }
 
@@ -83,8 +93,33 @@ export function buildWorktreeOptions(
       candidatePriority > existingPriority ||
       (candidatePriority === existingPriority && candidate.lastActivityAt > existing.lastActivityAt)
     ) {
-      byPath.set(wt, candidate)
+      byPath.set(key, candidate)
     }
+  }
+
+  for (const entry of gitWorktrees) {
+    if (entry.isMain) continue
+    const wt = entry.path.trim()
+    const key = normalizeWorktreePath(wt)
+    if (!wt || !key || key === normalizedProjectRoot) continue
+
+    const branch = entry.branch?.trim() || null
+    const existing = byPath.get(key)
+    if (existing) {
+      if (!existing.branch && branch) existing.branch = branch
+      continue
+    }
+
+    byPath.set(key, {
+      path: wt,
+      itemId: entry.itemId ?? '',
+      publicId: null,
+      title: worktreeFolderName(wt),
+      branch,
+      isCurrentThread: false,
+      isChildOfCurrentThread: false,
+      lastActivityAt: 0,
+    })
   }
 
   return Array.from(byPath.values()).sort((a, b) => {
@@ -102,7 +137,8 @@ export function resolveActiveWorktree(
 ): WorkspaceWorktreeOption | null {
   if (selection.kind === 'project') return null
   if (selection.kind === 'worktree') {
-    const found = options.find((opt) => opt.path === selection.path)
+    const targetKey = normalizeWorktreePath(selection.path)
+    const found = options.find((opt) => normalizeWorktreePath(opt.path) === targetKey)
     if (found) return found
   }
   return options.find((opt) => opt.isCurrentThread) ?? null

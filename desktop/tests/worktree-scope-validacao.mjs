@@ -137,3 +137,29 @@ test('worktreeFolderName extracts trailing folder segment across separators', ()
   assert.equal(worktreeFolderName('C:\\worktrees\\vok-2\\'), 'vok-2')
   assert.equal(worktreeFolderName('/tmp/worktrees/vok-3'), 'vok-3')
 })
+
+test('buildWorktreeOptions merges standalone git worktrees and deduplicates across path formats', () => {
+  const gitWorktrees = [
+    { path: 'c:\\repo\\vokia', branch: 'develop', isMain: true, itemId: null },
+    { path: 'C:\\worktrees\\vok-2', branch: 'feat/auth', isMain: false, itemId: 'item-2' },
+    { path: 'C:/worktrees/manual-hotfix', branch: 'fix/urgent', isMain: false, itemId: null },
+  ]
+  const options = buildWorktreeOptions(ITEMS, PROJECT_ROOT, { kind: 'all' }, gitWorktrees)
+  assert.equal(options.length, 4)
+  const standalone = options.find((o) => o.path === 'C:/worktrees/manual-hotfix')
+  assert.ok(standalone)
+  assert.equal(standalone.title, 'manual-hotfix')
+  assert.equal(standalone.branch, 'fix/urgent')
+  assert.equal(standalone.publicId, null)
+
+  // Deduplicated despite backslash/casing difference; keeps backlog item metadata.
+  const matched = options.filter((o) => o.branch === 'feat/auth')
+  assert.equal(matched.length, 1)
+  assert.equal(matched[0]?.publicId, 'VOK-2')
+
+  // resolveActiveWorktree matches across Windows separator/casing differences.
+  assert.equal(
+    resolveActiveWorktree(options, { kind: 'worktree', path: 'c:\\worktrees\\manual-hotfix\\' })?.branch,
+    'fix/urgent',
+  )
+})
