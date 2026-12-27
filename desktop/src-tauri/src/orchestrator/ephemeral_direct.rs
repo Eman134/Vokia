@@ -64,8 +64,11 @@ impl MemberRunner<'_> {
             Err(error) => {
                 let acted = self.console.has_acted() || call.has_collected_actions();
                 self.settle_failure(candidate, &error);
-                let retriable = error.is_limit() || error.is_model_unavailable() || error.auth_or_billing().is_some();
-                if retriable && !acted && self.offer_alternatives(candidate, &error)? {
+                // Mesmo quando o provedor já produziu saída (ex.: mensagem de limite ou edições parciais),
+                // oferecer a troca de provedor é decisão explícita do usuário, não failover automático.
+                let offered = should_offer_direct_switch(&error)
+                    && self.offer_alternatives(candidate, &error)?;
+                if offered && !acted {
                     return Ok(EphemeralTurnOutput {
                         text: String::new(),
                         activity: None,
@@ -130,5 +133,41 @@ impl MemberRunner<'_> {
             channel_id: None,
             item_id: None,
         }
+    }
+}
+
+fn should_offer_direct_switch(error: &FlowError) -> bool {
+    error.is_limit() || error.is_model_unavailable() || error.auth_or_billing().is_some()
+}
+
+#[cfg(test)]
+mod tests {
+    use super::should_offer_direct_switch;
+    use crate::claude::{ClaudeError, LimitName, UsageLimit};
+    use crate::orchestrator::error::FlowError;
+
+    #[test]
+    fn offers_direct_switch_on_usage_limit_model_unavailable_and_auth_failures() {
+        let limit = FlowError::Claude(ClaudeError::UsageLimit(UsageLimit {
+            resets_at: 0,
+            window: LimitName::FiveHour,
+        }));
+        let exhausted = FlowError::Claude(ClaudeError::LimitExhausted);
+        let unavailable = FlowError::Claude(ClaudeError::ModelUnavailable {
+            provider: "claude".into(),
+            model: "opus".into(),
+            detail: "model_not_found".into(),
+        });
+        let auth = FlowError::Claude(ClaudeError::ProviderAuthOrBilling {
+            provider: "claude".into(),
+            reason: "401".into(),
+        });
+        let timeout = FlowError::Claude(ClaudeError::Timeout(std::time::Duration::from_secs(5)));
+
+        assert!(should_offer_direct_switch(&limit));
+        assert!(should_offer_direct_switch(&exhausted));
+        assert!(should_offer_direct_switch(&unavailable));
+        assert!(should_offer_direct_switch(&auth));
+        assert!(!should_offer_direct_switch(&timeout));
     }
 }
