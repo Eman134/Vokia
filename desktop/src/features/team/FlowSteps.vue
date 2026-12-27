@@ -37,7 +37,7 @@ function stepTitle(name: string, index: number): string {
       <li
         v-for="(name, index) in flow.names"
         :key="name"
-        :class="stateOf(index) === 'atual' ? 'min-w-0 max-w-full' : 'shrink-0'"
+        :class="stateOf(index) === 'atual' ? 'min-w-7.5 max-w-full' : 'shrink-0'"
       >
         <button
           type="button"

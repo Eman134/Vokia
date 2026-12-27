@@ -5,25 +5,13 @@ import { Check } from 'lucide-vue-next'
 import { useNavigation } from '../../../shell/useNavigation'
 import { INK_FOCUS_CLASSES } from '../../../ui/handDrawn'
 import { usePopoverMenu } from '../../../ui/usePopoverMenu'
-import { stagesOf } from '../../artifacts/planProgress'
-import { breakdownOf } from '../../backlog/planBreakdown'
-import { parseProposal } from '../../backlog/planProposal'
 import { useBacklog } from '../../backlog/useBacklog'
-import { useItemPlan } from '../../backlog/useItemPlan'
-import { parseEphemeralActivity } from '../../workHub/ephemeral/ephemeralTurnState'
-import { useEphemeral } from '../../workHub/ephemeral/useEphemeral'
-import { ENDED_PHASES, type TaskCardSnapshot } from '../taskCard/taskCardApi'
-import { stageProgress, type StageProgress } from '../taskCard/taskRunView'
-import { useTurnPlans } from '../useTurnPlans'
+import type { TaskCardSnapshot } from '../taskCard/taskCardApi'
 import ConversationTools from './ConversationTools.vue'
+import { useRevealStep } from './useRevealStep'
+import type { ThreadStep } from './useThreadSteps'
 
 type PillState = 'done' | 'current' | 'pending'
-
-interface ThreadStep {
-  id: string
-  title: string
-  progress: StageProgress
-}
 
 const STEP_CLASSES: Record<PillState, string> = {
   done: 'text-ink hover:bg-hover',
@@ -42,20 +30,18 @@ const POPOVER_DOT_CLASSES: Record<PillState, string> = {
 }
 
 const props = defineProps<{
+  steps: ThreadStep[]
   card?: TaskCardSnapshot | null
-  roomId?: string | null
   expanded?: boolean
 }>()
 const emit = defineEmits<{ newRequest: [] }>()
 
 const { t } = useI18n()
 const backlog = useBacklog()
-const itemPlan = useItemPlan()
-const turnPlans = useTurnPlans()
-const ephemeral = useEphemeral()
 const navigation = useNavigation()
 
 const root = ref<HTMLElement>()
+const list = ref<HTMLElement>()
 const menu = usePopoverMenu(root, root)
 const inspectedStepId = ref<string | null>(null)
 
@@ -66,122 +52,21 @@ const cardItem = computed(() =>
 const criteria = computed(() => cardItem.value?.criteria ?? [])
 const criteriaDone = computed(() => criteria.value.filter((c) => c.done).length)
 
-const steps = computed<ThreadStep[]>(() => {
-  const card = props.card
-  if (card && itemId.value) {
-    const live = !ENDED_PHASES.has(card.phase)
-    if (card.stages.length > 0) {
-      const mapped: ThreadStep[] = card.stages.map((stage) => ({
-        id: stage.id,
-        title: stage.title,
-        progress: stageProgress(stage),
-      }))
-      if (live && !mapped.some((s) => s.progress === 'running' || s.progress === 'waiting')) {
-        const firstOpen = mapped.find((s) => s.progress === 'pending')
-        if (firstOpen) firstOpen.progress = 'running'
-      }
-      return mapped
-    }
-    for (const activeAgent of card.active) {
-      const planEntry = turnPlans.livePlanOf(activeAgent.agent, itemId.value)
-      if (planEntry && planEntry.plan.steps.length > 0) {
-        return planEntry.plan.steps.map((step) => ({
-          id: step.id,
-          title: step.status === 'in_progress' && step.activeText ? step.activeText : step.text,
-          progress:
-            step.status === 'completed'
-              ? 'done'
-              : step.status === 'in_progress'
-                ? 'running'
-                : 'pending',
-        }))
-      }
-    }
-    const item = cardItem.value
-    if (item) {
-      const plan = itemPlan.planOf(itemId.value)
-      if (plan.proposal) {
-        const parsed = parseProposal(plan.proposal)
-        const breakdown = breakdownOf(item, parsed, stagesOf(backlog.items, itemId.value))
-        if (breakdown.steps.length > 0) {
-          return breakdown.steps.map((step) => ({
-            id: step.id,
-            title: step.title,
-            progress:
-              step.status === 'concluído'
-                ? 'done'
-                : step.status === 'em revisão'
-                  ? 'review'
-                  : step.status === 'em andamento'
-                    ? 'running'
-                    : 'pending',
-          }))
-        }
-      }
-      if (criteria.value.length > 0) {
-        const mapped: ThreadStep[] = criteria.value.map((c) => ({
-          id: c.id,
-          title: c.text,
-          progress: c.done ? 'done' : 'pending',
-        }))
-        if (live) {
-          const firstOpen = mapped.find((s) => s.progress === 'pending')
-          if (firstOpen) firstOpen.progress = 'running'
-        }
-        return mapped
-      }
-    }
-    return []
-  }
-
-  if (props.roomId) {
-    const livePlan = ephemeral.pendingOf(props.roomId)?.activity?.plan
-    if (livePlan && livePlan.steps.length > 0) {
-      return livePlan.steps.map((step) => ({
-        id: step.id,
-        title: step.status === 'in_progress' && step.activeText ? step.activeText : step.text,
-        progress:
-          step.status === 'completed'
-            ? 'done'
-            : step.status === 'in_progress'
-              ? 'running'
-              : 'pending',
-      }))
-    }
-    const roomMsgs = ephemeral.messagesByRoom[props.roomId] ?? []
-    for (let i = roomMsgs.length - 1; i >= 0; i -= 1) {
-      const parsed = parseEphemeralActivity(roomMsgs[i].activity)
-      if (parsed?.plan && parsed.plan.steps.length > 0) {
-        return parsed.plan.steps.map((step) => ({
-          id: step.id,
-          title: step.text,
-          progress:
-            step.status === 'completed'
-              ? 'done'
-              : step.status === 'in_progress'
-                ? 'running'
-                : 'pending',
-        }))
-      }
-    }
-  }
-
-  return []
-})
-
 const doneCount = computed(
-  () => steps.value.filter((s) => s.progress === 'done' || s.progress === 'review').length,
+  () => props.steps.filter((s) => s.progress === 'done' || s.progress === 'review').length,
 )
 
 const activeIndex = computed(() => {
-  const runningIdx = steps.value.findIndex(
+  const runningIdx = props.steps.findIndex(
     (s) => s.progress === 'running' || s.progress === 'waiting',
   )
   if (runningIdx >= 0) return runningIdx
-  const pendingIdx = steps.value.findIndex((s) => s.progress === 'pending')
+  const pendingIdx = props.steps.findIndex((s) => s.progress === 'pending')
   if (pendingIdx >= 0) return pendingIdx
-  return steps.value.length - 1
+  return props.steps.length - 1
 })
+
+useRevealStep(list, () => activeIndex.value)
 
 function pillStateOf(step: ThreadStep, index: number): PillState {
   if (step.progress === 'done' || step.progress === 'review') return 'done'
@@ -223,23 +108,23 @@ function toggleCriterion(criterionId: string): void {
 
 <template>
   <div
-    v-if="steps.length > 0"
+    v-if="props.steps.length > 0"
     ref="root"
-    class="relative flex min-w-0 max-w-full items-center"
+    class="relative flex min-w-7.5 max-w-full items-center"
     data-testid="action-bar-thread-steps"
   >
-    <ol class="flex min-w-0 max-w-full items-center gap-1 max-md:gap-0.5">
+    <ol ref="list" class="-m-0.5 flex min-w-0 max-w-full items-center gap-1 overflow-x-auto p-0.5 [scrollbar-width:none] max-md:gap-0.5">
       <li
         v-for="(step, index) in steps"
         :key="step.id"
-        :class="pillStateOf(step, index) === 'current' ? 'min-w-0 max-w-full' : 'shrink-0'"
+        :class="pillStateOf(step, index) === 'current' ? 'min-w-7.5 max-w-full' : 'shrink-0'"
       >
         <button
           type="button"
           class="flex h-7 max-w-full cursor-pointer items-center gap-1.5 rounded-full px-1 text-label transition-colors"
           :class="[
             STEP_CLASSES[pillStateOf(step, index)],
-            pillStateOf(step, index) === 'current' ? 'min-w-0 pr-3 max-lg:pr-1' : '',
+            pillStateOf(step, index) === 'current' ? 'min-w-0 pr-3 max-md:pr-1' : '',
             INK_FOCUS_CLASSES,
           ]"
           :title="`${index + 1}. ${step.title} · ${statusTextOf(step)}`"
@@ -255,7 +140,7 @@ function toggleCriterion(criterionId: string): void {
           </span>
           <span
             v-if="pillStateOf(step, index) === 'current'"
-            class="max-w-40 truncate pr-0.5 max-lg:hidden"
+            class="max-w-80 truncate pr-0.5 max-md:hidden"
           >
             {{ step.title }}
           </span>
