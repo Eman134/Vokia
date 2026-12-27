@@ -12,12 +12,12 @@ import type { AgentProfile } from '../teamApi'
 import { useFeed } from '../useFeed'
 import type { ActiveThread } from './useActiveThread'
 
-export interface LiveRun {
+export interface PendingRun {
   entry: PendingAgentEntry
-  activity: TurnActivity
+  activity: TurnActivity | undefined
 }
 
-// Agentes trabalhando na conversa aberta: os com atividade ao vivo ganham bloco próprio; os demais, grupos por estado.
+// Agentes trabalhando na conversa aberta, um bloco por agente: os com atividade ao vivo primeiro.
 export function usePendingActivity(active: ActiveThread) {
   const feed = useFeed()
   const channels = useChannels()
@@ -35,21 +35,15 @@ export function usePendingActivity(active: ActiveThread) {
   })
 
   const groups = computed(() => groupPendingAgentsByState(agents.value, feed.states, feed.stateSince))
-  const liveRuns = computed(() =>
+  const runs = computed<PendingRun[]>(() =>
     groups.value
       .flatMap((group) => group.entries)
       .map((entry) => ({ entry, activity: feed.liveActivityOf(entry.agent.id, active.itemId.value) }))
-      .filter((run): run is LiveRun => run.activity !== undefined),
+      .sort((a, b) => Number(a.activity === undefined) - Number(b.activity === undefined)),
   )
-  const quietGroups = computed(() => {
-    const liveIds = new Set(liveRuns.value.map((run) => run.entry.agent.id))
-    return groups.value
-      .map((group) => ({ ...group, entries: group.entries.filter((entry) => !liveIds.has(entry.agent.id)) }))
-      .filter((group) => group.entries.length > 0)
-  })
   const statusLabel = computed(() => formatPendingStatusLabel(groups.value))
 
-  return { agents, liveRuns, quietGroups, statusLabel }
+  return { agents, runs, statusLabel }
 }
 
 export type PendingActivity = ReturnType<typeof usePendingActivity>
