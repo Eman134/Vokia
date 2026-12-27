@@ -546,6 +546,8 @@ async function checkLanguage() {
 }
 
 await cdp.connect()
+// Só a conversa com a janela em foco é marcada como lida, e a janela do teste pode subir atrás de outra.
+await send('Emulation.setFocusEmulationEnabled', { enabled: true })
 await cdp.waitForAppMount()
 await viewport(1440, 900)
 const data = await seedData()

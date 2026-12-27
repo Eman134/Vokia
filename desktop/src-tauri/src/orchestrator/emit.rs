@@ -150,6 +150,9 @@ pub(crate) fn emit_message(
             usage.as_ref(),
         )?;
     }
+    if from != Speaker::User && to == Speaker::User {
+        crate::shell::flash_new_reply(app);
+    }
     emit(
         app,
         VokiaEvent::Message {
@@ -198,6 +201,7 @@ pub(crate) fn emit_error_message(
             None,
         )?;
     }
+    crate::shell::flash_new_reply(app);
     emit(
         app,
         VokiaEvent::Message {

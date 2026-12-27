@@ -61,9 +61,20 @@ pub(crate) fn sync_user_attention(app: &AppHandle, flash_if_unfocused: bool) {
             if visible && !focused {
                 let _ = window.request_user_attention(Some(UserAttentionType::Critical));
             }
-        } else if !active {
+        } else if !active && changed {
+            // Só quando a pendência acaba: senão apagaria o aviso de resposta nova.
             let _ = window.request_user_attention(None);
         }
+    }
+}
+
+/// Pisca a barra de tarefas quando um agente escreve ao usuário com a janela fora de foco.
+pub(crate) fn flash_new_reply(app: &AppHandle) {
+    let Some(window) = app.get_webview_window(MAIN_WINDOW_LABEL) else {
+        return;
+    };
+    if window.is_visible().unwrap_or(false) && !window.is_focused().unwrap_or(false) {
+        let _ = window.request_user_attention(Some(UserAttentionType::Informational));
     }
 }
 

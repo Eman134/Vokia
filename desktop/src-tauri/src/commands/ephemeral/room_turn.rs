@@ -349,6 +349,9 @@ impl<'a> RoomTurn<'a> {
 }
 
 pub(crate) fn emit_assistant_message(app: &AppHandle, room_id: &str, assistant_message: EphemeralMessage) {
+    if assistant_message.to_agent == USER {
+        crate::shell::flash_new_reply(app);
+    }
     let _ = app.emit(
         EPHEMERAL_ASSISTANT_MESSAGE_EVENT,
         EphemeralAssistantMessageEvent { room_id: room_id.to_string(), assistant_message },
