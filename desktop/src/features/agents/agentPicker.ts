@@ -1,6 +1,7 @@
 import type { Agent, AgentState, TemporaryOverride } from '../team/events'
 import type { AgentProfile, CliPreset, ModelTier } from '../team/teamApi'
 import type { ActiveLlmConfig } from '../providers/useActiveLlm'
+import { knownProviderLabel } from '../providers/providerLabels'
 import { t } from '../../i18n'
 
 export const ALL_AGENTS_OPTION_ID = '__all_agents__'
@@ -58,14 +59,6 @@ export interface BuildAgentPickerOptionsInput {
   allLabel?: string
 }
 
-const KNOWN_PROVIDER_LABELS: Readonly<Record<string, string>> = {
-  claude: 'Claude',
-  codex: 'Codex',
-  opencode: 'OpenCode',
-  antigravity: 'Antigravity',
-  gemini: 'Gemini',
-}
-
 const PRESENCE_META: Record<AgentPresenceKind, Omit<AgentPresenceMeta, 'label' | 'shortLabel'>> = {
   working: {
     kind: 'working',
@@ -118,8 +111,7 @@ export function formatProviderLabel(providerId: string, presets: readonly CliPre
   const normalized = providerId.trim().toLowerCase()
   const preset = presets.find((entry) => entry.id.toLowerCase() === normalized)
   if (preset?.label) return preset.label
-  if (KNOWN_PROVIDER_LABELS[normalized]) return KNOWN_PROVIDER_LABELS[normalized]
-  return providerId.trim() ? capitalize(providerId.trim()) : ''
+  return knownProviderLabel(normalized) ?? capitalize(providerId.trim())
 }
 
 export function formatShortModel(rawModel: string): string {

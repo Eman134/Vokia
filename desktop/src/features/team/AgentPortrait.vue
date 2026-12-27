@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import { computed } from 'vue'
 import type { AvatarExpression } from '../identities/avatarProfiles'
+import ProviderAvatar from '../providers/ProviderAvatar.vue'
 import { agentArt } from './agentArt'
 import { emotionToExpression } from './agentEmotion'
 import { DEFAULT_PORTRAIT_SIZE } from './portraitArt'
@@ -23,6 +24,7 @@ const props = withDefaults(
 )
 
 const roster = useRoster()
+const provider = computed(() => roster.directProviderOf(props.who))
 // Evita instanciar watchers e timers quando o retrato é estático.
 const liveEmotion = props.live ? useAgentEmotion(() => props.who) : null
 
@@ -40,13 +42,15 @@ const art = computed(() => {
   return agentArt(props.who)
 })
 const label = computed(() => {
-  const profile = roster.profileOf(props.who)
-  return `Avatar de ${profile?.name ?? `${props.who.charAt(0).toUpperCase()}${props.who.slice(1)}`}`
+  const name = roster.profileOf(props.who)?.name ?? provider.value?.label
+  return `Avatar de ${name ?? `${props.who.charAt(0).toUpperCase()}${props.who.slice(1)}`}`
 })
 </script>
 
 <template>
+  <ProviderAvatar v-if="provider" :provider-id="provider.id" :label="provider.label" :size="size" role="img" :aria-label="label" />
   <svg
+    v-else
     :width="size"
     :height="size"
     viewBox="0 0 64 64"

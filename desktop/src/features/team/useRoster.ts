@@ -2,6 +2,7 @@ import { ref } from 'vue'
 import { defineStore } from 'pinia'
 import { onEvent } from './eventRegistry'
 import { useProjects } from '../projects/useProjects'
+import { knownProviderLabel } from '../providers/providerLabels'
 import { useTemporaryOverrides } from '../providers/useTemporaryOverrides'
 import { replicaOf } from './agentCopies'
 import type { Agent } from './events'
@@ -99,6 +100,15 @@ export const useRoster = defineStore('roster', () => {
     return canonical !== id ? agents.value.find((agent) => agent.id === canonical) : undefined
   }
 
+  // Thread sem agente: quem responde é o próprio provedor, e o id dele ocupa o lugar do id do agente.
+  function directProviderOf(id: string): { id: string; label: string } | undefined {
+    if (profileOf(id)) return undefined
+    const key = id.trim().toLowerCase()
+    const preset = presets.value.find((entry) => entry.id.toLowerCase() === key)
+    const label = knownProviderLabel(key) ?? preset?.label
+    return label ? { id: key, label } : undefined
+  }
+
   // Réplica não está no elenco: o nome de exibição (ex.: "Davi 2") chega do backend pelo evento agent-named, isolado por projeto.
   const instanceNames = ref(new Map<string, string>())
 
@@ -114,6 +124,8 @@ export const useRoster = defineStore('roster', () => {
       (projectId !== null ? instanceNames.value.get(projectAgentKey(projectId, id)) : undefined) ??
       instanceNames.value.get(id)
     if (named) return named
+    const provider = directProviderOf(id)
+    if (provider) return provider.label
     const replica = replicaOf(id)
     if (replica) {
       const base = profileOf(replica.base)
@@ -140,6 +152,7 @@ export const useRoster = defineStore('roster', () => {
     setInstructions,
     remove,
     profileOf,
+    directProviderOf,
     nameOf,
     nameInstance,
     avatarOf,

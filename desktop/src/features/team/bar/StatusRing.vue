@@ -186,7 +186,7 @@ function dotClass(turn: ActiveTurn): string {
       >
         +{{ extraParallelCount }}
       </span>
-      <span class="flex items-center -space-x-2.5">
+      <span class="flex items-center -space-x-1.5">
         <span
           v-for="(turn, idx) in visibleParallelAgents"
           :key="turn.agentId"
