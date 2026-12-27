@@ -7,7 +7,7 @@ use super::super::dispatch::{DispatchError};
 use super::super::response::{json_result, parse_args};
 
 pub(super) async fn run(call: CommandCall<'_>) -> Result<Value, DispatchError> {
-    let CommandCall { app, caller, bound_project_id, name, arguments } = call;
+    let CommandCall { app, caller, bound_project_id, origin, name, arguments } = call;
     match name {
         "search_workspace_files" => {
             json_result(workspace_tree::search_code_exec(app, parse_args(arguments)?).await)
@@ -37,7 +37,14 @@ pub(super) async fn run(call: CommandCall<'_>) -> Result<Value, DispatchError> {
             web_search::web_search_exec(app, parse_args(arguments)?).await,
         ),
         "firecrawl" => json_result(
-            firecrawl::firecrawl_exec(app, caller, bound_project_id, parse_args(arguments)?).await,
+            firecrawl::firecrawl_exec(
+                app,
+                caller,
+                bound_project_id,
+                origin.and_then(|origin| origin.room_id.as_deref()),
+                parse_args(arguments)?,
+            )
+            .await,
         ),
         "get_firecrawl_status" => json_result(firecrawl::get_firecrawl_status_exec(app)),
         "read_tweet" => json_result(tweet::read_tweet_exec(parse_args(arguments)?).await),

@@ -54,7 +54,7 @@ pub struct EphemeralTurnResult {
     pub room_title: Option<String>,
 }
 
-pub(crate) use room_turn::emit_assistant_message;
+pub(crate) use room_turn::{emit_assistant_message, post_agent_message};
 pub(crate) use title::{extract_thread_title, is_default_room_title};
 pub use rooms::*;
 pub use turn::*;

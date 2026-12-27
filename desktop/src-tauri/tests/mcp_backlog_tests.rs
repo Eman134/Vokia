@@ -130,11 +130,19 @@ impl World {
         project_id: i64,
         scope: ToolScope,
     ) -> Caller {
+        self.register(id, name, project_id, scope, None)
+    }
+
+    pub(super) fn agent_in_room(&self, id: &str, name: &str, project_id: i64, room_id: &str) -> Caller {
+        self.register(id, name, project_id, ToolScope::Coordinator, Some(room_id.to_string()))
+    }
+
+    fn register(&self, id: &str, name: &str, project_id: i64, scope: ToolScope, room_id: Option<String>) -> Caller {
         let slot = ExchangeSlot::default();
         let token = self
             .server
             .register(Binding {
-                room_id: None,
+                room_id,
                 project_id,
                 agent: Agent::from_stored(id).expect("agente"),
                 agent_name: name.to_string(),

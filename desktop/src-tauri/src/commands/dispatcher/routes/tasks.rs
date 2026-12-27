@@ -7,7 +7,7 @@ use super::super::dispatch::{DispatchError};
 use super::super::response::{json_result, parse_args};
 
 pub(super) async fn run(call: CommandCall<'_>) -> Result<Value, DispatchError> {
-    let CommandCall { app, caller: _, bound_project_id: _, name, arguments } = call;
+    let CommandCall { app, caller: _, bound_project_id: _, name, arguments, .. } = call;
     match name {
         "get_task_card" => json_result(task_card::get_task_card_exec(app, parse_args(arguments)?)),
         "list_task_cards" => json_result(task_card::list_task_cards_exec(app, parse_args(arguments)?)),

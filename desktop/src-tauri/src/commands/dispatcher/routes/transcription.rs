@@ -7,7 +7,7 @@ use super::super::dispatch::{DispatchError};
 use super::super::response::{json_result, parse_args};
 
 pub(super) async fn run(call: CommandCall<'_>) -> Result<Value, DispatchError> {
-    let CommandCall { app, caller: _, bound_project_id: _, name, arguments } = call;
+    let CommandCall { app, caller: _, bound_project_id: _, name, arguments, .. } = call;
     match name {
         "whisper_status" => json_result(transcription::whisper_status_exec(app)),
         "transcribe_audio" => {

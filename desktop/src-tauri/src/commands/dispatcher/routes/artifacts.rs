@@ -9,7 +9,7 @@ use super::super::dispatch::{DispatchError};
 use super::super::response::{json_ok, json_result, parse_args};
 
 pub(super) async fn run(call: CommandCall<'_>) -> Result<Value, DispatchError> {
-    let CommandCall { app, caller, bound_project_id: _, name, arguments } = call;
+    let CommandCall { app, caller, bound_project_id: _, name, arguments, .. } = call;
     match name {
         "list_artifact_kinds" => json_ok(artifacts::list_artifact_kinds_exec()),
         "list_artifacts" => json_result(artifacts::list_artifacts_exec(app, parse_args(arguments)?)),

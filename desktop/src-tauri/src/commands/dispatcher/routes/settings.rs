@@ -7,7 +7,7 @@ use super::super::dispatch::{ConfirmArgs, DispatchError};
 use super::super::response::{json_ok, json_result, parse_args};
 
 pub(super) async fn run(call: CommandCall<'_>) -> Result<Value, DispatchError> {
-    let CommandCall { app, caller: _, bound_project_id: _, name, arguments } = call;
+    let CommandCall { app, caller: _, bound_project_id: _, name, arguments, .. } = call;
     match name {
         "db_problem" => json_ok(settings::db_problem_exec(app)),
         "erase_all_data" => {

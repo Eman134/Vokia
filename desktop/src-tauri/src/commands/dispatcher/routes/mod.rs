@@ -24,6 +24,7 @@ use serde_json::Value;
 use tauri::AppHandle;
 
 use crate::events::Agent;
+use crate::permissions::ExecutionOrigin;
 
 use super::catalog::command_domain;
 use super::dispatch::DispatchError;
@@ -32,6 +33,8 @@ pub(super) struct CommandCall<'a> {
     pub(super) app: &'a AppHandle,
     pub(super) caller: Option<&'a Agent>,
     pub(super) bound_project_id: Option<i64>,
+    // Tela em que o agente conversa; ausente na interface e no comando já aprovado.
+    pub(super) origin: Option<&'a ExecutionOrigin>,
     pub(super) name: &'a str,
     pub(super) arguments: Value,
 }

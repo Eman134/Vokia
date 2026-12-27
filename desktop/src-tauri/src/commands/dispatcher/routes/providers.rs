@@ -7,7 +7,7 @@ use super::super::dispatch::{DispatchError};
 use super::super::response::{json_ok, json_result, parse_args};
 
 pub(super) async fn run(call: CommandCall<'_>) -> Result<Value, DispatchError> {
-    let CommandCall { app, caller, bound_project_id, name, arguments } = call;
+    let CommandCall { app, caller, bound_project_id, origin, name, arguments } = call;
     match name {
         "list_mcp_catalog" => json_result(Ok::<_, String>(mcp_connections::list_mcp_catalog_exec())),
         "list_mcp_connections" => json_result(mcp_connections::list_mcp_connections_exec(app)),
@@ -16,6 +16,7 @@ pub(super) async fn run(call: CommandCall<'_>) -> Result<Value, DispatchError> {
                 app,
                 caller.cloned(),
                 bound_project_id,
+                origin.and_then(|origin| origin.room_id.as_deref()),
                 parse_args(arguments)?,
             )
             .await,

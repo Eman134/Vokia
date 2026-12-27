@@ -2,7 +2,7 @@ use serde::{Deserialize, Serialize};
 use tauri::{AppHandle, Manager};
 
 use crate::agents::{Agent, AgentRegistry};
-use crate::commands::ephemeral::emit_assistant_message;
+use crate::commands::ephemeral::post_agent_message;
 use crate::db::{Db, DbState, GENERAL_CHANNEL_ID};
 use crate::events::Speaker;
 use crate::i18n::{self, locale_from_app, Locale};
@@ -92,11 +92,7 @@ pub(crate) fn post_call_recap_exec(app: &AppHandle, args: PostCallRecapArgs) -> 
 
     if let Some(room_id) = args.room_id.as_deref() {
         ensure_room(db, room_id, args.project_id, locale)?;
-        let message = db
-            .append_ephemeral_message(room_id, agent.as_str(), "user", &text, None, None)
-            .map_err(|_| post_failed())?;
-        emit_assistant_message(app, room_id, message);
-        return Ok(());
+        return post_agent_message(app, db, room_id, &agent, &text).map_err(|_| post_failed());
     }
 
     let project_id = args

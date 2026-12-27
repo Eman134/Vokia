@@ -175,6 +175,9 @@ async fn apply_decision_answer(
             settled(Ok(()))
         }
         DecisionRoute::Ephemeral(room_id) => {
+            if firecrawl_consent::is_consent(&decision) {
+                firecrawl_consent::apply_answer(app, answer)?;
+            }
             let shown = round_text.unwrap_or_else(|| answer.to_string());
             resume_room(app, room_id, &decision.agent, DecisionReply { shown, prompt: None });
             settled(Ok(()))

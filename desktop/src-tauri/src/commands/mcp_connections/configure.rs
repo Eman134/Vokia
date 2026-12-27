@@ -12,6 +12,8 @@ use super::import::IMPORT_BEARER_KEY;
 use super::probe::{test_mcp_connection_exec, TestMcpConnectionArgs};
 use super::slug::slug;
 use crate::agents::Agent;
+use crate::commands::ephemeral::post_agent_message;
+use crate::db::DbState;
 use crate::events::Speaker;
 use crate::i18n::{self, locale_from_app, Locale};
 use crate::mcp::catalog::Transport;
@@ -151,13 +153,24 @@ fn target_label(connection: &McpConnection) -> String {
     }
 }
 
-// O cartão do conector aparece no chat do agente que o configurou, no canal ou card onde ele trabalha.
+// O cartão do conector aparece onde o agente que o configurou trabalha: thread avulsa (mesmo sem projeto), canal ou card.
 fn announce_connector_card(
     app: &AppHandle,
-    project_id: i64,
+    project_id: Option<i64>,
+    room_id: Option<&str>,
     agent: Agent,
     card: serde_json::Value,
 ) {
+    let body = format!("<!-- vokia:connector:{card} -->");
+    if let Some(room_id) = room_id {
+        if let Some(db) = app.state::<DbState>().db() {
+            let _ = post_agent_message(app, db, room_id, &agent, &body);
+        }
+        return;
+    }
+    let Some(project_id) = project_id else {
+        return;
+    };
     let (channel_id, item_id) = app
         .state::<AppState>()
         .flow
@@ -174,7 +187,6 @@ fn announce_connector_card(
             (flow.agent_channel_of(project_id, &agent, item.as_deref()), item)
         })
         .unwrap_or((None, None));
-    let body = format!("<!-- vokia:connector:{card} -->");
     let scope = MessageScope {
         channel_id,
         item_id: item_id.as_deref(),
@@ -196,6 +208,7 @@ pub(crate) async fn configure_connector_exec(
     app: &AppHandle,
     caller: Option<Agent>,
     bound_project_id: Option<i64>,
+    room_id: Option<&str>,
     args: ConfigureConnectorArgs,
 ) -> Result<ConfigureConnectorResult, String> {
     let locale = locale_from_app(app);
@@ -248,7 +261,7 @@ pub(crate) async fn configure_connector_exec(
     }
 
     let enabled = connection.default_enabled || (bound_project_id.is_some() && enable_in_project);
-    if let (Some(project_id), Some(agent)) = (bound_project_id, caller) {
+    if let Some(agent) = caller {
         let card = json!({
             "id": id,
             "name": name,
@@ -258,7 +271,7 @@ pub(crate) async fn configure_connector_exec(
             "toolCount": tool_count,
             "testError": test_error,
         });
-        announce_connector_card(app, project_id, agent, card);
+        announce_connector_card(app, bound_project_id, room_id, agent, card);
     }
 
     Ok(ConfigureConnectorResult {

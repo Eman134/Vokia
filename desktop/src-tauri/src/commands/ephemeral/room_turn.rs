@@ -3,7 +3,7 @@ use std::path::PathBuf;
 use tauri::{AppHandle, Emitter, Manager};
 
 use crate::agents::{Agent, AgentRegistry, Team};
-use crate::db::{Db, EphemeralMessage, EphemeralRoom, OrchestrationSnapshot};
+use crate::db::{Db, DbError, EphemeralMessage, EphemeralRoom, OrchestrationSnapshot};
 use crate::i18n::{self, locale_from_app, Locale};
 use crate::orchestrator::ephemeral_context::{
     build_consistent_prompt, build_flow_context_anchor, delegated_prompt, match_room_flow,
@@ -353,6 +353,13 @@ pub(crate) fn emit_assistant_message(app: &AppHandle, room_id: &str, assistant_m
         EPHEMERAL_ASSISTANT_MESSAGE_EVENT,
         EphemeralAssistantMessageEvent { room_id: room_id.to_string(), assistant_message },
     );
+}
+
+// Mensagem de um agente para o usuário fora do turno dele: cartão ou recap que pertence à thread.
+pub(crate) fn post_agent_message(app: &AppHandle, db: &Db, room_id: &str, agent: &Agent, text: &str) -> Result<(), DbError> {
+    let message = db.append_ephemeral_message(room_id, agent.as_str(), USER, text, None, None)?;
+    emit_assistant_message(app, room_id, message);
+    Ok(())
 }
 
 // Sem menção explícita, o líder do flow da thread responde no lugar de outro membro técnico.

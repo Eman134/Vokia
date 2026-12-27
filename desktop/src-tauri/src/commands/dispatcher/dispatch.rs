@@ -87,10 +87,10 @@ pub async fn dispatch_for_project(
             {
                 return Some(pending);
             }
-            return Some(run(app, caller, bound_project_id, canonical, arguments).await);
+            return Some(run(app, caller, bound_project_id, Some(&origin), canonical, arguments).await);
         }
     }
-    Some(run(app, caller, bound_project_id, canonical, arguments).await)
+    Some(run(app, caller, bound_project_id, origin, canonical, arguments).await)
 }
 
 pub(crate) async fn run_approved(
@@ -99,7 +99,7 @@ pub(crate) async fn run_approved(
     name: &str,
     arguments: Value,
 ) -> Result<Value, String> {
-    run(app, None, Some(project_id), name, arguments).await
+    run(app, None, Some(project_id), None, name, arguments).await
 }
 
 pub(super) fn cross_project_error(locale: Locale, command_name: &str, bound: i64, pid: i64) -> String {
@@ -160,11 +160,12 @@ pub(super) async fn run(
     app: &AppHandle,
     caller: Option<&Agent>,
     bound_project_id: Option<i64>,
+    origin: Option<&ExecutionOrigin>,
     name: &str,
     arguments: Value,
 ) -> Result<Value, String> {
     let locale = locale_from_app(app);
-    run_inner(app, caller, bound_project_id, name, arguments)
+    run_inner(app, caller, bound_project_id, origin, name, arguments)
         .await
         .map_err(|error| {
             let misused = matches!(error, DispatchError::Parse(_));
@@ -197,8 +198,9 @@ pub(super) async fn run_inner(
     app: &AppHandle,
     caller: Option<&Agent>,
     bound_project_id: Option<i64>,
+    origin: Option<&ExecutionOrigin>,
     name: &str,
     arguments: Value,
 ) -> Result<Value, DispatchError> {
-    routes::run_command(routes::CommandCall { app, caller, bound_project_id, name, arguments }).await
+    routes::run_command(routes::CommandCall { app, caller, bound_project_id, origin, name, arguments }).await
 }
