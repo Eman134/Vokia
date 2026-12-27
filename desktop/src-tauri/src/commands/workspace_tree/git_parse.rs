@@ -1,6 +1,6 @@
 use std::collections::HashMap;
 
-use serde::Serialize;
+use serde::{Deserialize, Serialize};
 
 use crate::i18n::{self, Locale};
 
@@ -17,7 +17,7 @@ pub(crate) struct WorkspaceGitEntry {
     pub status: String,
 }
 
-#[derive(Clone, Debug, PartialEq, Eq, Serialize)]
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase")]
 pub(crate) struct WorkspaceDiffLine {
     pub kind: String,
@@ -136,7 +136,7 @@ fn classify_porcelain_status(x: char, y: char) -> &'static str {
     }
 }
 
-pub(super) fn parse_unified_diff(raw: &str) -> Vec<WorkspaceDiffLine> {
+pub(crate) fn parse_unified_diff(raw: &str) -> Vec<WorkspaceDiffLine> {
     let mut lines = Vec::new();
     let mut in_hunk = false;
     let mut old_line: u32 = 0;

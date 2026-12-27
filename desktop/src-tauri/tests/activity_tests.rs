@@ -1116,3 +1116,42 @@ fn resumo_dos_argumentos_corta_valor_longo_e_aceita_json_em_texto() {
     assert_eq!(tool_args_summary(&json!("não é json")), None);
     assert_eq!(tool_args_summary(&json!({})), None);
 }
+
+fn edit_change_after(patch: Value) -> Value {
+    let mut feed = Feed::new();
+    feed.push(assistant(vec![tool_use(
+        "t1",
+        "Edit",
+        json!({ "file_path": "a.txt", "old_string": "antigo", "new_string": "novo" }),
+    )]));
+    feed.push(user_with_patch(vec![result_block("t1", false)], patch));
+    serde_json::to_value(feed.finish().tools.remove(0).change).unwrap()
+}
+
+#[test]
+fn edit_guarda_o_diff_numerado_do_structured_patch() {
+    let change = edit_change_after(json!([
+        { "oldStart": 7, "oldLines": 2, "newStart": 7, "newLines": 2, "lines": ["-antigo", "+novo", " resto"] }
+    ]));
+
+    assert_eq!(
+        change,
+        json!({ "added": "", "lines": [
+            { "kind": "hunk", "text": "@@ -7,2 +7,2 @@", "oldLine": null, "newLine": null },
+            { "kind": "del", "text": "antigo", "oldLine": 7, "newLine": null },
+            { "kind": "add", "text": "novo", "oldLine": null, "newLine": 7 },
+            { "kind": "ctx", "text": "resto", "oldLine": 8, "newLine": 8 },
+        ] })
+    );
+}
+
+#[test]
+fn diff_do_hover_tem_teto_de_linhas_e_de_largura() {
+    let wide = format!("+{}", "é".repeat(500));
+    let change = edit_change_after(json!([{ "oldStart": 1, "newStart": 1, "lines": vec![wide; 100] }]));
+
+    let lines = change["lines"].as_array().unwrap();
+    assert_eq!(lines.len(), 40);
+    assert_eq!(lines[1]["text"].as_str().unwrap().chars().count(), 200);
+    assert_eq!(change["hiddenLines"], 61);
+}

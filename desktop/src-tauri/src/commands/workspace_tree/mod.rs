@@ -20,6 +20,7 @@ mod walk;
 
 pub(crate) use file_ops::{delete_workspace_file_exec, WORKSPACE_TREE_CHANGED_EVENT};
 pub(crate) use file_read::read_workspace_file_exec;
+pub(crate) use git_parse::{parse_unified_diff, WorkspaceDiffLine};
 pub use handlers::*;
 pub use history::*;
 pub(crate) use listing::list_workspace_dir_exec;

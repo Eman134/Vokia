@@ -1,4 +1,4 @@
-use super::diff::{change_of, patch_counts, written_lines};
+use super::diff::{change_of, patch_change, patch_counts, written_lines};
 use super::model::{ToolActivity, ToolCategory, ToolDetail, ToolStatus, TurnActivity};
 use super::results::{
     capped_read, command_exit_code, command_result_tail, entry_detail, result_detail, result_text,
@@ -218,6 +218,7 @@ impl ActivityParser {
             _ => None,
         };
         let patch = outcome.and_then(|outcome| patch_counts(&outcome["structuredPatch"]));
+        let mut patched = outcome.and_then(|outcome| patch_change(&outcome["structuredPatch"]));
         let mut closed = false;
         for result in results {
             let tool_use_id = result["tool_use_id"].as_str();
@@ -265,6 +266,9 @@ impl ActivityParser {
             if let (true, Some((added, removed))) = (open.patchable, patch) {
                 tool.added = Some(added);
                 tool.removed = Some(removed);
+            }
+            if let (true, Some(change)) = (open.patchable, patched.take()) {
+                tool.change = Some(change);
             }
             tool.detail = capped_read(tool.detail.take(), outcome.and_then(total_lines));
             if let Some(detail) = outcome.and_then(|outcome| result_detail(&tool.name, outcome)) {

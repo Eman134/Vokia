@@ -187,8 +187,7 @@ async function thinkingShot() {
   await sleep(SETTLE_MS)
 }
 
-const OPEN_HINT = 'Clique para abrir o arquivo'
-const PREVIEW_MAX_WIDTH_PX = 400
+const PREVIEW_MAX_WIDTH_PX = 576
 
 async function editHoverShot() {
   await evaluate(`(() => { const run = [...document.querySelectorAll('[data-testid="activity-run"]')].find((item) => item.innerText.includes('editou')); const toggle = run?.querySelector('[data-testid="activity-toggle"]'); if (toggle?.getAttribute('aria-expanded') !== 'true') toggle?.click() })()`)
@@ -203,15 +202,13 @@ async function editHoverShot() {
   await send('Input.dispatchMouseEvent', { type: 'mouseMoved', x: point.x, y: point.y })
   await sleep(SETTLE_MS * 2)
   const preview = await evaluate(`(() => { const el = [...document.querySelectorAll('[data-testid="activity-preview"]')].find((item) => getComputedStyle(item).display !== 'none'); if (!el) return null; const r = el.getBoundingClientRect(); const row = el.closest('[data-testid="activity-row"]').getBoundingClientRect(); const scroller = el.closest('section').getBoundingClientRect(); return { text: el.innerText, width: r.width, height: r.height, top: r.top, bottom: r.bottom, rowTop: row.top, rowBottom: row.bottom, sectionTop: scroller.top, sectionBottom: scroller.bottom } })()`)
-  check(`atividade: o hover da linha de edição abre um painel compacto (≤ ${PREVIEW_MAX_WIDTH_PX}px) com a dica "${OPEN_HINT}"`, preview !== null && preview.text.includes(OPEN_HINT) && preview.width <= PREVIEW_MAX_WIDTH_PX, preview)
+  check(`atividade: o hover da linha de edição abre o diff (≤ ${PREVIEW_MAX_WIDTH_PX}px) com as linhas marcadas por + e −`, preview !== null && /^[+−]$/m.test(preview.text) && preview.width <= PREVIEW_MAX_WIDTH_PX, preview)
   check('atividade: perto do fim da conversa o painel abre para cima (acima da linha), inteiro dentro da área de mensagens, sem cobrir a mensagem seguinte', preview !== null && preview.bottom <= preview.rowTop + 1 && preview.top >= preview.sectionTop, preview)
   await shot('conversa-atividade-hover-edicao.png')
-  const before = await evaluate(`(() => { window.__invokes = 0; const internals = window.__TAURI_INTERNALS__; const original = internals.invoke; internals.invoke = (...args) => { window.__invokes += 1; return original.apply(internals, args) }; return { page: ${NAVIGATION}.page, dialogs: document.querySelectorAll('[role="dialog"]').length } })()`)
-  const target = await evaluate(`(() => { const el = [...document.querySelectorAll('[data-testid="activity-preview"]')].find((item) => getComputedStyle(item).display !== 'none'); const r = el.querySelector('span').getBoundingClientRect(); return { x: r.left + r.width / 2, y: r.top + r.height / 2 } })()`)
-  for (const type of ['mousePressed', 'mouseReleased']) await send('Input.dispatchMouseEvent', { type, x: target.x, y: target.y, button: 'left', clickCount: 1 })
-  await sleep(SETTLE_MS * 2)
-  const after = await evaluate(`({ page: ${NAVIGATION}.page, dialogs: document.querySelectorAll('[role="dialog"]').length, invokes: window.__invokes })`)
-  check('atividade: clicar na dica não faz nada (mesma página, nenhum diálogo, nenhum comando enviado ao backend)', after.page === before.page && after.dialogs === before.dialogs && after.invokes === 0, { before, after })
+  await send('Input.dispatchMouseEvent', { type: 'mouseMoved', x: point.x + 20, y: preview === null ? point.y : (preview.top + preview.bottom) / 2 })
+  await sleep(SETTLE_MS)
+  const open = await evaluate(`document.querySelectorAll('[data-testid="activity-preview"]').length`)
+  check('atividade: o mouse chega ao painel do diff sem ele fechar', open === 1, open)
   await send('Input.dispatchMouseEvent', { type: 'mouseMoved', x: 5, y: 5 })
   await sleep(SETTLE_MS)
 }

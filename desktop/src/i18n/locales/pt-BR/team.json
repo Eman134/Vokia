@@ -262,7 +262,7 @@
     "offline": "Sem conexão",
     "pendingStatus": "{names} está {state} | {names} estão {state}",
     "activity": {
-      "openHint": "Clique para abrir o arquivo",
+      "hiddenLines": "mais {count} linha | mais {count} linhas",
       "occurrences": "{count} ocorrências"
     },
     "executionMode": {
