@@ -321,7 +321,7 @@ impl<'a> RoomTurn<'a> {
 
     async fn delegate(&mut self, approved: ApprovedDelegations) -> Result<NextHop, String> {
         let ApprovedDelegations { mut items, wait_for_synthesis, .. } = approved;
-        if items.len() == 1 {
+        if items.len() == 1 && !wait_for_synthesis {
             let (target, request) = items.remove(0);
             return self.hand_over(&target, request);
         }

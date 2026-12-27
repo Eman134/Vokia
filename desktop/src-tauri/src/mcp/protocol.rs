@@ -155,10 +155,11 @@ async fn dispatch_as_agent(
     }
     let requested = arguments.clone();
     let origin = binding.origin();
+    let bound_project = (binding.project_id > 0).then_some(binding.project_id);
     let outcome = dispatcher::dispatch_for_project(
         app,
         Some(&binding.agent),
-        Some(binding.project_id),
+        bound_project,
         Some(&origin),
         name,
         arguments,

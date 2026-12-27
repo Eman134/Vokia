@@ -67,6 +67,9 @@ fn index_written_frames(value: &mut Value) {
 }
 
 fn keep_project_stages(value: &mut Value, project_id: i64) {
+    if project_id <= 0 {
+        return;
+    }
     if let Some(stages) = value.get_mut("taskStages").and_then(Value::as_array_mut) {
         stages.retain(|stage| stage["projectId"] == project_id);
     }

@@ -7,6 +7,8 @@ use crate::i18n::{self, Locale};
 const RECENT_VERBATIM_LIMIT: usize = 6;
 const DIGEST_LINE_MAX_CHARS: usize = 140;
 const RESUME_OTHER_AGENT_LIMIT: usize = 3;
+const RESUME_OTHER_AGENT_MAX_CHARS: usize = 12_000;
+const RESUME_OTHER_AGENTS_TOTAL_BUDGET: usize = 24_000;
 
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub(crate) struct MatchedFlow {
@@ -207,29 +209,14 @@ pub(crate) fn build_consistent_prompt(
     }
 
     if is_resuming {
-        // Na retomada via --resume, a CLI já guarda a própria conversa; só sincronizamos falas recentes de colegas/delegações.
-        let recent_others: Vec<&EphemeralMessage> = history
-            .iter()
-            .rev()
-            .take(8)
-            .filter(|m| {
-                m.from_agent != "user" && !m.from_agent.eq_ignore_ascii_case(active_agent_id)
-            })
-            .take(RESUME_OTHER_AGENT_LIMIT)
-            .collect::<Vec<_>>()
-            .into_iter()
-            .rev()
-            .collect();
+        // Na retomada via --resume, a CLI já guarda a própria conversa; sincronizamos na íntegra
+        // as falas de outros agentes que chegaram depois da última participação deste agente.
+        let recent_others = collect_unseen_other_agent_messages(history, active_agent_id);
         if !recent_others.is_empty() {
             prompt.push_str("[Atualizações recentes de outros agentes na thread]\n");
-            for msg in recent_others {
-                prompt.push_str(&format!(
-                    "- {}: {}\n",
-                    msg.from_agent,
-                    clip_line(&msg.text, DIGEST_LINE_MAX_CHARS)
-                ));
+            for (agent, body) in format_resume_other_messages(&recent_others) {
+                prompt.push_str(&format!("{agent}:\n{body}\n\n"));
             }
-            prompt.push('\n');
         }
     } else if !history.is_empty() {
         if history.len() > RECENT_VERBATIM_LIMIT {
@@ -308,6 +295,60 @@ fn role_of(agent_id: &str, team: Option<&AgentTeam>) -> String {
     })
     .map(|p| p.role.clone())
     .unwrap_or_default()
+}
+
+fn collect_unseen_other_agent_messages<'a>(
+    history: &'a [EphemeralMessage],
+    active_agent_id: &str,
+) -> Vec<&'a EphemeralMessage> {
+    let slice = match history
+        .iter()
+        .rposition(|m| m.from_agent.eq_ignore_ascii_case(active_agent_id))
+    {
+        Some(last_self) => &history[last_self + 1..],
+        None => {
+            let start = history.len().saturating_sub(8);
+            &history[start..]
+        }
+    };
+    let mut recent: Vec<&EphemeralMessage> = slice
+        .iter()
+        .rev()
+        .filter(|m| m.from_agent != "user" && !m.from_agent.eq_ignore_ascii_case(active_agent_id))
+        .take(RESUME_OTHER_AGENT_LIMIT)
+        .collect();
+    recent.reverse();
+    recent
+}
+
+// Prioriza as mensagens mais recentes dentro do orçamento total, preservando quebras de linha.
+fn format_resume_other_messages<'a>(
+    messages: &[&'a EphemeralMessage],
+) -> Vec<(&'a str, String)> {
+    let mut remaining = RESUME_OTHER_AGENTS_TOTAL_BUDGET;
+    let mut formatted = Vec::with_capacity(messages.len());
+    for msg in messages.iter().rev() {
+        if remaining == 0 {
+            break;
+        }
+        let budget = remaining.min(RESUME_OTHER_AGENT_MAX_CHARS);
+        let body = clip_message_preserving_lines(&msg.text, budget);
+        let used = body.chars().count();
+        remaining = remaining.saturating_sub(used);
+        formatted.push((msg.from_agent.as_str(), body));
+    }
+    formatted.reverse();
+    formatted
+}
+
+fn clip_message_preserving_lines(text: &str, max_chars: usize) -> String {
+    let trimmed = text.trim();
+    if trimmed.chars().count() <= max_chars {
+        return trimmed.to_string();
+    }
+    let mut out: String = trimmed.chars().take(max_chars).collect();
+    out.push_str("\n…");
+    out
 }
 
 fn clip_line(text: &str, max_chars: usize) -> String {

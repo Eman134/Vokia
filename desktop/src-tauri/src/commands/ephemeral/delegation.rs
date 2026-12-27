@@ -107,10 +107,11 @@ impl RoomTurn<'_> {
         let mut members = HashMap::new();
         let slots = Arc::new(Semaphore::new(MAX_PARALLEL_DELEGATIONS));
         let from = self.member.clone();
+        let announces = delegations.len() == 1;
         for (target, request) in delegations {
             self.post(&from.agent_id, &target, &request, None)?;
             let member = resolve_member(&target, &self.room, self.team.as_ref(), Some(self.db));
-            let mut turn = self.request_for(member.clone(), false);
+            let mut turn = self.request_for(member.clone(), announces);
             turn.prompt = delegated_prompt(self.locale, &from.agent_name, &request, &self.user_text);
             turn.opening_prompt = None;
             turn.user_text = request;

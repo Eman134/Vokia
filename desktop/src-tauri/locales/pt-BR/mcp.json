@@ -115,6 +115,7 @@
   "mcpResults": {
     "titleTooLong": "O título do card passa de 200 caracteres.",
     "systemFailure": "Não foi possível acessar o backlog agora. Tente de novo mais tarde.",
+    "noProjectBound": "Esta conversa não está vinculada a um projeto, então `{tool}` não pode acessar backlog, artefatos ou memória de projeto. Vincule um projeto à thread ou use `app_command_call` com `list_projects` para consultar projetos.",
     "emptyBacklog": "Nenhum card.",
     "noDescription": "sem descrição",
     "updateWithoutFields": "Informe o novo título ou a nova descrição: sem nenhum dos dois não há o que atualizar.",

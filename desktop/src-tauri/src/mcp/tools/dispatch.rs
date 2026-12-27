@@ -28,9 +28,24 @@ use tauri::{AppHandle, Manager};
 
 const CARD_ID_TOOLS: &[&str] = &[READ_CARD, MOVE_CARD, UPDATE_CARD];
 
+const PROJECT_FREE_TOOLS: &[&str] = &[
+    DELEGATE,
+    REQUEST_DECISION,
+    GET_VARIABLES,
+    SET_VARIABLE,
+    APP_COMMANDS_LIST,
+];
+
+fn requires_project(name: &str) -> bool {
+    !PROJECT_FREE_TOOLS.contains(&name)
+}
+
 // O usuário vê o id público (MSG01) e o cita; as operações do banco usam o interno (T1).
 fn with_card_id(app: &AppHandle, binding: &Binding, name: &str, arguments: &Value) -> Value {
     let mut canonical = arguments.clone();
+    if binding.project_id <= 0 {
+        return canonical;
+    }
     let field = if CARD_ID_TOOLS.contains(&name) { "id" } else { "item_id" };
     let card_id = arguments.get(field).and_then(Value::as_str).and_then(|cited| {
         let state = app.state::<DbState>();
@@ -57,6 +72,10 @@ pub fn call(app: &AppHandle, binding: &Binding, name: &str, arguments: &Value) -
             "structuredError": { "code": "permission_denied", "message": denied },
             "isError": true
         }));
+    }
+    if binding.project_id <= 0 && requires_project(name) {
+        let message = crate::i18n::format(locale, "mcpResults.noProjectBound", &[("tool", name)]);
+        return Some(result(&message, true));
     }
     let canonical = with_card_id(app, binding, name, arguments);
     let arguments = &canonical;
