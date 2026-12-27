@@ -7,6 +7,7 @@ import { INK_FOCUS_CLASSES } from '../../../ui/handDrawn'
 import UiIcon from '../../../ui/UiIcon.vue'
 import UiImageViewer from '../../../ui/UiImageViewer.vue'
 import ContextGraphModal from '../../memory/ContextGraphModal.vue'
+import { useDecisions } from '../../decisions/useDecisions'
 import { roomExecutionTarget } from '../../permissions/executionTarget'
 import { useExecutionMode } from '../../permissions/useExecutionMode'
 import { useProjects } from '../../projects/useProjects'
@@ -45,6 +46,7 @@ const { t } = useI18n()
 const projects = useProjects()
 const roster = useRoster()
 const ephemeral = useEphemeral()
+const decisions = useDecisions()
 const executionModeStore = useExecutionMode()
 const shellLayout = useShellLayout()
 const projectPages = useProjectPages()
@@ -155,6 +157,7 @@ watch(
     () => pendingTurn.value?.phase,
     () => pendingTurn.value?.activity?.tools.length,
     () => queuedMessages.value.length,
+    () => decisions.cards.filter((card) => card.roomId === props.room.id).length,
     () => turnError.value,
   ],
   () => scrollToBottom('smooth'),

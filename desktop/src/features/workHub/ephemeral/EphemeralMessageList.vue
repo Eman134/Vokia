@@ -183,7 +183,7 @@ const parsedUsages = computed(() => {
 const roomPermissions = computed(() => feed.permissions.filter((permission) => permission.roomId === props.roomId))
 
 const roomDecisions = computed(() =>
-  decisions.cards.filter((card) => card.kind !== 'consentimento' && card.kind !== 'permissao' && card.roomId === props.roomId),
+  decisions.cards.filter((card) => card.kind !== 'permissao' && card.roomId === props.roomId),
 )
 </script>
 
