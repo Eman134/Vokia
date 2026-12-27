@@ -16,6 +16,12 @@ use super::turns::open_decision_returning_id;
 pub const COMMAND_CONFIRM_ALLOW: &str = "Confirmar ação";
 pub const COMMAND_CONFIRM_DENY: &str = "Cancelar";
 
+const CONFIRMATION_REQUEST_PREFIX: &str = "confirmar comando destrutivo (";
+
+pub(crate) fn is_confirmation_request(request: &str) -> bool {
+    request.starts_with(CONFIRMATION_REQUEST_PREFIX)
+}
+
 // Comandos globais destrutivos ou de controle de segurança nunca podem pular confirmação, nem em Bypass.
 const NEVER_BYPASS_COMMANDS: [&str; 5] = [
     "erase_all_data",
@@ -80,7 +86,7 @@ fn request_confirmation(
     let locale = locale_from_app(app);
     let target = target_summary(app, project_id, command, &arguments);
     let (title, detail) = confirmation_copy(locale, command, target.as_deref());
-    let request = format!("confirmar comando destrutivo ({command})");
+    let request = format!("{CONFIRMATION_REQUEST_PREFIX}{command})");
     let decision = SlotDecision {
         kind: DecisionKind::Consentimento,
         title,

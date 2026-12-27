@@ -69,14 +69,17 @@ pub(crate) async fn resume_ephemeral_from_decision(
     } else {
         format!("@{agent_id} {}", reply.shown)
     };
-    let message = RoomMessage {
+    let mut message = RoomMessage {
         room_id,
         text,
         prompt: reply.prompt,
         cwd_override: None,
         recorded: false,
     };
-    execute_ephemeral_turn(&app, message, None).await
+    // Ninguém espera este retorno e a tela já mostra o envio: sem o evento, ela ficaria em "Enviando…".
+    let turn = open_room_turn(&app, &mut message)
+        .inspect_err(|error| emit_turn_finished(&app, &message.room_id, Some(error.clone()), None))?;
+    run_room_turn(&app, turn, message, None).await
 }
 
 // Reenvia o que o agente que parou tinha recebido: a mensagem do usuário ou o pedido delegado a ele.
@@ -258,14 +261,34 @@ pub(super) async fn execute_ephemeral_turn(
     mut message: RoomMessage,
     execution_mode: Option<ExecutionMode>,
 ) -> Result<EphemeralTurnResult, String> {
+    let turn = open_room_turn(app, &mut message)?;
+    run_room_turn(app, turn, message, execution_mode).await
+}
+
+fn open_room_turn<'a>(app: &'a AppHandle, message: &mut RoomMessage) -> Result<RoomTurn<'a>, String> {
     message.text = message.text.trim().to_string();
     if message.text.is_empty() {
         return Err(i18n::text(locale_from_app(app), "ephemeral.emptyMessage").to_string());
     }
-    let db_state = app.state::<DbState>();
-    let db = db_state.require().map_err(|error| error.to_string())?;
+    let db = app.state::<DbState>().inner().require().map_err(|error| error.to_string())?;
+    RoomTurn::open(app, db, message)
+}
+
+fn emit_turn_finished(app: &AppHandle, room_id: &str, error: Option<String>, interrupted: Option<InFlightEphemeralTurn>) {
+    let _ = app.emit(
+        EPHEMERAL_TURN_FINISHED_EVENT,
+        EphemeralTurnFinishedEvent { room_id: room_id.to_string(), error, interrupted },
+    );
+}
+
+async fn run_room_turn(
+    app: &AppHandle,
+    turn: RoomTurn<'_>,
+    message: RoomMessage,
+    execution_mode: Option<ExecutionMode>,
+) -> Result<EphemeralTurnResult, String> {
+    let db = turn.db;
     let room_id = message.room_id.clone();
-    let turn = RoomTurn::open(app, db, &message)?;
 
     // O modo escolhido vale só para esta thread; sem escolha, ela segue o do projeto.
     let permissions = &app.state::<AppState>().permissions;
@@ -312,13 +335,6 @@ pub(super) async fn execute_ephemeral_turn(
         Ok(res) => res.error.clone(),
         Err(err) => Some(err.clone()),
     };
-    let _ = app.emit(
-        EPHEMERAL_TURN_FINISHED_EVENT,
-        EphemeralTurnFinishedEvent {
-            room_id,
-            error: finished_error,
-            interrupted,
-        },
-    );
+    emit_turn_finished(app, &room_id, finished_error, interrupted);
     result
 }
