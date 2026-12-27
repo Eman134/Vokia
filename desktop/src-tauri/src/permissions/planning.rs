@@ -34,7 +34,7 @@ const READ_ONLY_COMMANDS: [&str; 22] = [
     "select-string",
     "get-location",
 ];
-const READ_ONLY_GIT_VERBS: [&str; 8] = ["status", "log", "diff", "show", "ls-files", "rev-parse", "blame", "grep"];
+pub(super) const READ_ONLY_GIT_VERBS: [&str; 8] = ["status", "log", "diff", "show", "ls-files", "rev-parse", "blame", "grep"];
 
 #[derive(Debug, PartialEq, Eq)]
 pub(super) enum PlanningOutcome {

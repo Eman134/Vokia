@@ -144,6 +144,7 @@ fn dispatcher_update_agent_persists_new_fields_and_returns_in_list_agents() {
             app.handle(),
             None,
             None,
+            None,
             "update_agent",
             json!({
                 "id": "argo",
@@ -181,7 +182,7 @@ fn dispatcher_update_agent_persists_new_fields_and_returns_in_list_agents() {
         assert_eq!(updated["notificationMode"], "mute");
         assert_eq!(updated["backupMode"], "ask");
 
-        let listed = run(app.handle(), None, None, "list_agents", json!({}))
+        let listed = run(app.handle(), None, None, None, "list_agents", json!({}))
             .await
             .expect("list_agents via dispatcher");
         let agents = listed["agents"].as_array().expect("agents array");
@@ -226,12 +227,12 @@ fn agente_segue_o_papel_pelo_id_mesmo_depois_de_renomeado() {
     };
 
     tauri::async_runtime::block_on(async {
-        let created = run(app.handle(), None, None, "role_create", json!({ "draft": { "name": "Arquiteta", "description": "", "instructions": "" } }))
+        let created = run(app.handle(), None, None, None, "role_create", json!({ "draft": { "name": "Arquiteta", "description": "", "instructions": "" } }))
             .await
             .expect("role_create");
         let role_id = created["id"].as_str().expect("id do papel").to_string();
 
-        let by_name = run(app.handle(), None, None, "update_agent", draft("arquiteta", json!(null))).await.expect("papel legado por nome");
+        let by_name = run(app.handle(), None, None, None, "update_agent", draft("arquiteta", json!(null))).await.expect("papel legado por nome");
         assert_eq!(by_name["roleId"], json!(role_id));
         assert_eq!(by_name["role"], "Arquiteta", "o nome gravado é o do cadastro");
 
@@ -239,20 +240,21 @@ fn agente_segue_o_papel_pelo_id_mesmo_depois_de_renomeado() {
             app.handle(),
             None,
             None,
+            None,
             "role_update",
             json!({ "id": role_id, "edit": { "name": "Arquitetura", "description": "", "instructions": "" } }),
         )
         .await
         .expect("renomear o papel");
-        let listed = run(app.handle(), None, None, "list_agents", json!({})).await.expect("list_agents");
+        let listed = run(app.handle(), None, None, None, "list_agents", json!({})).await.expect("list_agents");
         let argo = listed["agents"].as_array().and_then(|agents| agents.iter().find(|a| a["id"] == "argo")).expect("argo");
         assert_eq!(argo["role"], "Arquitetura", "o agente acompanha o novo nome do papel");
         assert_eq!(argo["roleId"], json!(role_id));
 
-        let stale = run(app.handle(), None, None, "update_agent", draft("Arquiteta", json!(role_id))).await.expect("id vale sobre nome velho");
+        let stale = run(app.handle(), None, None, None, "update_agent", draft("Arquiteta", json!(role_id))).await.expect("id vale sobre nome velho");
         assert_eq!(stale["role"], "Arquitetura");
 
-        let missing = run(app.handle(), None, None, "update_agent", draft("Papel inexistente", json!(null))).await;
+        let missing = run(app.handle(), None, None, None, "update_agent", draft("Papel inexistente", json!(null))).await;
         assert!(missing.is_err(), "papel desconhecido continua sendo recusado");
     });
 
@@ -596,6 +598,7 @@ fn id_de_agente_digitado_com_maiuscula_ou_espacos_vale_pelo_id_gravado() {
     tauri::async_runtime::block_on(async {
         let updated = run(
             app.handle(),
+            None,
             None,
             None,
             "update_agent",

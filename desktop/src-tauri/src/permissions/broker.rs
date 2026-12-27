@@ -142,7 +142,7 @@ impl PermissionGate<'_> {
             ExecutionMode::Auto | ExecutionMode::Manual => {}
         }
         let granted_roots: Vec<String> = always_proto_roots.into_iter().chain(agent_extra_dirs(self.app, &self.agent)).collect();
-        let demanding = is_demanding(&request.input, proj_root.as_deref(), wt_root.as_deref(), &granted_roots);
+        let demanding = is_demanding(&request.tool, &request.input, proj_root.as_deref(), wt_root.as_deref(), &granted_roots);
         if mode == ExecutionMode::Auto && !demanding {
             return self.approve_by_mode(&request, mode);
         }

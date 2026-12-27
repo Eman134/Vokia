@@ -4,6 +4,7 @@ mod command_risk;
 mod mode;
 mod paths;
 mod planning;
+mod read_access;
 mod risk;
 mod scope;
 pub mod shell_policy;

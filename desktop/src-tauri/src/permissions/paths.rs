@@ -1,6 +1,6 @@
 use std::path::Path;
 
-const DISCARD_DEVICES: [&str; 5] = ["/dev/null", "/dev/stdout", "/dev/stderr", "/dev/tty", "nul"];
+const DISCARD_DEVICES: [&str; 6] = ["$null", "/dev/null", "/dev/stdout", "/dev/stderr", "/dev/tty", "nul"];
 // Pastas pessoais e temporárias escritas por variável: não dá para resolver aqui, e nenhuma fica no projeto.
 const OUTSIDE_VARIABLES: [&str; 13] = [
     "$home",

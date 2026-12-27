@@ -130,14 +130,18 @@ fn github_needs_attention(program: &Program) -> bool {
     }
 }
 
-// Enviar ao remoto, reescrever histórico e descartar trabalho que não está em commit nenhum.
-fn git_needs_attention(program: &Program) -> bool {
-    let mut args = program.args;
+// Verbo do git e os argumentos dele, sem as opções globais que vêm antes.
+pub(super) fn git_invocation(mut args: &[String]) -> Option<(&String, &[String])> {
     while let Some(flag) = args.first().filter(|arg| arg.starts_with('-')) {
         let width = if GIT_VALUE_FLAGS.contains(&flag.as_str()) { 2 } else { 1 };
         args = args.get(width..).unwrap_or_default();
     }
-    let Some((verb, rest)) = args.split_first() else {
+    args.split_first()
+}
+
+// Enviar ao remoto, reescrever histórico e descartar trabalho que não está em commit nenhum.
+fn git_needs_attention(program: &Program) -> bool {
+    let Some((verb, rest)) = git_invocation(program.args) else {
         return false;
     };
     let has = |options: &[&str]| rest.iter().any(|arg| options.contains(&arg.as_str()));
