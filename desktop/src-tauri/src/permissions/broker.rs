@@ -225,8 +225,8 @@ impl PermissionBroker {
     ) -> (PermissionVerdict, bool) {
         let (sender, receiver) = oneshot::channel();
         let entry = PendingPermission { agent: agent.clone(), origin: origin.clone(), demanding, sender };
-        let ExecutionOrigin { project_id, item_id, channel_id, room_id } = origin;
-        let (item_id, room_id) = (item_id.as_deref(), room_id.as_deref());
+        let ExecutionOrigin { project_id, channel_id, .. } = origin;
+        let (item_id, room_id) = (origin.item_id.as_deref(), origin.room_id.as_deref());
         if self
             .register(&request.id, entry)
             .is_err()
@@ -265,7 +265,7 @@ impl PermissionBroker {
             return (PermissionVerdict::Deny(None), false);
         }
         crate::shell::sync_user_attention(app, true);
-        emit_agent_state(app, &agent, AgentState::Waiting, project_id, item_id);
+        emit_agent_state(app, &agent, AgentState::Waiting, &origin);
         let (outcome, answer) = match timeout(PERMISSION_WAIT_LIMIT, receiver).await {
             Ok(Ok(answer)) => (answer_outcome(&answer), Some(answer)),
             Ok(Err(_)) => (PermissionOutcome::Denied, None),
@@ -304,7 +304,7 @@ impl PermissionBroker {
         } else {
             AgentState::Thinking
         };
-        emit_agent_state(app, &agent, next_state, project_id, item_id);
+        emit_agent_state(app, &agent, next_state, &origin);
         let granted_root = matches!(answer, Some(Answer::Allow { root: true, .. }));
         (verdict_of(answer), granted_root)
     }
@@ -341,9 +341,11 @@ impl PermissionBroker {
 
     pub fn has_pending(&self, project_id: i64, agent: &Agent) -> bool {
         self.pending.lock().is_ok_and(|pending| {
-            pending
-                .values()
-                .any(|entry| entry.origin.project_id == project_id && &entry.agent == agent)
+            pending.values().any(|entry| {
+                entry.origin.in_project_conversation()
+                    && entry.origin.project_id == project_id
+                    && &entry.agent == agent
+            })
         })
     }
 
@@ -690,13 +692,12 @@ fn suggests_always(history: &ApprovalHistory, now: u64) -> bool {
             .is_none_or(|denied| now.saturating_sub(denied) >= DENIAL_SUGGESTION_WINDOW_MS)
 }
 
-fn emit_agent_state(
-    app: &AppHandle,
-    agent: &Agent,
-    state: AgentState,
-    project_id: i64,
-    item_id: Option<&str>,
-) {
+// Na thread quem mostra a espera é o próprio pedido: ninguém devolveria o agente a "livre" no projeto.
+fn emit_agent_state(app: &AppHandle, agent: &Agent, state: AgentState, origin: &ExecutionOrigin) {
+    if !origin.in_project_conversation() {
+        return;
+    }
+    let (project_id, item_id) = (origin.project_id, origin.item_id.as_deref());
     crate::orchestrator::record_agent_state(app, project_id, agent, state, item_id);
     let _ = app.emit(
         EVENT_NAME,

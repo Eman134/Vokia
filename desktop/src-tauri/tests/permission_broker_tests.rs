@@ -797,6 +797,35 @@ fn projeto_sem_modo_escolhido_usa_o_padrao_salvo_dele_e_depois_o_global() {
     assert_eq!(mode(world.project_id + 1), ExecutionMode::Manual);
 }
 
+fn agent_states(world: &World) -> Vec<Value> {
+    world.of_type("agent-state").into_iter().map(|event| event["state"].clone()).collect()
+}
+
+#[test]
+fn pedido_da_thread_nao_mexe_no_estado_do_agente_no_projeto() {
+    let world = world();
+    let ember = Agent::ember();
+    let state = world.app.state::<AppState>();
+    for (id, project_id) in [("sem-projeto", 0), ("com-projeto", world.project_id)] {
+        let origin = ExecutionOrigin::room(project_id, "eph-1");
+        let decision = spawn_pending_at(&world, origin, id, "git push");
+        wait_for_prompts(&world, &[id]);
+        assert_eq!(world.pending_prompt(id).unwrap()["roomId"], "eph-1");
+        assert!(!state.permissions.has_pending(project_id, &ember), "a espera é da thread, não do projeto");
+        state.permissions.answer(id, Answer::Allow { always: false, root: false }).unwrap();
+        assert_eq!(resolved(decision), PermissionVerdict::Allow);
+    }
+    assert!(agent_states(&world).is_empty(), "{:?}", agent_states(&world));
+    assert!(state.flow.lock().unwrap().agent_states.is_empty());
+
+    let decision = spawn_pending(&world, "no-canal", "git push");
+    wait_for_prompts(&world, &["no-canal"]);
+    assert!(state.permissions.has_pending(world.project_id, &ember));
+    state.permissions.answer("no-canal", Answer::Allow { always: false, root: false }).unwrap();
+    resolved(decision);
+    assert_eq!(agent_states(&world), ["waiting", "thinking"]);
+}
+
 fn permission_results(world: &World) -> Vec<Value> {
     let results = tauri::async_runtime::block_on(dispatch(
         world.app.handle(),

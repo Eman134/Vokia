@@ -1,7 +1,7 @@
 use std::collections::{HashMap, HashSet};
 use std::sync::Arc;
 
-use tauri::AppHandle;
+use tauri::{AppHandle, Emitter};
 use tokio::sync::Semaphore;
 use tokio::task::JoinSet;
 
@@ -15,6 +15,7 @@ use crate::orchestrator::ephemeral_routing::{extract_text_delegation, resolve_me
 use crate::orchestrator::ephemeral_turn::{run_ephemeral_turn, EphemeralTurnOutput};
 
 use super::room_turn::{RoomTurn, USER};
+use super::{EphemeralBranchFinishedEvent, EPHEMERAL_BRANCH_FINISHED_EVENT};
 
 // Teto de agentes rodando ao mesmo tempo; os demais esperam a vez, sem sair do envio.
 const MAX_PARALLEL_DELEGATIONS: usize = 8;
@@ -133,6 +134,8 @@ impl RoomTurn<'_> {
             let Some(member) = members.remove(&id) else {
                 continue;
             };
+            let finished = EphemeralBranchFinishedEvent { room_id: self.room.id.clone(), agent_id: member.agent_id.clone() };
+            let _ = self.app.emit(EPHEMERAL_BRANCH_FINISHED_EVENT, finished);
             if let Some(text) = self.settle_branch(&member, result)? {
                 replies.push((member.agent_name, text));
             }

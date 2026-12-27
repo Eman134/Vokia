@@ -6,6 +6,7 @@ use serde::Serialize;
 use tauri::{AppHandle, Emitter, Manager};
 
 use crate::claude::{ConsoleKind, ConsoleLine, ToolStatus, TurnActivity};
+use crate::commands::ephemeral::EPHEMERAL_ACTIVITY_EVENT;
 use crate::events::{AgentChildNode, VokiaEvent};
 use crate::orchestrator::turn_plan::{next_turn_id, TurnPlan, TurnPlanSnapshot};
 use crate::session_key::SessionKey;
@@ -20,20 +21,29 @@ const TURN_PAUSED_TEXT: &str = "pausado: limite de uso atingido";
 const TURN_DONE_TEXT: &str = "concluído";
 const TURN_FAILED_PREFIX: &str = "falhou: ";
 const LIVE_ACTIVITY_EMIT_INTERVAL: Duration = Duration::from_millis(100);
-pub const EPHEMERAL_ACTIVITY_EVENT: &str = "ephemeral:activity";
 
 #[derive(Clone, Debug, Serialize)]
 #[serde(rename_all = "camelCase")]
 struct EphemeralActivityEvent {
-    room_id: String,
+    #[serde(flatten)]
+    speaker: RoomSpeaker,
     activity: TurnActivity,
+}
+
+// Quem fala na thread: em ramos paralelos, vários agentes publicam atividade na mesma.
+#[derive(Clone, Debug, Serialize)]
+#[serde(rename_all = "camelCase")]
+pub(super) struct RoomSpeaker {
+    pub(super) room_id: String,
+    pub(super) agent_id: String,
+    pub(super) agent_name: String,
 }
 
 pub(crate) struct ConsoleSink<'a> {
     app: &'a AppHandle,
     key: SessionKey,
     item_id: Option<String>,
-    ephemeral_room_id: Option<String>,
+    room: Option<RoomSpeaker>,
     progress: Option<ProgressRecorder>,
     turn_id: String,
     acted: AtomicBool,
@@ -48,7 +58,7 @@ impl<'a> ConsoleSink<'a> {
             app,
             key,
             item_id,
-            ephemeral_room_id: None,
+            room: None,
             progress: None,
             turn_id: next_turn_id(),
             acted: AtomicBool::new(false),
@@ -58,19 +68,9 @@ impl<'a> ConsoleSink<'a> {
         }
     }
 
-    pub(super) fn for_ephemeral(app: &'a AppHandle, key: SessionKey, room_id: String, progress: Option<ProgressRecorder>) -> Self {
-        Self {
-            app,
-            key,
-            item_id: None,
-            ephemeral_room_id: Some(room_id),
-            progress,
-            turn_id: next_turn_id(),
-            acted: AtomicBool::new(false),
-            last_plan: Mutex::new(None),
-            last_activity: Mutex::new(None),
-            last_activity_emit: Mutex::new(None),
-        }
+    // O que acontece na thread só vai para ela: o console, o plano e a atividade do projeto são os do #geral, canais e cards.
+    pub(super) fn for_room(app: &'a AppHandle, key: SessionKey, room: RoomSpeaker, progress: Option<ProgressRecorder>) -> Self {
+        Self { room: Some(room), progress, ..Self::new(app, key, None) }
     }
 
     pub(super) fn reset_acted(&self) {
@@ -150,14 +150,9 @@ impl<'a> ConsoleSink<'a> {
             if let Ok(mut guard) = self.last_activity.lock() {
                 *guard = Some(activity.clone());
             }
-            if let Some(room_id) = &self.ephemeral_room_id {
-                let _ = self.app.emit(
-                    EPHEMERAL_ACTIVITY_EVENT,
-                    EphemeralActivityEvent {
-                        room_id: room_id.clone(),
-                        activity: activity.clone(),
-                    },
-                );
+            if let Some(speaker) = self.room.clone() {
+                let _ = self.app.emit(EPHEMERAL_ACTIVITY_EVENT, EphemeralActivityEvent { speaker, activity });
+                return;
             }
             let _ = emit(
                 self.app,
@@ -174,6 +169,9 @@ impl<'a> ConsoleSink<'a> {
     }
 
     pub(super) fn children(&self, children: Vec<AgentChildNode>) {
+        if self.room.is_some() {
+            return;
+        }
         let _ = emit(
             self.app,
             VokiaEvent::AgentChildren {
@@ -188,7 +186,7 @@ impl<'a> ConsoleSink<'a> {
     // Publica e armazena em memória o plano vivo normalizado do turno, evitando reemissões idênticas.
     pub(super) fn turn_plan(&self, plan: TurnPlan) {
         let normalized = plan.normalize();
-        if normalized.is_empty() {
+        if normalized.is_empty() || self.room.is_some() {
             return;
         }
         {
@@ -300,6 +298,9 @@ impl<'a> ConsoleSink<'a> {
     }
 
     fn try_record(&self, line: ConsoleLine) -> Result<(), FlowError> {
+        if self.room.is_some() {
+            return Ok(());
+        }
         let time = now_millis()?;
         let entry = self
             .app

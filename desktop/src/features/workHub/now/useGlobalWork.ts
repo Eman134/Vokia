@@ -4,6 +4,7 @@ import { t } from '../../../i18n'
 import { useNavigation } from '../../../shell/useNavigation'
 import { GENERAL_CHANNEL_ID, GENERAL_CHANNEL_NAME } from '../../channels/channelRouting'
 import { useChannels } from '../../channels/useChannels'
+import { useForeignChannelNames, type ChannelReference } from '../../channels/useForeignChannelNames'
 import { belongsToThread } from '../../decisions/decisionThread'
 import { useAttention } from '../../decisions/useAttention'
 import type { Project } from '../../projects/projectsApi'
@@ -38,6 +39,13 @@ export const useGlobalWork = defineStore('globalWork', () => {
   const workHub = useWorkHub()
   const navigation = useNavigation()
 
+  const foreignChannels = useForeignChannelNames(() => [...attention.waiting, ...activeTurns.turns].flatMap(foreignChannelOf))
+
+  function foreignChannelOf({ projectId, itemId, channelId, roomId }: WorkOrigin): ChannelReference[] {
+    if (roomId || itemId !== null || !projectId || !channelId || projectId === projects.selected?.id) return []
+    return [{ projectId, channelId }]
+  }
+
   function threadOf({ projectId, itemId }: WorkOrigin) {
     return itemId === null ? undefined : workHub.threads.find((thread) => thread.projectId === projectId && belongsToThread(itemId, thread.itemId))
   }
@@ -50,8 +58,8 @@ export const useGlobalWork = defineStore('globalWork', () => {
     if (origin.itemId !== null) return threadOf(origin)?.title ?? t('sidebar.now.card')
     const channelId = origin.channelId ?? GENERAL_CHANNEL_ID
     if (channelId === GENERAL_CHANNEL_ID) return `#${GENERAL_CHANNEL_NAME}`
-    const channel = origin.projectId === projects.selected?.id ? channels.findById(channelId) : undefined
-    return channel ? `#${channel.name}` : t('sidebar.now.channel')
+    const name = foreignChannelOf(origin).map(foreignChannels.nameOf)[0] ?? channels.findById(channelId)?.name
+    return name ? `#${name}` : t('sidebar.now.channel')
   }
 
   function toItem(origin: WorkOrigin & { key: string; agent: Agent }, detail: string): GlobalWorkItem {
