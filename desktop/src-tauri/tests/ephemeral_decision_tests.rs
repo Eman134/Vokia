@@ -9,7 +9,7 @@ use crate::orchestrator::decision_dedup::{reconcile_open_decision, DecisionOpenA
 use crate::orchestrator::ephemeral_runtime::lock_ephemeral_room;
 use crate::state::PendingDecision;
 
-use super::split_marked_decision;
+use super::{next_ephemeral_decision_id, room_decisions_to_close, split_marked_decision};
 
 fn pending(
     room_id: Option<&str>,
@@ -122,4 +122,38 @@ async fn lock_por_thread_efemera_serializa_execucoes_concorrentes() {
 
     tokio::join!(run(active.clone(), max_seen.clone()), run(active.clone(), max_seen.clone()));
     assert_eq!(max_seen.load(Ordering::SeqCst), 1, "nunca pode haver 2 instâncias simultâneas na mesma thread");
+}
+
+#[test]
+fn ids_de_decisao_efemera_sao_unicos_e_seguros_para_js() {
+    let first = next_ephemeral_decision_id();
+    let second = next_ephemeral_decision_id();
+    assert!(first >= 1_000_000_000_000);
+    assert_eq!(second, first + 1);
+    assert!(second < 9_007_199_254_740_991, "deve caber em Number.MAX_SAFE_INTEGER");
+}
+
+#[test]
+fn mensagem_do_usuario_na_thread_fecha_apenas_decisoes_conversacionais_daquela_thread() {
+    let mut open = HashMap::new();
+    open.insert(1, pending(Some("room-a"), DecisionKind::Aprovacao, "Aprovar commit?", &["Aprovar"]));
+    open.insert(2, pending(Some("room-b"), DecisionKind::Aprovacao, "Aprovar commit?", &["Aprovar"]));
+    open.insert(3, pending(Some("room-a"), DecisionKind::Consentimento, "Confirmar?", &["Confirmar"]));
+    let mut switch = pending(Some("room-a"), DecisionKind::Escolha, "Trocar provedor?", &["Gemini"]);
+    switch.request = "provider-switch:{}".to_string();
+    open.insert(4, switch);
+    open.insert(5, pending(Some("room-a"), DecisionKind::Plano, "Aprovar plano", &["Aprovar"]));
+
+    let to_close = room_decisions_to_close(&open, "room-a");
+    assert_eq!(to_close, vec![1], "só a aprovação antiga da room-a deve fechar");
+}
+
+#[test]
+fn resposta_com_room_id_divergente_e_recusada() {
+    use crate::orchestrator::flow::matches_expected_room;
+    assert!(matches_expected_room(Some("room-a"), Some("room-a")));
+    assert!(!matches_expected_room(Some("room-a"), Some("room-b")));
+    assert!(!matches_expected_room(None, Some("room-a")));
+    assert!(matches_expected_room(Some("room-a"), None));
+    assert!(matches_expected_room(None, None));
 }

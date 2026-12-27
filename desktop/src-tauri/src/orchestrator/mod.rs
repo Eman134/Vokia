@@ -19,7 +19,7 @@ mod decision_dedup;
 pub(crate) mod decision_store;
 mod emit;
 pub(crate) mod ephemeral_context;
-mod ephemeral_decision;
+pub(crate) mod ephemeral_decision;
 pub(crate) mod ephemeral_direct;
 pub(crate) mod ephemeral_segment;
 mod ephemeral_session;
@@ -76,7 +76,9 @@ pub(crate) use prompts::variables_listing;
 pub(crate) use turns::with_cache;
 pub use emit::now_millis;
 pub use error::{FlowError, RequestOutcome};
-pub use flow::{answer_decision, dismiss_decision, handle_request, report_failure, request_target};
+pub use flow::{answer_decision_in_room, dismiss_decision, handle_request, report_failure, request_target};
+#[cfg(test)]
+pub(crate) use flow::answer_decision;
 pub use shutdown::graceful_shutdown;
 pub(crate) use flow::{
     handle_request_from, publish_plan_stage_change, schedule_done_cleanup,

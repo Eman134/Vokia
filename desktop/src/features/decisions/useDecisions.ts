@@ -276,7 +276,7 @@ export const useDecisions = defineStore('decisions', () => {
       if (entry.answer === null) {
         await dismissDecision(id)
       } else {
-        await answerDecision(id, entry.answer)
+        await answerDecision(id, entry.answer, entry.decision.roomId ?? null)
       }
     } catch (error) {
       feed.feed.push({ type: 'error', message: String(error) })

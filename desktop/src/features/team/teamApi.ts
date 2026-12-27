@@ -227,8 +227,8 @@ export function answerPermission(
   return invoke<void>(ANSWER_PERMISSION_COMMAND, { id, allow, always, reason: reason ?? null, root })
 }
 
-export function answerDecision(id: number, answer: string): Promise<void> {
-  return invoke<void>(ANSWER_DECISION_COMMAND, { id, answer })
+export function answerDecision(id: number, answer: string, roomId?: string | null): Promise<void> {
+  return invoke<void>(ANSWER_DECISION_COMMAND, { id, answer, roomId: roomId ?? null })
 }
 
 export function dismissDecision(id: number): Promise<void> {

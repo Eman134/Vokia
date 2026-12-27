@@ -30,7 +30,9 @@ mod worktree_context;
 pub(in crate::orchestrator) use batch::*;
 pub(crate) use batch::base_agent;
 pub use command_confirmation::ConfirmationBatches;
-pub use decisions::{answer_decision, dismiss_decision};
+pub use decisions::{answer_decision_in_room, dismiss_decision};
+#[cfg(test)]
+pub(crate) use decisions::{answer_decision, matches_expected_room};
 pub(in crate::orchestrator) use dispatch::{dispatch_flow, dispatch_notice, dispatch_request};
 pub(in crate::orchestrator) use exchange::profile_of;
 pub use instance_pick::request_target;

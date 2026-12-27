@@ -131,6 +131,14 @@ impl<'a> RoomTurn<'a> {
 
     pub(super) async fn run(mut self, message: &RoomMessage) -> Result<EphemeralTurnResult, String> {
         let user_message = self.user_message(message)?;
+        if !message.recorded {
+            crate::orchestrator::ephemeral_decision::resolve_room_decisions_on_user_message(
+                self.app,
+                &self.app.state::<crate::state::AppState>(),
+                &self.room.id,
+                &message.text,
+            );
+        }
         if let Some(title) = name_from_request(self.app, self.db, &self.room.id, &message.text) {
             self.room.title = title.clone();
             self.title = Some(title);
