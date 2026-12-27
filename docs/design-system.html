@@ -54,6 +54,7 @@
       --color-mark-pink: light-dark(#f9cfd6, #eeb0bb);
       --color-mark-blue: light-dark(#cfe0fa, #a8c4ee);
       --color-mark-ink: #1c1c21;
+      --color-mark-danger: #9f2417;
       --color-overlay: light-dark(rgb(24 22 31 / 36%), rgb(24 22 31 / 36%));
 
       /* Features e cliente */
@@ -1125,6 +1126,7 @@
       --color-ink: var(--color-mark-ink);
       --color-muted: color-mix(in srgb, var(--color-mark-ink) 70%, transparent);
       --color-ok: var(--color-mark-ink);
+      --color-danger: var(--color-mark-danger);
       --color-bg: var(--color-mark-yellow);
       --color-surface: var(--color-mark-yellow);
       background: var(--color-mark-yellow);
@@ -2016,7 +2018,7 @@
               <button type="button" class="ui-icon-btn ui-icon-btn--danger" aria-label="Excluir" title="UiDeleteButton">
                 <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 6h18M19 6v14c0 1-1 2-2 2H7c-1 0-2-1-2-2V6M8 6V4c0-1 1-2 2-2h4c1 0 2 1 2 2v2"/></svg>
               </button>
-              <button type="button" class="ui-icon-btn" aria-label="Fechar" title="UiCloseButton">
+              <button type="button" class="ui-icon-btn" aria-label="Fechar" title="UiCloseButton (compact em avisos e post-its)">
                 <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M18 6 6 18M6 6l12 12"/></svg>
               </button>
             </div>

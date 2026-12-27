@@ -26,6 +26,7 @@ import { usePrototypeAssignee } from './usePrototypeAssignee'
 import { usePrototypeEditor, type DevicePreset, type PrototypePlacement } from './usePrototypeEditor'
 import { usePrototypeFrameActions } from './usePrototypeFrameActions'
 import { usePrototypeFrameDrag } from './usePrototypeFrameDrag'
+import { usePrototypeFrameResize } from './usePrototypeFrameResize'
 import { useAppPreferences } from '../settings/useAppPreferences'
 import { usePrototypeOverlays } from './usePrototypeOverlays'
 import { usePrototypeSelection } from './usePrototypeSelection'
@@ -63,8 +64,10 @@ const { showStatus, showError } = useCanvasStatus()
 const { assignee, pick: pickAssignee } = usePrototypeAssignee(documentRef)
 const selection = usePrototypeSelection(stageRef, camera.zoomScale)
 const actions = usePrototypeFrameActions({ document: documentRef, proto, onUpdated: (doc) => emit('updated', doc), showStatus, showError })
-const drag = usePrototypeFrameDrag(proto, camera.zoomScale, (frameId, position) => void actions.moveFrame(frameId, position))
-const stageBox = computed(() => stageBounds(proto.value.frames, drag.positions.value))
+const resize = usePrototypeFrameResize(proto, camera.zoomScale, (frameId, size) => actions.resizeFrame({ frameId, device: 'custom', ...size }))
+const frames = computed(() => resize.resized.value.frames)
+const drag = usePrototypeFrameDrag(resize.resized, camera.zoomScale, (frameId, position) => void actions.moveFrame(frameId, position))
+const stageBox = computed(() => stageBounds(frames.value, drag.positions.value))
 const overlays = usePrototypeOverlays({ stage: stageRef, zoom: camera.zoomScale, proto, documentId: computed(() => props.document.id) })
 
 const codeFrame = computed(() => proto.value.frames.find((frame) => frame.id === codeFrameId.value) ?? null)
@@ -275,7 +278,7 @@ onBeforeUnmount(() => {
 
         <div class="relative" :style="{ width: `${stageBox.x + stageBox.width}px`, height: `${stageBox.y + stageBox.height}px` }">
           <div
-            v-for="frame in proto.frames"
+            v-for="frame in frames"
             :key="frame.id"
             class="absolute rounded-md transition-shadow duration-300"
             :class="[
@@ -294,13 +297,16 @@ onBeforeUnmount(() => {
               :components="proto.components"
               :tool="editor.tool"
               :highlighted="selection.frameIds.value.has(frame.id)"
-              :dragging="drag.dragging.value !== null"
+              :dragging="drag.dragging.value !== null || resize.resizing.value !== null"
+              :zoom="camera.zoomScale.value"
+              :resizing="resize.resizing.value === frame.id"
               :code-open="codeFrameId === frame.id"
               :can-delete="proto.frames.length > 1"
               @select="selection.selectElement"
               @press="onFramePress"
               @deselect="selection.deselect"
               @drag-start="drag.start(frame.id, $event)"
+              @resize-start="(edge, event) => resize.start(frame.id, edge, event)"
               @pan="camera.panBy($event.dx, $event.dy)"
               @zoom="camera.zoomAt($event.clientX, $event.clientY, $event.deltaY)"
               @goto="goToFrame"

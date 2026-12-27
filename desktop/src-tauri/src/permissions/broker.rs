@@ -10,11 +10,12 @@ use tokio::time::timeout;
 use crate::db::{
     anchored_channel, PermissionResult, SETTING_DEFAULT_EXECUTION_MODE, SETTING_PROJECT_EXECUTION_MODES,
 };
+use crate::agents::AgentRegistry;
 use crate::claude::{PermissionRequest, PermissionVerdict};
 use crate::commands::prototype::inspections_dir;
 use crate::db::{root_command, ApprovalHistory, Db, DbError, DbState};
 use crate::events::{Agent, AgentState, PermissionOutcome, VokiaEvent, EVENT_NAME};
-use crate::orchestrator::now_millis;
+use crate::orchestrator::{base_agent, now_millis};
 use crate::projects::worktree::project_worktrees_dir;
 use super::mode::ExecutionMode;
 use super::scope::{ExecutionOrigin, ExecutionScope};
@@ -140,13 +141,8 @@ impl PermissionGate<'_> {
             },
             ExecutionMode::Auto | ExecutionMode::Manual => {}
         }
-        let demanding = is_demanding(
-            &request.tool,
-            &request.input,
-            proj_root.as_deref(),
-            wt_root.as_deref(),
-            &always_proto_roots,
-        );
+        let granted_roots: Vec<String> = always_proto_roots.into_iter().chain(agent_extra_dirs(self.app, &self.agent)).collect();
+        let demanding = is_demanding(&request.input, proj_root.as_deref(), wt_root.as_deref(), &granted_roots);
         if mode == ExecutionMode::Auto && !demanding {
             return self.approve_by_mode(&request, mode);
         }
@@ -595,6 +591,14 @@ fn project_root(app: &AppHandle, project_id: i64) -> Option<String> {
 fn worktrees_root(app: &AppHandle, project_id: i64) -> Option<String> {
     let data_dir = app.path().app_data_dir().ok()?;
     Some(project_worktrees_dir(&data_dir, project_id).to_string_lossy().into_owned())
+}
+
+// Pastas que o usuário já liberou no cadastro do agente.
+fn agent_extra_dirs(app: &AppHandle, agent: &Agent) -> Vec<String> {
+    app.try_state::<AgentRegistry>()
+        .and_then(|registry| registry.team().ok())
+        .and_then(|team| team.profile(&base_agent(agent)).map(|profile| profile.extra_dirs.clone()))
+        .unwrap_or_default()
 }
 
 // Pastas de artefatos/protótipos do projeto, capturas das inspeções e pasta temporária do Vokia.

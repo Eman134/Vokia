@@ -169,6 +169,7 @@
       "allow": "Allow",
       "always": "Always",
       "root": "Root",
+      "hideFromBar": "Hide from the bar (still in Decisions)",
       "deny": "Deny",
       "reasonLabel": "Reason for denying (optional)",
       "suggestAlways": "You usually allow this in this project. Always allow it in this project?",
@@ -911,7 +912,7 @@
       },
       "auto": {
         "label": "Auto",
-        "description": "Approves safe actions within the project and only asks on more sensitive requests."
+        "description": "Works on its own inside the project and only asks about what needs attention: deleting or discarding work for good, pushing or publishing, installing new packages, and leaving the project folder."
       },
       "bypass": {
         "label": "Full bypass",

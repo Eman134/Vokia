@@ -975,6 +975,8 @@
     "zoomOut": "Zoom out",
     "toolInteract": "Interact (right-click selects)",
     "toolSelect": "Select (Shift/Ctrl adds to the selection)",
+    "resizeFrame": "Drag to resize",
+    "freeSize": "Free",
     "toolPan": "Pan canvas",
     "addFrame": "New frame",
     "editCode": "Edit HTML/CSS/JS",

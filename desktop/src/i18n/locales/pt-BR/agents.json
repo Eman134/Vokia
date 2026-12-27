@@ -975,6 +975,8 @@
     "zoomOut": "Diminuir zoom",
     "toolInteract": "Interagir (o botão direito seleciona)",
     "toolSelect": "Selecionar (Shift/Ctrl soma à seleção)",
+    "resizeFrame": "Arraste para redimensionar",
+    "freeSize": "Livre",
     "toolPan": "Mover canvas",
     "addFrame": "Novo frame",
     "editCode": "Editar HTML/CSS/JS",

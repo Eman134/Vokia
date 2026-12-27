@@ -112,6 +112,14 @@ async function checkComment(loginId) {
   await sleep(SETTLE_MS)
   check('o pino abre o texto do comentário', await evaluate(`document.body.innerText.includes('Botão maior')`))
   await screenshot('prototipo-comentario')
+  await press('prototype-comment-close')
+  await sleep(SETTLE_MS)
+  check('o X fecha o cartão do comentário', !(await exists(TESTID('prototype-comment-close'))))
+  await press('prototype-comment-pin')
+  await sleep(SETTLE_MS)
+  await clickAt(await centerOf(SUB_BAR))
+  await sleep(SETTLE_MS)
+  check('clicar fora também fecha o cartão do comentário', !(await exists(TESTID('prototype-comment-close'))))
 }
 
 // Chamadas da janela ao backend passam pela IPC do Tauri (fetch em ipc.localhost): o CDP lê os argumentos.
@@ -344,6 +352,49 @@ async function checkFrameDrag() {
   await screenshot('prototipo-frame-arrastado')
 }
 
+async function checkFrameResize(frameId) {
+  const saved = async () => JSON.parse((await mustInvoke('get_artifact', { projectId, id: docId })).body).frames.find((f) => f.id === frameId)
+  const box = () => evaluate(`(() => { const r = document.querySelector('[data-frame-id=${frameId}] [data-proto-frame]').getBoundingClientRect(); return { width: r.width, height: r.height } })()`)
+  const handle = (edge) => evaluate(`(() => { const r = document.querySelector('[data-frame-id=${frameId}] [data-testid=prototype-resize-${edge}]').getBoundingClientRect(); return { x: r.left + r.width / 2, y: r.top + r.height / 2 } })()`)
+  const drag = async (edge, delta) => {
+    const start = await saved()
+    const point = await handle(edge)
+    const hit = await evaluate(`document.elementFromPoint(${point.x}, ${point.y})?.dataset.testid ?? null`)
+    check(`a alça ${edge} recebe o ponteiro`, hit === `prototype-resize-${edge}`, hit)
+    await dragFrom(point, delta)
+    const changed = await waitUntil(async () => {
+      const now = await saved()
+      return now.width !== start.width || now.height !== start.height ? now : false
+    }, LOAD_TIMEOUT_MS)
+    await sleep(SETTLE_MS)
+    return { start, now: changed || start, zoom: await evaluate(`${EDITOR}.zoom`), box: await box() }
+  }
+  const size = ({ start, now, box: shown }) => ({ start: [start.width, start.height], now: [now.width, now.height], shown })
+  await evaluate(`${EDITOR}.actions.fitView()`)
+  await sleep(SETTLE_MS)
+
+  const corner = await drag('corner', { x: 60, y: 50 })
+  const near = (got, px) => Math.abs(got - px / corner.zoom) <= 3
+  check('arrastar o canto muda largura e altura, acompanha o cursor e grava', near(corner.now.width - corner.start.width, 60) && near(corner.now.height - corner.start.height, 50), size(corner))
+  check('a tela mostra o tamanho gravado', Math.abs(corner.box.width - corner.now.width * corner.zoom) <= 2 && Math.abs(corner.box.height - corner.now.height * corner.zoom) <= 2, size(corner))
+  check('o seletor de dispositivo mostra a medida real', (await evaluate(`document.querySelector('[data-frame-id=${frameId}] select').selectedOptions[0].textContent`)).includes(`${corner.now.width}×${corner.now.height}`))
+  await screenshot('prototipo-frame-redimensionado')
+
+  const bottom = await drag('bottom', { x: 40, y: 40 })
+  check('a borda de baixo muda só a altura', bottom.now.width === bottom.start.width && bottom.now.height > bottom.start.height, size(bottom))
+  const right = await drag('right', { x: -40, y: 40 })
+  check('a borda direita muda só a largura', right.now.height === right.start.height && right.now.width < right.start.width, size(right))
+  const tiny = await drag('corner', { x: -300, y: -200 })
+  check('o frame não encolhe além do mínimo', tiny.now.width === 240 && tiny.now.height === 160, size(tiny))
+  const { x, y } = corner.start
+  check('redimensionar não move o frame', tiny.now.x === x && tiny.now.y === y, { x, y, now: [tiny.now.x, tiny.now.y] })
+  const { title, width, height, device } = corner.start
+  await mustInvoke('prototype_put_frame', { projectId, id: docId, frameId, title, width, height, device })
+  await sleep(SETTLE_MS)
+  await evaluate(`${EDITOR}.actions.fitView()`)
+  await sleep(SETTLE_MS)
+}
+
 async function checkSubActionsBar() {
   const layout = await evaluate(`(() => {
     const sub = ${SUB_BAR}.getBoundingClientRect()
@@ -439,6 +490,10 @@ async function checkExport() {
     })()`), LOAD_TIMEOUT_MS)
     check('o aviso de exportado aparece acima das duas barras', balloon)
     await screenshot('prototipo-exportado')
+    const before = await evaluate(`document.querySelectorAll('[data-testid=balloon-close]').length`)
+    await clickAt(await evaluate(`(() => { const r = [...document.querySelectorAll('[data-testid=balloon-close]')].at(-1).getBoundingClientRect(); return { x: r.left + r.width / 2, y: r.top + r.height / 2 } })()`))
+    await sleep(SETTLE_MS)
+    check('o X do aviso amarelo fecha só ele', before > 0 && (await evaluate(`document.querySelectorAll('[data-testid=balloon-close]').length`)) === before - 1, before)
   } finally {
     rmSync(target, { recursive: true, force: true })
   }
@@ -466,6 +521,7 @@ try {
   await checkBarRequest()
   await checkHistory(loginId)
   await checkFrameDrag()
+  await checkFrameResize(loginId)
   await checkInteraction(loginId)
   await checkExport()
   const errors = await evaluate('window.__errs')

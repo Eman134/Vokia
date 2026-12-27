@@ -140,7 +140,7 @@ const interacting = computed(
     decisions.open ||
     voiceCall.target !== null,
 )
-const inlinePermissions = useInlinePermissions(() => props.docked)
+const { permissions: inlinePermissions, hide: hideInlinePermissions } = useInlinePermissions(() => props.docked)
 const inlinePermission = computed(() =>
   showsInlinePermission({
     flowActive: flow.active,
@@ -355,7 +355,7 @@ function onFocusOut(event: FocusEvent): void {
           :decision-suggestion="decisionResult?.suggestions[0] ?? null"
         />
         <GlobalStatus v-if="!flow.active" @toggle="globalStatusOpen = $event" />
-        <PermissionInline v-if="inlinePermission" :permissions="inlinePermissions" />
+        <PermissionInline v-if="inlinePermission" :permissions="inlinePermissions" @hide="hideInlinePermissions" />
         <PausedAgents />
         <UsageLimitNotice />
         <FlowSteps v-if="flow.active && prefs.actionBarShowSteps" />

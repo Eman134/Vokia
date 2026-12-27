@@ -189,7 +189,7 @@ O núcleo fica em `orchestrator/` (turnos, sessões, fluxo, continuação) e `or
 |---|---|
 | **Planejamento** | Os agentes só leem e apresentam o plano; nada é alterado. |
 | **Manual** | Cada pedido de permissão espera a sua decisão. |
-| **Auto** (padrão) | Aprova o que é seguro dentro do projeto e só pergunta nos pedidos mais exigentes (classificação de risco em `permissions/risk.rs`). |
+| **Auto** (padrão) | Lê, edita, testa, compila e encadeia comandos no projeto sem perguntar. Só pergunta o que pede atenção: apagar ou descartar trabalho sem volta, enviar ao remoto ou publicar, instalar pacotes novos, baixar da internet por comando, administrar o sistema e sair da pasta do projeto (regras em `permissions/command_risk.rs` e `tool_risk.rs`). |
 | **Bypass total** | Aprova tudo sozinho. Exige confirmação e mostra aviso. |
 
 - O modo de execução é o único controle de permissão: não existe nível de acesso separado no projeto. O modo padrão do projeto é escolhido na criação (Auto) e fica salvo; cada canal, card ou thread pode ter o seu até o app fechar.

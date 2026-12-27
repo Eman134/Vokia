@@ -3,6 +3,7 @@ import { onMounted, onUnmounted } from 'vue'
 import { useI18n } from 'vue-i18n'
 import { useBalloons } from './useBalloons'
 import UiButton from '../../ui/UiButton.vue'
+import UiCloseButton from '../../ui/UiCloseButton.vue'
 import { INK_FOCUS_CLASSES, STICKY_INK_VARS } from '../../ui/handDrawn'
 import VokiaMascot from '../brand/VokiaMascot.vue'
 
@@ -69,9 +70,8 @@ onUnmounted(() => window.removeEventListener('keydown', onKeydown))
       >
         <div class="flex items-start gap-2">
           <VokiaMascot v-if="item.mascot" :look="item.mascot" :size="28" />
-          <div class="min-w-0">
-            <p class="text-label font-semibold text-ink">{{ item.title }}</p>
-          </div>
+          <p class="min-w-0 flex-1 text-label font-semibold text-ink">{{ item.title }}</p>
+          <UiCloseButton compact class="-mt-1.5 -mr-1.5" :label="t('balloon.dismiss')" data-testid="balloon-close" @click.stop @press="store.dismiss(item.id)" />
         </div>
         <p v-if="item.text" class="text-caption text-muted">{{ item.text }}</p>
         <details v-if="item.details" class="mt-1 text-tiny text-muted" data-testid="balloon-details">

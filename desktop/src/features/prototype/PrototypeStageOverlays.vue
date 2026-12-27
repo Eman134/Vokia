@@ -1,7 +1,9 @@
 <script setup lang="ts">
-import { computed, ref } from 'vue'
+import { computed, ref, useTemplateRef } from 'vue'
 import { useI18n } from 'vue-i18n'
 import { INK_FOCUS_CLASSES } from '../../ui/handDrawn'
+import UiCloseButton from '../../ui/UiCloseButton.vue'
+import { useDismiss } from '../../ui/useDismiss'
 import AgentPortrait from '../team/AgentPortrait.vue'
 import { useRoster } from '../team/useRoster'
 import type { PlacedAssembly, PlacedCursor, PlacedPin } from './usePrototypeOverlays'
@@ -18,6 +20,20 @@ const openPin = ref<string | null>(null)
 
 const nameOf = (author: string) => (author === 'user' ? t('prototype.you') : roster.nameOf(author))
 const pinOf = computed(() => props.pins.find((pin) => pin.comment.id === openPin.value) ?? null)
+const pinCard = useTemplateRef<HTMLElement>('pinCard')
+
+function closePin(): void {
+  openPin.value = null
+}
+
+useDismiss({
+  active: () => pinOf.value !== null,
+  roots: () => [pinCard.value],
+  // O próprio pino já alterna o cartão no clique.
+  ignore: '[data-testid="prototype-comment-pin"]',
+  onOutside: closePin,
+  onEscape: closePin,
+})
 </script>
 
 <template>
@@ -70,14 +86,17 @@ const pinOf = computed(() => props.pins.find((pin) => pin.comment.id === openPin
 
   <div
     v-if="pinOf"
+    ref="pinCard"
     data-no-pan
     class="absolute z-30 flex w-64 flex-col gap-1.5 rounded-md border border-line bg-surface p-2.5 shadow-paper"
     :style="{ left: `${pinOf.rect.x + pinOf.rect.width + 16}px`, top: `${pinOf.rect.y}px` }"
     @click.stop
     @pointerdown.stop
-    @keydown.escape.stop="openPin = null"
   >
-    <span class="text-tiny text-muted">{{ nameOf(pinOf.comment.author) }}</span>
+    <div class="flex items-center justify-between gap-2">
+      <span class="truncate text-tiny text-muted">{{ nameOf(pinOf.comment.author) }}</span>
+      <UiCloseButton compact class="-mt-1 -mr-1" data-testid="prototype-comment-close" @press="closePin" />
+    </div>
     <p class="text-caption whitespace-pre-wrap text-ink">{{ pinOf.comment.text }}</p>
     <div class="flex justify-end gap-1">
       <button type="button" :class="PIN_ACTION_CLASSES" @click="emit('remove', pinOf.comment.id); openPin = null">{{ t('common.delete') }}</button>

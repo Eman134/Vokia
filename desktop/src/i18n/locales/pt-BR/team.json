@@ -169,6 +169,7 @@
       "allow": "Permitir",
       "always": "Sempre",
       "root": "Raiz",
+      "hideFromBar": "Ocultar da barra (continua em Decisões)",
       "deny": "Negar",
       "reasonLabel": "Motivo ao negar (opcional)",
       "suggestAlways": "Você costuma permitir isto neste projeto. Quer permitir sempre neste projeto?",
@@ -911,7 +912,7 @@
       },
       "auto": {
         "label": "Auto",
-        "description": "Aprova o que é seguro dentro do projeto e só pergunta nos pedidos mais exigentes."
+        "description": "Trabalha sozinho no projeto e só pergunta o que pede atenção: apagar ou descartar trabalho sem volta, enviar ou publicar, instalar pacotes novos e sair da pasta do projeto."
       },
       "bypass": {
         "label": "Bypass total",

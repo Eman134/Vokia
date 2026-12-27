@@ -181,7 +181,7 @@ pub(in crate::orchestrator) fn with_batch<T>(state: &AppState, id: u64, action: 
 }
 
 // Réplica usa o perfil do base: a política e os limites contam a delegação pelo agente base.
-pub(in crate::orchestrator) fn base_agent(agent: &Agent) -> Agent {
+pub(crate) fn base_agent(agent: &Agent) -> Agent {
     replica_of(agent.as_str())
         .and_then(|(base, _)| Agent::from_stored(base))
         .unwrap_or_else(|| agent.clone())

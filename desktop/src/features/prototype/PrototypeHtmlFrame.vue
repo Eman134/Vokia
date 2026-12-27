@@ -9,7 +9,9 @@ import { assembleDelays, type AssemblePiece } from './prototypeAssemble'
 import { buildPrototypeSrcdoc, expandPrototypeComponents, inlineAssets, scriptsOf, type FrameSelectEvent, type HtmlElementSelection } from './prototypeHtmlBridge'
 import { DEVICE_PRESETS, type PrototypeDevice, type PrototypeFrame } from './prototypeTypes'
 import type { PrototypeTool } from './usePrototypeEditor'
+import PrototypeResizeHandles from './PrototypeResizeHandles.vue'
 import { usePrototypeLive } from './usePrototypeLive'
+import type { ResizeEdge } from './usePrototypeFrameResize'
 
 interface ScrollPosition {
   x: number
@@ -25,6 +27,8 @@ const props = defineProps<{
   components?: Record<string, string>
   tool: PrototypeTool
   highlighted: boolean
+  zoom: number
+  resizing: boolean
   dragging: boolean
   codeOpen: boolean
   canDelete: boolean
@@ -35,6 +39,7 @@ const emit = defineEmits<{
   deselect: [payload: { frameId: string; path: string }]
   press: []
   dragStart: [event: PointerEvent]
+  resizeStart: [edge: ResizeEdge, event: PointerEvent]
   pan: [payload: { dx: number; dy: number }]
   zoom: [payload: { clientX: number; clientY: number; deltaY: number }]
   goto: [target: string]
@@ -46,7 +51,14 @@ const emit = defineEmits<{
   assembly: [payload: { frameId: string; author: string | null; rect: { left: number; top: number; width: number; height: number } | null }]
 }>()
 
+const FREE_SIZE = 'free'
+
 const { t } = useI18n()
+// Tamanho arrastado não é o do dispositivo: o seletor mostra as medidas reais até alguém escolher um dispositivo.
+const sizeOption = computed(() => {
+  const { device, width, height } = props.frame
+  return DEVICE_PRESETS.find((item) => item.id === device && item.width === width && item.height === height)?.id ?? FREE_SIZE
+})
 const iframeRef = ref<HTMLIFrameElement>()
 const runtimeErrors = ref<string[]>([])
 const assembling = ref(false)
@@ -263,11 +275,12 @@ defineExpose({ selectBySelector, hoverBySelector, loadOutline })
           {{ runtimeErrors.length }}
         </span>
         <select
-          :value="frame.device ?? 'custom'"
+          :value="sizeOption"
           class="cursor-pointer rounded-sm border border-line bg-surface px-1.5 py-0.5 font-mono text-micro text-muted outline-none hover:text-ink"
           :aria-label="frame.title"
           @change="onDeviceChange"
         >
+          <option v-if="sizeOption === FREE_SIZE" :value="FREE_SIZE">{{ t('prototype.freeSize') }} ({{ frame.width }}×{{ frame.height }})</option>
           <option v-for="preset in DEVICE_PRESETS" :key="preset.id" :value="preset.id">
             {{ preset.label }} ({{ preset.width }}×{{ preset.height }})
           </option>
@@ -319,28 +332,27 @@ defineExpose({ selectBySelector, hoverBySelector, loadOutline })
       </div>
     </div>
 
-    <div
-      data-proto-frame
-      class="relative overflow-hidden rounded-md border border-line bg-surface shadow-bar"
-      :style="{ width: `${frame.width}px`, height: `${frame.height}px` }"
-    >
-      <iframe
-        ref="iframeRef"
-        :title="frame.title"
-        :srcdoc="srcdoc"
-        @load="onFrameLoad"
-        sandbox="allow-scripts allow-forms allow-popups"
-        class="h-full w-full border-0 bg-[#ffffff]"
-        :class="dragging || assembling ? 'pointer-events-none' : ''"
-      />
-      <button
-        v-if="assembling"
-        type="button"
-        class="absolute inset-0 z-10 cursor-pointer"
-        :aria-label="t('prototype.skipAssembly')"
-        data-testid="prototype-assembly-skip"
-        @click.stop="finishAssembly"
-      />
+    <div class="relative" :style="{ width: `${frame.width}px`, height: `${frame.height}px` }">
+      <div data-proto-frame class="relative size-full overflow-hidden rounded-md border border-line bg-surface shadow-bar">
+        <iframe
+          ref="iframeRef"
+          :title="frame.title"
+          :srcdoc="srcdoc"
+          @load="onFrameLoad"
+          sandbox="allow-scripts allow-forms allow-popups"
+          class="h-full w-full border-0 bg-[#ffffff]"
+          :class="dragging || assembling ? 'pointer-events-none' : ''"
+        />
+        <button
+          v-if="assembling"
+          type="button"
+          class="absolute inset-0 z-10 cursor-pointer"
+          :aria-label="t('prototype.skipAssembly')"
+          data-testid="prototype-assembly-skip"
+          @click.stop="finishAssembly"
+        />
+      </div>
+      <PrototypeResizeHandles :zoom="zoom" :active="resizing" @start="(edge, event) => emit('resizeStart', edge, event)" />
     </div>
   </div>
 </template>
