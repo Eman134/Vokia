@@ -1,6 +1,5 @@
 import { computed } from 'vue'
 import { defineStore } from 'pinia'
-import { useNavigation } from '../../../shell/useNavigation'
 import { GENERAL_CHANNEL_ID, GENERAL_CHANNEL_NAME } from '../../channels/channelRouting'
 import { useUnread } from '../../channels/useUnread'
 import { belongsToThread } from '../../decisions/decisionThread'
@@ -63,7 +62,6 @@ function byStatusThenRecency(a: SidebarEntry, b: SidebarEntry): number {
 }
 
 export const useSidebarThreads = defineStore('sidebarThreads', () => {
-  const navigation = useNavigation()
   const projects = useProjects()
   const workHub = useWorkHub()
   const ephemeral = useEphemeral()
@@ -239,7 +237,7 @@ export const useSidebarThreads = defineStore('sidebarThreads', () => {
   function open(entry: RecentEntry): void {
     if (entry.kind === 'channel') void workHub.openChannel(entry.target, entry.projectId)
     else if (entry.kind === 'thread') void workHub.openThread(entry.thread)
-    else navigation.openRoom(entry.room.id)
+    else void workHub.openRoom(entry.room.id, entry.room.projectId)
   }
 
   return { entries, hasUnread, orderedProjects, statusCounts, recent, sections, done, runningCount, isWorking, open }

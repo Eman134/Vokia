@@ -1,7 +1,7 @@
 import { i18n } from '../../i18n'
 import type { ArtifactSummary } from '../artifacts/artifactApi'
 import { fileIconSpec, splitFileName } from '../workspaceTree/filePresentation'
-import { panelTabKind, parseArtifactTabId, type PanelTabKind } from '../workspaceTree/store/panelTabs'
+import { panelTabKind, parseArtifactTab, type PanelTabKind } from '../workspaceTree/store/panelTabs'
 
 export interface TabDescriptor {
   kind: PanelTabKind
@@ -19,7 +19,7 @@ const DOCUMENT_ICON = 'M4 2.5h5.5L12 5v8.5H4zM6 8h4M6 10.5h4'
 const PROTOTYPE_ICON = 'M8 2l6 6-6 6-6-6z'
 const PROTOTYPE_KIND = 'prototipo'
 
-export function describeTab(key: string, artifacts: readonly ArtifactSummary[]): TabDescriptor {
+export function describeTab(key: string, artifacts: readonly ArtifactSummary[], loadedProjectId?: number | null): TabDescriptor {
   const kind = panelTabKind(key)
   const { t } = i18n.global
   if (kind === 'file') {
@@ -28,8 +28,10 @@ export function describeTab(key: string, artifacts: readonly ArtifactSummary[]):
     return { kind, stem, ext, title: key, iconPath: icon.path, iconClass: icon.colorClass }
   }
   if (kind === 'artifact') {
-    const id = parseArtifactTabId(key) ?? key
-    const document = artifacts.find((item) => item.id === id)
+    const ref = parseArtifactTab(key)
+    const id = ref?.artifactId ?? key
+    const sameProject = ref?.projectId == null || loadedProjectId == null || ref.projectId === loadedProjectId
+    const document = sameProject ? artifacts.find((item) => item.id === id) : undefined
     const prototype = document?.kind === PROTOTYPE_KIND
     const title = document?.title ?? id
     return { kind, stem: title, ext: '', title, iconPath: prototype ? PROTOTYPE_ICON : DOCUMENT_ICON, iconClass: prototype ? 'text-accent' : 'text-muted' }

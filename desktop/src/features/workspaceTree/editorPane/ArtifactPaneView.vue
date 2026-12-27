@@ -12,7 +12,7 @@ import UiButton from '../../../ui/UiButton.vue'
 import { artifactTabKey } from '../store/panelTabs'
 import { useWorkspaceTree } from '../useWorkspaceTree'
 
-const props = defineProps<{ artifactId: string }>()
+const props = defineProps<{ artifactId: string; projectId?: number | null }>()
 
 const { t } = useI18n()
 const projects = useProjects()
@@ -30,8 +30,10 @@ const kindLabel = computed(() => {
   return artifacts.kinds.find((item) => item.kind === k)?.label ?? k ?? ''
 })
 
+const resolvedProjectId = computed(() => props.projectId ?? projects.selected?.id ?? null)
+
 async function load(): Promise<void> {
-  const projectId = projects.selected?.id
+  const projectId = resolvedProjectId.value
   if (!projectId || !props.artifactId) return
   loading.value = true
   error.value = null
@@ -46,12 +48,12 @@ async function load(): Promise<void> {
 }
 
 function closeCurrent(): void {
-  void tree.closeOpenFile(artifactTabKey(props.artifactId))
+  void tree.closeOpenFile(artifactTabKey(props.artifactId, props.projectId))
 }
 
-watch(() => [projects.selected?.id, props.artifactId], () => void load(), { immediate: true })
+watch(() => [resolvedProjectId.value, props.artifactId], () => void load(), { immediate: true })
 watch(() => artifacts.documents, () => {
-  if (!loading.value && document.value) void load()
+  if (!loading.value && document.value && artifacts.loadedProjectId === resolvedProjectId.value) void load()
 })
 </script>
 
@@ -67,7 +69,7 @@ watch(() => artifacts.documents, () => {
       data-testid="prototype-pane-collapsed"
     >
       <p class="max-w-xs text-caption text-muted">{{ t('prototype.openInMainNotice') }}</p>
-      <UiButton variant="quiet" size="sm" data-testid="prototype-pane-open-main" @press="navigation.openArtifactDocument(document.id)">
+      <UiButton variant="quiet" size="sm" data-testid="prototype-pane-open-main" @press="navigation.openArtifactDocument(document.id, resolvedProjectId)">
         {{ t('prototype.openInMain') }}
       </UiButton>
     </div>

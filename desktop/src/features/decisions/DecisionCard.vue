@@ -228,13 +228,14 @@ function dismissChoice(): void {
       <MarkdownText
         v-if="card.kind === 'revisao' && card.detail"
         :text="card.detail"
+        :project-id="card.projectId"
         class="max-h-64 overflow-y-auto text-meta! leading-[1.35] text-ink"
       />
       <p v-else-if="validationDescription" class="line-clamp-3 text-meta leading-[1.35] text-muted">
         {{ validationDescription }}
       </p>
     </div>
-    <MarkdownText v-else-if="showDetail" :text="card.detail" tasks class="text-caption! text-muted" />
+    <MarkdownText v-else-if="showDetail" :text="card.detail" :project-id="card.projectId" tasks class="text-caption! text-muted" />
     <template v-if="resolved">
       <div v-if="asMessage" class="mt-1 flex flex-wrap items-center gap-2 text-caption">
         <span class="inline-flex items-center gap-1.5 font-medium" :class="resolved.sent ? 'text-ok' : 'text-accent'" :data-testid="resolved.sent ? 'decision-sent-status' : 'decision-sending-status'">

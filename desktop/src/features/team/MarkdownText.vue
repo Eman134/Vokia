@@ -37,6 +37,7 @@ const props = defineProps<{
   githubHtml?: boolean
   htmlToggle?: boolean
   basePath?: string
+  projectId?: number | null
   attachments?: readonly Attachment[]
 }>()
 const emit = defineEmits<{ toggle: [index: number, done: boolean] }>()
@@ -63,19 +64,21 @@ const feed = useFeed()
 const roster = useRoster()
 
 const FILE_ARTIFACT_KINDS = new Set(['file', 'arquivo'])
+const resolvedProjectId = computed(() => props.projectId ?? projects.selected?.id ?? null)
 
 async function openArtifactTarget(artifactId: string, event: MouseEvent): Promise<void> {
+  const projectId = resolvedProjectId.value
   if (artifactId.startsWith('plano-')) {
-    navigation.openPlanArtifact(artifactId.slice('plano-'.length))
+    navigation.openPlanArtifact(artifactId.slice('plano-'.length), projectId)
     return
   }
-  const projectId = projects.selected?.id
   if (!projectId) return
-  if (artifacts.loadedProjectId !== projectId) {
+  if (projectId === projects.selected?.id && artifacts.loadedProjectId !== projectId) {
     await artifacts.load(projectId)
   }
-  const summary = artifacts.documents.find((doc) => doc.id === artifactId)
-  if (summary && FILE_ARTIFACT_KINDS.has(summary.kind)) {
+  const summary = artifacts.loadedProjectId === projectId ? artifacts.documents.find((doc) => doc.id === artifactId) : undefined
+  const isFileArtifact = summary ? FILE_ARTIFACT_KINDS.has(summary.kind) : artifactId.startsWith('arquivo-')
+  if (isFileArtifact) {
     try {
       await openArtifactFile(projectId, artifactId)
       return
@@ -83,7 +86,7 @@ async function openArtifactTarget(artifactId: string, event: MouseEvent): Promis
       // Fallback para a aba de Artefatos caso o arquivo físico não possa ser aberto.
     }
   }
-  openTarget.artifact(artifactId, event)
+  openTarget.artifact(artifactId, event, projectId)
 }
 
 function insertMention(event: MouseEvent): void {
@@ -107,7 +110,7 @@ function insertMention(event: MouseEvent): void {
   const groupElement = target?.closest<HTMLElement>(ARTIFACT_GROUP_MENTION_SELECTOR)
   const groupId = groupElement?.dataset.artifactGroupId
   if (groupId) {
-    navigation.openArtifactGroup(groupId)
+    navigation.openArtifactGroup(groupId, resolvedProjectId.value)
     return
   }
   const artifactElement = target?.closest<HTMLElement>(ARTIFACT_MENTION_SELECTOR)
@@ -179,7 +182,7 @@ const html = computed(() =>
   }),
 )
 const root = ref<HTMLElement>()
-useRemovedArtifactMarks(root, html)
+useRemovedArtifactMarks(root, html, resolvedProjectId)
 </script>
 
 <template>

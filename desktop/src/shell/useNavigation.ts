@@ -148,9 +148,21 @@ export const useNavigation = defineStore('navigation', () => {
     return origin
   }
 
-  function openPlanArtifact(itemId: string): void {
-    pendingArtifactPlanId.value = itemId
-    goToArtifacts()
+  function withArtifactProject(projectId: number | null | undefined, open: () => void): void {
+    if (projectId != null && projects.selected?.id !== projectId) {
+      void projects.select(projectId).then(() => {
+        if (projects.selected?.id === projectId) open()
+      })
+      return
+    }
+    open()
+  }
+
+  function openPlanArtifact(itemId: string, projectId?: number | null): void {
+    withArtifactProject(projectId, () => {
+      pendingArtifactPlanId.value = itemId
+      goToArtifacts()
+    })
   }
 
   function takePendingPlanId(): string | null {
@@ -159,9 +171,11 @@ export const useNavigation = defineStore('navigation', () => {
     return id
   }
 
-  function openArtifactDocument(artifactId: string): void {
-    pendingArtifactDocumentId.value = artifactId
-    goToArtifacts()
+  function openArtifactDocument(artifactId: string, projectId?: number | null): void {
+    withArtifactProject(projectId, () => {
+      pendingArtifactDocumentId.value = artifactId
+      goToArtifacts()
+    })
   }
 
   function takePendingArtifactDocumentId(): string | null {
@@ -170,9 +184,11 @@ export const useNavigation = defineStore('navigation', () => {
     return id
   }
 
-  function openArtifactGroup(groupId: string): void {
-    pendingArtifactGroupId.value = groupId
-    goToArtifacts()
+  function openArtifactGroup(groupId: string, projectId?: number | null): void {
+    withArtifactProject(projectId, () => {
+      pendingArtifactGroupId.value = groupId
+      goToArtifacts()
+    })
   }
 
   function takePendingArtifactGroupId(): string | null {

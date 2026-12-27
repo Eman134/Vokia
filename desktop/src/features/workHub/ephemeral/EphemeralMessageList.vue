@@ -242,7 +242,7 @@ const roomDecisions = computed(() =>
             msg.pending ? 'opacity-85' : 'opacity-100',
           ]"
         >
-          <MarkdownText :text="userParts.get(msg.id)!.text || msg.text" :attachments="userParts.get(msg.id)!.attachments" agent-mentions html-toggle />
+          <MarkdownText :text="userParts.get(msg.id)!.text || msg.text" :project-id="projectId" :attachments="userParts.get(msg.id)!.attachments" agent-mentions html-toggle />
         </div>
         <AttachmentPreviewList
           v-if="userParts.get(msg.id)!.attachments.length > 0"
@@ -334,7 +334,7 @@ const roomDecisions = computed(() =>
             class="my-1"
           />
           <ActivityRun v-if="parsedActivities.get(msg.id)" :activity="parsedActivities.get(msg.id)!" />
-          <EphemeralAgentText :text="msg.text" :scope="{ agent: msg.fromAgent, roomId }" />
+          <EphemeralAgentText :text="msg.text" :project-id="projectId" :scope="{ agent: msg.fromAgent, roomId }" />
         </div>
       </div>
     </template>

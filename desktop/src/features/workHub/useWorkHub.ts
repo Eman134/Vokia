@@ -108,6 +108,12 @@ export const useWorkHub = defineStore('workHub', () => {
     navigation.openConversation()
   }
 
+  async function openRoom(roomId: string, projectId?: number | null): Promise<void> {
+    const targetProjectId = projectId ?? ephemeral.rooms.find((room) => room.id === roomId)?.projectId ?? null
+    if (targetProjectId !== null) await ensureProject(targetProjectId)
+    navigation.openRoom(roomId)
+  }
+
   function newThread(projectId: number | null): NewThread {
     return {
       kind: 'chat',
@@ -213,6 +219,7 @@ export const useWorkHub = defineStore('workHub', () => {
     reloadThreads,
     openThread,
     openChannel,
+    openRoom,
     startThread,
     persistRoom,
     discardRoom,

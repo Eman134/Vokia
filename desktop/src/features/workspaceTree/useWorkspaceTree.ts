@@ -177,9 +177,12 @@ export const useWorkspaceTree = defineStore('workspaceTree', () => {
     return useArtifacts().documents.some((document) => document.id === artifactId && document.kind === PROTOTYPE_KIND)
   }
 
-  async function openArtifact(artifactId: string): Promise<void> {
-    if (redirectsToMainPrototype(artifactId)) return useNavigation().openArtifactDocument(artifactId)
-    const key = artifactTabKey(artifactId)
+  async function openArtifact(artifactId: string, targetProjectId?: number | null): Promise<void> {
+    const resolvedProjectId = targetProjectId ?? projectId.value
+    if (resolvedProjectId === projectId.value && redirectsToMainPrototype(artifactId)) {
+      return useNavigation().openArtifactDocument(artifactId, resolvedProjectId)
+    }
+    const key = artifactTabKey(artifactId, resolvedProjectId)
     await tabs.selectOpenFile(key)
   }
 

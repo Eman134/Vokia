@@ -13,9 +13,9 @@ export function useOpenTarget() {
   const navigation = useNavigation()
   const panel = useSidePanel()
 
-  function artifact(artifactId: string, event?: MouseEvent | null): void {
-    if (wantsFullPage(event) || navigation.page === ARTIFACTS_PAGE) return navigation.openArtifactDocument(artifactId)
-    void panel.openArtifact(artifactId)
+  function artifact(artifactId: string, event?: MouseEvent | null, projectId?: number | null): void {
+    if (wantsFullPage(event) || navigation.page === ARTIFACTS_PAGE) return navigation.openArtifactDocument(artifactId, projectId)
+    void panel.openArtifact(artifactId, projectId)
   }
 
   function diff(target: DiffTarget): void {

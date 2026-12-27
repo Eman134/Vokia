@@ -140,7 +140,7 @@ fn migracao_com_banco_antigo_preserva_planos_e_criterios_intactos() {
 }
 
 #[test]
-fn criacao_de_documentos_usa_template_e_sequencia_independente_por_projeto() {
+fn criacao_de_documentos_usa_template_e_sequencia_global_por_tipo() {
     let dir = TempDir::new();
     let db = dir.open();
     let p1 = create_project(&db, "p1");
@@ -191,7 +191,7 @@ fn criacao_de_documentos_usa_template_e_sequencia_independente_por_projeto() {
     assert_eq!(doc2.id, "checklist-2");
     assert_eq!(doc2.body, "- [ ] Passo 1");
 
-    // Projeto p2 deve começar com seq = 1 para o mesmo tipo
+    // Projeto p2 continua a sequência global para o mesmo tipo, evitando colisão de IDs entre projetos
     let doc_p2 = db
         .create_artifact_document(
             p2,
@@ -208,7 +208,7 @@ fn criacao_de_documentos_usa_template_e_sequencia_independente_por_projeto() {
         )
         .expect("criar doc_p2");
 
-    assert_eq!(doc_p2.id, "checklist-1", "sequência deve ser independente por projeto");
+    assert_eq!(doc_p2.id, "checklist-3", "sequência deve ser global por tipo");
 
     // Tipo diferente no p1 recebe seq = 1
     let espec = db
@@ -827,4 +827,63 @@ fn agrupa_artefatos_e_remove_grupo_sem_apagar_documentos() {
     let summaries = db.list_artifact_summaries(p).expect("listar artefatos após exclusão do grupo");
     assert_eq!(summaries.len(), 2);
     assert!(summaries.iter().all(|s| s.group_id.is_none()));
+}
+
+#[test]
+fn ids_de_documentos_e_grupos_nao_colidem_entre_projetos() {
+    let dir = TempDir::new();
+    let db = dir.open();
+    let p1 = create_project(&db, "projeto_a");
+    let p2 = create_project(&db, "projeto_b");
+
+    let doc1 = db
+        .create_artifact_document(
+            p1,
+            NewArtifactDocument {
+                kind: "documento".to_string(),
+                title: "Doc A".to_string(),
+                ..Default::default()
+            },
+        )
+        .expect("criar documento no projeto A");
+    let doc2 = db
+        .create_artifact_document(
+            p2,
+            NewArtifactDocument {
+                kind: "documento".to_string(),
+                title: "Doc B".to_string(),
+                ..Default::default()
+            },
+        )
+        .expect("criar documento no projeto B");
+
+    assert_eq!(doc1.id, "documento-1");
+    assert_eq!(doc2.id, "documento-2");
+    assert_ne!(doc1.id, doc2.id);
+    assert!(matches!(
+        db.get_artifact(p2, &doc1.id),
+        Err(DbError::ArtifactNotFound(_))
+    ));
+
+    let g1 = db
+        .create_artifact_group(
+            p1,
+            crate::db::NewArtifactGroup {
+                name: "Grupo A".to_string(),
+                ..Default::default()
+            },
+        )
+        .expect("criar grupo no projeto A");
+    let g2 = db
+        .create_artifact_group(
+            p2,
+            crate::db::NewArtifactGroup {
+                name: "Grupo B".to_string(),
+                ..Default::default()
+            },
+        )
+        .expect("criar grupo no projeto B");
+
+    assert_eq!(g1.id, "grupo-1");
+    assert_eq!(g2.id, "grupo-2");
 }
