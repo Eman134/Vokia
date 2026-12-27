@@ -46,6 +46,17 @@ pub fn set_ephemeral_room_temporary(
 }
 
 #[tauri::command]
+pub fn set_ephemeral_room_concluded(
+    db: State<'_, DbState>,
+    room_id: String,
+    concluded: bool,
+) -> Result<EphemeralRoom, String> {
+    let db = db.require().map_err(|e| e.to_string())?;
+    db.set_ephemeral_room_concluded(&room_id, concluded)
+        .map_err(|e| e.to_string())
+}
+
+#[tauri::command]
 pub fn update_ephemeral_room_model(
     db: State<'_, DbState>,
     room_id: String,

@@ -185,6 +185,21 @@ async function checkChannelScope({ alfa, cards }) {
   await click(TESTID('sidebar-tab-threads'))
 }
 
+async function checkTerminalsSelection({ cards }) {
+  const row = threadRow('Card em andamento')
+  const selected = () => exists(`${row}?.getAttribute('aria-current') === 'page'`)
+  await click(row)
+  const before = await selected()
+  await evaluate(`${STORE('ptyTerminals')}.openWorkspace()`)
+  await sleep(SETTLE_MS)
+  check('na tela de terminais a thread aberta antes perde a seleção', before && !(await selected()))
+  await screenshot('terminais-sem-selecao')
+  await evaluate(`${STORE('ptyTerminals')}.moveToPanel()`)
+  await sleep(SETTLE_MS)
+  check('com os terminais no panel, a thread da página volta a ficar selecionada', (await selected()) && (await evaluate(`${STORE('feed')}.screen.itemId`)) === cards.progress)
+  await evaluate(`${STORE('ptyTerminals')}.leavePanel()`)
+}
+
 async function checkCategories({ alfa }) {
   await click(TESTID('sidebar-tab-channels'))
   await click(TESTID('work-hub-new-category'))
@@ -198,6 +213,22 @@ async function checkCategories({ alfa }) {
   check('criar categoria e mover o canal para ela', section.includes('Produto') && section.includes(CHANNEL) && !section.includes('geral'), section)
   await screenshot('categorias')
   await click(TESTID('sidebar-tab-threads'))
+}
+
+async function checkRecentChannels({ alfa }) {
+  const recentChannel = TESTID('sidebar-recent-channel', `[data-project-id="${alfa.id}"][data-channel="${alfa.channelId}"]`)
+  await pickSwitcher(null)
+  await seed.agentMessage({ projectId: alfa.id, from: AGENT, text: 'novidade no dev', channelId: alfa.channelId })
+  check('com todos os projetos, o canal não lido aparece em Recentes', await until(markOf(recentChannel, 'Não lida')))
+  const first = await evaluate(`${TESTID('sidebar-recent')}.querySelector('[data-testid="sidebar-recent-channel"], [data-testid="sidebar-thread"]') === ${recentChannel}`)
+  check('o canal com a atividade mais nova vem antes das threads, sem seção própria', first && !(await exists(TESTID('sidebar-unread-channels'))))
+  await screenshot('recentes-com-canais')
+  await click(recentChannel)
+  await until(`${STORE('navigation')}.conversationOpen`)
+  check('clicar abre o canal certo', (await selectedProject()) === PROJECT_A && (await evaluate(`${STORE('feed')}.screen.channel`)) === alfa.channelId)
+  check('depois de lido, o canal continua em Recentes', await until(`${recentChannel} && !${markOf(recentChannel, 'Não lida')}`))
+  await pickSwitcher(PROJECT_A)
+  check('num projeto só, os canais não entram em Recentes', !(await exists(TESTID('sidebar-recent-channel'))))
 }
 
 async function checkIslandOverlay() {
@@ -515,13 +546,15 @@ async function checkLanguage() {
 }
 
 await cdp.connect()
+// Só a conversa com a janela em foco é marcada como lida, e a janela do teste pode subir atrás de outra.
+await send('Emulation.setFocusEmulationEnabled', { enabled: true })
 await cdp.waitForAppMount()
 await viewport(1440, 900)
 const data = await seedData()
 await evaluate(`window.__errs = []; window.addEventListener('error', (e) => window.__errs.push(String(e.message))); window.addEventListener('unhandledrejection', (e) => window.__errs.push(String(e.reason)))`)
 await theme('light')
 
-const scenarios = [checkSidebar, checkFreeThread, checkFirstSend, checkUnread, checkChannelScope, checkCategories, checkIsland, checkCommitRefreshesIsland, checkPanelModes, checkPlacement, checkFixedColumn, checkGlobalWork, checkNarrow, checkLanguage, checkProviderLimits, checkProjectRemoval]
+const scenarios = [checkSidebar, checkFreeThread, checkFirstSend, checkUnread, checkChannelScope, checkTerminalsSelection, checkCategories, checkRecentChannels, checkIsland, checkCommitRefreshesIsland, checkPanelModes, checkPlacement, checkFixedColumn, checkGlobalWork, checkNarrow, checkLanguage, checkProviderLimits, checkProjectRemoval]
 for (const scenario of scenarios) {
   try {
     // O aviso de atualização dos CLIs chega a qualquer momento e cobriria a barra.

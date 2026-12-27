@@ -273,17 +273,17 @@ impl Db {
 
     pub fn ensure_agent_can_move(&self, project_id: i64, item_id: &str, column: &str) -> Result<(), DbError> {
         let card = self.read_card(project_id, item_id)?;
-        ensure_plan_accepted(&*self.conn()?, project_id, &card.id, board_column(column)?)
+        ensure_plan_accepted(&*self.read_conn()?, project_id, &card.id, board_column(column)?)
     }
 
     fn item_plan_state(&self, project_id: i64, item_id: &str) -> Result<Option<String>, DbError> {
-        let conn = self.conn()?;
+        let conn = self.read_conn()?;
         ensure_project(&conn, project_id)?;
         saved_plan_state(&conn, project_id, item_id)
     }
 
     pub fn plan_proposal_text(&self, project_id: i64, item_id: &str) -> Result<Option<String>, DbError> {
-        let conn = self.conn()?;
+        let conn = self.read_conn()?;
         ensure_project(&conn, project_id)?;
         let proposal: Option<Option<String>> = conn
             .query_row(
@@ -297,7 +297,7 @@ impl Db {
 
     // Dependências entre as etapas, lidas do plano gravado: número da etapa e números que ela espera.
     pub fn plan_dependencies(&self, project_id: i64, item_id: &str) -> Result<Vec<(u32, Vec<u32>)>, DbError> {
-        let conn = self.conn()?;
+        let conn = self.read_conn()?;
         ensure_project(&conn, project_id)?;
         let plan = read_plan_artifact(&conn, project_id, &artifact_id(item_id))?;
         Ok(plan.map(|plan| parse_proposal(&plan.detail).dependencies()).unwrap_or_default())
@@ -305,7 +305,7 @@ impl Db {
 
     // Lote do plano gravado que a etapa executa: mesmo título primeiro, número do card depois, como assign_child_ids.
     pub fn plan_stage_lot(&self, project_id: i64, item_id: &str, stage: &BacklogItem) -> Result<Option<PlanLot>, DbError> {
-        let conn = self.conn()?;
+        let conn = self.read_conn()?;
         ensure_project(&conn, project_id)?;
         let Some(plan) = read_plan_artifact(&conn, project_id, &artifact_id(item_id))? else {
             return Ok(None);
@@ -323,10 +323,10 @@ impl Db {
 
     // Etapas (#lote) do plano do card, na ordem do plano; etapas arquivadas ficam de fora.
     pub fn plan_stages(&self, project_id: i64, item_id: &str) -> Result<Vec<BacklogItem>, DbError> {
-        let conn = self.conn()?;
+        let conn = self.read_conn()?;
         ensure_project(&conn, project_id)?;
         let prefix = format!("{}.", artifact_id(item_id));
-        let mut statement = conn.prepare(&format!(
+        let mut statement = conn.prepare_cached(&format!(
             "SELECT {ITEM_COLUMNS} FROM backlog_items \
              WHERE project_id = ?1 AND parent = ?2 AND archived_at IS NULL"
         ))?;
@@ -345,7 +345,7 @@ impl Db {
 
     // Um critério por etapa do plano: quem executa marca o da própria etapa ao concluí-la.
     pub fn plan_criteria(&self, project_id: i64, item_id: &str) -> Result<Vec<ArtifactCriterion>, DbError> {
-        let conn = self.conn()?;
+        let conn = self.read_conn()?;
         ensure_project(&conn, project_id)?;
         Ok(read_plan_artifact(&conn, project_id, &artifact_id(item_id))?
             .map(|plan| plan.criteria)

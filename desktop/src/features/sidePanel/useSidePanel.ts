@@ -32,11 +32,13 @@ export const useSidePanel = defineStore('sidePanel', () => {
   // O onboarding ocupa a janela inteira: o panel só some da vista, e o que estava aberto volta ao sair dele.
   const suspended = computed(() => navigation.page === 'onboarding')
   const tabsOpen = computed(() => tree.openFiles.length > 0 && (tree.editorLayout === 'split' || tree.editorLayout === 'full'))
-  const tabsShown = computed(() => !suspended.value && tabsOpen.value)
-  const columnShown = computed(() => !suspended.value && (choosing.value || tabsOpen.value))
+  const activeKind = computed(() => (tree.activeFilePath ? panelTabKind(tree.activeFilePath) : null))
+  // Na página de Terminais a aba Terminal não tem o que mostrar: a instância única está na página.
+  const terminalTabAway = computed(() => pty.workspaceOpen && activeKind.value === 'terminal')
+  const tabsShown = computed(() => !suspended.value && tabsOpen.value && !terminalTabAway.value)
+  const columnShown = computed(() => !suspended.value && (choosing.value || tabsShown.value))
   const filesShown = computed(() => !suspended.value && tree.visible)
   const shown = computed(() => columnShown.value || filesShown.value)
-  const activeKind = computed(() => (tree.activeFilePath ? panelTabKind(tree.activeFilePath) : null))
 
   function hide(): void {
     if (!shown.value) return
@@ -52,7 +54,7 @@ export const useSidePanel = defineStore('sidePanel', () => {
     filesHidden = false
     if (restoresFiles) tree.setOpen(true)
     if (tree.openFiles.length > 0) tree.setEditorLayout('split')
-    else if (!restoresFiles) choosing.value = true
+    if (!restoresFiles && (tree.openFiles.length === 0 || terminalTabAway.value)) choosing.value = true
   }
 
   // O botão é do panel: com só a coluna Files à vista, ele abre o panel ao lado em vez de fechá-la.
@@ -77,6 +79,13 @@ export const useSidePanel = defineStore('sidePanel', () => {
     choosing.value = false
     await tree.selectOpenFile(key)
     tree.keepFileOpen(key)
+  }
+
+  // A aba Terminal traz os terminais da página para o panel; as demais só mudam o que está à vista.
+  async function selectTab(key: string): Promise<void> {
+    if (pty.workspaceOpen && panelTabKind(key) === 'terminal') return openTerminal()
+    choosing.value = false
+    await tree.selectOpenFile(key)
   }
 
   async function openDiff(target: DiffTarget | null = null): Promise<void> {
@@ -154,7 +163,7 @@ export const useSidePanel = defineStore('sidePanel', () => {
   watch(
     () => tree.activeFilePath,
     (path) => {
-      if (path) choosing.value = false
+      if (path && !terminalTabAway.value) choosing.value = false
     },
   )
 
@@ -236,6 +245,7 @@ export const useSidePanel = defineStore('sidePanel', () => {
     choose,
     openFiles,
     openTab,
+    selectTab,
     openDiff,
     closeDiff,
     toggleFiles,

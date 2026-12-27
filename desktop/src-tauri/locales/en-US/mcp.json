@@ -115,6 +115,7 @@
   "mcpResults": {
     "titleTooLong": "The card title is longer than 200 characters.",
     "systemFailure": "Could not access the backlog right now. Try again later.",
+    "noProjectBound": "This conversation is not linked to a project, so `{tool}` cannot access project backlog, artifacts, or memory. Link a project to the thread or use `app_command_call` with `list_projects` to inspect projects.",
     "emptyBacklog": "No cards.",
     "noDescription": "no description",
     "updateWithoutFields": "Provide the new title or the new description: with neither there is nothing to update.",
@@ -234,6 +235,17 @@
     "timedOut": "timed out, process killed after {seconds} s",
     "truncated": "output truncated in the middle: {bytes} bytes"
   },
+  "mcpProtocol": {
+    "invalidJson": "invalid JSON",
+    "invalidRequest": "invalid JSON-RPC request",
+    "unknownMethod": "unknown method: {name}",
+    "unknownTool": "unknown tool: {name}",
+    "unknownCommand": "unknown command: {name}",
+    "toolNameMissing": "missing tool name",
+    "commandNameMissing": "missing command name",
+    "metaCommandNameMissing": "missing command name in app_command_call",
+    "bodyTooLarge": "request body exceeds the {max} MB limit; split the content into smaller calls"
+  },
   "mcpRelay": {
     "spawnFailed": "failed to start stdio MCP server '{name}': {error}",
     "stdinUnavailable": "stdin unavailable for MCP server '{name}'",
@@ -243,6 +255,8 @@
     "channelClosed": "stdio MCP reply channel closed",
     "replyTimeout": "timed out waiting for the stdio MCP server reply",
     "invalidJson": "Invalid JSON",
+    "restartLimit": "MCP server '{name}' exited several times within {seconds} s; check its command in Connectors and try again later",
+    "clientRequestUnsupported": "request not supported by Vokia",
     "bridgeFailed": "Vokia MCP bridge failure: {error}"
   },
   "mcpArtifacts": {

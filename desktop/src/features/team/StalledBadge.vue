@@ -2,19 +2,26 @@
 import { computed, ref } from 'vue'
 import { useI18n } from 'vue-i18n'
 import { INK_FOCUS_CLASSES } from '../../ui/handDrawn'
-import { GLOBAL_BTW_SCOPE, useBtw } from './bar/useBtw'
+import { useEphemeral } from '../workHub/ephemeral/useEphemeral'
 import { formatStalledDuration, type StalledCommandInfo } from './stalledTask'
+import { useFeed } from './useFeed'
+import { useRequests } from './useRequests'
+import { useRoster } from './useRoster'
 
 const props = defineProps<{
   info: StalledCommandInfo
   projectId: number | null
+  roomId?: string
   agent: string | null
   itemId?: string | null
   testId?: string
 }>()
 
 const { t } = useI18n()
-const btw = useBtw()
+const ephemeral = useEphemeral()
+const feed = useFeed()
+const requests = useRequests()
+const roster = useRoster()
 const checking = ref(false)
 
 const formattedTime = computed(() => formatStalledDuration(props.info.elapsedMs))
@@ -37,12 +44,21 @@ async function checkStalled(): Promise<void> {
 
   checking.value = true
   try {
-    await btw.ask({
-      projectId: props.projectId,
-      agent: props.agent,
-      itemId: props.itemId ?? null,
-      question,
-      scope: GLOBAL_BTW_SCOPE,
+    if (props.roomId) {
+      const profile = props.agent ? roster.profileOf(props.agent) : undefined
+      const text = profile ? `@${profile.name} ${question}` : question
+      await ephemeral.sendDirectNow(props.roomId, text)
+      return
+    }
+    const channelId =
+      !props.itemId && feed.screen.kind === 'channel' && typeof feed.screen.channel === 'number'
+        ? feed.screen.channel
+        : undefined
+    await requests.send(question, props.agent, {
+      projectId: props.projectId ?? undefined,
+      channelId,
+      itemId: props.itemId ?? undefined,
+      force: 'now',
     })
   } finally {
     checking.value = false

@@ -62,6 +62,10 @@ impl ProviderAdapter {
         self.config().has_tools()
     }
 
+    pub(in crate::orchestrator) fn supports_ephemeral_steer(&self) -> bool {
+        matches!(self, Self::Claude(_) | Self::CodexAppServer(_))
+    }
+
     // Nos demais protocolos as instruções do agente vão no texto da primeira mensagem.
     pub(in crate::orchestrator) fn sends_role_apart(&self) -> bool {
         matches!(self, Self::Claude(_) | Self::CodexAppServer(_))

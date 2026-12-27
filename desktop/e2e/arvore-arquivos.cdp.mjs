@@ -104,7 +104,7 @@ async function checkColumnAndHeader() {
   await waitUntil(() => evaluate(`${TREE_JS}.changedCount === 2`), LOAD_TIMEOUT_MS)
   const badge = await evaluate(`${BY_TESTID('workspace-tree-changed-count')}?.textContent.trim() ?? null`)
   check('o botão de alterados conta os dois arquivos', badge === '2', badge)
-  check('sem worktrees o escopo é só o selo do projeto', !(await exists(BY_TESTID('workspace-tree-switch-scope'))) && (await evaluate(`${PANEL}.textContent.includes(${T_JS}('workspaceTree.projectBadge'))`)))
+  check('em repositório git o seletor de worktree é um dropdown', await exists(BY_TESTID('workspace-tree-switch-scope')))
   const layout = await evaluate(`(() => {
     const box = (el) => el.getBoundingClientRect()
     const bar = box(${BY_TESTID('app-top-bar')})

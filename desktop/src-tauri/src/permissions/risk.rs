@@ -5,6 +5,7 @@ use crate::claude::app_command;
 use super::broker::{COMMAND_FIELD, PATH_FIELD};
 use super::command_risk::command_needs_attention;
 use super::paths::{inside_any, normalize, normalized_root, resolve};
+use super::read_access::{holds_secrets, is_read_tool};
 
 const PATH_ALT_FIELD: &str = "path";
 const PROTOTYPE_COMMAND_PREFIX: &str = "prototype_";
@@ -70,21 +71,22 @@ fn touches_prototype(command: &str, proto_roots: &[String]) -> bool {
             .any(|path| inside_any(&path, proto_roots))
 }
 
-// Sem pasta do projeto conhecida, nada é considerado seguro: o pedido segue para o usuário.
-// Dentro dela, ler e escrever arquivos passa direto, assim como pesquisar na web.
-pub(super) fn is_demanding(input: &Value, project_dir: Option<&str>, worktrees_dir: Option<&str>, extra_roots: &[String]) -> bool {
-    let Some(project) = project_dir.and_then(normalized_root) else {
-        return true;
-    };
-    let roots: Vec<String> = std::iter::once(project.clone())
+// Ler passa em qualquer pasta, menos onde ficam credenciais. Alterar passa só dentro do projeto; sem pasta de projeto
+// conhecida, toda alteração segue para o usuário.
+pub(super) fn is_demanding(tool: &str, input: &Value, project_dir: Option<&str>, worktrees_dir: Option<&str>, extra_roots: &[String]) -> bool {
+    let project_root = project_dir.and_then(normalized_root);
+    let project = project_root.clone().unwrap_or_default();
+    let roots: Vec<String> = project_root
+        .into_iter()
         .chain(worktrees_dir.and_then(normalized_root))
         .chain(extra_roots.iter().filter_map(|p| normalized_root(p)))
         .collect();
     if let Some(path) = [PATH_FIELD, PATH_ALT_FIELD].iter().find_map(|field| input.get(field)).and_then(Value::as_str) {
-        return !inside_any(&resolve(path, &project), &roots);
+        let target = resolve(path, &project);
+        return !inside_any(&target, &roots) && (!is_read_tool(tool) || holds_secrets(&target));
     }
-    input
-        .get(COMMAND_FIELD)
-        .and_then(Value::as_str)
-        .is_some_and(|command| command_needs_attention(command, &project, &roots))
+    match input.get(COMMAND_FIELD).and_then(Value::as_str) {
+        Some(command) => command_needs_attention(command, &project, &roots),
+        None => project.is_empty() && !is_read_tool(tool),
+    }
 }

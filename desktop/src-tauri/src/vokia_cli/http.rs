@@ -3,6 +3,7 @@ use std::net::{Ipv4Addr, SocketAddr, TcpStream};
 use std::time::Duration;
 
 use crate::text::{t, tf};
+use crate::tool_limits::TOOL_CALL_LIMIT;
 
 const IO_TIMEOUT: Duration = Duration::from_secs(120);
 const HTTP_SCHEME: &str = "http://";
@@ -37,7 +38,7 @@ pub(crate) fn post_json(endpoint: &Endpoint, token: &str, body: &str) -> Result<
     let addr = SocketAddr::from((Ipv4Addr::LOCALHOST, endpoint.port));
     let mut stream = TcpStream::connect_timeout(&addr, IO_TIMEOUT)
         .map_err(|err| tf("cli.connectFailed", &[("addr", &addr.to_string()), ("error", &err.to_string())]))?;
-    let _ = stream.set_read_timeout(Some(IO_TIMEOUT));
+    let _ = stream.set_read_timeout(Some(TOOL_CALL_LIMIT));
     let _ = stream.set_write_timeout(Some(IO_TIMEOUT));
 
     let request = format!(

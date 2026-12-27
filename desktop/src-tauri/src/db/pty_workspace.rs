@@ -126,7 +126,7 @@ impl Db {
             .optional()?
             .unwrap_or_default();
 
-        let mut stmt = conn.prepare(
+        let mut stmt = conn.prepare_cached(
             "SELECT id, position, provider_id, model, effort, cwd, title, live_title, \
                     cli_session_id, cols, rows, created_at, updated_at \
              FROM pty_workspace_sessions \
@@ -261,7 +261,7 @@ impl Db {
         let mut conn = self.conn()?;
         let tx = conn.transaction()?;
         let existing_ids: Vec<String> = {
-            let mut stmt = tx.prepare(
+            let mut stmt = tx.prepare_cached(
                 "SELECT id FROM pty_workspace_sessions ORDER BY position ASC, created_at ASC",
             )?;
             let rows = stmt.query_map([], |row| row.get(0))?;

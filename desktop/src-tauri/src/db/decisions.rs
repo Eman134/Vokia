@@ -105,8 +105,8 @@ impl Db {
     }
 
     pub fn open_decisions(&self) -> Result<Vec<StoredDecision>, DbError> {
-        let conn = self.conn()?;
-        let mut statement = conn.prepare(&format!(
+        let conn = self.read_conn()?;
+        let mut statement = conn.prepare_cached(&format!(
             "SELECT {DECISION_COLUMNS} FROM decisions WHERE resolved_at IS NULL ORDER BY id"
         ))?;
         let rows = statement.query_map([], decision_from_row)?;
@@ -115,8 +115,8 @@ impl Db {
 
     // Decisão respondida fica no histórico da conversa; dispensada ou fechada sem resposta (answer nulo) não.
     pub fn answered_decisions(&self, project_id: Option<i64>, limit: i64) -> Result<Vec<StoredDecision>, DbError> {
-        let conn = self.conn()?;
-        let mut statement = conn.prepare(&format!(
+        let conn = self.read_conn()?;
+        let mut statement = conn.prepare_cached(&format!(
             "SELECT {DECISION_COLUMNS} FROM ( \
                  SELECT {DECISION_COLUMNS} FROM decisions \
                  WHERE resolved_at IS NOT NULL AND answer IS NOT NULL \
@@ -137,9 +137,9 @@ impl Db {
         item_ids: &[String],
         since: i64,
     ) -> Result<Vec<StoredDecision>, DbError> {
-        let conn = self.conn()?;
+        let conn = self.read_conn()?;
         let ids = serde_json::to_string(item_ids).map_err(|error| DbError::DecisionData(error.to_string()))?;
-        let mut statement = conn.prepare(&format!(
+        let mut statement = conn.prepare_cached(&format!(
             "SELECT {DECISION_COLUMNS} FROM decisions \
              WHERE project_id = ?1 AND item_id IN (SELECT value FROM json_each(?2)) AND created_at >= ?3 \
              ORDER BY id"

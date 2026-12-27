@@ -3,10 +3,12 @@ use std::path::Path;
 use std::time::{Duration, Instant};
 
 use tauri::{AppHandle, Manager};
+use tokio::time::MissedTickBehavior;
 
 use crate::agents::Agent;
 use crate::agents::AgentRegistry;
 use crate::db::{DbState, OrchestrationSnapshot};
+use crate::diagnostics::{guard_step, guard_task};
 use crate::events::{AgentState, Speaker, VokiaEvent};
 use crate::orchestration::stages::{self, StallAction};
 use crate::projects::worktree;
@@ -34,10 +36,12 @@ use super::{handle_request, load_orchestration};
 pub(crate) fn spawn_delegation_watchdog(app: AppHandle) {
     tauri::async_runtime::spawn(async move {
         let mut ticker = tokio::time::interval(Duration::from_secs(MIN_DELEGATION_PING_SECS));
+        // Depois de o computador dormir, uma varredura basta: as perdidas não precisam rodar em rajada.
+        ticker.set_missed_tick_behavior(MissedTickBehavior::Delay);
         loop {
             ticker.tick().await;
-            sweep_silent_delegations(&app);
-            sweep_stalled_stages(&app);
+            guard_step("delegation_watchdog", || sweep_silent_delegations(&app));
+            guard_step("stage_watchdog", || sweep_stalled_stages(&app));
         }
     });
 }
@@ -336,7 +340,8 @@ pub(crate) fn spawn_dead_worktree_sweeper(app: AppHandle) {
         let mut interval = tokio::time::interval(DEAD_WORKTREE_SWEEP_INTERVAL);
         loop {
             interval.tick().await;
-            sweep_all_projects(&app).await;
+            let sweeper = app.clone();
+            guard_task("worktree_sweeper", async move { sweep_all_projects(&sweeper).await }).await;
         }
     });
 }
@@ -353,15 +358,9 @@ async fn sweep_all_projects(app: &AppHandle) {
         return;
     };
     for project in projects {
-        let Ok(snapshot) = db.list_backlog(project.id) else {
+        let Ok(active_ids) = db.open_card_ids(project.id) else {
             continue;
         };
-        let active_ids: std::collections::HashSet<String> = snapshot
-            .items
-            .iter()
-            .filter(|item| item.column.as_deref() != Some("Done"))
-            .map(|item| item.id.clone())
-            .collect();
         let root = worktree::project_worktrees_dir(&data_dir, project.id);
         let _ = worktree::sweep_dead_worktrees(Path::new(&project.path), &root, &active_ids).await;
     }

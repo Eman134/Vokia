@@ -10,6 +10,7 @@ const SETTLE_MS = 500
 const LOAD_TIMEOUT_MS = 20000
 const FILE = 'notas.md'
 const OTHER = 'codigo.ts'
+const PANEL_TOGGLE = 'topbar-panel-button'
 const TERMINAL_MARK = 'MARCA_DO_PANEL'
 const GLOBALS_JS = `document.querySelector('#app').__vue_app__.config.globalProperties`
 const STORE_JS = (id) => `${GLOBALS_JS}.$pinia._s.get('${id}')`
@@ -126,6 +127,37 @@ async function checkDiff() {
   check('dividir devolve a página', await evaluate(PAGE_VISIBLE))
 }
 
+const PANEL_BESIDE_TERMINAL = `(() => {
+  const terminal = ${BY_TESTID('real-terminal-workspace')}
+  const panel = ${BY_TESTID('workspace-editor-pane')}
+  if (!terminal.checkVisibility() || !panel.checkVisibility()) return false
+  const t = terminal.getBoundingClientRect()
+  const p = panel.getBoundingClientRect()
+  return t.width > 300 && p.width > 300 && t.right <= p.left + 1
+})()`
+
+async function checkPanelOnTerminalsPage() {
+  check('na página de Terminais o panel aberto aparece ao lado, sem sobrepor', await evaluate(PANEL_BESIDE_TERMINAL))
+  check('e a coluna Files também', await visible('workspace-tree-panel'))
+  await screenshot('panel-na-pagina-de-terminais')
+  await click(PANEL_TOGGLE)
+  check('nos Terminais o botão esconde o panel e o terminal fica', !(await visible('workspace-editor-pane')) && (await visible('pty-terminal-pane')))
+  await click(PANEL_TOGGLE)
+  check('e o mesmo botão o traz de volta', await evaluate(PANEL_BESIDE_TERMINAL))
+}
+
+// Com a aba Terminal em foco no panel e os terminais em tela cheia, a aba não tem o que mostrar.
+async function checkTerminalTabAway() {
+  check('em tela cheia a aba Terminal não deixa um panel vazio', !(await visible('workspace-editor-pane')))
+  await click(PANEL_TOGGLE)
+  check('o botão abre o panel no seletor, ao lado dos terminais', (await visible('panel-launcher')) && (await evaluate(PANEL_BESIDE_TERMINAL)))
+  await screenshot('panel-seletor-nos-terminais')
+  await clickElement(`${BY_TESTID('panel-tab-terminal')}.querySelector('[role=tab]')`)
+  await sleep(SETTLE_MS * 2)
+  check('clicar na aba Terminal traz os terminais para o panel', (await evaluate(`${BY_TESTID('panel-terminal-host')}?.querySelector('[data-testid=pty-terminal-pane]')?.dataset.mesmaInstancia`)) === 'sim')
+  await click('terminal-panel-full')
+}
+
 async function checkTerminal() {
   await evaluate(`${PTY_JS}.spawn({ providerId: 'shell' })`)
   await until(`Boolean(${BY_TESTID('pty-terminal-pane')}?.checkVisibility())`)
@@ -134,6 +166,7 @@ async function checkTerminal() {
   await sleep(SETTLE_MS * 4)
   await evaluate(`${BY_TESTID('pty-terminal-pane')}.dataset.mesmaInstancia = 'sim'`)
   await screenshot('panel-terminal-tela-cheia')
+  await checkPanelOnTerminalsPage()
   await click('terminal-move-to-panel')
   await sleep(SETTLE_MS * 2)
   const moved = await evaluate(`${BY_TESTID('panel-terminal-host')}?.querySelector('[data-testid=pty-terminal-pane]')?.dataset.mesmaInstancia`)
@@ -144,6 +177,7 @@ async function checkTerminal() {
   await click('terminal-panel-full')
   const full = await evaluate(`!${BY_TESTID('panel-terminal-host')} || !${BY_TESTID('panel-terminal-host')}.querySelector('[data-testid=pty-terminal-pane]')`)
   check('tela cheia leva o mesmo terminal de volta', full && (await evaluate(`${BY_TESTID('pty-terminal-pane')}.dataset.mesmaInstancia`)) === 'sim')
+  await checkTerminalTabAway()
   await evaluate(`${PTY_JS}.closeWorkspace()`)
   await sleep(SETTLE_MS)
   check('fechada a tela cheia, o terminal volta para a aba do panel', (await evaluate(`Boolean(${BY_TESTID('panel-terminal-host')}?.querySelector('[data-testid=pty-terminal-pane]'))`)) === true)

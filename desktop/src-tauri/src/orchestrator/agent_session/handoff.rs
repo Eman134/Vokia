@@ -2,9 +2,9 @@ use tauri::{AppHandle, Manager};
 
 use crate::agents::Agent;
 use crate::db::{
-    load_recent_work_steps_safe, work_steps_session_key, Db, DbState, GENERAL_CHANNEL_ID,
+    load_recent_work_steps_safe, work_steps_session_key, Db, DbState, MessageText, GENERAL_CHANNEL_ID,
 };
-use crate::events::{Speaker, VokiaEvent};
+use crate::events::Speaker;
 
 use super::super::fallback::OverrideReason;
 use super::super::prompts::StepPrompts;
@@ -250,48 +250,25 @@ pub(super) fn load_handoff_messages(
     let Some(db) = db else {
         return Vec::new();
     };
-    let Ok(events) = db.load_history(project_id) else {
-        return Vec::new();
-    };
     let agent_speaker = Speaker::from(agent.clone());
-    let collected: Vec<HandoffMessage> = events
+    let in_scope = |message: &MessageText| match (item_id, channel_id) {
+        (Some(target_item), _) => same_task_family(message.item_id.as_deref(), target_item),
+        (None, Some(target_channel)) => {
+            message.channel_id == Some(target_channel)
+                || (target_channel == GENERAL_CHANNEL_ID && message.channel_id.is_none() && message.item_id.is_none())
+        }
+        (None, None) => message.from == agent_speaker || message.to == agent_speaker,
+    };
+    db.recent_texts(project_id)
+        .unwrap_or_default()
         .into_iter()
-        .filter_map(|event| match event {
-            VokiaEvent::Message {
-                from,
-                to,
-                text,
-                channel_id: msg_channel,
-                item_id: msg_item,
-                is_error,
-                ..
-            } => {
-                if is_error || text.trim().is_empty() {
-                    return None;
-                }
-                let matches_scope = if let Some(target_item) = item_id {
-                    same_task_family(msg_item.as_deref(), target_item)
-                } else if let Some(target_channel) = channel_id {
-                    msg_channel == Some(target_channel)
-                        || (target_channel == GENERAL_CHANNEL_ID
-                            && msg_channel.is_none()
-                            && msg_item.is_none())
-                } else {
-                    from == agent_speaker || to == agent_speaker
-                };
-                if !matches_scope {
-                    return None;
-                }
-                let compacted = compact_context_text(&text, RECENT_MESSAGE_CHARS);
-                (!compacted.is_empty()).then(|| HandoffMessage {
-                    author: from.as_str().to_string(),
-                    text: compacted,
-                })
-            }
-            _ => None,
+        .filter(in_scope)
+        .map(|message| HandoffMessage {
+            author: message.from.as_str().to_string(),
+            text: compact_context_text(&message.text, RECENT_MESSAGE_CHARS),
         })
-        .collect();
-    collected
+        .filter(|message| !message.text.is_empty())
+        .collect()
 }
 
 pub(super) fn load_open_plan_steps(db: Option<&Db>, project_id: i64, item_id: Option<&str>) -> Vec<String> {

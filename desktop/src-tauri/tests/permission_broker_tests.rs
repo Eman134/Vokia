@@ -183,6 +183,7 @@ const ALWAYS_EXACT: Reply = Reply::Allow { always: true, root: false };
 #[test]
 fn pedido_de_comando_simples_informa_o_comando_raiz_e_composto_nao() {
     let world = world();
+    set_mode(&world, ExecutionMode::Manual);
 
     let (_, simple) = world.bash(false, "cd /a", Reply::Deny);
     let (_, composed) = world.bash(false, "cd /a && rm -rf b", Reply::Deny);
@@ -203,6 +204,7 @@ fn pedido_de_arquivo_nao_tem_comando_raiz_mesmo_com_espaco_no_caminho() {
 #[test]
 fn permitir_raiz_na_sessao_libera_outro_argumento_do_mesmo_comando_sem_novo_pedido() {
     let world = world();
+    set_mode(&world, ExecutionMode::Manual);
 
     let (first, _) = world.bash(true, "cd /a", ALLOW_ROOT);
     let (second, _) = world.bash(true, "cd /b", Reply::NoPromptExpected);
@@ -230,6 +232,7 @@ fn permitir_raiz_na_sessao_nao_libera_comando_composto_nem_outra_raiz() {
 #[test]
 fn permitir_sem_raiz_na_sessao_vale_so_para_o_comando_exato() {
     let world = world();
+    set_mode(&world, ExecutionMode::Manual);
     world.bash(true, "cd /a", ALLOW_ONCE);
 
     let (same, _) = world.bash(true, "cd /a", Reply::NoPromptExpected);
@@ -243,6 +246,7 @@ fn permitir_sem_raiz_na_sessao_vale_so_para_o_comando_exato() {
 #[test]
 fn raiz_na_sessao_nao_vaza_para_outra_ferramenta() {
     let world = world();
+    set_mode(&world, ExecutionMode::Manual);
     world.bash(true, "cd /a", ALLOW_ROOT);
 
     let (verdict, prompt) = world.ask(true, "PowerShell", json!({ "command": "cd /b" }), Reply::Deny);
@@ -254,6 +258,7 @@ fn raiz_na_sessao_nao_vaza_para_outra_ferramenta() {
 #[test]
 fn sempre_com_raiz_grava_a_regra_raiz_e_o_proximo_pedido_passa_por_regra() {
     let world = world();
+    set_mode(&world, ExecutionMode::Manual);
 
     let (verdict, _) = world.bash(false, "cd /a", ALWAYS_ROOT);
     let (next, _) = world.bash(false, "cd /outro/caminho", Reply::NoPromptExpected);
@@ -268,6 +273,7 @@ fn sempre_com_raiz_grava_a_regra_raiz_e_o_proximo_pedido_passa_por_regra() {
 #[test]
 fn sempre_sem_raiz_grava_so_a_regra_exata() {
     let world = world();
+    set_mode(&world, ExecutionMode::Manual);
     world.bash(false, "cd /a", ALWAYS_EXACT);
 
     assert_eq!(world.rule_commands(), ["cd /a"]);
@@ -296,6 +302,7 @@ fn raiz_em_pedido_de_arquivo_com_espaco_no_caminho_nao_vira_regra_de_prefixo() {
 #[test]
 fn contador_do_pedido_agrupa_as_aprovacoes_pela_raiz() {
     let world = world();
+    set_mode(&world, ExecutionMode::Manual);
     world.bash(false, "cd /a", ALLOW_ONCE);
     world.bash(false, "cd /b", ALLOW_ONCE);
 
@@ -342,9 +349,17 @@ fn approved_by_mode(world: &World, mode: &str) -> usize {
 }
 
 fn spawn_pending(world: &World, id: &str, command: &str) -> tauri::async_runtime::JoinHandle<PermissionVerdict> {
+    spawn_pending_at(world, ExecutionOrigin::project(world.project_id), id, command)
+}
+
+fn spawn_pending_at(
+    world: &World,
+    origin: ExecutionOrigin,
+    id: &str,
+    command: &str,
+) -> tauri::async_runtime::JoinHandle<PermissionVerdict> {
     let app = world.app.handle().clone();
     let granted = world.granted.clone();
-    let project_id = world.project_id;
     let request = PermissionRequest {
         id: id.to_string(),
         tool: BASH.to_string(),
@@ -356,11 +371,11 @@ fn spawn_pending(world: &World, id: &str, command: &str) -> tauri::async_runtime
             app: &app,
             broker: &state.permissions,
             agent: Agent::ember(),
-            project_id,
+            project_id: origin.project_id,
             granted: &granted,
             grant_per_session: false,
-            item_id: None,
-            room_id: None,
+            item_id: origin.item_id,
+            room_id: origin.room_id,
         }
         .decide(request)
         .await
@@ -529,12 +544,19 @@ fn planejamento_aprova_leitura_sem_balao_e_avisa_o_modo() {
 }
 
 #[test]
-fn planejamento_pergunta_ferramenta_que_nao_classifica() {
+fn planejamento_permite_leitura_comum_e_pergunta_em_segredos_ou_ferramenta_desconhecida() {
     let world = world();
     set_mode(&world, ExecutionMode::Planning);
 
-    let (verdict, prompt) = world.ask(false, "Read", json!({ "file_path": "C:/projetos/a/a.txt" }), ALLOW_ONCE);
+    let (read_verdict, _) = world.ask(false, "Read", json!({ "file_path": "C:/projetos/a/a.txt" }), Reply::NoPromptExpected);
+    assert_eq!(read_verdict, PermissionVerdict::Allow);
 
+    // Leitura de segredo (~/.ssh / ~/.aws) continua exigindo aprovação humana mesmo em Planejamento.
+    let (secret_verdict, secret_prompt) = world.ask(false, "Read", json!({ "file_path": "C:/Users/eu/.ssh/id_rsa" }), ALLOW_ONCE);
+    assert_eq!(secret_verdict, PermissionVerdict::Allow);
+    assert!(secret_prompt.is_some());
+
+    let (verdict, prompt) = world.ask(false, "CustomExternalTool", json!({ "action": "probe" }), ALLOW_ONCE);
     assert_eq!(verdict, PermissionVerdict::Allow);
     assert!(prompt.is_some());
 }
@@ -558,7 +580,7 @@ fn auto_aprova_o_comum_dentro_do_projeto_sem_balao() {
 }
 
 fn auto_asks(world: &World, tool: &str, input: Value) -> bool {
-    is_demanding(&input, Some("C:/projetos/a"), Some(&world.worktrees_dir(world.project_id)), &[])
+    is_demanding(tool, &input, Some("C:/projetos/a"), Some(&world.worktrees_dir(world.project_id)), &[])
         && world.ask(false, tool, input, ALLOW_ONCE).1.is_some()
 }
 
@@ -588,9 +610,21 @@ fn auto_nao_pergunta_o_trabalho_comum_no_projeto() {
         "bash -c 'cd src && ls -la'",
         "powershell -NoProfile -Command \"Get-ChildItem src | Select-Object -First 5\"",
         "docker compose up -d && docker ps",
+        "cd .. && ls -la 2>&1 | head -40",
+        "cd C:/outro/projeto && rg -n 'fn main' src | sort | uniq -c",
+        "cat C:/outro/a.md ~/notas.txt \"$HOME/projetos/b.md\" 2>/dev/null",
+        "sed -n '10,40p' ../outro/src/lib.rs",
+        "find ../outro -name '*.rs' | xargs grep -n TODO",
+        "for f in ../outro/*.md; do head -5 \"$f\"; done",
+        "git -C ../outro log --oneline -5 && git -C ../outro diff",
+        "cat ../outro/a.json > copia.json && npm test",
+        "cd desktop/src && rg -n \"@keyframes|--animate\" styles assets *.css ui 2>/dev/null | head -40; ls ui | head -60",
+        "cd desktop && ls scripts e2e tests | head -80; rg -n \"mermaid|mmdc\" package.json ../.github; npx --no-install mmdc --version 2>&1 | head -3",
+        "cd desktop/src && rg -o \"type: '[a-z0-9:-]+'\" features | sort; rg -o \"onEvent\\('[^']+'|listen(<[^>]*>)?\\('[^']+'\" -g \"*.ts\" . | sort -u",
+        "cd desktop/src-tauri/src && rg -A12 \"pub(\\(crate\\))? enum (AgentState|DecisionKind)\\b\" events.rs; rg -A10 \"enum (WaitingReason)\\b\" state.rs task",
     ];
     for command in commands {
-        assert!(!is_demanding(&json!({ "command": command }), Some("C:/projetos/a"), None, &[]), "não deveria perguntar: {command}");
+        assert!(!is_demanding(BASH, &json!({ "command": command }), Some("C:/projetos/a"), None, &[]), "não deveria perguntar: {command}");
         world.bash(false, command, Reply::NoPromptExpected);
     }
     for (tool, input) in [
@@ -599,10 +633,26 @@ fn auto_nao_pergunta_o_trabalho_comum_no_projeto() {
         ("Grep", json!({ "path": "src", "pattern": "x" })),
         ("WebFetch", json!({ "url": "https://exemplo.com" })),
         ("WebSearch", json!({ "query": "tauri" })),
+        ("Read", json!({ "file_path": "C:/Users/eu/Downloads/print.png" })),
+        ("Glob", json!({ "path": "../outro" })),
     ] {
         world.ask(false, tool, input, Reply::NoPromptExpected);
     }
-    assert_eq!(approved_by_mode(&world, "auto"), commands.len() + 5);
+    assert_eq!(approved_by_mode(&world, "auto"), commands.len() + 7);
+}
+
+#[test]
+fn auto_sem_pasta_de_projeto_le_a_vontade_e_pergunta_para_alterar() {
+    let demands = |tool: &str, input: Value| is_demanding(tool, &input, None, None, &[]);
+
+    assert!(!demands("Read", json!({ "file_path": "C:/docs/a.md" })));
+    assert!(!demands("WebSearch", json!({ "query": "tauri" })));
+    assert!(!demands(BASH, json!({ "command": "cd C:/docs && ls | head -5" })));
+    assert!(demands(BASH, json!({ "command": "npm install" })));
+    assert!(demands(BASH, json!({ "command": "echo x > a.txt" })));
+    assert!(demands(EDIT, json!({ "file_path": "C:/docs/a.md" })));
+    assert!(demands(EDIT, json!({ "changes": [] })));
+    assert!(demands("Read", json!({ "file_path": "C:/Users/eu/.ssh/id_rsa" })));
 }
 
 #[test]
@@ -654,18 +704,30 @@ fn auto_pergunta_o_que_nao_da_para_desfazer_publica_ou_sai_do_projeto() {
         "node build.mjs --out=C:/outra",
         "cat ~/.ssh/id_rsa",
         "cat \"$HOME/.aws/credentials\"",
-        "cd .. && ls",
+        "cd .. && npm install",
+        "cd ../outro && echo x > a.txt",
+        "cd ~/.ssh && ls",
+        "cat ~/.s*h/id_*",
+        "type C:\\Users\\eu\\app\\.env",
+        "find ../x -name a | xargs sed -i s/a/b/",
+        "for f in ../x/*; do sed -i s/a/b/ \"$f\"; done",
+        "sort ../a -o ../b",
+        "sed -i s/a/b/ ../outro/a",
+        "../outro/cat a",
+        "find ../x -exec touch {} +",
+        "git -C ../outro commit -m x",
+        "cat ../a >> ../b",
         "$CMD --flag",
         "echo \"aspas abertas",
     ];
     let silent: Vec<&str> = commands
         .into_iter()
-        .filter(|command| !is_demanding(&json!({ "command": command }), Some("C:/projetos/a"), None, &[]))
+        .filter(|command| !is_demanding(BASH, &json!({ "command": command }), Some("C:/projetos/a"), None, &[]))
         .collect();
     assert!(silent.is_empty(), "deveria perguntar: {silent:#?}");
     assert!(auto_asks(&world, BASH, json!({ "command": commands[0] })));
     assert!(auto_asks(&world, EDIT, json!({ "file_path": "C:/Meus Documentos/a.txt" })));
-    assert!(auto_asks(&world, "Glob", json!({ "path": "../outro" })));
+    assert!(auto_asks(&world, "Read", json!({ "file_path": "C:/Users/eu/.aws/credentials" })));
     assert_eq!(approved_by_mode(&world, "auto"), 0);
 }
 
@@ -740,6 +802,35 @@ fn projeto_sem_modo_escolhido_usa_o_padrao_salvo_dele_e_depois_o_global() {
 
     assert_eq!(mode(world.project_id), ExecutionMode::Planning);
     assert_eq!(mode(world.project_id + 1), ExecutionMode::Manual);
+}
+
+fn agent_states(world: &World) -> Vec<Value> {
+    world.of_type("agent-state").into_iter().map(|event| event["state"].clone()).collect()
+}
+
+#[test]
+fn pedido_da_thread_nao_mexe_no_estado_do_agente_no_projeto() {
+    let world = world();
+    let ember = Agent::ember();
+    let state = world.app.state::<AppState>();
+    for (id, project_id) in [("sem-projeto", 0), ("com-projeto", world.project_id)] {
+        let origin = ExecutionOrigin::room(project_id, "eph-1");
+        let decision = spawn_pending_at(&world, origin, id, "git push");
+        wait_for_prompts(&world, &[id]);
+        assert_eq!(world.pending_prompt(id).unwrap()["roomId"], "eph-1");
+        assert!(!state.permissions.has_pending(project_id, &ember), "a espera é da thread, não do projeto");
+        state.permissions.answer(id, Answer::Allow { always: false, root: false }).unwrap();
+        assert_eq!(resolved(decision), PermissionVerdict::Allow);
+    }
+    assert!(agent_states(&world).is_empty(), "{:?}", agent_states(&world));
+    assert!(state.flow.lock().unwrap().agent_states.is_empty());
+
+    let decision = spawn_pending(&world, "no-canal", "git push");
+    wait_for_prompts(&world, &["no-canal"]);
+    assert!(state.permissions.has_pending(world.project_id, &ember));
+    state.permissions.answer("no-canal", Answer::Allow { always: false, root: false }).unwrap();
+    resolved(decision);
+    assert_eq!(agent_states(&world), ["waiting", "thinking"]);
 }
 
 fn permission_results(world: &World) -> Vec<Value> {
@@ -838,7 +929,7 @@ fn modo_prototipo_libera_tools_artefatos_e_pastas_temporarias_sem_perguntar() {
 }
 
 #[test]
-fn edicao_e_inspecao_de_prototipo_passam_sem_perguntar_em_todo_modo() {
+fn edicao_e_inspecao_de_prototipo_passam_sem_perguntar_fora_de_planejamento() {
     let world = world();
     let shot = world
         .app
@@ -849,7 +940,7 @@ fn edicao_e_inspecao_de_prototipo_passam_sem_perguntar_em_todo_modo() {
         .join("prototipo-1-frame-main-r8.png");
     let outside = shot.parent().unwrap().with_file_name("outra-pasta").join("segredo.png");
 
-    for mode in [ExecutionMode::Manual, ExecutionMode::Auto, ExecutionMode::Planning, ExecutionMode::Bypass] {
+    for mode in [ExecutionMode::Manual, ExecutionMode::Auto, ExecutionMode::Bypass] {
         set_mode(&world, mode);
         for (tool, input) in [
             ("Read", json!({ "file_path": shot.to_string_lossy() })),
@@ -860,6 +951,11 @@ fn edicao_e_inspecao_de_prototipo_passam_sem_perguntar_em_todo_modo() {
             assert_eq!(verdict, PermissionVerdict::Allow, "{tool} em {mode:?}");
         }
     }
+
+    // Em Planejamento, leitura continua livre, mas escrita em protótipo não fura o modo somente leitura.
+    set_mode(&world, ExecutionMode::Planning);
+    let (read_verdict, _) = world.ask(false, "Read", json!({ "file_path": shot.to_string_lossy() }), Reply::NoPromptExpected);
+    assert_eq!(read_verdict, PermissionVerdict::Allow);
 
     set_mode(&world, ExecutionMode::Manual);
     for (tool, input) in [

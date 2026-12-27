@@ -684,3 +684,19 @@ fn erros_de_consulta_e_aviso_de_custo_saem_no_idioma_do_usuario() {
     let report = fixture.db.query_usage_analytics_at(now_ms, &ok).unwrap();
     assert!(report.cost_disclaimer.starts_with("API-equivalent estimate"), "{}", report.cost_disclaimer);
 }
+
+#[test]
+fn turno_so_e_marcado_quando_passa_do_limite_configurado() {
+    let fixture = TempDb::open();
+    let turn = |tokens| TurnUsage { input_tokens: Some(1), cached_input_tokens: Some(tokens), ..TurnUsage::default() };
+    let limit_of = |mut usage: TurnUsage| {
+        fixture.db.flag_heavy_turn(&mut usage);
+        usage.over_limit
+    };
+    assert_eq!(limit_of(turn(2_999_999)), None);
+    assert_eq!(limit_of(turn(3_000_000)), Some(3_000_000));
+    fixture.db.save_setting("turn_usage_alert_tokens", "1000000").unwrap();
+    assert_eq!(limit_of(turn(1_000_000)), Some(1_000_000));
+    fixture.db.save_setting("turn_usage_alert_tokens", "off").unwrap();
+    assert_eq!(limit_of(turn(9_000_000)), None);
+}

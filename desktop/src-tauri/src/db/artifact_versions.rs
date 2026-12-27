@@ -64,9 +64,9 @@ impl Db {
         project_id: i64,
         artifact_id: &str,
     ) -> Result<Vec<ArtifactVersion>, DbError> {
-        let conn = self.conn()?;
+        let conn = self.read_conn()?;
         ensure_project(&conn, project_id)?;
-        let mut stmt = conn.prepare(&format!(
+        let mut stmt = conn.prepare_cached(&format!(
             "SELECT {VERSION_COLUMNS}
              FROM artifact_versions
              WHERE project_id = ?1 AND artifact_id = ?2

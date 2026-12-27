@@ -2,7 +2,7 @@ use tauri::{AppHandle, Manager};
 
 use crate::agents::Agent;
 use crate::claude::TurnUsage;
-use crate::db::{DbState, NewUsageRecord};
+use crate::db::{DbState, NewUsageRecord, UsageOutcome};
 use crate::providers::ProviderConfig;
 
 use super::emit::now_millis;
@@ -20,7 +20,7 @@ pub(super) fn thread_model(provider: &ProviderConfig, own: Option<&str>, global:
     }
 }
 
-pub(super) fn record_thread_usage(app: &AppHandle, project_id: Option<i64>, agent: &Agent, usage: &mut TurnUsage, duration_ms: u64) {
+pub(super) fn record_thread_usage(app: &AppHandle, project_id: Option<i64>, agent: &Agent, usage: &mut TurnUsage, duration_ms: u64, outcome: UsageOutcome) {
     let Ok(occurred_at) = now_millis() else {
         return;
     };
@@ -32,11 +32,13 @@ pub(super) fn record_thread_usage(app: &AppHandle, project_id: Option<i64>, agen
         THREAD_USAGE_ORIGIN,
         usage,
         duration_ms,
-    );
+    )
+    .with_outcome(outcome);
     if usage.cost_usd.is_none() {
         usage.cost_usd = record.cost_usd_estimated;
     }
     if let Some(db) = app.state::<DbState>().db() {
+        db.flag_heavy_turn(usage);
         let _ = db.record_usage(&record);
     }
 }

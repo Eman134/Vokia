@@ -125,6 +125,30 @@
       "questionRound": "you asked several questions in the text without opening a decision. Keep the summary in the text and call request_decision with kind pergunta, a short title and each question as an item of questions (with options when there are any)"
     },
     "commandConsent": {
+      "open_card_pr": {
+        "title": "Open a PR on GitHub?",
+        "detail": "An agent requested to push this card's branch to the remote repository and open a PR.{target}"
+      },
+      "prototype_export": {
+        "title": "Export prototype to disk?",
+        "detail": "An agent requested to write this prototype's files to disk. Files with the same name at the destination are replaced.{target}"
+      },
+      "prototype_export_zip": {
+        "title": "Export prototype as .zip?",
+        "detail": "An agent requested to write this prototype to a .zip file. A file with the same name at the destination is replaced.{target}"
+      },
+      "prototype_import_zip": {
+        "title": "Import a prototype from outside the project?",
+        "detail": "An agent requested to read a .zip file located outside the project folder.{target}"
+      },
+      "prototype_put_asset": {
+        "title": "Use a file from outside the project?",
+        "detail": "An agent requested to add to the prototype a file located outside the project folder.{target}"
+      },
+      "configure_connector": {
+        "title": "Configure external connector?",
+        "detail": "An agent requested to register and test an MCP connector, which runs a program or reaches an external address.{target}"
+      },
       "delete_backlog_item": {
         "title": "Delete backlog card?",
         "detail": "An agent requested to permanently delete this backlog card. This action cannot be undone. With cascade, the plan and stages are deleted too.{target}"
@@ -254,6 +278,7 @@
       "closedDetail": "The PR for {id} was closed without merge.",
       "closedReopen": "Reopen work",
       "closedArchive": "Archive card",
+      "reopenMotive": "the PR was closed without merging; resume the work and open a new PR when it is ready",
       "ciConflictTitle": "CI / PR conflict",
       "conflictDetail": "Conflict with the base branch.",
       "fixManually": "Fix manually",
@@ -323,7 +348,7 @@
     "stageReportRule": "On stage completion, mark the criterion via artifact_set_criterion (artifact_id, criterion_id, done true) and update set_variable. Once the work is done, finish without asking for confirmation: an optional extra (e.g. a commit) is just a suggestion in the text.",
     "stageReportRuleVokiaCli": "On stage completion, run `vokia-cli set-criterion --artifact-id <id> --criterion-id <c> --done true` and `vokia-cli set-variable`. Once the work is done, finish without asking for confirmation: an optional extra (e.g. a commit) is just a suggestion in the text.",
     "webSearchHintMcp": " To search the web, call `web_search` (query).",
-    "shellToolHintMcp": " For terminal commands, use the Vokia `shell` tool instead of a shell of your own: it does not hang on processes left in the background, and independent commands should go together in `commands` in a single call. You can build, run tests, use git, and launch isolated app/server/browser instances for E2E (use `VOKIA_TEMP_DIR` in Roaming or `.vokia/temp` for temporary profiles, binaries, and logs, with `timeoutMs` up to 600000). If a step or criterion is blocked, use `artifact_set_criterion` with `blocked: true` and `blocked_reason` to open a decision for the user instead of looping.",
+    "shellToolHintMcp": " For terminal commands, use the Vokia `shell` tool instead of a shell of your own: it does not hang on processes left in the background, and independent commands should go together in `commands` in a single call. You can build, run tests, use git, and launch isolated app/server/browser instances for E2E (use `VOKIA_TEMP_DIR` in Roaming or the system temp directory `TEMP`/`TMP` for temporary profiles, binaries, and logs, removing them when done — never create temporary files inside the repository or in `.vokia/temp`, with `timeoutMs` up to 600000). If a step or criterion is blocked, use `artifact_set_criterion` with `blocked: true` and `blocked_reason` to open a decision for the user instead of looping.",
     "firecrawlHintVokiaCli": " To read a page as Markdown, run `vokia-cli cmd firecrawl --json '{\"tool\":\"firecrawl_scrape\",\"arguments\":{\"url\":\"...\"}}'`; for project PDF/Word/Excel/PowerPoint files, use firecrawl_parse with {\"filePath\":\"...\"}. Both run inside Vokia; firecrawl_search, map and crawl use the Firecrawl cloud and require user consent.",
     "webSearchHintVokiaCli": " To search the web, run `vokia-cli cmd web_search --json '{\"query\":\"...\"}'`.",
     "instructionFilesRule": "The root CLAUDE.md/AGENTS.md in context already applies; don't reread it. When editing a subfolder, read its instruction files up to the root (closest wins). On conflict, reply BLOCKED.",
@@ -430,6 +455,20 @@
   "ephemeral": {
     "commandDone": "Command `/{command}` finished.",
     "threadContext": "[Thread context]",
+    "globalInstructions": "User global instructions:",
+    "olderHistory": "[Compact summary of the earlier history]",
+    "recentMessages": "[Recent messages]",
+    "otherAgentsUpdates": "[Recent updates from other agents in the thread]",
+    "titleInstruction": "[Instruction: on the very first line of your reply, write a concise 3-6 word title summarizing the topic between <thread_title> and </thread_title>, in the language of the user's message. Write your normal answer from the next line on.]",
+    "flowActive": "Active flow in this thread: \"{name}\" (leader: {leader}{validation})",
+    "flowValidation": ", final validation: {validation}",
+    "flowRules": "Flow rules: {rules}",
+    "flowMembers": "Members ({count}):",
+    "teamActive": "Active team in this thread ({count} agents, current leader: {leader}):",
+    "agentActive": "Active agent in this thread: {name} (id: {id}){role}",
+    "leaderTag": "leader",
+    "selfTag": "you",
+    "memberLayer": " (layer: {layer})",
     "branchFailed": "{agent} could not reply: {error}",
     "emptyMessage": "The message cannot be empty.",
     "roomNotFound": "Room {id} not found.",

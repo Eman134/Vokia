@@ -312,11 +312,11 @@ fn alternar_entre_cards_na_mesma_instancia_retoma_a_conversa_de_cada_um() {
 }
 
 #[test]
-fn so_planejamento_e_bypass_pedem_outra_sessao() {
+fn cada_modo_de_execucao_com_flags_proprias_pede_outra_sessao() {
     use crate::permissions::ExecutionMode::{Auto, Bypass, Manual, Planning};
     let place = |mode| Place::for_preload(PathBuf::from("C:/test/project"), mode);
 
-    assert!(place(Manual) == place(Auto), "as duas abrem a CLI igual: a sessão continua");
+    assert!(place(Manual) != place(Auto), "Manual não pré-aprova Edit/Write como Auto");
     assert!(place(Auto) != place(Planning));
     assert!(place(Auto) != place(Bypass));
 }

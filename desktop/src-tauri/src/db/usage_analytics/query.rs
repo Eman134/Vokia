@@ -103,8 +103,8 @@ impl Db {
     }
 
     fn load_usage_rows(&self, filter: UsageFilter) -> Result<Vec<StoredUsageRow>, DbError> {
-        let conn = self.conn()?;
-        let mut statement = conn.prepare(&filter.sql)?;
+        let conn = self.read_conn()?;
+        let mut statement = conn.prepare_cached(&filter.sql)?;
         let rows = statement.query_map(params_from_iter(filter.params), StoredUsageRow::from_row)?;
         Ok(rows.collect::<rusqlite::Result<Vec<_>>>()?)
     }

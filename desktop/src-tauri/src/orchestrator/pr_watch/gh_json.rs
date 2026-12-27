@@ -13,6 +13,8 @@ struct GhPrJson {
     url: String,
     state: String,
     #[serde(default)]
+    head_ref_oid: String,
+    #[serde(default)]
     mergeable: Option<String>,
     #[serde(default)]
     status_check_rollup: Vec<GhCheckJson>,
@@ -177,6 +179,7 @@ pub(crate) fn parse_gh_pr_json(locale: Locale, raw: &str) -> Result<PrStatusRepo
         pr_number: Some(parsed.number),
         pr_url: Some(parsed.url),
         pr_state: Some(pr_state),
+        head_sha: parsed.head_ref_oid,
         ci_status,
         ci_summary,
         has_conflicts,

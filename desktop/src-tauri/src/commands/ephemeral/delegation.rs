@@ -1,13 +1,13 @@
 use std::collections::{HashMap, HashSet};
 use std::sync::Arc;
 
-use tauri::AppHandle;
+use tauri::{AppHandle, Emitter};
 use tokio::sync::Semaphore;
 use tokio::task::JoinSet;
 
 use crate::agents::Team;
 use crate::i18n;
-use crate::orchestrator::ephemeral_context::delegated_prompt;
+use crate::orchestrator::ephemeral_prompt::delegated_prompt;
 use crate::orchestrator::ephemeral_delegation_gate::{
     validate_delegation, DelegationCheckInput, DelegationSource,
 };
@@ -15,6 +15,7 @@ use crate::orchestrator::ephemeral_routing::{extract_text_delegation, resolve_me
 use crate::orchestrator::ephemeral_turn::{run_ephemeral_turn, EphemeralTurnOutput};
 
 use super::room_turn::{RoomTurn, USER};
+use super::{EphemeralBranchFinishedEvent, EPHEMERAL_BRANCH_FINISHED_EVENT};
 
 // Teto de agentes rodando ao mesmo tempo; os demais esperam a vez, sem sair do envio.
 const MAX_PARALLEL_DELEGATIONS: usize = 8;
@@ -107,12 +108,14 @@ impl RoomTurn<'_> {
         let mut members = HashMap::new();
         let slots = Arc::new(Semaphore::new(MAX_PARALLEL_DELEGATIONS));
         let from = self.member.clone();
+        let announces = delegations.len() == 1;
+        let history = self.current_history()?;
         for (target, request) in delegations {
             self.post(&from.agent_id, &target, &request, None)?;
             let member = resolve_member(&target, &self.room, self.team.as_ref(), Some(self.db));
-            let mut turn = self.request_for(member.clone(), false);
+            let mut turn = self.request_for(member.clone(), announces);
             turn.prompt = delegated_prompt(self.locale, &from.agent_name, &request, &self.user_text);
-            turn.opening_prompt = None;
+            turn.opening_prompt = self.delegated_opening(&member.agent_id, &history, &turn.prompt);
             turn.user_text = request;
             let app = self.app.clone();
             let slots = Arc::clone(&slots);
@@ -132,6 +135,8 @@ impl RoomTurn<'_> {
             let Some(member) = members.remove(&id) else {
                 continue;
             };
+            let finished = EphemeralBranchFinishedEvent { room_id: self.room.id.clone(), agent_id: member.agent_id.clone() };
+            let _ = self.app.emit(EPHEMERAL_BRANCH_FINISHED_EVENT, finished);
             if let Some(text) = self.settle_branch(&member, result)? {
                 replies.push((member.agent_name, text));
             }

@@ -1,7 +1,14 @@
 // Divide um comando de shell em trechos executados e palavras, respeitando aspas, substituições e heredocs.
 #[derive(Default)]
+pub(super) struct Segment {
+    pub words: Vec<String>,
+    // Alvos de `>` e `>>`: o trecho grava neles, seja qual for o programa.
+    pub outputs: Vec<String>,
+}
+
+#[derive(Default)]
 pub(super) struct ParsedCommand {
-    pub segments: Vec<Vec<String>>,
+    pub segments: Vec<Segment>,
     // Conteúdo de `$(...)` e de crases: também executa.
     pub nested: Vec<String>,
 }
@@ -11,7 +18,7 @@ const HEREDOC_MARK: &str = "<<";
 // `None` quando aspas ou heredoc não fecham: sem entender o comando, quem chama pergunta ao usuário.
 pub(super) fn parse(command: &str) -> Option<ParsedCommand> {
     let joined = command.replace("\r\n", "\n").replace("\\\n", " ");
-    let mut parser = Parser { parsed: ParsedCommand::default(), words: Vec::new(), word: None };
+    let mut parser = Parser { parsed: ParsedCommand::default(), segment: Segment::default(), word: None, redirecting: false };
     let text = parser.without_heredocs(&joined)?;
     parser.scan(&text.chars().collect::<Vec<_>>())?;
     parser.end_segment();
@@ -20,8 +27,9 @@ pub(super) fn parse(command: &str) -> Option<ParsedCommand> {
 
 struct Parser {
     parsed: ParsedCommand,
-    words: Vec<String>,
+    segment: Segment,
     word: Option<String>,
+    redirecting: bool,
 }
 
 impl Parser {
@@ -62,7 +70,11 @@ impl Parser {
                 }
                 '&' if at > 0 && chars[at - 1] == '>' || chars.get(at + 1) == Some(&'>') && chars[at] == '&' => self.end_word(),
                 ';' | '|' | '&' | '\n' | '(' | ')' => self.end_segment(),
-                '<' | '>' => self.end_word(),
+                '>' => {
+                    self.end_word();
+                    self.redirecting = true;
+                }
+                '<' => self.end_word(),
                 c if c.is_whitespace() => self.end_word(),
                 c => self.push(c),
             }
@@ -108,13 +120,22 @@ impl Parser {
     }
 
     fn end_word(&mut self) {
-        self.words.extend(self.word.take());
+        let Some(word) = self.word.take() else {
+            return;
+        };
+        if std::mem::take(&mut self.redirecting) {
+            self.segment.outputs.push(word);
+        } else {
+            self.segment.words.push(word);
+        }
     }
 
     fn end_segment(&mut self) {
         self.end_word();
-        if !self.words.is_empty() {
-            self.parsed.segments.push(std::mem::take(&mut self.words));
+        self.redirecting = false;
+        let segment = std::mem::take(&mut self.segment);
+        if !segment.words.is_empty() || !segment.outputs.is_empty() {
+            self.parsed.segments.push(segment);
         }
     }
 }

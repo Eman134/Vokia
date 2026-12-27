@@ -21,6 +21,7 @@ import { useExecutionMode } from '../permissions/useExecutionMode'
 import ProjectAvatarPicker from '../projects/ProjectAvatarPicker.vue'
 import ProjectCardSettingsForm from '../projects/ProjectCardSettingsForm.vue'
 import ProjectContextPicker from '../projects/ProjectContextPicker.vue'
+import ProjectInstructionsNotice from '../projects/ProjectInstructionsNotice.vue'
 import ProjectPermissionRules from '../projects/ProjectPermissionRules.vue'
 import { projectColorOf } from '../projects/projectColors'
 import { PROJECTS_COPY } from '../projects/projetosCopy'
@@ -381,7 +382,7 @@ onMounted(async () => {
               class="cursor-pointer text-tiny text-muted underline-offset-2 hover:text-ink hover:underline"
               @click="void executionModeStore.setProjectDefault(activeProject.id, null)"
             >
-              Usar global
+              {{ t('settings.sections.permissions.useGlobal') }}
             </button>
             <RoomExecutionModePicker
               :project-id="activeProject.id"
@@ -403,6 +404,8 @@ onMounted(async () => {
           </UiButton>
         </div>
       </div>
+
+      <ProjectInstructionsNotice :project-id="activeProject.id" />
 
       <!-- Context Graph -->
       <h3 :class="SUBHEADING_CLASSES">{{ t('projects.graph') }}</h3>

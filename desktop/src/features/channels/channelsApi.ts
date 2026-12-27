@@ -2,6 +2,7 @@ import { invoke } from '@tauri-apps/api/core'
 import type { Agent } from '../team/events'
 
 const LIST_CHANNELS_COMMAND = 'list_channels'
+const LIST_RECENT_CHANNELS_COMMAND = 'list_recent_channels'
 const CREATE_CHANNEL_COMMAND = 'create_channel'
 const UPDATE_CHANNEL_COMMAND = 'update_channel'
 const DELETE_CHANNEL_COMMAND = 'delete_channel'
@@ -16,6 +17,18 @@ export interface Channel {
   teamId?: string | null
   archivedAt?: number | null
   createdAt: number
+}
+
+export interface RecentChannel {
+  projectId: number
+  /** 0 é o #geral, que vem sem nome. */
+  channelId: number
+  name: string | null
+  lastMessageAt: number
+}
+
+export function listRecentChannels(): Promise<RecentChannel[]> {
+  return invoke<RecentChannel[]>(LIST_RECENT_CHANNELS_COMMAND)
 }
 
 export function listChannels(projectId: number): Promise<Channel[]> {

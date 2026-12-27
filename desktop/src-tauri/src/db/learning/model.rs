@@ -255,6 +255,9 @@ pub struct LearningReviewState {
     pub turns_since_review: u32,
     pub last_turn_at: i64,
     pub last_review_at: i64,
+    pub last_reviewed_step_id: i64,
+    pub failed_attempts: u32,
+    pub retry_after: i64,
 }
 
 #[derive(Clone, Debug)]

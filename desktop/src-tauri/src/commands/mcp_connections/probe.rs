@@ -2,11 +2,12 @@ use std::collections::BTreeMap;
 use std::time::{Duration, Instant};
 
 use serde::{Deserialize, Serialize};
-use tauri::AppHandle;
+use tauri::{AppHandle, Manager};
 
 use super::store::registry;
+use crate::db::DbState;
 use crate::i18n::{self, locale_from_app};
-use crate::mcp::connections::{secret_owner, to_external, McpConnection};
+use crate::mcp::connections::{secret_owner, to_external, McpConnection, McpConnectionsConfig};
 use crate::mcp::McpToolClient;
 
 const TEST_TIMEOUT: Duration = Duration::from_secs(25);
@@ -34,7 +35,22 @@ pub(crate) async fn test_mcp_connection_exec(
 ) -> Result<TestResult, String> {
     let locale = locale_from_app(app);
     args.connection.validate()?;
-    let mut secrets = registry(app)?.resolve_env_for_provider(&secret_owner(&args.connection.id));
+    // Só reutiliza segredos do cofre se o alvo bater com uma conexão já consentida salva no banco,
+    // evitando exfiltração de tokens ao trocar a URL/comando mantendo o mesmo `id`.
+    let can_reuse_vault = app
+        .try_state::<DbState>()
+        .and_then(|state| state.require().ok().map(|conn| McpConnectionsConfig::load(conn)))
+        .and_then(|cfg| {
+            cfg.servers
+                .into_iter()
+                .find(|saved| saved.id == args.connection.id)
+        })
+        .is_some_and(|saved| saved.consented_at.is_some() && saved.same_target(&args.connection));
+    let mut secrets = if can_reuse_vault {
+        registry(app)?.resolve_env_for_provider(&secret_owner(&args.connection.id))
+    } else {
+        BTreeMap::new()
+    };
     secrets.extend(
         args.secrets
             .into_iter()

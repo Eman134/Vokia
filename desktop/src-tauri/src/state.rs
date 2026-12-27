@@ -61,6 +61,8 @@ pub struct PendingCommandConfirmation {
     pub command: String,
     pub arguments: serde_json::Value,
     pub project_id: i64,
+    pub agent: crate::events::Agent,
+    pub origin: ExecutionOrigin,
 }
 
 impl PendingDecision {

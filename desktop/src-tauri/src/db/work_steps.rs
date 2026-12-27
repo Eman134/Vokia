@@ -84,8 +84,8 @@ impl Db {
         if limit == 0 {
             return Ok(Vec::new());
         }
-        let conn = self.conn()?;
-        let mut statement = conn.prepare(
+        let conn = self.read_conn()?;
+        let mut statement = conn.prepare_cached(
             "SELECT id, project_id, agent, session_key, card_id, provider, block, step_count, omitted_count, created_at \
              FROM turn_work_steps \
              WHERE project_id = ?1 AND agent = ?2 AND session_key = ?3 \
@@ -115,7 +115,7 @@ impl Db {
         }
         let normalized_agent = agent.map(str::trim).filter(|value| !value.is_empty());
         let normalized_card = card_id.map(str::trim).filter(|value| !value.is_empty());
-        let conn = self.conn()?;
+        let conn = self.read_conn()?;
         let table_present: bool = conn.query_row(
             "SELECT EXISTS(SELECT 1 FROM sqlite_master WHERE type = 'table' AND name = 'turn_work_steps')",
             [],
@@ -130,7 +130,7 @@ impl Db {
 
         if let Some(agent_id) = normalized_agent {
             let session_key = work_steps_session_key(project_id, agent_id, normalized_card);
-            let mut statement = conn.prepare(
+            let mut statement = conn.prepare_cached(
                 "SELECT id, project_id, agent, session_key, card_id, provider, block, step_count, omitted_count, created_at \
                  FROM turn_work_steps \
                  WHERE project_id = ?1 AND agent = ?2 AND session_key = ?3 \
@@ -139,7 +139,7 @@ impl Db {
             let rows = statement.query_map(params![project_id, agent_id, session_key], decode_row)?;
             collect_valid_page(rows, offset, limit, &mut records, &mut has_more);
         } else {
-            let mut statement = conn.prepare(
+            let mut statement = conn.prepare_cached(
                 "SELECT id, project_id, agent, session_key, card_id, provider, block, step_count, omitted_count, created_at \
                  FROM turn_work_steps \
                  WHERE project_id = ?1 AND (?2 IS NULL OR card_id = ?2) \
@@ -164,10 +164,10 @@ impl Db {
         if limit == 0 {
             return Vec::new();
         }
-        let Ok(conn) = self.conn() else {
+        let Ok(conn) = self.read_conn() else {
             return Vec::new();
         };
-        let Ok(mut statement) = conn.prepare(
+        let Ok(mut statement) = conn.prepare_cached(
             "SELECT id, project_id, agent, session_key, card_id, provider, block, step_count, omitted_count, created_at \
              FROM turn_work_steps \
              WHERE project_id = ?1 AND agent = ?2 AND session_key = ?3 \

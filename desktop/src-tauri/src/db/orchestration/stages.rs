@@ -98,7 +98,7 @@ impl Db {
     }
 
     pub fn task_stage(&self, project_id: i64, item_id: &str) -> Result<Option<TaskStage>, DbError> {
-        let conn = self.conn()?;
+        let conn = self.read_conn()?;
         Ok(conn
             .query_row(
                 &format!(
@@ -161,7 +161,7 @@ impl Db {
     // Tasks em andamento e paradas há mais que `older_than_ms` (inclui etapas de plano sem `edge_id`).
     pub fn stalled_task_stages(&self, older_than_ms: i64) -> Result<Vec<TaskStage>, DbError> {
         let conn = self.read_conn()?;
-        let mut statement = conn.prepare(&format!(
+        let mut statement = conn.prepare_cached(&format!(
             "SELECT {STAGE_COLUMNS} FROM orch_task_stages \
              WHERE state = 'em_andamento' AND updated_at <= {NOW_MS_SQL} - ?1 \
              ORDER BY updated_at"

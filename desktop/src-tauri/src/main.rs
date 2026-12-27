@@ -10,9 +10,11 @@ mod commands;
 mod console_log;
 mod db;
 mod decision;
+mod diagnostics;
 mod events;
 mod firecrawl;
 mod i18n;
+mod line_reader;
 mod mcp;
 mod orchestration;
 mod orchestrator;
@@ -35,6 +37,7 @@ mod task;
 #[path = "../tests/test_dirs.rs"]
 mod test_dirs;
 mod tls;
+mod tool_limits;
 mod usage;
 mod whisper;
 

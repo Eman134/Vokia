@@ -66,7 +66,7 @@ pub(in crate::orchestrator) fn preload_candidate(
 pub(in crate::orchestrator) type PreloadedSession = (LiveSession, Option<String>, Place, (String, String));
 
 // Instruções globais são carregadas para todos os provedores e injetadas via role.
-pub(super) fn global_instructions(
+pub(in crate::orchestrator) fn global_instructions(
     app: &AppHandle,
     protocol: ProviderProtocol,
     provider_id: &str,
@@ -74,11 +74,16 @@ pub(super) fn global_instructions(
     let home = match app.path().home_dir() {
         Ok(home) => Some(home),
         Err(err) => {
-            eprintln!("Não foi possível localizar a pasta do usuário: {err}");
+            crate::diagnostics::log_warn!("Não foi possível localizar a pasta do usuário: {err}");
             None
         }
     };
-    super::super::project_context::global_instructions(home.as_deref(), protocol, provider_id)
+    super::super::project_instructions::global_instructions(
+        home.as_deref(),
+        protocol,
+        provider_id,
+        crate::i18n::locale_from_app(app),
+    )
 }
 
 #[allow(clippy::too_many_arguments)]

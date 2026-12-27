@@ -1,13 +1,16 @@
 use tauri::{AppHandle, Manager};
 
-use super::model::{CiStatus, PrState, PrStatusReport};
+use super::answers::{ARCHIVE_OPTION, FIX_MANUALLY_OPTION, PR_DECISION_REQUEST, REOPEN_OPTION};
+use super::model::{PrState, PrStatusReport, CLOSED_SIGNATURE};
 use crate::agents::Agent;
 use crate::db::{BacklogItem, Db, DbState};
 use crate::events::{AgentState, DecisionKind, Speaker};
+use crate::diagnostics::log_warn;
 use crate::i18n::{self, locale_from_app, Locale};
 use crate::mcp::SlotDecision;
-use crate::orchestrator::emit::{emit_backlog_changed, emit_state};
+use crate::orchestrator::emit::{emit_backlog_changed, emit_state, now_millis};
 use crate::orchestrator::flow::{handle_request_from, report_failure, schedule_done_cleanup};
+use crate::orchestrator::error::FlowError;
 use crate::orchestrator::turns::open_decision;
 use crate::state::{AppState, RequestContext};
 
@@ -32,14 +35,28 @@ impl PrTransition<'_> {
         i18n::text(self.locale, key).to_string()
     }
 
-    fn manual_decision(&self, title: String, detail: String, options: Vec<String>) {
-        let _ = open_decision(
+    fn has_same_decision_open(&self, title: &str) -> bool {
+        self.state.decisions.lock().is_ok_and(|decisions| {
+            decisions.values().any(|open| {
+                open.project_id == self.project_id
+                    && open.item_id.as_deref() == Some(self.item.id.as_str())
+                    && open.request == PR_DECISION_REQUEST
+                    && open.title == title
+            })
+        })
+    }
+
+    fn manual_decision(&self, title: String, detail: String, options: Vec<String>) -> Result<(), FlowError> {
+        if self.has_same_decision_open(&title) {
+            return Ok(());
+        }
+        open_decision(
             self.app,
             self.state,
             &self.leader,
             self.project_id,
             Some(&self.item.id),
-            &self.item.title,
+            PR_DECISION_REQUEST,
             SlotDecision {
                 kind: DecisionKind::AcaoManual,
                 title,
@@ -47,7 +64,7 @@ impl PrTransition<'_> {
                 options,
                 questions: Vec::new(),
             },
-        );
+        )
     }
 
     fn on_merged(&self) {
@@ -70,7 +87,7 @@ impl PrTransition<'_> {
         let _ = emit_backlog_changed(self.app, self.project_id);
     }
 
-    fn on_closed_without_merge(&self) {
+    fn on_closed_without_merge(&self) -> Result<(), FlowError> {
         let detail = i18n::format(
             self.locale,
             "orchestrator.prWatch.closedDetail",
@@ -80,24 +97,24 @@ impl PrTransition<'_> {
             self.text("orchestrator.prWatch.closedTitle"),
             detail,
             vec![
-                self.text("orchestrator.prWatch.closedReopen"),
-                self.text("orchestrator.prWatch.closedArchive"),
+                self.text(REOPEN_OPTION),
+                self.text(ARCHIVE_OPTION),
             ],
-        );
+        )
     }
 
-    fn needs_attention(&self) -> bool {
-        self.report.ci_status == CiStatus::Failed || self.report.has_conflicts
+    // Agente pausado ou já trabalhando no card: a situação é reavaliada na próxima rodada, sem gastar tentativa.
+    fn cannot_react_now(&self) -> bool {
+        let paused = self.db.is_agent_paused(self.project_id, &self.leader).unwrap_or(false);
+        let busy = self
+            .state
+            .flow
+            .lock()
+            .is_ok_and(|flow| flow.active_items(self.project_id).contains(&self.item.id.as_str()));
+        paused || busy
     }
 
-    fn on_ci_or_conflict(&self) {
-        if self
-            .db
-            .is_agent_paused(self.project_id, &self.leader)
-            .unwrap_or(false)
-        {
-            return;
-        }
+    fn on_ci_or_conflict(&self) -> Result<(), FlowError> {
         let max_attempts = self
             .db
             .project(self.project_id)
@@ -105,13 +122,13 @@ impl PrTransition<'_> {
             .unwrap_or(DEFAULT_MAX_ATTEMPTS)
             .max(1);
         if self.item.auto_attempts + 1 >= max_attempts {
-            self.escalate_to_user();
+            self.escalate_to_user()
         } else {
-            self.ask_agent_to_fix();
+            self.ask_agent_to_fix()
         }
     }
 
-    fn escalate_to_user(&self) {
+    fn escalate_to_user(&self) -> Result<(), FlowError> {
         let detail = self
             .report
             .ci_summary
@@ -120,19 +137,19 @@ impl PrTransition<'_> {
         self.manual_decision(
             self.text("orchestrator.prWatch.ciConflictTitle"),
             detail,
-            vec![self.text("orchestrator.prWatch.fixManually")],
-        );
-        let _ = emit_state(
+            vec![self.text(FIX_MANUALLY_OPTION)],
+        )?;
+        emit_state(
             self.app,
             self.project_id,
             self.leader.clone(),
             AgentState::Waiting,
             Some(&self.item.id),
-        );
+        )
     }
 
-    fn ask_agent_to_fix(&self) {
-        let _ = self.db.bump_auto_attempts(self.project_id, &self.item.id);
+    fn ask_agent_to_fix(&self) -> Result<(), FlowError> {
+        self.db.bump_auto_attempts(self.project_id, &self.item.id)?;
         let detail = self
             .report
             .ci_summary
@@ -161,6 +178,31 @@ impl PrTransition<'_> {
                 let _ = report_failure(&app, project_id, &err);
             }
         });
+        Ok(())
+    }
+
+    // Reage uma vez a cada situação: enquanto o PR continuar igual, as rodadas seguintes não repetem.
+    fn react(&self) -> Result<(), FlowError> {
+        let last = self.db.pr_reaction(self.project_id, &self.item.id)?;
+        let Some(signature) = self.report.reaction_signature() else {
+            if last.as_deref() == Some(CLOSED_SIGNATURE) {
+                self.db.forget_pr_reaction(self.project_id, &self.item.id)?;
+            }
+            return Ok(());
+        };
+        if last.as_deref() == Some(signature.as_str()) {
+            return Ok(());
+        }
+        if self.report.pr_state == Some(PrState::Closed) {
+            self.on_closed_without_merge()?;
+        } else if self.cannot_react_now() {
+            return Ok(());
+        } else {
+            self.on_ci_or_conflict()?;
+        }
+        let now = i64::try_from(now_millis()?).unwrap_or(i64::MAX);
+        self.db.save_pr_reaction(self.project_id, &self.item.id, &signature, now)?;
+        Ok(())
     }
 }
 
@@ -183,10 +225,11 @@ pub(super) fn handle_pr_transitions(
         report,
         leader: Agent::from_stored(&item.who).unwrap_or_else(Agent::argo),
     };
-    match report.pr_state {
-        Some(PrState::Merged) => transition.on_merged(),
-        Some(PrState::Closed) => transition.on_closed_without_merge(),
-        _ if transition.needs_attention() => transition.on_ci_or_conflict(),
-        _ => {}
+    if report.pr_state == Some(PrState::Merged) {
+        transition.on_merged();
+        return;
+    }
+    if let Err(error) = transition.react() {
+        log_warn!("[pr_watch] reação ao PR de {} falhou: {error}", item.id);
     }
 }

@@ -40,8 +40,11 @@ pub(in crate::orchestrator) fn merge_batch_usage(usages: &[TurnUsage]) -> Option
         add_u64(&mut merged.cache_write_tokens, usage.cache_write_tokens);
         add_u64(&mut merged.thought_tokens, usage.thought_tokens);
         add_u64(&mut merged.duration_ms, usage.duration_ms);
+        add_u64(&mut merged.api_calls, usage.api_calls);
+        add_u64(&mut merged.tool_output_bytes, usage.tool_output_bytes);
         max_u64(&mut merged.context_tokens, usage.context_tokens);
         max_u64(&mut merged.context_window, usage.context_window);
+        max_u64(&mut merged.over_limit, usage.over_limit);
         if let Some(cost) = usage.cost_usd.filter(|c| c.is_finite()) {
             merged.cost_usd = Some(merged.cost_usd.unwrap_or(0.0) + cost);
         }

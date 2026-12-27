@@ -147,6 +147,7 @@ impl ToolRegistry {
             .iter()
             .filter(|definition| tools::visible(name_of(definition), scope, shell))
             .cloned()
+            .map(|definition| tools::narrow_for_scope(scope, definition))
             .collect()
     }
 

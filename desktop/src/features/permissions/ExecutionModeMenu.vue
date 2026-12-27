@@ -15,16 +15,21 @@ const props = withDefaults(
     align?: 'left' | 'right'
     listId?: string
     anchor?: HTMLElement | null
+    scopeLabel?: string
+    canReset?: boolean
   }>(),
   {
     placement: 'up',
     align: 'right',
     anchor: null,
+    scopeLabel: undefined,
+    canReset: false,
   },
 )
 
 const emit = defineEmits<{
   select: [mode: ExecutionMode]
+  reset: []
 }>()
 
 const { t } = useI18n()
@@ -87,6 +92,21 @@ function onListKeydown(event: KeyboardEvent): void {
         ]"
         :style="usePortal ? anchored.style.value : undefined"
       >
+      <div
+        v-if="scopeLabel || canReset"
+        class="mb-1 flex items-center justify-between gap-2 border-b border-line px-2.5 py-1.5 text-tiny text-muted"
+      >
+        <span v-if="scopeLabel" class="truncate font-medium">{{ scopeLabel }}</span>
+        <button
+          v-if="canReset"
+          type="button"
+          class="ml-auto shrink-0 cursor-pointer text-tiny text-muted underline-offset-2 hover:text-ink hover:underline"
+          :class="INK_FOCUS_CLASSES"
+          @click="emit('reset')"
+        >
+          {{ t('permissions.executionMode.scope.resetToProject') }}
+        </button>
+      </div>
       <ul
         :id="listId"
         role="listbox"
@@ -114,10 +134,10 @@ function onListKeydown(event: KeyboardEvent): void {
               :is="EXECUTION_MODE_ICONS[option]"
               class="mt-0.5 size-4 shrink-0 transition-colors duration-75"
               :class="
-                option === 'bypass'
-                  ? 'text-muted group-hover/item:text-danger'
-                  : option === activeMode
-                    ? 'text-ink'
+                option === activeMode
+                  ? EXECUTION_MODE_INFO[option].colorClass
+                  : option === 'bypass'
+                    ? 'text-muted group-hover/item:text-danger'
                     : 'text-muted group-hover/item:text-ink'
               "
               :stroke-width="1.5"
@@ -137,7 +157,7 @@ function onListKeydown(event: KeyboardEvent): void {
             <Check
               v-if="option === activeMode"
               class="mt-0.5 size-3.5 shrink-0"
-              :class="option === 'bypass' ? 'text-danger' : 'text-ink'"
+              :class="EXECUTION_MODE_INFO[option].colorClass"
               :stroke-width="1.75"
               aria-hidden="true"
             />

@@ -347,8 +347,7 @@ fn facts_for(
     request: &str,
     agent: &Agent,
 ) -> Option<StepFacts> {
-    let backlog = db.list_backlog(project_id).ok()?;
-    let card = backlog.items.iter().find(|item| item.id == item_id)?;
+    let card = db.active_card(project_id, item_id).ok()??;
     let mut files: Vec<&String> = card.micro.iter().flat_map(|micro| &micro.script.files).collect();
     files.sort();
     files.dedup();

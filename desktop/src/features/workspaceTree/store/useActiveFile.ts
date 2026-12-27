@@ -77,7 +77,8 @@ export function useActiveFile(context: WorkspaceContext, rootOf: (relativePath: 
       const data = await readWorkspaceFile(target)
       remember(key, data)
       if (!isCurrent()) return
-      fileData.value = data
+      // Releitura sem mudança mantém o objeto: prévia e editor não redesenham.
+      if (JSON.stringify(fileData.value) !== JSON.stringify(data)) fileData.value = data
       fileError.value = null
     } catch (error) {
       if (!silent && isCurrent()) {

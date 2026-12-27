@@ -3,7 +3,7 @@ use std::time::Duration;
 use serde_json::{json, Value};
 use tauri::Manager;
 
-use super::backlog_tests::{world, Caller, Outcome, World};
+use super::backlog_tests::{world as bare_world, Caller, Outcome, World};
 use super::support::{run, send, Request};
 use super::*;
 use crate::events::DecisionKind;
@@ -16,6 +16,13 @@ const SCRAPED_MARKER: &str = "Example Domain";
 const SEARCH_QUERY: &str = "Firecrawl";
 // O pedido segue para a CLI do agente, que não existe no teste; só importa o consentimento gravado.
 const ANSWER_GRACE: Duration = Duration::from_secs(10);
+
+// A resposta ao consentimento retoma o turno do agente, que consulta o servidor MCP do app.
+fn world() -> World {
+    let world = bare_world();
+    world.app.manage(McpState::start(world.app.handle().clone()));
+    world
+}
 
 fn scrape_args() -> Value {
     scrape_url_args(SCRAPE_URL)

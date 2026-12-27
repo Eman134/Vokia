@@ -7,11 +7,11 @@ use tokio::process::Command;
 
 use crate::mcp::McpConfigFile;
 use crate::permissions::ExecutionMode;
+use crate::tool_limits::{AGENT_SILENCE_LIMIT, TOOL_CALL_LIMIT};
 
 const TEXT_ONLY_MAX_TURNS: &str = "3";
 const PROJECT_MAX_TURNS: &str = "120";
 const CLI_TIMEOUT: Duration = Duration::from_secs(120);
-const PROJECT_CLI_TIMEOUT: Duration = Duration::from_secs(600);
 // Com uma destas no ambiente a CLI cobraria por uso da API em vez de usar a assinatura. O token OAuth da
 // assinatura (CLAUDE_CODE_OAUTH_TOKEN) e a rota (ANTHROPIC_BASE_URL) ficam.
 const STRIPPED_AUTH_ENV: [&str; 3] = [
@@ -26,6 +26,8 @@ const NO_BUILTIN_TOOLS: &str = "";
 // Com a busca adiada a CLI gasta uma ida à API (ToolSearch) só para carregar o schema das ferramentas do Vokia.
 const TOOL_SEARCH_ENV: &str = "ENABLE_TOOL_SEARCH";
 const TOOL_SEARCH_OFF: &str = "false";
+// Sem isso o cliente MCP da CLI aborta chamadas longas (como `shell` com timeoutMs > 60 s) aos 60 s padrão.
+const MCP_TOOL_TIMEOUT_ENV: &str = "MCP_TOOL_TIMEOUT";
 // Ignora hooks e regras do usuário (um hook que reescreve o comando faz a regra não casar).
 const NO_SETTING_SOURCES: &str = "";
 // Ferramentas de arquivo com padrão de caminho ficam na pasta do projeto (cwd); a regra sem padrão libera qualquer caminho, inclusive Glob e Grep.
@@ -39,6 +41,11 @@ struct ModeFlags {
 }
 // Nenhum nível recebe o Bash nativo: o shell é a tool `shell` do Vokia, que aplica a allowlist e o
 // PermissionGate sem esperar o EOF de pipe herdado por processo em segundo plano.
+// Em `Manual`, Edit/Write ficam disponíveis mas fora de `--allowedTools`, passando pelo PermissionGate.
+const MANUAL_FLAGS: ModeFlags = ModeFlags {
+    tools: EDIT_TOOLS,
+    allowed: &[&READ_ALLOWED],
+};
 const EDIT_FLAGS: ModeFlags = ModeFlags {
     tools: EDIT_TOOLS,
     allowed: &[&FILE_TOOLS],
@@ -91,7 +98,7 @@ fn text_only_dir() -> &'static Path {
     DIR.get_or_init(|| {
         let dir = std::env::temp_dir().join(TEXT_ONLY_DIR_NAME);
         if let Err(error) = std::fs::create_dir_all(&dir) {
-            eprintln!("Não foi possível criar {}: {error}", dir.display());
+            crate::diagnostics::log_warn!("Não foi possível criar {}: {error}", dir.display());
             return std::env::temp_dir();
         }
         dir
@@ -101,7 +108,7 @@ fn text_only_dir() -> &'static Path {
 pub(crate) fn timeout_for(access: Access<'_>) -> Duration {
     match access {
         Access::TextOnly | Access::Isolated => CLI_TIMEOUT,
-        Access::Project(_) => PROJECT_CLI_TIMEOUT,
+        Access::Project(_) => AGENT_SILENCE_LIMIT,
     }
 }
 
@@ -350,15 +357,19 @@ pub(crate) fn agent_command(
                 .args(["--max-turns", PROJECT_MAX_TURNS]);
             if let Some(mcp) = mcp {
                 command
+                    .env(
+                        MCP_TOOL_TIMEOUT_ENV,
+                        TOOL_CALL_LIMIT
+                            .as_millis()
+                            .to_string(),
+                    )
                     .arg("--mcp-config")
                     .arg(mcp.path())
                     .arg("--strict-mcp-config");
             }
         }
     }
-    if !role.trim().is_empty() {
-        command.args(["--append-system-prompt", role]);
-    }
+    super::role_file::append_role(&mut command, role);
     command
 }
 
@@ -369,7 +380,8 @@ pub(crate) fn isolated_listing_args() -> [String; 3] {
 
 fn flags_for(mode: ExecutionMode) -> &'static ModeFlags {
     match mode {
-        ExecutionMode::Manual | ExecutionMode::Auto | ExecutionMode::Bypass => &EDIT_FLAGS,
+        ExecutionMode::Manual => &MANUAL_FLAGS,
+        ExecutionMode::Auto | ExecutionMode::Bypass => &EDIT_FLAGS,
         ExecutionMode::Planning => &READ_FLAGS,
     }
 }
@@ -399,13 +411,46 @@ pub(crate) fn base_command_for_provider(cli: &Path, provider_id: &str) -> Comman
     command
 }
 
+fn merged_no_proxy() -> String {
+    let existing = std::env::var("NO_PROXY")
+        .ok()
+        .filter(|v| !v.trim().is_empty())
+        .or_else(|| std::env::var("no_proxy").ok().filter(|v| !v.trim().is_empty()))
+        .unwrap_or_default();
+    let trimmed = existing.trim();
+    if trimmed.is_empty() {
+        return NO_PROXY_HOSTS.to_string();
+    }
+    let mut parts: Vec<String> = trimmed
+        .split(',')
+        .map(str::trim)
+        .filter(|s| !s.is_empty())
+        .map(str::to_string)
+        .collect();
+    for host in NO_PROXY_HOSTS.split(',') {
+        if !parts.iter().any(|p| p.eq_ignore_ascii_case(host)) {
+            parts.push(host.to_string());
+        }
+    }
+    parts.join(",")
+}
+
 pub(crate) fn base_command(cli: &Path) -> Command {
     let mut command = crate::silent_process::configure_tokio_command(cli);
-    command.env("NO_PROXY", NO_PROXY_HOSTS);
+    let no_proxy = merged_no_proxy();
+    command.env("NO_PROXY", &no_proxy);
+    command.env("no_proxy", &no_proxy);
     // Com stdin aberto a CLI espera 3 s por dados antes de responder.
     command.stdin(Stdio::null());
-    for name in STRIPPED_AUTH_ENV {
-        command.env_remove(name);
+    // Só remove chaves da API Anthropic quando o binário é o Claude CLI (outros provedores podem usá-las).
+    let is_claude_bin = cli
+        .file_stem()
+        .and_then(|s| s.to_str())
+        .is_some_and(|stem| stem.to_ascii_lowercase().contains("claude"));
+    if is_claude_bin {
+        for name in STRIPPED_AUTH_ENV {
+            command.env_remove(name);
+        }
     }
     command
 }

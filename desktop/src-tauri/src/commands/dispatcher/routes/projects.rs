@@ -7,7 +7,7 @@ use super::super::dispatch::{DispatchError};
 use super::super::response::{json_project_result, json_result, parse_args};
 
 pub(super) async fn run(call: CommandCall<'_>) -> Result<Value, DispatchError> {
-    let CommandCall { app, caller: _, bound_project_id: _, name, arguments } = call;
+    let CommandCall { app, caller: _, bound_project_id: _, name, arguments, .. } = call;
     match name {
         "list_projects" => json_result(projects::list_projects_exec(app)),
         "list_project_files" => {
@@ -45,6 +45,10 @@ pub(super) async fn run(call: CommandCall<'_>) -> Result<Value, DispatchError> {
             parse_args(arguments)?,
         )),
         "load_thread_summaries" => json_result(projects::load_thread_summaries_exec(
+            app,
+            parse_args(arguments)?,
+        )),
+        "project_instructions_status" => json_result(projects::project_instructions_status_exec(
             app,
             parse_args(arguments)?,
         )),

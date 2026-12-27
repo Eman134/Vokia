@@ -155,7 +155,7 @@ fn read_plan_artifacts(
     project_id: i64,
     id: Option<&str>,
 ) -> Result<Vec<Artifact>, DbError> {
-    let mut statement = conn.prepare(&format!(
+    let mut statement = conn.prepare_cached(&format!(
         "SELECT {ARTIFACT_COLUMNS} FROM artifacts \
          WHERE project_id = ?1 AND (?2 IS NULL OR id = ?2) ORDER BY created_at"
     ))?;
@@ -341,7 +341,7 @@ pub(super) fn json_list(row: &Row<'_>, column: &str, item_id: &str) -> Result<Ve
 }
 
 fn read_criteria(conn: &Connection, project_id: i64, artifact_id: &str) -> rusqlite::Result<Vec<ArtifactCriterion>> {
-    let mut statement = conn.prepare(
+    let mut statement = conn.prepare_cached(
         "SELECT id, text, done, blocked, blocked_reason FROM artifact_criteria \
          WHERE project_id = ?1 AND artifact_id = ?2 ORDER BY position",
     )?;

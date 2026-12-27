@@ -57,7 +57,7 @@ pub(super) fn hand_over_cards(
 }
 
 fn refuse_if_positioned(tx: &Connection, agent: &Agent, agent_name: &str) -> Result<(), DbError> {
-    let mut statement = tx.prepare(
+    let mut statement = tx.prepare_cached(
         "SELECT t.name, l.name FROM orch_placements p \
          JOIN orch_teams t ON t.project_id = p.project_id AND t.id = p.team_id \
          JOIN orch_layers l ON l.project_id = p.project_id AND l.id = p.layer_id \
@@ -108,7 +108,7 @@ fn reassign_cards(
     agent: &Agent,
     successor: &Agent,
 ) -> Result<Vec<(i64, String)>, DbError> {
-    let mut statement = tx.prepare(
+    let mut statement = tx.prepare_cached(
         "SELECT project_id, id FROM backlog_items WHERE who = ?1 AND (?2 IS NULL OR project_id = ?2)          ORDER BY project_id, position",
     )?;
     let cards: Vec<(i64, String)> = statement

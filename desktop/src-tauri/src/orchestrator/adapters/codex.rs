@@ -59,6 +59,13 @@ pub(crate) fn build_command(
             "-c",
             &format!("mcp_servers.vokia.bearer_token_env_var=\"{MCP_TOKEN_ENV}\""),
         ]);
+        command.args([
+            "-c",
+            &format!(
+                "mcp_servers.vokia.tool_timeout_sec={}",
+                crate::tool_limits::TOOL_CALL_LIMIT.as_secs()
+            ),
+        ]);
         for server in session.external_servers() {
             add_external_server(&mut command, server);
         }
@@ -204,6 +211,7 @@ pub(super) async fn run_turn(
     .await?;
     let mut reply = parse_jsonl_output_with_provider(&stdout, Some(provider), model)?;
     activity.current_step_label = None;
+    activity.tools = reply.activity.tools;
     reply.activity = activity;
     Ok(reply)
 }

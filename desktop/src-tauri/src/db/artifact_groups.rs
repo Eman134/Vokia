@@ -54,7 +54,7 @@ impl Db {
     pub fn list_artifact_groups(&self, project_id: i64) -> Result<Vec<ArtifactGroup>, DbError> {
         let conn = self.read_conn()?;
         ensure_project(&conn, project_id)?;
-        let mut stmt = conn.prepare(&format!(
+        let mut stmt = conn.prepare_cached(&format!(
             "SELECT {GROUP_COLUMNS} FROM artifact_groups \
              WHERE project_id = ?1 ORDER BY sort_order ASC, updated_at DESC"
         ))?;

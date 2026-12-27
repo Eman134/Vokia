@@ -13,7 +13,7 @@ use super::args::ProviderIdArgs;
 use super::model::DiscoverModelsResult;
 use super::process::{resolve_program, resolve_user_path, BoundedRun};
 
-const DISCOVER_TIMEOUT_SECS: u64 = 5;
+const DISCOVER_TIMEOUT_SECS: u64 = 15;
 pub(super) const CLAUDE_PROVIDER_ID: &str = "claude";
 pub(super) const CLAUDE_INIT_REQUEST: &str =
     "{\"type\":\"control_request\",\"request_id\":\"vokia-init\",\"request\":{\"subtype\":\"initialize\"}}\n";
@@ -71,7 +71,16 @@ async fn discover_configured(locale: Locale, provider: &ProviderConfig) -> Optio
     if discovery.args.is_empty() {
         return None;
     }
-    Some(discover_from_command(locale, &provider.default_command, &discovery.args, discovery.json_path.as_deref()).await)
+    Some(
+        discover_from_command(
+            locale,
+            &provider.id,
+            &provider.default_command,
+            &discovery.args,
+            discovery.json_path.as_deref(),
+        )
+        .await,
+    )
 }
 
 fn discover_from_cache_file(
@@ -131,6 +140,7 @@ async fn discover_claude_models(locale: Locale, default_command: &str) -> Result
 
 async fn discover_from_command(
     locale: Locale,
+    provider_id: &str,
     default_command: &str,
     discovery_args: &[String],
     json_path: Option<&str>,
@@ -138,7 +148,7 @@ async fn discover_from_command(
     let (program_path, mut args) = resolve_program(locale, default_command)?;
     args.extend(discovery_args.iter().cloned());
     let output = BoundedRun::new(locale, Duration::from_secs(DISCOVER_TIMEOUT_SECS))
-        .run(&program_path, &args)
+        .run_for_provider(provider_id, &program_path, &args, None)
         .await?;
     if !output.status.success() {
         let stderr = String::from_utf8_lossy(&output.stderr);

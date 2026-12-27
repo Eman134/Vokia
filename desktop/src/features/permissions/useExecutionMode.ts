@@ -3,7 +3,7 @@ import { defineStore } from 'pinia'
 import { onEvent } from '../team/eventRegistry'
 import { t } from '../../i18n'
 import type { VokiaExecutionModeChanged } from '../team/events'
-import { fetchExecutionMode, saveExecutionMode } from './executionModeApi'
+import { clearExecutionMode, fetchExecutionMode, saveExecutionMode } from './executionModeApi'
 import { executionTargetKey, executionTargetKeys, roomExecutionTarget, type ExecutionTarget } from './executionTarget'
 import { DRAFT_ROOM_ID } from '../workHub/ephemeral/useEphemeral'
 import { DEFAULT_EXECUTION_MODE, EXECUTION_MODES, EXECUTION_MODE_INFO, type ExecutionMode } from './executionModes'
@@ -122,18 +122,22 @@ export const useExecutionMode = defineStore('execution-mode', () => {
     }
   }
 
-  void loadSettingsFromDb()
+  const settingsLoaded = loadSettingsFromDb()
 
   function projectOverrideOf(projectId: number | null | undefined): ExecutionMode | null {
     return projectId != null ? (projectDefaultByProject.value[projectId] ?? null) : null
   }
 
+  function hasScreenOverride(target: ExecutionTarget): boolean {
+    return executionTargetKey(target) in modeByScreen.value
+  }
+
   function modeOf(projectId: number | null | undefined): ExecutionMode {
     if (projectId != null) {
-      const override = projectDefaultByProject.value[projectId]
-      if (override) return override
       const runtime = modeByProject.value[projectId]
       if (runtime) return runtime
+      const override = projectDefaultByProject.value[projectId]
+      if (override) return override
     }
     return globalDefaultMode.value
   }
@@ -145,10 +149,37 @@ export const useExecutionMode = defineStore('execution-mode', () => {
 
   // Vale só na tela: o backend aplica o modo ali e já libera o que esperava permissão nela.
   function setForTarget(target: ExecutionTarget, mode: ExecutionMode): void {
-    modeByScreen.value = { ...modeByScreen.value, [executionTargetKey(target)]: mode }
+    const key = executionTargetKey(target)
+    const hadPrevious = key in modeByScreen.value
+    const previous = modeByScreen.value[key]
+    modeByScreen.value = { ...modeByScreen.value, [key]: mode }
     // O rascunho ainda não existe no backend; o modo dele segue com a thread em `transferRoomMode`.
     if (target.roomId === DRAFT_ROOM_ID) return
-    void save(target, mode)
+    void save(target, mode).then((ok) => {
+      if (ok || modeByScreen.value[key] !== mode) return
+      const next = { ...modeByScreen.value }
+      if (hadPrevious && previous) next[key] = previous
+      else delete next[key]
+      modeByScreen.value = next
+    })
+  }
+
+  function clearScreenOverride(target: ExecutionTarget): void {
+    const key = executionTargetKey(target)
+    const previous = modeByScreen.value[key]
+    const next = { ...modeByScreen.value }
+    delete next[key]
+    modeByScreen.value = next
+    if (target.roomId === DRAFT_ROOM_ID) return
+    void clearExecutionMode(target).catch((failure) => {
+      error.value = t('permissions.executionMode.setError', {
+        label: EXECUTION_MODE_INFO[modeOf(target.projectId)].label,
+        error: String(failure),
+      })
+      if (previous && !(key in modeByScreen.value)) {
+        modeByScreen.value = { ...modeByScreen.value, [key]: previous }
+      }
+    })
   }
 
   function transferRoomMode(fromRoomId: string, toRoomId: string): void {
@@ -211,14 +242,9 @@ export const useExecutionMode = defineStore('execution-mode', () => {
 
   async function load(projectId: number): Promise<void> {
     try {
-      const desired = projectDefaultByProject.value[projectId] ?? globalDefaultMode.value
+      await settingsLoaded
       const current = await fetchExecutionMode({ projectId })
-      if (current !== desired) {
-        await saveExecutionMode({ projectId }, desired)
-        modeByProject.value[projectId] = desired
-      } else {
-        modeByProject.value[projectId] = current
-      }
+      modeByProject.value[projectId] = current
     } catch (failure) {
       error.value = t('permissions.executionMode.readError', { error: String(failure) })
     }
@@ -235,16 +261,18 @@ export const useExecutionMode = defineStore('execution-mode', () => {
     void saveSetting(BYPASS_WARNING_ACK_SETTING_KEY, '1').catch(() => {})
   }
 
-  function set(projectId: number, mode: ExecutionMode): Promise<void> {
-    return save({ projectId }, mode)
+  async function set(projectId: number, mode: ExecutionMode): Promise<void> {
+    await save({ projectId }, mode)
   }
 
-  async function save(target: ExecutionTarget, mode: ExecutionMode): Promise<void> {
+  async function save(target: ExecutionTarget, mode: ExecutionMode): Promise<boolean> {
     try {
       await saveExecutionMode(target, mode)
       error.value = null
+      return true
     } catch (failure) {
       error.value = t('permissions.executionMode.setError', { label: EXECUTION_MODE_INFO[mode].label, error: String(failure) })
+      return false
     }
   }
 
@@ -262,9 +290,11 @@ export const useExecutionMode = defineStore('execution-mode', () => {
     warningAcknowledged,
     error,
     projectOverrideOf,
+    hasScreenOverride,
     modeOf,
     modeForTarget,
     setForTarget,
+    clearScreenOverride,
     transferRoomMode,
     setGlobalDefault,
     setProjectDefault,

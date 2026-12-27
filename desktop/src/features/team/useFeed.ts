@@ -208,6 +208,7 @@ export const useFeed = defineStore('feed', () => {
     showScreen,
     permissions: permissions.permissions,
     projectPermissions: permissions.projectPermissions,
+    waitsPermission: permissions.waitsPermission,
     activity: live.activity,
     lastProject: live.lastProject,
     pausesLoaded,

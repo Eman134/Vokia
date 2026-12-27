@@ -2,7 +2,7 @@ use serde_json::{json, Value};
 
 use crate::i18n::Locale;
 
-use super::policy::{confirm_by_user, read, ui_only, write, CommandMeta};
+use super::policy::{confirm_by_user, guarded_write, read, ui_only, write, CommandMeta};
 use super::scope::{Owner, Scope::{Global, OwnedById, Project}};
 use super::schemas::*;
 
@@ -17,6 +17,7 @@ pub(super) const COMMANDS: &[CommandMeta] = &[
     write("team", "discard_interrupted_run", OwnedById(Owner::InterruptedRun), schema_integer_id),
     write("team", "set_agent_paused", Project, schema_set_agent_paused),
     write("team", "stop_agent_turn", Project, schema_stop_agent_turn),
+    confirm_by_user("team", "steer_ephemeral_turn", Global, schema_steer_ephemeral_turn),
     read("team", "request_target", Project, schema_request_target),
     read("team", "list_queued_requests", Global, empty_object_schema),
     write("team", "enqueue_queued_request", Project, schema_enqueue_queued_request),
@@ -37,12 +38,12 @@ pub(super) const COMMANDS: &[CommandMeta] = &[
     ui_only("permissions", "add_project_command_rule"),
     read("usage", "get_economy_level", Global, empty_object_schema),
     read("usage", "get_economy_config", Global, empty_object_schema),
-    write("usage", "set_economy_config", Global, schema_set_economy_config),
-    write("usage", "set_economy_level", Global, schema_set_economy_level),
+    confirm_by_user("usage", "set_economy_config", Global, schema_set_economy_config),
+    confirm_by_user("usage", "set_economy_level", Global, schema_set_economy_level),
     read("usage", "get_advisor_config", Global, empty_object_schema),
     read("providers", "list_mcp_catalog", Global, empty_object_schema),
     read("providers", "list_mcp_connections", Global, empty_object_schema),
-    write("providers", "configure_connector", Global, schema_configure_connector),
+    confirm_by_user("providers", "configure_connector", Global, schema_configure_connector),
     ui_only("providers", "save_mcp_connection"),
     ui_only("providers", "remove_mcp_connection"),
     ui_only("providers", "set_mcp_project_enabled"),
@@ -51,7 +52,7 @@ pub(super) const COMMANDS: &[CommandMeta] = &[
     write("usage", "set_advisor_config", Project, schema_set_advisor_config),
     read("usage", "ask_advisor", Project, schema_ask_advisor),
     read("usage", "get_routing_table", Global, empty_object_schema),
-    write("usage", "set_routing_table", Global, schema_set_routing_table),
+    confirm_by_user("usage", "set_routing_table", Global, schema_set_routing_table),
     write("usage", "set_step_model", Project, schema_set_step_model),
     read("permissions", "get_execution_mode", Project, schema_execution_origin),
     read("projects", "inspect_folder", Global, schema_inspect_folder),
@@ -66,12 +67,14 @@ pub(super) const COMMANDS: &[CommandMeta] = &[
     read("projects", "load_thread_summaries", Project, schema_project_id),
     read("projects", "list_global_active_threads", Project, schema_optional_project_id),
     read("projects", "list_permission_rules", Project, schema_project_id),
+    read("projects", "project_instructions_status", Project, schema_project_id),
     read("projects", "list_permission_results", Project, schema_project_id),
     confirm_by_user("projects", "delete_permission_rule", Project, schema_delete_permission_rule),
     write("inbox", "ack_inbox_item", Project, schema_ack_inbox_item),
     read("inbox", "list_inbox_acks", Project, schema_optional_project_id),
     read("inbox", "list_unread", Project, schema_optional_project_id),
     ui_only("inbox", "mark_conversation_read"),
+    ui_only("channels", "list_recent_channels"),
     read("channels", "list_channels", Project, schema_project_id),
     write("channels", "create_channel", Project, schema_create_channel),
     write("channels", "update_channel", Project, schema_update_channel),
@@ -155,8 +158,8 @@ pub(super) const COMMANDS: &[CommandMeta] = &[
     read("artifacts", "prototype_turns", Project, schema_prototype_turns),
     write("artifacts", "prototype_comment", Project, schema_prototype_comment),
     write("artifacts", "prototype_put_asset", Project, schema_prototype_put_asset),
-    write("artifacts", "prototype_export", Project, schema_prototype_export),
-    write("artifacts", "prototype_export_zip", Project, schema_prototype_export_zip),
+    guarded_write("artifacts", "prototype_export", Project, schema_prototype_export),
+    guarded_write("artifacts", "prototype_export_zip", Project, schema_prototype_export_zip),
     write("artifacts", "prototype_import_zip", Project, schema_prototype_import_zip),
     ui_only("artifacts", "pick_prototype_zip_target"),
     read("artifacts", "prototype_inspect_frame", Project, schema_prototype_inspect_frame),
@@ -201,9 +204,9 @@ pub(super) const COMMANDS: &[CommandMeta] = &[
     write("orchestration", "place_agent", Global, schema_draft),
     write("orchestration", "unplace_agent", Global, schema_unplace_agent),
     write("orchestration", "save_team_flow", Global, schema_save_team_flow),
-    write("orchestration", "set_final_validation", Global, schema_set_final_validation),
-    write("orchestration", "set_judge_full_flow", Global, schema_set_judge_full_flow),
-    write("orchestration", "save_orchestration_settings", Global, schema_save_orchestration_settings),
+    confirm_by_user("orchestration", "set_final_validation", Global, schema_set_final_validation),
+    confirm_by_user("orchestration", "set_judge_full_flow", Global, schema_set_judge_full_flow),
+    confirm_by_user("orchestration", "save_orchestration_settings", Global, schema_save_orchestration_settings),
     read("orchestration", "list_agent_activity", Global, empty_object_schema),
     read("orchestration", "queue_metrics", Global, empty_object_schema),
     read("orchestration", "list_agent_copies", Project, schema_project_id),
@@ -218,7 +221,7 @@ pub(super) const COMMANDS: &[CommandMeta] = &[
     read("orchestration", "get_card_diff", Project, schema_project_id),
     write("orchestration", "return_card_with_comments", Project, schema_return_card_with_comments),
     write("orchestration", "accept_card_review", Project, schema_backlog_item),
-    write("orchestration", "open_card_pr", Project, schema_backlog_item),
+    confirm_by_user("orchestration", "open_card_pr", Project, schema_backlog_item),
     read("orchestration", "check_card_pr", Project, schema_project_id),
     read("orchestration", "get_card_git_status", Project, schema_project_id),
     read("orchestration", "get_turn_plan", Project, schema_get_turn_plan),
@@ -257,7 +260,7 @@ pub(super) const COMMANDS: &[CommandMeta] = &[
     read("workspace", "workspace_git_status", Project, schema_workspace_git_status),
     confirm_by_user("workspace", "git_checkout_branch", Project, schema_git_checkout_branch),
     read("workspace", "read_workspace_file", Project, schema_workspace_file_path),
-    write("workspace", "write_workspace_file", Project, schema_write_workspace_file),
+    ui_only("workspace", "write_workspace_file"),
     confirm_by_user("workspace", "delete_workspace_file", Project, schema_workspace_file_path),
     ui_only("workspace", "open_workspace_file"),
     ui_only("workspace", "reveal_workspace_file"),
@@ -314,6 +317,28 @@ pub(in crate::commands) fn catalog() -> &'static [CommandMeta] {
 pub fn list_commands() -> Vec<Value> {
     list_commands_for_locale(None, Locale::PtBr)
 }
+
+// Comandos de execução síncrona demorada; `run` os tira do runtime assíncrono.
+pub(super) const BLOCKING_COMMANDS: &[&str] = &[
+    "open_card_pr",
+    "check_card_pr",
+    "get_card_git_status",
+    "run_project_checks",
+    "get_card_diff",
+    "accept_card_review",
+    "return_card_with_comments",
+    "list_turn_checkpoints",
+    "create_turn_checkpoint",
+    "restore_turn_checkpoint",
+    "restore_checkpoint",
+    "preview_turn_checkpoint",
+    "diff_turn_checkpoints",
+    "list_project_files",
+    "list_workspace_dir",
+    "delete_workspace_file",
+    "global_search",
+    "history_search",
+];
 
 pub fn command_domain(name: &str) -> Option<&'static str> {
     COMMANDS

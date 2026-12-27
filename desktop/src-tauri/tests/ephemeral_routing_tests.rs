@@ -17,6 +17,7 @@ fn sample_room(members: Vec<EphemeralMember>) -> EphemeralRoom {
         provider_id: Some("claude".into()),
         model: None,
         reasoning_effort: None,
+        is_concluded: false,
     }
 }
 

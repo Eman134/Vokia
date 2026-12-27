@@ -11,6 +11,7 @@ use tokio::time::MissedTickBehavior;
 use crate::agents::{is_agent_or_replica, Agent, AgentRegistry};
 use crate::claude::kill_process_tree;
 use crate::db::{Db, DbError, DbState};
+use crate::diagnostics::guard_task;
 use crate::permissions::ExecutionOrigin;
 use crate::providers::{ProviderProtocol, ProviderRegistry};
 use crate::session_key::SessionKey;
@@ -300,7 +301,7 @@ impl SessionPool {
         if !is_selected_project(app, project_id) {
             return;
         }
-        let context = project_context(&project, tree.as_ref());
+        let context = project_context(&project, tree.as_ref(), crate::i18n::locale_from_app(app));
         let ember_context = project_context_without_tree(&project);
         let mode = state.permissions.mode(app, &ExecutionOrigin::project(project_id));
         let providers = app.state::<ProviderRegistry>();
@@ -360,7 +361,7 @@ impl SessionPool {
                             guard.adopt_preload(live, resume, place, provider_key);
                         }
                         Err(err) => {
-                            eprintln!("Não foi possível pré-carregar a sessão de {agent}: {err}");
+                            crate::diagnostics::log_warn!("Não foi possível pré-carregar a sessão de {agent}: {err}");
                         }
                     }
                 }
@@ -372,7 +373,7 @@ impl SessionPool {
                 | ProviderProtocol::OpenCodeJson
                 | ProviderProtocol::GenericCli => {
                     if let Err(err) = resolve_program_for(crate::i18n::locale_from_app(app), &agent, &candidate.command) {
-                        eprintln!("CLI indisponível na pré-carga de {agent}: {err}");
+                        crate::diagnostics::log_warn!("CLI indisponível na pré-carga de {agent}: {err}");
                     }
                 }
             }
@@ -410,21 +411,26 @@ pub(crate) fn spawn_idle_reaper(app: AppHandle) {
         ticker.set_missed_tick_behavior(MissedTickBehavior::Delay);
         loop {
             ticker.tick().await;
-            let state = app.state::<AppState>();
-            state
-                .sessions
-                .reap_idle_with_guard(SESSION_IDLE_LIMIT, |key| {
-                    let has_permission = state.permissions.has_pending(key.project_id, &key.agent);
-                    let has_decision = state.decisions.lock().is_ok_and(|decisions| {
-                        decisions.values().any(|decision| {
-                            decision.project_id == key.project_id && decision.agent == key.agent
-                        })
-                    });
-                    has_permission || has_decision
-                })
-                .await;
+            let reaper = app.clone();
+            guard_task("idle_reaper", async move { reap_idle_sessions(&reaper).await }).await;
         }
     });
+}
+
+async fn reap_idle_sessions(app: &AppHandle) {
+    let state = app.state::<AppState>();
+    state
+        .sessions
+        .reap_idle_with_guard(SESSION_IDLE_LIMIT, |key| {
+            let has_permission = state.permissions.has_pending(key.project_id, &key.agent);
+            let has_decision = state.decisions.lock().is_ok_and(|decisions| {
+                decisions.values().any(|decision| {
+                    decision.project_id == key.project_id && decision.agent == key.agent
+                })
+            });
+            has_permission || has_decision
+        })
+        .await;
 }
 
 fn is_selected_project(app: &AppHandle, project_id: i64) -> bool {

@@ -5,6 +5,8 @@
       "uiOnly": "UI-only command (exclusive to the graphical interface; unavailable via MCP/CLI).",
       "confirmPending": "Awaiting user confirmation on the decision card. Do not repeat the call: once the user answers, the result reaches you in a new message and you continue from there.",
       "crossProject": "Access denied: command '{command}' can only operate on the bound project ({bound}), not {pid}.",
+      "expectedSchema": "Expected schema for `{command}` (send only the fields you need):",
+      "taskFailed": "The command '{command}' was interrupted: {error}",
       "invalidArgs": "Invalid arguments: {error}",
       "unknownCommand": "Command has no registered dispatch handler: {name}"
     },
@@ -53,6 +55,10 @@
       "stop_agent_turn": {
         "description": "Stops an agent's active turn without pausing it.",
         "whenToUse": "To immediately stop an agent's current thinking/execution (projectId, agent, optional itemId)."
+      },
+      "steer_ephemeral_turn": {
+        "description": "Sends a message immediately to the running agent instance in a Work Hub thread. Parameters: roomId, text. When a mention (@Agent) is present, delivers only to that agent's running instance. Returns { delivered, targetAgentId, targetAgentName, userMessage }.",
+        "whenToUse": "To steer or immediately message an agent currently running in a thread."
       },
       "request_target": {
         "description": "Returns which agent instance would handle a request now and whether it is busy. Parameters: projectId, to; optional: itemId (the card stays on the instance already running it). Returns { agent, busy }; busy true means the request would queue on that instance.",
@@ -155,7 +161,7 @@
         "whenToUse": "To check which third-party MCPs are connected and which projects enable them."
       },
       "configure_connector": {
-        "description": "Configures and enables an external connector (MCP) in Connectors from a name, command/args (stdio) or URL (http), optional secrets, and automatic connection test, emitting a custom card in the conversation.",
+        "description": "Configures and enables an external connector (MCP) in Connectors from a name, command/args (stdio) or URL (http), optional secrets, and automatic connection test, emitting a custom card in the conversation. Blocked in planning; in manual mode, asks the user to confirm.",
         "whenToUse": "When the user asks to connect or configure an external MCP connector for agents to use."
       },
       "save_mcp_connection": {
@@ -242,6 +248,10 @@
         "description": "Returns the activity summary for a project's threads (itemId, lastActivity, messageCount, exchangeCount, participants, and usage with cost and work time per agent). Parameter: projectId.",
         "whenToUse": "To list and sort recent threads without loading the full message history text."
       },
+      "project_instructions_status": {
+        "description": "Shows how much of the project root CLAUDE.md and AGENTS.md (`projectId`) reaches the agents' context: [{ file, chars, limit, truncated, omittedSections }].",
+        "whenToUse": "To find out which sections of the project instructions were left out of the context."
+      },
       "list_permission_rules": {
         "description": "Lists a project's permission rules.",
         "whenToUse": "To view permission rules already saved in a project."
@@ -273,6 +283,10 @@
       "list_global_active_threads": {
         "description": "Lists card threads with status, last activity and agent. Parameters: projectId (optional). Returns [{projectId, projectName, itemId, publicId, title, column, statusGroup (in-progress|in-review|ready|backlog|done), activeAgent, lastActivityAt, messageCount}]; Backlog and Done cards are listed only when they have a conversation.",
         "whenToUse": "To see what is under way without opening the board."
+      },
+      "list_recent_channels": {
+        "description": "Lists the channels with messages in every project, most recent first. Interface only.",
+        "whenToUse": "Never: it feeds the sidebar's recent list. Use list_channels for a project's channels."
       },
       "list_channels": {
         "description": "Lists a project's channels.",
@@ -563,19 +577,19 @@
         "whenToUse": "To answer or close the user's review notes on the prototype, or to leave a note on an element."
       },
       "prototype_put_asset": {
-        "description": "Uploads or removes an image/font asset of a prototype. Parameters: projectId, id, name ([A-Za-z0-9._-]), path (file in the project) or dataUri, optional remove. Use it in HTML as asset:<name>. Returns the asset names.",
+        "description": "Uploads or removes an image/font asset of a prototype. Parameters: projectId, id, name ([A-Za-z0-9._-]), path (file in the project) or dataUri, optional remove. Use it in HTML as asset:<name>. Returns the asset names. With a path outside the project, asks the user to confirm.",
         "whenToUse": "To use a real image, logo or font in the prototype instead of placeholders."
       },
       "prototype_export": {
-        "description": "Exports every frame as a standalone HTML file (tokens and assets inlined, data-go-to navigation working) plus an index.html. Parameters: projectId, id, optional dir (relative to the project, default prototypes/<id>). Returns {dir, files}.",
+        "description": "Exports every frame as a standalone HTML file (tokens and assets inlined, data-go-to navigation working) plus an index.html. Parameters: projectId, id, optional dir (relative to the project, default prototypes/<id>). Returns {dir, files}. Blocked in planning; in manual mode, or with a dir outside the project, asks the user to confirm.",
         "whenToUse": "To hand the prototype off for implementation or to open it outside Vokia."
       },
       "prototype_export_zip": {
-        "description": "Exports the whole prototype to a .zip that Vokia can reopen: screens, components, assets, tokens, comments and a navigable preview. Parameters: projectId, id, optional path (.zip file, relative to the project; default prototypes/<id>.zip). Returns {path, files}.",
+        "description": "Exports the whole prototype to a .zip that Vokia can reopen: screens, components, assets, tokens, comments and a navigable preview. Parameters: projectId, id, optional path (.zip file, relative to the project; default prototypes/<id>.zip). Returns {path, files}. Blocked in planning; in manual mode, or with a path outside the project, asks the user to confirm.",
         "whenToUse": "To back up, share or move a prototype to another project."
       },
       "prototype_import_zip": {
-        "description": "Creates a new prototype from a .zip generated by prototype_export_zip. Parameters: projectId, path (.zip file, relative to the project or absolute). Returns the created artifact.",
+        "description": "Creates a new prototype from a .zip generated by prototype_export_zip. Parameters: projectId, path (.zip file, relative to the project or absolute). Returns the created artifact. With a path outside the project, asks the user to confirm.",
         "whenToUse": "To bring in a prototype exported from another project or by someone else."
       },
       "pick_prototype_zip_target": {
@@ -819,7 +833,7 @@
         "whenToUse": "When the card diff is approved in review."
       },
       "open_card_pr": {
-        "description": "Pushes the card branch and creates a GitHub PR via gh, linking it to the card. Parameters: projectId, itemId.",
+        "description": "Pushes the card branch and creates a GitHub PR via gh, linking it to the card. Parameters: projectId, itemId. Agents need the user's confirmation.",
         "whenToUse": "To open a PR for an accepted card."
       },
       "check_card_pr": {
@@ -1181,7 +1195,7 @@
         "whenToUse": "To find where a function, type or constant is defined and who uses it, without scanning the repository or reading whole files."
       },
       "write_workspace_file": {
-        "description": "Writes a text file of the project or of one of its worktrees. Parameters: projectId, rootPath (optional), relativePath, content.",
+        "description": "Writes a text file of the project or of one of its worktrees. Parameters: projectId, rootPath (optional), relativePath, content. Screen only: agents edit with their own file tools.",
         "whenToUse": "To save an edit to a project file."
       },
       "delete_workspace_file": {

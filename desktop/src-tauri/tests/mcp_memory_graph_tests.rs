@@ -414,3 +414,31 @@ fn dispatcher_salva_memoria_com_categoria_explicita_ou_inferida_e_lista_com_cate
     let categories: Vec<&str> = listed.as_array().unwrap().iter().filter_map(|m| m["category"].as_str()).collect();
     assert!(categories.contains(&"pitfall") && categories.contains(&"decision"), "{categories:?}");
 }
+
+#[test]
+fn sessao_mcp_sem_projeto_vinculado_nao_falha_com_projeto_zero_nem_erro_falso_de_backlog() {
+    let world = world();
+    let repo = Repo::new();
+    let project = project_on_disk(&world, &repo);
+    let ember = world.agent("ember", "Ember", 0);
+
+    let artifact_res = world.call(&ember, "artifact", json!({ "op": "list" }));
+    assert!(artifact_res.is_error);
+    assert!(artifact_res.text.contains("não está vinculada a um projeto"), "{}", artifact_res.text);
+    assert!(!artifact_res.text.contains("Não foi possível acessar o backlog"), "{}", artifact_res.text);
+
+    let memory_res = world.call(&ember, "memory_graph_query", json!({ "query": "roles" }));
+    assert!(memory_res.is_error);
+    assert!(memory_res.text.contains("não está vinculada a um projeto"), "{}", memory_res.text);
+    assert!(!memory_res.text.contains("projeto 0 não existe"), "{}", memory_res.text);
+
+    let backlog_res = world.call(&ember, "list_backlog", json!({}));
+    assert!(backlog_res.is_error);
+    assert!(backlog_res.text.contains("não está vinculada a um projeto"), "{}", backlog_res.text);
+
+    let projects = dispatcher_call(&world, &ember, "list_projects", json!({}));
+    assert!(projects.as_array().is_some_and(|list| !list.is_empty()), "{projects}");
+
+    let memories = dispatcher_call(&world, &ember, "list_project_memories", json!({ "projectId": project }));
+    assert!(memories.is_array(), "{memories}");
+}

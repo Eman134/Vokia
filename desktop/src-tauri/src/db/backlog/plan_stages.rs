@@ -97,7 +97,7 @@ pub(in crate::db) fn sync_plan_stage(
 // ou revisão. Uma etapa em Done ao lado de outras no Backlog só tira do lugar o pai que ainda não começou:
 // um pai já em revisão não volta por causa de uma micro-task fechada.
 pub(super) fn sync_parent_column(conn: &Connection, project_id: i64, parent: &str) -> Result<(), DbError> {
-    let mut statement = conn.prepare(
+    let mut statement = conn.prepare_cached(
         "SELECT \"column\" FROM backlog_items WHERE project_id = ?1 AND parent = ?2 AND archived_at IS NULL",
     )?;
     let columns = statement

@@ -10,6 +10,23 @@ use super::connection::Db;
 use super::error::DbError;
 
 const HISTORY_LIMIT: i64 = 500;
+const LIMIT_TEXT: &str = "Limite esgotado";
+const ERROR_PREFIXES: [&str; 6] = [
+    "A CLI ",
+    "Não foi possível iniciar a CLI ",
+    "Não foi possível executar a CLI ",
+    "Modelo ",
+    "A sessão da CLI ",
+    "Não foi possível preparar o MCP ",
+];
+
+pub struct MessageText {
+    pub from: Speaker,
+    pub to: Speaker,
+    pub text: String,
+    pub channel_id: Option<i64>,
+    pub item_id: Option<String>,
+}
 // O #geral é o canal 0; channel_id nulo só existe em mensagem de card ou gravada antes do canal obrigatório.
 pub const GENERAL_CHANNEL_ID: i64 = 0;
 
@@ -54,7 +71,7 @@ impl Db {
         time: i64,
         id: Option<i64>,
     ) -> Result<Option<ReferencedMessage>, DbError> {
-        let conn = self.conn()?;
+        let conn = self.read_conn()?;
         if let Some(msg_id) = id {
             return conn
                 .query_row(
@@ -281,7 +298,7 @@ impl Db {
 
     // Última fala de agente na thread: é o entregável que o usuário revisa no ponto de revisão da etapa.
     pub fn last_agent_reply(&self, project_id: i64, item_id: &str) -> Result<Option<String>, DbError> {
-        let conn = self.conn()?;
+        let conn = self.read_conn()?;
         Ok(conn
             .query_row(
                 "SELECT text FROM messages \
@@ -293,9 +310,41 @@ impl Db {
             .optional()?)
     }
 
+    // Mesma janela e mesmos filtros de `load_history`, só com o que o repasse usa: atividade e uso ficam no banco.
+    pub fn recent_texts(&self, project_id: i64) -> Result<Vec<MessageText>, DbError> {
+        let conn = self.read_conn()?;
+        let mut statement = conn.prepare_cached(
+            "SELECT from_agent, to_agent, text, channel_id, item_id, task_result FROM ( \
+                 SELECT id, from_agent, to_agent, text, channel_id, item_id, task_result FROM messages \
+                 WHERE project_id = ?1 ORDER BY id DESC LIMIT ?2 \
+             ) ORDER BY id",
+        )?;
+        let rows = statement.query_map(params![project_id, HISTORY_LIMIT], |row| {
+            let from: String = row.get(0)?;
+            let to: String = row.get(1)?;
+            let task_result: Option<String> = row.get(5)?;
+            let message = MessageText {
+                from: Speaker::parse(&from).unwrap_or(Speaker::Foreign(from)),
+                to: Speaker::parse(&to).unwrap_or(Speaker::Foreign(to)),
+                text: row.get(2)?,
+                channel_id: row.get(3)?,
+                item_id: row.get(4)?,
+            };
+            Ok((message, stored_task_result(task_result).is_some()))
+        })?;
+        let mut messages = Vec::new();
+        for row in rows {
+            let (message, is_task_result) = row?;
+            if !is_task_result && !is_error_text(&message.from, &message.text) {
+                messages.push(message);
+            }
+        }
+        Ok(messages)
+    }
+
     pub fn load_history(&self, project_id: i64) -> Result<Vec<VokiaEvent>, DbError> {
         let conn = self.read_conn()?;
-        let mut statement = conn.prepare(
+        let mut statement = conn.prepare_cached(
             "SELECT id, from_agent, to_agent, text, created_at, channel_id, activity, request_proposal, usage, task_result, item_id FROM ( \
                  SELECT id, from_agent, to_agent, text, created_at, channel_id, activity, request_proposal, usage, task_result, item_id FROM messages \
                  WHERE project_id = ?1 ORDER BY id DESC LIMIT ?2 \
@@ -318,7 +367,7 @@ impl Db {
         let fetch_limit = (effective_limit + 1) as i64;
         let mut raw_rows: Vec<RawMessageRow> = match scope {
             HistoryScope::All => {
-                let mut stmt = conn.prepare(
+                let mut stmt = conn.prepare_cached(
                     "SELECT id, from_agent, to_agent, text, created_at, channel_id, activity, request_proposal, usage, task_result, item_id \
                      FROM messages \
                      WHERE project_id = ?1 AND (?2 IS NULL OR id < ?2) \
@@ -328,7 +377,7 @@ impl Db {
                 iter.collect::<rusqlite::Result<Vec<_>>>()?
             }
             HistoryScope::General => {
-                let mut stmt = conn.prepare(
+                let mut stmt = conn.prepare_cached(
                     "SELECT id, from_agent, to_agent, text, created_at, channel_id, activity, request_proposal, usage, task_result, item_id \
                      FROM messages \
                      WHERE project_id = ?1 AND channel_id = ?2 AND item_id IS NULL AND (?3 IS NULL OR id < ?3) \
@@ -341,7 +390,7 @@ impl Db {
                 iter.collect::<rusqlite::Result<Vec<_>>>()?
             }
             HistoryScope::Channel(channel_id) => {
-                let mut stmt = conn.prepare(
+                let mut stmt = conn.prepare_cached(
                     "SELECT id, from_agent, to_agent, text, created_at, channel_id, activity, request_proposal, usage, task_result, item_id \
                      FROM messages \
                      WHERE project_id = ?1 AND channel_id = ?2 AND (?3 IS NULL OR id < ?3) \
@@ -354,7 +403,7 @@ impl Db {
                 iter.collect::<rusqlite::Result<Vec<_>>>()?
             }
             HistoryScope::Thread(item_id) => {
-                let mut stmt = conn.prepare(
+                let mut stmt = conn.prepare_cached(
                     "SELECT id, from_agent, to_agent, text, created_at, channel_id, activity, request_proposal, usage, task_result, item_id \
                      FROM messages \
                      WHERE project_id = ?1 AND item_id = ?2 AND (?3 IS NULL OR id < ?3) \
@@ -445,6 +494,14 @@ fn map_message_row(row: &rusqlite::Row<'_>) -> rusqlite::Result<RawMessageRow> {
     ))
 }
 
+fn stored_task_result(json: Option<String>) -> Option<StoredTaskResult> {
+    serde_json::from_str(&json?).ok()
+}
+
+fn is_error_text(from: &Speaker, text: &str) -> bool {
+    *from != Speaker::User && (text == LIMIT_TEXT || ERROR_PREFIXES.iter().any(|prefix| text.starts_with(prefix)))
+}
+
 fn row_to_event(project_id: i64, raw: RawMessageRow) -> Result<HistoryPageEntry, DbError> {
     let (id, from, to, text, time, channel_id, activity, request_proposal, usage, task_result, item_id) =
         raw;
@@ -453,9 +510,7 @@ fn row_to_event(project_id: i64, raw: RawMessageRow) -> Result<HistoryPageEntry,
     let from = Speaker::parse(&from).unwrap_or_else(|| Speaker::Foreign(from.clone()));
     let to = Speaker::parse(&to).unwrap_or_else(|| Speaker::Foreign(to.clone()));
     // JSON ilegível não derruba o histórico: a linha cai como mensagem vazia, como qualquer outra sem texto útil.
-    if let Some(result) =
-        task_result.and_then(|json| serde_json::from_str::<StoredTaskResult>(&json).ok())
-    {
+    if let Some(result) = stored_task_result(task_result) {
         return Ok(HistoryPageEntry {
             id,
             event: VokiaEvent::TaskResult {
@@ -470,14 +525,7 @@ fn row_to_event(project_id: i64, raw: RawMessageRow) -> Result<HistoryPageEntry,
             },
         });
     }
-    let is_error = from != Speaker::User
-        && (text == "Limite esgotado"
-            || text.starts_with("A CLI ")
-            || text.starts_with("Não foi possível iniciar a CLI ")
-            || text.starts_with("Não foi possível executar a CLI ")
-            || text.starts_with("Modelo ")
-            || text.starts_with("A sessão da CLI ")
-            || text.starts_with("Não foi possível preparar o MCP "));
+    let is_error = is_error_text(&from, &text);
     Ok(HistoryPageEntry {
         id,
         event: VokiaEvent::Message {

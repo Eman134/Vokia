@@ -118,6 +118,13 @@ pub fn build_app_server_command(
             "-c",
             &format!("mcp_servers.vokia.bearer_token_env_var=\"{MCP_TOKEN_ENV}\""),
         ]);
+        command.args([
+            "-c",
+            &format!(
+                "mcp_servers.vokia.tool_timeout_sec={}",
+                crate::tool_limits::TOOL_CALL_LIMIT.as_secs()
+            ),
+        ]);
     }
     command.arg("app-server");
     command

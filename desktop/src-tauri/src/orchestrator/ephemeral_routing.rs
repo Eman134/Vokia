@@ -207,7 +207,7 @@ pub(crate) fn extract_text_delegation(
     (visible, delegation)
 }
 
-fn find_explicit_mention(
+pub(crate) fn find_explicit_mention(
     text: &str,
     room: &EphemeralRoom,
     team: Option<&Team>,

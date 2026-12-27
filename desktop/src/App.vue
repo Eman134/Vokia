@@ -218,10 +218,10 @@ onUnmounted(() => window.removeEventListener('keydown', onGlobalKeydown))
           </div>
           <!-- Uma única instância, levada até a aba do panel: os terminais não são recriados nem perdem histórico. -->
           <Teleport :to="terminalTarget ?? 'body'" :disabled="!terminalTarget">
-            <RealTerminalWorkspace v-show="terminalTarget || terminalsVisible" :in-panel="!!terminalTarget" />
+            <RealTerminalWorkspace v-show="terminalTarget || (terminalsVisible && !pageHidden)" :in-panel="!!terminalTarget" />
           </Teleport>
           <div
-            v-show="sidePanel.columnShown && !pageHidden && !terminalsVisible"
+            v-show="sidePanel.columnShown && !pageHidden"
             class="z-10 w-1.5 shrink-0 cursor-col-resize touch-none bg-line/60 transition-colors hover:bg-accent"
             :class="resizing ? 'bg-accent' : ''"
             aria-hidden="true"
@@ -231,7 +231,7 @@ onUnmounted(() => window.removeEventListener('keydown', onGlobalKeydown))
           <!-- Escondido em vez de desmontado: rolagem, escopo do diff e edição continuam ao reabrir. -->
           <div
             ref="panelColumn"
-            v-show="sidePanel.columnShown && !terminalsVisible"
+            v-show="sidePanel.columnShown"
             class="flex min-h-0 min-w-0 flex-col"
             :class="[resizing ? 'pointer-events-none select-none' : '', pageHidden ? '' : 'min-w-[360px]!']"
             :style="panelStyle"
@@ -265,7 +265,7 @@ onUnmounted(() => window.removeEventListener('keydown', onGlobalKeydown))
           :class="space.floatFiles ? 'absolute inset-y-0 z-30 shadow-paper' : ''"
           :style="space.floatFiles ? { right: `${islandSpace}px` } : undefined"
         >
-          <WorkspaceTreePanel v-show="!terminalsVisible">
+          <WorkspaceTreePanel>
             <template #footer><ProjectPagesDock /></template>
           </WorkspaceTreePanel>
           <ProjectPagesColumn />

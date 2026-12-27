@@ -132,8 +132,8 @@ impl Db {
     }
 
     pub fn interrupted_runs(&self) -> Result<Vec<InterruptedRun>, DbError> {
-        let conn = self.conn()?;
-        let mut statement = conn.prepare(&format!(
+        let conn = self.read_conn()?;
+        let mut statement = conn.prepare_cached(&format!(
             "{} WHERE r.state = ?1 ORDER BY r.started_at, r.id",
             run_select()
         ))?;
@@ -184,8 +184,8 @@ impl Db {
 
     // Delegações e mensagens do projeto desde o início do pedido até o mesmo agente começar outro.
     pub fn run_progress(&self, run: &InterruptedRun) -> Result<RunProgress, DbError> {
-        let conn = self.conn()?;
-        let mut statement = conn.prepare(&format!(
+        let conn = self.read_conn()?;
+        let mut statement = conn.prepare_cached(&format!(
             "SELECT from_agent, to_agent, kind, item_id FROM orch_handoffs \
              WHERE project_id = ?1 AND created_at >= ?2 AND created_at < {RUN_WINDOW_END} \
              ORDER BY id"
@@ -203,7 +203,7 @@ impl Db {
                 },
             )?
             .collect::<Result<Vec<_>, _>>()?;
-        let mut statement = conn.prepare(&format!(
+        let mut statement = conn.prepare_cached(&format!(
             "SELECT from_agent, to_agent, text, activity FROM messages \
              WHERE project_id = ?1 AND created_at >= ?2 AND created_at < {RUN_WINDOW_END} \
              AND task_result IS NULL ORDER BY id"

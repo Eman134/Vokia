@@ -3,11 +3,12 @@ use std::path::PathBuf;
 use tauri::{AppHandle, Emitter, Manager};
 
 use crate::agents::{Agent, AgentRegistry, Team};
-use crate::db::{Db, EphemeralMessage, EphemeralRoom, OrchestrationSnapshot};
+use crate::db::{Db, DbError, EphemeralMessage, EphemeralRoom, OrchestrationSnapshot};
 use crate::i18n::{self, locale_from_app, Locale};
 use crate::orchestrator::ephemeral_context::{
-    build_consistent_prompt, build_flow_context_anchor, delegated_prompt, match_room_flow,
+    build_flow_context_anchor, match_room_flow,
 };
+use crate::orchestrator::ephemeral_prompt::{delegated_prompt, history_block, ThreadPrompt};
 use crate::orchestrator::ephemeral_routing::{
     build_roster_summary, pick_initial_member, resolve_member, ResolvedMember,
 };
@@ -210,7 +211,7 @@ impl<'a> RoomTurn<'a> {
     }
 
     fn flow_anchor(&self, agent_id: &str) -> String {
-        build_flow_context_anchor(&self.room, self.team.as_ref(), self.orchestration.as_ref(), agent_id)
+        build_flow_context_anchor(self.locale, &self.room, self.team.as_ref(), self.orchestration.as_ref(), agent_id)
     }
 
     fn needs_title(&self) -> bool {
@@ -226,15 +227,24 @@ impl<'a> RoomTurn<'a> {
         } else {
             self.flow_anchor(&self.member.agent_id)
         };
-        build_consistent_prompt(
-            &anchor,
-            &self.history,
-            &self.member.agent_id,
-            i18n::text(self.locale, "ephemeral.userLabel"),
-            &self.user_text,
-            resuming,
-            self.needs_title(),
-        )
+        let prompt = ThreadPrompt {
+            locale: self.locale,
+            flow_anchor: &anchor,
+            history: &self.history,
+            active_agent_id: &self.member.agent_id,
+            text: &self.user_text,
+            needs_auto_title: self.needs_title(),
+        };
+        if resuming { prompt.resumed() } else { prompt.opening() }
+    }
+
+    // Quem já tem sessão pode precisar recomeçar: a sessão nova recebe a conversa da thread antes do pedido.
+    pub(super) fn delegated_opening(&self, agent_id: &str, history: &[EphemeralMessage], prompt: &str) -> Option<String> {
+        has_ephemeral_session(&self.room.id, agent_id).then(|| history_block(self.locale, history) + prompt)
+    }
+
+    pub(super) fn current_history(&self) -> Result<Vec<EphemeralMessage>, String> {
+        self.db.list_ephemeral_messages(&self.room.id, HISTORY_LIMIT).map_err(|error| error.to_string())
     }
 
     fn user_message(&self, message: &RoomMessage) -> Result<EphemeralMessage, String> {
@@ -321,7 +331,7 @@ impl<'a> RoomTurn<'a> {
 
     async fn delegate(&mut self, approved: ApprovedDelegations) -> Result<NextHop, String> {
         let ApprovedDelegations { mut items, wait_for_synthesis, .. } = approved;
-        if items.len() == 1 {
+        if items.len() == 1 && !wait_for_synthesis {
             let (target, request) = items.remove(0);
             return self.hand_over(&target, request);
         }
@@ -340,19 +350,31 @@ impl<'a> RoomTurn<'a> {
 
     fn hand_over(&mut self, target: &str, request: String) -> Result<NextHop, String> {
         let from = self.member.clone();
+        let history = self.current_history()?;
         self.post(&from.agent_id, target, &request, None)?;
         self.member = resolve_member(target, &self.room, self.team.as_ref(), Some(self.db));
         self.prompt = delegated_prompt(self.locale, &from.agent_name, &request, &self.user_text);
+        self.opening_prompt = self.delegated_opening(&self.member.agent_id, &history, &self.prompt);
         self.request_text = request;
         Ok(NextHop::Continue)
     }
 }
 
 pub(crate) fn emit_assistant_message(app: &AppHandle, room_id: &str, assistant_message: EphemeralMessage) {
+    if assistant_message.to_agent == USER {
+        crate::shell::flash_new_reply(app);
+    }
     let _ = app.emit(
         EPHEMERAL_ASSISTANT_MESSAGE_EVENT,
         EphemeralAssistantMessageEvent { room_id: room_id.to_string(), assistant_message },
     );
+}
+
+// Mensagem de um agente para o usuário fora do turno dele: cartão ou recap que pertence à thread.
+pub(crate) fn post_agent_message(app: &AppHandle, db: &Db, room_id: &str, agent: &Agent, text: &str) -> Result<(), DbError> {
+    let message = db.append_ephemeral_message(room_id, agent.as_str(), USER, text, None, None)?;
+    emit_assistant_message(app, room_id, message);
+    Ok(())
 }
 
 // Sem menção explícita, o líder do flow da thread responde no lugar de outro membro técnico.

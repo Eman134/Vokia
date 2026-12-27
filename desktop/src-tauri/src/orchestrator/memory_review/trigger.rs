@@ -23,6 +23,11 @@ impl ReviewTrigger {
         }
     }
 
+    // Pedido explícito e conversa prestes a ser apagada não esperam: o primeiro é do usuário, a segunda não volta.
+    pub(super) fn waits_after_failure(self) -> bool {
+        matches!(self, Self::CardDone | Self::TurnCadence | Self::Idle)
+    }
+
     pub fn parse(raw: Option<&str>) -> Self {
         match raw.unwrap_or("manual").trim().to_ascii_lowercase().as_str() {
             "card-done" | "done" => Self::CardDone,
@@ -63,4 +68,5 @@ pub struct PreCapturedSnapshot {
     pub messages: Vec<ReviewMessageEntry>,
     pub work_steps: Vec<String>,
     pub last_message_id: i64,
+    pub last_step_id: i64,
 }

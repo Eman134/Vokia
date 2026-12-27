@@ -118,7 +118,7 @@ pub(super) fn read_items(conn: &Connection, project_id: i64) -> Result<Vec<Backl
          WHERE project_id = ?1 AND item_id IS NOT NULL GROUP BY item_id",
         project_id,
     )?;
-    let mut statement = conn.prepare(&format!(
+    let mut statement = conn.prepare_cached(&format!(
         "SELECT {ITEM_COLUMNS} FROM backlog_items WHERE project_id = ?1 AND archived_at IS NULL ORDER BY position"
     ))?;
     let rows = statement.query_map([project_id], read_item)?;
@@ -136,7 +136,7 @@ pub(super) fn read_project_event_stats(
     sql: &str,
     project_id: i64,
 ) -> Result<HashMap<String, (u32, Option<i64>)>, DbError> {
-    let mut stmt = conn.prepare(sql)?;
+    let mut stmt = conn.prepare_cached(sql)?;
     let rows = stmt.query_map([project_id], |row| {
         Ok((
             row.get::<_, String>(0)?,
@@ -329,7 +329,7 @@ pub(super) fn item_from_row(row: &Row<'_>) -> Result<BacklogItem, DbError> {
 }
 
 pub(super) fn read_plans(conn: &Connection, project_id: i64) -> Result<Vec<ItemPlanEntry>, DbError> {
-    let mut statement = conn.prepare(
+    let mut statement = conn.prepare_cached(
         "SELECT item_id, state, text, plan_id, plan_name, plan_meta, agent, linked_at \
          FROM item_plans WHERE project_id = ?1 ORDER BY linked_at",
     )?;

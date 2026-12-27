@@ -33,7 +33,8 @@ export function useDiffPage(options: DiffPageOptions = {}) {
 
   async function refreshAll(): Promise<void> {
     await scope.loadOptions()
-    await Promise.all([changes.load(), git.loadSummary(), history.load(tab.value === 'history')])
+    const onHistory = tab.value === 'history'
+    await Promise.all([changes.load({ showSelection: !onHistory }), git.loadSummary(), history.load(onHistory)])
   }
 
   const applyOpeningTarget = () => (embeddedTarget ? scope.applyTarget(embeddedTarget()) : scope.applyPendingTarget())
@@ -51,19 +52,19 @@ export function useDiffPage(options: DiffPageOptions = {}) {
     () => projects.selected?.id,
     () => {
       scope.reset()
+      history.forgetSelection()
       applyOpeningTarget()
       if (shouldLoad()) void refreshAll()
     },
   )
 
   watch([scope.rootPath, scope.baseRef, scope.targetRef], () => {
+    history.forgetSelection()
     if (!shouldLoad()) return
-    void changes.load()
+    const onHistory = tab.value === 'history'
+    void changes.load({ showSelection: !onHistory })
     void git.loadSummary()
-    if (tab.value === 'history') {
-      history.forgetSelection()
-      void history.load()
-    }
+    if (onHistory) void history.load()
   })
 
   watch(tab, (next) => {

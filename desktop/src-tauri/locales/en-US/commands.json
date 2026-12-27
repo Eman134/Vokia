@@ -235,6 +235,7 @@
     "readOnly": "Cannot access database {path}: the file is read-only.",
     "sqlite": "Database error: {error}",
     "poisoned": "The database became inconsistent after a previous failure.",
+    "unsupportedSchema": "The database is at version {found}, and this Vokia supports up to {supported}. Update Vokia to open it; nothing was changed.",
     "noSelectedProject": "No project is selected.",
     "projectNotFound": "Project {id} does not exist.",
     "projectBusy": "There is a request in progress in this project; please wait for it to finish.",

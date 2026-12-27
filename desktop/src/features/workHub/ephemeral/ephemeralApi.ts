@@ -22,6 +22,7 @@ export interface EphemeralRoom {
   providerId: string | null
   model: string | null
   reasoningEffort?: string | null
+  isConcluded?: boolean
 }
 
 export interface EphemeralMessage {
@@ -39,6 +40,7 @@ export const EPHEMERAL_USER_MESSAGE_EVENT = 'ephemeral:user-message'
 export const EPHEMERAL_ASSISTANT_MESSAGE_EVENT = 'ephemeral:assistant-message'
 export const EPHEMERAL_TURN_AGENT_EVENT = 'ephemeral:turn-agent'
 export const EPHEMERAL_ACTIVITY_EVENT = 'ephemeral:activity'
+export const EPHEMERAL_BRANCH_FINISHED_EVENT = 'ephemeral:branch-finished'
 export const EPHEMERAL_TURN_FINISHED_EVENT = 'ephemeral:turn-finished'
 
 export interface EphemeralUserMessageEvent {
@@ -58,11 +60,20 @@ export interface EphemeralTurnAgentEvent {
   providerId: string | null
   model: string | null
   reasoningEffort?: string | null
+  // Um dos agentes que trabalham ao mesmo tempo na thread; não toma o lugar de quem delegou.
+  branch: boolean
 }
 
 export interface EphemeralActivityEvent {
   roomId: string
+  agentId: string
+  agentName: string
   activity: TurnActivity
+}
+
+export interface EphemeralBranchFinishedEvent {
+  roomId: string
+  agentId: string
 }
 
 export interface EphemeralTurnFinishedEvent {
@@ -88,6 +99,13 @@ export interface EphemeralTurnResult {
   assistantMessage: EphemeralMessage | null
   error: string | null
   roomTitle?: string | null
+}
+
+export interface SteerEphemeralResult {
+  delivered: boolean
+  targetAgentId: string | null
+  targetAgentName: string | null
+  userMessage: EphemeralMessage | null
 }
 
 export interface NewEphemeralRoom {
@@ -148,6 +166,10 @@ export function setEphemeralRoomTemporary(
   autoCleanupHours: number | null = null,
 ): Promise<EphemeralRoom> {
   return invoke('set_ephemeral_room_temporary', { roomId, isTemporary, autoCleanupHours })
+}
+
+export function setEphemeralRoomConcluded(roomId: string, concluded: boolean): Promise<EphemeralRoom> {
+  return invoke('set_ephemeral_room_concluded', { roomId, concluded })
 }
 
 export function updateEphemeralRoomModel(
@@ -214,6 +236,13 @@ export function sendEphemeralTurn(
     cwdOverride: options?.cwdOverride ?? null,
     executionMode: options?.executionMode ?? null,
   })
+}
+
+export function steerEphemeralTurn(
+  roomId: string,
+  text: string,
+): Promise<SteerEphemeralResult> {
+  return invoke('steer_ephemeral_turn', { roomId, text })
 }
 
 export function stopEphemeralTurn(roomId: string): Promise<boolean> {

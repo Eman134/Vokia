@@ -6,7 +6,7 @@ use crate::agents::Agent;
 use crate::claude::{TurnActivity, TurnUsage};
 use crate::db::{
     work_steps_session_key, DbState, NewTurnWorkSteps,
-    NewUsageRecord,
+    NewUsageRecord, UsageOutcome,
 };
 use crate::events::VokiaEvent;
 use crate::orchestration::snapshot::placement_of;
@@ -26,6 +26,16 @@ pub(in crate::orchestrator) fn record_turn_usage(
     usage: &mut TurnUsage,
     duration_ms: u64,
 ) {
+    record_usage_with_outcome(exchange, speaker, usage, duration_ms, UsageOutcome::Ok);
+}
+
+pub(in crate::orchestrator) fn record_usage_with_outcome(
+    exchange: &Exchange<'_>,
+    speaker: &Agent,
+    usage: &mut TurnUsage,
+    duration_ms: u64,
+    outcome: UsageOutcome,
+) {
     let occurred_at = match now_millis() {
         Ok(ms) => ms as i64,
         Err(_) => return,
@@ -39,11 +49,13 @@ pub(in crate::orchestrator) fn record_turn_usage(
         origin,
         usage,
         duration_ms,
-    );
+    )
+    .with_outcome(outcome);
     if usage.cost_usd.is_none() {
         usage.cost_usd = record.cost_usd_estimated;
     }
     if let Some(db) = exchange.app.state::<DbState>().db() {
+        db.flag_heavy_turn(usage);
         let _ = db.record_usage(&record);
     }
 }
@@ -112,7 +124,7 @@ pub(in crate::orchestrator) fn record_turn_artifact_exchange(
         if let Err(error) =
             db.attach_turn_to_artifact_versions(exchange.key.project_id, speaker.as_str(), since_ms, prompt, response)
         {
-            eprintln!("[artifact_history] conversa do turno de {speaker} não vinculada: {error}");
+            crate::diagnostics::log_warn!("[artifact_history] conversa do turno de {speaker} não vinculada: {error}");
         }
     }
 }

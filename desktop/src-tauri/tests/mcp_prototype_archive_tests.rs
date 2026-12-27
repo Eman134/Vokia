@@ -62,7 +62,7 @@ fn manifest(format: &str, frames: Value, files: Value) -> Vec<u8> {
 #[test]
 fn zip_leva_o_prototipo_inteiro_e_volta_como_artefato_novo_em_outro_projeto() {
     let world = world();
-    let argo = world.leader(world.project("zip_origem"));
+    let argo = world.leader(world.project_in_dir("zip_origem"));
     let body = sample_body();
     let created = ok(&world, &argo, "create_artifact", json!({ "kind": "prototipo", "title": "Loja", "summary": "Resumo", "tags": ["app"], "body": body.to_string() }));
     let id = created["id"].as_str().expect("id");
@@ -85,7 +85,7 @@ fn zip_leva_o_prototipo_inteiro_e_volta_como_artefato_novo_em_outro_projeto() {
     let picked = read_import_file(Locale::PtBr, &path).expect("o importador único reconhece o zip");
     assert_eq!((picked.text.as_str(), picked.prototype.map(|found| found.title)), ("", Some("Loja".to_string())));
 
-    let other = world.leader(world.project("zip_destino"));
+    let other = world.leader(world.project_at("zip_destino", &world.dir.join("saida").to_string_lossy()));
     let imported = ok(&world, &other, "prototype_import_zip", json!({ "path": path.display().to_string() }));
     let beside = ok(&world, &argo, "prototype_import_zip", json!({ "path": path.display().to_string() }));
     assert_ne!(beside["id"], created["id"], "importar no projeto de origem não toca o original");
@@ -104,7 +104,7 @@ fn zip_leva_o_prototipo_inteiro_e_volta_como_artefato_novo_em_outro_projeto() {
 #[test]
 fn zip_invalido_e_recusado_sem_criar_artefato() {
     let world = world();
-    let project = world.project("zip_invalido");
+    let project = world.project_in_dir("zip_invalido");
     let argo = world.leader(project);
     let main = json!([{ "id": "a", "title": "A" }]);
     let twice = json!([{ "id": "a", "title": "A" }, { "id": "a", "title": "B" }]);

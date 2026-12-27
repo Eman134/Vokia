@@ -52,8 +52,8 @@ impl Db {
         project_id: i64,
         terms: &[String],
     ) -> Result<Vec<(f64, ProjectMemory)>, DbError> {
-        let conn = self.conn()?;
-        let mut stmt = conn.prepare(
+        let conn = self.read_conn()?;
+        let mut stmt = conn.prepare_cached(
             "SELECT m.id, m.project_id, m.fact, m.source, m.origin_type, m.pinned, m.author, \
                     m.valid_from, m.valid_until, m.superseded_by, m.wing, m.room, m.created_at, m.updated_at, m.category, \
                     -bm25(search_memories_fts, 8.0, 3.0) \

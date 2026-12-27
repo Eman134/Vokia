@@ -116,7 +116,7 @@ async fn exchange_turns(
         project_context_without_tree(&project)
     } else {
         let tree = scan_structure(&project_dir).await;
-        project_context(&project, tree.as_ref())
+        project_context(&project, tree.as_ref(), crate::i18n::locale_from_app(app))
     };
     if first_speaker(&definition, &key.agent) != key.agent {
         emit_state(app, key.project_id, key.agent.clone(), AgentState::Idle, item_id)?;

@@ -34,7 +34,7 @@ pub(super) fn load_or_recover(dir: &Path, file: &Path) -> Result<Stored, AgentEr
     if fs::rename(file, &quarantine).is_err() {
         return Err(error);
     }
-    eprintln!(
+    crate::diagnostics::log_warn!(
         "{}",
         i18n::format(
             Locale::default(),
@@ -106,7 +106,7 @@ impl StoredLoader<'_> {
     fn load_profile(&mut self, stored: AgentProfile) -> Result<(), AgentError> {
         let profile = renamed_stored(stored.clone());
         if profile.id != stored.id && self.id_taken(&profile.id) {
-            eprintln!(
+            crate::diagnostics::log_warn!(
                 "{}",
                 i18n::format(
                     Locale::default(),
@@ -130,7 +130,7 @@ impl StoredLoader<'_> {
                     i18n::format(Locale::PtBr, "agents.noFreeAvatar", &[("name", &profile.name)]),
                 )
             })?;
-            eprintln!(
+            crate::diagnostics::log_warn!(
                 "{}",
                 i18n::format(
                     Locale::default(),

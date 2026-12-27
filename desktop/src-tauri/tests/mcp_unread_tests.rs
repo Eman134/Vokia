@@ -143,6 +143,33 @@ fn leitura_vale_ate_o_horario_marcado_e_nunca_retrocede() {
 }
 
 #[test]
+fn canais_recentes_juntam_projetos_mesmo_lidos_e_ignoram_cards_e_arquivados() {
+    let world = world();
+    let a = world.project("a");
+    let b = world.project("b");
+    let dev = channel(&world, a, "dev");
+    let archived = channel(&world, a, "guardado");
+    channel(&world, b, "vazio");
+    argo_says(&world, a, 10, None, None);
+    argo_says(&world, a, 20, Some(dev), None);
+    say(&world, b, Speaker::User, 30, None, None);
+    argo_says(&world, a, 40, Some(archived), None);
+    argo_says(&world, a, 50, Some(dev), Some("CARD-1"));
+    world.db().set_channel_archived(a, archived, true).expect("canal arquivado");
+    world.db().mark_conversation_read(Some(a), ConversationKind::Channel, &dev.to_string(), Some(20)).unwrap();
+
+    let recent: Vec<_> = world
+        .db()
+        .list_recent_channels()
+        .unwrap()
+        .into_iter()
+        .map(|entry| (entry.project_id, entry.channel_id, entry.name, entry.last_message_at))
+        .collect();
+
+    assert_eq!(recent, vec![(b, 0, None, 30), (a, dev, Some("dev".to_string()), 20), (a, 0, None, 10)]);
+}
+
+#[test]
 fn threads_globais_separam_backlog_com_conversa_e_respeitam_o_projeto() {
     let world = world();
     let a = world.project("a");

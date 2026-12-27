@@ -1,10 +1,14 @@
 import { computed, onScopeDispose, ref, watch } from 'vue'
 import { defineStore } from 'pinia'
 import { useNavigation } from '../../shell/useNavigation'
+import { usePageFocused } from '../../ui/pageVisibility'
 import { useProjects } from '../projects/useProjects'
+import { useSidePanel } from '../sidePanel/useSidePanel'
 import { onEvent } from '../team/eventRegistry'
 import { useFeed } from '../team/useFeed'
+import { usePtyTerminals } from '../terminal/usePtyTerminals'
 import { useEphemeral } from '../workHub/ephemeral/useEphemeral'
+import { useWorkspaceTree } from '../workspaceTree/useWorkspaceTree'
 import { GENERAL_CHANNEL_ID, GENERAL_CHANNEL_NAME } from './channelRouting'
 import { useChannels } from './useChannels'
 import { listUnread, markConversationRead, type ConversationRef, type UnreadConversation } from './unreadApi'
@@ -34,6 +38,10 @@ export const useUnread = defineStore('unread', () => {
   const feed = useFeed()
   const ephemeral = useEphemeral()
   const channels = useChannels()
+  const terminals = usePtyTerminals()
+  const sidePanel = useSidePanel()
+  const workspaceTree = useWorkspaceTree()
+  const focused = usePageFocused()
   const unread = ref(new Map<string, UnreadConversation>())
   let timer: ReturnType<typeof setTimeout> | undefined
 
@@ -51,8 +59,11 @@ export const useUnread = defineStore('unread', () => {
     timer = setTimeout(() => void load(), RELOAD_DELAY_MS)
   }
 
+  // Terminais, editor em tela cheia ou outro programa na frente: a conversa segue aberta, mas o usuário não a vê.
+  const covered = computed(() => terminals.workspaceOpen || (sidePanel.tabsShown && workspaceTree.editorLayout === 'full'))
+
   const openConversation = computed<ConversationRef | null>(() => {
-    if (navigation.page !== 'work-hub') return null
+    if (!focused.value || covered.value || navigation.page !== 'work-hub') return null
     if (navigation.workView.kind === 'room') return { projectId: null, kind: 'room', reference: navigation.workView.roomId }
     const projectId = projects.selected?.id ?? null
     if (!navigation.conversationOpen || projectId === null) return null
@@ -73,14 +84,7 @@ export const useUnread = defineStore('unread', () => {
     return [...unread.value].some(([key, row]) => row.kind === 'channel' && row.projectId === projectId && key !== openKey.value)
   }
 
-  const unreadChannels = computed<UnreadConversation[]>(() =>
-    [...unread.value]
-      .filter(([key, row]) => row.kind === 'channel' && row.projectId !== null && key !== openKey.value)
-      .map(([, row]) => row)
-      .sort((a, b) => b.lastMessageAt - a.lastMessageAt),
-  )
-
-  // A conversa aberta nunca fica não lida: marca ao abrir e a cada novidade enquanto ela está à vista.
+  // A conversa à vista nunca fica não lida: marca ao abrir, ao voltar a ela e a cada novidade.
   watch(
     () => (openKey.value === null ? undefined : unread.value.get(openKey.value)),
     async (arrived) => {
@@ -106,5 +110,5 @@ export const useUnread = defineStore('unread', () => {
   dropLegacyRecords()
   void load()
 
-  return { isUnread, hasUnreadChannel, unreadChannels }
+  return { isUnread, hasUnreadChannel }
 })

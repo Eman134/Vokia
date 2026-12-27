@@ -62,21 +62,32 @@ pub(crate) struct FirecrawlResponse {
     pub truncated: bool,
 }
 
+const NO_PROJECT: i64 = 0;
+
+// Quem pediu a leitura e, se fala numa thread avulsa, qual: o consentimento é perguntado ali.
+#[derive(Clone, Copy)]
+pub(crate) struct Requester<'a> {
+    pub agent: &'a Agent,
+    pub room_id: Option<&'a str>,
+}
+
 // Scrape e parse rodam no Vokia, sem consentimento: só o GET da página sai da máquina. A Firecrawl entra
 // para as ferramentas que só ela tem (search, map, crawl) e quando a leitura local não basta (OCR, JS, bloqueio).
 pub(crate) async fn firecrawl_exec(
     app: &AppHandle,
     caller: Option<&Agent>,
     bound_project_id: Option<i64>,
+    room_id: Option<&str>,
     args: FirecrawlArgs,
 ) -> Result<FirecrawlResponse, String> {
-    firecrawl_read(app, caller, bound_project_id, args, MAX_RESPONSE_CHARS).await
+    let requester = caller.map(|agent| Requester { agent, room_id });
+    firecrawl_read(app, requester, bound_project_id, args, MAX_RESPONSE_CHARS).await
 }
 
 // O teto da resposta protege o contexto do agente; quem grava o texto no banco pede um maior.
 pub(crate) async fn firecrawl_read(
     app: &AppHandle,
-    caller: Option<&Agent>,
+    requester: Option<Requester<'_>>,
     bound_project_id: Option<i64>,
     args: FirecrawlArgs,
     max_chars: usize,
@@ -103,7 +114,7 @@ pub(crate) async fn firecrawl_read(
         Some(reason) => format!("{reason}\n\n{message}"),
         None => message,
     };
-    ensure_consent(app, caller, project_id, &tool, settings.consent, locale).map_err(with_reason)?;
+    ensure_consent(app, requester, project_id, &tool, settings.consent, locale).map_err(with_reason)?;
 
     let (backend, server) = firecrawl::resolve(&settings);
     let call = async {
@@ -159,19 +170,21 @@ async fn native_read(
 
 fn ensure_consent(
     app: &AppHandle,
-    caller: Option<&Agent>,
+    requester: Option<Requester<'_>>,
     project_id: Option<i64>,
     tool: &str,
     consent: FirecrawlConsent,
     locale: Locale,
 ) -> Result<(), String> {
-    match (consent, caller, project_id) {
+    // A thread sem projeto também tem onde perguntar.
+    let project_id = project_id.or_else(|| requester.and_then(|requester| requester.room_id).map(|_| NO_PROJECT));
+    match (consent, requester, project_id) {
         (FirecrawlConsent::Granted, _, _) => Ok(()),
         (FirecrawlConsent::Declined, _, _) => {
             Err(i18n::text(locale, "commands.firecrawl.consentDeclined").to_string())
         }
-        (FirecrawlConsent::Pending, Some(agent), Some(project_id)) => {
-            request_consent(app, &app.state::<AppState>(), agent, project_id, tool)
+        (FirecrawlConsent::Pending, Some(requester), Some(project_id)) => {
+            request_consent(app, &app.state::<AppState>(), requester.agent, project_id, requester.room_id, tool)
                 .map_err(|error| error.to_string())?;
             Err(i18n::text(locale, "commands.firecrawl.consentRequested").to_string())
         }

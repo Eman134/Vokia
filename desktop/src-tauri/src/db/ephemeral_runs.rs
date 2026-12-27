@@ -156,7 +156,7 @@ impl Db {
     }
 
     pub fn ephemeral_progress(&self, room_id: &str) -> Result<EphemeralProgress, DbError> {
-        let conn = self.conn()?;
+        let conn = self.read_conn()?;
         let found = conn
             .query_row(
                 "SELECT partial_text, partial_activity FROM ephemeral_runs WHERE room_id = ?1",
@@ -172,7 +172,7 @@ impl Db {
         &self,
         room_id: &str,
     ) -> Result<Option<(String, EphemeralProgress)>, DbError> {
-        let conn = self.conn()?;
+        let conn = self.read_conn()?;
         Ok(conn
             .query_row(
                 "SELECT agent_id, partial_text, partial_activity FROM ephemeral_runs
@@ -219,8 +219,8 @@ impl Db {
     }
 
     pub fn list_ephemeral_runs(&self, state: &str) -> Result<Vec<InFlightEphemeralTurn>, DbError> {
-        let conn = self.conn()?;
-        let mut stmt = conn.prepare(
+        let conn = self.read_conn()?;
+        let mut stmt = conn.prepare_cached(
             "SELECT room_id, text, cwd_override, execution_mode,
                     agent_id, agent_name, provider_id, model, started_at
              FROM ephemeral_runs

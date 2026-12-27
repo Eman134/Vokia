@@ -2,7 +2,7 @@ use std::fs;
 use std::path::PathBuf;
 
 use std::path::Path;
-use super::limits::{IDLE_MIN_NEW_TURNS, IDLE_REVIEW_SECS, MAX_WORK_STEPS};
+use super::limits::{retry_delay_ms, IDLE_MIN_NEW_TURNS, IDLE_REVIEW_SECS, MAX_WORK_STEPS};
 use super::parse::{ParsedMemoryOp, ParsedReviewOutput, ParsedSkillSuggestion, parse_review_response};
 use super::persist::{persist_review_output, ReviewProvenance, ReviewTarget};
 use super::cleanup::propose_stale_memory_cleanup;
@@ -843,4 +843,22 @@ fn persist_ask(db: &Db, project_id: i64, proj_dir: &Path, dir: &Path, output: &P
     let target = ReviewTarget { db, project_id, project_path: Some(proj_dir), app_data_dir: Some(dir) };
     let provenance = ReviewProvenance { source_agent: None, source_card_id: None, provider_id: None, model: None, now_ms: 2000 };
     persist_review_output(target, LEARNING_MODE_ASK, output, provenance).unwrap().0
+}
+
+#[test]
+fn falhas_seguidas_espacam_a_revisao_e_o_sucesso_zera_a_espera() {
+    let waits: Vec<i64> = [0, 1, 2, 30].into_iter().map(retry_delay_ms).collect();
+    assert!(waits.windows(2).all(|pair| pair[0] < pair[1]), "{waits:?}");
+    assert!(waits[3] <= 6 * 60 * 60 * 1000, "a espera tem teto: {waits:?}");
+
+    let dir = temp_dir("espera");
+    let (db, project, _) = setup_db_with_project(&dir);
+    db.mark_learning_review_failed(project, 1_000).unwrap();
+    db.mark_learning_review_failed(project, 5_000).unwrap();
+    let failed = db.get_learning_review_state(project).unwrap();
+    assert_eq!((failed.failed_attempts, failed.retry_after), (2, 5_000));
+    db.mark_learning_review_completed(project, 7, 9, 6_000).unwrap();
+    let done = db.get_learning_review_state(project).unwrap();
+    assert_eq!((done.failed_attempts, done.retry_after), (0, 0));
+    assert_eq!((done.last_reviewed_message_id, done.last_reviewed_step_id), (7, 9));
 }

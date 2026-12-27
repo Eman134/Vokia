@@ -97,11 +97,6 @@ function onDragEnd(): void {
 
 const isActive = (path: string) => !panel.choosing && path === tree.activeFilePath
 
-function select(path: string): void {
-  panel.choosing = false
-  void tree.selectOpenFile(path)
-}
-
 function tabClasses(path: string): string[] {
   return [
     TAB_CLASSES,
@@ -136,7 +131,7 @@ function tabClasses(path: string): string[] {
           :aria-selected="isActive(tab.key)"
           :title="tab.title"
           :class="`flex min-w-0 flex-1 cursor-pointer items-center gap-1.5 text-left ${INK_FOCUS_CLASSES}`"
-          @click="select(tab.key)"
+          @click="panel.selectTab(tab.key)"
           @keydown="onTabKeydown($event, tab.key)"
         >
           <UiIcon :path="tab.iconPath" :size="13" :class="['shrink-0', tab.iconClass]" />

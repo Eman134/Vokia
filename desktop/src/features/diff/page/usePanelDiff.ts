@@ -32,11 +32,25 @@ export const usePanelDiff = defineStore('panelDiff', () => {
     { immediate: true },
   )
 
+  watch(
+    () => (tree.usingWorktree ? tree.activeRoot : null),
+    (nextRoot) => {
+      if (page.scope.rootPath.value === nextRoot) return
+      page.scope.rootPath.value = nextRoot
+      if (active.value) void page.refreshAll()
+    },
+    { immediate: true },
+  )
+
+  watch(
+    () => tree.gitRevision,
+    () => {
+      if (active.value) void page.changes.load({ silent: true, showSelection: page.tab.value === 'changes' })
+    },
+  )
+
   watch(gitSignature, () => {
-    if (!active.value) return
-    if (page.scope.activeRootPath.value || page.scope.activeBaseRef.value || page.scope.activeTargetRef.value) return
-    void page.changes.load()
-    void page.git.loadSummary()
+    if (active.value) void page.git.loadSummary()
   })
 
   return { page, active }

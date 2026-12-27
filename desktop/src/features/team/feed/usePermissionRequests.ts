@@ -8,6 +8,14 @@ export function usePermissionRequests(feed: Ref<FeedEntry[]>, isSelectedProject:
   const permissions = ref<VokiaPermission[]>([])
   const projectPermissions = computed(() => permissions.value.filter((permission) => isSelectedProject(permission.projectId)))
 
+  // A thread não tem estado de agente no projeto: a espera dela é o próprio pedido aberto.
+  // Fora dos ramos paralelos só um agente fala, e no modelo direto o pedido não traz o id dele.
+  function waitsPermission(roomId: string, turn: { targetAgentId: string; isBranch?: boolean }): boolean {
+    return permissions.value.some(
+      (permission) => permission.roomId === roomId && (!turn.isBranch || permission.agent === turn.targetAgentId),
+    )
+  }
+
   function open(permission: VokiaPermission): void {
     permissions.value.push(permission)
   }
@@ -27,7 +35,7 @@ export function usePermissionRequests(feed: Ref<FeedEntry[]>, isSelectedProject:
     }
   }
 
-  return { permissions, projectPermissions, open, close, decide }
+  return { permissions, projectPermissions, waitsPermission, open, close, decide }
 }
 
 export type PermissionRequests = ReturnType<typeof usePermissionRequests>

@@ -219,7 +219,6 @@ impl CodexIdleSessions {
                 last_used: Instant::now(),
             },
         );
-        drop(servers);
 
         let client = CodexRpcClient::spawn(&server_key.program, &server_key.user_args, None)?;
         if let Some(pid) = client.pid() {
@@ -233,7 +232,6 @@ impl CodexIdleSessions {
                 self.untrack_pid(pid);
             }
             client.shutdown_sync();
-            let mut servers = self.servers.lock().await;
             if let Some(entry) = servers.get_mut(server_key) {
                 entry.state = ServerLifecycleState::Closed;
                 entry.client = None;
@@ -241,7 +239,6 @@ impl CodexIdleSessions {
             return Err(err);
         }
 
-        let mut servers = self.servers.lock().await;
         servers.insert(
             server_key.clone(),
             ServerEntry {

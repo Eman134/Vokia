@@ -62,8 +62,8 @@ impl Db {
     }
 
     pub fn list_inbox_acks(&self, project_id: Option<i64>) -> Result<Vec<InboxAck>, DbError> {
-        let conn = self.conn()?;
-        let mut stmt = conn.prepare(
+        let conn = self.read_conn()?;
+        let mut stmt = conn.prepare_cached(
             "SELECT project_id, kind, reference, detail, acked_at FROM inbox_acks \
              WHERE (?1 IS NULL OR project_id = ?1) ORDER BY acked_at",
         )?;

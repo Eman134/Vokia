@@ -24,8 +24,11 @@ const ERROR_SCRIBBLE_TOP = 6
 const PORTRAIT_SIZE = 28
 const PORTRAIT_INSET = 10
 const TEXT_X_OFFSET = 46
-const NAME_DY = 26
-const ROLE_DY = 41
+const TEXT_RIGHT_INSET = 10
+const TEXT_TOP = 13
+// Duas linhas de 16px (leading-4): nome e função.
+const TEXT_HEIGHT = 32
+const TEXT_WIDTH = FLOW_GEOMETRY.nodeWidth - TEXT_X_OFFSET - TEXT_RIGHT_INSET
 const SUMMARY_DY = 62
 const SUMMARY_ICON_SIZE = 14
 const SUMMARY_ICON_STROKE = 1.2
@@ -54,6 +57,8 @@ const emit = defineEmits<{
 
 const roster = useRoster()
 const left = computed(() => props.node.x - FLOW_GEOMETRY.nodeWidth / 2)
+const name = computed(() => roster.nameOf(props.node.agent))
+const role = computed(() => roster.profileOf(props.node.agent)?.role ?? '')
 const top = computed(() => props.node.y - FLOW_GEOMETRY.nodeHeight / 2)
 const hasProblem = computed(() => (props.problems?.length ?? 0) > 0)
 const summaryY = computed(() => top.value + SUMMARY_DY - SUMMARY_ICON_SIZE / 2 - 1)
@@ -64,7 +69,7 @@ const pillX = computed(() => left.value + FLOW_GEOMETRY.nodeWidth - LEADER_PILL.
   <g
     role="button"
     tabindex="0"
-    :aria-label="roster.nameOf(node.agent)"
+    :aria-label="name"
     :class="NODE_GROUP_CLASSES"
     @pointerdown="emit('grab', $event)"
     @pointerenter="emit('hover', true)"
@@ -105,8 +110,13 @@ const pillX = computed(() => left.value + FLOW_GEOMETRY.nodeWidth - LEADER_PILL.
     <foreignObject :x="left + PORTRAIT_INSET" :y="top + (FLOW_GEOMETRY.nodeHeight - PORTRAIT_SIZE) / 2" :width="PORTRAIT_SIZE" :height="PORTRAIT_SIZE">
       <AgentPortrait :who="node.agent" :size="PORTRAIT_SIZE" live animated />
     </foreignObject>
-    <text :x="left + TEXT_X_OFFSET" :y="top + NAME_DY" class="fill-ink text-control font-semibold">{{ roster.nameOf(node.agent) }}</text>
-    <text :x="left + TEXT_X_OFFSET" :y="top + ROLE_DY" class="fill-muted text-small">{{ roster.profileOf(node.agent)?.role ?? '' }}</text>
+    <!-- HTML em vez de <text>: o SVG não corta texto longo com reticências. Com problema, vale a dica do nó. -->
+    <foreignObject :x="left + TEXT_X_OFFSET" :y="top + TEXT_TOP" :width="TEXT_WIDTH" :height="TEXT_HEIGHT">
+      <div class="select-none">
+        <div class="truncate text-control leading-4 font-semibold text-ink" :title="hasProblem ? undefined : name">{{ name }}</div>
+        <div class="truncate text-small leading-4 text-muted" :title="hasProblem ? undefined : role">{{ role }}</div>
+      </div>
+    </foreignObject>
     <g :transform="`translate(${left + TEXT_X_OFFSET} ${summaryY})`">
       <path :d="INSTANCES_ICON" fill="none" class="stroke-muted" :stroke-width="SUMMARY_ICON_STROKE" />
       <text :x="SUMMARY_TEXT.x" :y="SUMMARY_TEXT.y" class="fill-ink font-mono text-tiny">{{ config.instances }}</text>

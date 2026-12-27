@@ -1,16 +1,18 @@
 use std::fs;
 use std::path::Path;
-use std::sync::{Mutex, MutexGuard};
+use std::sync::{Mutex, MutexGuard, PoisonError};
 use std::time::Duration;
 
 use rusqlite::{Connection, OpenFlags};
 
 use super::error::{classify, DbError, DbProblem};
-use super::bootstrap::{init_schema, recover_interrupted_runs};
+use super::bootstrap::{init_schema, purge_old_history, recover_interrupted_runs};
 use super::usage_analytics::reprice_flawed_usage;
 
 pub const DB_FILE: &str = "vokia.db";
 const BUSY_TIMEOUT: Duration = Duration::from_millis(5000);
+// O padrão do rusqlite (16) não cobre as consultas de uma única abertura de tela.
+const STATEMENT_CACHE_CAPACITY: usize = 128;
 
 pub struct Db {
     writer: Mutex<Connection>,
@@ -44,8 +46,10 @@ impl Db {
             .map_err(|error| classify(&path, error))?;
         conn.pragma_update(None, "foreign_keys", true)
             .map_err(|error| classify(&path, error))?;
-        init_schema(&mut conn).map_err(|error| classify(&path, error))?;
+        conn.set_prepared_statement_cache_capacity(STATEMENT_CACHE_CAPACITY);
+        init_schema(&mut conn, &path)?;
         recover_interrupted_runs(&conn).map_err(|error| classify(&path, error))?;
+        purge_old_history(&conn, chrono::Utc::now().timestamp_millis()).map_err(|error| classify(&path, error))?;
         reprice_flawed_usage(&mut conn).map_err(|error| classify(&path, error))?;
 
         let reader = Connection::open_with_flags(
@@ -68,6 +72,7 @@ impl Db {
         reader
             .pragma_update(None, "query_only", true)
             .map_err(|error| classify(&path, error))?;
+        reader.set_prepared_statement_cache_capacity(STATEMENT_CACHE_CAPACITY);
 
         Ok(Db {
             writer: Mutex::new(conn),
@@ -76,18 +81,32 @@ impl Db {
     }
 
     pub(crate) fn conn(&self) -> Result<MutexGuard<'_, Connection>, DbError> {
-        self.writer.lock().map_err(|_| DbError::Poisoned)
+        recovered(&self.writer)
     }
 
     pub(crate) fn read_conn(&self) -> Result<MutexGuard<'_, Connection>, DbError> {
-        self.reader.lock().map_err(|_| DbError::Poisoned)
+        recovered(&self.reader)
     }
 
     pub(crate) fn checkpoint_wal(&self) {
-        if let Ok(conn) = self.writer.lock() {
+        if let Ok(conn) = self.conn() {
             let _ = conn.execute_batch("PRAGMA optimize; PRAGMA wal_checkpoint(TRUNCATE);");
         }
     }
+}
+
+// Um pânico com a conexão tomada não estraga o banco: a transação aberta se desfaz ao sair de escopo.
+// O que tiver sobrado aberto à mão é desfeito aqui; se nem isso der certo, a conexão é mesmo inconsistente.
+fn recovered(connection: &Mutex<Connection>) -> Result<MutexGuard<'_, Connection>, DbError> {
+    let guard = match connection.lock() {
+        Ok(guard) => return Ok(guard),
+        Err(poisoned) => PoisonError::into_inner(poisoned),
+    };
+    if !guard.is_autocommit() {
+        guard.execute_batch("ROLLBACK").map_err(|_| DbError::Poisoned)?;
+    }
+    connection.clear_poison();
+    Ok(guard)
 }
 
 pub struct DbState(Result<Db, DbProblem>);

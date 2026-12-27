@@ -4,6 +4,16 @@ use crate::i18n::{text, Locale};
 
 use super::common::obj_schema;
 
+pub(in crate::commands::dispatcher) fn schema_steer_ephemeral_turn(_locale: Locale) -> Value {
+    obj_schema(
+        json!({
+            "roomId": { "type": "string" },
+            "text": { "type": "string" },
+        }),
+        &["roomId", "text"],
+    )
+}
+
 pub(in crate::commands::dispatcher) fn schema_list_agents(_locale: Locale) -> Value {
     obj_schema(json!({ "agent": { "type": "string" } }), &[])
 }
@@ -360,6 +370,10 @@ pub(in crate::commands::dispatcher) fn schema_memory_graph_save(_locale: Locale)
             "cardId": { "type": ["string", "null"] },
             "author": { "type": ["string", "null"] },
             "wing": { "type": ["string", "null"] },
+            "room": { "type": ["string", "null"] },
+            "supersedeId": { "type": ["integer", "null"] },
+            "keywords": { "type": "array", "items": { "type": "string" } },
+            "relations": { "type": "array", "items": { "type": "object" } },
         }),
         &["projectId", "fact"],
     )

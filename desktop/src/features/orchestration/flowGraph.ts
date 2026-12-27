@@ -61,7 +61,7 @@ export type PortSide = (typeof PORT_SIDES)[number]
 export const GATEWAY_SIZE = 40
 
 export const FLOW_GEOMETRY = {
-  nodeWidth: 168,
+  nodeWidth: 196,
   nodeHeight: 76,
   rowGap: 72,
   margin: 32,

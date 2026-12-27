@@ -89,12 +89,21 @@ impl World {
     }
 
     pub(super) fn project(&self, name: &str) -> i64 {
+        self.project_at(name, &format!("C:/projetos/{name}"))
+    }
+
+    // Projeto na pasta do teste: arquivo gravado ali não sai do projeto e não pede confirmação.
+    pub(super) fn project_in_dir(&self, name: &str) -> i64 {
+        self.project_at(name, &self.dir.to_string_lossy())
+    }
+
+    pub(super) fn project_at(&self, name: &str, path: &str) -> i64 {
         self.db()
             .insert_project(&NewProject {
                 name,
                 symbol: "folder",
                 description: "",
-                path: &format!("C:/projetos/{name}"),
+                path,
                 origin_kind: "folder",
                 origin_repo: None,
             })
@@ -130,11 +139,19 @@ impl World {
         project_id: i64,
         scope: ToolScope,
     ) -> Caller {
+        self.register(id, name, project_id, scope, None)
+    }
+
+    pub(super) fn agent_in_room(&self, id: &str, name: &str, project_id: i64, room_id: &str) -> Caller {
+        self.register(id, name, project_id, ToolScope::Coordinator, Some(room_id.to_string()))
+    }
+
+    fn register(&self, id: &str, name: &str, project_id: i64, scope: ToolScope, room_id: Option<String>) -> Caller {
         let slot = ExchangeSlot::default();
         let token = self
             .server
             .register(Binding {
-                room_id: None,
+                room_id,
                 project_id,
                 agent: Agent::from_stored(id).expect("agente"),
                 agent_name: name.to_string(),
@@ -1372,15 +1389,46 @@ fn comandos_de_entrega_respondem_pelo_commands_call_em_listas_vazias_e_erros_loc
     assert_eq!(status["hasWorktree"], false);
 
     let pr = world.command(&argo, "check_card_pr", json!({ "projectId": project, "itemId": id }));
-    assert!(!pr.is_error, "{}", pr.text);
-    let pr: Value = serde_json::from_str(&pr.text).unwrap();
-    assert_eq!(pr["ghAvailable"], false);
-    assert_eq!(pr["ghReason"], crate::i18n::text(locale, "orchestrator.prWatch.ghMissing"));
+    // Depende da máquina: com `gh` pronto o erro é a falta do PR; sem ele o relatório explica o motivo.
+    if pr.is_error {
+        assert!(pr.text.contains(crate::i18n::text(locale, "orchestrator.prWatch.noPrNorBranch")), "{}", pr.text);
+    } else {
+        let pr: Value = serde_json::from_str(&pr.text).unwrap();
+        let reasons = ["orchestrator.prWatch.ghMissing", "orchestrator.prWatch.ghNotAuthenticated"];
+        assert!(reasons.iter().any(|key| pr["ghReason"] == crate::i18n::text(locale, key)), "{pr}");
+    }
 
     let accepted = world.command(&argo, "accept_card_review", json!({ "projectId": project, "itemId": id }));
     assert!(!accepted.is_error, "{}", accepted.text);
     let card = &world.cards(project)[0];
     assert!(card.activity.iter().any(|entry| entry.text.contains(&id)), "{:?}", card.activity);
+}
+
+#[test]
+fn status_das_instrucoes_mostra_as_secoes_que_ficaram_de_fora() {
+    let world = world();
+    let root = world.dir.join("projeto-instrucoes");
+    std::fs::create_dir_all(&root).unwrap();
+    std::fs::write(root.join("CLAUDE.md"), format!("# Regras\ncurtas\n## Enorme\n{}\n", "x".repeat(60_000))).unwrap();
+    let project = world
+        .db()
+        .insert_project(&NewProject {
+            name: "instrucoes",
+            symbol: "folder",
+            description: "",
+            path: &root.to_string_lossy(),
+            origin_kind: "folder",
+            origin_repo: None,
+        })
+        .unwrap()
+        .id;
+    let argo = world.agent("argo", "Argo", project);
+    let status = world.command(&argo, "project_instructions_status", json!({ "projectId": project }));
+    assert!(!status.is_error, "{}", status.text);
+    let files: Value = serde_json::from_str(&status.text).unwrap();
+    assert_eq!(files[0]["file"], "CLAUDE.md");
+    assert_eq!(files[0]["truncated"], true);
+    assert_eq!(files[0]["omittedSections"], json!(["Enorme"]));
 }
 
 #[test]
@@ -1458,6 +1506,22 @@ fn configure_connector_pelo_commands_call_valida_nome_e_id_com_erros_localizados
     let project = world.project("a");
     let argo = world.agent("argo", "Argo", project);
     let locale = crate::i18n::locale_from_app(world.app.handle());
+
+    // Sem Bypass, configure_connector exige confirmação explícita do usuário.
+    let pending = world.command(&argo, "configure_connector", json!({ "name": "Docs", "command": "npx" }));
+    assert!(!pending.is_error, "{}", pending.text);
+    assert!(pending.text.contains("awaiting_user_confirmation"), "{}", pending.text);
+
+    world
+        .app
+        .state::<crate::state::AppState>()
+        .permissions
+        .set_mode(
+            world.app.handle(),
+            crate::permissions::ExecutionOrigin::project(project),
+            crate::permissions::ExecutionMode::Bypass,
+        )
+        .expect("bypass");
 
     let nameless = world.command(&argo, "configure_connector", json!({ "name": "  " }));
     assert!(nameless.is_error);

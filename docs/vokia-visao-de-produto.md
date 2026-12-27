@@ -197,7 +197,7 @@ O núcleo fica em `orchestrator/` (turnos, sessões, fluxo, continuação) e `or
 |---|---|
 | **Planejamento** | Os agentes só leem e apresentam o plano; nada é alterado. |
 | **Manual** | Cada pedido de permissão espera a sua decisão. |
-| **Auto** (padrão) | Lê, edita, testa, compila e encadeia comandos no projeto sem perguntar. Só pergunta o que pede atenção: apagar ou descartar trabalho sem volta, enviar ao remoto ou publicar, instalar pacotes novos, baixar da internet por comando, administrar o sistema e sair da pasta do projeto (regras em `permissions/command_risk.rs` e `tool_risk.rs`). |
+| **Auto** (padrão) | Lê em qualquer pasta (menos credenciais, como `.ssh` e `.env` de fora do projeto) e edita, testa, compila e encadeia comandos no projeto sem perguntar. Só pergunta o que pede atenção: apagar ou descartar trabalho sem volta, enviar ao remoto ou publicar, instalar pacotes novos, baixar da internet por comando, administrar o sistema e alterar algo fora da pasta do projeto (regras em `permissions/command_risk.rs` e `tool_risk.rs`). |
 | **Bypass total** | Aprova tudo sozinho. Exige confirmação e mostra aviso. |
 
 - O modo de execução é o único controle de permissão: não existe nível de acesso separado no projeto. O modo padrão do projeto é escolhido na criação (Auto) e fica salvo; cada canal, card ou thread pode ter o seu até o app fechar.
@@ -292,7 +292,7 @@ O app é **todo local**: roda, guarda dados e executa os agentes só na máquina
 
 - **Sidebar única (esquerda):** seletor de projeto (um ou todos), Nova thread, busca, Inbox, canais e threads com indicador de não lidos (guardado no banco), filtro, canais arquivados, terminais, configurações e **Uso dos planos** por provedor (janela de 5 h e semana, renovação e ritmo).
 - **Páginas do projeto (direita):** Tasks, Agentes, Artefatos, Diff & review, arquivos e as demais, numa ilha que pode ser fixada ou encaixada sob o painel de arquivos.
-- **Painel lateral** (`Ctrl+Shift+B`): abre arquivos, artefatos, protótipos, Diff & review e terminais em abas ao lado da conversa. Cards, arquivos e artefatos citados numa mensagem abrem ali.
+- **Painel lateral** (`Ctrl+Shift+B`): abre arquivos, artefatos, protótipos, Diff & review e terminais em abas ao lado da conversa ou da página de Terminais. Cards, arquivos e artefatos citados numa mensagem abrem ali.
 - **Barra superior:** onde você está (projeto e página) e **Manter acordado**, que impede a suspensão do computador por um tempo, enquanto houver agente trabalhando ou sempre.
 
 ### 7.2 Barra de ação (inferior)
@@ -574,6 +574,7 @@ Visão que continua valendo, com o requisito em `docs/backlog/` quando existe:
 - [Adaptadores e streaming dos provedores (Claude, Codex, ACP)](diagramas/adaptadores-provedores.mmd)
 - [Modelo de dados SQLite](diagramas/modelo-dados-sqlite.mmd)
 - [Barra de ação](diagramas/barra-de-acao.mmd)
+- [Estados do agente e da interface](diagramas/estados-do-agente.mmd) · [cobertura e código a adaptar](propostas/estados-visuais.md)
 - [Mapa de evolução do Roadmap](diagramas/mapa-roadmap.mmd)
 
 ## 14. Riscos

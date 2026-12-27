@@ -14,6 +14,7 @@ use tokio::net::TcpListener;
 use tokio::sync::oneshot;
 
 use super::config::{StdioMcpServerConfig, VokiaMcpBridge, BEARER_PREFIX};
+use super::process::{INITIALIZE, INITIALIZED};
 use super::state::RelayState;
 use crate::i18n::{self, Locale};
 use crate::mcp::{McpError, SERVER_NAME};
@@ -81,23 +82,23 @@ async fn handle_post_mcp(
     headers: HeaderMap,
     body: Body,
 ) -> Response {
-    let bridge = match state.authorize(&headers) {
-        Ok(bridge) => bridge,
+    let session = match state.authorize(&headers) {
+        Ok(session) => session,
         Err(status) => return status.into_response(),
     };
     let Ok(bytes) = to_bytes(body, MAX_BODY_BYTES).await else {
         return StatusCode::PAYLOAD_TOO_LARGE.into_response();
     };
     if server == SERVER_NAME {
-        return match bridge {
+        return match session.bridge {
             Some(bridge) => forward_to_vokia_bridge(&state, &bridge, &bytes).await,
             None => StatusCode::NOT_FOUND.into_response(),
         };
     }
-    relay_to_stdio_server(&state, &server, &bytes).await
+    relay_to_stdio_server(&state, &server, &session.id, &bytes).await
 }
 
-async fn relay_to_stdio_server(state: &RelayState, server: &str, bytes: &[u8]) -> Response {
+async fn relay_to_stdio_server(state: &RelayState, server: &str, session: &str, bytes: &[u8]) -> Response {
     let Some(cfg) = state.stdio_config(server) else {
         return StatusCode::NOT_FOUND.into_response();
     };
@@ -111,17 +112,45 @@ async fn relay_to_stdio_server(state: &RelayState, server: &str, bytes: &[u8]) -
         );
     };
     let id = payload.get("id").cloned().unwrap_or(Value::Null);
-    let client = match state.stdio_client(server, &cfg).await {
-        Ok(client) => client,
-        Err(error) => {
-            return jsonrpc_error(StatusCode::BAD_GATEWAY, id, JSONRPC_SERVER_ERROR, &error)
+    match exchange_with_stdio(state, &cfg, session, &payload).await {
+        Ok(Some(mut reply)) => {
+            reply["id"] = id;
+            Json(reply).into_response()
         }
-    };
-    match client.send(&payload).await {
-        Ok(Some(reply)) => Json(reply).into_response(),
-        Ok(None) => StatusCode::NO_CONTENT.into_response(),
+        Ok(None) => StatusCode::ACCEPTED.into_response(),
         Err(error) => jsonrpc_error(StatusCode::BAD_GATEWAY, id, JSONRPC_SERVER_ERROR, &error),
     }
+}
+
+async fn exchange_with_stdio(
+    state: &RelayState,
+    cfg: &StdioMcpServerConfig,
+    session: &str,
+    payload: &Value,
+) -> Result<Option<Value>, String> {
+    let client = state.stdio_client(cfg).await?;
+    match payload.get("method").and_then(Value::as_str) {
+        Some(INITIALIZE) => {
+            let params = payload.get("params").cloned().unwrap_or_else(|| json!({}));
+            state.remember_initialize(&cfg.name, params.clone()).await;
+            client.initialize(session, &params).await.map(Some)
+        }
+        // O relay já avisou o processo quando a apresentação terminou.
+        Some(INITIALIZED) => Ok(None),
+        _ => {
+            if let Some(params) = state.initialize_params(&cfg.name).await {
+                client.initialize(session, &params).await?;
+            }
+            client.send(session, payload).await
+        }
+    }
+}
+
+fn request_id(body: &[u8]) -> Value {
+    serde_json::from_slice::<Value>(body)
+        .ok()
+        .and_then(|request| request.get("id").cloned())
+        .unwrap_or(Value::Null)
 }
 
 async fn forward_to_vokia_bridge(
@@ -147,16 +176,13 @@ async fn forward_to_vokia_bridge(
             );
             return jsonrpc_error(
                 StatusCode::BAD_GATEWAY,
-                Value::Null,
+                request_id(body),
                 JSONRPC_SERVER_ERROR,
                 &message,
             );
         }
     };
     let status = StatusCode::from_u16(resp.status().as_u16()).unwrap_or(StatusCode::BAD_GATEWAY);
-    if status == StatusCode::NO_CONTENT {
-        return StatusCode::NO_CONTENT.into_response();
-    }
     let bytes = resp.bytes().await.unwrap_or_default();
     if bytes.is_empty() {
         return status.into_response();

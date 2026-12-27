@@ -4,10 +4,10 @@ use tauri::AppHandle;
 
 use crate::events::Agent;
 use crate::i18n::{format, locale_from_app, text, Locale};
-use crate::orchestrator::command_consent;
 use crate::permissions::ExecutionOrigin;
 
-use super::catalog::COMMANDS;
+use super::catalog::{BLOCKING_COMMANDS, COMMANDS};
+use super::guard;
 use super::policy::{CommandMeta, CommandPolicy};
 use super::scope::Scope;
 use super::routes;
@@ -77,29 +77,28 @@ pub async fn dispatch_for_project(
         return Some(Err(error));
     }
     if let Some(agent) = caller {
-        if command.policy == CommandPolicy::ConfirmByUser {
-            let project_id = bound_project_id
-                .or_else(|| arguments.get("projectId").and_then(Value::as_i64))
-                .unwrap_or(0);
-            let origin = ExecutionOrigin { project_id, ..origin.cloned().unwrap_or_default() };
-            if let Some(pending) =
-                command_consent::pending_confirmation(app, agent, &origin, canonical, &arguments)
-            {
-                return Some(pending);
-            }
-            return Some(run(app, caller, bound_project_id, canonical, arguments).await);
+        let project_id = bound_project_id
+            .or_else(|| arguments.get("projectId").and_then(Value::as_i64))
+            .unwrap_or(0);
+        let screen = ExecutionOrigin { project_id, ..origin.cloned().unwrap_or_default() };
+        if let Some(outcome) = guard::blocked(app, agent, &screen, command, &arguments) {
+            return Some(outcome);
         }
+        return Some(run(app, caller, bound_project_id, Some(&screen), canonical, arguments).await);
     }
-    Some(run(app, caller, bound_project_id, canonical, arguments).await)
+    Some(run(app, caller, bound_project_id, origin, canonical, arguments).await)
 }
 
 pub(crate) async fn run_approved(
     app: &AppHandle,
+    agent: &Agent,
     project_id: i64,
+    origin: &ExecutionOrigin,
     name: &str,
     arguments: Value,
 ) -> Result<Value, String> {
-    run(app, None, Some(project_id), name, arguments).await
+    let bound_project = (project_id > 0).then_some(project_id);
+    run(app, Some(agent), bound_project, Some(origin), name, arguments).await
 }
 
 pub(super) fn cross_project_error(locale: Locale, command_name: &str, bound: i64, pid: i64) -> String {
@@ -160,17 +159,45 @@ pub(super) async fn run(
     app: &AppHandle,
     caller: Option<&Agent>,
     bound_project_id: Option<i64>,
+    origin: Option<&ExecutionOrigin>,
     name: &str,
     arguments: Value,
 ) -> Result<Value, String> {
     let locale = locale_from_app(app);
-    run_inner(app, caller, bound_project_id, name, arguments)
-        .await
+    let outcome = if BLOCKING_COMMANDS.contains(&name) {
+        run_on_blocking_thread(app, caller, bound_project_id, origin, name, arguments).await?
+    } else {
+        run_inner(app, caller, bound_project_id, origin, name, arguments).await
+    };
+    outcome
         .map_err(|error| {
             let misused = matches!(error, DispatchError::Parse(_));
             let message = error.localized(locale);
             if misused { attach_schema_context(message, name, locale) } else { message }
         })
+}
+
+// Git, `gh`, verificações e varredura de arquivos levam segundos: no runtime assíncrono, segurariam streaming, prazos e
+// os outros agentes.
+async fn run_on_blocking_thread(
+    app: &AppHandle,
+    caller: Option<&Agent>,
+    bound_project_id: Option<i64>,
+    origin: Option<&ExecutionOrigin>,
+    name: &str,
+    arguments: Value,
+) -> Result<Result<Value, DispatchError>, String> {
+    let (worker, caller, origin) = (app.clone(), caller.cloned(), origin.cloned());
+    let command = name.to_string();
+    let runtime = tokio::runtime::Handle::current();
+    tokio::task::spawn_blocking(move || {
+        runtime.block_on(run_inner(&worker, caller.as_ref(), bound_project_id, origin.as_ref(), &command, arguments))
+    })
+    .await
+    .map_err(|error| {
+        let fields = [("command", name), ("error", &error.to_string())];
+        format(locale_from_app(app), "dispatcher.errors.taskFailed", &fields)
+    })
 }
 
 fn attach_schema_context(message: String, name: &str, locale: Locale) -> String {
@@ -185,20 +212,17 @@ fn attach_schema_context(message: String, name: &str, locale: Locale) -> String 
     if !has_props {
         return message;
     }
-    let schema_json = serde_json::to_string_pretty(&schema).unwrap_or_else(|_| schema.to_string());
-    let header = match locale {
-        Locale::PtBr => format!("Schema esperado para `{name}` (envie apenas os campos necessários):"),
-        Locale::EnUs => format!("Expected schema for `{name}` (send only the fields you need):"),
-    };
-    format!("{message}\n\n{header}\n{schema_json}")
+    let header = format(locale, "dispatcher.errors.expectedSchema", &[("command", name)]);
+    format!("{message}\n\n{header}\n{schema}")
 }
 
 pub(super) async fn run_inner(
     app: &AppHandle,
     caller: Option<&Agent>,
     bound_project_id: Option<i64>,
+    origin: Option<&ExecutionOrigin>,
     name: &str,
     arguments: Value,
 ) -> Result<Value, DispatchError> {
-    routes::run_command(routes::CommandCall { app, caller, bound_project_id, name, arguments }).await
+    routes::run_command(routes::CommandCall { app, caller, bound_project_id, origin, name, arguments }).await
 }

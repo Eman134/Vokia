@@ -24,7 +24,7 @@ pub(super) fn search_messages_fts(
     scope: &MessageScope<'_>,
     fetch_limit: usize,
 ) -> Result<Vec<RawMessageRow>, DbError> {
-    let mut stmt = conn.prepare(
+    let mut stmt = conn.prepare_cached(
         "SELECT m.id, m.project_id, m.from_agent, m.to_agent, m.text, m.created_at, \
                 m.channel_id, m.item_id, m.task_result \
          FROM search_messages_fts f \
@@ -120,7 +120,7 @@ pub(super) fn search_messages_like(
     sql.push_str(&format!(" ORDER BY m.created_at DESC, m.id DESC LIMIT ?{limit_idx}"));
     bind_values.push(SqlValue::Integer(fetch_limit as i64));
 
-    let mut stmt = conn.prepare(&sql)?;
+    let mut stmt = conn.prepare_cached(&sql)?;
     let rows = stmt.query_map(rusqlite::params_from_iter(bind_values), decode_message_row)?;
     Ok(rows.collect::<rusqlite::Result<Vec<_>>>()?)
 }

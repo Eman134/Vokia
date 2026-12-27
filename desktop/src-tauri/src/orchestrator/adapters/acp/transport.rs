@@ -5,10 +5,11 @@ use std::sync::{Arc, Mutex as StdMutex, PoisonError};
 use std::time::Duration;
 
 use serde_json::{json, Value as Json};
-use tokio::io::{AsyncBufReadExt, AsyncWriteExt, BufReader};
+use tokio::io::{AsyncWriteExt, BufReader};
 use tokio::sync::{mpsc, oneshot, Mutex as AsyncMutex};
 
 use crate::claude::{kill_process_tree, ClaudeError};
+use crate::line_reader::LossyLines;
 use crate::orchestrator::session_pool::NO_PID;
 use crate::silent_process::SilentChildStdin;
 
@@ -128,7 +129,7 @@ impl AcpTransport {
         if let Some(err_stream) = stderr {
             let tail_ref = Arc::clone(&stderr_tail);
             tokio::spawn(async move {
-                let mut lines = BufReader::new(err_stream).lines();
+                let mut lines = LossyLines::new(BufReader::new(err_stream));
                 while let Ok(Some(line)) = lines.next_line().await {
                     let trimmed = line.trim();
                     if trimmed.is_empty() {
@@ -147,7 +148,7 @@ impl AcpTransport {
         let alive_reader = Arc::clone(&alive);
         let tail_for_reader = Arc::clone(&stderr_tail);
         tokio::spawn(async move {
-            let mut lines = BufReader::new(stdout).lines();
+            let mut lines = LossyLines::new(BufReader::new(stdout));
             while let Ok(Some(line)) = lines.next_line().await {
                 let trimmed = line.trim();
                 if trimmed.is_empty() {

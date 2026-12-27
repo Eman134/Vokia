@@ -88,7 +88,7 @@ pub(super) fn append_referenced_messages(app: &AppHandle, project_id: i64, text:
         .filter_map(|(label, time, id)| {
             let msg = db
                 .find_message_by_ref(project_id, time, id)
-                .inspect_err(|error| eprintln!("[message_refs] falha ao buscar {label}: {error}"))
+                .inspect_err(|error| crate::diagnostics::log_warn!("[message_refs] falha ao buscar {label}: {error}"))
                 .ok()
                 .flatten()?;
             Some(referenced_block(

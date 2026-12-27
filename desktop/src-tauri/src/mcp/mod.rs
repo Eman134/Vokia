@@ -106,6 +106,10 @@ mod issue_sync_tests;
 mod decision_tests;
 
 #[cfg(test)]
+#[path = "../../tests/mcp_thread_origin_tests.rs"]
+mod thread_origin_tests;
+
+#[cfg(test)]
 #[path = "../../tests/mcp_firecrawl_tests.rs"]
 mod firecrawl_tests;
 

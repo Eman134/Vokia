@@ -5,6 +5,7 @@ import BypassWarning from '../../permissions/BypassWarning.vue'
 import { EXECUTION_MODE_ICONS } from '../../permissions/executionModeIcons'
 import ExecutionModeMenu from '../../permissions/ExecutionModeMenu.vue'
 import { EXECUTION_MODE_INFO, type ExecutionMode } from '../../permissions/executionModes'
+import { executionTargetScopeKey } from '../../permissions/executionTarget'
 import { useActiveExecutionTarget } from '../../permissions/useActiveExecutionTarget'
 import { useExecutionMode } from '../../permissions/useExecutionMode'
 import UiButton from '../../../ui/UiButton.vue'
@@ -20,6 +21,8 @@ const mode = computed(() => (target.value ? store.modeForTarget(target.value) : 
 const current = computed(() => EXECUTION_MODE_INFO[mode.value])
 const currentIcon = computed(() => EXECUTION_MODE_ICONS[mode.value])
 const buttonLabel = computed(() => t('team.executionMode.buttonLabel', { label: current.value.label }))
+const scopeLabel = computed(() => t(executionTargetScopeKey(target.value)))
+const canReset = computed(() => target.value !== null && store.hasScreenOverride(target.value))
 const warningOpen = ref(false)
 const rootRef = ref<HTMLElement>()
 const triggerRef = ref<{ $el: HTMLElement } | null>(null)
@@ -53,6 +56,11 @@ function close(): void {
 
 function applyMode(next: ExecutionMode): void {
   if (target.value !== null) store.setForTarget(target.value, next)
+}
+
+function resetMode(): void {
+  close()
+  if (target.value !== null) store.clearScreenOverride(target.value)
 }
 
 function select(next: ExecutionMode): void {
@@ -89,7 +97,7 @@ onUnmounted(() => {
       variant="quiet"
       size="sm"
       class="relative w-7 px-0"
-      :class="[mode === 'bypass' ? 'text-danger' : 'text-muted hover:text-ink', modeAnimating && 'mode-shake']"
+      :class="[current.colorClass, modeAnimating && 'mode-shake']"
       :aria-label="buttonLabel"
       :title="buttonLabel"
       aria-haspopup="listbox"
@@ -109,9 +117,12 @@ onUnmounted(() => {
       align="left"
       :list-id="listId"
       :anchor="rootRef"
+      :scope-label="scopeLabel"
+      :can-reset="canReset"
       @select="select"
+      @reset="resetMode"
     />
-    <BypassWarning v-model:open="warningOpen" @accept="acceptWarning" />
+    <BypassWarning v-model:open="warningOpen" scope="screen" @accept="acceptWarning" />
   </div>
 </template>
 

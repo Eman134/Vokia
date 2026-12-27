@@ -9,11 +9,9 @@ import {
   type CardTitleOf,
   type CriterionTextOf,
 } from './activitySummary'
+import { useToolGroupingDelay } from './activity/useToolGroupingDelay'
 import ActivityRow from './ActivityRow.vue'
 import { INK_FOCUS_CLASSES } from '../../ui/handDrawn'
-
-const COMPACT_THRESHOLD = 3
-const MAX_TRAILING_RUNNING = 2
 
 const props = defineProps<{
   tools: readonly ToolActivity[]
@@ -26,35 +24,21 @@ const props = defineProps<{
 const expanded = ref(false)
 const listId = useId()
 
+function rowsOf(tools: readonly ToolActivity[]): ActivityRowModel[] {
+  return activityRows(tools, props.cardTitleOf, props.agentNameOf, props.criterionTextOf)
+}
+
+const groupedCount = useToolGroupingDelay(() => props.tools, rowsOf)
+
 const split = computed(() => {
-  if (props.rows.length < COMPACT_THRESHOLD) {
+  if (groupedCount.value === 0) {
     return { compactedRows: [] as ActivityRowModel[], summary: '', activeRows: props.rows }
   }
-  let trailing = 0
-  for (let i = props.tools.length - 1; i >= 0 && trailing < MAX_TRAILING_RUNNING; i -= 1) {
-    if (props.tools[i]?.status === 'running') {
-      trailing += 1
-    } else {
-      break
-    }
-  }
-  const compactedTools = trailing > 0 ? props.tools.slice(0, props.tools.length - trailing) : props.tools
-  const activeTools = trailing > 0 ? props.tools.slice(-trailing) : []
-
-  // Nunca engole um comando em execução no resumo recolhido: só compacta quando há
-  // pelo menos COMPACT_THRESHOLD ferramentas concluídas antes das que estão rodando.
-  if (compactedTools.length >= COMPACT_THRESHOLD) {
-    return {
-      compactedRows: activityRows(compactedTools, props.cardTitleOf, props.agentNameOf, props.criterionTextOf),
-      summary: activitySentence(compactedTools),
-      activeRows: activityRows(activeTools, props.cardTitleOf, props.agentNameOf, props.criterionTextOf),
-    }
-  }
-
+  const compactedTools = props.tools.slice(0, groupedCount.value)
   return {
-    compactedRows: [] as ActivityRowModel[],
-    summary: '',
-    activeRows: props.rows,
+    compactedRows: rowsOf(compactedTools),
+    summary: activitySentence(compactedTools),
+    activeRows: rowsOf(props.tools.slice(groupedCount.value)),
   }
 })
 </script>

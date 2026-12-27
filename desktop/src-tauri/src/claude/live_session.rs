@@ -5,6 +5,7 @@ use std::process::Stdio;
 use std::time::{Duration, Instant};
 
 use tokio::io::{AsyncBufReadExt, AsyncWriteExt, BufReader, Lines};
+use tokio::sync::mpsc;
 use tokio::task::JoinHandle;
 use tokio::time::timeout;
 
@@ -14,7 +15,8 @@ use super::console::{tool_summary, ConsoleKind, ConsoleLine, ConsoleParser};
 use super::control::{parse_control_request, ControlRequest, PermissionRequest, PermissionVerdict};
 use super::error::ClaudeError;
 use super::session_cost::SessionCost;
-use super::stream::{into_reply, CliResponse, RateLimits, Reply, StreamAccumulator};
+use super::stream::{into_reply, CliResponse, RateLimits, Reply, StreamAccumulator, TurnUsage};
+use super::turn_meter::TurnMeter;
 use crate::mcp::{ExchangeSlot, McpSession};
 use crate::silent_process::{
     spawn_silent, SilentChild, SilentChildStderr, SilentChildStdin, SilentChildStdout,
@@ -40,6 +42,7 @@ pub struct LiveSession {
     stderr_tail: Option<JoinHandle<String>>,
     mcp: Option<McpSession>,
     cost: SessionCost,
+    meter: TurnMeter,
 }
 
 impl LiveSession {
@@ -99,11 +102,17 @@ impl LiveSession {
             stderr_tail: Some(tokio::spawn(read_stderr_tail(stderr))),
             mcp,
             cost: SessionCost::default(),
+            meter: TurnMeter::default(),
         })
     }
 
     pub fn exchange_slot(&self) -> Option<&ExchangeSlot> {
         self.mcp.as_ref().map(McpSession::slot)
+    }
+
+    // Consumo do turno que terminou em erro; o que deu certo já leva o uso na resposta.
+    pub fn take_partial_usage(&mut self) -> Option<TurnUsage> {
+        std::mem::take(&mut self.meter).partial()
     }
 
     pub fn session_id(&self) -> Option<&str> {
@@ -114,9 +123,28 @@ impl LiveSession {
         self.child.id()
     }
 
+    #[cfg_attr(not(test), allow(dead_code))]
     pub async fn send<D, F, O, A>(
         &mut self,
         message: &str,
+        decide: D,
+        observe: O,
+        on_activity: A,
+    ) -> Result<Reply, ClaudeError>
+    where
+        D: Fn(PermissionRequest) -> F,
+        F: Future<Output = PermissionVerdict>,
+        O: FnMut(ConsoleLine),
+        A: FnMut(TurnActivity),
+    {
+        self.send_with_steer(message, None, decide, observe, on_activity)
+            .await
+    }
+
+    pub async fn send_with_steer<D, F, O, A>(
+        &mut self,
+        message: &str,
+        steer_rx: Option<&mut mpsc::UnboundedReceiver<String>>,
         decide: D,
         mut observe: O,
         mut on_activity: A,
@@ -128,32 +156,24 @@ impl LiveSession {
         A: FnMut(TurnActivity),
     {
         let (response, limits, activity) = self
-            .exchange(message, decide, &mut observe, &mut on_activity)
+            .exchange(message, steer_rx, decide, &mut observe, &mut on_activity)
             .await?;
         if !response.session_id.is_empty() {
             self.session_id = Some(response.session_id.clone());
         }
+        // O acumulado avança também na falha: senão o próximo turno pagaria de novo por este.
+        let turn_cost = response.reported_cost().map(|total| self.cost.turn_cost(total));
+        self.meter.set_cost(turn_cost);
         let mut reply = into_reply(response, limits)?;
         reply.activity = activity;
         if let Some(usage) = reply.usage.as_mut() {
-            usage.cost_usd = usage.cost_usd.map(|total| self.cost.turn_cost(total));
+            usage.cost_usd = turn_cost;
+            self.meter.stamp(usage);
         }
         Ok(reply)
     }
 
-    async fn exchange<D, F, O, A>(
-        &mut self,
-        message: &str,
-        decide: D,
-        observe: &mut O,
-        on_activity: &mut A,
-    ) -> Result<(CliResponse, Option<RateLimits>, TurnActivity), ClaudeError>
-    where
-        D: Fn(PermissionRequest) -> F,
-        F: Future<Output = PermissionVerdict>,
-        O: FnMut(ConsoleLine),
-        A: FnMut(TurnActivity),
-    {
+    async fn write_user_message(&mut self, message: &str) -> Result<(), ClaudeError> {
         let payload = serde_json::json!({
             "type": USER_MESSAGE_KIND,
             "message": { "role": USER_ROLE, "content": message },
@@ -165,16 +185,41 @@ impl LiveSession {
         self.stdin
             .flush()
             .await
-            .map_err(|error| ClaudeError::SessionClosed(error.to_string()))?;
+            .map_err(|error| ClaudeError::SessionClosed(error.to_string()))
+    }
+
+    async fn exchange<D, F, O, A>(
+        &mut self,
+        message: &str,
+        mut steer_rx: Option<&mut mpsc::UnboundedReceiver<String>>,
+        decide: D,
+        observe: &mut O,
+        on_activity: &mut A,
+    ) -> Result<(CliResponse, Option<RateLimits>, TurnActivity), ClaudeError>
+    where
+        D: Fn(PermissionRequest) -> F,
+        F: Future<Output = PermissionVerdict>,
+        O: FnMut(ConsoleLine),
+        A: FnMut(TurnActivity),
+    {
+        self.meter = TurnMeter::default();
+        self.write_user_message(message).await?;
         let mut accumulator = StreamAccumulator::default();
         let mut console = ConsoleParser;
         let mut activity = ActivityParser::new(Instant::now());
         loop {
             // O limite vale entre linhas: a espera pela decisão do usuário não conta, e um agente que segue produzindo não estoura.
-            let line = timeout(self.timeout, self.lines.next_line())
-                .await
-                .map_err(|_| ClaudeError::Timeout(self.timeout))?
-                .map_err(|error| ClaudeError::SessionClosed(error.to_string()))?;
+            let line = tokio::select! {
+                biased;
+                steer = recv_steer(&mut steer_rx) => {
+                    let _ = self.write_user_message(&steer).await;
+                    continue;
+                }
+                next = timeout(self.timeout, self.lines.next_line()) => {
+                    next.map_err(|_| ClaudeError::Timeout(self.timeout))?
+                        .map_err(|error| ClaudeError::SessionClosed(error.to_string()))?
+                }
+            };
             let Some(line) = line else {
                 return Err(ClaudeError::SessionClosed(self.closing_reason().await));
             };
@@ -204,6 +249,7 @@ impl LiveSession {
                     if activity.push_line(line.as_bytes(), Instant::now()) {
                         on_activity(activity.snapshot());
                     }
+                    self.meter.push_line(line.as_bytes());
                     if accumulator.push_line(line.as_bytes())? {
                         let (response, limits) = accumulator.finish()?;
                         return Ok((response, limits, activity.finish()));
@@ -260,14 +306,31 @@ impl LiveSession {
     }
 
     pub async fn close(mut self, grace: Duration) {
+        let pid = self.child.id();
         drop(self.stdin);
         if let Some(tail) = self.stderr_tail.take() {
             tail.abort();
         }
         if timeout(grace, self.child.wait()).await.is_err() {
-            // O kill só falha se o processo já saiu, que é o resultado desejado.
+            if let Some(pid) = pid {
+                super::command::kill_process_tree(pid);
+            }
             let _ = self.child.kill().await;
+            let _ = self.child.wait().await;
         }
+    }
+}
+
+async fn recv_steer(rx: &mut Option<&mut mpsc::UnboundedReceiver<String>>) -> String {
+    match rx.as_mut() {
+        Some(receiver) => match receiver.recv().await {
+            Some(message) => message,
+            None => {
+                *rx = None;
+                std::future::pending().await
+            }
+        },
+        None => std::future::pending().await,
     }
 }
 

@@ -149,6 +149,37 @@ fn tempo_esgotado_encerra_o_processo_e_marca_erro() {
 }
 
 #[test]
+fn cancelar_execucao_no_meio_encerra_arvore_do_processo() {
+    let repo = repo();
+    let marker = repo.0.join("vivo.txt");
+    let script = "echo iniciado > vivo.txt; sleep 30; echo terminou >> vivo.txt";
+
+    run(async {
+        let handle = tokio::spawn({
+            let dir = repo.0.clone();
+            async move {
+                let _ = crate::shell_runner::run_with_env(&dir, script, Duration::from_secs(60), &[]).await;
+            }
+        });
+
+        let deadline = Instant::now() + Duration::from_secs(5);
+        while !marker.exists() {
+            assert!(Instant::now() < deadline, "o processo não iniciou a tempo");
+            tokio::time::sleep(Duration::from_millis(25)).await;
+        }
+
+        handle.abort();
+        let _ = handle.await;
+    });
+
+    // Se o drop guard não tivesse encerrado a árvore, `sleep 30` continuaria vivo.
+    // Damos uma pequena janela para o Windows liberar o arquivo após o taskkill /T /F.
+    let contents = std::fs::read_to_string(&marker).expect("arquivo marcador");
+    assert!(contents.contains("iniciado"), "{contents}");
+    assert!(!contents.contains("terminou"), "{contents}");
+}
+
+#[test]
 fn saida_grande_e_cortada_no_meio_mantendo_inicio_e_fim() {
     let world = world();
     let repo = repo();
@@ -452,4 +483,135 @@ fn regra_manual_do_projeto_libera_o_comando_so_nesse_projeto() {
     assert!(db.has_permission_rule(one, "Bash", "echo *").unwrap());
     assert!(!db.has_permission_rule(two, "Bash", "echo *").unwrap());
     drop(repo);
+}
+
+#[test]
+fn planejamento_bloqueia_mutacoes_de_workspace_e_write_workspace_file_e_ui_only() {
+    let world = world();
+    let repo = repo();
+    let project = world
+        .db()
+        .insert_project(&crate::db::NewProject {
+            name: "plan-ws",
+            symbol: "folder",
+            description: "",
+            path: &repo.0.display().to_string(),
+            origin_kind: "folder",
+            origin_repo: None,
+        })
+        .expect("projeto")
+        .id;
+    let file = repo.0.join("nota.txt");
+    std::fs::write(&file, "original").expect("escrever arquivo");
+    let argo = world.agent("argo", "Argo", project);
+    let origin = crate::permissions::ExecutionOrigin::project(project);
+    world
+        .app
+        .state::<AppState>()
+        .permissions
+        .set_mode(world.app.handle(), origin, ExecutionMode::Planning)
+        .expect("modo planning");
+
+    let ui_only = world.command(
+        &argo,
+        "write_workspace_file",
+        json!({ "projectId": project, "relativePath": "nota.txt", "content": "alterado" }),
+    );
+    assert!(ui_only.is_error, "{}", ui_only.text);
+    assert_eq!(std::fs::read_to_string(&file).unwrap(), "original");
+
+    let deleted = world.command(
+        &argo,
+        "delete_workspace_file",
+        json!({ "projectId": project, "relativePath": "nota.txt" }),
+    );
+    assert!(deleted.is_error, "{}", deleted.text);
+    assert!(deleted.text.contains("plano"), "{}", deleted.text);
+    assert!(file.exists());
+}
+
+#[test]
+fn prototype_export_pede_confirmacao_para_caminho_fora_do_projeto() {
+    let world = world();
+    let repo = repo();
+    let project = world
+        .db()
+        .insert_project(&crate::db::NewProject {
+            name: "proto-sandbox",
+            symbol: "folder",
+            description: "",
+            path: &repo.0.display().to_string(),
+            origin_kind: "folder",
+            origin_repo: None,
+        })
+        .expect("projeto")
+        .id;
+    let argo = world.agent("argo", "Argo", project);
+    let created = world.command(
+        &argo,
+        "create_artifact",
+        json!({ "projectId": project, "kind": "prototipo", "title": "App" }),
+    );
+    assert!(!created.is_error, "{}", created.text);
+    let id = serde_json::from_str::<Value>(&created.text).unwrap()["id"]
+        .as_str()
+        .unwrap()
+        .to_string();
+
+    let traversal = world.command(
+        &argo,
+        "prototype_export",
+        json!({ "projectId": project, "id": id, "dir": "../fora" }),
+    );
+    assert!(!traversal.is_error, "{}", traversal.text);
+    assert!(traversal.text.contains("awaiting_user_confirmation"), "{}", traversal.text);
+
+    let outside = world.command(
+        &argo,
+        "prototype_export",
+        json!({ "projectId": project, "id": id, "dir": world.dir.join("externo").display().to_string() }),
+    );
+    assert!(!outside.is_error, "{}", outside.text);
+    assert!(outside.text.contains("awaiting_user_confirmation"), "{}", outside.text);
+}
+
+#[test]
+fn tools_call_em_sessao_sem_projeto_faz_fallback_para_comando_global() {
+    let world = world();
+    let argo = world.agent("argo", "Argo", 0);
+
+    let outcome = world.call(&argo, "app:list_projects", json!({}));
+    assert!(!outcome.is_error, "{}", outcome.text);
+}
+
+#[test]
+fn bypass_nunca_pula_confirmacao_de_comandos_globais_destrutivos() {
+    let world = world();
+    let project = world.project("never-bypass");
+    let argo = world.agent("argo", "Argo", project);
+    bypass(&world, project);
+
+    let outcome = world.command(&argo, "delete_project", json!({ "id": project }));
+    assert!(!outcome.is_error, "{}", outcome.text);
+    assert!(outcome.text.contains("awaiting_user_confirmation"), "{}", outcome.text);
+}
+
+#[test]
+fn shell_remove_sequencias_osc_terminadas_e_nao_terminadas() {
+    let world = world();
+    let repo = repo();
+    let project = world.project("shell-osc");
+    let dev = shell_agent(&world, project, &repo.0);
+    bypass(&world, project);
+
+    let outcome = world.call(
+        &dev,
+        SHELL,
+        json!({ "commands": ["printf '\\033]8;;https://example.com\\007link\\033]8;;\\007\\n\\033]8;;truncado\\nproxima\\n'"] }),
+    );
+    assert!(!outcome.is_error, "{}", outcome.text);
+    let body = outcome.text.split_once("]\n").map_or("", |(_, rest)| rest);
+    assert!(body.contains("link"), "{body}");
+    assert!(body.contains("proxima"), "{body}");
+    assert!(!body.contains("]8;;"), "{body}");
 }

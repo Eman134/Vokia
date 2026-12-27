@@ -1,3 +1,5 @@
+use std::sync::OnceLock;
+
 use super::definitions::definitions;
 use crate::i18n::{format, text, Locale};
 use serde::Deserialize;
@@ -40,8 +42,10 @@ pub(super) fn describe_parse_issue(
     if error_text.starts_with("missing field `") {
         return None;
     }
-    let schema = definitions(Locale::default())
-        .into_iter()
+    static CACHED_DEFINITIONS: OnceLock<Vec<Value>> = OnceLock::new();
+    let defs = CACHED_DEFINITIONS.get_or_init(|| definitions(Locale::default()));
+    let schema = defs
+        .iter()
         .find(|def| def["name"].as_str() == Some(tool))?;
     let properties = schema["inputSchema"]["properties"].as_object()?;
     let Some(obj) = arguments.as_object() else {
@@ -51,13 +55,15 @@ pub(super) fn describe_parse_issue(
             .flatten()
             .filter_map(Value::as_str)
             .collect();
-        return Some(format!(
-            "esperado objeto JSON (obrigatórios: {})",
-            if required.is_empty() {
-                "nenhum".to_string()
-            } else {
-                required.join(", ")
-            }
+        let required_text = if required.is_empty() {
+            text(locale, "mcpResults.none").to_string()
+        } else {
+            required.join(", ")
+        };
+        return Some(format(
+            locale,
+            "mcpResults.hintExpectedObject",
+            &[("required", &required_text)],
         ));
     };
     let mut issues = Vec::new();

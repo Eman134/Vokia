@@ -15,10 +15,11 @@ import { useFileDrag } from './store/useFileDrag'
 import { useGitStatus } from './store/useGitStatus'
 import { useOpenFiles } from './store/useOpenFiles'
 import { usePanelLayout } from './store/usePanelLayout'
+import { useProjectWorktrees } from './store/useProjectWorktrees'
 import { useTreeDirectories } from './store/useTreeDirectories'
 import { absolutePathIn, workspaceTarget } from './store/workspaceContext'
 import { deleteWorkspaceFile, openWorkspaceFileExternal, revealWorkspaceFile } from './workspaceTreeApi'
-import { buildWorktreeOptions, resolveActiveWorktree, type WorkspaceScopeSelection, type WorkspaceWorktreeOption } from './worktreeScope'
+import { buildWorktreeOptions, normalizeWorktreePath, resolveActiveWorktree, type WorkspaceScopeSelection, type WorkspaceWorktreeOption } from './worktreeScope'
 
 export type { WorkspaceEditorLayout } from './store/useEditorLayout'
 
@@ -39,14 +40,16 @@ export const useWorkspaceTree = defineStore('workspaceTree', () => {
   const projectId = computed(() => projects.selected?.id ?? null)
   const projectName = computed(() => projects.selected?.name ?? '')
   const projectRoot = computed(() => projects.selected?.path?.trim() ?? '')
+  const worktrees = useProjectWorktrees(projectId)
   const worktreeOptions = computed<WorkspaceWorktreeOption[]>(() =>
-    buildWorktreeOptions(backlog.items, projectRoot.value, feed.screen).filter(
-      (option) => !missingWorktrees.value.has(option.path),
+    buildWorktreeOptions(backlog.items, projectRoot.value, feed.screen, worktrees.gitWorktrees.value).filter(
+      (option) => !missingWorktrees.value.has(normalizeWorktreePath(option.path)),
     ),
   )
   const activeWorktree = computed(() => resolveActiveWorktree(worktreeOptions.value, scopeSelection.value))
   const hasWorktrees = computed(() => worktreeOptions.value.length > 0)
   const usingWorktree = computed(() => activeWorktree.value !== null)
+  const mainBranch = computed(() => worktrees.gitWorktrees.value.find((entry) => entry.isMain)?.branch ?? (usingWorktree.value ? null : git.branch.value))
   const activeRoot = computed(() => activeWorktree.value?.path ?? projectRoot.value)
   const contextLabel = computed(() => (activeWorktree.value ? (activeWorktree.value.publicId ?? activeWorktree.value.title) : projectName.value))
   const available = computed(() => projectId.value !== null && activeRoot.value.length > 0)
@@ -54,6 +57,8 @@ export const useWorkspaceTree = defineStore('workspaceTree', () => {
 
   watch(projectId, () => {
     missingWorktrees.value = new Set()
+    worktrees.clear()
+    if (watching.value) void worktrees.refreshWorktrees()
   })
 
   const panel = usePanelLayout()
@@ -61,7 +66,7 @@ export const useWorkspaceTree = defineStore('workspaceTree', () => {
   const directories = useTreeDirectories(context, showHidden, (missingRoot) => {
     if (!usingWorktree.value || missingRoot !== activeRoot.value) return false
     const next = new Set(missingWorktrees.value)
-    next.add(missingRoot)
+    next.add(normalizeWorktreePath(missingRoot))
     missingWorktrees.value = next
     if (scopeSelection.value.kind === 'worktree') {
       scopeSelection.value = { kind: 'auto' }
@@ -127,7 +132,11 @@ export const useWorkspaceTree = defineStore('workspaceTree', () => {
   }
 
   async function runRefresh(): Promise<void> {
-    await Promise.all([git.refreshGitStatus(), ...directories.loadedDirs().map((dir) => directories.loadDir(dir))])
+    await Promise.all([
+      worktrees.refreshWorktrees(),
+      git.refreshGitStatus(),
+      ...directories.loadedDirs().map((dir) => directories.loadDir(dir)),
+    ])
     if (activeFile.activeFilePath.value) await activeFile.reload(true)
   }
 
@@ -295,6 +304,7 @@ export const useWorkspaceTree = defineStore('workspaceTree', () => {
     hasWorktrees,
     hasThreadWorktree: hasWorktrees,
     usingWorktree,
+    mainBranch,
     activeRoot,
     contextLabel,
     branch: git.branch,
@@ -305,6 +315,7 @@ export const useWorkspaceTree = defineStore('workspaceTree', () => {
     loadingDirs: directories.loadingDirs,
     dirError: directories.dirError,
     gitEntries: git.gitEntries,
+    gitRevision: git.revision,
     gitStatusByPath: git.gitStatusByPath,
     changedFolders: git.changedFolders,
     changedCount: git.changedCount,
@@ -347,6 +358,7 @@ export const useWorkspaceTree = defineStore('workspaceTree', () => {
     selectProjectScope,
     selectWorktreeScope,
     toggleWorktreeScope,
+    refreshWorktrees: worktrees.refreshWorktrees,
     loadDir: directories.loadDir,
     toggleDir: directories.toggleDir,
     refreshAll,

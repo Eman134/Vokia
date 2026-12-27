@@ -9,15 +9,17 @@ use crate::state::AppState;
 pub(crate) struct SetExecutionModeArgs {
     #[serde(flatten)]
     pub origin: ExecutionOrigin,
-    pub mode: ExecutionMode,
+    pub mode: Option<ExecutionMode>,
 }
 
 // Só a interface muda o modo: agentes nunca afrouxam as próprias permissões.
 pub(crate) fn set_execution_mode_exec(app: &AppHandle, args: SetExecutionModeArgs) -> Result<(), String> {
-    app.state::<AppState>()
-        .permissions
-        .set_mode(app, args.origin, args.mode)
-        .map_err(|error| error.to_string())
+    let permissions = &app.state::<AppState>().permissions;
+    match args.mode {
+        Some(mode) => permissions.set_mode(app, args.origin, mode),
+        None => permissions.clear_mode(args.origin),
+    }
+    .map_err(|error| error.to_string())
 }
 
 pub(crate) fn get_execution_mode_exec(
@@ -28,7 +30,11 @@ pub(crate) fn get_execution_mode_exec(
 }
 
 #[tauri::command]
-pub fn set_execution_mode(app: AppHandle, origin: ExecutionOrigin, mode: ExecutionMode) -> Result<(), String> {
+pub fn set_execution_mode(
+    app: AppHandle,
+    origin: ExecutionOrigin,
+    mode: Option<ExecutionMode>,
+) -> Result<(), String> {
     set_execution_mode_exec(&app, SetExecutionModeArgs { origin, mode })
 }
 

@@ -116,7 +116,7 @@ pub(crate) async fn create_backlog_item_exec(
     // Card sem o ambiente pedido enganaria quem o rodar depois: some junto com o erro.
     if let Err(error) = applied {
         if let Err(cleanup) = db.delete_backlog_item(args.project_id, &created.id) {
-            eprintln!(
+            crate::diagnostics::log_warn!(
                 "Não foi possível remover o card {} após falha no ambiente: {cleanup}",
                 created.id
             );

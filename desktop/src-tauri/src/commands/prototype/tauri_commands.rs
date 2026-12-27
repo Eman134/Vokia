@@ -133,17 +133,17 @@ pub fn prototype_export(
     id: String,
     dir: Option<String>,
 ) -> Result<PrototypeExportResult, String> {
-    prototype_export_exec(&app, PrototypeExportArgs { project_id, id, dir })
+    prototype_export_exec(&app, PrototypeExportArgs { project_id, id, dir, contain_in_project: false })
 }
 
 #[tauri::command]
 pub async fn prototype_export_zip(app: AppHandle, project_id: i64, id: String, path: Option<String>) -> Result<PrototypeZipResult, String> {
-    prototype_export_zip_exec(&app, PrototypeExportZipArgs { project_id, id, path })
+    prototype_export_zip_exec(&app, PrototypeExportZipArgs { project_id, id, path, contain_in_project: false })
 }
 
 #[tauri::command]
 pub async fn prototype_import_zip(app: AppHandle, project_id: i64, path: String) -> Result<ArtifactDocument, String> {
-    prototype_import_zip_exec(&app, PrototypeImportZipArgs { project_id, path })
+    prototype_import_zip_exec(&app, PrototypeImportZipArgs { project_id, path, contain_in_project: false })
 }
 
 // None quando o usuário cancela o diálogo.

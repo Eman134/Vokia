@@ -9,16 +9,15 @@ use super::scope::Scope;
 pub enum CommandPolicy {
     Read,
     ProjectWrite,
+    // Age fora dos dados do Vokia (arquivos, processos): nega em planejamento e confirma no modo manual.
+    GuardedWrite,
     ConfirmByUser,
     UiOnly,
 }
 
 impl CommandPolicy {
     pub const fn is_agent_callable(self) -> bool {
-        matches!(
-            self,
-            CommandPolicy::Read | CommandPolicy::ProjectWrite | CommandPolicy::ConfirmByUser
-        )
+        !matches!(self, CommandPolicy::UiOnly)
     }
 }
 
@@ -48,6 +47,15 @@ pub(super) const fn read(domain: &'static str, name: &'static str, scope: Scope,
 
 pub(super) const fn write(domain: &'static str, name: &'static str, scope: Scope, schema: Schema) -> CommandMeta {
     CommandMeta { domain, name, policy: CommandPolicy::ProjectWrite, scope, schema }
+}
+
+pub(super) const fn guarded_write(
+    domain: &'static str,
+    name: &'static str,
+    scope: Scope,
+    schema: Schema,
+) -> CommandMeta {
+    CommandMeta { domain, name, policy: CommandPolicy::GuardedWrite, scope, schema }
 }
 
 pub(super) const fn confirm_by_user(

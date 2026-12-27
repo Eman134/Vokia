@@ -17,6 +17,7 @@ pub enum DbError {
     ReadOnly(PathBuf),
     Sqlite(rusqlite::Error),
     Poisoned,
+    UnsupportedSchema { found: i64, supported: i64 },
     Unavailable(String),
     NoSelectedProject,
     ProjectNotFound(i64),
@@ -222,6 +223,11 @@ impl DbError {
                 i18n::format(locale, "dbError.sqlite", &[("error", &error.to_string())])
             }
             DbError::Poisoned => i18n::text(locale, "dbError.poisoned").to_string(),
+            DbError::UnsupportedSchema { found, supported } => i18n::format(
+                locale,
+                "dbError.unsupportedSchema",
+                &[("found", &found.to_string()), ("supported", &supported.to_string())],
+            ),
             DbError::Unavailable(reason) => reason.clone(),
             DbError::NoSelectedProject => i18n::text(locale, "dbError.noSelectedProject").to_string(),
             DbError::ProjectNotFound(id) => {

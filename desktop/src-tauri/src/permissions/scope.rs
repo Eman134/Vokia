@@ -34,6 +34,11 @@ impl ExecutionOrigin {
         Self { project_id, room_id: Some(room_id.into()), ..Self::default() }
     }
 
+    // A thread avulsa e o trabalho sem projeto não têm canal: o estado do agente ali não é do projeto nem do #geral.
+    pub fn in_project_conversation(&self) -> bool {
+        self.room_id.is_none() && self.project_id != 0
+    }
+
     pub fn scope(&self) -> ExecutionScope {
         self.scopes().swap_remove(0)
     }

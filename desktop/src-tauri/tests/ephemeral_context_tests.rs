@@ -1,9 +1,10 @@
-use super::{build_consistent_prompt, build_flow_context_anchor, match_room_flow};
+use super::{build_flow_context_anchor, match_room_flow};
 use crate::agents::AgentRegistry;
 use crate::db::{
-    EphemeralMember, EphemeralMessage, EphemeralRoom, Layer, OrchestrationSettings,
+    EphemeralMember, EphemeralRoom, Layer, OrchestrationSettings,
     OrchestrationSnapshot, Placement, Team as FlowTeam,
 };
+use crate::i18n::Locale;
 
 fn sample_snapshot() -> OrchestrationSnapshot {
     OrchestrationSnapshot {
@@ -101,57 +102,16 @@ fn matches_room_members_to_registered_flow_and_builds_anchor() {
         provider_id: Some("claude".into()),
         model: None,
         reasoning_effort: None,
+        is_concluded: false,
     };
 
     let matched = match_room_flow(&room, Some(&snapshot)).expect("matched flow");
     assert_eq!(matched.name, "Software Engineer");
     assert_eq!(matched.leader_id.as_deref(), Some("argo"));
 
-    let anchor = build_flow_context_anchor(&room, Some(&team), Some(&snapshot), "argo");
+    let anchor = build_flow_context_anchor(Locale::PtBr, &room, Some(&team), Some(&snapshot), "argo");
     assert!(anchor.contains("Flow ativo nesta thread: \"Software Engineer\""));
     assert!(anchor.contains("Argo (id: argo) [líder, você]"));
     assert!(anchor.contains("Flint (id: flint)"));
     assert!(anchor.contains("camada: Implementação"));
-}
-
-#[test]
-fn compacts_old_history_on_fresh_turn_and_keeps_anchor_on_resume() {
-    let history: Vec<EphemeralMessage> = (1..=8)
-        .map(|i| EphemeralMessage {
-            id: i,
-            room_id: "r1".into(),
-            from_agent: if i % 2 == 1 { "user".into() } else { "flint".into() },
-            to_agent: "argo".into(),
-            text: format!("Mensagem número {i}"),
-            activity: None,
-            usage: None,
-            created_at: i,
-        })
-        .collect();
-
-    let fresh = build_consistent_prompt(
-        "Flow ativo nesta thread: \"Software Engineer\"",
-        &history,
-        "argo",
-        "Usuário",
-        "quem compoe esse flow?",
-        false,
-        false,
-    );
-    assert!(fresh.contains("[Contexto da thread]"));
-    assert!(fresh.contains("[Resumo compacto do histórico anterior]"));
-    assert!(fresh.contains("[Mensagens recentes]"));
-
-    let resumed = build_consistent_prompt(
-        "Flow ativo nesta thread: \"Software Engineer\"",
-        &history,
-        "argo",
-        "Usuário",
-        "e da onde tirou isso?",
-        true,
-        false,
-    );
-    assert!(resumed.contains("[Contexto da thread]"));
-    assert!(resumed.contains("[Atualizações recentes de outros agentes na thread]"));
-    assert!(!resumed.contains("[Resumo compacto do histórico anterior]"));
 }

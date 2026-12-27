@@ -3,10 +3,32 @@ use serde_json::Value;
 use super::broker::COMMAND_FIELD;
 
 // Planejamento só lê: qualquer pedido que altere o projeto é negado com um motivo que leva o agente a propor o plano.
-pub(super) const PLANNING_DENIAL: &str = "planning.denial";
+pub(crate) const PLANNING_DENIAL: &str = "planning.denial";
 
-const FILE_WRITE_TOOLS: [&str; 4] = ["Edit", "Write", "MultiEdit", "NotebookEdit"];
-const SHELL_TOOLS: [&str; 2] = ["Bash", "PowerShell"];
+const FILE_WRITE_TOOLS: [&str; 10] = [
+    "edit",
+    "write",
+    "multiedit",
+    "notebookedit",
+    "write_file",
+    "edit_file",
+    "apply_patch",
+    "delete",
+    "delete_file",
+    "remove_file",
+];
+const READ_ONLY_TOOLS: [&str; 9] = [
+    "read",
+    "glob",
+    "grep",
+    "webfetch",
+    "websearch",
+    "ls",
+    "view",
+    "read_file",
+    "list_dir",
+];
+const SHELL_TOOLS: [&str; 6] = ["bash", "powershell", "execute", "run_command", "shell", "terminal"];
 const SEGMENT_SEPARATORS: [&str; 4] = ["&&", "||", ";", "|"];
 const UNSAFE_SHELL_MARKERS: [&str; 3] = [">", "`", "$("];
 const GIT: &str = "git";
@@ -34,21 +56,25 @@ const READ_ONLY_COMMANDS: [&str; 22] = [
     "select-string",
     "get-location",
 ];
-const READ_ONLY_GIT_VERBS: [&str; 8] = ["status", "log", "diff", "show", "ls-files", "rev-parse", "blame", "grep"];
+pub(super) const READ_ONLY_GIT_VERBS: [&str; 8] = ["status", "log", "diff", "show", "ls-files", "rev-parse", "blame", "grep"];
 
 #[derive(Debug, PartialEq, Eq)]
 pub(super) enum PlanningOutcome {
     Allow,
     Deny,
-    // Ferramenta que o planejamento não classifica (leitura de arquivo, busca...): segue o fluxo normal.
+    // Ferramenta que o planejamento não classifica: segue o fluxo normal.
     Ask,
 }
 
 pub(super) fn planning_outcome(tool: &str, input: &Value) -> PlanningOutcome {
-    if FILE_WRITE_TOOLS.contains(&tool) {
+    let lower = tool.trim().to_ascii_lowercase();
+    if FILE_WRITE_TOOLS.contains(&lower.as_str()) {
         return PlanningOutcome::Deny;
     }
-    if !SHELL_TOOLS.contains(&tool) {
+    if READ_ONLY_TOOLS.contains(&lower.as_str()) {
+        return PlanningOutcome::Allow;
+    }
+    if !SHELL_TOOLS.contains(&lower.as_str()) {
         return PlanningOutcome::Ask;
     }
     let read_only = input

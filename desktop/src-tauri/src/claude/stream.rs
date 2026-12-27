@@ -40,9 +40,26 @@ pub struct TurnUsage {
     pub context_window: Option<u64>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub duration_ms: Option<u64>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub api_calls: Option<u64>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub tool_output_bytes: Option<u64>,
+    // Tokens da sessão anterior quando este turno recomeçou numa sessão nova com o histórico.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub compacted_from: Option<u64>,
+    // Limite de aviso que o turno ultrapassou, quando ultrapassou.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub over_limit: Option<u64>,
 }
 
 impl TurnUsage {
+    pub(crate) fn total_tokens(&self) -> u64 {
+        [self.input_tokens, self.cached_input_tokens, self.cache_write_tokens, self.output_tokens, self.thought_tokens]
+            .into_iter()
+            .flatten()
+            .sum()
+    }
+
     // A OpenAI conta o cache dentro da entrada e o raciocínio dentro da saída; aqui cada token entra uma vez só.
     pub(crate) fn without_overlap(mut self) -> Self {
         let subtract = |total: Option<u64>, part: Option<u64>| total.map(|n| n.saturating_sub(part.unwrap_or(0)));
@@ -186,6 +203,10 @@ impl CliResponse {
             || self.api_error.as_ref().and_then(Json::as_str) == Some(USAGE_LIMIT_ERROR)
     }
 
+    pub(super) fn reported_cost(&self) -> Option<f64> {
+        self.total_cost_usd.or(self.cost_usd)
+    }
+
     fn extract_usage(&self) -> Option<TurnUsage> {
         let model = self
             .main_model_usage()
@@ -211,7 +232,7 @@ impl CliResponse {
             .as_ref()
             .and_then(|u| u.get("cache_creation_input_tokens"))
             .and_then(Json::as_u64);
-        let cost_usd = self.total_cost_usd.or(self.cost_usd);
+        let cost_usd = self.reported_cost();
 
         if model.is_none()
             && input_tokens.is_none()

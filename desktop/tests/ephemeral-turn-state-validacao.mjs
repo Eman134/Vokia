@@ -15,10 +15,14 @@ const {
   hydratePendingTurn,
   parseEphemeralActivity,
   parseEphemeralUsage,
-  updatePendingActivity,
+  applySpeakerActivity,
+  finishBranch,
+  speakingTurns,
+  startBranch,
   updatePendingAgent,
 } = jiti('../src/features/workHub/ephemeral/ephemeralTurnState.ts')
 
+const ember = { agentId: 'ember', agentName: 'Ember' }
 const target = {
   targetAgentId: 'ember',
   targetAgentName: 'Ember',
@@ -121,7 +125,7 @@ test('atualiza atividade em tempo real e converte atividade persistida da mensag
     currentStepLabel: 'Executando vokia-cli commands',
   }
 
-  const updated = updatePendingActivity(pending, liveActivity)
+  const updated = applySpeakerActivity(pending, ember, liveActivity, target)
   assert.equal(updated?.phase, 'responding')
   assert.equal(updated?.activity?.tools.length, 1)
   assert.equal(updated?.activity?.currentStepLabel, 'Executando vokia-cli commands')
@@ -134,9 +138,12 @@ test('atualiza atividade em tempo real e converte atividade persistida da mensag
 })
 
 test('troca de agente em delegação limpa atividade anterior, enfileira mensagens e converte uso', () => {
-  const pending = updatePendingActivity(createPendingTurn('Refatora isso', target, 1_700_000_000_000), {
-    tools: [{ tool: 'delegate', category: 'other', label: 'Argo', status: 'done' }],
-  })
+  const pending = applySpeakerActivity(
+    createPendingTurn('Refatora isso', target, 1_700_000_000_000),
+    ember,
+    { tools: [{ tool: 'delegate', category: 'other', label: 'Argo', status: 'done' }] },
+    target,
+  )
   const delegated = updatePendingAgent(pending, {
     targetAgentId: 'argo',
     targetAgentName: 'Argo',
@@ -177,8 +184,9 @@ test('reidrata turno ativo após reload e reconstrói pending quando eventos ao 
   assert.equal(fromAgentEvent.phase, 'responding')
   assert.equal(fromAgentEvent.targetAgentId, 'ember')
 
-  const fromActivityEvent = updatePendingActivity(
+  const fromActivityEvent = applySpeakerActivity(
     undefined,
+    ember,
     { tools: [], currentStepLabel: 'Rodando biome' },
     target,
     1_700_000_030_000,
@@ -187,4 +195,25 @@ test('reidrata turno ativo após reload e reconstrói pending quando eventos ao 
   assert.equal(fromActivityEvent?.activity?.currentStepLabel, 'Rodando biome')
   // Pending reconstruído sem texto não injeta bolha vazia do usuário na lista.
   assert.deepEqual(buildDisplayMessages('room-reload', [], fromActivityEvent), [])
+})
+
+test('agentes em paralelo aparecem cada um com a própria atividade e quem delegou volta quando terminam', () => {
+  const activity = (label) => ({ tools: [], currentStepLabel: label })
+  const argo = { ...target, targetAgentId: 'argo', targetAgentName: 'Argo' }
+  const speakers = (turn) => speakingTurns(turn).map((entry) => [entry.targetAgentId, entry.activity?.currentStepLabel])
+
+  let turn = applySpeakerActivity(createPendingTurn('Compare', target), ember, activity('Delegando'), target)
+  assert.deepEqual(speakers(turn), [['ember', 'Delegando']])
+
+  turn = startBranch(turn, argo, target)
+  // O início do Lumen se perdeu (janela recarregada): a atividade dele não pode virar a do Ember.
+  turn = applySpeakerActivity(turn, { agentId: 'lumen', agentName: 'Lumen' }, activity('Lendo CSS'), target)
+  turn = applySpeakerActivity(turn, { agentId: 'argo', agentName: 'Argo' }, activity('Lendo Rust'), target)
+  assert.equal(turn.targetAgentId, 'ember')
+  assert.deepEqual(speakers(turn), [['argo', 'Lendo Rust'], ['lumen', 'Lendo CSS']])
+
+  turn = finishBranch(turn, 'argo')
+  assert.deepEqual(speakers(turn), [['lumen', 'Lendo CSS']])
+  turn = finishBranch(turn, 'lumen')
+  assert.deepEqual(speakers(turn), [['ember', undefined]])
 })

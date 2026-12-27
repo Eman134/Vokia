@@ -15,7 +15,10 @@ mod storage;
 mod turns;
 mod tauri_commands;
 
-pub(crate) use archive::{import_archived_prototype, prototype_export_zip_exec, prototype_import_zip_exec, prototype_in_archive};
+pub(crate) use archive::{
+    import_archived_prototype, prototype_export_zip_exec, prototype_import_zip_exec,
+    prototype_in_archive,
+};
 pub(crate) use assets::prototype_put_asset_exec;
 pub(crate) use comments::prototype_comment_exec;
 pub(crate) use edit::{prototype_delete_frame_exec, prototype_edit_layers_exec, prototype_put_frame_exec};

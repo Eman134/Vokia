@@ -2,7 +2,7 @@ use serde::{Deserialize, Serialize};
 use tauri::{AppHandle, Manager};
 
 use crate::agents::{Agent, AgentRegistry};
-use crate::commands::ephemeral::emit_assistant_message;
+use crate::commands::ephemeral::post_agent_message;
 use crate::db::{Db, DbState, GENERAL_CHANNEL_ID};
 use crate::events::Speaker;
 use crate::i18n::{self, locale_from_app, Locale};
@@ -92,11 +92,7 @@ pub(crate) fn post_call_recap_exec(app: &AppHandle, args: PostCallRecapArgs) -> 
 
     if let Some(room_id) = args.room_id.as_deref() {
         ensure_room(db, room_id, args.project_id, locale)?;
-        let message = db
-            .append_ephemeral_message(room_id, agent.as_str(), "user", &text, None, None)
-            .map_err(|_| post_failed())?;
-        emit_assistant_message(app, room_id, message);
-        return Ok(());
+        return post_agent_message(app, db, room_id, &agent, &text).map_err(|_| post_failed());
     }
 
     let project_id = args
@@ -128,8 +124,7 @@ fn ensure_room(db: &Db, room_id: &str, project_id: Option<i64>, locale: Locale) 
 
 fn ensure_scope(db: &Db, project_id: i64, scope: &MessageScope<'_>, locale: Locale) -> Result<(), String> {
     if let Some(item_id) = scope.item_id {
-        let items = db.list_backlog(project_id).map_err(|error| error.to_string())?.items;
-        if !items.iter().any(|item| item.id == item_id) {
+        if db.active_card(project_id, item_id).map_err(|error| error.to_string())?.is_none() {
             return Err(i18n::format(locale, "commands.callRecap.itemNotFound", &[("id", item_id)]));
         }
     }

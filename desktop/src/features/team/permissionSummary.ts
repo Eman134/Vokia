@@ -1,18 +1,19 @@
+import { t } from '../../i18n'
 import type { ActivityRowModel, AgentNameOf } from './activitySummary'
 import type { FeedPermissionResult, PermissionResultOutcome, VokiaPermission } from './events'
 
-interface OutcomeLine {
-  verb: string
+interface OutcomeMeta {
+  key: string
   failed: boolean
 }
 
-const OUTCOME_LINES: Readonly<Record<PermissionResultOutcome, OutcomeLine>> = {
-  allowed: { verb: 'Aprovado', failed: false },
-  denied: { verb: 'Negado', failed: true },
-  expired: { verb: 'Expirou', failed: true },
-  'project-rule': { verb: 'Regra do projeto', failed: false },
-  auto: { verb: 'Modo auto', failed: false },
-  bypass: { verb: 'Modo bypass', failed: false },
+const OUTCOME_META: Readonly<Record<PermissionResultOutcome, OutcomeMeta>> = {
+  allowed: { key: 'team.permissions.summary.allowed', failed: false },
+  denied: { key: 'team.permissions.summary.denied', failed: true },
+  expired: { key: 'team.permissions.summary.expired', failed: true },
+  'project-rule': { key: 'team.permissions.summary.projectRule', failed: false },
+  auto: { key: 'team.permissions.summary.auto', failed: false },
+  bypass: { key: 'team.permissions.summary.bypass', failed: false },
 }
 
 const PENDING_ROW_ID = 'permission-pending'
@@ -27,11 +28,11 @@ function commandChip(detail: string): ActivityRowModel['chip'] {
 }
 
 export function permissionResultRow(result: FeedPermissionResult): ActivityRowModel {
-  const { verb, failed } = OUTCOME_LINES[result.outcome]
+  const { key, failed } = OUTCOME_META[result.outcome]
   return {
     id: `permission-result-${result.time}`,
     icon: failed ? 'warning' : 'check',
-    verb,
+    verb: t(key),
     chip: commandChip(result.detail),
     failed,
   }
@@ -41,7 +42,7 @@ export function permissionRequestRow(permission: VokiaPermission, nameOf: AgentN
   return {
     id: `${PENDING_ROW_ID}-${permission.id}`,
     icon: 'command',
-    verb: `${nameOf(permission.agent) ?? permission.agent} quer:`,
+    verb: t('team.permissions.summary.wantsVerb', { name: nameOf(permission.agent) ?? permission.agent }),
     chip: commandChip(permission.detail),
     meta: permission.tool,
     failed: false,
@@ -61,6 +62,9 @@ export function autoPermissionSentence(agentName: string, results: readonly Feed
   const heads = [...new Set(results.map((result) => commandHead(result.detail)))]
   const shown = heads.slice(0, SENTENCE_COMMANDS)
   if (heads.length > SENTENCE_COMMANDS) shown.push(MORE_COMMANDS)
-  const noun = results.length === 1 ? 'comando' : 'comandos'
-  return `${agentName} rodou ${results.length} ${noun} (${shown.join(', ')})`
+  const commands = shown.join(', ')
+  if (results.length === 1) {
+    return t('team.permissions.summary.ranOne', { name: agentName, commands })
+  }
+  return t('team.permissions.summary.ranMany', { name: agentName, count: results.length, commands })
 }

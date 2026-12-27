@@ -66,7 +66,12 @@ pub(crate) fn build_command(
             command.arg(flag).arg(dir_str);
         }
     }
-    if let Some(args) = spec.sandbox_args.get(sandbox_key) {
+    let sandbox_args = spec.sandbox_args.get(sandbox_key).or_else(|| {
+        (sandbox_key == "planejamento")
+            .then(|| spec.sandbox_args.get("planning"))
+            .flatten()
+    });
+    if let Some(args) = sandbox_args {
         for arg in args {
             command.arg(substitute(arg));
         }

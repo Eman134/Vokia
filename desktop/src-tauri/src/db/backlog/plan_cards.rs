@@ -45,7 +45,7 @@ pub(super) fn stage_owner<'a>(item: &'a BacklogItem, lot: &'a PlanLot, leader: &
 impl Db {
     pub fn responsible_of(&self, item: &BacklogItem) -> Result<String, DbError> {
         if is_unallocated_owner(&item.who) {
-            return Ok(plan_leader_id(&*self.conn()?));
+            return Ok(plan_leader_id(&*self.read_conn()?));
         }
         Ok(item.who.clone())
     }
@@ -57,7 +57,7 @@ pub(super) fn ensure_stage_owners(
     parent_id: &str,
     leader: &str,
 ) -> Result<(), DbError> {
-    let mut stmt = conn.prepare(
+    let mut stmt = conn.prepare_cached(
         "SELECT id, who FROM backlog_items WHERE project_id = ?1 AND parent = ?2 AND archived_at IS NULL",
     )?;
     let children: Vec<(String, String)> = stmt
@@ -114,7 +114,7 @@ pub(super) fn create_plan_cards(
 }
 
 pub(super) fn plan_children(conn: &Connection, project_id: i64, parent: &str) -> Result<Vec<StoredPlanCard>, DbError> {
-    let mut statement = conn.prepare(
+    let mut statement = conn.prepare_cached(
         "SELECT id, title, \"column\", archived_at IS NOT NULL FROM backlog_items WHERE project_id = ?1 AND parent = ?2",
     )?;
     let rows = statement.query_map(params![project_id, parent], |row| {

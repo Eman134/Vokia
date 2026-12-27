@@ -136,7 +136,7 @@ function formatRelativeTime(tsSeconds: number): string {
 
 <template>
   <div class="flex min-h-0 flex-1 flex-col overflow-y-auto" data-testid="commit-tree-panel">
-    <div v-if="loading" class="p-3 text-small text-muted">
+    <div v-if="loading && commits.length === 0" class="p-3 text-small text-muted">
       {{ t('diffPage.loadingHistory') }}
     </div>
     <div v-else-if="commits.length === 0" class="p-3 text-small text-muted">

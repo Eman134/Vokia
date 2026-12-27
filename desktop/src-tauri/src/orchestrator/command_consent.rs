@@ -16,7 +16,16 @@ use super::turns::open_decision_returning_id;
 pub const COMMAND_CONFIRM_ALLOW: &str = "Confirmar ação";
 pub const COMMAND_CONFIRM_DENY: &str = "Cancelar";
 
-// None quando o agente pode executar já: tela em Bypass ou ação aprovada nesta sessão.
+// Comandos globais destrutivos ou de controle de segurança nunca podem pular confirmação, nem em Bypass.
+const NEVER_BYPASS_COMMANDS: [&str; 5] = [
+    "erase_all_data",
+    "delete_project",
+    "set_setting",
+    "answer_permission",
+    "answer_decision",
+];
+
+// None quando o agente pode executar já: tela em Bypass (exceto never-bypass) ou ação aprovada nesta sessão.
 pub(crate) fn pending_confirmation(
     app: &AppHandle,
     agent: &Agent,
@@ -25,8 +34,10 @@ pub(crate) fn pending_confirmation(
     arguments: &Value,
 ) -> Option<Result<Value, String>> {
     let state = app.state::<AppState>();
-    if state.permissions.mode(app, origin) == ExecutionMode::Bypass
-        || has_session_approval(&state, origin.project_id, command, arguments)
+    let never_bypass = NEVER_BYPASS_COMMANDS.contains(&command);
+    if !never_bypass
+        && (state.permissions.mode(app, origin) == ExecutionMode::Bypass
+            || has_session_approval(&state, origin.project_id, command, arguments))
     {
         return None;
     }
@@ -97,6 +108,8 @@ fn request_confirmation(
                 command: command.to_string(),
                 arguments,
                 project_id,
+                agent: agent.clone(),
+                origin: origin.clone(),
             },
         );
     Ok(decision_id)
@@ -145,11 +158,15 @@ pub(crate) async fn apply_answer(
         return Ok(None);
     };
     let outcome = if answer.trim() == COMMAND_CONFIRM_ALLOW {
-        // Salva o consentimento para a sessão (mesmo projeto, comando e alvo) para não repetir o card ao tentar novamente.
-        grant_session_approval(state, entry.project_id, &entry.command, &entry.arguments);
+        // Salva o consentimento para a sessão (exceto comandos never-bypass, que sempre pedem confirmação).
+        if !NEVER_BYPASS_COMMANDS.contains(&entry.command.as_str()) {
+            grant_session_approval(state, entry.project_id, &entry.command, &entry.arguments);
+        }
         match Box::pin(crate::commands::dispatcher::run_approved(
             app,
+            &entry.agent,
             entry.project_id,
+            &entry.origin,
             &entry.command,
             entry.arguments,
         ))
@@ -263,7 +280,16 @@ fn extract_origin_target(arguments: &Value) -> Option<String> {
         .and_then(value_as_target_string)
 }
 
+// O caminho entra na chave: aprovar um destino não aprova os outros.
 fn raw_target_key(arguments: &Value) -> Option<String> {
+    let path = extract_target_value(arguments, &["path", "dir"]);
+    match (record_key(arguments), path) {
+        (Some(record), Some(path)) => Some(format!("{record} → {path}")),
+        (record, path) => record.or(path),
+    }
+}
+
+fn record_key(arguments: &Value) -> Option<String> {
     extract_target_value(arguments, &["itemId", "id", "agent", "channelId", "scope"]).or_else(|| {
         let name = extract_target_value(arguments, &["name"]);
         let origin = extract_origin_target(arguments);
@@ -329,6 +355,12 @@ fn confirmation_copy(
         "set_agent_instructions",
         "update_builtin_llm",
         "create_project",
+        "open_card_pr",
+        "prototype_export",
+        "prototype_export_zip",
+        "prototype_import_zip",
+        "prototype_put_asset",
+        "configure_connector",
     ];
     if known.contains(&command) {
         let title_key = format!("orchestrator.commandConsent.{command}.title");

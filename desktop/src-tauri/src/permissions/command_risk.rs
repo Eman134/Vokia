@@ -1,5 +1,6 @@
-use super::paths::{inside_any, is_discard_device, is_path_like, resolve, uses_outside_variable};
-use super::shell_words::parse;
+use super::paths::{inside_any, is_discard_device, is_path_like, normalize, resolve, uses_outside_variable};
+use super::read_access::{holds_secrets, only_reads};
+use super::shell_words::{parse, Segment};
 use super::tool_risk::{program_needs_attention, Program};
 
 const MAX_DEPTH: usize = 4;
@@ -14,22 +15,40 @@ const LOOP_HEADERS: [&str; 6] = ["for", "case", "done", "fi", "esac", "}"];
 const DIRECTORY_CHANGES: [&str; 5] = ["cd", "chdir", "pushd", "set-location", "sl"];
 const POSIX_SHELLS: [&str; 5] = ["sh", "bash", "zsh", "dash", "ksh"];
 const POWERSHELLS: [&str; 2] = ["powershell", "pwsh"];
+const INTERPRETERS: [&str; 15] = [
+    "cmd", "python", "py", "node", "deno", "bun", "ruby", "perl", "php", "npx", "bunx", "uvx", "sudo", "wsl", "start-process",
+];
 const EVALUATORS: [&str; 3] = ["eval", "iex", "invoke-expression"];
 const FIND_EXEC: [&str; 4] = ["-exec", "-execdir", "-ok", "-okdir"];
 const FIND_FILTERS: [&str; 6] = ["-name", "-iname", "-path", "-ipath", "-regex", "-iregex"];
 const DELETE_PROGRAMS: [&str; 9] = ["rm", "rmdir", "del", "erase", "rd", "ri", "remove-item", "unlink", "shred"];
 const GIT_DIR: &str = ".git";
+const HOME: &str = "~";
+const ARGUMENTS_FROM_INPUT: &str = "xargs";
 
 // No modo auto só isto vai ao usuário: o que não dá para desfazer, publica, sai do projeto, traz código novo ou não se
-// deixa entender. Ler, editar, testar, compilar e encadear comandos dentro do projeto passa direto.
+// deixa entender. Ler passa em qualquer pasta, menos credenciais; editar, testar e compilar passam dentro do projeto.
 pub(super) fn command_needs_attention(command: &str, base: &str, roots: &[String]) -> bool {
-    CommandReview { base, roots, cwd: base.to_string() }.demands(command, 0)
+    CommandReview { base, roots, cwd: base.to_string(), read_outside: false }.demands(command, 0)
+}
+
+// Programas que executam o que vier nos argumentos: liberar a raiz deles liberaria qualquer comando.
+pub(super) fn runs_other_commands(program: &str) -> bool {
+    let name = Program::new(program, &[]).name;
+    let name = name.as_str();
+    WRAPPERS.contains(&name)
+        || POSIX_SHELLS.contains(&name)
+        || POWERSHELLS.contains(&name)
+        || EVALUATORS.contains(&name)
+        || INTERPRETERS.iter().any(|interpreter| name.trim_end_matches(|c: char| c.is_ascii_digit() || c == '.') == *interpreter)
 }
 
 struct CommandReview<'a> {
     base: &'a str,
     roots: &'a [String],
     cwd: String,
+    // Já leu algo de fora: um `$f` ou `xargs` seguinte pode carregar um caminho de lá.
+    read_outside: bool,
 }
 
 impl CommandReview<'_> {
@@ -41,11 +60,13 @@ impl CommandReview<'_> {
             return true;
         };
         parsed.nested.iter().any(|inner| self.demands(inner, depth + 1))
-            || parsed.segments.iter().any(|words| self.segment_demands(words, depth))
+            || parsed.segments.iter().any(|Segment { words, outputs }| {
+                self.segment_demands(words, depth) || outputs.iter().any(|output| self.output_demands(output))
+            })
     }
 
-    fn segment_demands(&mut self, words: &[String], depth: usize) -> bool {
-        let words = strip_wrappers(words);
+    fn segment_demands(&mut self, all_words: &[String], depth: usize) -> bool {
+        let words = strip_wrappers(all_words);
         let Some(first) = words.first() else {
             return false;
         };
@@ -54,7 +75,7 @@ impl CommandReview<'_> {
         }
         let program = Program::new(first, &words[1..]);
         if LOOP_HEADERS.contains(&program.name.as_str()) {
-            return words.iter().any(|word| self.leaves_project(word));
+            return self.read_demands(words);
         }
         if DIRECTORY_CHANGES.contains(&program.name.as_str()) {
             return self.change_directory(program.args);
@@ -65,25 +86,52 @@ impl CommandReview<'_> {
         if program.name == "find" && (deletes_unfiltered(program.args) || self.find_exec_demands(program.args, depth)) {
             return true;
         }
-        program_needs_attention(&program)
+        if !first.contains(['/', '\\']) && only_reads(&program) {
+            return self.read_demands(program.args);
+        }
+        let from_outside = self.read_outside
+            && program.name != "git"
+            && (all_words.iter().any(|word| word == ARGUMENTS_FROM_INPUT) || words.iter().any(|word| word.contains(DYNAMIC)));
+        from_outside
+            || !self.in_project()
+            || program_needs_attention(&program)
             || (DELETE_PROGRAMS.contains(&program.name.as_str()) && self.delete_demands(program.args))
             || words.iter().any(|word| self.leaves_project(word))
     }
 
     // Os caminhos relativos seguintes partem da pasta nova.
     fn change_directory(&mut self, args: &[String]) -> bool {
-        let Some(target) = args.iter().find(|arg| !arg.starts_with('-')) else {
-            return true;
-        };
-        if target.contains(DYNAMIC) || target.contains('%') {
-            return true;
+        let target = args.iter().find(|arg| !arg.starts_with('-')).map_or(HOME, String::as_str);
+        let unknown = target.contains(DYNAMIC) || target.contains('%');
+        // Variável não resolve para um caminho: fica como está e conta como fora do projeto.
+        self.cwd = if unknown { normalize(target) } else { resolve(target, &self.cwd) };
+        !self.in_project() && holds_secrets(&self.cwd)
+    }
+
+    fn in_project(&self) -> bool {
+        inside_any(&self.cwd, self.roots)
+    }
+
+    fn read_demands(&mut self, words: &[String]) -> bool {
+        self.read_outside |= !self.in_project() || words.iter().any(|word| self.leaves_project(word));
+        words.iter().any(|word| self.reads_secret(word))
+    }
+
+    // Dentro do projeto o agente já lê tudo, inclusive o `.env`.
+    fn reads_secret(&self, word: &str) -> bool {
+        std::iter::once(word).chain(word.split(PIECE_BREAKS)).filter(|piece| !piece.is_empty()).any(|piece| {
+            let located = resolve(piece, &self.cwd);
+            (uses_outside_variable(piece) || !inside_any(&located, self.roots)) && holds_secrets(&located)
+        })
+    }
+
+    fn output_demands(&self, output: &str) -> bool {
+        // `2>&1` aponta para outro canal, não para um arquivo.
+        let is_channel = output.chars().all(|c| c.is_ascii_digit());
+        if is_channel || is_discard_device(output) {
+            return false;
         }
-        let next = resolve(target, &self.cwd);
-        if !inside_any(&next, self.roots) {
-            return true;
-        }
-        self.cwd = next;
-        false
+        !self.in_project() || self.leaves_project(output) || (self.read_outside && output.contains(DYNAMIC))
     }
 
     // `bash -c`, `cmd /c`, `powershell -Command` e `eval` levam outro comando dentro.

@@ -1,9 +1,10 @@
-use std::path::{Path, PathBuf};
+use std::path::{Component, Path, PathBuf};
 
 use serde::Deserialize;
 use tauri::{AppHandle, Manager};
 
 use crate::db::Db;
+use crate::i18n::{self, Locale};
 use crate::orchestrator::emit_artifacts_changed;
 
 #[derive(Deserialize)]
@@ -54,6 +55,83 @@ pub(crate) fn absolutize_in_project(db: &Db, project_id: i64, path: &Path) -> Pa
         Ok(project) if !project.path.trim().is_empty() => Path::new(project.path.trim()).join(path),
         _ => path.to_path_buf(),
     }
+}
+
+fn normalize_lexical(path: &Path) -> PathBuf {
+    let mut normalized = PathBuf::new();
+    for component in path.components() {
+        match component {
+            Component::CurDir => {}
+            Component::ParentDir => {
+                normalized.pop();
+            }
+            other => normalized.push(other.as_os_str()),
+        }
+    }
+    normalized
+}
+
+// Quando chamado por agente, impede traversal (`..`) ou caminho fora da raiz real do projeto.
+pub(crate) fn resolve_contained_in_project(
+    db: &Db,
+    project_id: i64,
+    path: &Path,
+    locale: Locale,
+) -> Result<PathBuf, String> {
+    if path.components().any(|c| matches!(c, Component::ParentDir)) {
+        return Err(i18n::text(locale, "commands.workspaceTree.outsideRoot").to_string());
+    }
+    let resolved = absolutize_in_project(db, project_id, path);
+    let Ok(project) = db.project(project_id) else {
+        return Ok(resolved);
+    };
+    let raw_root = project.path.trim();
+    if raw_root.is_empty() {
+        return Ok(resolved);
+    }
+    let root_path = Path::new(raw_root);
+    if !root_path.exists() {
+        return Ok(resolved);
+    }
+    let canonical_root = root_path
+        .canonicalize()
+        .unwrap_or_else(|_| normalize_lexical(root_path));
+    // Rejeita symlinks quebrados (dangling) apontando para fora do projeto.
+    if let Ok(meta) = std::fs::symlink_metadata(&resolved) {
+        if meta.file_type().is_symlink() && !resolved.exists() {
+            return Err(i18n::text(locale, "commands.workspaceTree.folderOutsideProject").to_string());
+        }
+    }
+    let candidate = if resolved.exists() {
+        resolved
+            .canonicalize()
+            .unwrap_or_else(|_| normalize_lexical(&resolved))
+    } else {
+        // Canonicaliza o ancestral existente mais próximo para bloquear escape via symlink.
+        let mut ancestor = resolved.as_path();
+        let mut tail = Vec::new();
+        while !ancestor.exists() {
+            let Some(name) = ancestor.file_name() else {
+                break;
+            };
+            tail.push(name.to_os_string());
+            let Some(parent) = ancestor.parent() else {
+                break;
+            };
+            ancestor = parent;
+        }
+        let mut base = ancestor
+            .canonicalize()
+            .unwrap_or_else(|_| normalize_lexical(ancestor));
+        for segment in tail.into_iter().rev() {
+            base.push(segment);
+        }
+        normalize_lexical(&base)
+    };
+    if !candidate.starts_with(&canonical_root) {
+        return Err(i18n::text(locale, "commands.workspaceTree.folderOutsideProject").to_string());
+    }
+    Ok(candidate)
 }
 
 pub(crate) const ZIP_EXTENSION: &str = "zip";

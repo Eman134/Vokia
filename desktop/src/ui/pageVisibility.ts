@@ -14,6 +14,22 @@ export function usePageVisible(): Readonly<Ref<boolean>> {
   return readonly(visible)
 }
 
+const focused = ref(!hasDocument || document.hasFocus())
+
+if (hasDocument) {
+  // `hasFocus` segue verdadeiro com o foco num iframe da própria página, que dispara `blur` na janela.
+  const syncFocus = (): void => {
+    focused.value = document.hasFocus()
+  }
+  window.addEventListener('focus', syncFocus)
+  window.addEventListener('blur', syncFocus)
+}
+
+// Janela em primeiro plano: falso quando o usuário está em outro programa.
+export function usePageFocused(): Readonly<Ref<boolean>> {
+  return readonly(focused)
+}
+
 // Intervalo de quem só alimenta a tela: para com a janela escondida e, na volta, roda na hora para não mostrar valor velho.
 export function startVisibleInterval(tick: () => void, periodMs: number): () => void {
   let timer: ReturnType<typeof setInterval> | null = null

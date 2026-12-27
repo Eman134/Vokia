@@ -155,6 +155,17 @@ pub(in crate::orchestrator) async fn send_in_slot(
     gate: &PermissionGate<'_>,
     console: &ConsoleSink<'_>,
 ) -> Result<Reply, ClaudeError> {
+    send_in_slot_with_steer(live, call, message, None, gate, console).await
+}
+
+pub(in crate::orchestrator) async fn send_in_slot_with_steer(
+    live: &mut LiveSession,
+    call: &AgentCall,
+    message: &str,
+    steer_rx: Option<&mut tokio::sync::mpsc::UnboundedReceiver<String>>,
+    gate: &PermissionGate<'_>,
+    console: &ConsoleSink<'_>,
+) -> Result<Reply, ClaudeError> {
     let slot = live.exchange_slot().cloned();
     if let Some(slot) = &slot {
         slot.begin(call.item_id.as_deref(), call.channel_id, call.user_request.as_deref());
@@ -163,8 +174,9 @@ pub(in crate::orchestrator) async fn send_in_slot(
         }
     }
     let reply = live
-        .send(
+        .send_with_steer(
             message,
+            steer_rx,
             |request| gate.clone().decide(request),
             |line| {
                 if line.kind == ConsoleKind::Text {
@@ -175,6 +187,9 @@ pub(in crate::orchestrator) async fn send_in_slot(
             |activity| console.live_activity(activity),
         )
         .await;
+    if reply.is_err() {
+        call.add_spent(live.take_partial_usage());
+    }
     if let Some(slot) = &slot {
         // Também na falha: o card já gravado numa tentativa que caiu continua precisando de confirmação.
         let outcome = slot.end();

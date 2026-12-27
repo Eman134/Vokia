@@ -19,8 +19,10 @@ export function useCommitHistory(scope: DiffScope, viewer: DiffViewer) {
     const project = projects.selected
     if (!project) return
     selectedSha.value = sha
-    await viewer.show(async () => {
-      const result = await fetchGitCommitFilesDiff({ projectId: project.id, rootPath: scope.activeRootPath.value, sha, relativePath: filePath ?? null })
+    const target = { projectId: project.id, rootPath: scope.activeRootPath.value, sha, relativePath: filePath ?? null }
+    await viewer.show(`commit:${JSON.stringify(target)}`, async () => {
+      const result = await fetchGitCommitFilesDiff(target)
+      if (selectedSha.value !== sha) return result.diffLines
       files.value = result.files
       selectedFile.value = filePath ?? result.files[0]?.path ?? null
       return result.diffLines
@@ -40,22 +42,34 @@ export function useCommitHistory(scope: DiffScope, viewer: DiffViewer) {
     loading.value = true
     try {
       commits.value = await fetchGitCommitHistory({ projectId: project.id, rootPath: scope.activeRootPath.value, limit: HISTORY_LIMIT })
-      if (showSelection && commits.value.length > 0 && !selectedSha.value) await selectCommit(commits.value[0].sha)
+      if (showSelection) await openListedCommit()
     } catch {
       // Histórico indisponível (repositório sem commits, por exemplo) deixa a aba vazia.
       commits.value = []
+      if (showSelection) viewer.clear()
     } finally {
       loading.value = false
     }
   }
 
+  // O commit aberto continua na tela; sem ele na lista (outro projeto, commit desfeito), abre o mais recente.
+  async function openListedCommit(): Promise<void> {
+    if (commits.value.some((commit) => commit.sha === selectedSha.value)) return
+    if (commits.value.length > 0) return selectCommit(commits.value[0].sha)
+    forgetSelection()
+    viewer.clear()
+  }
+
   async function reopenSelection(): Promise<void> {
+    const previous = selectedSha.value
     await load()
-    if (selectedSha.value) await selectCommit(selectedSha.value, selectedFile.value ?? undefined)
+    if (previous && selectedSha.value === previous) await selectCommit(previous, selectedFile.value ?? undefined)
   }
 
   function forgetSelection(): void {
     selectedSha.value = null
+    files.value = []
+    selectedFile.value = null
   }
 
   return { commits, loading, selectedSha, files, selectedFile, selectCommit, selectFile, load, reopenSelection, forgetSelection }

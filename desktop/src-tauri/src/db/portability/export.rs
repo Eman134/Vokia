@@ -175,14 +175,14 @@ fn flow_people(
 
 impl Db {
     pub fn export_role_bundle(&self, project_id: i64, role_id: &str) -> Result<String, DbError> {
-        role_bundle(&*self.conn()?, project_id, role_id)?.to_json()
+        role_bundle(&*self.read_conn()?, project_id, role_id)?.to_json()
     }
 
     pub fn export_agent_bundle(&self, project_id: i64, agent_id: &str) -> Result<String, DbError> {
-        agent_bundle(&*self.conn()?, project_id, agent_id)?.to_json()
+        agent_bundle(&*self.read_conn()?, project_id, agent_id)?.to_json()
     }
 
     pub fn export_flow_bundle(&self, project_id: i64, flow_id: &str) -> Result<String, DbError> {
-        flow_bundle(&*self.conn()?, project_id, flow_id)?.to_json()
+        flow_bundle(&*self.read_conn()?, project_id, flow_id)?.to_json()
     }
 }

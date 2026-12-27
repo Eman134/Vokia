@@ -91,3 +91,14 @@ test('pickPrimaryStepLabel prioriza turnos thinking/sending sobre waiting', () =
   assert.equal(pickPrimaryStepLabel([turns[0]]), 'Aguardando aprovação')
   assert.equal(pickPrimaryStepLabel([]), undefined)
 })
+
+test('turnsByAgent agrupa por agente, prefere o turno que trabalha e deixa quem só espera por baixo', () => {
+  const turn = (key, agentId, state) => ({ key, agentId, state })
+  const grouped = jiti('../src/features/team/activeTurnsModel.ts').turnsByAgent([
+    turn('1:lumen', 'lumen', 'waiting'),
+    turn('room:a:argo', 'argo', 'thinking'),
+    turn('room:b:lumen', 'lumen', 'sending'),
+    turn('2:ember', 'ember', 'waiting'),
+  ])
+  assert.deepEqual(grouped.map((entry) => entry.key), ['2:ember', 'room:b:lumen', 'room:a:argo'])
+})

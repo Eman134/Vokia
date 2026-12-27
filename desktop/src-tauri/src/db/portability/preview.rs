@@ -77,7 +77,7 @@ impl PreviewBuilder {
 impl Db {
     pub fn preview_import_bundle(&self, target_project_id: i64, raw_json: &str) -> Result<ImportPreview, DbError> {
         let bundle = Bundle::parse(raw_json)?;
-        let mut builder = PreviewBuilder::new(&*self.conn()?, target_project_id, &bundle)?;
+        let mut builder = PreviewBuilder::new(&*self.read_conn()?, target_project_id, &bundle)?;
         match &bundle.content {
             BundleContent::Role(role) => builder.role(role),
             BundleContent::Agent(agent) => {

@@ -307,18 +307,6 @@ pub(in crate::commands::dispatcher) fn schema_delete_permission_rule(_locale: Lo
     )
 }
 
-pub(in crate::commands::dispatcher) fn schema_write_workspace_file(_locale: Locale) -> Value {
-    obj_schema(
-        json!({
-            "projectId": { "type": "integer" },
-            "rootPath": { "type": ["string", "null"] },
-            "relativePath": { "type": "string" },
-            "content": { "type": "string" },
-        }),
-        &["projectId", "relativePath", "content"],
-    )
-}
-
 pub(in crate::commands::dispatcher) fn schema_workspace_file_path(_locale: Locale) -> Value {
     obj_schema(
         json!({

@@ -1,5 +1,5 @@
 import { i18n } from '../../i18n'
-import { deleteBacklogItem, fetchBacklog, saveBacklogItem, stopTaskRun } from '../backlog/backlogApi'
+import { deleteBacklogItem, fetchBacklog, moveBacklogItem, saveBacklogItem, stopTaskRun } from '../backlog/backlogApi'
 import { useBacklog } from '../backlog/useBacklog'
 import { GENERAL_CHANNEL_NAME } from '../channels/channelRouting'
 import { useFeed } from './useFeed'
@@ -25,6 +25,11 @@ export function useThreadActions() {
     for (const id of ids) {
       await stopTaskRun(target.projectId, id)
     }
+  }
+
+  // Concluir é mover o card para Done; reabrir volta para revisão, que não dispara agente e segue visível na lista.
+  async function setThreadConcluded(target: Pick<ThreadActionTarget, 'projectId' | 'itemId'>, concluded: boolean): Promise<void> {
+    await moveBacklogItem(target.projectId, target.itemId, concluded ? 'Done' : 'In review')
   }
 
   async function renameThread(target: ThreadActionTarget, nextTitle: string): Promise<boolean> {
@@ -75,5 +80,6 @@ export function useThreadActions() {
     stopThreadAgents,
     renameThread,
     deleteThread,
+    setThreadConcluded,
   }
 }

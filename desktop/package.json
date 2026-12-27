@@ -1,7 +1,7 @@
 {
   "name": "vokia",
   "private": true,
-  "version": "0.50.1",
+  "version": "0.50.2",
   "author": "Kayke (Eman134) <38622418+Eman134@users.noreply.github.com> (https://github.com/Eman134)",
   "type": "module",
   "scripts": {

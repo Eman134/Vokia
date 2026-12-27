@@ -4,16 +4,17 @@ import { useI18n } from 'vue-i18n'
 import AgentPortrait from '../AgentPortrait.vue'
 import { useFeed } from '../useFeed'
 import { useFlow } from '../useFlow'
-import { useRoster } from '../useRoster'
 import { useTeamStatus } from '../useTeamStatus'
-import { activeToolSummary, type RowIconKind } from '../activitySummary'
+import { turnsByAgent, type ActiveTurn } from '../activeTurnsModel'
+import type { RowIconKind } from '../activitySummary'
+import { useActiveTurns } from '../useActiveTurns'
+import { useProjects } from '../../projects/useProjects'
+import { useGlobalWork } from '../../workHub/now/useGlobalWork'
 import { ACTIVITY_ICON_PATHS } from '../activityIcons'
 import { flowLabel } from '../flowSteps'
 import { PAUSED_DOT_CLASS } from '../agentStateStyle'
-import type { Agent } from '../events'
 import { useAgentControl } from '../../panel/useAgentControl'
 import { usePanelTab } from '../../panel/usePanelTab'
-import { useBacklog } from '../../backlog/useBacklog'
 import { MAX_PERCENT } from '../../usage/usagePlans'
 import { DEFAULT_JITTER, sketchEllipse } from '../../../ui/sketch/sketchPath'
 import VokiaDecisionRing from './VokiaDecisionRing.vue'
@@ -29,8 +30,12 @@ const props = defineProps<{
   decisionSuggestion?: string | null
 }>()
 
+const emit = defineEmits<{ openWork: [] }>()
+
 const { t } = useI18n()
-const roster = useRoster()
+const activeTurns = useActiveTurns()
+const projects = useProjects()
+const work = useGlobalWork()
 
 const RING_BOX = 32
 const RING_CENTER = RING_BOX / 2
@@ -53,7 +58,6 @@ const flow = useFlow()
 const statusStore = useTeamStatus()
 const control = useAgentControl()
 const panelTab = usePanelTab()
-const backlog = useBacklog()
 const needsYou = computed(() => !flow.active && statusStore.status === 'needs-you')
 const showDecisionRing = computed(
   () => Boolean(props.hasDraft || props.decisionThinking || props.decisionScore != null) && !flow.active && statusStore.status !== 'working' && !needsYou.value,
@@ -71,80 +75,50 @@ const ringDashArray = computed(() => {
 const stepTitle = computed(() =>
   flow.active ? t('team.statusRing.flowStep', { step: flow.step, total: flow.total, name: flow.names[flow.step - 1] }) : '',
 )
-const isParallel = computed(() => feed.activeAgents.length >= 2)
-// Agentes "em espera" / pausados ficam à esquerda; trabalhando e mais recentes ficam à direita sobrepondo os anteriores.
-const orderedParallelAgents = computed(() => {
-  const rank = (agent: Agent): number => {
-    if (control.isPaused(agent) || feed.stateOf(agent) === 'waiting') return 0
-    return 1
-  }
-  return [...feed.activeAgents].sort((a, b) => rank(a.id) - rank(b.id))
-})
-const visibleParallelAgents = computed(() => orderedParallelAgents.value.slice(-MAX_PARALLEL_AVATARS))
-const extraParallelCount = computed(() => Math.max(0, orderedParallelAgents.value.length - MAX_PARALLEL_AVATARS))
+// Todos os projetos e threads livres: a mesma fonte do anel e do texto da barra.
+const members = computed(() => turnsByAgent(activeTurns.turns))
+const isParallel = computed(() => members.value.length >= 2)
+const visibleParallelAgents = computed(() => members.value.slice(-MAX_PARALLEL_AVATARS))
+const extraParallelCount = computed(() => Math.max(0, members.value.length - MAX_PARALLEL_AVATARS))
+
+function isAwaitingPermission(turn: ActiveTurn): boolean {
+  return !turn.roomId && turn.projectId === projects.selected?.id && feed.permissions.some((permission) => permission.agent === turn.agentId)
+}
+
 const parallelTooltip = computed(() =>
-  feed.activeAgents
-    .map((agent) => {
-      const step = feed.stepLabelOf(agent.id)
-      const stateText = control.isPaused(agent.id)
+  members.value
+    .map((turn) => {
+      const stateText = control.isPaused(turn.agentId, turn.projectId)
         ? t('team.statusRing.paused')
-        : feed.permissions.some((p) => p.agent === agent.id)
+        : isAwaitingPermission(turn)
           ? t('team.statusRing.waitingPermission')
-          : feed.stateOf(agent.id) === 'waiting'
-            ? (feed.waitingLabel(agent.id) ?? t('team.statusRing.waiting'))
-            : step ?? t('team.statusRing.working')
-      return `${agent.name}: ${stateText}`
+          : (turn.stepLabel ?? t('team.statusRing.working'))
+      return `${turn.agentName}: ${stateText}`
     })
     .join('\n'),
 )
-function badgeForAgent(agentId: Agent) {
-  return activeToolSummary(
-    feed.liveActivityOf(agentId),
-    (id) => backlog.items.find((item) => item.id === id)?.title,
-    (id) => roster.nameOf(id),
-  )
-}
 
 const parallelStepItems = computed<Array<{ icon: RowIconKind | null; label: string }>>(() => {
-  const items: Array<{ icon: RowIconKind | null; label: string }> = []
-  const seen = new Set<string>()
-  const taskTitles: string[] = []
-  for (const agent of feed.activeAgents) {
-    const waiting = feed.stateOf(agent.id) === 'waiting' ? feed.waitingLabel(agent.id) : undefined
-    const badge = waiting ? null : badgeForAgent(agent.id)
-    const step = waiting ?? badge?.label ?? feed.stepLabelOf(agent.id)?.trim()
-    if (step && !seen.has(step)) {
-      seen.add(step)
-      items.push({ icon: badge?.icon ?? null, label: step })
-    }
-    const itemId = feed.itemOf(agent.id)
-    if (itemId) {
-      const title = backlog.items.find((item) => item.id === itemId)?.title?.trim() ?? itemId
-      if (title && !taskTitles.includes(title)) {
-        taskTitles.push(title)
-      }
-    }
+  const items = new Map<string, RowIconKind | null>()
+  // Quem trabalha fica no fim da pilha e é quem descreve o que está acontecendo.
+  for (const turn of [...members.value].reverse()) {
+    const label = turn.stepLabel?.trim()
+    if (label && !items.has(label)) items.set(label, turn.stepIcon ?? null)
   }
-  if (items.length > 0) {
-    return items.slice(0, 2)
-  }
-  if (taskTitles.length > 0) {
-    return [{ icon: null, label: taskTitles.slice(0, 2).join(' · ') }]
-  }
-  return [{ icon: null, label: t('team.statusRing.runningTasks') }]
+  if (items.size === 0) return [{ icon: null, label: t('team.statusRing.runningTasks') }]
+  return [...items].slice(0, 2).map(([label, icon]) => ({ label, icon }))
 })
 
 const singleActiveIcon = computed<RowIconKind | null>(() => {
   if (isParallel.value || flow.flow !== null || statusStore.status !== 'working') return null
-  const agent = feed.activeAgents[0]
-  if (!agent || feed.stateOf(agent.id) === 'waiting') return null
-  return badgeForAgent(agent.id)?.icon ?? null
+  return members.value[0]?.stepIcon ?? null
 })
 
+// A aba Agora só lista o projeto aberto; com trabalho fora dele, abre a lista global.
 function openNowPanel(): void {
-  if (isParallel.value) {
-    panelTab.openOn('agora')
-  }
+  if (!isParallel.value) return
+  if (work.runningElsewhere > 0) emit('openWork')
+  else panelTab.openOn('agora')
 }
 
 const statusLabel = computed(() => (flow.flow === null ? statusStore.statusText : flowLabel(flow.flow)))
@@ -157,14 +131,14 @@ const ringTitle = computed(() => {
   return statusLabel.value
 })
 
-function dotClass(agent: Agent): string {
-  if (control.isPaused(agent)) {
+function dotClass(turn: ActiveTurn): string {
+  if (control.isPaused(turn.agentId, turn.projectId)) {
     return PAUSED_DOT_CLASS
   }
-  if (feed.permissions.some((permission) => permission.agent === agent)) {
+  if (isAwaitingPermission(turn)) {
     return 'bg-danger motion-safe:animate-pulse'
   }
-  return feed.stateOf(agent) === 'waiting' ? 'bg-warn' : 'bg-ok motion-safe:animate-pulse'
+  return turn.state === 'waiting' ? 'bg-warn' : 'bg-ok motion-safe:animate-pulse'
 }
 </script>
 
@@ -221,15 +195,15 @@ function dotClass(agent: Agent): string {
       </span>
       <span class="flex items-center -space-x-2.5">
         <span
-          v-for="(agent, idx) in visibleParallelAgents"
-          :key="agent.id"
+          v-for="(turn, idx) in visibleParallelAgents"
+          :key="turn.agentId"
           class="relative inline-flex rounded-full bg-surface ring-2 ring-surface transition-transform duration-150 hover:z-20"
           :style="{ zIndex: idx + 1 }"
         >
-          <AgentPortrait :who="agent.id" :size="22" />
+          <AgentPortrait :who="turn.agentId" :size="22" />
           <span
             class="absolute -right-0.5 -bottom-0.5 size-2 rounded-full ring-1 ring-surface"
-            :class="dotClass(agent.id)"
+            :class="dotClass(turn)"
             aria-hidden="true"
           />
         </span>

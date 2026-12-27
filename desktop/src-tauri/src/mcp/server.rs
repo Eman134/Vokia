@@ -15,7 +15,7 @@ use serde_json::{json, Value};
 use tauri::AppHandle;
 use tokio::net::TcpListener;
 
-use super::protocol::{handle, Reply};
+use super::protocol::{body_too_large, handle, Reply};
 use super::registry::{random_hex, Binding, RandomnessUnavailable, Sessions, Token, ToolRegistry};
 use super::slot::ExchangeSlot;
 use super::tools::{self, ToolScope};
@@ -25,7 +25,9 @@ const MCP_PATH: &str = "/mcp";
 const TOOL_NAMESPACE: &str = "mcp";
 const CONFIG_NAME_BYTES: usize = 16;
 const BEARER_PREFIX: &str = "Bearer ";
-const MAX_BODY_BYTES: usize = 64 * 1024;
+const MEGABYTE: usize = 1024 * 1024;
+// Um protótipo ou plano grande cabe inteiro numa chamada de ferramenta.
+pub(super) const MAX_BODY_BYTES: usize = 4 * MEGABYTE;
 const BIND_TIMEOUT: Duration = Duration::from_secs(5);
 
 struct Shared {
@@ -179,7 +181,6 @@ impl McpServer {
         let file_name = random_hex(CONFIG_NAME_BYTES).map_err(McpError::Randomness)?;
         let slot = binding.slot.clone();
         let allowed_tools = self.tool_names(binding.scope, binding.shell.is_some());
-        eprintln!("mcp: sessão aberta (escopo {:?}, {} ferramentas)", binding.scope, allowed_tools.len());
         let token = self
             .shared
             .sessions
@@ -315,10 +316,12 @@ async fn post_mcp(State(shared): State<Arc<Shared>>, headers: HeaderMap, body: B
         Err(status) => return status.into_response(),
     };
     let Ok(bytes) = to_bytes(body, MAX_BODY_BYTES).await else {
-        return StatusCode::PAYLOAD_TOO_LARGE.into_response();
+        let locale = shared.app.get().map(crate::i18n::locale_from_app).unwrap_or_default();
+        let body = body_too_large(locale, MAX_BODY_BYTES / MEGABYTE);
+        return (StatusCode::PAYLOAD_TOO_LARGE, Json(body)).into_response();
     };
     match handle(&bytes, &shared.tools, &binding, shared.app.get()).await {
         Reply::Json(value) => Json(value).into_response(),
-        Reply::NoContent => StatusCode::NO_CONTENT.into_response(),
+        Reply::Accepted => StatusCode::ACCEPTED.into_response(),
     }
 }

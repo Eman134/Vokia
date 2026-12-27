@@ -1,20 +1,42 @@
 use std::time::{SystemTime, UNIX_EPOCH};
 
+use serde::{Deserialize, Serialize};
 use tauri::{AppHandle, Emitter, Manager};
 
-use crate::db::DbState;
+use crate::agents::AgentRegistry;
+use crate::db::{DbState, EphemeralMessage};
 use crate::i18n::{self, locale_from_app};
 use crate::orchestrator::ephemeral_progress::{resume_prompt, settle_unfinished_turn};
+use crate::orchestrator::ephemeral_routing::find_explicit_mention;
 use crate::orchestrator::ephemeral_runtime::{
     clear_ephemeral_in_flight, discard_interrupted_ephemeral_turn, list_active_ephemeral_turns_state,
-    list_interrupted_ephemeral_turns_state, mark_ephemeral_in_flight, take_interrupted_ephemeral_turn,
-    InFlightEphemeralTurn,
+    list_interrupted_ephemeral_turns_state, mark_ephemeral_in_flight, steer_ephemeral_instance,
+    take_interrupted_ephemeral_turn, InFlightEphemeralTurn,
 };
 use crate::permissions::{ExecutionMode, ExecutionOrigin};
 use crate::state::AppState;
 
-use super::room_turn::{RoomMessage, RoomTurn};
-use super::{EphemeralTurnFinishedEvent, EphemeralTurnResult, EPHEMERAL_TURN_FINISHED_EVENT};
+use super::room_turn::{RoomMessage, RoomTurn, USER};
+use super::{
+    EphemeralTurnFinishedEvent, EphemeralTurnResult, EphemeralUserMessageEvent,
+    EPHEMERAL_TURN_FINISHED_EVENT, EPHEMERAL_USER_MESSAGE_EVENT,
+};
+
+#[derive(Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct SteerEphemeralTurnArgs {
+    pub room_id: String,
+    pub text: String,
+}
+
+#[derive(Clone, Debug, Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct SteerEphemeralResult {
+    pub delivered: bool,
+    pub target_agent_id: Option<String>,
+    pub target_agent_name: Option<String>,
+    pub user_message: Option<EphemeralMessage>,
+}
 
 // `shown` é o que o usuário respondeu; `prompt`, quando existe, é o texto que o agente recebe no lugar dele.
 pub(crate) struct DecisionReply {
@@ -146,6 +168,64 @@ pub async fn send_ephemeral_turn(
 ) -> Result<EphemeralTurnResult, String> {
     let message = RoomMessage { room_id, text, prompt: None, cwd_override, recorded: false };
     execute_ephemeral_turn(&app, message, execution_mode).await
+}
+
+pub fn steer_ephemeral_turn_exec(
+    app: &AppHandle,
+    args: SteerEphemeralTurnArgs,
+) -> Result<SteerEphemeralResult, String> {
+    let locale = locale_from_app(app);
+    let text = args.text.trim().to_string();
+    if text.is_empty() {
+        return Err(i18n::text(locale, "ephemeral.emptyMessage").to_string());
+    }
+    let db_state = app.state::<DbState>();
+    let db = db_state.require().map_err(|error| error.to_string())?;
+    let room = db
+        .read_ephemeral_room(&args.room_id)
+        .map_err(|error| error.to_string())?
+        .ok_or_else(|| i18n::format(locale, "ephemeral.roomNotFound", &[("id", &args.room_id)]))?;
+    let team = app
+        .try_state::<AgentRegistry>()
+        .and_then(|registry| registry.team().ok());
+    let mentioned = (!room.is_direct_provider())
+        .then(|| find_explicit_mention(&text, &room, team.as_ref()))
+        .flatten();
+    let Some((agent_id, agent_name)) =
+        steer_ephemeral_instance(&args.room_id, mentioned.as_deref(), &text)
+    else {
+        return Ok(SteerEphemeralResult {
+            delivered: false,
+            target_agent_id: mentioned,
+            target_agent_name: None,
+            user_message: None,
+        });
+    };
+    let user_message = db
+        .append_ephemeral_message(&args.room_id, USER, &agent_name, &text, None, None)
+        .map_err(|error| error.to_string())?;
+    let _ = app.emit(
+        EPHEMERAL_USER_MESSAGE_EVENT,
+        EphemeralUserMessageEvent {
+            room_id: args.room_id,
+            user_message: user_message.clone(),
+        },
+    );
+    Ok(SteerEphemeralResult {
+        delivered: true,
+        target_agent_id: Some(agent_id),
+        target_agent_name: Some(agent_name),
+        user_message: Some(user_message),
+    })
+}
+
+#[tauri::command]
+pub fn steer_ephemeral_turn(
+    app: AppHandle,
+    room_id: String,
+    text: String,
+) -> Result<SteerEphemeralResult, String> {
+    steer_ephemeral_turn_exec(&app, SteerEphemeralTurnArgs { room_id, text })
 }
 
 pub(super) async fn execute_ephemeral_turn(

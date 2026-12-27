@@ -173,6 +173,7 @@
       "allow": "Permitir",
       "always": "Sempre",
       "root": "Raiz",
+      "rootCommand": "Sempre {cmd} *",
       "hideFromBar": "Ocultar da barra (continua em Decisões)",
       "deny": "Negar",
       "reasonLabel": "Motivo ao negar (opcional)",
@@ -183,7 +184,18 @@
       "asksPermission": "{name} pede permissão",
       "oneOf": "1 de {count}",
       "expiresIn": "Expira em",
-      "wants": "{name} quer: {detail}"
+      "wants": "{name} quer: {detail}",
+      "summary": {
+        "allowed": "Aprovado",
+        "denied": "Negado",
+        "expired": "Expirou",
+        "projectRule": "Regra do projeto",
+        "auto": "Modo auto",
+        "bypass": "Modo bypass",
+        "wantsVerb": "{name} quer:",
+        "ranOne": "{name} rodou 1 comando ({commands})",
+        "ranMany": "{name} rodou {count} comandos ({commands})"
+      }
     },
     "logs": {
       "filterAria": "Filtrar logs",
@@ -442,6 +454,10 @@
       "cache": "Cache",
       "cacheRead": "Cache (leitura)",
       "cacheWrite": "Cache (escrita)",
+      "apiCalls": "Chamadas à API",
+      "compacted": "Contexto compactado: {agent} chegou a {before} tokens e recomeçou numa sessão nova com o histórico da conversa.",
+      "overLimit": "Turno grande: {total} tokens, acima do aviso de {limit}.",
+      "overLimitCalls": "Turno grande: {total} tokens em {calls} chamadas à API, acima do aviso de {limit}.",
       "thought": "Pensamento",
       "total": "Total",
       "cost": "Custo",
@@ -545,6 +561,8 @@
       "subthreadCount": "{count} subthread(s)",
       "actionsAria": "Opções da thread {title}",
       "modalTitle": "Opções da thread",
+      "conclude": "Concluir",
+      "reopen": "Reabrir",
       "viewCard": "Visualizar card",
       "rename": "Renomear",
       "renameLabel": "Novo título",
@@ -714,6 +732,7 @@
     "stop": "Parar",
     "stopAgent": "Parar {name}",
     "queuedLabel": "Na fila",
+    "sendQueuedNowHint": "Enviar agora para {name}",
     "clearContext": "Limpar contexto (/clear)",
     "autoDeleteAfter": "Auto-exclusão após {time} inativo",
     "makeTemporary": "Definir como temporária",
@@ -902,10 +921,19 @@
     },
     "bypass": {
       "title": "Ligar o bypass total?",
-      "text": "Com o bypass total, os agentes deste projeto passam a ter os pedidos de permissão aprovados automaticamente, sem perguntar. Nada pede a sua confirmação, nem apagar nem push forçado fora do projeto. Use só em projetos em que você confia nos agentes.",
+      "text": "Com o bypass total, os agentes deste projeto passam a ter os pedidos de permissão aprovados automaticamente, sem perguntar. Comandos destrutivos globais (como apagar dados ou excluir projeto) continuam pedindo confirmação. Use só em projetos em que você confia nos agentes.",
+      "textGlobal": "Com o bypass total como padrão global, todos os projetos sem configuração própria passam a aprovar permissões automaticamente, sem perguntar. Comandos destrutivos globais continuam pedindo confirmação.",
+      "textScreen": "Com o bypass total nesta tela, os agentes passam a ter os pedidos de permissão aprovados automaticamente aqui, sem perguntar. Comandos destrutivos globais continuam pedindo confirmação.",
       "confirm": "Ligar bypass"
     },
     "executionMode": {
+      "scope": {
+        "channel": "Neste canal",
+        "card": "Neste card",
+        "thread": "Nesta thread",
+        "project": "Padrão do projeto",
+        "resetToProject": "Voltar ao padrão"
+      },
       "planejamento": {
         "label": "Planejamento",
         "description": "Os agentes só leem e apresentam o plano; nada é alterado."

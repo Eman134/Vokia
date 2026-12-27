@@ -128,7 +128,7 @@ impl NewProject<'_> {
 impl Db {
     pub fn list_projects(&self) -> Result<Vec<Project>, DbError> {
         let conn = self.read_conn()?;
-        let mut statement = conn.prepare(&format!(
+        let mut statement = conn.prepare_cached(&format!(
             "SELECT {PROJECT_COLUMNS} FROM projects ORDER BY id"
         ))?;
         let projects = statement

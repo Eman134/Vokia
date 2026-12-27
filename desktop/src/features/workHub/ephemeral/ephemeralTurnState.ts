@@ -23,6 +23,9 @@ export interface PendingEphemeralTurn extends PendingTurnTarget {
   phase: EphemeralTurnPhase
   persistedUserMessageId: number | null
   activity?: TurnActivity
+  // Agentes chamados em paralelo que ainda trabalham; enquanto houver algum, quem delegou só espera.
+  branches?: PendingEphemeralTurn[]
+  isBranch?: boolean
 }
 
 export interface QueuedEphemeralMessage {
@@ -121,35 +124,6 @@ export function hydratePendingTurn(
   }
 }
 
-export function updatePendingActivity(
-  pending: PendingEphemeralTurn | undefined,
-  activity: TurnActivity,
-  fallbackTarget?: PendingTurnTarget,
-  now = Date.now(),
-): PendingEphemeralTurn | undefined {
-  if (!pending) {
-    if (!fallbackTarget) return undefined
-    return {
-      tempId: nextTempId--,
-      text: '',
-      createdAt: now,
-      startedAt: now,
-      phase: 'responding',
-      persistedUserMessageId: null,
-      targetAgentId: fallbackTarget.targetAgentId,
-      targetAgentName: fallbackTarget.targetAgentName,
-      providerId: fallbackTarget.providerId,
-      model: fallbackTarget.model,
-      activity,
-    }
-  }
-  return {
-    ...pending,
-    phase: 'responding',
-    activity,
-  }
-}
-
 export function updatePendingAgent(
   pending: PendingEphemeralTurn | undefined,
   target: PendingTurnTarget,
@@ -177,7 +151,57 @@ export function updatePendingAgent(
     providerId: target.providerId,
     model: target.model,
     activity: switched ? undefined : pending.activity,
+    branches: undefined,
   }
+}
+
+function upsertBranch(
+  pending: PendingEphemeralTurn,
+  agentId: string,
+  update: (branch: PendingEphemeralTurn | undefined) => PendingEphemeralTurn,
+): PendingEphemeralTurn {
+  const branches = pending.branches ?? []
+  const known = branches.find((branch) => branch.targetAgentId === agentId)
+  const next = { ...update(known), isBranch: true }
+  return {
+    ...pending,
+    phase: 'responding',
+    activity: undefined,
+    branches: known ? branches.map((branch) => (branch === known ? next : branch)) : [...branches, next],
+  }
+}
+
+export function startBranch(
+  pending: PendingEphemeralTurn | undefined,
+  target: PendingTurnTarget,
+  lead: PendingTurnTarget,
+  now = Date.now(),
+): PendingEphemeralTurn {
+  return upsertBranch(pending ?? updatePendingAgent(undefined, lead, now), target.targetAgentId, (branch) => updatePendingAgent(branch, target, now))
+}
+
+export function finishBranch(pending: PendingEphemeralTurn, agentId: string): PendingEphemeralTurn {
+  const branches = pending.branches?.filter((branch) => branch.targetAgentId !== agentId)
+  return { ...pending, branches: branches?.length ? branches : undefined }
+}
+
+// Atividade de quem não é o agente da vez é de um ramo, mesmo que o início dele tenha se perdido num recarregamento.
+export function applySpeakerActivity(
+  pending: PendingEphemeralTurn | undefined,
+  speaker: { agentId: string; agentName: string },
+  activity: TurnActivity,
+  fallback: PendingTurnTarget,
+  now = Date.now(),
+): PendingEphemeralTurn {
+  const target = { ...fallback, targetAgentId: speaker.agentId, targetAgentName: speaker.agentName }
+  if (!pending || pending.targetAgentId === speaker.agentId) {
+    return { ...(pending ?? updatePendingAgent(undefined, target, now)), phase: 'responding', activity }
+  }
+  return upsertBranch(pending, speaker.agentId, (branch) => ({ ...(branch ?? updatePendingAgent(undefined, target, now)), activity }))
+}
+
+export function speakingTurns(pending: PendingEphemeralTurn): PendingEphemeralTurn[] {
+  return pending.branches?.length ? pending.branches : [pending]
 }
 
 export function parseEphemeralActivity(raw: string | null | undefined): TurnActivity | null {

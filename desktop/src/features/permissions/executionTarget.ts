@@ -20,11 +20,24 @@ export function executionTargetKey(target: ExecutionTarget): string {
   return `project:${target.projectId}`
 }
 
-// Da tela para o que ela herda antes do projeto: a etapa segue o card de que faz parte.
+// Chave i18n do escopo exibido no cabeçalho do menu de modo de execução.
+export function executionTargetScopeKey(target: ExecutionTarget | null): string {
+  if (!target) return 'permissions.executionMode.scope.project'
+  if (target.roomId !== undefined) return 'permissions.executionMode.scope.thread'
+  if (target.itemId !== undefined) return 'permissions.executionMode.scope.card'
+  if (target.channelId !== undefined) return 'permissions.executionMode.scope.channel'
+  return 'permissions.executionMode.scope.project'
+}
+
+// Da tela para o que ela herda antes do projeto: etapa → card pai → canal → projeto.
 export function executionTargetKeys(target: ExecutionTarget): string[] {
   const keys = [executionTargetKey(target)]
+  if (target.roomId !== undefined) return keys
   if (target.itemId?.includes(SUB_ITEM_SEPARATOR)) {
     keys.push(executionTargetKey({ projectId: target.projectId, itemId: target.itemId.split(SUB_ITEM_SEPARATOR)[0] }))
+  }
+  if (target.itemId !== undefined && target.channelId !== undefined) {
+    keys.push(executionTargetKey({ projectId: target.projectId, channelId: target.channelId }))
   }
   return keys
 }

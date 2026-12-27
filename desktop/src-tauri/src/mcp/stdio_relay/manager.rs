@@ -18,19 +18,12 @@ struct RelayEntry {
 }
 
 impl RelayEntry {
-    // Para o servidor HTTP e derruba os processos stdio; sem runtime, só marca como fechado.
+    // Para o servidor HTTP e derruba os processos stdio de forma síncrona (seguro mesmo fora do runtime).
     fn stop(mut self) {
         if let Some(tx) = self.shutdown_tx.take() {
             let _ = tx.send(());
         }
-        let state = self.state;
-        if let Ok(handle) = tokio::runtime::Handle::try_current() {
-            handle.spawn(async move {
-                state.shutdown().await;
-            });
-        } else {
-            state.mark_closed();
-        }
+        self.state.shutdown_sync();
     }
 }
 

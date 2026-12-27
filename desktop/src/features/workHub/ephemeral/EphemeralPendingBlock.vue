@@ -5,6 +5,8 @@ import UiIcon from '../../../ui/UiIcon.vue'
 import { startVisibleInterval } from '../../../ui/pageVisibility'
 import { formatClock } from '../../team/activitySummary'
 import LiveTurnBody from '../../team/LiveTurnBody.vue'
+import { STATE_LABELS } from '../../team/agentStateStyle'
+import { useFeed } from '../../team/useFeed'
 import { useRoster } from '../../team/useRoster'
 import EphemeralSenderAvatar from './EphemeralSenderAvatar.vue'
 import type { PendingEphemeralTurn } from './ephemeralTurnState'
@@ -14,6 +16,7 @@ const TICK_MS = 1000
 const STOP_ICON_PATH = 'M4.5 4.5h7v7h-7z'
 
 const props = defineProps<{
+  roomId: string
   pendingTurn: PendingEphemeralTurn
   providerId?: string | null
   providerLabel: string
@@ -26,6 +29,7 @@ const emit = defineEmits<{ stop: [] }>()
 
 const { t } = useI18n()
 const roster = useRoster()
+const feed = useFeed()
 const now = ref(Date.now())
 let stopTimer: (() => void) | null = null
 
@@ -72,6 +76,7 @@ const modelMeta = computed(() => {
 const liveStepLabel = computed(() => props.pendingTurn.activity?.currentStepLabel?.trim() || undefined)
 const statusLabel = computed(() => {
   if (props.pendingTurn.phase === 'sending') return t('workHub.agentSending')
+  if (feed.waitsPermission(props.roomId, props.pendingTurn)) return STATE_LABELS.waiting
   const base = liveStepLabel.value ?? t('workHub.agentResponding')
   const clock = formatClock(Math.max(0, now.value - props.pendingTurn.startedAt))
   return liveStepLabel.value ? `${base} · ${clock}` : `${base} ${clock}`
@@ -108,6 +113,7 @@ const statusLabel = computed(() => {
       <LiveTurnBody
         :agent-id="pendingTurn.targetAgentId"
         :project-id="projectId"
+        :room-id="roomId"
         :activity="pendingTurn.activity"
         :working="true"
         :now="now"

@@ -29,8 +29,8 @@ impl Db {
     }
 
     pub fn list_memory_edges(&self, project_id: i64) -> Result<Vec<MemoryEdge>, DbError> {
-        let conn = self.conn()?;
-        let mut stmt = conn.prepare(
+        let conn = self.read_conn()?;
+        let mut stmt = conn.prepare_cached(
             "SELECT source_node, target_node, relation, weight, confidence \
              FROM memory_edges \
              WHERE project_id = ?1 AND valid_until IS NULL \
@@ -50,8 +50,8 @@ impl Db {
     }
 
     pub(super) fn memory_edge_strengths(&self, project_id: i64) -> Result<HashMap<String, f64>, DbError> {
-        let conn = self.conn()?;
-        let mut stmt = conn.prepare(
+        let conn = self.read_conn()?;
+        let mut stmt = conn.prepare_cached(
             "SELECT source_node, SUM(weight * confidence) FROM memory_edges \
              WHERE project_id = ?1 AND valid_until IS NULL AND source_node LIKE 'memory:%' \
              GROUP BY source_node",
@@ -82,8 +82,8 @@ impl Db {
     }
 
     pub fn list_memory_evidence(&self, project_id: i64) -> Result<Vec<MemoryEvidence>, DbError> {
-        let conn = self.conn()?;
-        let mut stmt = conn.prepare(
+        let conn = self.read_conn()?;
+        let mut stmt = conn.prepare_cached(
             "SELECT memory_id, path, content_hash FROM memory_evidence \
              WHERE project_id = ?1 ORDER BY memory_id, path",
         )?;

@@ -83,7 +83,7 @@ where
 
 impl Db {
     pub fn list_sprints(&self, project_id: i64) -> Result<Vec<Sprint>, DbError> {
-        let conn = self.conn()?;
+        let conn = self.read_conn()?;
         ensure_project(&conn, project_id)?;
         read_sprints(&conn, project_id)
     }
@@ -255,7 +255,7 @@ impl Db {
 }
 
 pub(super) fn read_sprints(conn: &Connection, project_id: i64) -> Result<Vec<Sprint>, DbError> {
-    let mut statement = conn.prepare(&format!(
+    let mut statement = conn.prepare_cached(&format!(
         "{SPRINT_SELECT_SQL}
          WHERE s.project_id = ?1
          GROUP BY s.project_id, s.id

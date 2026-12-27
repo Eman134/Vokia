@@ -69,7 +69,15 @@ const BROADCAST_CUES: &[&str] = &[
 const WAIT_CONSOLIDATE_CUES: &[&str] = &[
     "aguardando", "consolidar", "consolidado", "unificar", "resumir", "sintetizar",
     "compilar", "comparar", "juntar as respostas", "depois retorno", "volto com",
+    "com o resumo", "em mãos", "quando chegar", "quando receber", "quando responder",
+    "assim que receber", "assim que responder", "assim que chegar",
     "waiting for", "consolidate", "summarize", "synthesize", "compile the", "once they respond",
+    "once i receive", "once i have", "when it arrives", "when they respond", "as soon as i get",
+];
+
+const RETURN_TO_CALLER_CUES: &[&str] = &[
+    "<retorno>", "me devolva", "devolva por", "devolva o", "devolva um", "devolva uma",
+    "me retorne", "retorne com", "report back", "return to me", "send back",
 ];
 
 const DIRECT_ACTION_CUES: &[&str] = &[
@@ -174,12 +182,15 @@ fn should_wait_for_consolidation(
     user_lower: &str,
     is_broadcast: bool,
 ) -> bool {
+    if is_broadcast && asks_for_greeting(user_lower) {
+        return false;
+    }
     let reply_lower = input.visible_reply.to_lowercase();
     if contains_any(&reply_lower, WAIT_CONSOLIDATE_CUES) {
-        // Se o usuário só pediu que cada agente mande um oi/fale direto, não precisa síntese mesmo que o coordenador diga "aguardando".
-        if is_broadcast && asks_for_greeting(user_lower) {
-            return false;
-        }
+        return true;
+    }
+    let req_lower = input.request.to_lowercase();
+    if contains_any(&req_lower, RETURN_TO_CALLER_CUES) {
         return true;
     }
     if input.is_parallel_batch && contains_any(user_lower, WAIT_CONSOLIDATE_CUES) {

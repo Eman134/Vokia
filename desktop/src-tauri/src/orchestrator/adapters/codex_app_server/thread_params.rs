@@ -92,6 +92,10 @@ pub(super) fn build_thread_common_params(
             "mcp_servers.vokia.http_headers".to_string(),
             json!({ "Authorization": format!("Bearer {}", session.token()) }),
         );
+        config_obj.insert(
+            "mcp_servers.vokia.tool_timeout_sec".to_string(),
+            json!(crate::tool_limits::TOOL_CALL_LIMIT.as_secs()),
+        );
         for server in session.external_servers() {
             config_obj.extend(super::super::codex::external_server_config(server));
             if let ExternalMcpServer::Http {

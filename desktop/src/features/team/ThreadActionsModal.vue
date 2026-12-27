@@ -2,8 +2,10 @@
 import { computed, nextTick, ref, watch } from 'vue'
 import { useI18n } from 'vue-i18n'
 import {
+  Check,
   FileText,
   Pencil,
+  RotateCcw,
   Square,
   Trash2,
 } from 'lucide-vue-next'
@@ -48,6 +50,8 @@ const props = withDefaults(
     hasCard?: boolean
     isActive?: boolean
     subthreadIds?: string[]
+    canConclude?: boolean
+    concluded?: boolean
   }>(),
   {
     anchor: null,
@@ -63,6 +67,7 @@ const emit = defineEmits<{
   stopped: []
   renamed: [title: string]
   deleted: []
+  concludedChanged: []
 }>()
 
 const { t } = useI18n()
@@ -139,6 +144,23 @@ async function handleStop(): Promise<void> {
       subthreadIds: props.subthreadIds,
     })
     emit('stopped')
+    emit('close')
+  } catch (error) {
+    errorMessage.value = t('team.threads.actionError', {
+      error: error instanceof Error ? error.message : String(error),
+    })
+  } finally {
+    busy.value = false
+  }
+}
+
+async function handleConclude(): Promise<void> {
+  if (props.projectId === null || busy.value) return
+  busy.value = true
+  errorMessage.value = null
+  try {
+    await threadActions.setThreadConcluded({ projectId: props.projectId, itemId: props.itemId }, !props.concluded)
+    emit('concludedChanged')
     emit('close')
   } catch (error) {
     errorMessage.value = t('team.threads.actionError', {
@@ -262,6 +284,18 @@ useDismiss({
         >
           <Square class="size-3.5 shrink-0" />
           <span>{{ t('team.threads.stopAgents') }}</span>
+        </button>
+
+        <button
+          v-if="canConclude"
+          type="button"
+          data-testid="thread-modal-conclude"
+          :disabled="busy"
+          :class="[ITEM_CLASSES, DEFAULT_ITEM_CLASSES, 'disabled:cursor-not-allowed disabled:opacity-50']"
+          @click="void handleConclude()"
+        >
+          <component :is="concluded ? RotateCcw : Check" class="size-3.5 shrink-0" />
+          <span>{{ concluded ? t('team.threads.reopen') : t('team.threads.conclude') }}</span>
         </button>
 
         <button

@@ -88,3 +88,29 @@ fn marks_vague_short_text_delegation_as_ambiguous_and_parses_gate_json() {
         })
     );
 }
+
+#[test]
+fn waits_for_single_delegation_return_when_caller_expects_report_back() {
+    let mut with_return_tag = base_input();
+    with_return_tag.target_agent = "argo";
+    with_return_tag.request =
+        "Leia .maestri/roles e devolva por papel as regras. <retorno>Resumo por papel</retorno>";
+    with_return_tag.visible_reply =
+        "Pedi ao Argo que leia os papéis. Com o resumo em mãos, vou configurar o flow.";
+    assert_eq!(
+        evaluate_deterministic(&with_return_tag),
+        HeuristicOutcome::Decided(DelegationVerdict {
+            should_delegate: true,
+            wait_for_reply: true,
+        })
+    );
+
+    let handoff_only = base_input();
+    assert_eq!(
+        evaluate_deterministic(&handoff_only),
+        HeuristicOutcome::Decided(DelegationVerdict {
+            should_delegate: true,
+            wait_for_reply: false,
+        })
+    );
+}

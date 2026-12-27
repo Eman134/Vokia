@@ -64,7 +64,8 @@ impl BoundedRun {
     }
 
     async fn spawn(&self, mut cmd: Command, args: &[String], stdin_text: Option<&str>) -> Result<Output, String> {
-        cmd.args(args)
+        cmd.kill_on_drop(true)
+            .args(args)
             .stdin(if stdin_text.is_some() { Stdio::piped() } else { Stdio::null() })
             .stdout(Stdio::piped())
             .stderr(Stdio::piped());

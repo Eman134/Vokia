@@ -1,5 +1,6 @@
 use std::path::Path;
 use std::process::Stdio;
+use std::time::Duration;
 
 use reqwest::header::{HeaderMap, HeaderValue, ACCEPT, AUTHORIZATION, CONTENT_TYPE};
 use serde_json::{json, Value};
@@ -15,6 +16,9 @@ const EVENT_STREAM: &str = "text/event-stream";
 const SSE_DATA_PREFIX: &str = "data:";
 const BEARER_PREFIX: &str = "Bearer ";
 const INITIALIZE_ID: u64 = 1;
+const HTTP_REQUEST_TIMEOUT: Duration = Duration::from_secs(30);
+const HTTP_CLOSE_TIMEOUT: Duration = Duration::from_secs(3);
+const MAX_RESPONSE_BYTES: usize = 4 * 1024 * 1024;
 
 // Servidor MCP de terceiros entregue às CLIs junto com o do Vokia.
 #[derive(Clone, Debug, PartialEq, Eq)]
@@ -54,9 +58,24 @@ struct HttpTransport {
 }
 
 struct StdioTransport {
+    pid: Option<u32>,
     child: Child,
     stdin: ChildStdin,
     lines: Lines<BufReader<ChildStdout>>,
+}
+
+impl StdioTransport {
+    fn terminate(&mut self) {
+        if let Some(pid) = self.pid.take() {
+            crate::claude::kill_process_tree(pid);
+        }
+    }
+}
+
+impl Drop for StdioTransport {
+    fn drop(&mut self) {
+        self.terminate();
+    }
 }
 
 impl McpToolClient {
@@ -100,7 +119,8 @@ impl McpToolClient {
         match self.transport {
             Transport::Http(http) => http.close().await,
             Transport::Stdio(mut stdio) => {
-                let _ = stdio.child.kill().await;
+                stdio.terminate();
+                let _ = stdio.child.wait().await;
             }
         }
     }
@@ -148,6 +168,7 @@ impl HttpTransport {
         }
         crate::tls::install_crypto_provider();
         let client = reqwest::Client::builder()
+            .timeout(HTTP_REQUEST_TIMEOUT)
             .build()
             .map_err(|err| format!("Falha ao inicializar cliente HTTP MCP: {err}"))?;
         Ok(Self {
@@ -180,10 +201,14 @@ impl HttpTransport {
             .get(CONTENT_TYPE)
             .and_then(|value| value.to_str().ok())
             .is_some_and(|value| value.starts_with(EVENT_STREAM));
-        let body = response
-            .text()
+        let bytes = response
+            .bytes()
             .await
             .map_err(|err| format!("Falha ao ler resposta do servidor MCP HTTP: {err}"))?;
+        if bytes.len() > MAX_RESPONSE_BYTES {
+            return Err("Resposta do servidor MCP HTTP excedeu o limite máximo.".to_string());
+        }
+        let body = String::from_utf8_lossy(&bytes);
         if is_stream {
             response_from_event_stream(&body, id)
         } else {
@@ -203,15 +228,14 @@ impl HttpTransport {
             .map_err(|err| format!("Falha ao notificar servidor MCP HTTP: {err}"))
     }
 
-    // Encerrar a sessão é cortesia com o servidor; se falhar, ela expira sozinha lá.
+    // Encerrar a sessão é cortesia com o servidor; se falhar ou demorar, ela expira sozinha lá.
     async fn close(self) {
         if self.headers.contains_key(SESSION_HEADER) {
-            let _ = self
-                .client
-                .delete(&self.url)
-                .headers(self.headers)
-                .send()
-                .await;
+            let _ = tokio::time::timeout(
+                HTTP_CLOSE_TIMEOUT,
+                self.client.delete(&self.url).headers(self.headers).send(),
+            )
+            .await;
         }
     }
 }
@@ -237,6 +261,7 @@ impl StdioTransport {
         let mut child = command
             .spawn()
             .map_err(|err| format!("Falha ao iniciar servidor MCP '{}': {err}", config.name))?;
+        let pid = child.id();
         let stdin = child
             .stdin
             .take()
@@ -246,6 +271,7 @@ impl StdioTransport {
             .take()
             .ok_or_else(|| "Stdout indisponível no servidor MCP.".to_string())?;
         Ok(Self {
+            pid,
             child,
             stdin,
             lines: BufReader::new(stdout).lines(),

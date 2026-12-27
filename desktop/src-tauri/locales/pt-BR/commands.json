@@ -235,6 +235,7 @@
     "readOnly": "Sem acesso ao banco de dados {path}: o arquivo está somente leitura.",
     "sqlite": "Erro no banco de dados: {error}",
     "poisoned": "O banco de dados ficou inconsistente após uma falha anterior.",
+    "unsupportedSchema": "O banco de dados está na versão {found}, e este Vokia trabalha até a {supported}. Atualize o Vokia para abri-lo; nada foi alterado.",
     "noSelectedProject": "Nenhum projeto está selecionado.",
     "projectNotFound": "O projeto {id} não existe.",
     "projectBusy": "Há um pedido em andamento neste projeto; aguarde terminar.",

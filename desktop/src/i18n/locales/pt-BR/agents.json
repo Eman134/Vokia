@@ -762,6 +762,10 @@
       "verificationCommandsPlaceholder": "npm run typecheck\ncargo test --quiet",
       "verificationMaxAttemptsLabel": "Tentativas automáticas antes de pausar"
     },
+    "instructions": {
+      "cut": "{file} tem {chars} caracteres e só {limit} entram no contexto dos agentes.",
+      "omitted": "Seções de fora: {sections}. Os agentes recebem os títulos e leem o arquivo quando precisam."
+    },
     "permissionRules": {
       "label": "Permissões sempre permitidas",
       "emptyText": "Nenhuma regra salva ainda.",

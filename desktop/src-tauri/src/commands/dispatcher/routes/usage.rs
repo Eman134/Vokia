@@ -7,7 +7,7 @@ use super::super::dispatch::{DispatchError};
 use super::super::response::{json_result, parse_args};
 
 pub(super) async fn run(call: CommandCall<'_>) -> Result<Value, DispatchError> {
-    let CommandCall { app, caller, bound_project_id, name, arguments } = call;
+    let CommandCall { app, caller, bound_project_id, name, arguments, .. } = call;
     match name {
         "ask_advisor" => json_result(
             advisor::ask_advisor_exec(app, caller, bound_project_id, parse_args(arguments)?).await,

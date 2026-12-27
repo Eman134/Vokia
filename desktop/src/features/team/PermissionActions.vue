@@ -33,7 +33,7 @@ function deny(): void {
     <span :class="permission.suggestAlways && SWAY_CLASSES">
       <UiButton
         :class="buttonClass"
-        variant="approve"
+        variant="quiet"
         size="sm"
         :title="t('team.permissions.alwaysTitle')"
         @press="feed.decidePermission(permission.id, true, true)"
@@ -44,12 +44,12 @@ function deny(): void {
     <UiButton
       v-if="permission.rootCommand"
       :class="buttonClass"
-      variant="approve"
+      variant="quiet"
       size="sm"
       :title="rootTitle(permission.rootCommand)"
       @press="feed.decidePermission(permission.id, true, true, undefined, true)"
     >
-      {{ t('team.permissions.root') }}
+      {{ t('team.permissions.rootCommand', { cmd: permission.rootCommand }) }}
     </UiButton>
     <UiButton :class="buttonClass" variant="danger" size="sm" @press="deny">{{ t('team.permissions.deny') }}</UiButton>
   </span>

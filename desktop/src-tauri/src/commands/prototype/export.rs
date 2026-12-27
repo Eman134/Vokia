@@ -6,7 +6,7 @@ use tauri::{AppHandle, Manager};
 use crate::db::{design_tokens_css, DbState, DESIGN_FRAME_ID};
 use crate::i18n::{format, locale_from_app};
 
-use crate::commands::artifacts::absolutize_in_project;
+use crate::commands::artifacts::{absolutize_in_project, resolve_contained_in_project};
 
 use super::components::expand_components;
 use super::model::{load_prototype, PrototypeDocument, PrototypeFrame, PrototypeTokens};
@@ -23,6 +23,8 @@ pub(crate) struct PrototypeExportArgs {
     pub id: String,
     #[serde(default)]
     pub dir: Option<String>,
+    #[serde(skip)]
+    pub contain_in_project: bool,
 }
 
 #[derive(Serialize)]
@@ -119,7 +121,11 @@ pub(crate) fn prototype_export_exec(app: &AppHandle, args: PrototypeExportArgs) 
     let db = state.require().map_err(|e| e.to_string())?;
     let (doc, proto) = load_prototype(db, locale, args.project_id, &args.id)?;
     let relative = args.dir.map(PathBuf::from).unwrap_or_else(|| Path::new(EXPORT_ROOT).join(&args.id));
-    let dir = absolutize_in_project(db, args.project_id, &relative);
+    let dir = if args.contain_in_project {
+        resolve_contained_in_project(db, args.project_id, &relative, locale)?
+    } else {
+        absolutize_in_project(db, args.project_id, &relative)
+    };
     std::fs::create_dir_all(&dir)
         .map_err(|err| format(locale, "prototype.errors.exportFailed", &[("path", &dir.display().to_string()), ("error", &err.to_string())]))?;
     let files = preview_files(&doc.title, &proto)
