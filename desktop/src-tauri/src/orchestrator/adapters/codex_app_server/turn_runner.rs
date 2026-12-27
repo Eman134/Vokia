@@ -13,12 +13,15 @@ use crate::permissions::PermissionGate;
 use crate::providers::ProviderConfig;
 use crate::session_key::SessionKey;
 
+use super::super::turn_session::TurnSession;
 use super::super::ConsoleSink;
 use super::collector::CumulativeTokenCheckpoint;
 use super::errors::{enrich_code_mode_error, is_thread_not_found_error};
 use super::process::{CodexIdleConfig, ServerKey};
 use super::sessions::{CodexIdleSessions, CodexThreadEntry, ThreadLifecycleState};
 use super::thread_params::ThreadParams;
+
+const THREAD_CLOSE_TIMEOUT: Duration = Duration::from_secs(5);
 
 /// Testa conectividade com `codex app-server` executando handshake + `model/list` + turno ping leve.
 pub async fn test_connection(
@@ -48,6 +51,7 @@ pub async fn test_connection(
             None,
             &pid,
             None,
+            TurnSession::default(),
         ),
     )
     .await;
@@ -262,7 +266,8 @@ impl CodexIdleSessions {
     }
 
     /// Executa um turno efêmero (ex.: modo `per_step` ou `TextOnly`) no `codex app-server`
-    /// compartilhado e arquiva a thread ao finalizar para não acumular estado nem travar pastas.
+    /// compartilhado e arquiva a thread ao finalizar para não acumular estado nem travar pastas,
+    /// salvo quando `session.keep` pede para retomá-la no próximo turno.
     #[allow(clippy::too_many_arguments)]
     pub async fn run_ephemeral_turn(
         &self,
@@ -277,6 +282,7 @@ impl CodexIdleSessions {
         gate: Option<&PermissionGate<'_>>,
         pid_slot: &AtomicU32,
         console: Option<&ConsoleSink<'_>>,
+        session: TurnSession<'_>,
     ) -> Result<Reply, ClaudeError> {
         let server_key = ServerKey::new(program, user_args);
         let client = self.ensure_server(&server_key, None).await?;
@@ -291,21 +297,33 @@ impl CodexIdleSessions {
             provider,
             mcp,
         };
-        let thread_id = client
-            .thread_start(&thread_params, self.config.rpc_timeout)
-            .await?;
+        let thread_id = match session.resume {
+            // Retomada recusada é perda de sessão: quem chamou reenvia a mensagem com o contexto de abertura.
+            Some(kept) => client
+                .thread_resume(kept, &thread_params, self.config.rpc_timeout)
+                .await
+                .map_err(|error| ClaudeError::SessionClosed(error.to_string()))?,
+            None => client.thread_start(&thread_params, self.config.rpc_timeout).await?,
+        };
+        let counted = self
+            .kept_usage
+            .lock()
+            .unwrap_or_else(PoisonError::into_inner)
+            .remove(&thread_id)
+            .unwrap_or_default();
 
         let mut events_rx = client.register_thread_listener(&thread_id);
-        let started = client
-            .turn_start(
-                &thread_id,
-                message,
-                model,
-                access,
-                provider,
-                self.config.rpc_timeout,
-            )
-            .await;
+        let started = match session.command {
+            Some(command) => {
+                client
+                    .start_command(&thread_id, command, &thread_params, self.config.rpc_timeout)
+                    .await
+            }
+            None => client
+                .turn_start(&thread_id, message, model, access, provider, self.config.rpc_timeout)
+                .await
+                .map(|_| ()),
+        };
 
         let ephemeral_key = SessionKey {
             project_id: 0,
@@ -322,7 +340,7 @@ impl CodexIdleSessions {
                     access,
                     provider,
                     model,
-                    CumulativeTokenCheckpoint::default(),
+                    counted,
                     gate,
                     console,
                 )
@@ -332,14 +350,22 @@ impl CodexIdleSessions {
         };
 
         client.unregister_thread_listener(&thread_id);
-        let _ = client
-            .thread_archive(&thread_id, Duration::from_secs(5))
-            .await;
+        let kept = session.keep && (result.is_ok() || session.resume.is_some());
+        if kept {
+            let usage = result.as_ref().map_or(counted, |(_, checkpoint, _)| *checkpoint);
+            self.kept_usage
+                .lock()
+                .unwrap_or_else(PoisonError::into_inner)
+                .insert(thread_id.clone(), usage);
+            let _ = client.thread_unsubscribe(&thread_id, THREAD_CLOSE_TIMEOUT).await;
+        } else {
+            let _ = client.thread_archive(&thread_id, THREAD_CLOSE_TIMEOUT).await;
+        }
         pid_slot.store(NO_PID, Ordering::SeqCst);
         self.touch_server(&server_key, Instant::now()).await;
 
         result.map(|(mut reply, _, _)| {
-            reply.session_id = None;
+            reply.session_id = kept.then_some(thread_id);
             reply
         })
     }

@@ -15,14 +15,15 @@ use tokio::sync::Mutex as AsyncMutex;
 use crate::agents::{is_agent_or_replica, Agent};
 use crate::claude::{Access, ClaudeError, Reply};
 use crate::mcp::{McpRelayManager, McpSession, StdioMcpServerConfig, VokiaMcpBridge};
+use crate::orchestrator::adapters::turn_session::TurnSession;
 use crate::orchestrator::adapters::ConsoleSink;
 use crate::orchestrator::session_pool::NO_PID;
 use crate::permissions::{ExecutionMode, PermissionGate};
-use crate::providers::ProviderConfig;
+use crate::providers::{ProviderCommand, ProviderConfig};
 use crate::session_key::SessionKey;
 
 use self::client::{
-    discover_acp_models, interrupt_acp_session, open_acp_session, run_acp_prompt,
+    discover_acp_commands, discover_acp_models, interrupt_acp_session, open_acp_session, run_acp_prompt,
     steer_acp_session, test_acp_connection, AcpLaunch, SharedAcpSession,
 };
 
@@ -318,8 +319,9 @@ impl AcpRuntimePool {
         gate: Option<&PermissionGate<'_>>,
         pid_sink: &AtomicU32,
         console: Option<&ConsoleSink<'_>>,
+        session: TurnSession<'_>,
     ) -> Result<Reply, ClaudeError> {
-        let (mut handle, _, handoff) = open_acp_session(
+        let opened = open_acp_session(
             AcpLaunch {
                 program,
                 user_args,
@@ -328,22 +330,28 @@ impl AcpRuntimePool {
                 provider,
                 mcp_session,
                 stdio_servers,
-                persisted_session_id: None,
+                persisted_session_id: session.resume,
                 pid_sink: Some(pid_sink),
             },
             &self.relay_manager,
         )
-        .await?;
+        .await;
+        // Sessão que não voltou é perda de sessão: quem chamou reenvia a mensagem com o contexto de abertura.
+        let (mut handle, resumed, _) = match opened {
+            Err(error) if session.resume.is_some() => return Err(ClaudeError::SessionClosed(error.to_string())),
+            opened => opened?,
+        };
+        if let Some(lost) = session.resume.filter(|_| !resumed) {
+            handle.terminate();
+            pid_sink.store(NO_PID, Ordering::SeqCst);
+            return Err(ClaudeError::SessionClosed(lost.to_string()));
+        }
 
-        let base = if role.trim().is_empty() {
+        // O provedor só reconhece o comando quando ele abre a mensagem.
+        let prompt = if resumed || session.command.is_some() || role.trim().is_empty() {
             message.to_string()
         } else {
             format!("{role}\n\n{message}")
-        };
-        let prompt = if let Some(h) = handoff {
-            format!("{h}\n\n{base}")
-        } else {
-            base
         };
 
         let res = run_acp_prompt(&mut handle, access, &prompt, gate, console).await;
@@ -391,6 +399,16 @@ impl AcpRuntimePool {
         provider: Option<&ProviderConfig>,
     ) -> Result<Vec<String>, ClaudeError> {
         discover_acp_models(program, user_args, provider, &self.relay_manager).await
+    }
+
+    pub async fn discover_commands(
+        &self,
+        program: &Path,
+        user_args: &[String],
+        provider: Option<&ProviderConfig>,
+        access: Access<'_>,
+    ) -> Result<Vec<ProviderCommand>, ClaudeError> {
+        discover_acp_commands(program, user_args, provider, access, &self.relay_manager).await
     }
 
     pub async fn test_connection(

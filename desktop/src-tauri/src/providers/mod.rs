@@ -13,6 +13,7 @@ mod registry;
 mod seed_upgrade;
 mod presets;
 mod model_lists;
+mod slash_commands;
 
 pub use pty_driver::{pty_drivers, generic_pty_driver, pty_driver_for};
 pub use model::{ToolTransport, ModelTier, ModelTiers, ProviderProtocol, ModelGroupingMode, AuthFlowKind, ProviderAuthFlowSpec, ProviderAuthDiagnosticRules};
@@ -24,6 +25,7 @@ pub use model_lists::{
     parse_claude_initialize_models, parse_codex_models_cache, parse_json_models,
     parse_models_lines,
 };
+pub use slash_commands::{parse_claude_initialize_commands, parse_command_list, CommandInvocation, ProviderCommand};
 pub use model::{ProviderAuthProbe, ProviderLogoutSpec};
 pub use model::GenericCliSpec;
 #[cfg(test)]

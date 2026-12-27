@@ -428,6 +428,7 @@
     "answerSkipped": "(no answer)"
   },
   "ephemeral": {
+    "commandDone": "Command `/{command}` finished.",
     "threadContext": "[Thread context]",
     "branchFailed": "{agent} could not reply: {error}",
     "emptyMessage": "The message cannot be empty.",
@@ -454,6 +455,14 @@
     "fallbackCancel": "Cancel"
   },
   "adapters": {
+    "codexUnknownCommand": "Codex does not recognize the /{name} command.",
+    "codexInitPrompt": "Create an AGENTS.md file at the root of this repository to guide contributors. Read the project first and describe, briefly and specifically: folder structure, build, test and development commands, code style and naming, how to test, and commit and pull request conventions. If AGENTS.md already exists, do not overwrite it: say so and stop.",
+    "codexCommands": {
+      "review": "Reviews the uncommitted changes",
+      "reviewHint": "[review instructions]",
+      "compact": "Summarizes the conversation to free up context",
+      "init": "Creates an AGENTS.md with the repository instructions"
+    },
     "unknownProvider": "Unknown CLI provider: {cli}.",
     "vokiaCliSandboxHint": "{message} (In Planning mode the sandbox may block vokia-cli's local connection; try Manual or Auto mode or a provider with native MCP.)"
   }

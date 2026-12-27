@@ -70,7 +70,7 @@ const draft = computed({
   },
 })
 
-const { pendingQuote, attachments, voice, menus, fileTrigger, inline, highlight, drop } = props.composer
+const { pendingQuote, attachments, voice, menus, fileTrigger, inline, highlight, drop, providerCommands } = props.composer
 
 defineExpose({ inputEl, mirrorEl })
 </script>
@@ -105,6 +105,8 @@ defineExpose({ inputEl, mirrorEl })
         v-else-if="menus.menuOpen.value && menus.menuKind.value === 'command'"
         :id="menus.listboxId"
         :commands="menus.commandMatches.value"
+        :loading="providerCommands.loading.value"
+        :error="providerCommands.error.value"
         :active-index="menus.highlightedIndex.value"
         :left="0"
         :class="MENU_CLASSES"

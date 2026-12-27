@@ -13,7 +13,7 @@ use crate::db::{DbState, OrchestrationSnapshot};
 use crate::i18n::{locale_from_app, Locale};
 use crate::mcp::Delegation;
 use crate::permissions::{ExecutionMode, ExecutionOrigin, PermissionGate};
-use crate::providers::ProviderRegistry;
+use crate::providers::{CommandInvocation, ProviderRegistry};
 use crate::session_key::SessionKey;
 use crate::state::AppState;
 use crate::usage::UsageLimitGate;
@@ -21,7 +21,7 @@ use crate::usage::UsageLimitGate;
 use super::adapters::ProviderAdapter;
 use super::agent_session::{
     decode_provider_session, encode_provider_session, grants_per_session, has_builtin_tools, interrupted_error,
-    offers_shell, tool_mode_for, AgentCall, Failover, McpLaunch, ProjectShell, SESSION_CLOSE_GRACE,
+    offers_shell, tool_mode_for, AgentCall, DirectCall, Failover, McpLaunch, ProjectShell, SESSION_CLOSE_GRACE,
 };
 use super::console::ConsoleSink;
 use super::economy::ModelPolicy;
@@ -53,6 +53,8 @@ pub(crate) struct EphemeralTurnRequest {
     pub project_id: Option<i64>,
     pub member: ResolvedMember,
     pub direct_provider: bool,
+    pub command: Option<CommandInvocation>,
+    pub has_history: bool,
     pub cwd: PathBuf,
     pub cwd_override: Option<String>,
     pub prompt: String,
@@ -474,6 +476,9 @@ impl<'a> MemberRunner<'a> {
             mcp,
             has_variables: false,
             collected: StdMutex::default(),
+            direct: request
+                .direct_provider
+                .then(|| DirectCall { command: request.command.clone(), has_history: request.has_history }),
         })
     }
 
@@ -536,7 +541,8 @@ impl<'a> MemberRunner<'a> {
     ) -> Result<EphemeralTurnOutput, FlowError> {
         let request = self.request;
         report_limits(self.app, reply.limits)?;
-        if let Some(session_id) = reply.session_id.as_deref().filter(|id| !id.trim().is_empty()) {
+        let resumable = !request.direct_provider || call.keeps_session();
+        if let Some(session_id) = reply.session_id.as_deref().filter(|id| resumable && !id.trim().is_empty()) {
             let session_owner = if request.direct_provider {
                 format!("provider:{}", candidate.cli)
             } else {

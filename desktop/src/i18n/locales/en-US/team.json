@@ -149,6 +149,7 @@
       "hintRun": "run",
       "hintLink": "link",
       "commandsAria": "Commands",
+      "loadingCommands": "Loading provider commands…",
       "noCommands": "No commands",
       "agentsAria": "Agents",
       "noAgents": "No agents",

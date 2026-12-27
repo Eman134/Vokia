@@ -149,6 +149,7 @@
       "hintRun": "executar",
       "hintLink": "vincular",
       "commandsAria": "Comandos",
+      "loadingCommands": "Carregando comandos do provedor…",
       "noCommands": "Nenhum comando",
       "agentsAria": "Agentes",
       "noAgents": "Nenhum agente",

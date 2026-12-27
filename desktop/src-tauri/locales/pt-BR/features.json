@@ -1,5 +1,6 @@
 {
   "providers": {
+    "listCommandsFailed": "Não foi possível listar os comandos de {provider}: {error}",
     "invalidJson": "JSON inválido: {error}",
     "modelsCacheMissingArray": "Formato de models_cache.json sem array de modelos.",
     "jsonPathNotFound": "Caminho JSON '{path}' não encontrado.",

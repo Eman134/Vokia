@@ -7,16 +7,17 @@ use crate::provider_auth::{
 };
 use crate::provider_env::ProviderEnvVarView;
 use crate::providers::{
-    ModelTier, ProviderConfig, ProviderRegistry,
+    ModelTier, ProviderCommand, ProviderConfig, ProviderRegistry,
 };
 
-use super::args::{BuildSetupPromptArgs, DeleteProviderEnvArgs, InspectCliArgs, OptionalProviderIdArgs, ProviderIdArgs, SaveProviderArgs, SetActiveLlmArgs, SetProviderEnabledArgs, SetProviderEnvArgs, StartProviderLoginArgs, SubmitProviderLoginCodeArgs, TestProviderConfigArgs};
+use super::args::{BuildSetupPromptArgs, DeleteProviderEnvArgs, InspectCliArgs, OptionalProviderIdArgs, ProviderCommandsArgs, ProviderIdArgs, SaveProviderArgs, SetActiveLlmArgs, SetProviderEnabledArgs, SetProviderEnvArgs, StartProviderLoginArgs, SubmitProviderLoginCodeArgs, TestProviderConfigArgs};
 use super::catalog::{delete_provider_impl, get_active_llm_exec, save_provider_exec, set_active_llm_exec, set_provider_enabled_exec};
 use super::connection_test::test_provider_config_exec;
 use super::discovery::discover_provider_models_exec;
 use super::env::{delete_provider_env_exec, list_provider_env_exec, set_provider_env_exec};
 use super::login::{cancel_provider_login_exec, get_provider_login_state_exec, logout_provider_exec, start_provider_login_exec, submit_provider_login_code_exec};
 use super::model::{DiscoverModelsResult, InspectCliResult, PreparedProviderSetup, ProviderSetupResult, ProviderStatusSummary, ProviderWithStatus, TestProviderResult};
+use super::slash_commands::list_provider_commands_exec;
 use super::setup::{auto_configure_provider_exec, build_setup_prompt_exec, inspect_cli_exec};
 use super::terminal_setup::{prepare_provider_setup_exec, read_provider_setup_exec};
 use super::status::{check_provider_status_exec, list_providers_exec};
@@ -96,6 +97,15 @@ pub async fn discover_provider_models(
     id: String,
 ) -> Result<DiscoverModelsResult, String> {
     discover_provider_models_exec(&app, ProviderIdArgs { id }).await
+}
+
+#[tauri::command]
+pub async fn list_provider_commands(
+    app: AppHandle,
+    id: String,
+    project_id: Option<i64>,
+) -> Result<Vec<ProviderCommand>, String> {
+    list_provider_commands_exec(&app, ProviderCommandsArgs { id, project_id }).await
 }
 
 #[tauri::command]

@@ -1,5 +1,6 @@
 {
   "providers": {
+    "listCommandsFailed": "Could not list the commands of {provider}: {error}",
     "invalidJson": "Invalid JSON: {error}",
     "modelsCacheMissingArray": "models_cache.json format is missing a models array.",
     "jsonPathNotFound": "JSON path '{path}' not found.",

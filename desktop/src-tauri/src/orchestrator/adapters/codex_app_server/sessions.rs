@@ -92,6 +92,8 @@ pub struct CodexIdleSessions {
     pub(super) servers: AsyncMutex<HashMap<ServerKey, ServerEntry>>,
     pub(super) threads: StdMutex<HashMap<SessionKey, CodexThreadEntry>>,
     pub(super) active_pids: StdMutex<Vec<u32>>,
+    // O Codex informa o uso acumulado da thread: o turno retomado desconta o que já foi contado.
+    pub(super) kept_usage: StdMutex<HashMap<String, CumulativeTokenCheckpoint>>,
 }
 
 impl Default for CodexIdleSessions {
@@ -107,6 +109,7 @@ impl CodexIdleSessions {
             servers: AsyncMutex::new(HashMap::new()),
             threads: StdMutex::new(HashMap::new()),
             active_pids: StdMutex::new(Vec::new()),
+            kept_usage: StdMutex::default(),
         }
     }
 

@@ -362,6 +362,11 @@ pub(crate) fn agent_command(
     command
 }
 
+// Os comandos variam com as fontes de configuração: a listagem usa as mesmas flags do turno.
+pub(crate) fn isolated_listing_args() -> [String; 3] {
+    ["--setting-sources", NO_SETTING_SOURCES, "--strict-mcp-config"].map(str::to_string)
+}
+
 fn flags_for(mode: ExecutionMode) -> &'static ModeFlags {
     match mode {
         ExecutionMode::Manual | ExecutionMode::Auto | ExecutionMode::Bypass => &EDIT_FLAGS,

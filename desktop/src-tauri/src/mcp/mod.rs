@@ -220,6 +220,9 @@ mod search_workspace_tests;
 mod call_recap_tests;
 
 #[cfg(test)]
+#[path = "../../tests/mcp_provider_commands_tests.rs"]
+mod provider_commands_tests;
+#[cfg(test)]
 #[path = "../../tests/mcp_provider_setup_tests.rs"]
 mod provider_setup_tests;
 

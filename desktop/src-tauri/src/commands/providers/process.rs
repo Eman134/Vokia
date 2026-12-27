@@ -36,11 +36,17 @@ pub(super) fn resolve_user_path(locale: Locale, raw: &str) -> Result<PathBuf, St
 pub(super) struct BoundedRun {
     locale: Locale,
     limit: Duration,
+    dir: Option<PathBuf>,
 }
 
 impl BoundedRun {
     pub(super) fn new(locale: Locale, limit: Duration) -> Self {
-        Self { locale, limit }
+        Self { locale, limit, dir: None }
+    }
+
+    pub(super) fn in_dir(mut self, dir: &Path) -> Self {
+        self.dir = Some(dir.to_path_buf());
+        self
     }
 
     pub(super) async fn run(&self, program: &Path, args: &[String]) -> Result<Output, String> {
@@ -62,6 +68,9 @@ impl BoundedRun {
             .stdin(if stdin_text.is_some() { Stdio::piped() } else { Stdio::null() })
             .stdout(Stdio::piped())
             .stderr(Stdio::piped());
+        if let Some(dir) = &self.dir {
+            cmd.current_dir(dir);
+        }
         let mut child = cmd.spawn().map_err(|error| self.failure("providers.processStartFailed", error))?;
         let pid = child.id();
         let run = async {

@@ -288,6 +288,7 @@ pub(crate) fn run() {
             commands::providers::delete_provider,
             commands::providers::discover_provider_models,
             commands::provider_updates::check_provider_updates,
+            commands::providers::list_provider_commands,
             commands::provider_updates::install_provider_update,
             commands::providers::inspect_cli,
             commands::providers::build_setup_prompt,

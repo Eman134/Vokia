@@ -4,9 +4,16 @@ use std::sync::Mutex as StdMutex;
 use crate::mcp::{
     ExchangeOutcome, McpSession,
 };
+use crate::providers::CommandInvocation;
 
 use super::mcp_launch::McpLaunch;
-use super::super::adapters::ProviderAdapter;
+use super::super::adapters::{ProviderAdapter, TurnSession};
+
+// Thread aberta direto com o provedor, sem agente do time.
+pub(in crate::orchestrator) struct DirectCall {
+    pub(in crate::orchestrator) command: Option<CommandInvocation>,
+    pub(in crate::orchestrator) has_history: bool,
+}
 
 pub(in crate::orchestrator) struct AgentCall {
     pub(in crate::orchestrator) adapter: ProviderAdapter,
@@ -21,6 +28,7 @@ pub(in crate::orchestrator) struct AgentCall {
     pub(in crate::orchestrator) mcp: Option<McpLaunch>,
     pub(in crate::orchestrator) has_variables: bool,
     pub(in crate::orchestrator) collected: StdMutex<ExchangeOutcome>,
+    pub(in crate::orchestrator) direct: Option<DirectCall>,
 }
 
 impl AgentCall {
@@ -44,7 +52,26 @@ impl AgentCall {
             mcp: None,
             has_variables: false,
             collected: StdMutex::default(),
+            direct: None,
         }
+    }
+
+    pub(in crate::orchestrator) fn turn_session(&self) -> TurnSession<'_> {
+        TurnSession {
+            resume: self.resume_session.as_deref(),
+            keep: self.keeps_session(),
+            command: self.direct.as_ref().and_then(|direct| direct.command.as_ref()),
+        }
+    }
+
+    // O comando vai sozinho na mensagem: a sessão que ele abre não conhece o histórico nem as instruções que iriam no
+    // texto, e retomá-la deixaria o próximo turno sem os dois.
+    pub(in crate::orchestrator) fn keeps_session(&self) -> bool {
+        self.direct.as_ref().is_some_and(|direct| {
+            direct.command.is_none()
+                || self.resume_session.is_some()
+                || (!direct.has_history && self.adapter.sends_role_apart())
+        })
     }
 
     pub(in crate::orchestrator) fn item_id(&self) -> Option<&str> {

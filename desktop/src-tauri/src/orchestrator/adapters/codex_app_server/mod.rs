@@ -1,5 +1,6 @@
 mod collector;
 mod collector_items;
+mod commands;
 mod errors;
 mod process;
 mod reaper;

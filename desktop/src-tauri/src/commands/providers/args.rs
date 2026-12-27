@@ -37,6 +37,14 @@ pub(crate) struct ProviderIdArgs {
 
 #[derive(Deserialize)]
 #[serde(rename_all = "camelCase")]
+pub(crate) struct ProviderCommandsArgs {
+    pub id: String,
+    #[serde(default)]
+    pub project_id: Option<i64>,
+}
+
+#[derive(Deserialize)]
+#[serde(rename_all = "camelCase")]
 pub(crate) struct SetProviderEnabledArgs {
     pub id: String,
     pub enabled: bool,

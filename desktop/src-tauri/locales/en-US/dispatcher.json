@@ -858,6 +858,10 @@
         "description": "Inspects a CLI and returns its help output.",
         "whenToUse": "To read --help from a new CLI before configuring it as a provider."
       },
+      "list_provider_commands": {
+        "description": "Lists the slash (/) commands a provider runs in direct threads. Parameters: id (provider) and projectId (optional; includes the project's commands). Returns a list of name, description and argumentHint.",
+        "whenToUse": "To find out which /commands can be sent in a thread opened directly with the provider."
+      },
       "build_setup_prompt": {
         "description": "Builds the prompt to configure a CLI as a provider.",
         "whenToUse": "To build the prompt asking an agent for a CLI configuration JSON."

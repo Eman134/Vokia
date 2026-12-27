@@ -858,6 +858,10 @@
         "description": "Inspeciona uma CLI e devolve seu texto de ajuda.",
         "whenToUse": "Para ler o --help de uma CLI nova antes de configurá-la como provedor."
       },
+      "list_provider_commands": {
+        "description": "Lista os comandos de barra (/) que um provedor executa nas threads diretas. Parâmetros: id (provedor) e projectId (opcional; inclui os comandos do projeto). Devolve uma lista de name, description e argumentHint.",
+        "whenToUse": "Para saber quais /comandos podem ser enviados em uma thread aberta direto com o provedor."
+      },
       "build_setup_prompt": {
         "description": "Monta o prompt para configurar uma CLI como provedor.",
         "whenToUse": "Para montar o prompt que pede a um agente o JSON de configuração de uma CLI."

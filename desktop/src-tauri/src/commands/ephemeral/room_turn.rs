@@ -15,7 +15,7 @@ use crate::orchestrator::ephemeral_runtime::{has_ephemeral_session, room_dir, Ro
 use crate::orchestrator::ephemeral_turn::{
     interrupted_message, run_ephemeral_turn, EphemeralTurnOutput, EphemeralTurnRequest,
 };
-use crate::providers::ProviderRegistry;
+use crate::providers::{CommandInvocation, ProviderRegistry};
 
 use super::delegation::{collect_approved_delegations, ApprovedDelegations, DelegationFilterArgs};
 use super::title::{extract_thread_title, fallback_title_from_text, is_default_room_title};
@@ -52,6 +52,7 @@ pub(super) struct RoomTurn<'a> {
     pub(super) member: ResolvedMember,
     pub(super) direct_provider: bool,
     pub(super) user_text: String,
+    command: Option<CommandInvocation>,
     pub(super) stop: RoomStop,
     orchestration: Option<OrchestrationSnapshot>,
     history: Vec<EphemeralMessage>,
@@ -79,13 +80,15 @@ impl<'a> RoomTurn<'a> {
         let orchestration = db.orchestration().ok();
         let direct_provider = room.is_direct_provider();
         let mut member = first_member(&room, &message.text, team.as_ref(), orchestration.as_ref(), db);
+        let mut command = None;
         if direct_provider {
-            if let Some(label) = app
+            if let Some(provider) = app
                 .try_state::<ProviderRegistry>()
                 .and_then(|reg| reg.get(&member.agent_id).ok())
-                .map(|p| p.label)
             {
-                member.agent_name = label;
+                member.agent_name = provider.label;
+                command = CommandInvocation::parse(&message.text)
+                    .filter(|_| message.prompt.is_none() && provider.protocol.runs_commands());
             }
         }
         let user_text = message.prompt.clone().unwrap_or_else(|| message.text.clone());
@@ -101,6 +104,7 @@ impl<'a> RoomTurn<'a> {
             direct_provider,
             request_text: user_text.clone(),
             user_text,
+            command,
             stop,
             orchestration,
             history,
@@ -150,6 +154,10 @@ impl<'a> RoomTurn<'a> {
             if self.needs_title() {
                 reply = self.name_room(&reply);
             }
+            // Comandos como /compact terminam sem texto.
+            if let Some(command) = self.command.as_ref().filter(|_| reply.trim().is_empty()) {
+                reply = i18n::format(self.locale, "ephemeral.commandDone", &[("command", &command.name)]);
+            }
             let speaker = self.member.agent_id.clone();
             self.post(&speaker, USER, reply.trim(), Some(&output))?;
             return Ok(None);
@@ -186,6 +194,8 @@ impl<'a> RoomTurn<'a> {
             project_id: self.room.project_id,
             member,
             direct_provider: self.direct_provider,
+            command: self.command.clone(),
+            has_history: !self.history.is_empty(),
             cwd: self.cwd.clone(),
             cwd_override: self.cwd_override.clone(),
             prompt: self.prompt.clone(),
@@ -208,6 +218,9 @@ impl<'a> RoomTurn<'a> {
     }
 
     fn first_prompt(&self, resuming: bool) -> String {
+        if let Some(command) = &self.command {
+            return command.text();
+        }
         let anchor = if self.direct_provider {
             String::new()
         } else {

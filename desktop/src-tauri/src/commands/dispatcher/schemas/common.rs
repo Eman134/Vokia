@@ -14,6 +14,10 @@ pub(in crate::commands::dispatcher) fn schema_id(_locale: Locale) -> Value {
     obj_schema(json!({ "id": { "type": "string" } }), &["id"])
 }
 
+pub(in crate::commands::dispatcher) fn schema_provider_commands(_locale: Locale) -> Value {
+    obj_schema(json!({ "id": { "type": "string" }, "projectId": { "type": "integer" } }), &["id"])
+}
+
 pub(in crate::commands::dispatcher) fn schema_draft(_locale: Locale) -> Value {
     obj_schema(json!({ "draft": { "type": "object" } }), &["draft"])
 }

@@ -228,6 +228,7 @@ pub(super) const COMMANDS: &[CommandMeta] = &[
     confirm_by_user("providers", "delete_provider", Global, schema_id),
     read("providers", "discover_provider_models", Global, schema_id),
     confirm_by_user("providers", "inspect_cli", Global, schema_inspect_cli),
+    read("providers", "list_provider_commands", Project, schema_provider_commands),
     read("providers", "build_setup_prompt", Global, schema_provider_setup),
     confirm_by_user("providers", "prepare_provider_setup", Global, schema_inspect_cli),
     read("providers", "read_provider_setup", Global, schema_inspect_cli),

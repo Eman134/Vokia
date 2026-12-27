@@ -18,7 +18,7 @@ import {
   replaceTrigger,
   type TriggerMatch,
 } from '../composerMentions'
-import { COMMAND_TRIGGER, findCommandTrigger, SLASH_COMMANDS, type SlashCommand } from '../slashCommands'
+import { COMMAND_TRIGGER, findCommandTrigger, SLASH_COMMANDS, type MenuCommand } from '../slashCommands'
 
 const MAX_TASK_MENTION_RESULTS = 8
 const MAX_GROUPED_AGENTS = 6
@@ -40,9 +40,11 @@ interface ComposerMenusInput {
   confirmed: Ref<Set<Agent>>
   locked: Readonly<Ref<boolean>>
   placeCaret: (position: number) => Promise<void>
+  // Comandos de uma thread direta com o provedor; sem eles valem os do Vokia.
+  providerCommands?: Readonly<Ref<readonly MenuCommand[] | null>>
 }
 
-export function useComposerMenus({ draft, caret, confirmed, locked, placeCaret }: ComposerMenusInput) {
+export function useComposerMenus({ draft, caret, confirmed, locked, placeCaret, providerCommands }: ComposerMenusInput) {
   const roster = useRoster()
   const backlog = useBacklog()
   const artifacts = useArtifacts()
@@ -160,20 +162,26 @@ export function useComposerMenus({ draft, caret, confirmed, locked, placeCaret }
 
     return items
   })
-  const commandMatches = computed<SlashCommand[]>(() => {
+  const commandMatches = computed<MenuCommand[]>(() => {
     const match = commandMatch.value
     if (match === null) {
       return []
     }
     const prefix = match.query.toLowerCase()
-    return SLASH_COMMANDS.filter((command) => command.id.startsWith(prefix))
+    const native = providerCommands?.value
+    if (!native) return SLASH_COMMANDS.filter((command) => command.id.startsWith(prefix))
+    const named = native.map((command) => ({ command, at: command.id.toLowerCase().indexOf(prefix) }))
+    return [
+      ...named.filter(({ at }) => at === 0),
+      ...named.filter(({ at }) => at > 0),
+    ].map(({ command }) => command)
   })
   const menuCount = computed(() => {
     if (menuKind.value === 'command') return commandMatches.value.length
     if (menuKind.value === 'task') return taskMatches.value.length
     return mentionItems.value.length
   })
-  const highlighted = computed<MentionMenuItem | SlashCommand | BacklogItem | undefined>(() => {
+  const highlighted = computed<MentionMenuItem | MenuCommand | BacklogItem | undefined>(() => {
     if (menuKind.value === 'command') return commandMatches.value.at(highlightedIndex.value)
     if (menuKind.value === 'task') return taskMatches.value.at(highlightedIndex.value)
     return mentionItems.value.at(highlightedIndex.value)
@@ -214,7 +222,7 @@ export function useComposerMenus({ draft, caret, confirmed, locked, placeCaret }
     void placeCaret(next.caret)
   }
 
-  function chooseCommand(command: SlashCommand): void {
+  function chooseCommand(command: MenuCommand): void {
     const trigger = commandMatch.value
     if (trigger === null || !command.enabled) {
       return
@@ -251,7 +259,7 @@ export function useComposerMenus({ draft, caret, confirmed, locked, placeCaret }
     void placeCaret(next.caret)
   }
 
-  function chooseHighlighted(item: MentionMenuItem | SlashCommand | BacklogItem): void {
+  function chooseHighlighted(item: MentionMenuItem | MenuCommand | BacklogItem): void {
     if ('kind' in item) {
       chooseMentionItem(item)
     } else if ('title' in item) {
@@ -300,6 +308,8 @@ export function useComposerMenus({ draft, caret, confirmed, locked, placeCaret }
         break
       case 'Enter': {
         const item = highlighted.value
+        // A lista do provedor pode falhar ou demorar: o comando digitado por inteiro segue para ele assim mesmo.
+        if (item === undefined && providerCommands?.value && menuKind.value === 'command') break
         // Enter com a lista aberta nunca envia, mesmo sem resultado.
         event.preventDefault()
         if (item !== undefined) {

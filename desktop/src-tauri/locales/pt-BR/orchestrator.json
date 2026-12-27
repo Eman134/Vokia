@@ -428,6 +428,7 @@
     "answerSkipped": "(sem resposta)"
   },
   "ephemeral": {
+    "commandDone": "Comando `/{command}` concluído.",
     "threadContext": "[Contexto da thread]",
     "branchFailed": "{agent} não conseguiu responder: {error}",
     "emptyMessage": "A mensagem não pode ser vazia.",
@@ -454,6 +455,14 @@
     "fallbackCancel": "Cancelar"
   },
   "adapters": {
+    "codexUnknownCommand": "O Codex não reconhece o comando /{name}.",
+    "codexInitPrompt": "Crie um arquivo AGENTS.md na raiz deste repositório para servir de guia a quem contribui. Leia o projeto antes e descreva, de forma curta e específica: estrutura de pastas, comandos de build, teste e desenvolvimento, estilo de código e nomes, como testar e convenções de commit e pull request. Se o AGENTS.md já existir, não o sobrescreva: avise e pare.",
+    "codexCommands": {
+      "review": "Revisa as mudanças ainda não commitadas",
+      "reviewHint": "[instruções da revisão]",
+      "compact": "Resume a conversa para liberar contexto",
+      "init": "Cria um AGENTS.md com as instruções do repositório"
+    },
     "unknownProvider": "Provedor de CLI desconhecido: {cli}.",
     "vokiaCliSandboxHint": "{message} (No modo Planejamento o sandbox pode bloquear a conexão local do vokia-cli; tente o modo Manual ou Auto ou um provedor com MCP nativo.)"
   }

@@ -429,6 +429,7 @@ rl.on('line', (line) => {
                     None,
                     &pid,
                     None,
+                    Default::default(),
                 )
                 .await
                 .expect("run_ephemeral_turn");
@@ -487,7 +488,7 @@ async fn burst_or_death_turn(extra_args: &[&str]) -> Result<Reply, ClaudeError> 
     let pid = AtomicU32::new(0);
     let pool = AcpRuntimePool::default();
     let turn = pool.run_ephemeral_turn(
-        Path::new("node"), &args, "Dev", "", access, "teste", Some(&provider), None, Vec::new(), None, &pid, None,
+        Path::new("node"), &args, "Dev", "", access, "teste", Some(&provider), None, Vec::new(), None, &pid, None, Default::default(),
     );
     let result = tokio::time::timeout(Duration::from_secs(30), turn).await.expect("o turno não pode ficar preso");
     let _ = std::fs::remove_dir_all(&project_dir);

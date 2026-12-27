@@ -32,6 +32,7 @@ const SET_PROVIDER_ENABLED_COMMAND = 'set_provider_enabled'
 const SAVE_PROVIDER_COMMAND = 'save_provider'
 const DELETE_PROVIDER_COMMAND = 'delete_provider'
 const DISCOVER_PROVIDER_MODELS_COMMAND = 'discover_provider_models'
+const LIST_PROVIDER_COMMANDS_COMMAND = 'list_provider_commands'
 const INSPECT_CLI_COMMAND = 'inspect_cli'
 const BUILD_SETUP_PROMPT_COMMAND = 'build_setup_prompt'
 const PREPARE_PROVIDER_SETUP_COMMAND = 'prepare_provider_setup'
@@ -285,6 +286,16 @@ export function deleteProvider(id: string): Promise<void> {
 
 export function discoverProviderModels(id: string): Promise<DiscoverModelsResult> {
   return invoke<DiscoverModelsResult>(DISCOVER_PROVIDER_MODELS_COMMAND, { id })
+}
+
+export interface ProviderCommand {
+  name: string
+  description: string
+  argumentHint: string | null
+}
+
+export function listProviderCommands(id: string, projectId: number | null): Promise<ProviderCommand[]> {
+  return invoke<ProviderCommand[]>(LIST_PROVIDER_COMMANDS_COMMAND, { id, projectId })
 }
 
 export function inspectCli(command: string): Promise<InspectCliResult> {

@@ -14,8 +14,8 @@ use super::model::DiscoverModelsResult;
 use super::process::{resolve_program, resolve_user_path, BoundedRun};
 
 const DISCOVER_TIMEOUT_SECS: u64 = 5;
-const CLAUDE_PROVIDER_ID: &str = "claude";
-const CLAUDE_INIT_REQUEST: &str =
+pub(super) const CLAUDE_PROVIDER_ID: &str = "claude";
+pub(super) const CLAUDE_INIT_REQUEST: &str =
     "{\"type\":\"control_request\",\"request_id\":\"vokia-init\",\"request\":{\"subtype\":\"initialize\"}}\n";
 
 pub(crate) async fn discover_provider_models_exec(
@@ -94,18 +94,23 @@ fn discover_from_cache_file(
     }
 }
 
+pub(super) fn claude_initialize_args() -> [String; 8] {
+    [
+        "-p",
+        "--input-format",
+        "stream-json",
+        "--output-format",
+        "stream-json",
+        "--verbose",
+        "--permission-mode",
+        "bypassPermissions",
+    ]
+    .map(str::to_string)
+}
+
 async fn discover_claude_models(locale: Locale, default_command: &str) -> Result<Vec<String>, String> {
     let (program_path, mut args) = resolve_program(locale, default_command)?;
-    args.extend([
-        "-p".to_string(),
-        "--input-format".to_string(),
-        "stream-json".to_string(),
-        "--output-format".to_string(),
-        "stream-json".to_string(),
-        "--verbose".to_string(),
-        "--permission-mode".to_string(),
-        "bypassPermissions".to_string(),
-    ]);
+    args.extend(claude_initialize_args());
     let output = BoundedRun::new(locale, Duration::from_secs(DISCOVER_TIMEOUT_SECS))
         .run_for_provider(CLAUDE_PROVIDER_ID, &program_path, &args, Some(CLAUDE_INIT_REQUEST))
         .await?;
