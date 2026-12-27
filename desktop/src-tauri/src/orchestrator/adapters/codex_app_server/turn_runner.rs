@@ -234,7 +234,9 @@ impl CodexIdleSessions {
                 &client,
                 &session_key,
                 &thread_id,
+                None,
                 &mut events_rx,
+                None,
                 access,
                 provider,
                 model,
@@ -284,6 +286,41 @@ impl CodexIdleSessions {
         console: Option<&ConsoleSink<'_>>,
         session: TurnSession<'_>,
     ) -> Result<Reply, ClaudeError> {
+        self.run_ephemeral_turn_with_steer(
+            program,
+            user_args,
+            role,
+            model,
+            access,
+            message,
+            provider,
+            mcp,
+            gate,
+            pid_slot,
+            console,
+            session,
+            None,
+        )
+        .await
+    }
+
+    #[allow(clippy::too_many_arguments)]
+    pub async fn run_ephemeral_turn_with_steer(
+        &self,
+        program: &Path,
+        user_args: &[String],
+        role: &str,
+        model: &str,
+        access: Access<'_>,
+        message: &str,
+        provider: Option<&ProviderConfig>,
+        mcp: Option<&McpSession>,
+        gate: Option<&PermissionGate<'_>>,
+        pid_slot: &AtomicU32,
+        console: Option<&ConsoleSink<'_>>,
+        session: TurnSession<'_>,
+        steer_rx: Option<&mut tokio::sync::mpsc::UnboundedReceiver<String>>,
+    ) -> Result<Reply, ClaudeError> {
         let server_key = ServerKey::new(program, user_args);
         let client = self.ensure_server(&server_key, None).await?;
         if let Some(pid) = client.pid() {
@@ -313,16 +350,15 @@ impl CodexIdleSessions {
             .unwrap_or_default();
 
         let mut events_rx = client.register_thread_listener(&thread_id);
-        let started = match session.command {
-            Some(command) => {
-                client
-                    .start_command(&thread_id, command, &thread_params, self.config.rpc_timeout)
-                    .await
-            }
+        let started: Result<Option<String>, ClaudeError> = match session.command {
+            Some(command) => client
+                .start_command(&thread_id, command, &thread_params, self.config.rpc_timeout)
+                .await
+                .map(|()| None),
             None => client
                 .turn_start(&thread_id, message, model, access, provider, self.config.rpc_timeout)
                 .await
-                .map(|_| ()),
+                .map(Some),
         };
 
         let ephemeral_key = SessionKey {
@@ -331,12 +367,14 @@ impl CodexIdleSessions {
         };
 
         let result = match started {
-            Ok(_) => {
+            Ok(turn_id) => {
                 self.drive_turn_loop(
                     &client,
                     &ephemeral_key,
                     &thread_id,
+                    turn_id.as_deref(),
                     &mut events_rx,
+                    steer_rx,
                     access,
                     provider,
                     model,

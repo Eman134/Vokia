@@ -1,20 +1,29 @@
 // Falhas cobertas: thread parando no primeiro limite em vez de passar ao provedor reserva; ramo paralelo que falha sumindo
 // da conversa; parada que deixa rodar os ramos na fila; modo da thread valendo fora dela; thread rodando com mais
 // permissão que o projeto; turno cortado perdendo o texto e as ferramentas do agente; retomada sem saber o que já foi feito;
-// anexo de thread apagado como rascunho na abertura seguinte.
+// anexo de thread apagado como rascunho na abertura seguinte; atividade da thread vazando para o projeto ou sem dono.
+use std::collections::BTreeSet;
 use std::path::PathBuf;
+use std::sync::{Arc, Mutex};
 use std::time::{Duration, Instant};
 
-use serde_json::json;
-use tauri::Manager;
+use serde_json::{json, Value};
+use tauri::{Listener, Manager};
 
 use super::room_turn::{RoomMessage, RoomTurn};
-use super::turn::{execute_ephemeral_turn, resume_ephemeral_turn};
+use super::turn::{
+    execute_ephemeral_turn, resume_ephemeral_turn, steer_ephemeral_turn_exec, SteerEphemeralTurnArgs,
+};
+use super::{
+    EPHEMERAL_ACTIVITY_EVENT, EPHEMERAL_BRANCH_FINISHED_EVENT, EPHEMERAL_TURN_AGENT_EVENT,
+    EPHEMERAL_USER_MESSAGE_EVENT,
+};
 use crate::attachments;
 use crate::db::{
     Db, DbState, EphemeralMember, EphemeralMessage, EphemeralRoom, ImportStrategy, NewEphemeralRoom, NewProject,
     EPHEMERAL_RUN_INTERRUPTED,
 };
+use crate::events::EVENT_NAME;
 use crate::mcp::support::{build_app, run, use_fake_claude, FakeCli};
 use crate::orchestrator::ephemeral_runtime::{restore_ephemeral_runtime, stop_ephemeral_turn};
 use crate::permissions::{ExecutionMode, ExecutionOrigin};
@@ -29,6 +38,10 @@ const PARTIAL: &str = "MARCA_PARCIAL";
 const PARTIAL_TEXT: &str = "Vou ler o arquivo antes";
 const PARTIAL_FILE: &str = "notas.txt";
 const ANSWER: &str = "Resposta da CLI";
+// Usa uma ferramenta e responde sem travar.
+const ACTIVE: &str = "MARCA_ATIVO";
+// Aguarda uma segunda linha no stdin (steer) antes de responder.
+const STEERABLE: &str = "MARCA_STEER";
 const BRANCHES: usize = 10;
 const SLOTS: usize = 8;
 const STOP_DEADLINE: Duration = Duration::from_secs(40);
@@ -72,6 +85,15 @@ fn main() {{
         let mut prompt = String::new();
         std::io::stdin().read_line(&mut prompt).unwrap();
         write!(log, "{{prompt}}").unwrap();
+    }}
+    if all.contains({ACTIVE:?}) {{ println!("{{}}", {partial:?}); }}
+    if all.contains({STEERABLE:?}) {{
+        let mut first = String::new();
+        std::io::stdin().read_line(&mut first).unwrap();
+        println!("{{}}", {partial:?});
+        let mut steered = String::new();
+        std::io::stdin().read_line(&mut steered).unwrap();
+        write!(log, "{{steered}}").unwrap();
     }}
     if all.contains({SLOW:?}) {{ std::thread::sleep(std::time::Duration::from_secs(120)); }}
     if all.contains({BROKEN:?}) {{ eprintln!("quebrou"); std::process::exit(3); }}
@@ -208,6 +230,52 @@ fn ramo_paralelo_que_falha_aparece_na_thread_e_na_sintese() {
     let failed = shown.iter().find(|(agent, _)| agent == "flint").expect("a falha aparece na thread");
     assert!(failed.1.contains("não conseguiu responder"), "{failed:?}");
     assert!(shown.contains(&("lumen".to_string(), ANSWER.to_string())), "{shown:?}");
+}
+
+fn record(app: &tauri::App, event: &str) -> Arc<Mutex<Vec<Value>>> {
+    let seen: Arc<Mutex<Vec<Value>>> = Arc::default();
+    let sink = seen.clone();
+    app.handle().listen(event, move |event| sink.lock().unwrap().push(serde_json::from_str(event.payload()).unwrap()));
+    seen
+}
+
+#[test]
+fn atividade_da_thread_diz_de_quem_e_e_nao_aparece_no_projeto() {
+    let world = world();
+    for agent in ["lumen", "flint"] {
+        world.agent(agent, BACKUP_MODEL, ACTIVE);
+    }
+    let room = world.room(&["ember", "lumen", "flint"]);
+    let project_events = record(&world.app, EVENT_NAME);
+    let activity = record(&world.app, EPHEMERAL_ACTIVITY_EVENT);
+    let speaking = record(&world.app, EPHEMERAL_TURN_AGENT_EVENT);
+    let finished = record(&world.app, EPHEMERAL_BRANCH_FINISHED_EVENT);
+    let mut turn = RoomTurn::open(world.app.handle(), db(&world.app), &message(&room, "comparem")).unwrap();
+
+    let work = ["lumen", "flint"].map(|agent| (agent.to_string(), "Analise".to_string())).to_vec();
+    run(turn.run_parallel_delegations(work)).unwrap();
+
+    let agents = |events: &Arc<Mutex<Vec<Value>>>| -> BTreeSet<String> {
+        let events = events.lock().unwrap();
+        assert!(events.iter().all(|event| event["roomId"] == room.id.as_str()), "{events:?}");
+        events.iter().map(|event| event["agentId"].as_str().unwrap().to_string()).collect()
+    };
+    let both = BTreeSet::from(["flint".to_string(), "lumen".to_string()]);
+    assert_eq!(agents(&activity), both);
+    assert_eq!(agents(&speaking), both);
+    assert_eq!(agents(&finished), both);
+    assert!(speaking.lock().unwrap().iter().all(|event| event["branch"] == true));
+    let leaked: Vec<Value> = project_events
+        .lock()
+        .unwrap()
+        .iter()
+        .filter(|event| {
+            ["agent-state", "agent-activity", "agent-children", "console-line", "turn-plan-updated", "message"]
+                .contains(&event["type"].as_str().unwrap())
+        })
+        .cloned()
+        .collect();
+    assert!(leaked.is_empty(), "{leaked:?}");
 }
 
 #[test]
@@ -440,4 +508,74 @@ fn historico_da_thread_traz_as_mensagens_mais_recentes() {
     }
     let recent = db(&world.app).list_ephemeral_messages(&room.id, 2).unwrap();
     assert_eq!(recent.iter().map(|m| m.text.as_str()).collect::<Vec<_>>(), ["3", "4"]);
+}
+
+#[test]
+fn enviar_agora_com_mencao_entrega_para_instancia_rodando_e_ignora_agente_inativo() {
+    let world = world();
+    world.agent("flint", BACKUP_MODEL, STEERABLE);
+    let room = world.room(&["ember", "flint"]);
+    let emitted = Arc::new(Mutex::new(Vec::<String>::new()));
+    let sink = Arc::clone(&emitted);
+    world.app.listen(EPHEMERAL_USER_MESSAGE_EVENT, move |event| {
+        if let Ok(payload) = serde_json::from_str::<Value>(event.payload()) {
+            if let Some(text) = payload.pointer("/userMessage/text").and_then(Value::as_str) {
+                sink.lock().unwrap().push(text.to_string());
+            }
+        }
+    });
+
+    let app = world.app.handle().clone();
+    let room_for_turn = room.clone();
+    let turn = std::thread::spawn(move || {
+        run(execute_ephemeral_turn(&app, message(&room_for_turn, "@flint trabalhe nisso"), None))
+    });
+    world.wait_for_saved_progress(&room);
+
+    // Menção a um agente que NÃO está rodando não deve ser entregue à instância de outro agente.
+    let wrong = steer_ephemeral_turn_exec(
+        world.app.handle(),
+        SteerEphemeralTurnArgs {
+            room_id: room.id.clone(),
+            text: "@ember está aí?".to_string(),
+        },
+    )
+    .unwrap();
+    assert!(!wrong.delivered, "não deve entregar menção a agente que não está rodando");
+    assert_eq!(wrong.target_agent_id.as_deref(), Some("ember"));
+
+    // Menção ao agente rodando entrega direto no stdin da instância ativa (e também funciona via dispatcher).
+    let delivered = run(crate::commands::dispatcher::dispatch(
+        world.app.handle(),
+        None,
+        "steer_ephemeral_turn",
+        json!({ "roomId": room.id, "text": "Está travado? @flint" }),
+    ))
+    .unwrap()
+    .unwrap();
+    assert_eq!(delivered.get("delivered").and_then(Value::as_bool), Some(true));
+    assert_eq!(delivered.get("targetAgentId").and_then(Value::as_str), Some("flint"));
+
+    let finished = turn.join().unwrap().unwrap();
+    assert_eq!(finished.error, None);
+    let log_lines = world.calls();
+    assert!(
+        log_lines.iter().any(|line| line.contains("Está travado? @flint")),
+        "a instância rodando deveria ter recebido a mensagem no stdin: {log_lines:?}"
+    );
+    let persisted: Vec<String> = db(&world.app)
+        .list_ephemeral_messages(&room.id, 20)
+        .unwrap()
+        .into_iter()
+        .filter(|m| m.from_agent == "user")
+        .map(|m| m.text)
+        .collect();
+    assert!(
+        persisted.iter().any(|t| t == "Está travado? @flint"),
+        "a mensagem enviada agora deve ficar gravada na thread: {persisted:?}"
+    );
+    assert!(
+        emitted.lock().unwrap().iter().any(|t| t == "Está travado? @flint"),
+        "o evento ephemeral:user-message deve ser emitido ao entregar"
+    );
 }

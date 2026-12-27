@@ -54,6 +54,10 @@
         "description": "Stops an agent's active turn without pausing it.",
         "whenToUse": "To immediately stop an agent's current thinking/execution (projectId, agent, optional itemId)."
       },
+      "steer_ephemeral_turn": {
+        "description": "Sends a message immediately to the running agent instance in a Work Hub thread. Parameters: roomId, text. When a mention (@Agent) is present, delivers only to that agent's running instance. Returns { delivered, targetAgentId, targetAgentName, userMessage }.",
+        "whenToUse": "To steer or immediately message an agent currently running in a thread."
+      },
       "request_target": {
         "description": "Returns which agent instance would handle a request now and whether it is busy. Parameters: projectId, to; optional: itemId (the card stays on the instance already running it). Returns { agent, busy }; busy true means the request would queue on that instance.",
         "whenToUse": "To decide between sending immediately, steering the active turn (send_request with steer), or leaving the request queued."
@@ -273,6 +277,10 @@
       "list_global_active_threads": {
         "description": "Lists card threads with status, last activity and agent. Parameters: projectId (optional). Returns [{projectId, projectName, itemId, publicId, title, column, statusGroup (in-progress|in-review|ready|backlog|done), activeAgent, lastActivityAt, messageCount}]; Backlog and Done cards are listed only when they have a conversation.",
         "whenToUse": "To see what is under way without opening the board."
+      },
+      "list_recent_channels": {
+        "description": "Lists the channels with messages in every project, most recent first. Interface only.",
+        "whenToUse": "Never: it feeds the sidebar's recent list. Use list_channels for a project's channels."
       },
       "list_channels": {
         "description": "Lists a project's channels.",

@@ -68,6 +68,7 @@ const followingEnd = ref(true)
 const searchOpen = ref(false)
 const searchQuery = ref('')
 const stopping = ref(false)
+const sendingQueuedId = ref<number | null>(null)
 const graphMsg = ref<EphemeralMessage | null>(null)
 const ttlMenuOpen = ref(false)
 const promptModalOpen = ref(false)
@@ -189,6 +190,16 @@ async function stopActiveTurn(): Promise<void> {
   }
 }
 
+async function sendQueuedNow(id: number): Promise<void> {
+  if (sendingQueuedId.value !== null) return
+  sendingQueuedId.value = id
+  try {
+    await ephemeral.sendQueuedNow(props.room.id, id)
+  } finally {
+    sendingQueuedId.value = null
+  }
+}
+
 function quoteMessage(msg: EphemeralMessage): void {
   const author = msg.fromAgent === 'user' ? t('workHub.you') : (roster.nameOf(msg.fromAgent) || msg.fromAgent)
   composer.pendingQuote.value = { author, text: withoutVoiceCall(msg.text) }
@@ -296,6 +307,7 @@ function applySuggestion(prompt: string): void {
           :project-id="room.projectId"
           :turn-error="turnError"
           :stopping="stopping"
+          :sending-queued-id="sendingQueuedId"
           :search-query="searchQuery"
           @quote="quoteMessage"
           @graph="graphMsg = $event"
@@ -303,6 +315,7 @@ function applySuggestion(prompt: string): void {
           @resume-interrupted="void ephemeral.resumeInterrupted(room.id)"
           @discard-interrupted="void ephemeral.discardInterrupted(room.id)"
           @remove-queued="ephemeral.removeQueuedMessage(room.id, $event)"
+          @send-queued-now="void sendQueuedNow($event)"
         />
         <BarNoticesSpacer v-if="hasMessages" @resize="scrollToBottom('auto')" />
       </div>

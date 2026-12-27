@@ -23,7 +23,7 @@ use super::agent_session::{
     decode_provider_session, encode_provider_session, grants_per_session, has_builtin_tools, interrupted_error,
     offers_shell, tool_mode_for, AgentCall, DirectCall, Failover, McpLaunch, ProjectShell, SESSION_CLOSE_GRACE,
 };
-use super::console::ConsoleSink;
+use super::console::{ConsoleSink, RoomSpeaker};
 use super::economy::ModelPolicy;
 use super::emit::report_limits;
 use super::ephemeral_decision::{
@@ -33,7 +33,7 @@ use super::ephemeral_llm::{record_thread_usage, thread_model};
 use super::ephemeral_progress::ProgressRecorder;
 use super::ephemeral_role::RoomRole;
 use super::ephemeral_routing::ResolvedMember;
-use super::ephemeral_runtime::{room_dir, EphemeralRuntime, RoomStop};
+use super::ephemeral_runtime::{register_ephemeral_steer, room_dir, EphemeralRuntime, RoomStop};
 use super::error::FlowError;
 use super::fallback::{
     handle_provider_auth_or_billing, load_global_active_llm, load_global_fallback, mark_cooldown,
@@ -261,10 +261,14 @@ impl<'a> MemberRunner<'a> {
             attachments,
             grant_per_session: grants_per_session(app)?,
             granted: StdMutex::default(),
-            console: ConsoleSink::for_ephemeral(
+            console: ConsoleSink::for_room(
                 app,
                 SessionKey { project_id, agent: agent.clone() },
-                request.room_id.clone(),
+                RoomSpeaker {
+                    room_id: request.room_id.clone(),
+                    agent_id: request.member.agent_id.clone(),
+                    agent_name: request.member.agent_name.clone(),
+                },
                 request.announces.then(|| ProgressRecorder::new(app, &request.room_id)),
             ),
         })
@@ -384,11 +388,8 @@ impl<'a> MemberRunner<'a> {
     }
 
     fn announce(&self, candidate: &ResolvedCandidate) {
-        if !self.request.announces {
-            return;
-        }
         let member = &self.request.member;
-        if let Some(db) = self.app.state::<DbState>().db() {
+        if let Some(db) = self.app.state::<DbState>().db().filter(|_| self.request.announces) {
             let _ = db.begin_ephemeral_progress(
                 &self.request.room_id,
                 &member.agent_id,
@@ -405,6 +406,7 @@ impl<'a> MemberRunner<'a> {
                 agent_name: member.agent_name.clone(),
                 provider_id: Some(candidate.cli.clone()),
                 model: Some(candidate.model.clone()),
+                branch: !self.request.announces,
             },
         );
     }
@@ -519,7 +521,24 @@ impl<'a> MemberRunner<'a> {
         };
         let pid = AtomicU32::new(NO_PID);
         let adapters = self.state.sessions.adapters();
-        let turn = call.adapter.run_fresh(access, gate, &pid, call, message, &self.console, adapters);
+        let mut steer_registration = call.adapter.supports_ephemeral_steer().then(|| {
+            register_ephemeral_steer(
+                &self.request.room_id,
+                &self.request.member.agent_id,
+                &self.request.member.agent_name,
+            )
+        });
+        let steer_rx = steer_registration.as_mut().map(|(_, rx)| rx);
+        let turn = call.adapter.run_fresh_with_steer(
+            access,
+            gate,
+            &pid,
+            call,
+            message,
+            &self.console,
+            adapters,
+            steer_rx,
+        );
         tokio::pin!(turn);
         tokio::select! {
             reply = &mut turn => reply,

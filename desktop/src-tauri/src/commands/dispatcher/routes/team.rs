@@ -1,13 +1,13 @@
 use serde_json::Value;
 
-use crate::commands::{team};
+use crate::commands::{ephemeral, team};
 
 use super::CommandCall;
 use super::super::dispatch::{DispatchError};
 use super::super::response::{json_ok, json_result, parse_args};
 
 pub(super) async fn run(call: CommandCall<'_>) -> Result<Value, DispatchError> {
-    let CommandCall { app, caller: _, bound_project_id: _, name, arguments } = call;
+    let CommandCall { app, caller: _, bound_project_id: _, name, arguments, .. } = call;
     match name {
         "send_request" => json_result(team::send_request_exec(app, parse_args(arguments)?).await),
         "answer_permission" => {
@@ -31,6 +31,9 @@ pub(super) async fn run(call: CommandCall<'_>) -> Result<Value, DispatchError> {
         )),
         "set_agent_paused" => json_result(team::set_agent_paused_exec(app, parse_args(arguments)?)),
         "stop_agent_turn" => json_result(team::stop_agent_turn_exec(app, parse_args(arguments)?).await),
+        "steer_ephemeral_turn" => {
+            json_result(ephemeral::steer_ephemeral_turn_exec(app, parse_args(arguments)?))
+        }
         "list_queued_requests" => json_result(team::list_queued_requests_exec(app)),
         "request_target" => json_result(team::request_target_exec(app, parse_args(arguments)?)),
         "enqueue_queued_request" => json_result(team::enqueue_queued_request_exec(

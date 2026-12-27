@@ -27,7 +27,7 @@ pub(super) use step::interrupted_error;
 pub(super) use step_call::tool_mode_for;
 pub(super) use tool_access::has_builtin_tools;
 pub(super) use settings::grants_per_session;
-pub(super) use mcp_launch::{McpLaunch, ProjectShell, offers_shell, open_mcp, open_mcp_headless, send_in_slot};
+pub(super) use mcp_launch::{McpLaunch, ProjectShell, offers_shell, open_mcp, open_mcp_headless, send_in_slot_with_steer};
 #[cfg(test)]
 pub(super) use session_store::Place;
 

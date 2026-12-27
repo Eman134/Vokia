@@ -1,5 +1,7 @@
 use std::sync::atomic::AtomicU32;
 
+use tokio::sync::mpsc;
+
 use super::mcp_slot::McpSlot;
 use super::provider::ProviderAdapter;
 use super::runtime_pool::AdapterRuntimePool;
@@ -22,13 +24,17 @@ struct FreshTurn<'a, 'c> {
 }
 
 impl FreshTurn<'_, '_> {
-    async fn codex_app_server(&self, provider: &ProviderConfig) -> Result<Reply, ClaudeError> {
+    async fn codex_app_server(
+        &self,
+        provider: &ProviderConfig,
+        steer_rx: Option<&mut mpsc::UnboundedReceiver<String>>,
+    ) -> Result<Reply, ClaudeError> {
         let call = self.call;
         let slot = McpSlot::open(call)?;
         let result = self
             .runtimes
             .codex
-            .run_ephemeral_turn(
+            .run_ephemeral_turn_with_steer(
                 &call.program,
                 &call.user_args,
                 &call.role,
@@ -41,6 +47,7 @@ impl FreshTurn<'_, '_> {
                 self.pid,
                 Some(self.console),
                 call.turn_session(),
+                steer_rx,
             )
             .await;
         drop(slot);
@@ -176,6 +183,22 @@ impl ProviderAdapter {
         console: &ConsoleSink<'_>,
         runtimes: &AdapterRuntimePool,
     ) -> Result<Reply, ClaudeError> {
+        self.run_fresh_with_steer(access, gate, pid, call, message, console, runtimes, None)
+            .await
+    }
+
+    #[allow(clippy::too_many_arguments)]
+    pub(in crate::orchestrator) async fn run_fresh_with_steer(
+        &self,
+        access: Access<'_>,
+        gate: PermissionGate<'_>,
+        pid: &AtomicU32,
+        call: &AgentCall,
+        message: &str,
+        console: &ConsoleSink<'_>,
+        runtimes: &AdapterRuntimePool,
+        steer_rx: Option<&mut mpsc::UnboundedReceiver<String>>,
+    ) -> Result<Reply, ClaudeError> {
         let turn = FreshTurn {
             access,
             gate,
@@ -188,9 +211,9 @@ impl ProviderAdapter {
         let provider = self.config();
         let result = match self {
             Self::Claude(_) => {
-                claude::run_fresh(access, turn.gate, pid, call, message, console).await
+                claude::run_fresh(access, turn.gate, pid, call, message, console, steer_rx).await
             }
-            Self::CodexAppServer(_) => turn.codex_app_server(provider).await,
+            Self::CodexAppServer(_) => turn.codex_app_server(provider, steer_rx).await,
             Self::Acp(_) => turn.acp(provider).await,
             Self::Codex(_) => turn.codex_jsonl(provider).await,
             Self::OpenCode(_) => turn.opencode(self, provider).await,

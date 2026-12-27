@@ -24,6 +24,7 @@ const props = withDefaults(
   defineProps<{
     agentId: string
     projectId: number | null
+    roomId?: string
     itemId?: string
     activity?: TurnActivity
     plan?: TurnPlan
@@ -41,6 +42,7 @@ const props = withDefaults(
     stalledTestId?: string
   }>(),
   {
+    roomId: undefined,
     itemId: undefined,
     activity: undefined,
     plan: undefined,
@@ -139,6 +141,7 @@ const stalledInfo = computed(() =>
       v-if="stalledInfo"
       :info="stalledInfo"
       :project-id="projectId"
+      :room-id="roomId"
       :agent="agentId"
       :item-id="itemId"
       :test-id="stalledTestId"

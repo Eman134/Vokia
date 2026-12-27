@@ -1,7 +1,7 @@
 <script setup lang="ts">
 import { computed, onUnmounted, ref } from 'vue'
 import { useI18n } from 'vue-i18n'
-import { Check, Copy, Mic, X } from 'lucide-vue-next'
+import { Check, Copy, Mic } from 'lucide-vue-next'
 import { extractAttachments } from '../../attachments/attachmentBlock'
 import AttachmentPreviewList from '../../attachments/AttachmentPreviewList.vue'
 import DecisionCard from '../../decisions/DecisionCard.vue'
@@ -10,10 +10,8 @@ import ActivityRun from '../../team/ActivityRun.vue'
 import type { VokiaMessage } from '../../team/events'
 import MarkdownText from '../../team/MarkdownText.vue'
 import AgentExchangeMessage from '../../team/message/AgentExchangeMessage.vue'
-import CallRecapCard from '../../team/message/CallRecapCard.vue'
 import { dayBreaks, toMs } from '../../team/message/dayBreaks'
 import DayDivider from '../../team/message/DayDivider.vue'
-import { extractCallRecap } from '../../team/message/callRecapBlock'
 import { splitVoiceCall, withoutVoiceCall } from '../../team/message/voiceCallBlock'
 import VoiceCallDivider from '../../team/message/VoiceCallDivider.vue'
 import { formatCostUsd, formatUsageModel } from '../../team/messageUsageFormat'
@@ -24,13 +22,16 @@ import { useFeed } from '../../team/useFeed'
 import { useRoster } from '../../team/useRoster'
 import { useMinuteClock } from '../../../ui/useMinuteClock'
 import type { EphemeralMessage, EphemeralRuntimeTurn } from './ephemeralApi'
+import EphemeralAgentText from './EphemeralAgentText.vue'
 import EphemeralInterruptedBlock from './EphemeralInterruptedBlock.vue'
 import EphemeralPendingBlock from './EphemeralPendingBlock.vue'
+import EphemeralQueuedList from './EphemeralQueuedList.vue'
 import EphemeralSenderAvatar from './EphemeralSenderAvatar.vue'
 import { roomProviderLabel } from './roomTurnTarget'
 import {
   parseEphemeralActivity,
   parseEphemeralUsage,
+  speakingTurns,
   type DisplayEphemeralMessage,
   type PendingEphemeralTurn,
   type QueuedEphemeralMessage,
@@ -48,6 +49,7 @@ const props = defineProps<{
   projectId: number | null
   turnError: string | null
   stopping: boolean
+  sendingQueuedId?: number | null
   searchQuery?: string
 }>()
 
@@ -58,6 +60,7 @@ const emit = defineEmits<{
   resumeInterrupted: []
   discardInterrupted: []
   removeQueued: [id: number]
+  sendQueuedNow: [id: number]
 }>()
 
 const { t } = useI18n()
@@ -66,6 +69,7 @@ const feed = useFeed()
 const decisions = useDecisions()
 const now = useMinuteClock()
 const days = computed(() => dayBreaks(props.messages, (msg) => msg.id, (msg) => toMs(msg.createdAt)))
+const speaking = computed(() => (props.pendingTurn ? speakingTurns(props.pendingTurn) : []))
 const copiedMsgId = ref<number | null>(null)
 let copiedTimer: ReturnType<typeof setTimeout> | undefined
 
@@ -159,7 +163,6 @@ function matchesSearch(msg: DisplayEphemeralMessage): boolean {
 const userParts = computed(
   () => new Map(props.messages.filter((msg) => msg.fromAgent === 'user').map((msg) => [msg.id, userPartsOf(msg.text)])),
 )
-const queuedParts = computed(() => new Map(props.queuedMessages.map((item) => [item.id, userPartsOf(item.text)])))
 
 const parsedActivities = computed(() => {
   const map = new Map<number, ReturnType<typeof parseEphemeralActivity>>()
@@ -325,12 +328,7 @@ const roomDecisions = computed(() =>
             class="my-1"
           />
           <ActivityRun v-if="parsedActivities.get(msg.id)" :activity="parsedActivities.get(msg.id)!" />
-          <MarkdownText :text="extractCallRecap(msg.text).text" agent-mentions html-toggle />
-          <CallRecapCard
-            v-if="extractCallRecap(msg.text).recap"
-            :recap="extractCallRecap(msg.text).recap!"
-            :scope="{ agent: msg.fromAgent, roomId }"
-          />
+          <EphemeralAgentText :text="msg.text" :scope="{ agent: msg.fromAgent, roomId }" />
         </div>
       </div>
     </template>
@@ -353,8 +351,10 @@ const roomDecisions = computed(() =>
 
     <!-- Estado do agente respondendo em tempo real -->
     <EphemeralPendingBlock
-      v-if="pendingTurn"
-      :pending-turn="pendingTurn"
+      v-for="turn in speaking"
+      :key="`speaking-${turn.targetAgentId}`"
+      :room-id="roomId"
+      :pending-turn="turn"
       :provider-id="providerId"
       :provider-label="providerLabel"
       :model="model"
@@ -365,7 +365,7 @@ const roomDecisions = computed(() =>
 
     <!-- Turno parado pelo usuário ou cortado ao fechar o app; o que já foi feito está na mensagem acima -->
     <EphemeralInterruptedBlock
-      v-else-if="interruptedTurn"
+      v-if="!pendingTurn && interruptedTurn"
       :turn="interruptedTurn"
       :provider-label="providerLabel"
       @resume="emit('resumeInterrupted')"
@@ -373,34 +373,13 @@ const roomDecisions = computed(() =>
     />
 
     <!-- Mensagens enfileiradas aguardando o fim do turno atual -->
-    <ol
-      v-if="queuedMessages.length > 0"
-      :aria-label="t('team.queue.pendingLabel')"
-      class="flex w-full flex-col gap-2"
-    >
-      <li
-        v-for="item in queuedMessages"
-        :key="item.id"
-        class="ml-auto flex max-w-[min(42rem,85%)] flex-col items-end gap-1"
-      >
-        <div class="flex items-center gap-1.5 text-tiny text-muted">
-          <span>{{ t('workHub.queuedLabel') }}</span>
-          <button
-            type="button"
-            class="inline-flex size-4 cursor-pointer items-center justify-center rounded-sm text-muted hover:bg-hover hover:text-ink"
-            :title="t('common.cancel')"
-            :aria-label="t('common.cancel')"
-            @click="emit('removeQueued', item.id)"
-          >
-            <X class="size-3" />
-          </button>
-        </div>
-        <div v-if="queuedParts.get(item.id)!.text" class="rounded-md border border-dashed border-line bg-surface px-3.5 py-2 text-body text-muted">
-          <MarkdownText :text="queuedParts.get(item.id)!.text" :attachments="queuedParts.get(item.id)!.attachments" agent-mentions />
-        </div>
-        <AttachmentPreviewList :attachments="queuedParts.get(item.id)!.attachments" align="end" />
-      </li>
-    </ol>
+    <EphemeralQueuedList
+      :queued-messages="queuedMessages"
+      :speaking="speaking"
+      :sending-id="sendingQueuedId"
+      @send-now="emit('sendQueuedNow', $event)"
+      @remove="emit('removeQueued', $event)"
+    />
 
     <p
       v-if="turnError"

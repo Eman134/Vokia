@@ -21,6 +21,19 @@ use super::errors::classify_app_server_error;
 use super::rpc::{CodexRpcClient, ServerEvent};
 use super::sessions::CodexIdleSessions;
 
+async fn recv_codex_steer(rx: &mut Option<&mut mpsc::UnboundedReceiver<String>>) -> String {
+    match rx.as_mut() {
+        Some(receiver) => match receiver.recv().await {
+            Some(message) => message,
+            None => {
+                *rx = None;
+                std::future::pending().await
+            }
+        },
+        None => std::future::pending().await,
+    }
+}
+
 pub(super) fn permission_request_from_codex(
     id: &Json,
     method: &str,
@@ -51,7 +64,9 @@ impl CodexIdleSessions {
         client: &Arc<CodexRpcClient>,
         session_key: &SessionKey,
         thread_id: &str,
+        turn_id: Option<&str>,
         events_rx: &mut mpsc::UnboundedReceiver<ServerEvent>,
+        mut steer_rx: Option<&mut mpsc::UnboundedReceiver<String>>,
         access: Access<'_>,
         provider: Option<&ProviderConfig>,
         model: &str,
@@ -63,9 +78,18 @@ impl CodexIdleSessions {
         let line_timeout = timeout_for(access);
 
         loop {
-            let next_event = timeout(line_timeout, events_rx.recv())
-                .await
-                .map_err(|_| ClaudeError::Timeout(line_timeout))?;
+            let next_event = tokio::select! {
+                biased;
+                steer = recv_codex_steer(&mut steer_rx) => {
+                    let _ = client
+                        .turn_steer(thread_id, turn_id, &steer, self.config.rpc_timeout)
+                        .await;
+                    continue;
+                }
+                event = timeout(line_timeout, events_rx.recv()) => {
+                    event.map_err(|_| ClaudeError::Timeout(line_timeout))?
+                }
+            };
 
             let Some(event) = next_event else {
                 return Err(ClaudeError::SessionClosed(client.stderr_snapshot()));
