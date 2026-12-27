@@ -97,6 +97,8 @@ fn request_confirmation(
                 command: command.to_string(),
                 arguments,
                 project_id,
+                agent: agent.clone(),
+                origin: origin.clone(),
             },
         );
     Ok(decision_id)
@@ -149,7 +151,9 @@ pub(crate) async fn apply_answer(
         grant_session_approval(state, entry.project_id, &entry.command, &entry.arguments);
         match Box::pin(crate::commands::dispatcher::run_approved(
             app,
+            &entry.agent,
             entry.project_id,
+            &entry.origin,
             &entry.command,
             entry.arguments,
         ))

@@ -87,21 +87,9 @@ pub(super) async fn run(call: CommandCall<'_>) -> Result<Value, DispatchError> {
         "prototype_put_asset" => {
             json_result(prototype::prototype_put_asset_exec(app, parse_args(arguments)?))
         }
-        "prototype_export" => {
-            let mut parsed: prototype::PrototypeExportArgs = parse_args(arguments)?;
-            parsed.contain_in_project = caller.is_some();
-            json_result(prototype::prototype_export_exec(app, parsed))
-        }
-        "prototype_export_zip" => {
-            let mut parsed: prototype::PrototypeExportZipArgs = parse_args(arguments)?;
-            parsed.contain_in_project = caller.is_some();
-            json_result(prototype::prototype_export_zip_exec(app, parsed))
-        }
-        "prototype_import_zip" => {
-            let mut parsed: prototype::PrototypeImportZipArgs = parse_args(arguments)?;
-            parsed.contain_in_project = caller.is_some();
-            json_result(prototype::prototype_import_zip_exec(app, parsed))
-        }
+        "prototype_export" => json_result(prototype::prototype_export_exec(app, parse_args(arguments)?)),
+        "prototype_export_zip" => json_result(prototype::prototype_export_zip_exec(app, parse_args(arguments)?)),
+        "prototype_import_zip" => json_result(prototype::prototype_import_zip_exec(app, parse_args(arguments)?)),
         "prototype_inspect_frame" => {
             json_result(prototype::prototype_inspect_frame_exec(app, parse_args(arguments)?).await)
         }

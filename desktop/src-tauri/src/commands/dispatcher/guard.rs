@@ -17,6 +17,13 @@ const FILE_ARGUMENTS: [(&str, &str); 4] = [
     ("prototype_put_asset", "path"),
 ];
 
+// Comandos ConfirmByUser que alteram disco/git/conectores e não podem rodar em modo Planning.
+const PLANNING_BLOCKED_COMMANDS: [&str; 3] = [
+    "delete_workspace_file",
+    "git_checkout_branch",
+    "configure_connector",
+];
+
 // None quando o agente pode seguir; Some traz a recusa ou o aviso de que a confirmação foi pedida.
 pub(super) fn blocked(
     app: &AppHandle,
@@ -27,7 +34,9 @@ pub(super) fn blocked(
 ) -> Option<Result<Value, String>> {
     let guarded = command.policy == CommandPolicy::GuardedWrite;
     let mode = app.state::<AppState>().permissions.mode(app, origin);
-    if guarded && mode == ExecutionMode::Planning {
+    if mode == ExecutionMode::Planning
+        && (guarded || PLANNING_BLOCKED_COMMANDS.contains(&command.name))
+    {
         return Some(Err(text(locale_from_app(app), PLANNING_DENIAL).to_string()));
     }
     let needs_user = command.policy == CommandPolicy::ConfirmByUser

@@ -1,6 +1,6 @@
 use serde::Deserialize;
 use serde_json::{json, Value};
-use tauri::{AppHandle, Manager};
+use tauri::AppHandle;
 
 use crate::events::Agent;
 use crate::i18n::{format, locale_from_app, text, Locale};
@@ -81,29 +81,24 @@ pub async fn dispatch_for_project(
             .or_else(|| arguments.get("projectId").and_then(Value::as_i64))
             .unwrap_or(0);
         let screen = ExecutionOrigin { project_id, ..origin.cloned().unwrap_or_default() };
-        if matches!(canonical, "delete_workspace_file" | "git_checkout_branch")
-            && app.state::<crate::state::AppState>().permissions.mode(app, &screen)
-                == crate::permissions::ExecutionMode::Planning
-        {
-            return Some(Err(text(locale, "planning.denial").to_string()));
-        }
         if let Some(outcome) = guard::blocked(app, agent, &screen, command, &arguments) {
             return Some(outcome);
         }
-        if command.policy == CommandPolicy::ConfirmByUser {
-            return Some(run(app, caller, bound_project_id, Some(&screen), canonical, arguments).await);
-        }
+        return Some(run(app, caller, bound_project_id, Some(&screen), canonical, arguments).await);
     }
     Some(run(app, caller, bound_project_id, origin, canonical, arguments).await)
 }
 
 pub(crate) async fn run_approved(
     app: &AppHandle,
+    agent: &Agent,
     project_id: i64,
+    origin: &ExecutionOrigin,
     name: &str,
     arguments: Value,
 ) -> Result<Value, String> {
-    run(app, None, Some(project_id), None, name, arguments).await
+    let bound_project = (project_id > 0).then_some(project_id);
+    run(app, Some(agent), bound_project, Some(origin), name, arguments).await
 }
 
 pub(super) fn cross_project_error(locale: Locale, command_name: &str, bound: i64, pid: i64) -> String {

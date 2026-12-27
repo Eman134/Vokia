@@ -486,7 +486,7 @@ fn regra_manual_do_projeto_libera_o_comando_so_nesse_projeto() {
 }
 
 #[test]
-fn planejamento_bloqueia_write_workspace_file_sem_abrir_confirmacao() {
+fn planejamento_bloqueia_mutacoes_de_workspace_e_write_workspace_file_e_ui_only() {
     let world = world();
     let repo = repo();
     let project = world
@@ -512,18 +512,26 @@ fn planejamento_bloqueia_write_workspace_file_sem_abrir_confirmacao() {
         .set_mode(world.app.handle(), origin, ExecutionMode::Planning)
         .expect("modo planning");
 
-    let blocked = world.command(
+    let ui_only = world.command(
         &argo,
         "write_workspace_file",
         json!({ "projectId": project, "relativePath": "nota.txt", "content": "alterado" }),
     );
-    assert!(blocked.is_error, "{}", blocked.text);
-    assert!(blocked.text.contains("plano"), "{}", blocked.text);
+    assert!(ui_only.is_error, "{}", ui_only.text);
     assert_eq!(std::fs::read_to_string(&file).unwrap(), "original");
+
+    let deleted = world.command(
+        &argo,
+        "delete_workspace_file",
+        json!({ "projectId": project, "relativePath": "nota.txt" }),
+    );
+    assert!(deleted.is_error, "{}", deleted.text);
+    assert!(deleted.text.contains("plano"), "{}", deleted.text);
+    assert!(file.exists());
 }
 
 #[test]
-fn prototype_export_bloqueia_path_traversal_e_caminho_fora_do_projeto() {
+fn prototype_export_pede_confirmacao_para_caminho_fora_do_projeto() {
     let world = world();
     let repo = repo();
     let project = world
@@ -555,14 +563,25 @@ fn prototype_export_bloqueia_path_traversal_e_caminho_fora_do_projeto() {
         "prototype_export",
         json!({ "projectId": project, "id": id, "dir": "../fora" }),
     );
-    assert!(traversal.is_error, "{}", traversal.text);
+    assert!(!traversal.is_error, "{}", traversal.text);
+    assert!(traversal.text.contains("awaiting_user_confirmation"), "{}", traversal.text);
 
     let outside = world.command(
         &argo,
         "prototype_export",
         json!({ "projectId": project, "id": id, "dir": world.dir.join("externo").display().to_string() }),
     );
-    assert!(outside.is_error, "{}", outside.text);
+    assert!(!outside.is_error, "{}", outside.text);
+    assert!(outside.text.contains("awaiting_user_confirmation"), "{}", outside.text);
+}
+
+#[test]
+fn tools_call_em_sessao_sem_projeto_faz_fallback_para_comando_global() {
+    let world = world();
+    let argo = world.agent("argo", "Argo", 0);
+
+    let outcome = world.call(&argo, "app:list_projects", json!({}));
+    assert!(!outcome.is_error, "{}", outcome.text);
 }
 
 #[test]

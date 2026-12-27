@@ -168,10 +168,20 @@ impl RelayState {
     }
 
     pub(super) async fn stdio_client(&self, cfg: &StdioMcpServerConfig) -> Result<Arc<StdioMcpProcess>, String> {
-        self.stdio_clients
-            .lock()
-            .unwrap_or_else(PoisonError::into_inner)
-            .client(cfg, self.locale())
+        let (client, stale) = {
+            let mut guard = self
+                .stdio_clients
+                .lock()
+                .unwrap_or_else(PoisonError::into_inner);
+            if self.is_closed() {
+                return Err(crate::i18n::text(self.locale(), "mcpRelay.exitedUnexpectedly").to_string());
+            }
+            guard.client(cfg, self.locale())?
+        };
+        if let Some(stale) = stale {
+            stale.terminate();
+        }
+        Ok(client)
     }
 
     pub(super) async fn remember_initialize(&self, server: &str, params: Value) {

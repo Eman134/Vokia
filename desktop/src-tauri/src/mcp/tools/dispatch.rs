@@ -74,6 +74,9 @@ fn with_card_id<'a>(app: &AppHandle, binding: &Binding, name: &str, arguments: &
 
 // None quando o nome não é uma ferramenta deste módulo.
 pub fn call(app: &AppHandle, binding: &Binding, name: &str, arguments: &Value) -> Option<Value> {
+    if !super::definitions::is_tool(name) {
+        return None;
+    }
     let locale = locale_from_app(app);
     if !binding.scope.allows(name) {
         let denied = crate::i18n::format(

@@ -24,7 +24,7 @@ fn leaves_through_link(target: &Path, roots: &[String]) -> bool {
         return false;
     };
     let existing: Vec<_> = roots.iter().filter_map(|root| std::fs::canonicalize(root).ok()).collect();
-    !existing.is_empty() && !existing.iter().any(|root| real.starts_with(root) || root.starts_with(&real))
+    !existing.is_empty() && !existing.iter().any(|root| real.starts_with(root))
 }
 
 #[cfg(test)]

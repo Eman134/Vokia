@@ -25,16 +25,21 @@ pub(super) struct StdioClients {
 }
 
 impl StdioClients {
-    pub(super) fn client(&mut self, cfg: &StdioMcpServerConfig, locale: Locale) -> Result<Arc<StdioMcpProcess>, String> {
+    pub(super) fn client(
+        &mut self,
+        cfg: &StdioMcpServerConfig,
+        locale: Locale,
+    ) -> Result<(Arc<StdioMcpProcess>, Option<Arc<StdioMcpProcess>>), String> {
         let slot = self.slots.entry(cfg.name.clone()).or_default();
         if let Some(live) = slot.process.as_ref().filter(|process| process.serves(cfg)) {
-            return Ok(Arc::clone(live));
+            return Ok((Arc::clone(live), None));
         }
-        if let Some(stale) = slot.process.take() {
-            stale.terminate();
-        }
+        let stale = slot.process.take();
         slot.starts.retain(|start| start.elapsed() < START_WINDOW);
         if slot.starts.len() >= MAX_STARTS_IN_WINDOW {
+            if let Some(stale) = stale {
+                stale.terminate();
+            }
             return Err(i18n::format(
                 locale,
                 "mcpRelay.restartLimit",
@@ -44,7 +49,7 @@ impl StdioClients {
         slot.starts.push(Instant::now());
         let created = StdioMcpProcess::spawn(cfg, locale)?;
         slot.process = Some(Arc::clone(&created));
-        Ok(created)
+        Ok((created, stale))
     }
 
     pub(super) fn remember_initialize(&mut self, name: &str, params: Value) {

@@ -158,7 +158,7 @@ impl AcpFlavor for OpenCodeFlavor {
                         "headers": {
                             "Authorization": format!("Bearer {}", endpoint.token)
                         },
-                        "timeout": crate::shell_runner::MCP_CLIENT_TOOL_TIMEOUT.as_millis(),
+                        "timeout": crate::tool_limits::TOOL_CALL_LIMIT.as_millis(),
                         "enabled": true
                     }),
                 );
