@@ -481,6 +481,8 @@
     "roomInstructions": "Instruções da conversa:",
     "agentInstructions": "Instruções do agente:",
     "availableAgents": "Agentes disponíveis para delegação (delegue só quando fizer sentido para o contexto e escolha o especialista certo):",
+    "delegationToolRule": "Para delegar a outro agente, chame a ferramenta `delegate` (agent, what, why, task, done, returns; opcionais where, when, limits). Cabem até {max} delegações com retorno por resposta; pedidos independentes vão em paralelo no mesmo turno. Nunca apenas anuncie a delegação em texto (ex.: \"Vou delegar ao Scout...\") sem chamar `delegate`, senão a delegação não acontece. Delegue só quando faltar capacidade, houver @menção ou pedido explícito (citar o nome não é delegar).",
+    "delegationToolRuleVokiaCli": "Para delegar a outro agente, execute `vokia-cli delegate --agent <id> --what <what> --why <why> --task <task> --done <done> --returns <returns>` (opcionais `--where`, `--when`, `--limits`). Cabem até {max} delegações com retorno por resposta. Nunca apenas anuncie a delegação em texto sem executar `vokia-cli delegate`, senão a delegação não acontece. Delegue só quando faltar capacidade, houver @menção ou pedido explícito (citar o nome não é delegar).",
     "history": "Histórico recente:",
     "userLabel": "Usuário",
     "cliExit": "CLI '{command}' terminou com código {code}.",

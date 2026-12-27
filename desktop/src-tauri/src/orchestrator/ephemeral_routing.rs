@@ -184,6 +184,8 @@ pub(crate) fn build_roster_summary(
 
 /// Extrai delegação em texto (`@Nome: pedido`) quando o provedor não chamou a tool MCP `delegate`,
 /// devolvendo o texto visível limpo e o alvo + pedido da delegação.
+/// Como rede de segurança, também recupera anúncios curtos de delegação em prosa
+/// (ex.: "Vou delegar ao Scout ...") dirigidos a um único colega inequívoco.
 pub(crate) fn extract_text_delegation(
     reply: &str,
     speaker_id: &str,
@@ -193,12 +195,102 @@ pub(crate) fn extract_text_delegation(
         return (reply.to_string(), None);
     };
     let speaker = Agent::from_stored(speaker_id).unwrap_or_else(Agent::ember);
-    let delegation = find_delegation(reply, &speaker, team);
-    if delegation.is_none() {
-        return (reply.to_string(), None);
+    if let Some(delegation) = find_delegation(reply, &speaker, team) {
+        let visible = without_delegation_lines(reply, &speaker, team);
+        return (visible, Some(delegation));
     }
-    let visible = without_delegation_lines(reply, &speaker, team);
-    (visible, delegation)
+    if let Some(delegation) = find_prose_delegation(reply, &speaker, team) {
+        return (reply.to_string(), Some(delegation));
+    }
+    (reply.to_string(), None)
+}
+
+const PROSE_DELEGATION_MAX_CHARS: usize = 600;
+
+const PROSE_DELEGATION_CUES: &[&str] = &[
+    "vou delegar",
+    "estou delegando",
+    "delegando ao",
+    "delegando para",
+    "vou encaminhar",
+    "estou encaminhando",
+    "encaminhando ao",
+    "encaminhando para",
+    "vou passar ao",
+    "vou passar para",
+    "vou pedir ao",
+    "vou pedir para o",
+    "vou pedir para a",
+    "i'll delegate",
+    "i will delegate",
+    "i'm delegating",
+    "delegating to",
+    "i'll hand off",
+    "i will hand off",
+    "handing off to",
+    "i'll route",
+    "routing to",
+    "i'll ask",
+    "i will ask",
+    "i'll pass this to",
+];
+
+const PROSE_REJECT_CUES: &[&str] = &[
+    "não vou delegar",
+    "nao vou delegar",
+    "não delegarei",
+    "nao delegarei",
+    "sem delegar",
+    "não vou encaminhar",
+    "nao vou encaminhar",
+    "quer que eu",
+    "deseja que eu",
+    "gostaria que eu",
+    "posso delegar",
+    "devo delegar",
+    "won't delegate",
+    "will not delegate",
+    "not delegating",
+    "don't delegate",
+    "should i delegate",
+    "would you like me to",
+    "want me to delegate",
+    "can i delegate",
+];
+
+fn find_prose_delegation(reply: &str, speaker: &Agent, team: &Team) -> Option<(Agent, String)> {
+    let trimmed = reply.trim();
+    if trimmed.is_empty()
+        || trimmed.chars().count() > PROSE_DELEGATION_MAX_CHARS
+        || trimmed.ends_with('?')
+    {
+        return None;
+    }
+    let lower = trimmed.to_lowercase();
+    if PROSE_REJECT_CUES.iter().any(|cue| lower.contains(cue))
+        || !PROSE_DELEGATION_CUES.iter().any(|cue| lower.contains(cue))
+    {
+        return None;
+    }
+    let words: Vec<&str> = lower
+        .split(|c: char| !c.is_alphanumeric() && c != '-' && c != '_')
+        .filter(|w| !w.is_empty())
+        .collect();
+    let mut matched: Option<Agent> = None;
+    for profile in team.profiles() {
+        if profile.id == *speaker || profile.id == Agent::advisor() {
+            continue;
+        }
+        let name_lower = profile.name.to_lowercase();
+        let id_lower = profile.id.as_str().to_lowercase();
+        if words.iter().any(|w| *w == name_lower || *w == id_lower) {
+            if matched.is_some() {
+                return None;
+            }
+            matched = Some(profile.id.clone());
+        }
+    }
+    matched.map(|agent| (agent, trimmed.to_string()))
 }
 
 pub(crate) fn find_explicit_mention(

@@ -463,6 +463,44 @@ mod map_rules {
     }
 
     #[test]
+    fn ember_em_thread_avulsa_sem_card_delega_direto_a_especialista_mesmo_com_flow_ativo() {
+        let world = world();
+        let project = world.project("ephemeral-delegate");
+        enforced_map(&world, SEQUENTIAL);
+        let _lumen = world.agent("lumen", "Lumen", project);
+
+        let draft: crate::db::NewEphemeralRoom =
+            serde_json::from_value(json!({ "kind": "chat", "title": "Ajustes", "projectId": project }))
+                .expect("rascunho");
+        let room_id = world.db().create_ephemeral_room(&draft).expect("sala").id;
+
+        for pid in [project, 0] {
+            let ember_in_room = world.agent_in_room("ember", "Ember", pid, &room_id);
+            ember_in_room.slot.begin(None, None, None);
+            let outcome = world.call(
+                &ember_in_room,
+                "delegate",
+                work("Lumen", "Ajuste o posicionamento do modal de uso"),
+            );
+            let collected = ember_in_room.slot.end();
+            assert!(!outcome.is_error, "pid={pid}: {}", outcome.text);
+            assert_eq!(collected.delegations.len(), 1);
+            assert_eq!(collected.delegations[0].agent, agent("lumen"));
+        }
+
+        let ember_outside = world.agent("ember", "Ember", project);
+        ember_outside.slot.begin(None, None, None);
+        let refused = world.call(
+            &ember_outside,
+            "delegate",
+            work("Lumen", "Ajuste o posicionamento do modal de uso"),
+        );
+        assert!(refused.is_error, "fora de thread avulsa deve exigir líder de flow");
+        assert!(refused.text.contains("não é líder de flow"), "{}", refused.text);
+        assert!(ember_outside.slot.end().delegations.is_empty());
+    }
+
+    #[test]
     fn ember_envia_a_todos_os_agentes_numa_so_chamada_sem_passar_pelo_lider() {
         for everyone in ["todos", " ALL "] {
             let world = world();
