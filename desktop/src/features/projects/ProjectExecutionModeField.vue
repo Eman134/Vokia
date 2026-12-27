@@ -36,9 +36,9 @@ function acceptWarning(): void {
       :label="t('projects.wizard.step2ExecutionModeLabel')"
       @update:model-value="choose"
     />
-    <p class="text-caption" :class="EXECUTION_MODE_INFO[mode].warn ? 'text-warn-text' : 'text-muted'">
+    <p class="text-caption" :class="mode === 'bypass' ? 'text-danger' : 'text-muted'">
       {{ EXECUTION_MODE_INFO[mode].description }}
     </p>
-    <BypassWarning v-model:open="warningOpen" @accept="acceptWarning" />
+    <BypassWarning v-model:open="warningOpen" scope="project" @accept="acceptWarning" />
   </div>
 </template>

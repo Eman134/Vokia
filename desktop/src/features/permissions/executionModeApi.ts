@@ -10,6 +10,10 @@ export function saveExecutionMode(target: ExecutionTarget, mode: ExecutionMode):
   return invoke<void>('set_execution_mode', { origin: target, mode })
 }
 
+export function clearExecutionMode(target: ExecutionTarget): Promise<void> {
+  return invoke<void>('set_execution_mode', { origin: target, mode: null })
+}
+
 export function savePrototypeMode(projectId: number, active: boolean): Promise<void> {
   return invoke<void>('set_prototype_mode', { projectId, active })
 }

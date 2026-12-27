@@ -119,31 +119,42 @@ impl PermissionGate<'_> {
         let in_prototype_mode = self.broker.is_prototype_mode(self.project_id)
             || is_prototype_thread(self.app, self.project_id, self.item_id.as_deref());
         let project_roots: Vec<String> = proj_root.iter().cloned().chain(wt_root.iter().cloned()).collect();
-        if is_prototype_allowed(
-            &request.tool,
-            &request.input,
-            in_prototype_mode,
-            &always_proto_roots,
-            &mode_proto_roots,
-            &project_roots,
-        ) {
+        if mode != ExecutionMode::Planning
+            && is_prototype_allowed(
+                &request.tool,
+                &request.input,
+                in_prototype_mode,
+                &always_proto_roots,
+                &mode_proto_roots,
+                &project_roots,
+            )
+        {
             self.announce_by_rule(detail(&request), None);
             return PermissionVerdict::Allow;
         }
+        let granted_roots: Vec<String> = always_proto_roots
+            .into_iter()
+            .chain(agent_extra_dirs(self.app, &self.agent))
+            .collect();
+        let demanding = is_demanding(
+            &request.tool,
+            &request.input,
+            proj_root.as_deref(),
+            wt_root.as_deref(),
+            &granted_roots,
+        );
         match mode {
             ExecutionMode::Bypass => return self.approve_by_mode(&request, mode),
             ExecutionMode::Planning => match planning_outcome(&request.tool, &request.input) {
-                PlanningOutcome::Allow => return self.approve_by_mode(&request, mode),
+                PlanningOutcome::Allow if !demanding => return self.approve_by_mode(&request, mode),
+                PlanningOutcome::Allow | PlanningOutcome::Ask => {}
                 PlanningOutcome::Deny => {
                     let locale = crate::i18n::locale_from_app(self.app);
                     return PermissionVerdict::Deny(Some(crate::i18n::text(locale, PLANNING_DENIAL).to_string()));
                 }
-                PlanningOutcome::Ask => {}
             },
             ExecutionMode::Auto | ExecutionMode::Manual => {}
         }
-        let granted_roots: Vec<String> = always_proto_roots.into_iter().chain(agent_extra_dirs(self.app, &self.agent)).collect();
-        let demanding = is_demanding(&request.tool, &request.input, proj_root.as_deref(), wt_root.as_deref(), &granted_roots);
         if mode == ExecutionMode::Auto && !demanding {
             return self.approve_by_mode(&request, mode);
         }
@@ -396,6 +407,20 @@ impl PermissionBroker {
             .lock()
             .map(|set| set.contains(&project_id))
             .unwrap_or(false)
+    }
+
+    // Remove o override de escopo específico (tela/card/canal) para voltar a herdar do escopo pai/projeto.
+    pub fn clear_mode(&self, origin: ExecutionOrigin) -> Result<(), PermissionError> {
+        let scope = origin.scope();
+        self.before_planning
+            .lock()
+            .map_err(|_: PoisonError<_>| PermissionError::Poisoned)?
+            .remove(&scope);
+        self.modes
+            .lock()
+            .map_err(|_: PoisonError<_>| PermissionError::Poisoned)?
+            .remove(&scope);
+        Ok(())
     }
 
     // O modo vale só para o escopo mais específico da origem. Bypass resolve como permitidos os pendentes que ele

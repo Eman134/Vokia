@@ -173,6 +173,7 @@
       "allow": "Allow",
       "always": "Always",
       "root": "Root",
+      "rootCommand": "Always {cmd} *",
       "hideFromBar": "Hide from the bar (still in Decisions)",
       "deny": "Deny",
       "reasonLabel": "Reason for denying (optional)",
@@ -183,7 +184,18 @@
       "asksPermission": "{name} asks for permission",
       "oneOf": "1 of {count}",
       "expiresIn": "Expires in",
-      "wants": "{name} wants: {detail}"
+      "wants": "{name} wants: {detail}",
+      "summary": {
+        "allowed": "Allowed",
+        "denied": "Denied",
+        "expired": "Expired",
+        "projectRule": "Project rule",
+        "auto": "Auto mode",
+        "bypass": "Bypass mode",
+        "wantsVerb": "{name} wants:",
+        "ranOne": "{name} ran 1 command ({commands})",
+        "ranMany": "{name} ran {count} commands ({commands})"
+      }
     },
     "logs": {
       "filterAria": "Filter logs",
@@ -909,10 +921,19 @@
     },
     "bypass": {
       "title": "Enable full bypass?",
-      "text": "With full bypass, agents in this project have permission requests approved automatically without asking. Nothing requires your confirmation, not even deleting files or force-pushing outside the project. Only use this in projects where you trust the agents.",
+      "text": "With full bypass, agents in this project have permission requests approved automatically without asking. Global destructive commands (like erasing data or deleting projects) still require confirmation. Only use this in projects where you trust the agents.",
+      "textGlobal": "With full bypass as the global default, all projects without their own override approve permission requests automatically without asking. Global destructive commands still require confirmation.",
+      "textScreen": "With full bypass on this screen, agents have permission requests approved automatically here without asking. Global destructive commands still require confirmation.",
       "confirm": "Enable bypass"
     },
     "executionMode": {
+      "scope": {
+        "channel": "This channel",
+        "card": "This card",
+        "thread": "This thread",
+        "project": "Project default",
+        "resetToProject": "Reset to default"
+      },
       "planejamento": {
         "label": "Planning",
         "description": "Agents only read and present the plan; nothing is modified."

@@ -15,7 +15,8 @@ const options = computed(() => EXECUTION_MODES.map((value) => ({ label: EXECUTIO
 
 function choose(next: ExecutionMode): void {
   if (next === mode.value) return
-  if (next === 'bypass' && !executionMode.warningAcknowledged) {
+  // Bypass global afeta todos os projetos sem override: sempre pede confirmação explícita.
+  if (next === 'bypass') {
     warningOpen.value = true
     return
   }
@@ -31,8 +32,8 @@ function acceptWarning(): void {
 <template>
   <div :class="STACK_CLASSES" data-testid="execution-mode-setting">
     <UiSelect :model-value="mode" :options="options" :label="t('settings.executionModeLabel')" @update:model-value="choose($event as ExecutionMode)" />
-    <p class="text-small" :class="EXECUTION_MODE_INFO[mode].warn ? 'text-warn-text' : 'text-muted'">{{ EXECUTION_MODE_INFO[mode].description }}</p>
+    <p class="text-small" :class="mode === 'bypass' ? 'text-danger' : 'text-muted'">{{ EXECUTION_MODE_INFO[mode].description }}</p>
     <p v-if="executionMode.error" role="alert" :class="ERROR_CLASSES">{{ executionMode.error }}</p>
-    <BypassWarning v-model:open="warningOpen" @accept="acceptWarning" />
+    <BypassWarning v-model:open="warningOpen" scope="global" @accept="acceptWarning" />
   </div>
 </template>

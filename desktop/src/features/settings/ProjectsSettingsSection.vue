@@ -382,7 +382,7 @@ onMounted(async () => {
               class="cursor-pointer text-tiny text-muted underline-offset-2 hover:text-ink hover:underline"
               @click="void executionModeStore.setProjectDefault(activeProject.id, null)"
             >
-              Usar global
+              {{ t('settings.sections.permissions.useGlobal') }}
             </button>
             <RoomExecutionModePicker
               :project-id="activeProject.id"

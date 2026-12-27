@@ -72,7 +72,10 @@ pub(crate) fn build_command_with_resume(
                 ExecutionMode::Planning => {
                     command.args(["--sandbox", "--mode", "plan"]);
                 }
-                ExecutionMode::Manual | ExecutionMode::Auto => {
+                ExecutionMode::Manual => {
+                    command.arg("--sandbox");
+                }
+                ExecutionMode::Auto => {
                     command.args(["--sandbox", "--mode", "accept-edits"]);
                 }
                 ExecutionMode::Bypass => {

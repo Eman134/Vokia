@@ -30,10 +30,13 @@ const detailsId = useId()
 </script>
 
 <template>
-  <div role="alertdialog" data-testid="permission-card" :aria-label="t('team.permissions.asksPermission', { name })">
+  <div role="region" data-testid="permission-card" :aria-label="t('team.permissions.asksPermission', { name })">
     <ul class="flex min-w-0 flex-col text-caption text-muted">
       <ActivityRow :row="row">
         <span v-if="pendingCount > 1" :class="COUNT_CLASSES">{{ t('team.permissions.oneOf', { count: pendingCount }) }}</span>
+        <span class="shrink-0 font-mono text-tiny text-muted" data-testid="permission-countdown" :title="`${t('team.permissions.expiresIn')} ${countdown}`">
+          {{ countdown }}
+        </span>
         <button
           type="button"
           class="shrink-0 cursor-pointer text-muted hover:text-ink"
@@ -48,7 +51,7 @@ const detailsId = useId()
         <PermissionActions :permission="permission" :reason="reason" class="ml-auto" />
         <template #details>
           <div v-if="open" :id="detailsId" class="flex flex-col gap-1 pl-5">
-            <p>{{ t('team.permissions.expiresIn') }} <span data-testid="permission-countdown">{{ countdown }}</span></p>
+            <p>{{ t('team.permissions.expiresIn') }} {{ countdown }}</p>
             <p>{{ approvals }}</p>
             <p v-if="permission.suggestAlways" class="text-ink">{{ t('team.permissions.suggestAlways') }}</p>
             <div class="mt-1 max-w-md"><UiField v-model="reason" :label="t('team.permissions.reasonLabel')" /></div>

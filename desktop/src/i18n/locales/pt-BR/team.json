@@ -173,6 +173,7 @@
       "allow": "Permitir",
       "always": "Sempre",
       "root": "Raiz",
+      "rootCommand": "Sempre {cmd} *",
       "hideFromBar": "Ocultar da barra (continua em Decisões)",
       "deny": "Negar",
       "reasonLabel": "Motivo ao negar (opcional)",
@@ -183,7 +184,18 @@
       "asksPermission": "{name} pede permissão",
       "oneOf": "1 de {count}",
       "expiresIn": "Expira em",
-      "wants": "{name} quer: {detail}"
+      "wants": "{name} quer: {detail}",
+      "summary": {
+        "allowed": "Aprovado",
+        "denied": "Negado",
+        "expired": "Expirou",
+        "projectRule": "Regra do projeto",
+        "auto": "Modo auto",
+        "bypass": "Modo bypass",
+        "wantsVerb": "{name} quer:",
+        "ranOne": "{name} rodou 1 comando ({commands})",
+        "ranMany": "{name} rodou {count} comandos ({commands})"
+      }
     },
     "logs": {
       "filterAria": "Filtrar logs",
@@ -909,10 +921,19 @@
     },
     "bypass": {
       "title": "Ligar o bypass total?",
-      "text": "Com o bypass total, os agentes deste projeto passam a ter os pedidos de permissão aprovados automaticamente, sem perguntar. Nada pede a sua confirmação, nem apagar nem push forçado fora do projeto. Use só em projetos em que você confia nos agentes.",
+      "text": "Com o bypass total, os agentes deste projeto passam a ter os pedidos de permissão aprovados automaticamente, sem perguntar. Comandos destrutivos globais (como apagar dados ou excluir projeto) continuam pedindo confirmação. Use só em projetos em que você confia nos agentes.",
+      "textGlobal": "Com o bypass total como padrão global, todos os projetos sem configuração própria passam a aprovar permissões automaticamente, sem perguntar. Comandos destrutivos globais continuam pedindo confirmação.",
+      "textScreen": "Com o bypass total nesta tela, os agentes passam a ter os pedidos de permissão aprovados automaticamente aqui, sem perguntar. Comandos destrutivos globais continuam pedindo confirmação.",
       "confirm": "Ligar bypass"
     },
     "executionMode": {
+      "scope": {
+        "channel": "Neste canal",
+        "card": "Neste card",
+        "thread": "Nesta thread",
+        "project": "Padrão do projeto",
+        "resetToProject": "Voltar ao padrão"
+      },
       "planejamento": {
         "label": "Planejamento",
         "description": "Os agentes só leem e apresentam o plano; nada é alterado."

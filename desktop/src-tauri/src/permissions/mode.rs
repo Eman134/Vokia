@@ -13,12 +13,9 @@ pub enum ExecutionMode {
 }
 
 impl ExecutionMode {
-    // Manual e Auto abrem a CLI do mesmo jeito (só o gate decide diferente): trocar entre eles não reabre a sessão.
+    // Cada modo pode exigir flags distintas de sandbox/allowedTools na CLI (ex.: Manual não pré-aprova Edit/Write).
     pub fn session_mode(self) -> Self {
-        match self {
-            ExecutionMode::Manual | ExecutionMode::Auto => ExecutionMode::Auto,
-            other => other,
-        }
+        self
     }
 
     pub fn as_str(self) -> &'static str {

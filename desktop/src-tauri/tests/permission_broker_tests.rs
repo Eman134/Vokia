@@ -544,12 +544,19 @@ fn planejamento_aprova_leitura_sem_balao_e_avisa_o_modo() {
 }
 
 #[test]
-fn planejamento_pergunta_ferramenta_que_nao_classifica() {
+fn planejamento_permite_leitura_comum_e_pergunta_em_segredos_ou_ferramenta_desconhecida() {
     let world = world();
     set_mode(&world, ExecutionMode::Planning);
 
-    let (verdict, prompt) = world.ask(false, "Read", json!({ "file_path": "C:/projetos/a/a.txt" }), ALLOW_ONCE);
+    let (read_verdict, _) = world.ask(false, "Read", json!({ "file_path": "C:/projetos/a/a.txt" }), Reply::NoPromptExpected);
+    assert_eq!(read_verdict, PermissionVerdict::Allow);
 
+    // Leitura de segredo (~/.ssh / ~/.aws) continua exigindo aprovação humana mesmo em Planejamento.
+    let (secret_verdict, secret_prompt) = world.ask(false, "Read", json!({ "file_path": "C:/Users/eu/.ssh/id_rsa" }), ALLOW_ONCE);
+    assert_eq!(secret_verdict, PermissionVerdict::Allow);
+    assert!(secret_prompt.is_some());
+
+    let (verdict, prompt) = world.ask(false, "CustomExternalTool", json!({ "action": "probe" }), ALLOW_ONCE);
     assert_eq!(verdict, PermissionVerdict::Allow);
     assert!(prompt.is_some());
 }
@@ -922,7 +929,7 @@ fn modo_prototipo_libera_tools_artefatos_e_pastas_temporarias_sem_perguntar() {
 }
 
 #[test]
-fn edicao_e_inspecao_de_prototipo_passam_sem_perguntar_em_todo_modo() {
+fn edicao_e_inspecao_de_prototipo_passam_sem_perguntar_fora_de_planejamento() {
     let world = world();
     let shot = world
         .app
@@ -933,7 +940,7 @@ fn edicao_e_inspecao_de_prototipo_passam_sem_perguntar_em_todo_modo() {
         .join("prototipo-1-frame-main-r8.png");
     let outside = shot.parent().unwrap().with_file_name("outra-pasta").join("segredo.png");
 
-    for mode in [ExecutionMode::Manual, ExecutionMode::Auto, ExecutionMode::Planning, ExecutionMode::Bypass] {
+    for mode in [ExecutionMode::Manual, ExecutionMode::Auto, ExecutionMode::Bypass] {
         set_mode(&world, mode);
         for (tool, input) in [
             ("Read", json!({ "file_path": shot.to_string_lossy() })),
@@ -944,6 +951,11 @@ fn edicao_e_inspecao_de_prototipo_passam_sem_perguntar_em_todo_modo() {
             assert_eq!(verdict, PermissionVerdict::Allow, "{tool} em {mode:?}");
         }
     }
+
+    // Em Planejamento, leitura continua livre, mas escrita em protótipo não fura o modo somente leitura.
+    set_mode(&world, ExecutionMode::Planning);
+    let (read_verdict, _) = world.ask(false, "Read", json!({ "file_path": shot.to_string_lossy() }), Reply::NoPromptExpected);
+    assert_eq!(read_verdict, PermissionVerdict::Allow);
 
     set_mode(&world, ExecutionMode::Manual);
     for (tool, input) in [

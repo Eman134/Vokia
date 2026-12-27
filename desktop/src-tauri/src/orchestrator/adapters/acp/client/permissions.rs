@@ -15,14 +15,18 @@ pub(super) async fn handle_permission_request(
         .and_then(Json::as_str)
         .unwrap_or("acp-perm")
         .to_string();
-    // O título é texto livre; o tipo diz ao gate que a ferramenta só lê.
-    let read_tool = match tool_call.get("kind").and_then(Json::as_str) {
+    // O título é texto livre; o kind diz ao gate a categoria real (leitura, edição ou execução).
+    let canonical_tool = match tool_call.get("kind").and_then(Json::as_str) {
         Some("read") => Some("Read"),
         Some("search") => Some("Grep"),
         Some("fetch") => Some("WebFetch"),
+        Some("edit" | "delete") => Some("Edit"),
+        Some("execute") => Some("Bash"),
         _ => None,
     };
-    let tool_name = read_tool.map(Json::from).as_ref()
+    let tool_name = canonical_tool
+        .map(Json::from)
+        .as_ref()
         .or_else(|| tool_call.get("title"))
         .or_else(|| tool_call.get("kind"))
         .or_else(|| tool_call.get("name"))

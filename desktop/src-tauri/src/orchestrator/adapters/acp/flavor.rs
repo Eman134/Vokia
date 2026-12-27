@@ -313,7 +313,15 @@ impl AcpFlavor for GeminiFlavor {
                         }
                     }
                     match project.mode {
-                        ExecutionMode::Planning | ExecutionMode::Manual | ExecutionMode::Auto => {
+                        ExecutionMode::Planning => {
+                            if !has_flag(user_args, "--sandbox") {
+                                command.arg("--sandbox");
+                            }
+                            if !has_flag(user_args, "--mode") {
+                                command.args(["--mode", "plan"]);
+                            }
+                        }
+                        ExecutionMode::Manual | ExecutionMode::Auto => {
                             if !has_flag(user_args, "--sandbox") {
                                 command.arg("--sandbox");
                             }

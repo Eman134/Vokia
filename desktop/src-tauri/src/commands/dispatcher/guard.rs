@@ -17,11 +17,16 @@ const FILE_ARGUMENTS: [(&str, &str); 4] = [
     ("prototype_put_asset", "path"),
 ];
 
-// Comandos ConfirmByUser que alteram disco/git/conectores e não podem rodar em modo Planning.
-const PLANNING_BLOCKED_COMMANDS: [&str; 3] = [
+// Comandos ConfirmByUser que alteram disco/git/conectores/terminais e não podem rodar em modo Planning.
+const PLANNING_BLOCKED_COMMANDS: [&str; 8] = [
     "delete_workspace_file",
     "git_checkout_branch",
     "configure_connector",
+    "restore_turn_checkpoint",
+    "restore_checkpoint",
+    "open_card_pr",
+    "pty_spawn",
+    "pty_write",
 ];
 
 // None quando o agente pode seguir; Some traz a recusa ou o aviso de que a confirmação foi pedida.

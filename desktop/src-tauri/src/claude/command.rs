@@ -41,6 +41,11 @@ struct ModeFlags {
 }
 // Nenhum nível recebe o Bash nativo: o shell é a tool `shell` do Vokia, que aplica a allowlist e o
 // PermissionGate sem esperar o EOF de pipe herdado por processo em segundo plano.
+// Em `Manual`, Edit/Write ficam disponíveis mas fora de `--allowedTools`, passando pelo PermissionGate.
+const MANUAL_FLAGS: ModeFlags = ModeFlags {
+    tools: EDIT_TOOLS,
+    allowed: &[&READ_ALLOWED],
+};
 const EDIT_FLAGS: ModeFlags = ModeFlags {
     tools: EDIT_TOOLS,
     allowed: &[&FILE_TOOLS],
@@ -375,7 +380,8 @@ pub(crate) fn isolated_listing_args() -> [String; 3] {
 
 fn flags_for(mode: ExecutionMode) -> &'static ModeFlags {
     match mode {
-        ExecutionMode::Manual | ExecutionMode::Auto | ExecutionMode::Bypass => &EDIT_FLAGS,
+        ExecutionMode::Manual => &MANUAL_FLAGS,
+        ExecutionMode::Auto | ExecutionMode::Bypass => &EDIT_FLAGS,
         ExecutionMode::Planning => &READ_FLAGS,
     }
 }

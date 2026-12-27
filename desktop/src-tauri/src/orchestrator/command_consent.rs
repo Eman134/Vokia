@@ -16,7 +16,16 @@ use super::turns::open_decision_returning_id;
 pub const COMMAND_CONFIRM_ALLOW: &str = "Confirmar ação";
 pub const COMMAND_CONFIRM_DENY: &str = "Cancelar";
 
-// None quando o agente pode executar já: tela em Bypass ou ação aprovada nesta sessão.
+// Comandos globais destrutivos ou de controle de segurança nunca podem pular confirmação, nem em Bypass.
+const NEVER_BYPASS_COMMANDS: [&str; 5] = [
+    "erase_all_data",
+    "delete_project",
+    "set_setting",
+    "answer_permission",
+    "answer_decision",
+];
+
+// None quando o agente pode executar já: tela em Bypass (exceto never-bypass) ou ação aprovada nesta sessão.
 pub(crate) fn pending_confirmation(
     app: &AppHandle,
     agent: &Agent,
@@ -25,8 +34,10 @@ pub(crate) fn pending_confirmation(
     arguments: &Value,
 ) -> Option<Result<Value, String>> {
     let state = app.state::<AppState>();
-    if state.permissions.mode(app, origin) == ExecutionMode::Bypass
-        || has_session_approval(&state, origin.project_id, command, arguments)
+    let never_bypass = NEVER_BYPASS_COMMANDS.contains(&command);
+    if !never_bypass
+        && (state.permissions.mode(app, origin) == ExecutionMode::Bypass
+            || has_session_approval(&state, origin.project_id, command, arguments))
     {
         return None;
     }
@@ -147,8 +158,10 @@ pub(crate) async fn apply_answer(
         return Ok(None);
     };
     let outcome = if answer.trim() == COMMAND_CONFIRM_ALLOW {
-        // Salva o consentimento para a sessão (mesmo projeto, comando e alvo) para não repetir o card ao tentar novamente.
-        grant_session_approval(state, entry.project_id, &entry.command, &entry.arguments);
+        // Salva o consentimento para a sessão (exceto comandos never-bypass, que sempre pedem confirmação).
+        if !NEVER_BYPASS_COMMANDS.contains(&entry.command.as_str()) {
+            grant_session_approval(state, entry.project_id, &entry.command, &entry.arguments);
+        }
         match Box::pin(crate::commands::dispatcher::run_approved(
             app,
             &entry.agent,

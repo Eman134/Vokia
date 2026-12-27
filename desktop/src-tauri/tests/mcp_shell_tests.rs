@@ -585,6 +585,18 @@ fn tools_call_em_sessao_sem_projeto_faz_fallback_para_comando_global() {
 }
 
 #[test]
+fn bypass_nunca_pula_confirmacao_de_comandos_globais_destrutivos() {
+    let world = world();
+    let project = world.project("never-bypass");
+    let argo = world.agent("argo", "Argo", project);
+    bypass(&world, project);
+
+    let outcome = world.command(&argo, "delete_project", json!({ "id": project }));
+    assert!(!outcome.is_error, "{}", outcome.text);
+    assert!(outcome.text.contains("awaiting_user_confirmation"), "{}", outcome.text);
+}
+
+#[test]
 fn shell_remove_sequencias_osc_terminadas_e_nao_terminadas() {
     let world = world();
     let repo = repo();
