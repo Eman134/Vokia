@@ -1,6 +1,7 @@
 use std::path::{Path, PathBuf};
 
-use super::copy::{carry_changes, copy_included_with_extra, parse_copy_paths, try_link_node_modules};
+use super::cache::{copy_local_env_files, link_shared_build_caches, try_link_node_modules};
+use super::copy::{carry_changes, copy_included_with_extra, parse_copy_paths};
 use super::error::WorktreeError;
 use super::git::{DEFAULT_REMOTE, REMOTES_REF_PREFIX, branch_exists, fetch, find_git, git, refresh_remote_ref, safe_name, spawn_error, validate_branch_name};
 use super::layout::{BRANCH_PREFIX, MAX_PATH_CHARS};
@@ -201,6 +202,8 @@ pub(super) async fn prepare(
     let started = std::time::Instant::now();
     let extra_paths = parse_copy_paths(accelerate.copy_paths.as_deref());
     copy_included_with_extra(project_dir, path, &extra_paths)?;
+    let env_copied = copy_local_env_files(project_dir, path);
+    let caches_linked = link_shared_build_caches(project_dir, path);
     if let Some(source) = request.copy_from.as_ref().filter(|source| source.include_changes) {
         carry_changes(git_path, &source.path, path).await?;
     }
@@ -219,11 +222,13 @@ pub(super) async fn prepare(
         run_setup(path, command, envs).await?;
     }
     crate::diagnostics::log_warn!(
-        "Worktree {} preparado em {} ms (cache_node={}, cache_rust={}).",
+        "Worktree {} preparado em {} ms (cache_node={}, cache_rust={}, envs={}, caches={}).",
         path.display(),
         started.elapsed().as_millis(),
         node_cached,
-        accelerate.cache_rust
+        accelerate.cache_rust,
+        env_copied,
+        caches_linked
     );
     Ok(())
 }

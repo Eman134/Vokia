@@ -2,9 +2,13 @@
 import UiSelectionMark from '../../../ui/UiSelectionMark.vue'
 import { computed, nextTick, ref, watch } from 'vue'
 import { useI18n } from 'vue-i18n'
-import { GitBranch, Search } from 'lucide-vue-next'
+import { FolderGit2, GitBranch, Plus, Search } from 'lucide-vue-next'
 import { useProjectPages } from '../../../shell/pagesIsland/useProjectPages'
-import { fetchCardWorkspaceOptions, type CardWorkspaceOptions } from '../../backlog/cardWorkspaceApi'
+import {
+  createProjectWorktree,
+  fetchCardWorkspaceOptions,
+  type CardWorkspaceOptions,
+} from '../../backlog/cardWorkspaceApi'
 import { COMPOSER_LABEL_CLASSES } from '../../team/composer/composerLabel'
 import { INK_FOCUS_CLASSES, SELECTED_ROW_CLASSES } from '../../../ui/handDrawn'
 import { useDismiss } from '../../../ui/useDismiss'
@@ -28,11 +32,18 @@ const { t } = useI18n()
 const pages = useProjectPages()
 const open = ref(false)
 const query = ref('')
+const creatingMode = ref(false)
+const creating = ref(false)
+const createError = ref<string | null>(null)
+const baseRef = ref('')
+const branchName = ref('')
 const rootRef = ref<HTMLElement | null>(null)
+const triggerRef = ref<HTMLButtonElement | null>(null)
 const inputRef = ref<HTMLInputElement | null>(null)
+const branchInputRef = ref<HTMLInputElement | null>(null)
 const options = ref<CardWorkspaceOptions | null>(null)
 
-async function loadOptions(projectId: number | null): Promise<void> {
+async function loadOptions(projectId: number | null, preserveSelection = false): Promise<void> {
   if (projectId === null) {
     options.value = null
     emit('update:modelValue', null)
@@ -44,6 +55,14 @@ async function loadOptions(projectId: number | null): Promise<void> {
     options.value = loaded
     if (!loaded.isGitRepo) {
       emit('update:modelValue', null)
+      return
+    }
+    if (
+      preserveSelection &&
+      props.modelValue?.kind === 'worktree' &&
+      props.modelValue.path &&
+      loaded.worktrees.some((wt) => wt.path === props.modelValue?.path)
+    ) {
       return
     }
     if (loaded.currentBranch) {
@@ -67,6 +86,8 @@ watch(
   () => props.projectId,
   (id) => {
     open.value = false
+    creatingMode.value = false
+    createError.value = null
     query.value = ''
     void loadOptions(id)
   },
@@ -77,7 +98,9 @@ watch(
 watch(
   () => (pages.project?.id === props.projectId ? pages.git.branch : null),
   (branch) => {
-    if (branch !== null && props.modelValue?.kind === 'current' && props.modelValue.label !== branch) void loadOptions(props.projectId)
+    if (branch !== null && props.modelValue?.kind === 'current' && props.modelValue.label !== branch) {
+      void loadOptions(props.projectId, true)
+    }
   },
 )
 
@@ -114,6 +137,17 @@ const refsList = computed<SelectedGitRef[]>(() => {
   return items
 })
 
+const baseCandidates = computed(() => {
+  const seen = new Set<string>()
+  const list: string[] = []
+  for (const item of refsList.value) {
+    if (!item.label || seen.has(item.label)) continue
+    seen.add(item.label)
+    list.push(item.label)
+  }
+  return list
+})
+
 const filteredRefs = computed(() => {
   const q = query.value.trim().toLowerCase()
   if (!q) return refsList.value
@@ -122,10 +156,11 @@ const filteredRefs = computed(() => {
   )
 })
 
-const refTitle = computed(() => `${t('workHub.selectRefTitle')}: ${activeLabel.value}`)
+const isWorktreeSelected = computed(() => props.modelValue?.kind === 'worktree')
 const activeLabel = computed(
   () => props.modelValue?.label || options.value?.currentBranch || 'branch',
 )
+const refTitle = computed(() => `${t('workHub.selectRefTitle')}: ${activeLabel.value}`)
 
 function isSelected(item: SelectedGitRef): boolean {
   if (!props.modelValue) return item.kind === 'current'
@@ -136,41 +171,101 @@ function isSelected(item: SelectedGitRef): boolean {
   )
 }
 
+function close(restoreFocus = false): void {
+  open.value = false
+  creatingMode.value = false
+  createError.value = null
+  if (restoreFocus) triggerRef.value?.focus()
+}
+
 async function toggle(): Promise<void> {
-  open.value = !open.value
   if (open.value) {
-    query.value = ''
-    await nextTick()
-    inputRef.value?.focus()
+    close()
+    return
   }
+  open.value = true
+  creatingMode.value = false
+  createError.value = null
+  query.value = ''
+  await nextTick()
+  inputRef.value?.focus()
 }
 
 function select(item: SelectedGitRef): void {
   emit('update:modelValue', item)
-  open.value = false
+  close(true)
+}
+
+async function openCreateForm(): Promise<void> {
+  creatingMode.value = true
+  createError.value = null
+  branchName.value = ''
+  baseRef.value =
+    props.modelValue?.label ||
+    options.value?.currentBranch ||
+    baseCandidates.value[0] ||
+    ''
+  await nextTick()
+  branchInputRef.value?.focus()
+}
+
+async function cancelCreate(): Promise<void> {
+  creatingMode.value = false
+  createError.value = null
+  await nextTick()
+  inputRef.value?.focus()
+}
+
+async function submitCreateWorktree(): Promise<void> {
+  if (props.projectId === null || creating.value) return
+  creating.value = true
+  createError.value = null
+  try {
+    const created = await createProjectWorktree(props.projectId, {
+      baseRef: baseRef.value || null,
+      branch: branchName.value || null,
+    })
+    const nextRef: SelectedGitRef = {
+      label: created.branch,
+      path: created.path,
+      kind: 'worktree',
+    }
+    emit('update:modelValue', nextRef)
+    await loadOptions(props.projectId, true)
+    close(true)
+  } catch (error) {
+    createError.value = String(error)
+  } finally {
+    creating.value = false
+  }
 }
 
 useDismiss({
   active: () => open.value,
   roots: () => [rootRef.value],
-  onOutside: () => (open.value = false),
-  onEscape: () => (open.value = false),
+  onOutside: () => close(false),
+  onEscape: () => close(true),
 })
 </script>
 
 <template>
   <div v-if="options?.isGitRepo && refsList.length > 0" ref="rootRef" class="relative inline-flex items-center">
     <button
+      ref="triggerRef"
       type="button"
-      class="inline-flex cursor-pointer items-center gap-1 rounded-sm px-1.5 py-0.5 text-tiny text-muted transition-colors hover:bg-hover hover:text-ink"
-      :class="INK_FOCUS_CLASSES"
+      :class="[
+        'inline-flex cursor-pointer items-center gap-1 rounded-sm px-1.5 py-0.5 text-tiny transition-colors hover:bg-hover hover:text-ink',
+        isWorktreeSelected ? 'bg-accent-soft/60 text-ink' : 'text-muted',
+        INK_FOCUS_CLASSES,
+      ]"
       :title="refTitle"
       :aria-label="refTitle"
       aria-haspopup="listbox"
       :aria-expanded="open"
       @click="toggle"
     >
-      <GitBranch class="size-3.5 shrink-0" />
+      <FolderGit2 v-if="isWorktreeSelected" class="size-3.5 shrink-0 text-accent" />
+      <GitBranch v-else class="size-3.5 shrink-0" />
       <span :class="['max-w-36 truncate font-mono', COMPOSER_LABEL_CLASSES]">{{ activeLabel }}</span>
     </button>
 
@@ -178,40 +273,112 @@ useDismiss({
       v-if="open"
       class="absolute right-0 bottom-full z-50 mb-1.5 flex w-72 max-w-[calc(100vw-2rem)] flex-col overflow-hidden rounded-md border border-line bg-surface shadow-paper"
     >
-      <div class="flex items-center gap-2 border-b border-line px-2.5 py-2">
-        <Search class="size-3.5 shrink-0 text-muted" />
-        <input
-          ref="inputRef"
-          v-model="query"
-          type="text"
-          :placeholder="t('workHub.searchRefs')"
-          class="min-w-0 flex-1 border-0 bg-transparent text-caption text-ink outline-none placeholder:text-faint"
-        />
-      </div>
-      <ul role="listbox" class="flex max-h-56 flex-col gap-0.5 overflow-y-auto p-1">
-        <li v-for="item in filteredRefs" :key="`${item.kind}:${item.label}:${item.path ?? ''}`" role="presentation">
+      <template v-if="creatingMode">
+        <form class="flex flex-col gap-2.5 p-2.5" @submit.prevent="void submitCreateWorktree()">
+          <div class="flex items-center gap-1.5 text-caption font-medium text-ink">
+            <FolderGit2 class="size-3.5 shrink-0 text-accent" />
+            <span>{{ t('workHub.createWorktreeTitle') }}</span>
+          </div>
+
+          <label class="flex flex-col gap-1">
+            <span class="text-tiny text-muted">{{ t('workHub.worktreeBaseLabel') }}</span>
+            <select
+              v-model="baseRef"
+              :disabled="creating"
+              class="w-full cursor-pointer rounded-sm border border-line bg-bg px-2 py-1 font-mono text-caption text-ink outline-none focus:border-ink disabled:cursor-not-allowed disabled:opacity-60"
+            >
+              <option v-for="candidate in baseCandidates" :key="candidate" :value="candidate">
+                {{ candidate }}
+              </option>
+            </select>
+          </label>
+
+          <label class="flex flex-col gap-1">
+            <span class="text-tiny text-muted">{{ t('workHub.worktreeBranchLabel') }}</span>
+            <input
+              ref="branchInputRef"
+              v-model="branchName"
+              type="text"
+              :disabled="creating"
+              :placeholder="t('workHub.worktreeBranchPlaceholder')"
+              class="w-full rounded-sm border border-line bg-bg px-2 py-1 font-mono text-caption text-ink outline-none placeholder:text-faint focus:border-ink disabled:cursor-not-allowed disabled:opacity-60"
+            />
+          </label>
+
+          <p v-if="createError" class="text-tiny text-danger">{{ createError }}</p>
+
+          <div class="flex items-center justify-end gap-1.5 pt-0.5">
+            <button
+              type="button"
+              :disabled="creating"
+              class="cursor-pointer rounded-sm px-2 py-1 text-tiny text-muted transition-colors hover:bg-hover hover:text-ink disabled:cursor-not-allowed disabled:opacity-50"
+              @click="void cancelCreate()"
+            >
+              {{ t('workHub.worktreeCancel') }}
+            </button>
+            <button
+              type="submit"
+              :disabled="creating"
+              class="cursor-pointer rounded-sm bg-ink px-2.5 py-1 text-tiny font-medium text-bg transition-opacity hover:opacity-90 disabled:cursor-not-allowed disabled:opacity-50"
+            >
+              {{ creating ? t('workHub.worktreeCreating') : t('workHub.worktreeCreateAction') }}
+            </button>
+          </div>
+        </form>
+      </template>
+
+      <template v-else>
+        <div class="flex items-center gap-2 border-b border-line px-2.5 py-2">
+          <Search class="size-3.5 shrink-0 text-muted" />
+          <input
+            ref="inputRef"
+            v-model="query"
+            type="text"
+            :placeholder="t('workHub.searchRefs')"
+            class="min-w-0 flex-1 border-0 bg-transparent text-caption text-ink outline-none placeholder:text-faint"
+          />
+        </div>
+        <ul role="listbox" class="flex max-h-56 flex-col gap-0.5 overflow-y-auto p-1">
+          <li v-for="item in filteredRefs" :key="`${item.kind}:${item.label}:${item.path ?? ''}`" role="presentation">
+            <button
+              type="button"
+              role="option"
+              :aria-selected="isSelected(item)"
+              :class="[
+                'flex w-full cursor-pointer items-center justify-between gap-2 rounded-sm px-2 py-1.5 text-left text-caption transition-colors',
+                isSelected(item)
+                  ? SELECTED_ROW_CLASSES
+                  : 'text-ink hover:bg-hover',
+                INK_FOCUS_CLASSES,
+              ]"
+              @click="select(item)"
+            >
+              <span class="flex min-w-0 flex-1 items-center gap-1.5">
+                <FolderGit2 v-if="item.kind === 'worktree'" class="size-3.5 shrink-0 text-accent" />
+                <span class="min-w-0 flex-1 truncate font-mono">{{ item.label }}</span>
+              </span>
+              <span class="shrink-0 text-tiny text-faint">{{ item.kind }}</span>
+              <UiSelectionMark v-if="isSelected(item)" />
+            </button>
+          </li>
+          <li v-if="filteredRefs.length === 0" class="px-2 py-3 text-center text-tiny text-faint">
+            {{ t('workHub.noRefsFound') }}
+          </li>
+        </ul>
+        <div v-if="options?.canBranch" class="border-t border-line p-1">
           <button
             type="button"
-            role="option"
-            :aria-selected="isSelected(item)"
             :class="[
-              'flex w-full cursor-pointer items-center justify-between gap-2 rounded-sm px-2 py-1.5 text-left text-caption transition-colors',
-              isSelected(item)
-                ? SELECTED_ROW_CLASSES
-                : 'text-ink hover:bg-hover',
+              'flex w-full cursor-pointer items-center gap-1.5 rounded-sm px-2 py-1.5 text-left text-caption text-ink transition-colors hover:bg-hover',
               INK_FOCUS_CLASSES,
             ]"
-            @click="select(item)"
+            @click="void openCreateForm()"
           >
-            <span class="min-w-0 flex-1 truncate font-mono">{{ item.label }}</span>
-            <span class="shrink-0 text-tiny text-faint">{{ item.kind }}</span>
-            <UiSelectionMark v-if="isSelected(item)" />
+            <Plus class="size-3.5 shrink-0 text-accent" />
+            <span>{{ t('workHub.newWorktree') }}</span>
           </button>
-        </li>
-        <li v-if="filteredRefs.length === 0" class="px-2 py-3 text-center text-tiny text-faint">
-          {{ t('workHub.noRefsFound') }}
-        </li>
-      </ul>
+        </div>
+      </template>
     </div>
   </div>
 </template>

@@ -149,6 +149,7 @@ pub(crate) fn run() {
             commands::backlog::unlink_git_ref,
             commands::backlog::list_git_refs,
             commands::card_workspace::card_workspace_options,
+            commands::project_worktree::create_project_worktree,
             commands::quick_run::quick_run_start,
             commands::quick_run::quick_run_list,
             commands::quick_run::quick_run_promote,

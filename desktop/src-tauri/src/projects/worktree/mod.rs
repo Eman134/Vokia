@@ -4,6 +4,7 @@ mod error;
 mod git;
 mod setup_env;
 mod layout;
+mod cache;
 mod create;
 mod copy;
 mod listing;
@@ -11,7 +12,7 @@ mod lifecycle;
 
 pub use error::WorktreeError;
 pub use git::{is_git_repo, can_branch};
-pub(crate) use setup_env::cargo_target_env;
+pub(crate) use setup_env::{cargo_cache_envs, cargo_target_env};
 pub use setup_env::WorktreeAccelerate;
 pub(crate) use layout::{BRANCH_PREFIX, project_worktrees_dir, worktree_path_for};
 pub use create::{WorktreeRequest, CopySource, create_with_options};

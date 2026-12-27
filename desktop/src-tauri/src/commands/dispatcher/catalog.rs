@@ -117,6 +117,7 @@ pub(super) const COMMANDS: &[CommandMeta] = &[
     write("backlog", "set_project_card_settings", Project, schema_set_project_card_settings),
     ui_only("backlog", "save_linear_api_key"),
     write("backlog", "prepare_item_workspace", Project, schema_prepare_item_workspace),
+    write("backlog", "create_project_worktree", Project, schema_create_project_worktree),
     write("backlog", "set_backlog_responsible", Project, schema_set_backlog_responsible),
     write("backlog", "archive_backlog_item", Project, schema_backlog_item),
     write("backlog", "duplicate_backlog_item", Project, schema_backlog_item),

@@ -1168,6 +1168,10 @@
         "description": "Prepara o ambiente de um card que ainda não tem worktree. Parâmetros: projectId, itemId, workspace {mode, baseRef, branch, useExistingBranch, pullRequest, copyFrom}, como em create_backlog_item. Devolve o card atualizado.",
         "whenToUse": "Para escolher branch e worktree de um card já criado."
       },
+      "create_project_worktree": {
+        "description": "Cria um worktree isolado no projeto a partir de uma branch ou ref base, para uso em threads avulsas ou trabalho paralelo. Parâmetros: projectId (obrigatório), baseRef (opcional), branch (opcional), name (opcional). Devolve {path, branch, baseRef}.",
+        "whenToUse": "Para criar um worktree isolado para uma thread avulsa."
+      },
       "set_item_workspace_mode": {
         "description": "Define onde o card roda. Parâmetros: projectId, itemId, mode (auto segue a política de worktree do mapa; worktree sempre usa worktree; local sempre usa a pasta do projeto).",
         "whenToUse": "Para fixar se um card roda em worktree próprio ou na pasta do projeto."

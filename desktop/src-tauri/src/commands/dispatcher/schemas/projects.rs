@@ -214,6 +214,18 @@ pub(in crate::commands::dispatcher) fn schema_set_project_card_settings(_locale:
     )
 }
 
+pub(in crate::commands::dispatcher) fn schema_create_project_worktree(_locale: Locale) -> Value {
+    obj_schema(
+        json!({
+            "projectId": { "type": "integer" },
+            "baseRef": { "type": "string" },
+            "branch": { "type": "string" },
+            "name": { "type": "string" },
+        }),
+        &["projectId"],
+    )
+}
+
 pub(in crate::commands::dispatcher) fn schema_prepare_item_workspace(_locale: Locale) -> Value {
     obj_schema(
         json!({
