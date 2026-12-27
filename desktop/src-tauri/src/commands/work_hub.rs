@@ -1,7 +1,7 @@
 use serde::{Deserialize, Serialize};
 use tauri::{AppHandle, Manager};
 
-use crate::db::{parse_activity_timestamp_ms, Db, DbState};
+use crate::db::{parse_activity_timestamp_ms, Db, DbState, RecentChannel};
 
 #[derive(Clone, Debug, Serialize)]
 #[serde(rename_all = "camelCase")]
@@ -40,6 +40,17 @@ pub(crate) fn list_global_active_threads_exec(
 pub async fn list_global_active_threads(app: AppHandle) -> Result<Vec<GlobalActiveThread>, String> {
     tauri::async_runtime::spawn_blocking(move || {
         list_global_active_threads_exec(&app, ListGlobalActiveThreadsArgs::default())
+    })
+    .await
+    .map_err(|e| e.to_string())?
+}
+
+#[tauri::command]
+pub async fn list_recent_channels(app: AppHandle) -> Result<Vec<RecentChannel>, String> {
+    tauri::async_runtime::spawn_blocking(move || {
+        let state = app.state::<DbState>();
+        let db = state.require().map_err(|e| e.to_string())?;
+        db.list_recent_channels().map_err(|e| e.to_string())
     })
     .await
     .map_err(|e| e.to_string())?

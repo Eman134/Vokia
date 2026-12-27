@@ -89,7 +89,7 @@ pub use ephemeral_runs::{
 };
 pub use portability::{CloneKind, ImportPreview, ImportResult, ImportStrategy, ProjectCatalogSummary};
 pub use connection::{Db, DbState};
-pub use conversation_reads::{ConversationKind, UnreadConversation};
+pub use conversation_reads::{ConversationKind, RecentChannel, UnreadConversation};
 pub use error::{DbError, DbProblem};
 pub use orchestration::{
     FlowEdge, FlowEdgeDraft, FlowGateway, FlowGatewayDraft, FlowPoint, FlowProblem,

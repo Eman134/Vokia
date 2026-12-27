@@ -73,14 +73,7 @@ export const useUnread = defineStore('unread', () => {
     return [...unread.value].some(([key, row]) => row.kind === 'channel' && row.projectId === projectId && key !== openKey.value)
   }
 
-  const unreadChannels = computed<UnreadConversation[]>(() =>
-    [...unread.value]
-      .filter(([key, row]) => row.kind === 'channel' && row.projectId !== null && key !== openKey.value)
-      .map(([, row]) => row)
-      .sort((a, b) => b.lastMessageAt - a.lastMessageAt),
-  )
-
-  // A conversa aberta nunca fica não lida: marca ao abrir e a cada novidade enquanto ela está à vista.
+  // A conversa à vista nunca fica não lida: marca ao abrir, ao voltar a ela e a cada novidade.
   watch(
     () => (openKey.value === null ? undefined : unread.value.get(openKey.value)),
     async (arrived) => {
@@ -106,5 +99,5 @@ export const useUnread = defineStore('unread', () => {
   dropLegacyRecords()
   void load()
 
-  return { isUnread, hasUnreadChannel, unreadChannels }
+  return { isUnread, hasUnreadChannel }
 })

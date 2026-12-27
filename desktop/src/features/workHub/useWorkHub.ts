@@ -4,6 +4,8 @@ import { t } from '../../i18n'
 import { useNavigation } from '../../shell/useNavigation'
 import { useBacklog } from '../backlog/useBacklog'
 import { GENERAL_CHANNEL_NAME } from '../channels/channelRouting'
+import { listRecentChannels, type RecentChannel } from '../channels/channelsApi'
+import { useChannels } from '../channels/useChannels'
 import { useProjects } from '../projects/useProjects'
 import { useActiveLlm } from '../providers/useActiveLlm'
 import { DEFAULT_RECIPIENT } from '../team/agents'
@@ -34,9 +36,11 @@ export const useWorkHub = defineStore('workHub', () => {
   const roster = useRoster()
   const ephemeral = useEphemeral()
   const scope = useSidebarScope()
+  const channels = useChannels()
   const activeLlm = useActiveLlm()
 
   const threads = ref<GlobalActiveThread[]>([])
+  const recentChannels = ref<RecentChannel[]>([])
   const conversion = ref<{ room: EphemeralRoom; mode: 'task' | 'channel' } | null>(null)
   const settingsRoomId = ref<string | null>(null)
   const switchingProject = ref(false)
@@ -52,14 +56,23 @@ export const useWorkHub = defineStore('workHub', () => {
     return navigation.conversationOpen && projects.selected?.id === thread.projectId && screen.kind === 'thread' && screen.itemId === thread.itemId
   }
 
+  function isChannelOpen(target: number | typeof GENERAL_CHANNEL_NAME, projectId: number): boolean {
+    const screen = feed.screen
+    return navigation.conversationOpen && projects.selected?.id === projectId && screen.kind === 'channel' && screen.channel === target
+  }
+
   async function reloadThreads(): Promise<void> {
     threads.value = await listGlobalActiveThreads()
+  }
+
+  async function reloadRecentChannels(): Promise<void> {
+    recentChannels.value = await listRecentChannels()
   }
 
   async function load(): Promise<void> {
     if (!activeLlm.loaded) void activeLlm.load()
     try {
-      await Promise.all([reloadThreads(), ephemeral.loadRooms()])
+      await Promise.all([reloadThreads(), reloadRecentChannels(), ephemeral.loadRooms()])
     } catch (error) {
       console.warn('[work-hub] falha ao carregar as conversas:', error)
     }
@@ -69,6 +82,7 @@ export const useWorkHub = defineStore('workHub', () => {
     clearTimeout(reloadTimer)
     reloadTimer = setTimeout(() => {
       reloadThreads().catch((error) => console.warn('[work-hub] falha ao atualizar as threads:', error))
+      reloadRecentChannels().catch((error) => console.warn('[work-hub] falha ao atualizar os canais recentes:', error))
     }, RELOAD_DELAY_MS)
   }
 
@@ -176,6 +190,9 @@ export const useWorkHub = defineStore('workHub', () => {
     () => void load(),
   )
 
+  // Renomear, arquivar ou excluir um canal muda os recentes sem chegar mensagem nova.
+  watch(() => JSON.stringify(channels.allChannels.map(({ id, name, archivedAt }) => [id, name, archivedAt])), scheduleReload)
+
   const unregister = [onEvent('backlog-changed', scheduleReload), onEvent('message', scheduleReload)]
   onScopeDispose(() => {
     clearTimeout(reloadTimer)
@@ -185,12 +202,14 @@ export const useWorkHub = defineStore('workHub', () => {
 
   return {
     threads,
+    recentChannels,
     selectedRoom,
     draftRoom,
     conversion,
     settingsRoomId,
     switchingProject,
     isThreadOpen,
+    isChannelOpen,
     reloadThreads,
     openThread,
     openChannel,

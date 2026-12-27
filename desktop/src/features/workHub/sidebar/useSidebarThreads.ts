@@ -1,6 +1,7 @@
 import { computed } from 'vue'
 import { defineStore } from 'pinia'
 import { useNavigation } from '../../../shell/useNavigation'
+import { GENERAL_CHANNEL_ID, GENERAL_CHANNEL_NAME } from '../../channels/channelRouting'
 import { useUnread } from '../../channels/useUnread'
 import { belongsToThread } from '../../decisions/decisionThread'
 import { useAttention } from '../../decisions/useAttention'
@@ -35,17 +36,25 @@ interface EntryBase {
 }
 export type SidebarEntry = EntryBase & ({ kind: 'thread'; thread: GlobalActiveThread } | { kind: 'room'; room: EphemeralRoom })
 
-export interface SidebarSection {
+export interface SidebarChannelEntry extends Omit<EntryBase, 'status'> {
+  kind: 'channel'
+  projectId: number
+  project: Project
+  target: number | typeof GENERAL_CHANNEL_NAME
+}
+export type RecentEntry = SidebarEntry | SidebarChannelEntry
+
+export interface SidebarSection<Entry = SidebarEntry> {
   id: string
   project: Project | null
   total: number
-  visible: SidebarEntry[]
+  visible: Entry[]
   hiddenCount: number
   collapsible: boolean
   open: boolean
 }
 
-function byRecency(a: SidebarEntry, b: SidebarEntry): number {
+function byRecency(a: RecentEntry, b: RecentEntry): number {
   return b.lastActivityAt - a.lastActivityAt
 }
 
@@ -106,9 +115,33 @@ export const useSidebarThreads = defineStore('sidebarThreads', () => {
   const entries = computed<SidebarEntry[]>(() => [...ephemeral.rooms.map(fromRoom), ...workHub.threads.map(fromThread)])
   const filtering = computed(() => scope.statuses.length > 0)
 
+  // Só em todos os projetos: num projeto, os canais ficam na aba deles. Canal não tem status, então o filtro os esconde.
+  const channelEntries = computed<SidebarChannelEntry[]>(() => {
+    if (!scope.allProjects || filtering.value) return []
+    return workHub.recentChannels.flatMap(({ projectId, channelId, name, lastMessageAt }) => {
+      const project = projectOf(projectId)
+      if (project === null) return []
+      const target: SidebarChannelEntry['target'] = channelId === GENERAL_CHANNEL_ID ? GENERAL_CHANNEL_NAME : channelId
+      return {
+        kind: 'channel' as const,
+        key: `channel:${projectId}:${channelId}`,
+        projectId,
+        project,
+        target,
+        title: name ?? GENERAL_CHANNEL_NAME,
+        lastActivityAt: lastMessageAt,
+        needsYou: attention.channelWaits(projectId, channelId),
+        unread: unread.isUnread({ projectId, kind: 'channel', reference: String(channelId) }),
+        current: !terminals.workspaceOpen && workHub.isChannelOpen(target, projectId),
+      }
+    })
+  })
+
   // Só conta o que a lista mostra: as recentes de todos os projetos e a seção do projeto escolhido.
-  const hasUnread = computed(() =>
-    entries.value.some((entry) => entry.unread && (scope.project === null || entry.projectId === scope.project.id || entry.status !== 'done')),
+  const hasUnread = computed(
+    () =>
+      channelEntries.value.some((entry) => entry.unread) ||
+      entries.value.some((entry) => entry.unread && (scope.project === null || entry.projectId === scope.project.id || entry.status !== 'done')),
   )
 
   function matchesFilter(entry: SidebarEntry): boolean {
@@ -124,17 +157,16 @@ export const useSidebarThreads = defineStore('sidebarThreads', () => {
   })
 
   // O item aberto entra mesmo além do limite: a lista nunca esconde onde o usuário está.
-  function limited(list: SidebarEntry[], sectionId: string, limit: number, keepCurrent: boolean): SidebarEntry[] {
+  function limited<Entry extends RecentEntry>(list: Entry[], sectionId: string, limit: number, keepCurrent: boolean): Entry[] {
     if (scope.expandedSections[sectionId]) return list
     const shown = list.slice(0, limit)
     const current = keepCurrent ? list.find((entry) => entry.current) : undefined
     return current && !shown.includes(current) ? [...shown, current] : shown
   }
 
-  const recent = computed<SidebarSection>(() => {
-    const list = entries.value
-      .filter((entry) => entry.status !== 'done' && matchesFilter(entry))
-      .sort(byRecency)
+  const recent = computed<SidebarSection<RecentEntry>>(() => {
+    const threads = entries.value.filter((entry) => entry.status !== 'done' && matchesFilter(entry))
+    const list: RecentEntry[] = [...threads, ...channelEntries.value].sort(byRecency)
     const visible = limited(list, RECENT_SECTION, RECENT_LIMIT, false)
     return {
       id: RECENT_SECTION,
@@ -204,8 +236,9 @@ export const useSidebarThreads = defineStore('sidebarThreads', () => {
     )
   }
 
-  function open(entry: SidebarEntry): void {
-    if (entry.kind === 'thread') void workHub.openThread(entry.thread)
+  function open(entry: RecentEntry): void {
+    if (entry.kind === 'channel') void workHub.openChannel(entry.target, entry.projectId)
+    else if (entry.kind === 'thread') void workHub.openThread(entry.thread)
     else navigation.openRoom(entry.room.id)
   }
 

@@ -13,9 +13,9 @@ import UiIcon from '../../ui/UiIcon.vue'
 import { useMinuteClock } from '../../ui/useMinuteClock'
 import { ROW_CLASSES, ROW_LIST_CLASSES, SEE_MORE_CLASSES } from './sidebarClasses'
 import SidebarDoneSection from './SidebarDoneSection.vue'
+import SidebarRecentChannelRow from './SidebarRecentChannelRow.vue'
 import SidebarSection from './SidebarSection.vue'
 import SidebarThreadRow, { type EntryMenuRequest } from './SidebarThreadRow.vue'
-import SidebarUnreadChannels from './SidebarUnreadChannels.vue'
 
 const { t } = useI18n()
 const threads = useSidebarThreads()
@@ -44,7 +44,6 @@ function closeThreadMenu(): void {
 </script>
 
 <template>
-  <SidebarUnreadChannels :now="now" />
   <section v-if="recent.total > 0" :class="ROW_LIST_CLASSES" data-testid="sidebar-recent">
     <button
       type="button"
@@ -58,16 +57,18 @@ function closeThreadMenu(): void {
       <span class="font-normal text-muted" :title="t('sidebar.recentAllHint')">{{ t('sidebar.recentAll') }}</span>
     </button>
     <template v-if="recent.open">
-      <SidebarThreadRow
-        v-for="entry in recent.visible"
-        :key="entry.key"
-        :entry="entry"
-        :now="now"
-        :menu-open="openMenuKey === entry.key"
-        show-project-icon
-        @open="threads.open(entry)"
-        @menu="onMenu"
-      />
+      <template v-for="entry in recent.visible" :key="entry.key">
+        <SidebarRecentChannelRow v-if="entry.kind === 'channel'" :entry="entry" :now="now" @open="threads.open(entry)" />
+        <SidebarThreadRow
+          v-else
+          :entry="entry"
+          :now="now"
+          :menu-open="openMenuKey === entry.key"
+          show-project-icon
+          @open="threads.open(entry)"
+          @menu="onMenu"
+        />
+      </template>
       <button v-if="recent.hiddenCount > 0 || recentExpanded" type="button" :class="SEE_MORE_CLASSES" @click="scope.toggleExpanded(recent.id)">
         {{ recentExpanded ? t('sidebar.showLess') : t('sidebar.seeMore', { count: recent.hiddenCount }) }}
       </button>
