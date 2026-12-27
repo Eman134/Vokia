@@ -14,6 +14,11 @@ import type { DiffViewer } from './useDiffViewer'
 // Arquivo novo ainda fora do git não tem diff: mostra o começo do conteúdo como linhas adicionadas.
 const UNTRACKED_PREVIEW_LINES = 300
 
+interface LoadOptions {
+  silent?: boolean
+  showSelection?: boolean
+}
+
 function linesOf(file: WorkspaceFileContent): WorkspaceDiffLine[] {
   if (file.diffLines.length > 0) return file.diffLines
   if (file.gitStatus !== 'untracked' || !file.content) return []
@@ -33,6 +38,7 @@ export function useWorkingChanges(scope: DiffScope, viewer: DiffViewer, error: R
   const selectedPath = ref<string | null>(null)
   const selectedForCommit = ref<Set<string>>(new Set())
   let selectionScope = ''
+  let loadSeq = 0
 
   const selectedEntry = computed(() => entries.value.find((entry) => entry.path === selectedPath.value) ?? null)
   const allSelected = computed(() => entries.value.length > 0 && entries.value.every((entry) => selectedForCommit.value.has(entry.path)))
@@ -60,24 +66,26 @@ export function useWorkingChanges(scope: DiffScope, viewer: DiffViewer, error: R
     const project = projects.selected
     if (!project) return
     selectedPath.value = path
-    await viewer.show(async () =>
-      linesOf(
-        await readWorkspaceFile({
-          projectId: project.id,
-          rootPath: scope.activeRootPath.value,
-          relativePath: path,
-          baseRef: scope.activeBaseRef.value,
-          targetRef: scope.activeTargetRef.value,
-        }),
-      ),
-    )
+    const target = {
+      projectId: project.id,
+      rootPath: scope.activeRootPath.value,
+      relativePath: path,
+      baseRef: scope.activeBaseRef.value,
+      targetRef: scope.activeTargetRef.value,
+    }
+    await viewer.show(`file:${JSON.stringify(target)}`, async () => linesOf(await readWorkspaceFile(target)))
   }
 
-  async function load(): Promise<void> {
+  // `silent` é a atualização de fundo: não mexe no carregando nem no aviso de erro antes da resposta.
+  // `showSelection` falso atualiza só a lista, sem tirar da tela o diff do commit aberto no histórico.
+  async function load({ silent = false, showSelection = true }: LoadOptions = {}): Promise<void> {
     const project = projects.selected
     if (!project) return
-    loading.value = true
-    error.value = null
+    const seq = ++loadSeq
+    if (!silent) {
+      loading.value = true
+      error.value = null
+    }
     try {
       const status = await fetchWorkspaceGitStatus({
         projectId: project.id,
@@ -85,15 +93,17 @@ export function useWorkingChanges(scope: DiffScope, viewer: DiffViewer, error: R
         baseRef: scope.activeBaseRef.value,
         targetRef: scope.activeTargetRef.value,
       })
+      if (seq !== loadSeq) return
+      error.value = null
       isGitRepo.value = status.isGitRepo
       branch.value = status.branch
       entries.value = status.entries
       keepSelection(`${project.id}:${scope.activeRootPath.value ?? ''}`)
-      await reopenSelection()
+      if (showSelection) await reopenSelection()
     } catch (cause) {
-      error.value = causeMessage(cause)
+      if (seq === loadSeq) error.value = causeMessage(cause)
     } finally {
-      loading.value = false
+      if (seq === loadSeq) loading.value = false
     }
   }
 

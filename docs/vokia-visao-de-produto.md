@@ -292,7 +292,7 @@ O app é **todo local**: roda, guarda dados e executa os agentes só na máquina
 
 - **Sidebar única (esquerda):** seletor de projeto (um ou todos), Nova thread, busca, Inbox, canais e threads com indicador de não lidos (guardado no banco), filtro, canais arquivados, terminais, configurações e **Uso dos planos** por provedor (janela de 5 h e semana, renovação e ritmo).
 - **Páginas do projeto (direita):** Tasks, Agentes, Artefatos, Diff & review, arquivos e as demais, numa ilha que pode ser fixada ou encaixada sob o painel de arquivos.
-- **Painel lateral** (`Ctrl+Shift+B`): abre arquivos, artefatos, protótipos, Diff & review e terminais em abas ao lado da conversa. Cards, arquivos e artefatos citados numa mensagem abrem ali.
+- **Painel lateral** (`Ctrl+Shift+B`): abre arquivos, artefatos, protótipos, Diff & review e terminais em abas ao lado da conversa ou da página de Terminais. Cards, arquivos e artefatos citados numa mensagem abrem ali.
 - **Barra superior:** onde você está (projeto e página) e **Manter acordado**, que impede a suspensão do computador por um tempo, enquanto houver agente trabalhando ou sempre.
 
 ### 7.2 Barra de ação (inferior)

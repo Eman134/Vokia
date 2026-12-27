@@ -8,6 +8,8 @@ export function useGitStatus(context: WorkspaceContext, otherRoots?: Ref<string[
   const branch = ref<string | null>(null)
   const gitEntries = ref<{ path: string; status: WorkspaceGitFileStatus }[]>([])
   const rootsWithDiffs = ref<Set<string>>(new Set())
+  // Sobe a cada leitura: editar de novo um arquivo já alterado não muda a lista, mas muda o diff dele.
+  const revision = ref(0)
 
   const gitStatusByPath = computed(() => new Map(gitEntries.value.map((entry) => [entry.path, entry.status])))
   const changedFolders = computed(() => {
@@ -58,10 +60,11 @@ export function useGitStatus(context: WorkspaceContext, otherRoots?: Ref<string[
         if (path) nextDiffs.add(path)
       }
       rootsWithDiffs.value = nextDiffs
+      revision.value += 1
     } catch {
       // Mantém o último estado conhecido em caso de falha pontual.
     }
   }
 
-  return { isGitRepo, branch, gitEntries, gitStatusByPath, changedFolders, changedCount, rootsWithDiffs, hasAnyDiffs, refreshGitStatus, clear }
+  return { isGitRepo, branch, gitEntries, gitStatusByPath, changedFolders, changedCount, rootsWithDiffs, hasAnyDiffs, revision, refreshGitStatus, clear }
 }

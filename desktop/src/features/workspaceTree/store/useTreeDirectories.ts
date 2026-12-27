@@ -9,7 +9,7 @@ function withItem(set: Set<string>, item: string, present: boolean): Set<string>
   return next
 }
 
-function isMissingRootError(error: unknown): boolean {
+function isMissingDirError(error: unknown): boolean {
   const message = String(error).toLowerCase()
   return (
     message.includes('os error 2') ||
@@ -34,20 +34,30 @@ export function useTreeDirectories(
   async function loadDir(relativePath = ''): Promise<void> {
     const target = workspaceTarget(context)
     if (!target) return
-    loadingDirs.value = withItem(loadingDirs.value, relativePath, true)
+    // Reler uma pasta já listada é silencioso: o pulso trocaria o selo dela a cada atualização de fundo.
+    const firstLoad = !(relativePath in childrenByDir.value)
+    if (firstLoad) loadingDirs.value = withItem(loadingDirs.value, relativePath, true)
     try {
       const entries = await listWorkspaceDir({ ...target, relativePath, showHidden: showHidden.value })
       childrenByDir.value = { ...childrenByDir.value, [relativePath]: entries }
       dirError.value = null
     } catch (error) {
-      if (relativePath === '' && isMissingRootError(error) && onRootMissing?.(target.rootPath)) {
+      if (relativePath === '' && isMissingDirError(error) && onRootMissing?.(target.rootPath)) {
         dirError.value = null
         return
       }
+      if (relativePath !== '' && isMissingDirError(error)) return forgetDir(relativePath)
       dirError.value = String(error)
     } finally {
-      loadingDirs.value = withItem(loadingDirs.value, relativePath, false)
+      if (firstLoad) loadingDirs.value = withItem(loadingDirs.value, relativePath, false)
     }
+  }
+
+  // Pasta expandida que sumiu do disco sai da árvore sozinha, sem trocar a lista inteira por um erro.
+  function forgetDir(relativePath: string): void {
+    expandedDirs.value = withItem(expandedDirs.value, relativePath, false)
+    const { [relativePath]: _removed, ...remaining } = childrenByDir.value
+    childrenByDir.value = remaining
   }
 
   async function toggleDir(relativePath: string): Promise<void> {

@@ -305,6 +305,7 @@ export const useWorkspaceTree = defineStore('workspaceTree', () => {
     loadingDirs: directories.loadingDirs,
     dirError: directories.dirError,
     gitEntries: git.gitEntries,
+    gitRevision: git.revision,
     gitStatusByPath: git.gitStatusByPath,
     changedFolders: git.changedFolders,
     changedCount: git.changedCount,
