@@ -481,6 +481,7 @@
     "cliFailed": "Failed to run '{command}': {error}",
     "delegatedPrompt": "{from} delegated to you:\n{request}\n\nOriginal user request:\n{userText}",
     "synthesisPrompt": "Replies from the delegated agents:\n\n{replies}\n\nConsolidate the final answer to the user without delegating again.",
+    "steerPrompt": "The user sent this message while you are working:\n\n{text}\n\nBefore any other action, answer it in one or two short sentences inside <user_reply></user_reply>. If it asks about progress, state the real status: what is running and what is left. Then continue the work from where you were, taking the message into account.",
     "resumePrompt": "This request was interrupted before finishing. Continue where it stopped: check the real state before repeating an action and do not redo what is already done.\n\nOriginal user request:\n{userText}\n\nWhat {agent} had already done:\n{progress}",
     "resumeTools": "Tools used:\n{tools}",
     "resumeText": "Text the user already received:\n{text}",

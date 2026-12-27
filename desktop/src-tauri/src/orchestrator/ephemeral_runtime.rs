@@ -18,6 +18,7 @@ fn with_db<T>(app: &AppHandle, f: impl FnOnce(&Db) -> T) -> Option<T> {
 }
 
 use super::ephemeral_progress::publish_interrupted_turns;
+use super::ephemeral_segment::RoomSegment;
 use super::session_policy::ContextLoad;
 
 const RUNTIME_STATE_FILE: &str = "runtime_state.json";
@@ -65,9 +66,20 @@ struct PersistedEphemeralRuntime {
 
 struct ActiveSteer {
     id: u64,
-    agent_id: String,
-    agent_name: String,
+    target: SteerTarget,
+}
+
+// Instância rodando na thread, que pode receber uma mensagem sem esperar o fim do turno.
+#[derive(Clone)]
+pub(crate) struct SteerTarget {
+    pub(crate) segment: RoomSegment,
     sender: mpsc::UnboundedSender<String>,
+}
+
+impl SteerTarget {
+    pub(crate) fn send(&self, message: String) -> bool {
+        self.sender.send(message).is_ok()
+    }
 }
 
 #[derive(Default)]
@@ -101,12 +113,11 @@ impl Drop for EphemeralSteerGuard {
     }
 }
 
-pub(crate) fn register_ephemeral_steer(
-    room_id: &str,
-    agent_id: &str,
-    agent_name: &str,
+pub(super) fn register_ephemeral_steer(
+    segment: &RoomSegment,
 ) -> (EphemeralSteerGuard, mpsc::UnboundedReceiver<String>) {
     let (sender, receiver) = mpsc::unbounded_channel();
+    let room_id = &segment.speaker().room_id;
     let id = NEXT_STEER_ID.fetch_add(1, Ordering::Relaxed);
     let mut map = EphemeralRuntime::global()
         .active_steers
@@ -114,9 +125,7 @@ pub(crate) fn register_ephemeral_steer(
         .unwrap_or_else(|e| e.into_inner());
     map.entry(room_id.to_string()).or_default().push(ActiveSteer {
         id,
-        agent_id: agent_id.to_string(),
-        agent_name: agent_name.to_string(),
-        sender,
+        target: SteerTarget { segment: segment.clone(), sender },
     });
     (
         EphemeralSteerGuard {
@@ -127,13 +136,8 @@ pub(crate) fn register_ephemeral_steer(
     )
 }
 
-/// Envia uma mensagem diretamente para a instância rodando na thread.
-/// Quando `target_agent_id` é informado (menção explícita), só entrega se essa instância específica estiver rodando.
-pub(crate) fn steer_ephemeral_instance(
-    room_id: &str,
-    target_agent_id: Option<&str>,
-    message: &str,
-) -> Option<(String, String)> {
+/// Instância rodando na thread. Com `target_agent_id` (menção explícita), só essa instância específica serve.
+pub(crate) fn find_steer_target(room_id: &str, target_agent_id: Option<&str>) -> Option<SteerTarget> {
     let map = EphemeralRuntime::global()
         .active_steers
         .lock()
@@ -143,14 +147,10 @@ pub(crate) fn steer_ephemeral_instance(
         Some(target) => entries
             .iter()
             .rev()
-            .find(|entry| entry.agent_id.eq_ignore_ascii_case(target))?,
+            .find(|entry| entry.target.segment.speaker().agent_id.eq_ignore_ascii_case(target))?,
         None => entries.last()?,
     };
-    chosen
-        .sender
-        .send(message.to_string())
-        .ok()
-        .map(|()| (chosen.agent_id.clone(), chosen.agent_name.clone()))
+    (!chosen.target.sender.is_closed()).then(|| chosen.target.clone())
 }
 
 // Sinal de parada de um envio: vale para o turno em curso, os ramos na fila e os saltos seguintes.

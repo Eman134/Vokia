@@ -2,7 +2,8 @@
 // da conversa; parada que deixa rodar os ramos na fila; modo da thread valendo fora dela; thread rodando com mais
 // permissão que o projeto; turno cortado perdendo o texto e as ferramentas do agente; retomada sem saber o que já foi feito;
 // thread usando um perfil que a tela de Agentes não mostra; cadeia esgotada encerrando sem oferecer outro provedor;
-// anexo de thread apagado como rascunho na abertura seguinte; atividade da thread vazando para o projeto ou sem dono.
+// mensagem no meio do turno aparecendo antes do que o agente já tinha feito, repetindo ferramentas nos dois trechos ou
+// perdendo a resposta curta; retomada esquecendo o que foi feito e pedido antes dela; anexo de thread apagado como rascunho na abertura seguinte; atividade da thread vazando para o projeto ou sem dono.
 use std::collections::BTreeSet;
 use std::path::PathBuf;
 use std::sync::{Arc, Mutex};
@@ -46,6 +47,9 @@ const ANSWER: &str = "Resposta da CLI";
 const ACTIVE: &str = "MARCA_ATIVO";
 // Aguarda uma segunda linha no stdin (steer) antes de responder.
 const STEERABLE: &str = "MARCA_STEER";
+const STEER_REPLY: &str = "Não estou travado, falta um teste";
+// Recebe a mensagem, responde e trava, para o turno poder ser parado.
+const STEERED_SLOW: &str = "MARCA_STEER_LENTO";
 // Informa uma sessão cujo contexto já passou do limite de rotação.
 const HEAVY: &str = "MARCA_PESADO";
 const HEAVY_TOKENS: u64 = 160_000;
@@ -85,6 +89,20 @@ fn cli_source(log: &std::path::Path) -> String {
         { "type": "tool_use", "id": "t1", "name": "Read", "input": { "file_path": PARTIAL_FILE } },
     ] } })
     .to_string();
+    let tool = |id: &str, name: &str, file: &str| json!({ "type": "tool_use", "id": id, "name": name, "input": { "file_path": file } });
+    let done = |id: &str| json!({ "type": "user", "message": { "content": [{ "type": "tool_result", "tool_use_id": id, "content": "ok" }] } });
+    let before = [json!({ "type": "assistant", "message": { "content": [tool("t0", "Read", "antes.txt")] } }), done("t0")]
+        .map(|line| line.to_string())
+        .join("\n");
+    let after = [
+        done("t1"),
+        json!({ "type": "assistant", "message": { "content": [
+            { "type": "text", "text": format!("<user_reply>{STEER_REPLY}</user_reply>") }, tool("t2", "Read", "depois.txt"),
+        ] } }),
+        done("t2"),
+    ]
+    .map(|line| line.to_string())
+    .join("\n");
     let heavy = json!({ "type": "assistant", "session_id": "sessao-1", "message": {
         "id": "m1", "model": "opus", "content": [{ "type": "text", "text": ANSWER }],
         "usage": { "input_tokens": 10, "cache_read_input_tokens": HEAVY_TOKENS, "output_tokens": 5 }
@@ -117,10 +135,12 @@ fn main() {{
     if all.contains({STEERABLE:?}) {{
         let mut first = String::new();
         std::io::stdin().read_line(&mut first).unwrap();
-        println!("{{}}", {partial:?});
+        println!("{{}}\n{{}}", {before:?}, {partial:?});
         let mut steered = String::new();
         std::io::stdin().read_line(&mut steered).unwrap();
         write!(log, "{{steered}}").unwrap();
+        println!("{{}}", {after:?});
+        if all.contains({STEERED_SLOW:?}) {{ std::thread::sleep(std::time::Duration::from_secs(120)); }}
     }}
     if all.contains({HEAVY:?}) {{
         let mut prompt = String::new();
@@ -667,6 +687,80 @@ fn enviar_agora_com_mencao_entrega_para_instancia_rodando_e_ignora_agente_inativ
         emitted.lock().unwrap().iter().any(|t| t == "Está travado? @flint"),
         "o evento ephemeral:user-message deve ser emitido ao entregar"
     );
+}
+
+fn activity_of(message: &EphemeralMessage) -> Value {
+    serde_json::from_str(message.activity.as_deref().expect("mensagem com atividade")).unwrap()
+}
+
+fn files_of(activity: &Value) -> Vec<(&str, &str)> {
+    let tools = activity["tools"].as_array().unwrap();
+    tools.iter().map(|tool| (tool["target"].as_str().unwrap(), tool["status"].as_str().unwrap())).collect()
+}
+
+impl World {
+    fn ask(&self, room: &EphemeralRoom, text: &str) {
+        let args = json!({ "roomId": room.id, "text": text });
+        let sent = run(crate::commands::dispatcher::dispatch(self.app.handle(), None, "steer_ephemeral_turn", args));
+        assert_eq!(sent.unwrap().unwrap()["delivered"], true);
+    }
+}
+
+#[test]
+fn mensagem_no_meio_do_turno_fica_entre_o_resumo_e_a_continuacao() {
+    let world = world();
+    world.agent("flint", BACKUP_MODEL, STEERABLE);
+    let room = world.room(&["flint"]);
+    let live = record(&world.app, EPHEMERAL_ACTIVITY_EVENT);
+    let turn = world.send_in_background(&room);
+    world.wait_for_saved_progress(&room);
+
+    world.ask(&room, "@flint travou?");
+    assert_eq!(turn.join().unwrap().unwrap().error, None);
+
+    let messages = db(&world.app).list_ephemeral_messages(&room.id, 100).unwrap();
+    let shown: Vec<_> = messages.iter().map(|m| (m.from_agent.as_str(), m.text.as_str())).collect();
+    assert_eq!(
+        shown,
+        [("user", "@flint revise as notas"), ("flint", PARTIAL_TEXT), ("user", "@flint travou?"), ("flint", ANSWER)]
+    );
+    assert_eq!(files_of(&activity_of(&messages[1])), [("antes.txt", "ok")], "o resumo só tem o que terminou");
+    let last = activity_of(&messages[3]);
+    assert_eq!(files_of(&last), [(PARTIAL_FILE, "ok"), ("depois.txt", "ok")], "o trecho novo não repete o resumo");
+    assert_eq!(last["userReply"], STEER_REPLY);
+    let live = live.lock().unwrap();
+    assert!(live.iter().any(|event| event["activity"]["userReply"] == STEER_REPLY), "a resposta aparece ao vivo");
+    let split = live.iter().find(|event| files_of(&event["activity"]) == [(PARTIAL_FILE, "running")]);
+    assert!(split.is_some(), "o que ainda roda segue no trecho novo: {live:?}");
+}
+
+#[test]
+fn retomada_depois_de_mensagem_no_meio_lembra_dos_dois_trechos() {
+    let world = world();
+    world.agent("flint", BACKUP_MODEL, &format!("{STEERABLE} {STEERED_SLOW}"));
+    let room = world.room(&["flint"]);
+    let turn = world.send_in_background(&room);
+    world.wait_for_saved_progress(&room);
+    world.ask(&room, "@flint inclua o rodapé");
+    let waited = Instant::now();
+    while db(&world.app).ephemeral_progress(&room.id).unwrap().activity.tools.len() < 2 {
+        assert!(waited.elapsed() < STOP_DEADLINE, "o trecho novo deveria ser gravado");
+        std::thread::sleep(Duration::from_millis(50));
+    }
+
+    assert!(stop_ephemeral_turn(&room.id));
+    turn.join().unwrap().unwrap();
+
+    let messages = world.agent_messages(&room);
+    assert_eq!(messages.len(), 2, "o resumo não se repete na interrupção: {messages:?}");
+    let db = db(&world.app);
+    let run_state = db.list_ephemeral_runs(EPHEMERAL_RUN_INTERRUPTED).unwrap().remove(0);
+    let history = db.list_ephemeral_messages(&room.id, 100).unwrap();
+    let last = db.ephemeral_progress(&room.id).unwrap();
+    let (request, progress) = crate::orchestrator::ephemeral_progress::whole_turn(&history, &run_state, last);
+    assert!(request.contains("revise as notas") && request.contains("inclua o rodapé"), "{request}");
+    let files: Vec<_> = progress.activity.tools.iter().map(|tool| tool.target.as_str()).collect();
+    assert_eq!(files, ["antes.txt", PARTIAL_FILE, "depois.txt"]);
 }
 
 struct Asked {

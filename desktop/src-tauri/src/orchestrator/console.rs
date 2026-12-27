@@ -3,17 +3,16 @@ use std::sync::{Mutex, PoisonError};
 use std::time::{Duration, Instant};
 
 use serde::Serialize;
-use tauri::{AppHandle, Emitter, Manager};
+use tauri::{AppHandle, Manager};
 
 use crate::claude::{ConsoleKind, ConsoleLine, ToolStatus, TurnActivity};
-use crate::commands::ephemeral::EPHEMERAL_ACTIVITY_EVENT;
 use crate::events::{AgentChildNode, VokiaEvent};
 use crate::orchestrator::turn_plan::{next_turn_id, TurnPlan, TurnPlanSnapshot};
 use crate::session_key::SessionKey;
 use crate::state::AppState;
 
 use super::emit::{emit, now_millis};
-use super::ephemeral_progress::ProgressRecorder;
+use super::ephemeral_segment::RoomSegment;
 use super::error::FlowError;
 
 const TURN_STARTED_TEXT: &str = "início do turno";
@@ -24,27 +23,26 @@ const LIVE_ACTIVITY_EMIT_INTERVAL: Duration = Duration::from_millis(100);
 
 #[derive(Clone, Debug, Serialize)]
 #[serde(rename_all = "camelCase")]
-struct EphemeralActivityEvent {
+pub(super) struct EphemeralActivityEvent {
     #[serde(flatten)]
-    speaker: RoomSpeaker,
-    activity: TurnActivity,
+    pub(super) speaker: RoomSpeaker,
+    pub(super) activity: TurnActivity,
 }
 
 // Quem fala na thread: em ramos paralelos, vários agentes publicam atividade na mesma.
 #[derive(Clone, Debug, Serialize)]
 #[serde(rename_all = "camelCase")]
-pub(super) struct RoomSpeaker {
-    pub(super) room_id: String,
-    pub(super) agent_id: String,
-    pub(super) agent_name: String,
+pub(crate) struct RoomSpeaker {
+    pub(crate) room_id: String,
+    pub(crate) agent_id: String,
+    pub(crate) agent_name: String,
 }
 
 pub(crate) struct ConsoleSink<'a> {
     app: &'a AppHandle,
     key: SessionKey,
     item_id: Option<String>,
-    room: Option<RoomSpeaker>,
-    progress: Option<ProgressRecorder>,
+    room: Option<RoomSegment>,
     turn_id: String,
     acted: AtomicBool,
     last_plan: Mutex<Option<TurnPlan>>,
@@ -59,7 +57,6 @@ impl<'a> ConsoleSink<'a> {
             key,
             item_id,
             room: None,
-            progress: None,
             turn_id: next_turn_id(),
             acted: AtomicBool::new(false),
             last_plan: Mutex::new(None),
@@ -69,13 +66,13 @@ impl<'a> ConsoleSink<'a> {
     }
 
     // O que acontece na thread só vai para ela: o console, o plano e a atividade do projeto são os do #geral, canais e cards.
-    pub(super) fn for_room(app: &'a AppHandle, key: SessionKey, room: RoomSpeaker, progress: Option<ProgressRecorder>) -> Self {
-        Self { room: Some(room), progress, ..Self::new(app, key, None) }
+    pub(super) fn for_room(app: &'a AppHandle, key: SessionKey, room: RoomSegment) -> Self {
+        Self { room: Some(room), ..Self::new(app, key, None) }
     }
 
     pub(super) fn reset_acted(&self) {
-        if let Some(progress) = &self.progress {
-            progress.reset();
+        if let Some(room) = &self.room {
+            room.reset();
         }
         self.acted.store(false, Ordering::SeqCst);
         if let Ok(mut guard) = self.last_activity.lock() {
@@ -106,14 +103,14 @@ impl<'a> ConsoleSink<'a> {
     }
 
     pub(super) fn reply_delta(&self, delta: &str) {
-        if let Some(progress) = &self.progress {
-            progress.text_delta(delta);
+        if let Some(room) = &self.room {
+            room.text_delta(delta);
         }
     }
 
     pub(super) fn reply_block(&self, block: &str) {
-        if let Some(progress) = &self.progress {
-            progress.text_block(block);
+        if let Some(room) = &self.room {
+            room.text_block(block);
         }
     }
 
@@ -126,9 +123,10 @@ impl<'a> ConsoleSink<'a> {
         if let Some(plan) = activity.plan.clone() {
             self.turn_plan(plan);
         }
-        if let Some(progress) = &self.progress {
-            progress.activity(&activity);
-        }
+        let activity = match &self.room {
+            Some(room) => room.observe(activity),
+            None => activity,
+        };
         let has_running_tool = activity
             .tools
             .iter()
@@ -150,8 +148,8 @@ impl<'a> ConsoleSink<'a> {
             if let Ok(mut guard) = self.last_activity.lock() {
                 *guard = Some(activity.clone());
             }
-            if let Some(speaker) = self.room.clone() {
-                let _ = self.app.emit(EPHEMERAL_ACTIVITY_EVENT, EphemeralActivityEvent { speaker, activity });
+            if let Some(room) = &self.room {
+                room.emit(activity);
                 return;
             }
             let _ = emit(
@@ -275,8 +273,8 @@ impl<'a> ConsoleSink<'a> {
     }
 
     pub(super) fn finished<T>(&self, result: &Result<T, FlowError>) {
-        if let Some(progress) = &self.progress {
-            progress.close();
+        if let Some(room) = &self.room {
+            room.close();
         }
         self.app.state::<AppState>().turn_plans.mark_turn_finished(
             self.key.project_id,

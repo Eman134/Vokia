@@ -1,5 +1,7 @@
 // Falhas cobertas: mensagem do usuário só aparecer após a resposta do agente na thread,
 // duplicação ao confirmar via evento ou recarregar do banco, e transição de enviando para respondendo.
+// Mensagem no meio do turno: pedido original indo para o fim da conversa, relógio do trecho antigo, aviso de comando
+// parado contando desde o início do turno e aviso de leitura que não some.
 // Execução: cd desktop && node --test tests/ephemeral-turn-state-validacao.mjs
 import assert from 'node:assert/strict'
 import { test } from 'node:test'
@@ -20,6 +22,7 @@ const {
   speakingTurns,
   startBranch,
   updatePendingAgent,
+  waitsToReadMessage,
 } = jiti('../src/features/workHub/ephemeral/ephemeralTurnState.ts')
 
 const ember = { agentId: 'ember', agentName: 'Ember' }
@@ -195,6 +198,52 @@ test('reidrata turno ativo após reload e reconstrói pending quando eventos ao 
   assert.equal(fromActivityEvent?.activity?.currentStepLabel, 'Rodando biome')
   // Pending reconstruído sem texto não injeta bolha vazia do usuário na lista.
   assert.deepEqual(buildDisplayMessages('room-reload', [], fromActivityEvent), [])
+})
+
+const message = (id, fromAgent, toAgent, text) => ({ id, roomId: 'r', fromAgent, toAgent, text, activity: null, usage: null, createdAt: id })
+const shell = (callId, status) => ({ callId, name: 'Bash', category: 'command', target: 'npm test', status })
+
+test('mensagem no meio do turno começa outro trecho e mantém a ordem da conversa', () => {
+  const [asked, recap, question, answer] = [
+    message(1, 'user', 'Ember', 'Corrija'),
+    message(2, 'ember', 'user', 'Editei o arquivo'),
+    message(3, 'user', 'Ember', 'Travou?'),
+    message(4, 'ember', 'user', 'Pronto'),
+  ]
+  const first = confirmPendingUserMessage([], createPendingTurn('Corrija', target, 1000), asked, 1100)
+  assert.equal(first.pending.startedAt, 1000, 'a mensagem que abre o turno não reinicia o relógio')
+  const working = applySpeakerActivity(first.pending, ember, { tools: [shell('a', 'running')] }, target, 5000)
+  assert.equal(working.activityAt, 5000)
+
+  const steered = confirmPendingUserMessage([asked, recap], working, question, 9000)
+  assert.equal(steered.pending.startedAt, 9000)
+  assert.equal(steered.pending.activityAt, 9000)
+  assert.equal(waitsToReadMessage(steered.pending), true)
+  assert.equal(waitsToReadMessage(applySpeakerActivity(steered.pending, ember, { tools: [shell('a', 'ok')] }, target)), false)
+  assert.equal(waitsToReadMessage(applySpeakerActivity(steered.pending, ember, { tools: [shell('a', 'running')], userReply: 'Não' }, target)), false)
+
+  const done = completeTurnMessages(steered.messages, { userMessage: asked, assistantMessage: answer, error: null })
+  assert.deepEqual(done.map((entry) => entry.id), [1, 2, 3, 4])
+})
+
+test('enviar agora mantém a ordem quando o turno falha e quando a tela recarrega', () => {
+  const asked = message(1, 'user', 'Ember', 'Crie um projeto')
+  const correction = message(2, 'user', 'Ember', 'No vokia*')
+
+  const failed = completeTurnMessages([asked, correction], { userMessage: asked, assistantMessage: null, error: 'falhou' })
+  assert.deepEqual(failed.map((entry) => entry.id), [1, 2])
+
+  const running = { roomId: 'r', text: asked.text, cwdOverride: null, executionMode: null, agentId: 'ember', agentName: 'Ember', providerId: null, model: null, startedAt: 1000 }
+  const reopened = buildDisplayMessages('r', [asked, correction], hydratePendingTurn(running, target))
+  assert.deepEqual(reopened.map((entry) => entry.id), [1, 2])
+})
+
+test('com agentes em paralelo só o que recebeu a mensagem começa outro trecho', () => {
+  const lumen = { ...target, targetAgentId: 'lumen', targetAgentName: 'Lumen' }
+  const argo = { ...target, targetAgentId: 'argo', targetAgentName: 'Argo' }
+  const pending = startBranch(startBranch(undefined, lumen, target, 1000), argo, target, 1000)
+  const [first, second] = speakingTurns(confirmPendingUserMessage([], pending, message(9, 'user', 'Lumen', 'Travou?'), 7000).pending)
+  assert.deepEqual([first.startedAt, second.startedAt], [7000, 1000])
 })
 
 test('agentes em paralelo aparecem cada um com a própria atividade e quem delegou volta quando terminam', () => {

@@ -6,11 +6,11 @@ use tauri::{AppHandle, Emitter, Manager};
 use crate::agents::{Agent, AgentRegistry};
 use crate::db::{DbState, EphemeralMessage};
 use crate::i18n::{self, locale_from_app};
-use crate::orchestrator::ephemeral_progress::{resume_prompt, settle_unfinished_turn};
+use crate::orchestrator::ephemeral_progress::{publish_recap, resume_prompt, settle_unfinished_turn, whole_turn};
 use crate::orchestrator::ephemeral_routing::find_explicit_mention;
 use crate::orchestrator::ephemeral_runtime::{
-    clear_ephemeral_in_flight, discard_interrupted_ephemeral_turn, list_active_ephemeral_turns_state,
-    list_interrupted_ephemeral_turns_state, mark_ephemeral_in_flight, steer_ephemeral_instance,
+    clear_ephemeral_in_flight, discard_interrupted_ephemeral_turn, find_steer_target,
+    list_active_ephemeral_turns_state, list_interrupted_ephemeral_turns_state, mark_ephemeral_in_flight,
     take_interrupted_ephemeral_turn, InFlightEphemeralTurn,
 };
 use crate::permissions::{ExecutionMode, ExecutionOrigin};
@@ -21,6 +21,8 @@ use super::{
     EphemeralTurnFinishedEvent, EphemeralTurnResult, EphemeralUserMessageEvent,
     EPHEMERAL_TURN_FINISHED_EVENT, EPHEMERAL_USER_MESSAGE_EVENT,
 };
+
+const RESUME_HISTORY_LIMIT: i64 = 200;
 
 #[derive(Deserialize)]
 #[serde(rename_all = "camelCase")]
@@ -145,10 +147,14 @@ pub async fn resume_ephemeral_turn(
     app: AppHandle,
     room_id: String,
 ) -> Result<EphemeralTurnResult, String> {
-    let progress = {
+    let (progress, history) = {
         let state = app.state::<DbState>();
         let db = state.require().map_err(|error| error.to_string())?;
-        db.ephemeral_progress(&room_id).map_err(|error| error.to_string())?
+        let progress = db.ephemeral_progress(&room_id).map_err(|error| error.to_string())?;
+        let history = db
+            .list_ephemeral_messages(&room_id, RESUME_HISTORY_LIMIT)
+            .map_err(|error| error.to_string())?;
+        (progress, history)
     };
     let Some(turn) = take_interrupted_ephemeral_turn(&app, &room_id) else {
         return Err(i18n::format(
@@ -158,7 +164,8 @@ pub async fn resume_ephemeral_turn(
         ));
     };
     let agent = turn.agent_name.as_deref().or(turn.agent_id.as_deref()).unwrap_or_default();
-    let prompt = resume_prompt(locale_from_app(&app), agent, &turn.text, &progress);
+    let (request, progress) = whole_turn(&history, &turn, progress);
+    let prompt = resume_prompt(locale_from_app(&app), agent, &request, &progress);
     resume_interrupted_ephemeral_turn(app, turn, prompt).await
 }
 
@@ -200,9 +207,7 @@ pub fn steer_ephemeral_turn_exec(
     let mentioned = (!room.is_direct_provider())
         .then(|| find_explicit_mention(&text, &room, team.as_ref()))
         .flatten();
-    let Some((agent_id, agent_name)) =
-        steer_ephemeral_instance(&args.room_id, mentioned.as_deref(), &text)
-    else {
+    let Some(target) = find_steer_target(&args.room_id, mentioned.as_deref()) else {
         return Ok(SteerEphemeralResult {
             delivered: false,
             target_agent_id: mentioned,
@@ -210,8 +215,19 @@ pub fn steer_ephemeral_turn_exec(
             user_message: None,
         });
     };
+    // Antes de entregar: depois disso o agente já pode responder, e a resposta entraria no trecho antigo.
+    publish_recap(app, db, &target.segment);
+    let speaker = target.segment.speaker();
+    if !target.send(i18n::format(locale, "ephemeral.steerPrompt", &[("text", &text)])) {
+        return Ok(SteerEphemeralResult {
+            delivered: false,
+            target_agent_id: Some(speaker.agent_id.clone()),
+            target_agent_name: Some(speaker.agent_name.clone()),
+            user_message: None,
+        });
+    }
     let user_message = db
-        .append_ephemeral_message(&args.room_id, USER, &agent_name, &text, None, None)
+        .append_ephemeral_message(&args.room_id, USER, &speaker.agent_name, &text, None, None)
         .map_err(|error| error.to_string())?;
     let _ = app.emit(
         EPHEMERAL_USER_MESSAGE_EVENT,
@@ -222,8 +238,8 @@ pub fn steer_ephemeral_turn_exec(
     );
     Ok(SteerEphemeralResult {
         delivered: true,
-        target_agent_id: Some(agent_id),
-        target_agent_name: Some(agent_name),
+        target_agent_id: Some(speaker.agent_id.clone()),
+        target_agent_name: Some(speaker.agent_name.clone()),
         user_message: Some(user_message),
     })
 }

@@ -2213,6 +2213,7 @@ mod orchestration_continuity {
                 tools: vec![tool("a")],
                 current_step_label: Some("Lendo".to_string()),
                 plan: Some(TurnPlan { explanation: None, steps: vec![step("1")] }),
+                user_reply: None,
             },
             TurnActivity {
                 thinking_ms: Some(50),
@@ -2220,6 +2221,7 @@ mod orchestration_continuity {
                 tools: vec![tool("b")],
                 current_step_label: Some(" ".to_string()),
                 plan: Some(TurnPlan { explanation: Some("porque".to_string()), steps: vec![step("2")] }),
+                user_reply: None,
             },
             TurnActivity {
                 thinking_text: Some("pensei C".to_string()),

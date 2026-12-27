@@ -20,6 +20,7 @@ mod emit;
 pub(crate) mod ephemeral_context;
 mod ephemeral_decision;
 pub(crate) mod ephemeral_direct;
+pub(crate) mod ephemeral_segment;
 mod ephemeral_session;
 pub(crate) mod instruction_excerpt;
 pub(crate) mod project_instructions;

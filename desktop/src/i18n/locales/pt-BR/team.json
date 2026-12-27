@@ -728,6 +728,8 @@
     "messageSending": "Enviando…",
     "agentSending": "Enviando…",
     "agentResponding": "Respondendo…",
+    "replyToYou": "Respondendo a você",
+    "messageWaitsCommand": "Mensagem entregue. {name} lê assim que o comando atual terminar.",
     "interruptedBy": "{name} foi interrompido",
     "resumeTurn": "Retomar",
     "stop": "Parar",
