@@ -6,8 +6,8 @@ import { projectColorOf } from '../../features/projects/projectColors'
 import ProjectIcon from '../../features/projects/ProjectIcon.vue'
 import { agentName } from '../../features/team/agents'
 import { relativeTime } from '../../features/workHub/sidebar/relativeTime'
-import { STATUS_LOOKS } from '../../features/workHub/sidebar/threadStatuses'
-import type { SidebarEntry } from '../../features/workHub/sidebar/useSidebarThreads'
+import { STATUS_LOOKS, WORKING_ICON_PATH } from '../../features/workHub/sidebar/threadStatuses'
+import { useSidebarThreads, type SidebarEntry } from '../../features/workHub/sidebar/useSidebarThreads'
 import UiIcon from '../../ui/UiIcon.vue'
 import UiUnreadPing from '../../ui/UiUnreadPing.vue'
 import { INK_FOCUS_CLASSES } from '../../ui/handDrawn'
@@ -28,8 +28,10 @@ const props = defineProps<{ entry: SidebarEntry; now: number; menuOpen?: boolean
 const emit = defineEmits<{ open: []; menu: [request: EntryMenuRequest] }>()
 
 const { t } = useI18n()
+const threads = useSidebarThreads()
 const moreButton = ref<HTMLElement>()
 
+const working = computed(() => threads.isWorking(props.entry))
 const look = computed(() => STATUS_LOOKS[props.entry.status])
 const actionsLabel = computed(() => t('team.threads.actionsAria', { title: props.entry.title }))
 const hint = computed(() => {
@@ -78,7 +80,10 @@ function onMoreClick(): void {
         </span>
       </span>
       <span :class="[ROW_TIME_CLASSES, TIME_SWAP_CLASSES, menuOpen && 'opacity-0']">
-        {{ entry.lastActivityAt > 0 ? relativeTime(entry.lastActivityAt, now) : '' }}
+        <span v-if="working" role="img" data-testid="sidebar-thread-working" class="flex justify-end text-accent" :aria-label="t('sidebar.agentWorking')" :title="t('sidebar.agentWorking')">
+          <UiIcon :path="WORKING_ICON_PATH" :size="STATUS_ICON_SIZE" class="motion-safe:animate-spin" />
+        </span>
+        <template v-else>{{ entry.lastActivityAt > 0 ? relativeTime(entry.lastActivityAt, now) : '' }}</template>
       </span>
     </button>
     <button

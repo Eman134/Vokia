@@ -2,10 +2,12 @@ import { computed } from 'vue'
 import { defineStore } from 'pinia'
 import { useNavigation } from '../../../shell/useNavigation'
 import { useUnread } from '../../channels/useUnread'
+import { belongsToThread } from '../../decisions/decisionThread'
 import { useAttention } from '../../decisions/useAttention'
 import { sortProjects } from '../../projects/projectOrder'
 import type { Project } from '../../projects/projectsApi'
 import { useProjects } from '../../projects/useProjects'
+import { useFeed } from '../../team/useFeed'
 import { usePtyTerminals } from '../../terminal/usePtyTerminals'
 import type { EphemeralRoom, GlobalActiveThread } from '../ephemeral/ephemeralApi'
 import { useEphemeral } from '../ephemeral/useEphemeral'
@@ -57,6 +59,7 @@ export const useSidebarThreads = defineStore('sidebarThreads', () => {
   const ephemeral = useEphemeral()
   const unread = useUnread()
   const attention = useAttention()
+  const feed = useFeed()
   const scope = useSidebarScope()
   const terminals = usePtyTerminals()
 
@@ -169,10 +172,24 @@ export const useSidebarThreads = defineStore('sidebarThreads', () => {
     return workHub.threads.filter((thread) => thread.statusGroup === 'in-progress' && (projectId === undefined || thread.projectId === projectId)).length
   }
 
+  // Turno de agente em andamento agora, não a coluna do card. Fica fora de `entries` para não refazer as listas a cada trecho da resposta.
+  function isWorking(entry: SidebarEntry): boolean {
+    if (entry.kind === 'room') return ephemeral.isSending(entry.room.id)
+    const { projectId, itemId } = entry.thread
+    return feed.running.some(
+      (run) =>
+        run.projectId === projectId &&
+        run.itemId !== undefined &&
+        belongsToThread(run.itemId, itemId) &&
+        // Parado à espera do usuário: quem sinaliza é o "precisa de você".
+        !(run.state === 'waiting' && entry.needsYou),
+    )
+  }
+
   function open(entry: SidebarEntry): void {
     if (entry.kind === 'thread') void workHub.openThread(entry.thread)
     else navigation.openRoom(entry.room.id)
   }
 
-  return { entries, hasUnread, orderedProjects, statusCounts, recent, sections, runningCount, open }
+  return { entries, hasUnread, orderedProjects, statusCounts, recent, sections, runningCount, isWorking, open }
 })
