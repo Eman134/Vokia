@@ -1,6 +1,6 @@
 [package]
 name = "vokia"
-version = "0.50.3"
+version = "0.50.4"
 edition = "2021"
 authors = ["Kayke (Eman134) <38622418+Eman134@users.noreply.github.com>"]
 homepage = "https://github.com/Eman134/Vokia"
