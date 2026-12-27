@@ -341,6 +341,24 @@ fn ramo_paralelo_que_falha_aparece_na_thread_e_na_sintese() {
     assert!(shown.contains(&("lumen".to_string(), ANSWER.to_string())), "{shown:?}");
 }
 
+#[test]
+fn erro_do_turno_fica_gravado_ate_um_turno_dar_certo() {
+    let world = world();
+    world.agent("flint", BACKUP_MODEL, BROKEN);
+    let room = world.room(&["flint"]);
+    let handle = world.app.handle();
+    let saved = || db(&world.app).list_ephemeral_room_errors().unwrap();
+
+    let failed = run(execute_ephemeral_turn(handle, message(&room, "@flint revise"), None)).unwrap();
+    let error = failed.error.expect("o turno quebrado devolve o erro");
+    assert_eq!(saved().iter().map(|e| (&e.room_id, &e.message)).collect::<Vec<_>>(), [(&room.id, &error)]);
+
+    world.agent("flint", BACKUP_MODEL, "");
+    let done = run(execute_ephemeral_turn(handle, message(&room, "@flint de novo"), None)).unwrap();
+    assert_eq!(done.error, None);
+    assert!(saved().is_empty());
+}
+
 fn record(app: &tauri::App, event: &str) -> Arc<Mutex<Vec<Value>>> {
     let seen: Arc<Mutex<Vec<Value>>> = Arc::default();
     let sink = seen.clone();

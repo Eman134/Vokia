@@ -60,6 +60,14 @@
         "description": "Sends a message immediately to the running agent instance in a Work Hub thread. Parameters: roomId, text. When a mention (@Agent) is present, delivers only to that agent's running instance. Returns { delivered, targetAgentId, targetAgentName, userMessage }.",
         "whenToUse": "To steer or immediately message an agent currently running in a thread."
       },
+      "list_ephemeral_room_errors": {
+        "description": "Lists the Work Hub thread errors not yet dismissed. No parameters. Returns [{ roomId, message }].",
+        "whenToUse": "To find which threads ended their last turn with a failure."
+      },
+      "set_ephemeral_room_error": {
+        "description": "Saves or dismisses a Work Hub thread's error notice. Parameters: roomId; optional: message (without it, the notice is dismissed). Returns no content.",
+        "whenToUse": "To dismiss a thread's error after handling it."
+      },
       "request_target": {
         "description": "Returns which agent instance would handle a request now and whether it is busy. Parameters: projectId, to; optional: itemId (the card stays on the instance already running it). Returns { agent, busy }; busy true means the request would queue on that instance.",
         "whenToUse": "To decide between sending immediately, steering the active turn (send_request with steer), or leaving the request queued."

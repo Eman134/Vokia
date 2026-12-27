@@ -431,7 +431,8 @@ impl Db {
         tx.execute("DELETE FROM ephemeral_messages WHERE room_id = ?1", [room_id])?;
         tx.execute("DELETE FROM ephemeral_sessions WHERE room_id = ?1", [room_id])?;
         tx.execute(
-            "UPDATE ephemeral_rooms SET last_activity_at = CAST(unixepoch('subsec') * 1000 AS INTEGER) WHERE id = ?1",
+            "UPDATE ephemeral_rooms SET last_error = NULL, \
+             last_activity_at = CAST(unixepoch('subsec') * 1000 AS INTEGER) WHERE id = ?1",
             [room_id],
         )?;
         tx.commit()?;

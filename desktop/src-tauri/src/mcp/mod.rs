@@ -228,6 +228,10 @@ mod search_workspace_tests;
 mod call_recap_tests;
 
 #[cfg(test)]
+#[path = "../../tests/mcp_thread_error_tests.rs"]
+mod thread_error_tests;
+
+#[cfg(test)]
 #[path = "../../tests/mcp_provider_commands_tests.rs"]
 mod provider_commands_tests;
 #[cfg(test)]

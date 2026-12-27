@@ -60,6 +60,14 @@
         "description": "Envia uma mensagem imediatamente para a instância rodando em uma thread do Work Hub. Parâmetros: roomId, text. Se houver menção (@Agente), entrega somente à instância rodando desse agente. Devolve { delivered, targetAgentId, targetAgentName, userMessage }.",
         "whenToUse": "Para corrigir ou enviar uma mensagem imediata a um agente já em execução numa thread."
       },
+      "list_ephemeral_room_errors": {
+        "description": "Lista os erros ainda não dispensados das threads do Work Hub. Sem parâmetros. Devolve [{ roomId, message }].",
+        "whenToUse": "Para saber quais threads terminaram o último turno com falha."
+      },
+      "set_ephemeral_room_error": {
+        "description": "Grava ou dispensa o aviso de erro de uma thread do Work Hub. Parâmetros: roomId; opcional: message (sem ela, o aviso é dispensado). Não devolve conteúdo.",
+        "whenToUse": "Para dispensar o erro de uma thread depois de tratá-lo."
+      },
       "request_target": {
         "description": "Diz qual instância do agente atenderia um pedido agora e se ela está ocupada. Parâmetros: projectId, to; opcional: itemId (o card fica com a instância que já o executa). Devolve { agent, busy }; busy true quer dizer que o pedido entraria na fila dessa instância.",
         "whenToUse": "Para decidir entre enviar já, corrigir o turno ativo (send_request com steer) ou deixar o pedido pendente na fila."

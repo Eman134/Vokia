@@ -16,6 +16,7 @@ use crate::orchestrator::ephemeral_runtime::{
 use crate::permissions::{ExecutionMode, ExecutionOrigin};
 use crate::state::AppState;
 
+use super::errors::record_turn_error;
 use super::room_turn::{RoomMessage, RoomTurn, USER};
 use super::{
     EphemeralTurnFinishedEvent, EphemeralTurnResult, EphemeralUserMessageEvent,
@@ -278,6 +279,7 @@ fn open_room_turn<'a>(app: &'a AppHandle, message: &mut RoomMessage) -> Result<R
 }
 
 fn emit_turn_finished(app: &AppHandle, room_id: &str, error: Option<String>, interrupted: Option<InFlightEphemeralTurn>) {
+    record_turn_error(app, room_id, error.as_deref());
     let _ = app.emit(
         EPHEMERAL_TURN_FINISHED_EVENT,
         EphemeralTurnFinishedEvent { room_id: room_id.to_string(), error, interrupted },
@@ -313,6 +315,8 @@ async fn run_room_turn(
             started_at: now_millis(),
         },
     );
+    // O erro anterior não pode reaparecer se o app fechar no meio deste turno.
+    record_turn_error(app, &room_id, None);
     let stop = turn.stop.clone();
     let mut result = turn.run(&message).await;
     let mut interrupted = None;

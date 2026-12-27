@@ -18,6 +18,8 @@ pub(super) const COMMANDS: &[CommandMeta] = &[
     write("team", "set_agent_paused", Project, schema_set_agent_paused),
     write("team", "stop_agent_turn", Project, schema_stop_agent_turn),
     confirm_by_user("team", "steer_ephemeral_turn", Global, schema_steer_ephemeral_turn),
+    read("team", "list_ephemeral_room_errors", Global, empty_object_schema),
+    write("team", "set_ephemeral_room_error", Global, schema_set_ephemeral_room_error),
     read("team", "request_target", Project, schema_request_target),
     read("team", "list_queued_requests", Global, empty_object_schema),
     write("team", "enqueue_queued_request", Project, schema_enqueue_queued_request),

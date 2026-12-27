@@ -25,6 +25,7 @@ import { useRoster } from '../../team/useRoster'
 import { useMinuteClock } from '../../../ui/useMinuteClock'
 import type { EphemeralMessage, EphemeralRuntimeTurn } from './ephemeralApi'
 import EphemeralAgentText from './EphemeralAgentText.vue'
+import EphemeralErrorBanner from './EphemeralErrorBanner.vue'
 import EphemeralInterruptedBlock from './EphemeralInterruptedBlock.vue'
 import EphemeralPendingBlock from './EphemeralPendingBlock.vue'
 import EphemeralQueuedList from './EphemeralQueuedList.vue'
@@ -64,6 +65,7 @@ const emit = defineEmits<{
   discardInterrupted: []
   removeQueued: [id: number]
   sendQueuedNow: [id: number]
+  dismissError: []
 }>()
 
 const { t } = useI18n()
@@ -386,12 +388,6 @@ const roomDecisions = computed(() =>
       @remove="emit('removeQueued', $event)"
     />
 
-    <p
-      v-if="turnError"
-      role="alert"
-      class="rounded-md border border-danger/40 bg-danger/10 px-3 py-2 text-caption text-danger whitespace-pre-wrap"
-    >
-      {{ turnError }}
-    </p>
+    <EphemeralErrorBanner v-if="turnError" :message="turnError" @dismiss="emit('dismissError')" />
   </div>
 </template>

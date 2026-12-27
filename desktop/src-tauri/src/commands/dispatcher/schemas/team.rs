@@ -14,6 +14,16 @@ pub(in crate::commands::dispatcher) fn schema_steer_ephemeral_turn(_locale: Loca
     )
 }
 
+pub(in crate::commands::dispatcher) fn schema_set_ephemeral_room_error(_locale: Locale) -> Value {
+    obj_schema(
+        json!({
+            "roomId": { "type": "string" },
+            "message": { "type": "string" },
+        }),
+        &["roomId"],
+    )
+}
+
 pub(in crate::commands::dispatcher) fn schema_list_agents(_locale: Locale) -> Value {
     obj_schema(json!({ "agent": { "type": "string" } }), &[])
 }

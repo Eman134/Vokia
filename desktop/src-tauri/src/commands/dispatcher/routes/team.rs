@@ -34,6 +34,10 @@ pub(super) async fn run(call: CommandCall<'_>) -> Result<Value, DispatchError> {
         "steer_ephemeral_turn" => {
             json_result(ephemeral::steer_ephemeral_turn_exec(app, parse_args(arguments)?))
         }
+        "list_ephemeral_room_errors" => json_result(ephemeral::list_ephemeral_room_errors_exec(app)),
+        "set_ephemeral_room_error" => {
+            json_result(ephemeral::set_ephemeral_room_error_exec(app, parse_args(arguments)?))
+        }
         "list_queued_requests" => json_result(team::list_queued_requests_exec(app)),
         "request_target" => json_result(team::request_target_exec(app, parse_args(arguments)?)),
         "enqueue_queued_request" => json_result(team::enqueue_queued_request_exec(

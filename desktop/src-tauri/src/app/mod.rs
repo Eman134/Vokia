@@ -119,6 +119,8 @@ pub(crate) fn run() {
             commands::ephemeral::list_interrupted_ephemeral_turns,
             commands::ephemeral::resume_ephemeral_turn,
             commands::ephemeral::discard_ephemeral_interrupted_turn,
+            commands::ephemeral::list_ephemeral_room_errors,
+            commands::ephemeral::set_ephemeral_room_error,
             commands::ephemeral::clear_ephemeral_messages,
             commands::ephemeral::discard_ephemeral_room,
             commands::ephemeral::promote_ephemeral_room,

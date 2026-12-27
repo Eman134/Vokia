@@ -35,7 +35,7 @@ interface EphemeralEventTargets {
   messagesByRoom: Ref<Record<string, EphemeralMessage[]>>
   pendingByRoom: Ref<Record<string, PendingEphemeralTurn>>
   interruptedByRoom: Ref<Record<string, EphemeralRuntimeTurn>>
-  errorByRoom: Ref<Record<string, string | null>>
+  showError: (roomId: string, error: string | null) => void
   fallbackTargetFor: (roomId: string) => PendingTurnTarget
   clearInterruptedTurn: (roomId: string) => void
   clearPendingTurn: (roomId: string) => void
@@ -44,7 +44,7 @@ interface EphemeralEventTargets {
 
 // Leva os eventos das threads avulsas ao estado da tela; cada um traz a thread e, quando fala um agente, quem é.
 export function useEphemeralEvents(targets: EphemeralEventTargets): void {
-  const { rooms, messagesByRoom, pendingByRoom, interruptedByRoom, errorByRoom } = targets
+  const { rooms, messagesByRoom, pendingByRoom, interruptedByRoom } = targets
   const unlisteners: UnlistenFn[] = []
   let disposed = false
 
@@ -88,7 +88,7 @@ export function useEphemeralEvents(targets: EphemeralEventTargets): void {
 
   function onTurnAgent({ roomId, agentId, agentName, providerId, model, branch }: EphemeralTurnAgentEvent): void {
     targets.clearInterruptedTurn(roomId)
-    if (!branch) errorByRoom.value = { ...errorByRoom.value, [roomId]: null }
+    if (!branch) targets.showError(roomId, null)
     const target = { targetAgentId: agentId, targetAgentName: agentName, providerId, model }
     const pending = pendingByRoom.value[roomId]
     if (branch) {
@@ -106,7 +106,7 @@ export function useEphemeralEvents(targets: EphemeralEventTargets): void {
 
   function onActivity({ roomId, agentId, agentName, activity }: EphemeralActivityEvent): void {
     targets.clearInterruptedTurn(roomId)
-    if (!pendingByRoom.value[roomId]) errorByRoom.value = { ...errorByRoom.value, [roomId]: null }
+    if (!pendingByRoom.value[roomId]) targets.showError(roomId, null)
     setPending(
       roomId,
       applySpeakerActivity(pendingByRoom.value[roomId], { agentId, agentName }, activity, targets.fallbackTargetFor(roomId)),
@@ -121,7 +121,7 @@ export function useEphemeralEvents(targets: EphemeralEventTargets): void {
   function onTurnFinished({ roomId, error, interrupted }: EphemeralTurnFinishedEvent): void {
     targets.clearPendingTurn(roomId)
     if (interrupted) interruptedByRoom.value = { ...interruptedByRoom.value, [roomId]: interrupted }
-    if (error) errorByRoom.value = { ...errorByRoom.value, [roomId]: error }
+    targets.showError(roomId, error)
     targets.drainQueue(roomId)
   }
 
