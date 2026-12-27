@@ -579,3 +579,56 @@ fn em_text_only_a_cli_roda_fora_da_pasta_do_app_e_sem_setting_sources() {
     let flag = args.iter().position(|arg| arg == "--setting-sources").expect("--setting-sources");
     assert_eq!(args[flag + 1], "");
 }
+
+#[test]
+fn com_mcp_em_projeto_define_mcp_tool_timeout_acima_do_max_timeout_do_shell() {
+    let fixture = mcp_fixture("mcp");
+    let config = fixture.session.config().expect("config");
+    let mcp_timeout = |command: &Command| {
+        command
+            .as_std()
+            .get_envs()
+            .find(|(name, _)| *name == OsStr::new("MCP_TOOL_TIMEOUT"))
+            .and_then(|(_, value)| value.map(|value| value.to_string_lossy().into_owned()))
+    };
+
+    assert!(crate::shell_runner::MCP_CLIENT_TOOL_TIMEOUT > crate::shell_runner::MAX_TIMEOUT);
+    let expected = crate::shell_runner::MCP_CLIENT_TOOL_TIMEOUT
+        .as_millis()
+        .to_string();
+
+    for mode in MODES {
+        let with_mcp = agent_command(
+            Path::new("claude"),
+            &[],
+            &["-p", "oi"],
+            "papel",
+            "sonnet",
+            Access::Project(project_access(mode)),
+            Some(config),
+        );
+        assert_eq!(mcp_timeout(&with_mcp).as_deref(), Some(expected.as_str()), "{mode:?}");
+
+        let without_mcp = agent_command(
+            Path::new("claude"),
+            &[],
+            &["-p", "oi"],
+            "papel",
+            "sonnet",
+            Access::Project(project_access(mode)),
+            None,
+        );
+        assert_eq!(mcp_timeout(&without_mcp), None, "{mode:?}");
+    }
+
+    let text_only = agent_command(
+        Path::new("claude"),
+        &[],
+        &["-p", "oi"],
+        "papel",
+        "haiku",
+        Access::TextOnly,
+        Some(config),
+    );
+    assert_eq!(mcp_timeout(&text_only), None);
+}

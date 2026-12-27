@@ -149,6 +149,37 @@ fn tempo_esgotado_encerra_o_processo_e_marca_erro() {
 }
 
 #[test]
+fn cancelar_execucao_no_meio_encerra_arvore_do_processo() {
+    let repo = repo();
+    let marker = repo.0.join("vivo.txt");
+    let script = "echo iniciado > vivo.txt; sleep 30; echo terminou >> vivo.txt";
+
+    run(async {
+        let handle = tokio::spawn({
+            let dir = repo.0.clone();
+            async move {
+                let _ = crate::shell_runner::run_with_env(&dir, script, Duration::from_secs(60), &[]).await;
+            }
+        });
+
+        let deadline = Instant::now() + Duration::from_secs(5);
+        while !marker.exists() {
+            assert!(Instant::now() < deadline, "o processo não iniciou a tempo");
+            tokio::time::sleep(Duration::from_millis(25)).await;
+        }
+
+        handle.abort();
+        let _ = handle.await;
+    });
+
+    // Se o drop guard não tivesse encerrado a árvore, `sleep 30` continuaria vivo.
+    // Damos uma pequena janela para o Windows liberar o arquivo após o taskkill /T /F.
+    let contents = std::fs::read_to_string(&marker).expect("arquivo marcador");
+    assert!(contents.contains("iniciado"), "{contents}");
+    assert!(!contents.contains("terminou"), "{contents}");
+}
+
+#[test]
 fn saida_grande_e_cortada_no_meio_mantendo_inicio_e_fim() {
     let world = world();
     let repo = repo();

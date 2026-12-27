@@ -15,6 +15,8 @@ use crate::silent_process::share_build_quota;
 
 pub const DEFAULT_TIMEOUT: Duration = Duration::from_secs(120);
 pub const MAX_TIMEOUT: Duration = Duration::from_secs(600);
+// Folga acima de `MAX_TIMEOUT` para o cliente MCP (Claude/Codex) não abortar aos 60 s padrão antes do servidor.
+pub const MCP_CLIENT_TOOL_TIMEOUT: Duration = Duration::from_secs(630);
 // Prioriza o final da saída (onde costumam estar erros e resumos de teste) mantendo o cabeçalho enxuto.
 pub const OUTPUT_HEAD_BYTES: u64 = 4 * 1024;
 pub const OUTPUT_TAIL_BYTES: u64 = 8 * 1024;
@@ -78,12 +80,14 @@ pub async fn run_with_env(
         },
         None => spawn(shell_command(command)?, dir, &capture, extra_env)?,
     };
+    let mut guard = ChildGuard { pid: child.id() };
     let ending = match timeout(limit, child.wait()).await {
-        Ok(status) => Ending::Exited(status.map_err(RunError::Wait)?),
+        Ok(status) => {
+            guard.disarm();
+            Ending::Exited(status.map_err(RunError::Wait)?)
+        }
         Err(_) => {
-            if let Some(pid) = child.id() {
-                kill_process_tree(pid);
-            }
+            guard.kill_now();
             let _ = child.wait().await;
             Ending::TimedOut
         }
@@ -180,6 +184,29 @@ fn read_capped(path: &Path) -> io::Result<Captured> {
         text: format!("{}\n…\n{}", String::from_utf8_lossy(&head), String::from_utf8_lossy(&tail)),
         omitted_bytes: size - OUTPUT_HEAD_BYTES - OUTPUT_TAIL_BYTES,
     })
+}
+
+// Garante o encerramento da árvore do processo se a requisição MCP for cancelada/dropada no meio.
+struct ChildGuard {
+    pid: Option<u32>,
+}
+
+impl ChildGuard {
+    fn disarm(&mut self) {
+        self.pid = None;
+    }
+
+    fn kill_now(&mut self) {
+        if let Some(pid) = self.pid.take() {
+            kill_process_tree(pid);
+        }
+    }
+}
+
+impl Drop for ChildGuard {
+    fn drop(&mut self) {
+        self.kill_now();
+    }
 }
 
 struct Capture {

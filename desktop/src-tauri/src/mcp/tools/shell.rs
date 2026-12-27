@@ -31,6 +31,14 @@ pub(super) struct ShellArgs {
     timeout_ms: Option<u64>,
 }
 
+struct AbortOnDrop(tauri::async_runtime::JoinHandle<Item>);
+
+impl Drop for AbortOnDrop {
+    fn drop(&mut self) {
+        self.0.abort();
+    }
+}
+
 enum Item {
     Ran(CommandOutcome),
     Denied(Option<String>),
@@ -64,15 +72,16 @@ pub(in crate::mcp) async fn call(app: &AppHandle, binding: &Binding, arguments: 
         .map(|command| {
             let (app, binding, shell, command) =
                 (app.clone(), binding.clone(), shell.clone(), command.clone());
-            tauri::async_runtime::spawn(async move {
+            AbortOnDrop(tauri::async_runtime::spawn(async move {
                 execute(&app, &binding, &shell, &command, limit).await
-            })
+            }))
         })
         .collect();
     let mut items = Vec::with_capacity(tasks.len());
-    for task in tasks {
+    for mut task in tasks {
         items.push(
-            task.await
+            (&mut task.0)
+                .await
                 .unwrap_or_else(|error| Item::Failed(error.to_string())),
         );
     }

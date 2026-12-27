@@ -59,6 +59,13 @@ pub(crate) fn build_command(
             "-c",
             &format!("mcp_servers.vokia.bearer_token_env_var=\"{MCP_TOKEN_ENV}\""),
         ]);
+        command.args([
+            "-c",
+            &format!(
+                "mcp_servers.vokia.tool_timeout_sec={}",
+                crate::shell_runner::MCP_CLIENT_TOOL_TIMEOUT.as_secs()
+            ),
+        ]);
         for server in session.external_servers() {
             add_external_server(&mut command, server);
         }

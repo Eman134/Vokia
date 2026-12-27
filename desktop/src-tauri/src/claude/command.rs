@@ -26,6 +26,8 @@ const NO_BUILTIN_TOOLS: &str = "";
 // Com a busca adiada a CLI gasta uma ida à API (ToolSearch) só para carregar o schema das ferramentas do Vokia.
 const TOOL_SEARCH_ENV: &str = "ENABLE_TOOL_SEARCH";
 const TOOL_SEARCH_OFF: &str = "false";
+// Sem isso o cliente MCP da CLI aborta chamadas longas (como `shell` com timeoutMs > 60 s) aos 60 s padrão.
+const MCP_TOOL_TIMEOUT_ENV: &str = "MCP_TOOL_TIMEOUT";
 // Ignora hooks e regras do usuário (um hook que reescreve o comando faz a regra não casar).
 const NO_SETTING_SOURCES: &str = "";
 // Ferramentas de arquivo com padrão de caminho ficam na pasta do projeto (cwd); a regra sem padrão libera qualquer caminho, inclusive Glob e Grep.
@@ -350,6 +352,12 @@ pub(crate) fn agent_command(
                 .args(["--max-turns", PROJECT_MAX_TURNS]);
             if let Some(mcp) = mcp {
                 command
+                    .env(
+                        MCP_TOOL_TIMEOUT_ENV,
+                        crate::shell_runner::MCP_CLIENT_TOOL_TIMEOUT
+                            .as_millis()
+                            .to_string(),
+                    )
                     .arg("--mcp-config")
                     .arg(mcp.path())
                     .arg("--strict-mcp-config");
