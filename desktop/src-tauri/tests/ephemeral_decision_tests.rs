@@ -24,29 +24,3 @@ fn linha_malformada_continua_visivel() {
     assert_eq!(text, reply);
     assert!(decision.is_none());
 }
-
-#[test]
-fn direct_fallback_decision_parses_choice_and_ignores_cancel() {
-    let payload = super::DirectFallbackPayload {
-        cwd_override: Some("C:/repo".into()),
-        choices: vec![super::DirectFallbackChoice {
-            label: "Usar Codex · gpt-5".into(),
-            cli: "codex".into(),
-            model: "gpt-5".into(),
-            reasoning_effort: Some("high".into()),
-        }],
-    };
-    let request = format!(
-        "{}{}",
-        super::DIRECT_FALLBACK_PREFIX,
-        serde_json::to_string(&payload).unwrap()
-    );
-    assert!(super::is_direct_fallback_decision(&request));
-    assert!(super::parse_direct_fallback_answer(&request, "Cancelar").is_none());
-    let resolved = super::parse_direct_fallback_answer(&request, "Usar Codex · gpt-5")
-        .expect("choice");
-    assert_eq!(resolved.choice.cli, "codex");
-    assert_eq!(resolved.choice.model, "gpt-5");
-    assert_eq!(resolved.choice.reasoning_effort.as_deref(), Some("high"));
-    assert_eq!(resolved.cwd_override.as_deref(), Some("C:/repo"));
-}

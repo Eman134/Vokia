@@ -137,6 +137,7 @@ async fn exchange_turns(
         },
         project_context: &context,
         request,
+        original_request: raw_request,
         user_request: user_authored.then_some(raw_request),
         item_id,
         channel_id,

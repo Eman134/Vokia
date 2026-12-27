@@ -1,6 +1,7 @@
 // Falhas cobertas: thread parando no primeiro limite em vez de passar ao provedor reserva; ramo paralelo que falha sumindo
 // da conversa; parada que deixa rodar os ramos na fila; modo da thread valendo fora dela; thread rodando com mais
 // permissão que o projeto; turno cortado perdendo o texto e as ferramentas do agente; retomada sem saber o que já foi feito;
+// thread usando um perfil que a tela de Agentes não mostra; cadeia esgotada encerrando sem oferecer outro provedor;
 // anexo de thread apagado como rascunho na abertura seguinte; atividade da thread vazando para o projeto ou sem dono.
 use std::collections::BTreeSet;
 use std::path::PathBuf;
@@ -18,16 +19,19 @@ use super::{
     EPHEMERAL_ACTIVITY_EVENT, EPHEMERAL_BRANCH_FINISHED_EVENT, EPHEMERAL_TURN_AGENT_EVENT,
     EPHEMERAL_USER_MESSAGE_EVENT,
 };
+use crate::agents::{Agent, AgentRegistry};
 use crate::attachments;
 use crate::db::{
     Db, DbState, EphemeralMember, EphemeralMessage, EphemeralRoom, ImportStrategy, NewEphemeralRoom, NewProject,
-    EPHEMERAL_RUN_INTERRUPTED,
+    EPHEMERAL_RUN_INTERRUPTED, SETTING_ACTIVE_LLM,
 };
 use crate::events::EVENT_NAME;
 use crate::mcp::support::{build_app, run, use_fake_claude, FakeCli};
 use crate::orchestrator::ephemeral_runtime::{restore_ephemeral_runtime, stop_ephemeral_turn};
+use crate::orchestrator::{answer_decision, handle_request};
 use crate::permissions::{ExecutionMode, ExecutionOrigin};
-use crate::state::AppState;
+use crate::providers::ProviderRegistry;
+use crate::state::{AppState, RequestContext};
 
 const LIMITED_MODEL: &str = "haiku";
 const BACKUP_MODEL: &str = "opus";
@@ -66,7 +70,9 @@ impl Drop for World {
 
 // A CLI falsa registra cada chamada e reage aos argumentos: modelo no limite, agente lento ou agente quebrado.
 fn cli_source(log: &std::path::Path) -> String {
-    let ok = json!({ "type": "result", "subtype": "success", "result": ANSWER, "is_error": false }).to_string();
+    let ok = json!({ "type": "result", "subtype": "success", "result": ANSWER, "is_error": false,
+        "usage": { "input_tokens": 1, "output_tokens": 1 } })
+    .to_string();
     let limit = json!({ "type": "result", "is_error": true, "api_error_status": 429, "result": "You've hit your limit" }).to_string();
     let partial = json!({ "type": "assistant", "message": { "content": [
         { "type": "text", "text": PARTIAL_TEXT },
@@ -156,11 +162,33 @@ fn db(app: &tauri::App) -> &Db {
 }
 
 impl World {
+    // O mesmo cadastro da tela de Agentes, que é o que vale para a equipe e para as threads.
     fn agent(&self, slug: &str, model: &str, instructions: &str) {
-        let fallback = json!([{ "cli": "claude", "model": BACKUP_MODEL }]);
+        self.save_agent(slug, model, json!([{ "cli": "claude", "model": BACKUP_MODEL }]), instructions);
+    }
+
+    fn agent_without_backup(&self, slug: &str, model: &str) {
+        self.save_agent(slug, model, json!([]), "");
+    }
+
+    fn save_agent(&self, slug: &str, model: &str, fallback: Value, instructions: &str) {
+        let draft = serde_json::from_value(json!({
+            "name": slug, "role": "Dev", "avatar": slug, "cli": "claude", "model": model,
+            "followDefaultLlm": false, "fallback": fallback, "command": "",
+        }))
+        .unwrap();
+        let registry = self.app.state::<AgentRegistry>();
+        let providers = self.app.state::<ProviderRegistry>();
+        let saved = match registry.team().unwrap().named(slug) {
+            Some(id) => registry.update(&id, &draft, &providers).unwrap(),
+            None => registry.create(&draft, &providers).unwrap(),
+        };
+        registry.set_instructions(&saved.id, instructions).unwrap();
+    }
+
+    fn project_profile(&self, slug: &str, model: &str) {
         let bundle = json!({ "schema": "vokia/agent@1", "payload": {
             "slug": slug, "name": slug, "cli": "claude", "model": model, "followDefaultLlm": false,
-            "backupMode": "custom", "fallback": fallback, "extraInstructions": instructions,
         } });
         db(&self.app)
             .apply_import_bundle(self.project, &bundle.to_string(), ImportStrategy::Overwrite)
@@ -195,6 +223,11 @@ impl World {
 
     fn calls(&self) -> Vec<String> {
         std::fs::read_to_string(&self.log).unwrap_or_default().lines().map(str::to_string).collect()
+    }
+
+    // Sem as sondagens de versão da CLI.
+    fn turns(&self) -> Vec<String> {
+        self.calls().into_iter().filter(|call| call.contains("--model ")).collect()
     }
 
     fn replies(&self, room: &EphemeralRoom) -> Vec<(String, String)> {
@@ -623,4 +656,129 @@ fn enviar_agora_com_mencao_entrega_para_instancia_rodando_e_ignora_agente_inativ
         emitted.lock().unwrap().iter().any(|t| t == "Está travado? @flint"),
         "o evento ephemeral:user-message deve ser emitido ao entregar"
     );
+}
+
+struct Asked {
+    id: u64,
+    agent: Agent,
+    room_id: Option<String>,
+    options: Vec<String>,
+}
+
+impl World {
+    fn main_provider_model(&self, model: &str) {
+        let target = json!({ "cli": "claude", "model": model }).to_string();
+        db(&self.app).save_setting(SETTING_ACTIVE_LLM, &target).unwrap();
+    }
+
+    fn pending_decision(&self) -> Option<Asked> {
+        let state = self.app.state::<AppState>();
+        let decisions = state.decisions.lock().unwrap();
+        decisions.iter().next().map(|(id, decision)| Asked {
+            id: *id,
+            agent: decision.agent.clone(),
+            room_id: decision.room_id.clone(),
+            options: decision.options.clone(),
+        })
+    }
+
+    fn answer(&self, id: u64, answer: &str) {
+        let state = self.app.state::<AppState>();
+        run(answer_decision(self.app.handle(), &state, id, answer)).unwrap();
+    }
+
+    fn accept_switch(&self) {
+        let decision = self.pending_decision().expect("pergunta se continua em outro provedor");
+        let option = decision.options.iter().find(|option| option.contains(BACKUP_MODEL));
+        let option = option.unwrap_or_else(|| panic!("o provedor principal é oferecido: {:?}", decision.options));
+        self.answer(decision.id, option);
+    }
+
+    fn wait_for_call_with(&self, model: &str) {
+        let waited = Instant::now();
+        while !self.calls().iter().any(|call| call.contains(&format!("--model {model}"))) {
+            assert!(waited.elapsed() < STOP_DEADLINE, "a resposta retomada não chamou {model}: {:?}", self.calls());
+            std::thread::sleep(Duration::from_millis(50));
+        }
+    }
+
+    fn wait_for_reply(&self, room: &EphemeralRoom) {
+        let waited = Instant::now();
+        while !self.replies(room).iter().any(|(_, text)| text == ANSWER) {
+            assert!(waited.elapsed() < STOP_DEADLINE, "sem resposta: {:?}", self.replies(room));
+            std::thread::sleep(Duration::from_millis(50));
+        }
+    }
+}
+
+#[test]
+fn thread_usa_o_provedor_do_cadastro_de_agentes_e_nao_o_do_perfil_do_projeto() {
+    let world = world();
+    world.agent_without_backup("flint", BACKUP_MODEL);
+    world.project_profile("flint", LIMITED_MODEL);
+    let room = world.room(&["flint"]);
+
+    let result = run(execute_ephemeral_turn(world.app.handle(), message(&room, "@flint oi"), None)).unwrap();
+
+    assert_eq!(result.error, None);
+    let calls = world.calls();
+    assert!(calls.iter().all(|call| call.contains(&format!("--model {BACKUP_MODEL}"))), "{calls:?}");
+}
+
+#[test]
+fn thread_sem_reserva_pergunta_antes_de_continuar_no_provedor_principal() {
+    let world = world();
+    world.agent_without_backup("flint", LIMITED_MODEL);
+    world.main_provider_model(BACKUP_MODEL);
+    let room = world.room(&["flint"]);
+    let handle = world.app.handle();
+
+    run(execute_ephemeral_turn(handle, message(&room, "@flint revise"), None)).unwrap();
+
+    let decision = world.pending_decision().expect("pergunta se continua em outro provedor");
+    assert_eq!(decision.room_id.as_deref(), Some(room.id.as_str()));
+    assert_eq!(world.turns().len(), 1, "nada roda no outro provedor sem a resposta");
+
+    // Recusada a troca, o pedido seguinte encontra a cadeia esgotada e pergunta de novo sem chamar a CLI.
+    world.answer(decision.id, decision.options.last().unwrap());
+    run(execute_ephemeral_turn(handle, message(&room, "@flint tente de novo"), None)).unwrap();
+    assert_eq!(world.turns().len(), 1);
+    world.accept_switch();
+    world.wait_for_reply(&room);
+
+    let state = world.app.state::<AppState>();
+    let overrides: Vec<_> = state.temporary_overrides.lock().unwrap().values().cloned().collect();
+    assert_eq!(overrides.len(), 1, "o desvio fica visível como temporário");
+    assert_eq!((overrides[0].original_model.as_str(), overrides[0].model.as_str()), (LIMITED_MODEL, BACKUP_MODEL));
+    let waited = Instant::now();
+    loop {
+        let messages = db(&world.app).list_ephemeral_messages(&room.id, 100).unwrap();
+        let usage = messages.iter().filter(|m| m.text == ANSWER).find_map(|m| m.usage.clone());
+        if let Some(usage) = usage {
+            assert_eq!(serde_json::from_str::<Value>(&usage).unwrap()["isFallback"], true, "{usage}");
+            break;
+        }
+        assert!(waited.elapsed() < STOP_DEADLINE, "{messages:?}");
+        std::thread::sleep(Duration::from_millis(50));
+    }
+}
+
+#[test]
+fn equipe_sem_reserva_pergunta_antes_de_continuar_no_provedor_principal() {
+    let world = world();
+    world.agent_without_backup("flint", LIMITED_MODEL);
+    world.main_provider_model(BACKUP_MODEL);
+    let state = world.app.state::<AppState>();
+    let flint = Agent::from_stored("flint").unwrap();
+    let context = RequestContext::new(None, None, None);
+
+    let _ = run(handle_request(world.app.handle(), &state, "revise o texto", flint.clone(), world.project, context));
+
+    assert_eq!(world.turns().len(), 1, "nada roda no outro provedor sem a resposta");
+    let decision = world.pending_decision().expect("pergunta se continua em outro provedor");
+    assert_eq!((decision.agent, decision.room_id), (flint, None));
+    world.accept_switch();
+    world.wait_for_call_with(BACKUP_MODEL);
+    assert!(world.calls().last().unwrap().contains(&format!("--model {BACKUP_MODEL}")));
+    assert!(world.pending_decision().is_none());
 }

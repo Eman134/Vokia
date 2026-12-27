@@ -81,28 +81,22 @@ pub(crate) fn resolve_member(
         let pid = room_member.and_then(|m| m.project_id).or(room.project_id)?;
         db.read_project_agent(pid, &canonical_id).ok().flatten()
     });
-    let instructions = project_profile
-        .as_ref()
-        .into_iter()
-        .chain(team_profile)
-        .map(|p| p.extra_instructions.as_str())
-        .find(|text| !text.trim().is_empty())
-        .unwrap_or_default()
-        .to_string();
+    // O cadastro da tela de Agentes é o mesmo da equipe; o perfil do projeto só cobre quem não está nele.
+    let sources = team_profile.or(project_profile.as_ref());
+    let instructions = sources
+        .map(|p| p.extra_instructions.clone())
+        .unwrap_or_default();
 
     // Provedor e modelo saem da mesma fonte: o modelo de um perfil não existe na CLI de outro.
     // A sala só se impõe ao perfil quando fixou um modelo; o provedor sozinho é apenas o padrão dela.
     let room_fixed_model = is_room_primary && non_blank(room.model.as_deref()).is_some();
-    let configured = project_profile
-        .as_ref()
-        .into_iter()
-        .chain(team_profile)
-        .find(|p| p.has_own_llm())
+    let configured = sources
+        .filter(|p| p.has_own_llm())
         .filter(|_| !room_fixed_model);
     let mut profile = match (configured, non_blank(room.provider_id.as_deref())) {
         (Some(profile), _) => profile.clone(),
         (None, provider) => {
-            let base = project_profile.as_ref().or(team_profile).cloned();
+            let base = sources.cloned();
             let provider = provider.unwrap_or_default();
             let model = non_blank(room.model.as_deref()).unwrap_or_default();
             match base {

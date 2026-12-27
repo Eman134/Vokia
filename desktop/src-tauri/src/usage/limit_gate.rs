@@ -121,6 +121,13 @@ impl UsageLimitGate {
         false
     }
 
+    pub fn active_limit(&mut self, provider_id: &str, now_ms: u64) -> Option<LimitEntry> {
+        self.limits
+            .values()
+            .find(|entry| entry.provider_id == provider_id && now_ms < entry.release_at_ms)
+            .cloned()
+    }
+
     pub fn register_return(&mut self, entry: UsageLimitReturn) {
         self.returns.insert(entry.agent.clone(), entry);
     }

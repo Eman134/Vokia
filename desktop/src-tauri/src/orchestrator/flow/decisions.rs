@@ -2,7 +2,7 @@ use tauri::{AppHandle, Manager};
 
 use crate::agents::Agent;
 use crate::commands::ephemeral::{
-    resume_ephemeral_after_fallback, resume_ephemeral_from_decision, DecisionReply,
+    resume_ephemeral_from_decision, DecisionReply,
 };
 use crate::db::{DbError, DbState};
 use crate::events::DecisionKind;
@@ -14,11 +14,13 @@ use super::super::error::{FlowError, RequestOutcome};
 use super::super::project_context::project_id_from_choice;
 use super::super::validation::{self, VALIDATION_RETURN};
 use super::super::{
-    advisor, checkpoint, command_consent, decision_store, economy, ephemeral_decision,
+    advisor, checkpoint, command_consent, decision_store, economy,
     firecrawl_consent, plan_approval, pr_watch, questionnaire, task_card,
 };
+use super::super::fallback::is_switch_decision;
 use super::fast_path::{promote_fast_path, wants_promotion};
 use super::intake::{handle_request, release_held};
+use super::provider_switch::switch_provider;
 use super::rules::{answers_without_motive, reply_answers_options};
 
 const DECISION_ANSWERED: &str = "decision_answered";
@@ -27,7 +29,7 @@ const ORIGINAL_REQUEST_MAX_CHARS: usize = 1500;
 
 // Cada tipo de decisão tem um destino próprio para a resposta; a ordem de `classify` decide quem reconhece primeiro.
 enum DecisionRoute {
-    DirectFallback(String),
+    ProviderSwitch,
     Ephemeral(String),
     Checkpoint,
     Validation,
@@ -50,12 +52,10 @@ impl DecisionRoute {
     ) -> Result<Self, FlowError> {
         let has_own_effect = decision.kind == DecisionKind::Plano || command_consent::is_pending(state, id)?;
         let room_id = decision.room_id.clone().filter(|_| !has_own_effect);
-        let route = if let Some(room_id) = room_id {
-            if ephemeral_decision::is_direct_fallback_decision(&decision.request) {
-                Self::DirectFallback(room_id)
-            } else {
-                Self::Ephemeral(room_id)
-            }
+        let route = if is_switch_decision(&decision.request) {
+            Self::ProviderSwitch
+        } else if let Some(room_id) = room_id {
+            Self::Ephemeral(room_id)
         } else if checkpoint::is_checkpoint(&decision.request) {
             Self::Checkpoint
         } else if decision.kind == DecisionKind::Validacao {
@@ -156,28 +156,7 @@ async fn apply_decision_answer(
         result
     };
     match route {
-        DecisionRoute::DirectFallback(room_id) => {
-            if let Some(resolved) = ephemeral_decision::parse_direct_fallback_answer(&decision.request, answer) {
-                let db_state = app.state::<DbState>();
-                let db = db_state.require()?;
-                db.update_ephemeral_room_model(
-                    &room_id,
-                    Some(&resolved.choice.cli),
-                    Some(&resolved.choice.model),
-                    resolved.choice.reasoning_effort.as_deref(),
-                )?;
-                let app_handle = app.clone();
-                tauri::async_runtime::spawn(async move {
-                    let _ = resume_ephemeral_after_fallback(
-                        app_handle,
-                        room_id,
-                        resolved.cwd_override,
-                    )
-                    .await;
-                });
-            }
-            settled(Ok(()))
-        }
+        DecisionRoute::ProviderSwitch => settled(switch_provider(app, state, decision, answer).await),
         DecisionRoute::Ephemeral(room_id) => {
             if firecrawl_consent::is_consent(&decision) {
                 firecrawl_consent::apply_answer(app, answer)?;

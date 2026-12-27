@@ -490,6 +490,7 @@
     "providerDisabled": "O provedor selecionado ({provider}) está desativado ou não está configurado.",
     "fallbackAskTitle": "Modelo indisponível — trocar para outro?",
     "fallbackAskDetail": "{provider} ({model}) não pôde responder ({reason}). Escolha outro modelo para continuar ou cancele para manter o atual.",
+    "fallbackAskAgentDetail": "{agent} parou: {provider} ({model}) não pôde responder ({reason}). Quer continuar em outro provedor? O pedido é reenviado do início.",
     "fallbackUseOption": "Usar {provider} · {model}",
     "fallbackCancel": "Cancelar"
   },

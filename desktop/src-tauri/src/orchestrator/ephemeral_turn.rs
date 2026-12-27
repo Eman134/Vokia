@@ -103,7 +103,7 @@ async fn run_member(
     if request.direct_provider {
         let candidate = resolve_direct_candidate(&request.member.profile, &providers, locale)?;
         runner.console.started();
-        let result = runner.run_direct(&candidate, &providers).await;
+        let result = runner.run_direct(&candidate).await;
         runner.console.finished(&result);
         return result;
     }
@@ -125,6 +125,9 @@ async fn run_member(
     runner.console.started();
     let mut failover = Failover::new(app, &state, &agent, &profile, global_active.as_ref());
     let result = runner.first_reply(&candidates, &mut failover).await;
+    if let Err(error) = &result {
+        runner.ask_where_to_continue(&failover, candidates.is_empty(), error);
+    }
     runner.console.finished(&result);
     result
 }

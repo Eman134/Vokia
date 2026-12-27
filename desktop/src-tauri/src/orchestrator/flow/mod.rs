@@ -13,6 +13,7 @@ mod job_queue;
 mod lifecycle;
 mod metrics;
 mod parallel;
+mod provider_switch;
 mod persist;
 mod replica_delegation;
 mod restore;

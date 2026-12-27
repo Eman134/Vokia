@@ -3,7 +3,7 @@ use std::time::{SystemTime, UNIX_EPOCH};
 use serde::{Deserialize, Serialize};
 use tauri::{AppHandle, Emitter, Manager};
 
-use crate::agents::AgentRegistry;
+use crate::agents::{Agent, AgentRegistry};
 use crate::db::{DbState, EphemeralMessage};
 use crate::i18n::{self, locale_from_app};
 use crate::orchestrator::ephemeral_progress::{resume_prompt, settle_unfinished_turn};
@@ -77,9 +77,11 @@ pub(crate) async fn resume_ephemeral_from_decision(
     execute_ephemeral_turn(&app, message, None).await
 }
 
+// Reenvia o que o agente que parou tinha recebido: a mensagem do usuário ou o pedido delegado a ele.
 pub(crate) async fn resume_ephemeral_after_fallback(
     app: AppHandle,
     room_id: String,
+    agent: Option<Agent>,
     cwd_override: Option<String>,
 ) -> Result<EphemeralTurnResult, String> {
     let db_state = app.state::<DbState>();
@@ -87,22 +89,29 @@ pub(crate) async fn resume_ephemeral_after_fallback(
     let messages = db
         .list_ephemeral_messages(&room_id, 24)
         .map_err(|error| error.to_string())?;
-    let last_user_text = messages
+    let name = agent.as_ref().and_then(|agent| {
+        let team = app.try_state::<AgentRegistry>()?.team().ok()?;
+        Some(team.name_of(agent).to_string())
+    });
+    let received = |to: &str| {
+        agent.as_ref().is_some_and(|agent| to.eq_ignore_ascii_case(agent.as_str()))
+            || name.as_deref().is_some_and(|name| to.eq_ignore_ascii_case(name))
+    };
+    let request = messages
         .iter()
         .rev()
-        .find(|m| m.from_agent == "user")
-        .map(|m| m.text.clone())
+        .find(|message| received(&message.to_agent))
+        .or_else(|| messages.iter().rev().find(|message| message.from_agent == USER))
+        .map(|message| message.text.clone())
         .unwrap_or_default();
-    if last_user_text.trim().is_empty() {
+    if request.trim().is_empty() {
         return Err(i18n::text(locale_from_app(&app), "ephemeral.emptyMessage").to_string());
     }
-    let message = RoomMessage {
-        room_id,
-        text: last_user_text,
-        prompt: None,
-        cwd_override,
-        recorded: true,
+    let (text, prompt) = match &agent {
+        Some(agent) => (format!("@{agent} {request}"), Some(request)),
+        None => (request, None),
     };
+    let message = RoomMessage { room_id, text, prompt, cwd_override, recorded: true };
     execute_ephemeral_turn(&app, message, None).await
 }
 

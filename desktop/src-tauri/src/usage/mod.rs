@@ -272,6 +272,11 @@ impl UsageEngine {
         gate.mark_reached(provider_id, model, resets_at_secs, now_ms)
     }
 
+    pub fn active_limit(&self, provider_id: &str, now_ms: u64) -> Option<LimitEntry> {
+        let mut gate = self.limit_gate.lock().unwrap_or_else(|e| e.into_inner());
+        gate.active_limit(provider_id, now_ms)
+    }
+
     pub fn register_limit_return(&self, entry: UsageLimitReturn) {
         let mut gate = self.limit_gate.lock().unwrap_or_else(|e| e.into_inner());
         gate.register_return(entry);

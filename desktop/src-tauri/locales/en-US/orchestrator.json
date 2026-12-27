@@ -490,6 +490,7 @@
     "providerDisabled": "The selected provider ({provider}) is disabled or not configured.",
     "fallbackAskTitle": "Model unavailable — switch to another?",
     "fallbackAskDetail": "{provider} ({model}) could not reply ({reason}). Choose another model to continue or cancel to keep the current one.",
+    "fallbackAskAgentDetail": "{agent} stopped: {provider} ({model}) could not reply ({reason}). Continue on another provider? The request is sent again from the start.",
     "fallbackUseOption": "Use {provider} · {model}",
     "fallbackCancel": "Cancel"
   },
