@@ -187,6 +187,11 @@ pub fn call(app: &AppHandle, binding: &Binding, name: &str, arguments: &Value) -
                     relations: args.relations,
                 },
             )?;
+            if let Ok(value) = serde_json::to_value(&res) {
+                if let Some(marker) = crate::commands::entity_card::memory_entity_card_from_json(&value) {
+                    binding.slot.lock().confirmations.push(marker);
+                }
+            }
             to_json(locale, &res)
         }),
         APP_COMMANDS_LIST => {

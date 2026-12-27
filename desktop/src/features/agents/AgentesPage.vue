@@ -16,6 +16,7 @@ import CopyFromProjectDialog from '../portability/CopyFromProjectDialog.vue'
 import ImportBundleDialog from '../portability/ImportBundleDialog.vue'
 import type { PortabilityKind } from '../portability/portabilityApi'
 import { useProjects } from '../projects/useProjects'
+import { useNavigation } from '../../shell/useNavigation'
 import { useProjectScopedLoad } from '../projects/useProjectScopedLoad'
 import { useRoster } from '../team/useRoster'
 import MapaPage from '../teammap/MapaPage.vue'
@@ -31,6 +32,7 @@ const GUIDE_POPOVER_CLASSES =
   'absolute right-0 top-full z-30 mt-1.5 flex w-80 max-w-[85vw] flex-col gap-2.5 rounded-md border border-line bg-surface p-3.5 text-caption text-ink shadow-paper'
 
 const { t } = useI18n()
+const navigation = useNavigation()
 const projects = useProjects()
 const roster = useRoster()
 const roles = useRoles()
@@ -107,6 +109,26 @@ watch(currentProjectId, () => {
   focusAgentId.value = null
   focusRoleName.value = null
 })
+
+watch(
+  () => navigation.pendingAgentId,
+  (id) => {
+    if (!id) return
+    const target = navigation.takePendingAgentId()
+    if (target) openAgent(target)
+  },
+  { immediate: true },
+)
+
+watch(
+  () => navigation.pendingRoleName,
+  (name) => {
+    if (!name) return
+    const target = navigation.takePendingRoleName()
+    if (target) openRole(target)
+  },
+  { immediate: true },
+)
 </script>
 
 <template>

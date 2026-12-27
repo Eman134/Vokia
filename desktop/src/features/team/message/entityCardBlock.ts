@@ -8,6 +8,7 @@ export type EntityCardType =
   | 'channel'
   | 'artifact_group'
   | 'agent'
+  | 'role'
   | 'project'
 
 export interface EntityCardPayload {
@@ -35,6 +36,7 @@ const VALID_TYPES = new Set<EntityCardType>([
   'channel',
   'artifact_group',
   'agent',
+  'role',
   'project',
 ])
 

@@ -41,6 +41,8 @@ export const useNavigation = defineStore('navigation', () => {
   const settingsOpen = ref(false)
   const pendingSettingsSection = ref<string | null>(null)
   const pendingCardId = ref<string | null>(null)
+  const pendingAgentId = ref<string | null>(null)
+  const pendingRoleName = ref<string | null>(null)
   const pendingMessageTarget = ref<PendingMessageTarget | null>(null)
   const pendingDiffTarget = ref<{ rootPath?: string | null; baseRef?: string | null; targetRef?: string | null } | null>(null)
   const projects = useProjects()
@@ -205,6 +207,28 @@ export const useNavigation = defineStore('navigation', () => {
     return id
   }
 
+  function openAgent(agentId: string): void {
+    pendingAgentId.value = agentId
+    goTo('agentes')
+  }
+
+  function takePendingAgentId(): string | null {
+    const id = pendingAgentId.value
+    pendingAgentId.value = null
+    return id
+  }
+
+  function openRole(roleName: string): void {
+    pendingRoleName.value = roleName
+    goTo('agentes')
+  }
+
+  function takePendingRoleName(): string | null {
+    const name = pendingRoleName.value
+    pendingRoleName.value = null
+    return name
+  }
+
   function openMessage(target: PendingMessageTarget): void {
     pendingMessageTarget.value = target
     openConversation()
@@ -247,6 +271,8 @@ export const useNavigation = defineStore('navigation', () => {
     settingsOpen,
     pendingSettingsSection,
     pendingCardId,
+    pendingAgentId,
+    pendingRoleName,
     pendingMessageTarget,
     pendingDiffTarget,
     workView,
@@ -269,6 +295,10 @@ export const useNavigation = defineStore('navigation', () => {
     takePendingSettingsSection,
     openCard,
     takePendingCardId,
+    openAgent,
+    takePendingAgentId,
+    openRole,
+    takePendingRoleName,
     openMessage,
     takePendingMessageTarget,
     openTriage,

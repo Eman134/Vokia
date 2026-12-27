@@ -4,7 +4,7 @@ use serde_json::{json, Value};
 use tauri::AppHandle;
 
 use crate::commands::dispatcher;
-use crate::commands::entity_card::artifact_entity_card_from_json;
+use crate::commands::entity_card::entity_card_for_command;
 use crate::i18n::{format, text, Locale};
 
 use super::agent_view;
@@ -12,7 +12,6 @@ use super::registry::{Binding, ToolRegistry};
 use super::tools;
 use super::SERVER_NAME;
 
-const CREATE_ARTIFACT_COMMAND: &str = "create_artifact";
 const JSONRPC_VERSION: &str = "2.0";
 const LATEST_PROTOCOL_VERSION: &str = "2025-06-18";
 const SUPPORTED_PROTOCOL_VERSIONS: [&str; 3] = ["2025-06-18", "2025-03-26", "2024-11-05"];
@@ -172,10 +171,12 @@ async fn dispatch_as_agent(
         arguments,
     )
     .await?;
-    if canonical == CREATE_ARTIFACT_COMMAND {
-        if let Some(marker) = outcome.as_ref().ok().and_then(artifact_entity_card_from_json) {
-            binding.slot.lock().confirmations.push(marker);
-        }
+    if let Some(marker) = outcome
+        .as_ref()
+        .ok()
+        .and_then(|value| entity_card_for_command(canonical, &requested, value))
+    {
+        binding.slot.lock().confirmations.push(marker);
     }
     Some(outcome.and_then(|value| agent_view::project(app, binding.project_id, canonical, &requested, value)))
 }

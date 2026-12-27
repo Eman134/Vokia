@@ -823,6 +823,7 @@
       "channel": "Canal",
       "artifact_group": "Grupo de artefatos",
       "agent": "Agente",
+      "role": "Papel",
       "project": "Projeto"
     },
     "savedBadge": {
@@ -835,6 +836,7 @@
       "channel": "Salvo em Conversas",
       "artifact_group": "Salvo em Artefatos",
       "agent": "Salvo em Agentes",
+      "role": "Salvo em Papéis",
       "project": "Salvo em Projetos"
     }
   },

@@ -62,7 +62,7 @@ const canCollapseConfirmations = computed(() => content.confirmationRows.value.l
   <CallRecapCard v-if="content.callRecap.value" :recap="content.callRecap.value" :scope="recapScope" />
   <div
     v-if="content.entityCards.value.length > 0"
-    class="mt-1.5 flex flex-wrap gap-2"
+    class="mt-1.5 flex flex-wrap gap-1.5"
     data-testid="agent-entity-cards"
   >
     <EntityMessageCard v-for="card in content.entityCards.value" :key="`${card.type}:${card.id}`" :card="card" />
