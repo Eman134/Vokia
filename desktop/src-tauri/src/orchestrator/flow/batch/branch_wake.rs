@@ -25,9 +25,8 @@ pub(super) fn wake_for_branch_completion(
     outcome: &BranchOutcome<'_>,
 ) -> bool {
     let locale = locale_from_app(app);
-    // O fluxo completo não devolve texto: a resposta dele é a última fala ao usuário na thread do card.
-    let flow_reply = outcome
-        .awaits_return
+    // O fluxo completo ou uma delegação serial não devolve texto no retorno da função: a resposta é a última fala ao usuário na thread do card.
+    let flow_reply = (outcome.awaits_return || outcome.serial_worker.is_some())
         .then(|| app.state::<DbState>().db().and_then(|db| db.last_card_reply(key.project_id, item).ok().flatten()))
         .flatten();
     let body = outcome

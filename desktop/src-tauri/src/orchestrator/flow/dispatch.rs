@@ -15,7 +15,7 @@ use crate::state::{
     MAX_DELEGATION_PING_SECS, MIN_DELEGATION_PING_SECS,
 };
 
-use super::super::emit::{emit_feed_note, now_millis};
+use super::super::emit::{emit_feed_note_scoped, now_millis};
 use super::super::error::FlowError;
 use super::super::runs::is_agent_paused;
 use super::super::{economy, task_card};
@@ -123,7 +123,15 @@ fn announce_worktree_wait(app: &AppHandle, project_id: i64, wait: &WorktreeWait)
         "orchestrator.worktreeWait",
         &[("item", &wait.item_id), ("max", &wait.max.to_string())],
     );
-    emit_feed_note(app, project_id, Speaker::from(leader), &text, now_millis()?)
+    emit_feed_note_scoped(
+        app,
+        project_id,
+        Speaker::from(leader),
+        &text,
+        now_millis()?,
+        None,
+        Some(&wait.item_id),
+    )
 }
 
 fn enqueue_waiting(state: &AppState, project_id: i64, waiting: WaitingDelegation) -> Result<(), FlowError> {

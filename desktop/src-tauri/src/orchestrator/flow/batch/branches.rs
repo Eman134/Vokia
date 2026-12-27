@@ -4,7 +4,7 @@ use crate::agents::{Agent, Team};
 use crate::events::Speaker;
 use crate::i18n::locale_from_app;
 use crate::orchestrator::emit::{
-    emit_feed_note,
+    emit_feed_note_scoped,
     now_millis,
 };
 use crate::orchestrator::error::FlowError;
@@ -84,6 +84,7 @@ pub(in crate::orchestrator) struct BranchOutcome<'a> {
     pub(in crate::orchestrator) planning: bool,
     pub(in crate::orchestrator) feedback: bool,
     pub(in crate::orchestrator) interrupted_by_user: bool,
+    pub(in crate::orchestrator) serial_worker: Option<&'a Agent>,
 }
 
 impl BranchOutcome<'_> {
@@ -112,7 +113,7 @@ pub(in crate::orchestrator) async fn release_branch(
     let wakes = !outcome.interrupted_by_user;
     if outcome.feedback {
         if wakes {
-            deliver_notice_feedback(app, team, key, &outcome);
+            finish_feedback_branch(app, state, team, key, &outcome).await;
         }
         return;
     }
@@ -161,8 +162,12 @@ pub(in crate::orchestrator) async fn release_branch(
         && !outcome.paused
         && planning_left_no_plan(app, state, key.project_id, item, &key.agent);
     let leader = resolve_card_leader(app, team, key.project_id, item, outcome.waiting_requester());
-    let base = base_agent(&key.agent);
+    let base = outcome.serial_worker.map(base_agent).unwrap_or_else(|| base_agent(&key.agent));
     let agent_name = team.name_of(&base);
+    let completion_key = outcome.serial_worker.map_or_else(
+        || key.clone(),
+        |worker| SessionKey { project_id: key.project_id, agent: worker.clone() },
+    );
     // Não marca a etapa como concluída se o turno abriu decisão pendente (STAGE_WAITING)
     // ou delegou/ramificou trabalho assíncrono ainda em aberto (`open_branches > 1`).
     let waiting_decision = has_open_decision_for(state, key.project_id, &base, Some(item));
@@ -173,12 +178,27 @@ pub(in crate::orchestrator) async fn release_branch(
         .and_then(|flow| flow.open_branches.get(&(key.project_id, item.to_string())).copied())
         .is_some_and(|count| count > 1);
     if !failed && !outcome.paused && !waiting_decision && !has_other_open_branches {
-        sync_completed_branch_stage(app, key.project_id, item, &base, &leader, outcome.parallel);
+        sync_completed_branch_stage(
+            app,
+            key.project_id,
+            item,
+            &base,
+            &leader,
+            outcome.parallel || outcome.serial_worker.is_some(),
+        );
     }
     if let Some(reason) = outcome.stopped.as_deref() {
         let text = crate::i18n::format(locale_from_app(app), "orchestrator.wake.branchStoppedNote", &[("agent", agent_name), ("item", item), ("reason", reason)]);
         if let Ok(time) = now_millis() {
-            let _ = emit_feed_note(app, key.project_id, Speaker::from(leader.clone()), &text, time);
+            let _ = emit_feed_note_scoped(
+                app,
+                key.project_id,
+                Speaker::from(leader.clone()),
+                &text,
+                time,
+                outcome.channel_id,
+                Some(item),
+            );
         }
     }
     let branch_closed = close_branch(state, key.project_id, item, failed);
@@ -208,7 +228,7 @@ pub(in crate::orchestrator) async fn release_branch(
             && base_agent(&leader) != base
             && card_still_in_progress_with_pending_stages(app, key.project_id, item)
         {
-            wake_for_branch_completion(app, state, key, &leader, agent_name, item, &outcome);
+            wake_for_branch_completion(app, state, &completion_key, &leader, agent_name, item, &outcome);
         }
         flush_card_settlements_if_settled(app, state, key.project_id, item, None);
         return;
@@ -242,22 +262,62 @@ pub(in crate::orchestrator) async fn release_branch(
         && base_agent(&leader) != base
         && (outcome.parallel || outcome.awaits_return || has_pending_plan_stages(app, key.project_id, item));
     if leader_continues {
-        let woken = wake_for_branch_completion(app, state, key, &leader, agent_name, item, &outcome);
+        let woken = wake_for_branch_completion(app, state, &completion_key, &leader, agent_name, item, &outcome);
         requester_resumes = woken && outcome.awaits_return;
     }
     // Quem consultou ainda vai concluir o pedido: o encerramento sai quando o turno dele fechar.
     if branch_closed.is_some() && !requester_resumes {
         if !outcome.paused {
-            settle_user_order(app, state, team, key, item, leader_continues).await;
+            settle_user_order(app, state, team, key, &leader, item, leader_continues).await;
         }
         flush_card_settlements_if_settled(app, state, key.project_id, item, None);
     }
 }
 
+// Aviso devolve a resposta a quem avisou; no retorno do aviso (`reply_to = None`), só executa `on_flow_end`
+// se o próprio agente marcou fim do fluxo (`submit_for_review`) sem outros ramos abertos.
+async fn finish_feedback_branch(
+    app: &AppHandle,
+    state: &AppState,
+    team: &Team,
+    key: &SessionKey,
+    outcome: &BranchOutcome<'_>,
+) {
+    if outcome.reply_to.is_some() {
+        deliver_notice_feedback(app, state, team, key, outcome);
+        return;
+    }
+    let Some(item) = outcome.item_id else {
+        return;
+    };
+    let ended = state.flow.lock().ok().and_then(|mut flow| {
+        let branch = (key.project_id, item.to_string());
+        if flow.open_branches.get(&branch).copied().unwrap_or(0) > 0 {
+            return None;
+        }
+        flow.ended.remove(&branch)
+    });
+    if let Some(speaker) = ended {
+        if let Err(error) =
+            validation::on_flow_end(app, state, team, key.project_id, item, &speaker, true).await
+        {
+            let _ = report_failure(app, key.project_id, &error);
+        }
+    }
+}
+
 // Sem isto o card ficaria "In progress" sem ninguém nele quando o agente termina e esquece de chamar submit_for_review.
-async fn settle_user_order(app: &AppHandle, state: &AppState, team: &Team, key: &SessionKey, item: &str, leader_continues: bool) {
-    let speaker = base_agent(&key.agent);
-    if has_open_decision_for(state, key.project_id, &speaker, Some(item)) || !card_in_progress(app, key.project_id, item) {
+async fn settle_user_order(
+    app: &AppHandle,
+    state: &AppState,
+    team: &Team,
+    key: &SessionKey,
+    leader: &Agent,
+    item: &str,
+    leader_continues: bool,
+) {
+    let target = base_agent(leader);
+    if has_open_decision_for(state, key.project_id, &target, Some(item)) || !card_in_progress(app, key.project_id, item) {
         return;
     }
     let pending = validation::pending_card_work(app, key.project_id, item);
@@ -278,10 +338,10 @@ async fn settle_user_order(app: &AppHandle, state: &AppState, team: &Team, key: 
         remind
     };
     if remind {
-        remind_pending_work(app, state, key.project_id, &speaker, item, &pending);
+        remind_pending_work(app, state, key.project_id, &target, item, &pending);
         return;
     }
-    if let Err(error) = validation::on_flow_end(app, state, team, key.project_id, item, &speaker, true).await {
+    if let Err(error) = validation::on_flow_end(app, state, team, key.project_id, item, &target, true).await {
         let _ = report_failure(app, key.project_id, &error);
     }
 }

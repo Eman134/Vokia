@@ -5,7 +5,7 @@ use crate::orchestration::policy::{self, Passage, Verdict};
 use crate::task::TaskOutcome;
 
 use super::passages::{briefed_text_delegation, edge_passages, skip_refusal};
-use super::super::emit::{emit_feed_note, emit_message, now_millis};
+use super::super::emit::{emit_feed_note_scoped, emit_message, now_millis};
 use super::super::error::FlowError;
 use super::super::flow::dispatch_notice;
 use super::super::goal::Trigger;
@@ -117,17 +117,20 @@ impl TurnLoop<'_, '_> {
         let Some(routed) = found.routed.as_ref().filter(|routed| routed.to != *helper) else {
             return Ok(None);
         };
-        let text = format!(
-            "Gateway enviou a {} pelo evento {}.",
-            exchange.team.name_of(&routed.to),
-            routed.event
+        let agent_name = exchange.team.name_of(&routed.to);
+        let text = crate::i18n::format(
+            self.locale,
+            "orchestrator.gatewayRouted",
+            &[("agent", agent_name), ("event", &routed.event)],
         );
-        emit_feed_note(
+        emit_feed_note_scoped(
             exchange.app,
             self.project_id(),
             Speaker::from(self.turn.speaker.clone()),
             &text,
             now_millis()?,
+            exchange.channel_id,
+            exchange.item_id,
         )?;
         Ok(Some(routed.to.clone()))
     }

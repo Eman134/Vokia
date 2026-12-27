@@ -426,7 +426,8 @@ impl FlowQueue {
 
 const MAX_PROGRESS_REMINDERS: u8 = 12;
 
-#[derive(Clone, Debug, Default)]
+#[derive(Clone, Debug, Default, Serialize, Deserialize, PartialEq, Eq)]
+#[serde(rename_all = "camelCase")]
 pub struct PendingReminder {
     pub last_pending: Vec<String>,
     pub count: u8,

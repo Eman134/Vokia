@@ -3,11 +3,12 @@ use tauri::{AppHandle, Manager};
 use crate::agents::{Agent, Team};
 use crate::db::{ArtifactCriterion, BacklogItem, DbError, DbState, HandoffDraft};
 use crate::events::{AgentState, DecisionKind, Speaker};
+use crate::i18n::{self, locale_from_app};
 use crate::mcp::SlotDecision;
 use crate::orchestration::snapshot::{leader_of, placement_of};
 use crate::state::{AppState, RequestContext};
 
-use super::emit::{emit_backlog_changed, emit_feed_note, emit_state, now_millis};
+use super::emit::{emit_backlog_changed, emit_feed_note_scoped, emit_state, now_millis};
 use super::error::FlowError;
 use super::advisor;
 use super::flow::{handle_request, handle_request_from, load_orchestration, report_failure};
@@ -126,15 +127,13 @@ pub(super) async fn on_flow_end(
     if item.column.as_deref() == Some("Done") {
         return Ok(());
     }
+    let locale = locale_from_app(app);
     if !finished {
         if item.column.as_deref() == Some("In review") {
             db.advance_card(project_id, item_id, "In progress")?;
         }
-        db.add_card_activity(
-            project_id,
-            item_id,
-            &format!("Validação final de {item_id} não aberta: um ramo parou antes do fim."),
-        )?;
+        let text = i18n::format(locale, "orchestrator.validation.branchStopped", &[("item", item_id)]);
+        record_validation_note(app, db, project_id, item_id, speaker, &text)?;
         return emit_backlog_changed(app, project_id);
     }
     let snapshot = load_orchestration(app)?;
@@ -166,11 +165,12 @@ pub(super) async fn on_flow_end(
                 if item.column.as_deref() != Some("In progress") {
                     db.advance_card(project_id, item_id, "In progress")?;
                 }
-                db.add_card_activity(
-                    project_id,
-                    item_id,
-                    &format!("Validação final de {item_id} não aberta: {motive}."),
-                )?;
+                let text = i18n::format(
+                    locale,
+                    "orchestrator.validation.notOpened",
+                    &[("item", item_id), ("motive", &motive)],
+                );
+                record_validation_note(app, db, project_id, item_id, &leader, &text)?;
                 return emit_backlog_changed(app, project_id);
             }
             return handle_auto_validation_failure(
@@ -213,10 +213,15 @@ pub(super) async fn on_flow_end(
         FinalCheck::Passed { met, total } => {
             db.advance_card(project_id, item_id, "In review")?;
             db.close_card(project_id, item_id, CLOSED_BY_AUTOMATIC)?;
-            let text = format!("Concluí {item_id} automaticamente: critérios {met}/{total}.");
-            db.add_card_activity(project_id, item_id, &text)?;
+            let met = met.to_string();
+            let total = total.to_string();
+            let text = i18n::format(
+                locale,
+                "orchestrator.validation.autoClosed",
+                &[("item", item_id), ("met", &met), ("total", &total)],
+            );
             super::flow::schedule_done_cleanup(app, project_id, item_id);
-            emit_feed_note(app, project_id, Speaker::from(leader), &text, now_millis()?)?;
+            record_validation_note(app, db, project_id, item_id, &leader, &text)?;
             emit_backlog_changed(app, project_id)
         }
         FinalCheck::Failed(reasons) if reasons == [NO_CRITERIA] => {
@@ -238,6 +243,26 @@ pub(super) async fn on_flow_end(
             )
         }
     }
+}
+
+fn record_validation_note(
+    app: &AppHandle,
+    db: &crate::db::Db,
+    project_id: i64,
+    item_id: &str,
+    agent: &Agent,
+    text: &str,
+) -> Result<(), FlowError> {
+    db.add_card_activity(project_id, item_id, text)?;
+    emit_feed_note_scoped(
+        app,
+        project_id,
+        Speaker::from(agent.clone()),
+        text,
+        now_millis()?,
+        None,
+        Some(item_id),
+    )
 }
 
 #[allow(clippy::too_many_arguments)]

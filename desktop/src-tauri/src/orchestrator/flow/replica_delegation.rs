@@ -56,13 +56,18 @@ impl ReplicaDelegations<'_, '_> {
 
     fn notify(&self, delegation: &Delegation) -> Result<(), FlowError> {
         let exchange = self.exchange;
+        let notice_item = delegation.intent.item_id.as_deref().or(exchange.item_id);
+        let scope = crate::orchestrator::emit::MessageScope {
+            channel_id: exchange.channel_id,
+            item_id: notice_item,
+        };
         emit_message(
             exchange.app,
             self.project_id(),
             Speaker::from(self.agent.clone()),
             Speaker::from(delegation.agent.clone()),
             &delegation.request,
-            exchange.scope(),
+            scope,
             None,
             None,
             self.usage.clone(),
@@ -76,7 +81,7 @@ impl ReplicaDelegations<'_, '_> {
             &delegation.agent,
             &delegation.request,
             exchange.run_id,
-            delegation.intent.item_id.as_deref().or(exchange.item_id),
+            notice_item,
             exchange.channel_id,
         )
     }

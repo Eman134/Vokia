@@ -1,6 +1,6 @@
 use tauri::{AppHandle, Manager};
 
-use crate::agents::Team;
+use crate::agents::{Agent, Team};
 use crate::claude::{LimitName, TurnActivity, TurnUsage, UsageLimit};
 use crate::db::DbState;
 use crate::events::VokiaEvent;
@@ -52,6 +52,7 @@ struct StepRun {
     exchange: Result<TaskOutcome, FlowError>,
     parallel_result: Option<String>,
     batch_finish: Option<(String, Option<TurnActivity>, Option<TurnUsage>)>,
+    serial_worker: Option<Agent>,
 }
 
 struct Verdict {
@@ -146,6 +147,7 @@ pub(super) async fn run_flow(
                 planning: is_brief_of_kind(&job.request, PLANNING_KIND),
                 feedback: job.context.feedback,
                 interrupted_by_user: verdict.interrupted_by_user,
+                serial_worker: step.serial_worker.as_ref(),
             },
         )
         .await;
@@ -253,10 +255,19 @@ async fn run_step(
             },
         )
         .await;
-        return StepRun {
-            exchange,
-            parallel_result: None,
-            batch_finish: None,
+        return match exchange {
+            Ok(done) => StepRun {
+                exchange: Ok(done.outcome),
+                parallel_result: None,
+                batch_finish: None,
+                serial_worker: done.serial_worker,
+            },
+            Err(error) => StepRun {
+                exchange: Err(error),
+                parallel_result: None,
+                batch_finish: None,
+                serial_worker: None,
+            },
         };
     }
     let run_id = context.run_id.or(parallel_run);
@@ -282,16 +293,19 @@ async fn run_step(
             exchange: Ok(outcome),
             parallel_result: None,
             batch_finish: Some((reply.text, reply.activity, reply.usage)),
+            serial_worker: None,
         },
         Ok((outcome, reply)) => StepRun {
             exchange: Ok(outcome),
             parallel_result: Some(reply.text),
             batch_finish: None,
+            serial_worker: None,
         },
         Err(error) => StepRun {
             batch_finish: in_batch.then(|| (error.to_string(), None, None)),
             exchange: Err(error),
             parallel_result: None,
+            serial_worker: None,
         },
     }
 }

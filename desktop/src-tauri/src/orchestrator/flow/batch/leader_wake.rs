@@ -239,7 +239,14 @@ pub(super) async fn deliver_silent_request(
 // Ao contrário do wake do líder, o retorno do aviso não é descartado com quem avisou ocupado: entra na fila dele.
 // Mantém o item_id/channel_id de origem para a resposta ficar na thread/canal certos, com `feedback = true`
 // (e `reply_to = None`) para não interferir em `open_branches` nem encerrar o card.
-pub(super) fn deliver_notice_feedback(app: &AppHandle, team: &Team, key: &SessionKey, outcome: &BranchOutcome<'_>) {
+// Passa por `wake_gate` para descartar em card Done/apagado e adiar com remetente pausado ou decisão aberta.
+pub(super) fn deliver_notice_feedback(
+    app: &AppHandle,
+    state: &AppState,
+    team: &Team,
+    key: &SessionKey,
+    outcome: &BranchOutcome<'_>,
+) {
     let Some(requester) = outcome.reply_to else {
         return;
     };
@@ -249,16 +256,21 @@ pub(super) fn deliver_notice_feedback(app: &AppHandle, team: &Team, key: &Sessio
         (None, Some(result)) => crate::i18n::format(locale_from_app(app), "orchestrator.wake.noticeAnswered", &[("agent", &name), ("result", result)]),
         (None, None) => return,
     };
-    spawn_silent_requests(
-        app,
-        key.project_id,
-        vec![DeferredWake {
-            leader: requester.clone(),
-            from_agent: key.agent.clone(),
-            item_id: outcome.item_id.map(str::to_string),
-            channel_id: outcome.channel_id,
-            text,
-            feedback: true,
-        }],
-    );
+    let wake = DeferredWake {
+        leader: requester.clone(),
+        from_agent: key.agent.clone(),
+        item_id: outcome.item_id.map(str::to_string),
+        channel_id: outcome.channel_id,
+        text,
+        feedback: true,
+    };
+    match wake_gate(app, state, key.project_id, requester, outcome.item_id) {
+        WakeGate::Drop => {}
+        WakeGate::Defer => {
+            if let Ok(mut flow) = state.flow.lock() {
+                flow.defer_wake(key.project_id, base_agent(requester), wake);
+            }
+        }
+        WakeGate::Wake => spawn_silent_requests(app, key.project_id, vec![wake]),
+    }
 }

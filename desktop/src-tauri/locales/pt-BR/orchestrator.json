@@ -39,6 +39,12 @@
       "noticeAnswered": "{agent} respondeu ao seu aviso:\n\n{result}"
     },
     "worktreeWait": "Aguardando worktree livre para {item} (limite {max}).",
+    "gatewayRouted": "Gateway enviou a {agent} pelo evento {event}.",
+    "validation": {
+      "branchStopped": "Validação final de {item} não aberta: um ramo parou antes do fim.",
+      "notOpened": "Validação final de {item} não aberta: {motive}.",
+      "autoClosed": "Concluí {item} automaticamente: critérios {met}/{total}."
+    },
     "advisor": {
       "assessFailed": "O Advisor não conseguiu avaliar o plano: {error}",
       "adjusted": "O Advisor ajustou o modelo das etapas: {steps} — {summary}",

@@ -39,6 +39,12 @@
       "noticeAnswered": "{agent} answered your notice:\n\n{result}"
     },
     "worktreeWait": "Waiting for a free worktree for {item} (limit {max}).",
+    "gatewayRouted": "Gateway routed to {agent} via event {event}.",
+    "validation": {
+      "branchStopped": "Final validation of {item} did not open: a branch stopped before finishing.",
+      "notOpened": "Final validation of {item} did not open: {motive}.",
+      "autoClosed": "Automatically completed {item}: criteria {met}/{total}."
+    },
     "advisor": {
       "assessFailed": "The Advisor could not assess the plan: {error}",
       "adjusted": "The Advisor adjusted the model for the steps: {steps} — {summary}",
