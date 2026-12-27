@@ -555,8 +555,8 @@ fn protocolo_dois_turnos_consecutivos_reutilizam_app_server_e_retomam_thread_id(
         assert_eq!(reply1.session_id.as_deref(), Some("thr_1"));
         assert!(reply1.text.contains("Primeira mensagem"));
         let usage1 = reply1.usage.as_ref().expect("usage no turno 1");
-        assert_eq!(usage1.input_tokens, Some(1_000));
-        assert_eq!(usage1.output_tokens, Some(400));
+        assert_eq!(usage1.input_tokens, Some(700));
+        assert_eq!(usage1.output_tokens, Some(300));
         assert_eq!(usage1.context_tokens, Some(1_500));
         assert_eq!(usage1.context_window, Some(200_000));
 
@@ -595,10 +595,10 @@ fn protocolo_dois_turnos_consecutivos_reutilizam_app_server_e_retomam_thread_id(
             .expect("segundo turno deve retomar thread");
         assert_eq!(reply2.session_id.as_deref(), Some("thr_1"));
         assert!(reply2.text.contains("Segunda mensagem"));
-        // Delta de tokens sem dupla contagem (total passou de 1000 -> 2000, delta = 1000)
+        // Delta de tokens sem dupla contagem (delta de 1000, dos quais 300 em cache)
         let usage2 = reply2.usage.as_ref().expect("usage no turno 2");
-        assert_eq!(usage2.input_tokens, Some(1_000));
-        assert_eq!(usage2.output_tokens, Some(400));
+        assert_eq!(usage2.input_tokens, Some(700));
+        assert_eq!(usage2.output_tokens, Some(300));
 
         let methods = server.method_names();
         assert!(methods.contains(&"initialize".to_string()));
@@ -1222,7 +1222,8 @@ fn coletor_de_eventos_alimenta_turn_plan_cotas_step_labels_work_steps_e_contexto
     let turn_usage = reply.usage.as_ref().expect("TurnUsage presente");
     assert_eq!(turn_usage.context_tokens, Some(4_200));
     assert_eq!(turn_usage.context_window, Some(200_000));
-    assert_eq!(turn_usage.input_tokens, Some(9_000));
+    assert_eq!(turn_usage.input_tokens, Some(5_000), "o cache sai da entrada");
+    assert_eq!(turn_usage.output_tokens, Some(2_000), "o raciocínio sai da saída");
     assert_eq!(turn_usage.cached_input_tokens, Some(4_000));
     assert_eq!(turn_usage.thought_tokens, Some(500));
 

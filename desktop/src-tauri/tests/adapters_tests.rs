@@ -2160,7 +2160,8 @@ fn antigravity_conversa_retomada_conta_so_o_turno_e_informa_o_tamanho_do_context
     let usage = antigravity::parse_stream_output(stdout.as_bytes()).unwrap().usage.expect("uso");
 
     assert_eq!(usage.input_tokens, Some(2417 + 2280));
-    assert_eq!(usage.output_tokens, Some(14 + 22));
+    assert_eq!(usage.output_tokens, Some(2 + 3), "o raciocínio sai da saída");
+    assert_eq!(usage.thought_tokens, Some(12 + 19));
     assert_eq!(usage.cached_input_tokens, Some(11975 + 12351));
     assert_eq!(usage.context_tokens, Some(2280 + 12351), "o contexto é o da última chamada");
 }

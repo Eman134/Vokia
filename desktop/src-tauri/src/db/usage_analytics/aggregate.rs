@@ -1,6 +1,5 @@
 use std::collections::BTreeMap;
 
-use super::super::usage_pricing::estimate_usage_price;
 use super::bucket::{round_percent, round_usd, Bucket, StoredUsageRow};
 use super::model::{
     AgentBreakdown, DailyProviderUsage, DailyUsage, ModelBreakdown, ProviderBreakdown, TaskBreakdown, UsageSavings,
@@ -94,7 +93,7 @@ impl UsageAggregation {
         if let Some(card_id) = row.card_id.as_deref().map(str::trim).filter(|s| !s.is_empty()) {
             self.tasks.entry(card_id.to_string()).or_default().add(row);
         }
-        if let Some(estimate) = estimate_usage_price(&row.model, row.token_counts()) {
+        if let Some(estimate) = row.price_query().estimate() {
             self.cache_savings_usd += estimate.cache_savings_usd;
             self.light_tier_savings_usd += estimate.light_tier_savings_usd;
         }

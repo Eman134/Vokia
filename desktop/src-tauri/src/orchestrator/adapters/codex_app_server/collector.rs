@@ -345,7 +345,7 @@ impl CodexTurnCollector {
                 context_tokens: self.context_tokens,
                 context_window: self.context_window,
                 duration_ms: None,
-            });
+            }.without_overlap());
         }
     }
 
@@ -405,7 +405,7 @@ impl CodexTurnCollector {
                 context_tokens: self.context_tokens,
                 context_window: self.context_window,
                 duration_ms: None,
-            })
+            }.without_overlap())
         } else {
             self.last_turn_usage.map(|mut u| {
                 u.context_tokens = self.context_tokens;

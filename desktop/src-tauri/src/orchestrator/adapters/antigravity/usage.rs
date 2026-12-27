@@ -1,10 +1,10 @@
 use serde_json::Value as Json;
 
 use crate::claude::TurnUsage;
-use crate::db::usage_pricing::{estimate_usage_price, TokenCounts as PricedTokens};
 use crate::providers::ProviderConfig;
 
-const THOUGHT_POINTERS: [&str; 4] = [
+const THOUGHT_POINTERS: [&str; 5] = [
+    "/usage/thinking_tokens",
     "/usage/thought_tokens",
     "/usage/thoughts_tokens",
     "/usage/thoughtsTokenCount",
@@ -29,9 +29,12 @@ pub(super) struct TokenCounts {
 
 impl TokenCounts {
     pub(super) fn from_event_result(result: &Json) -> Self {
+        let thought = first_u64(result, &THOUGHT_POINTERS);
         Self {
             input: first_u64(result, &["/usage/input_tokens"]),
-            output: first_u64(result, &["/usage/output_tokens"]),
+            // O agy conta o raciocínio dentro da saída.
+            output: first_u64(result, &["/usage/output_tokens"])
+                .map(|output| output.saturating_sub(thought.unwrap_or(0))),
             cached_input: first_u64(
                 result,
                 &["/usage/cache_read_tokens", "/usage/cache_read_input_tokens"],
@@ -43,7 +46,7 @@ impl TokenCounts {
                     "/usage/cache_creation_input_tokens",
                 ],
             ),
-            thought: first_u64(result, &THOUGHT_POINTERS),
+            thought,
         }
     }
 
@@ -100,20 +103,6 @@ impl TokenCounts {
         ]
         .iter()
         .any(Option::is_some)
-    }
-
-    pub(super) fn estimate_cost_usd(&self, model: Option<&str>) -> Option<f64> {
-        let counts = PricedTokens {
-            input_tokens: self.input.unwrap_or(0),
-            cached_input_tokens: self.cached_input.unwrap_or(0),
-            cache_write_tokens: self.cache_write.unwrap_or(0),
-            output_tokens: self.output.unwrap_or(0),
-            thought_tokens: self.thought.unwrap_or(0),
-        };
-        if counts.total() == 0 {
-            return None;
-        }
-        estimate_usage_price(model?, counts).map(|estimate| estimate.cost_usd)
     }
 
     pub(super) fn into_usage(

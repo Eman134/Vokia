@@ -199,7 +199,7 @@ impl Db {
         ) = conn.query_row(
             "SELECT
                 COALESCE(SUM(input_tokens), 0),
-                COALESCE(SUM(output_tokens), 0),
+                COALESCE(SUM(output_tokens + thought_tokens), 0),
                 COALESCE(SUM(cached_input_tokens), 0),
                 COALESCE(SUM(cost_usd_estimated), 0.0),
                 COALESCE(SUM(duration_ms), 0),

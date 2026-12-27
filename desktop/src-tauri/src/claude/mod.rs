@@ -8,6 +8,7 @@ mod error;
 mod live_session;
 mod output;
 mod reset_time;
+mod session_cost;
 mod stream;
 
 pub use activity::{ToolActivity, ToolCategory, ToolDetail, ToolStatus, TurnActivity};

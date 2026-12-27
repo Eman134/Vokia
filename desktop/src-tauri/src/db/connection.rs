@@ -7,6 +7,7 @@ use rusqlite::{Connection, OpenFlags};
 
 use super::error::{classify, DbError, DbProblem};
 use super::bootstrap::{init_schema, recover_interrupted_runs};
+use super::usage_analytics::reprice_flawed_usage;
 
 pub const DB_FILE: &str = "vokia.db";
 const BUSY_TIMEOUT: Duration = Duration::from_millis(5000);
@@ -45,6 +46,7 @@ impl Db {
             .map_err(|error| classify(&path, error))?;
         init_schema(&mut conn).map_err(|error| classify(&path, error))?;
         recover_interrupted_runs(&conn).map_err(|error| classify(&path, error))?;
+        reprice_flawed_usage(&mut conn).map_err(|error| classify(&path, error))?;
 
         let reader = Connection::open_with_flags(
             &path,

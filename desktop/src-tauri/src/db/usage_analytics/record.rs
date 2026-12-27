@@ -2,9 +2,11 @@ use crate::claude::TurnUsage;
 
 use super::super::connection::Db;
 use super::super::error::DbError;
-use super::super::usage_pricing::{estimate_usage_price, TokenCounts};
+use super::super::usage_pricing::{PriceQuery, TokenCounts};
 use super::range::UsageQueryError;
 use super::VALID_ORIGINS;
+
+const PROVIDER_REPORTED_BASIS: &str = "provider-reported";
 
 #[derive(Clone, Debug)]
 pub struct NewUsageRecord {
@@ -64,12 +66,17 @@ impl NewUsageRecord {
             output_tokens,
             thought_tokens,
         };
-        let (cost_usd_estimated, price_basis) = match estimate_usage_price(&model, counts) {
-            Some(estimate) => (Some(estimate.cost_usd), Some(estimate.price_basis)),
-            None => match usage.cost_usd.filter(|cost| cost.is_finite() && *cost > 0.0) {
-                Some(reported) => (Some(reported), Some("provider-reported".to_string())),
-                None => (None, None),
-            },
+        let (cost_usd_estimated, price_basis) = match usage.cost_usd.filter(|cost| cost.is_finite() && *cost > 0.0) {
+            Some(reported) => (Some(reported), Some(PROVIDER_REPORTED_BASIS.to_string())),
+            None => PriceQuery {
+                provider: &provider_id,
+                model: &model,
+                tokens: counts,
+                request_prompt_tokens: usage.context_tokens,
+            }
+            .estimate()
+            .map(|estimate| (estimate.cost_usd, estimate.price_basis))
+            .unzip(),
         };
         let origin_raw = origin.into();
         let origin = if VALID_ORIGINS.contains(&origin_raw.as_str()) {
