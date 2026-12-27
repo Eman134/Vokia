@@ -22,6 +22,47 @@ fn temp_repo() -> std::path::PathBuf {
     dir
 }
 
+fn commit_file(dir: &std::path::Path, name: &str, content: &str) {
+    fs::write(dir.join(name), content).unwrap();
+    run_git(dir, &["add", "."]).unwrap();
+    run_git(dir, &["commit", "-m", name]).unwrap();
+}
+
+fn card_additions(dir: &std::path::Path) -> u32 {
+    compute_card_diff(dir, "card-1", DiffScope::Card).unwrap().total_additions
+}
+
+#[test]
+fn card_diff_starts_at_the_branch_it_was_created_from() {
+    for base in ["develop", "feat/base"] {
+        let dir = temp_repo();
+        run_git(&dir, &["checkout", "-b", base]).unwrap();
+        commit_file(&dir, "base.txt", "b1\nb2\nb3\n");
+        run_git(&dir, &["checkout", "-b", "vokia/card-1", base]).unwrap();
+        fs::write(dir.join("a.txt"), "line1\nline2\n").unwrap();
+
+        assert_eq!(card_additions(&dir), 1, "base {base}");
+
+        let _ = fs::remove_dir_all(&dir);
+    }
+}
+
+#[test]
+fn card_diff_ignores_base_commits_merged_into_the_card() {
+    let dir = temp_repo();
+    run_git(&dir, &["checkout", "-b", "develop"]).unwrap();
+    run_git(&dir, &["checkout", "-b", "vokia/card-1"]).unwrap();
+    commit_file(&dir, "card.txt", "c1\n");
+    run_git(&dir, &["checkout", "develop"]).unwrap();
+    commit_file(&dir, "base.txt", "b1\nb2\n");
+    run_git(&dir, &["checkout", "vokia/card-1"]).unwrap();
+    run_git(&dir, &["merge", "--no-edit", "develop"]).unwrap();
+
+    assert_eq!(card_additions(&dir), 1);
+
+    let _ = fs::remove_dir_all(&dir);
+}
+
 #[test]
 fn computes_card_and_last_turn_diff() {
     let dir = temp_repo();

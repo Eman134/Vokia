@@ -59,13 +59,43 @@ fn run_git(repo_dir: &Path, args: &[&str]) -> Result<String, String> {
     Ok(String::from_utf8_lossy(&output.stdout).to_string())
 }
 
+const BASE_BRANCHES: [&str; 6] = ["main", "master", "develop", "origin/main", "origin/master", "origin/develop"];
+const REFLOG_CREATION_PREFIX: &str = "branch: Created from";
+
 fn detect_base_branch(repo_dir: &Path) -> String {
-    for candidate in ["main", "master", "develop", "origin/main", "origin/master"] {
+    for candidate in BASE_BRANCHES {
         if run_git(repo_dir, &["rev-parse", "--verify", candidate]).is_ok() {
             return candidate.to_string();
         }
     }
     "HEAD~1".to_string()
+}
+
+// O ancestral mais próximo do HEAD: preferir sempre a main somaria ao card tudo o que a develop
+// (ou a base escolhida) tem à frente dela. O reflog cobre bases fora da lista.
+fn card_base_commit(repo_dir: &Path) -> String {
+    BASE_BRANCHES
+        .iter()
+        .filter_map(|branch| run_git(repo_dir, &["merge-base", "HEAD", branch]).ok())
+        .map(|commit| commit.trim().to_string())
+        .chain(branch_creation_commit(repo_dir))
+        .filter_map(|commit| Some((commits_since(repo_dir, &commit)?, commit)))
+        .min_by_key(|(distance, _)| *distance)
+        .map_or_else(|| detect_base_branch(repo_dir), |(_, commit)| commit)
+}
+
+fn branch_creation_commit(repo_dir: &Path) -> Option<String> {
+    let branch = run_git(repo_dir, &["symbolic-ref", "--quiet", "--short", "HEAD"]).ok()?;
+    let reflog = run_git(repo_dir, &["reflog", "show", "--format=%H%x09%gs", branch.trim()]).ok()?;
+    let (commit, subject) = reflog.lines().last()?.split_once('\t')?;
+    let is_creation = subject.starts_with(REFLOG_CREATION_PREFIX)
+        && run_git(repo_dir, &["merge-base", "--is-ancestor", commit, "HEAD"]).is_ok();
+    is_creation.then(|| commit.to_string())
+}
+
+fn commits_since(repo_dir: &Path, commit: &str) -> Option<u32> {
+    let range = format!("{commit}..HEAD");
+    run_git(repo_dir, &["rev-list", "--count", &range]).ok()?.trim().parse().ok()
 }
 
 fn parse_numstat(raw: &str) -> HashMap<String, (u32, u32)> {
@@ -154,15 +184,12 @@ pub fn compute_card_diff(
                 )
             }
             DiffScope::Card => {
-                let base = detect_base_branch(worktree_dir);
-                let merge_base = run_git(worktree_dir, &["merge-base", "HEAD", &base])
-                    .map(|s| s.trim().to_string())
-                    .unwrap_or_else(|_| base.clone());
+                let base = card_base_commit(worktree_dir);
                 (
-                    merge_base.clone(),
+                    base.clone(),
                     "working-tree".to_string(),
-                    vec!["diff".into(), "--numstat".into(), merge_base.clone()],
-                    vec!["diff".into(), merge_base],
+                    vec!["diff".into(), "--numstat".into(), base.clone()],
+                    vec!["diff".into(), base],
                 )
             }
             DiffScope::BranchVsMain => {
