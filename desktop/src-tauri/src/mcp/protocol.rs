@@ -67,10 +67,15 @@ pub async fn handle(
                 .as_ref()
                 .and_then(|params| params.get("domain"))
                 .and_then(Value::as_str);
-            success(
-                id,
-                json!({ "commands": dispatcher::list_commands_for_locale(domain, locale) }),
-            )
+            let commands: Vec<Value> = dispatcher::list_commands_for_locale(domain, locale)
+                .into_iter()
+                .filter(|cmd| {
+                    let dom = cmd.get("domain").and_then(Value::as_str).unwrap_or_default();
+                    let name = cmd.get("name").and_then(Value::as_str).unwrap_or_default();
+                    binding.scope.allows_command(dom, name)
+                })
+                .collect();
+            success(id, json!({ "commands": commands }))
         }
         "commands/call" => call_app_command(id, request.params.as_ref(), binding, app, locale).await,
         other => failure(id, METHOD_NOT_FOUND, &named(locale, "unknownMethod", other)),

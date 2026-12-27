@@ -21,7 +21,6 @@ const PING: &str = "ping";
 const METHOD_NOT_FOUND: i64 = -32601;
 
 type Reply = Result<Value, String>;
-
 struct Waiter {
     session: String,
     client_id: Value,
@@ -154,6 +153,7 @@ impl StdioMcpProcess {
     }
 
     pub(super) fn terminate(&self) {
+        self.alive.store(false, Ordering::SeqCst);
         let pid = self.pid.swap(0, Ordering::SeqCst);
         if pid == 0 {
             return;
@@ -166,6 +166,12 @@ impl StdioMcpProcess {
                 .output();
         }
         kill_process_tree(pid);
+    }
+}
+
+impl Drop for StdioMcpProcess {
+    fn drop(&mut self) {
+        self.terminate();
     }
 }
 
