@@ -140,14 +140,64 @@ fn build_connection(id: &str, name: &str, mut args: ConfigureConnectorArgs) -> M
     }
 }
 
+fn sanitize_url_for_label(raw: &str) -> String {
+    let Ok(mut parsed) = url::Url::parse(raw) else {
+        return raw
+            .split(['?', '#'])
+            .next()
+            .unwrap_or_default()
+            .to_string();
+    };
+    let _ = parsed.set_username("");
+    let _ = parsed.set_password(None);
+    parsed.set_query(None);
+    parsed.set_fragment(None);
+    parsed.to_string()
+}
+
+fn is_sensitive_flag(flag: &str) -> bool {
+    let lower = flag.to_ascii_lowercase();
+    ["token", "key", "secret", "password", "auth", "bearer"]
+        .iter()
+        .any(|needle| lower.contains(needle))
+}
+
+fn redact_args_for_label(args: &[String]) -> Vec<String> {
+    let mut out = Vec::with_capacity(args.len());
+    let mut redact_next = false;
+    for arg in args {
+        if redact_next {
+            out.push("[redacted]".to_string());
+            redact_next = false;
+            continue;
+        }
+        if let Some((flag, _)) = arg.split_once('=') {
+            if is_sensitive_flag(flag) {
+                out.push(format!("{flag}=[redacted]"));
+                continue;
+            }
+        } else if arg.starts_with('-') && is_sensitive_flag(arg) {
+            out.push(arg.clone());
+            redact_next = true;
+            continue;
+        }
+        out.push(arg.clone());
+    }
+    out
+}
+
 fn target_label(connection: &McpConnection) -> String {
     match connection.transport {
-        Transport::Http => connection.url.clone().unwrap_or_default(),
+        Transport::Http => connection
+            .url
+            .as_deref()
+            .map(sanitize_url_for_label)
+            .unwrap_or_default(),
         Transport::Stdio => connection
             .command
             .iter()
-            .chain(connection.args.iter())
             .cloned()
+            .chain(redact_args_for_label(&connection.args))
             .collect::<Vec<_>>()
             .join(" "),
     }

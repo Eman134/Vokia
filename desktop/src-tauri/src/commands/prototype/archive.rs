@@ -9,7 +9,9 @@ use tauri::{AppHandle, Manager};
 use zip::write::SimpleFileOptions;
 use zip::{CompressionMethod, ZipArchive, ZipWriter};
 
-use crate::commands::artifacts::{absolutize_in_project, create_artifact_exec, CreateArtifactArgs};
+use crate::commands::artifacts::{
+    absolutize_in_project, create_artifact_exec, resolve_contained_in_project, CreateArtifactArgs,
+};
 use crate::db::{ArtifactDocument, DbState, NewArtifactDocument, KIND_PROTOTYPE};
 use crate::i18n::{format, locale_from_app, Locale};
 
@@ -36,6 +38,8 @@ pub(crate) struct PrototypeExportZipArgs {
     pub id: String,
     #[serde(default)]
     pub path: Option<String>,
+    #[serde(skip)]
+    pub contain_in_project: bool,
 }
 
 #[derive(Deserialize)]
@@ -43,6 +47,8 @@ pub(crate) struct PrototypeExportZipArgs {
 pub(crate) struct PrototypeImportZipArgs {
     pub project_id: i64,
     pub path: String,
+    #[serde(skip)]
+    pub contain_in_project: bool,
 }
 
 #[derive(Serialize)]
@@ -176,7 +182,11 @@ pub(crate) fn prototype_export_zip_exec(app: &AppHandle, args: PrototypeExportZi
     let db = state.require().map_err(|error| error.to_string())?;
     let (doc, proto) = load_prototype(db, locale, args.project_id, &args.id)?;
     let relative = args.path.map(PathBuf::from).unwrap_or_else(|| Path::new(EXPORT_ROOT).join(format!("{}.zip", safe_segment(&args.id))));
-    let path = absolutize_in_project(db, args.project_id, &relative);
+    let path = if args.contain_in_project {
+        resolve_contained_in_project(db, args.project_id, &relative, locale)?
+    } else {
+        absolutize_in_project(db, args.project_id, &relative)
+    };
     let failed = |error: String| zip_error(locale, "prototype.errors.exportFailed", &path, error);
     let (bytes, files) = build_archive(&doc, proto).map_err(failed)?;
     if let Some(parent) = path.parent() {
@@ -288,8 +298,13 @@ pub(crate) fn import_archived_prototype(app: &AppHandle, project_id: i64, name: 
 pub(crate) fn prototype_import_zip_exec(app: &AppHandle, args: PrototypeImportZipArgs) -> Result<ArtifactDocument, String> {
     let state = app.state::<DbState>();
     let db = state.require().map_err(|error| error.to_string())?;
-    let path = absolutize_in_project(db, args.project_id, Path::new(&args.path));
-    let bytes = read_archive(&path).map_err(|error| zip_error(locale_from_app(app), IMPORT_FAILED, &path, error))?;
+    let locale = locale_from_app(app);
+    let path = if args.contain_in_project {
+        resolve_contained_in_project(db, args.project_id, Path::new(&args.path), locale)?
+    } else {
+        absolutize_in_project(db, args.project_id, Path::new(&args.path))
+    };
+    let bytes = read_archive(&path).map_err(|error| zip_error(locale, IMPORT_FAILED, &path, error))?;
     create_from_archive(app, args.project_id, &path, &bytes)
 }
 

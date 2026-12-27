@@ -1507,6 +1507,22 @@ fn configure_connector_pelo_commands_call_valida_nome_e_id_com_erros_localizados
     let argo = world.agent("argo", "Argo", project);
     let locale = crate::i18n::locale_from_app(world.app.handle());
 
+    // Sem Bypass, configure_connector exige confirmação explícita do usuário.
+    let pending = world.command(&argo, "configure_connector", json!({ "name": "Docs", "command": "npx" }));
+    assert!(!pending.is_error, "{}", pending.text);
+    assert!(pending.text.contains("awaiting_user_confirmation"), "{}", pending.text);
+
+    world
+        .app
+        .state::<crate::state::AppState>()
+        .permissions
+        .set_mode(
+            world.app.handle(),
+            crate::permissions::ExecutionOrigin::project(project),
+            crate::permissions::ExecutionMode::Bypass,
+        )
+        .expect("bypass");
+
     let nameless = world.command(&argo, "configure_connector", json!({ "name": "  " }));
     assert!(nameless.is_error);
     assert!(nameless.text.contains(crate::i18n::text(locale, "commandsExt.mcpConnections.nameRequired")), "{}", nameless.text);

@@ -1,7 +1,17 @@
 use super::texts::{format, text};
 use crate::i18n::Locale;
 
-pub const RESERVED_ENV_VARS: &[&str] = &["PATH", "HOME", "VOKIA_URL", "VOKIA_TOKEN", "VOKIA_CLI"];
+pub const RESERVED_ENV_VARS: &[&str] = &[
+    "PATH",
+    "HOME",
+    "USERPROFILE",
+    "NO_PROXY",
+    "VOKIA_URL",
+    "VOKIA_TOKEN",
+    "VOKIA_CLI",
+    "VOKIA_MCP_TOKEN",
+    "VOKIA_LOCALE",
+];
 
 pub enum NameProblem {
     Empty,

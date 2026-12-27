@@ -26,7 +26,18 @@ fn cartao_de_conector_configurado_na_thread_fica_nela() {
     let project = world.project("a");
     for project_id in [Some(project), None] {
         let own = room(&world, project_id);
-        let argo = world.agent_in_room("argo", "Argo", project_id.unwrap_or_default(), &own);
+        let pid = project_id.unwrap_or_default();
+        world
+            .app
+            .state::<AppState>()
+            .permissions
+            .set_mode(
+                world.app.handle(),
+                crate::permissions::ExecutionOrigin::room(pid, own.clone()),
+                crate::permissions::ExecutionMode::Bypass,
+            )
+            .expect("bypass");
+        let argo = world.agent_in_room("argo", "Argo", pid, &own);
         let arguments = json!({ "name": "Docs", "command": "npx", "args": ["-y", "docs"], "test": false });
 
         let outcome = world.command(&argo, "configure_connector", arguments);

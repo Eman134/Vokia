@@ -1,6 +1,6 @@
 use serde::Deserialize;
 use serde_json::{json, Value};
-use tauri::AppHandle;
+use tauri::{AppHandle, Manager};
 
 use crate::events::Agent;
 use crate::i18n::{format, locale_from_app, text, Locale};
@@ -81,6 +81,12 @@ pub async fn dispatch_for_project(
             .or_else(|| arguments.get("projectId").and_then(Value::as_i64))
             .unwrap_or(0);
         let screen = ExecutionOrigin { project_id, ..origin.cloned().unwrap_or_default() };
+        if matches!(canonical, "delete_workspace_file" | "git_checkout_branch")
+            && app.state::<crate::state::AppState>().permissions.mode(app, &screen)
+                == crate::permissions::ExecutionMode::Planning
+        {
+            return Some(Err(text(locale, "planning.denial").to_string()));
+        }
         if let Some(outcome) = guard::blocked(app, agent, &screen, command, &arguments) {
             return Some(outcome);
         }
