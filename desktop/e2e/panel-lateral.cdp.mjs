@@ -125,6 +125,14 @@ async function checkDiff() {
   check('expandir dá a área inteira ao panel', !(await evaluate(PAGE_VISIBLE)))
   await click('editor-layout-split')
   check('dividir devolve a página', await evaluate(PAGE_VISIBLE))
+  await click('editor-layout-collapse')
+  check(
+    'no diff, o botão de esconder fecha o panel e a coluna volta ao modo Files',
+    !(await visible('workspace-editor-pane')) && (await visible('workspace-tree-panel')) && !(await evaluate(`${TREE_JS}.onlyChanged`)),
+  )
+  await click('topbar-panel-button')
+  await click('panel-launcher-diff')
+  await until(VISIBLE('panel-diff'))
 }
 
 const PANEL_BESIDE_TERMINAL = `(() => {

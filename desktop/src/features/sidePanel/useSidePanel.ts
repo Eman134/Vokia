@@ -48,6 +48,13 @@ export const useSidePanel = defineStore('sidePanel', () => {
     tree.setOpen(false)
   }
 
+  // No Diff, o botão da barra de abas devolve a coluna ao modo Files em vez de levá-la junto.
+  function hideColumn(): void {
+    if (!isDiffActive.value) return hide()
+    choosing.value = false
+    tree.setEditorLayout('collapsed')
+  }
+
   // Volta ao que estava à vista; sem nada para voltar, pergunta o que mostrar.
   function show(): void {
     const restoresFiles = filesHidden && tree.available
@@ -242,6 +249,7 @@ export const useSidePanel = defineStore('sidePanel', () => {
     toggle,
     show,
     hide,
+    hideColumn,
     choose,
     openFiles,
     openTab,
