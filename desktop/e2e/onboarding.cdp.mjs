@@ -274,6 +274,12 @@ async function checkProviderQueue() {
   check('o Claude aparece com um modelo em cada nível', ['haiku', 'sonnet', 'opus'].every((model) => rows[1]?.text.includes(model)), rows[1])
   await screenshot('fila-provedores')
   await evaluate(`${NAVIGATION}.closeSettings()`)
+  // Gravar o principal relê as configurações: o backup escolhido na mesma troca não pode voltar ao anterior.
+  await evaluate(`${STORE('activeLlm')}.saveQueue(['${BACKUP_CLI}', '${PRIMARY_CLI}'])`)
+  await sleep(SETTLE_MS)
+  const shownBackup = await evaluate(`${STORE('activeLlm')}.fallback.chain.map(({ cli }) => cli)`)
+  const savedBackup = JSON.parse((await invoke('get_settings')).ok.llm_fallback).chain.map(({ cli }) => cli)
+  check('trocar o principal com o backup mantém o backup novo na tela e no banco', sameJson(shownBackup, [PRIMARY_CLI]) && sameJson(savedBackup, [PRIMARY_CLI]), { shownBackup, savedBackup })
   // O resto do roteiro conversa com o Claude falso; o provedor real não pode ser chamado.
   await evaluate(`${STORE('activeLlm')}.saveQueue(['${BACKUP_CLI}'])`)
   await sleep(SETTLE_MS)
@@ -310,6 +316,14 @@ async function createFirstProject() {
   mkdirSync(BASE_PROJECT_FOLDER, { recursive: true })
   await type(PATH_INPUT, BASE_PROJECT_FOLDER)
   await click('step-choose')
+  await waitFor(`Boolean(${byTestId('wizard-execution-mode')})`)
+  for (const [language, text] of [['en-US', 'Flow, agent, and role setup'], ['pt-BR', 'Setup de flows, agentes e roles']]) {
+    await applyLanguage(evaluate, language)
+    await sleep(SETTLE_MS)
+    const wizard = await evaluate(`${byTestId('step-next')}.parentElement.parentElement.innerText`)
+    check(`${language}: a configuração do time no assistente está traduzida`, wizard.includes(text) && !wizard.includes('projects.wizard'), wizard)
+    await screenshot(`assistente-time-${language}`)
+  }
   await click('step-next')
   await click('step-create')
   const shown = await checkStep(PROJECT_STEPS[0], 'primeiro projeto')
@@ -383,6 +397,34 @@ async function walkProjectTour() {
   check('concluir encerra o tour e grava no banco', (await cardStep()) === null && (await tourState()).tourCompleted === true, await tourState())
 }
 
+// As dicas que pedem uma ação na interface têm um botão que a executa.
+async function checkHintButtons() {
+  await checkStep({ id: 'sidebar', page: 'work-hub', target: '[data-testid="app-sidebar"]' }, 'dica com botão')
+  await click('guided-tour-open')
+  check('o botão da dica da sidebar abre o menu "Nova thread"', await evaluate(`Boolean(${byTestId('sidebar-new-thread-menu')})`))
+  await screenshot('dica-sidebar')
+  await click('guided-tour-next')
+
+  await evaluate(`${NAVIGATION}.openConversation()`)
+  await checkStep(PROJECT_STEPS[0], 'dica na conversa')
+  await click('guided-tour-next')
+  await waitStep('paginas')
+  await screenshot('dica-paginas')
+  await click('guided-tour-open')
+  check('o botão da dica das páginas abre as Tasks, com a dica delas', (await page()) === 'backlog' && (await cardStep()) === 'backlog', await cardStep())
+
+  await evaluate(`${NAVIGATION}.openConversation()`)
+  await waitStep('painel')
+  const panelOpen = () => evaluate(`${byTestId('topbar-panel-button')}.getAttribute('aria-pressed') === 'true'`)
+  if (await panelOpen()) await click('topbar-panel-button')
+  await click('guided-tour-open')
+  check('o botão da dica do panel abre o panel', await panelOpen())
+  await click('guided-tour-open')
+  check('com o panel aberto, o botão não o fecha', await panelOpen())
+  await screenshot('dica-painel')
+  await click('guided-tour-next')
+}
+
 async function reviewOnboarding() {
   await evaluate('location.reload()')
   await sleep(SETTLE_MS * 3)
@@ -408,8 +450,9 @@ async function reviewOnboarding() {
   const hint = await checkStep({ id: 'inicio', page: 'work-hub', target: '[data-composer-drop-zone]' }, 'dica avulsa em inglês')
   check('sem o tour, a página mostra a dica de primeira visita', hint.text.includes('First time here'), hint.text)
   await click('guided-tour-next')
-  await click('sidebar-inbox')
-  await click('sidebar-settings')
+  await checkHintButtons()
+  await evaluate(`${NAVIGATION}.goTo('inbox')`)
+  await sleep(SETTLE_MS)
   await evaluate(`${NAVIGATION}.openHome()`)
   await sleep(SETTLE_MS)
   check('a dica já vista não reaparece ao voltar à página', (await cardStep()) === null, await cardStep())
@@ -418,7 +461,7 @@ async function reviewOnboarding() {
   const skipped = await tourState()
   await click('sidebar-settings')
   check('pular encerra as dicas em todas as páginas e fica gravado', (await cardStep()) === null && skipped.skippedAll === true, skipped)
-  check('a ordem das etapas vistas fica gravada', sameJson(skipped.seenPages, ['inicio']), skipped)
+  check('a ordem das etapas vistas fica gravada', sameJson(skipped.seenPages, ['inicio', 'sidebar', 'pedido', 'paginas', 'painel']), skipped)
 }
 
 async function run() {

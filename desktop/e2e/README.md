@@ -27,11 +27,11 @@ node e2e/run.mjs --group visual
 
 ## Limpeza ao final
 
-Os drivers que sobem o app (`fases-rodar.sh`, `frontend-visual-rodar-comum.sh` e os `*-rodar.sh` avulsos) incluem `limpeza-comum.sh`. O build vai para `%LOCALAPPDATA%\Temp\vokia-e2e-target\<identificador>` e, na saída, `e2e_limpar` executa `cargo clean` nesse alvo e apaga os shims compilados e os dados do identificador de teste em `%APPDATA%` e `%LOCALAPPDATA%`. Ficam só as evidências. Para manter tudo (inspecionar dados ou reaproveitar o build), rode com `E2E_KEEP_ARTIFACTS=1`.
+Os drivers que sobem o app (`fases-rodar.sh`, `frontend-visual-rodar-comum.sh` e os `*-rodar.sh` avulsos) incluem `limpeza-comum.sh`. O build vai para `%LOCALAPPDATA%\Temp\vokia-e2e-target\<identificador>` e, na saída, `e2e_limpar` executa `cargo clean` nesse alvo e apaga os shims do roteiro (`%LOCALAPPDATA%\Temp\vokia-e2e-shim\<identificador>`) e os dados do identificador de teste em `%APPDATA%` e `%LOCALAPPDATA%`. Ficam só as evidências. Para manter tudo (inspecionar dados ou reaproveitar o build), rode com `E2E_KEEP_ARTIFACTS=1`.
 
 ## Compilando os shims (quando necessário)
 
-Os executáveis de `fake-claude/` e `fake-gh/` não são versionados. Para recompilá-los no Windows:
+Os drivers compilam os shims sozinhos, com `e2e_shim claude` ou `e2e_shim gh` (em `limpeza-comum.sh`), numa pasta própria de cada roteiro. Para compilá-los à mão no Windows:
 
 ```powershell
 rustc desktop/e2e/fake-claude/claude-shim.rs -o desktop/e2e/fake-claude/claude.exe

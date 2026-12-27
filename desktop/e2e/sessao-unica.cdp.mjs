@@ -569,7 +569,6 @@ function preMigracao2() {
       DROP TABLE backlog_items;
       DROP INDEX projects_one_pinned;
       ALTER TABLE projects DROP COLUMN pinned;
-      ALTER TABLE projects DROP COLUMN permission_level;
       DELETE FROM schema_version WHERE version > ${LEGACY_VERSION};
       INSERT INTO permission_approvals(project_id, tool, command, approved_count, last_approved_at) VALUES (1, 'Bash', 'legado', 3, 1);
     `)

@@ -4,7 +4,8 @@
 cd "$(dirname "$0")/.." || exit 9
 export E2E_NAME=artefatos-soltar E2E_SCRIPT=artefatos-soltar.cdp.mjs IDENTIFIER=com.vokia.desktop.e2eartefatossoltar
 export VITE_PORT=1638 CDP_PORT=9638
-(cd e2e/fake-claude && rustc -O claude-shim.rs -o claude.exe) || { echo "BUILD_SHIM_FALHOU"; exit 1; }
-export PATH="$PWD/e2e/fake-claude:$PATH" FAKE_CLAUDE_DIR="$PWD/e2e/evidencias-$E2E_NAME/fake"
+. e2e/limpeza-comum.sh
+e2e_shim claude || { echo "BUILD_SHIM_FALHOU"; exit 1; }
+export FAKE_CLAUDE_DIR="$PWD/e2e/evidencias-$E2E_NAME/fake"
 mkdir -p "$FAKE_CLAUDE_DIR"
 exec bash e2e/frontend-visual-rodar-comum.sh

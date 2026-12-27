@@ -2,6 +2,7 @@ use std::path::Path;
 
 use crate::agents::BuiltinLlmChoice;
 use crate::claude::{Access, ClaudeError, ProjectAccess};
+use crate::i18n::Locale;
 use crate::permissions::ExecutionMode;
 
 use super::*;
@@ -296,14 +297,9 @@ fn opencode_build_command_text_only_e_planejamento_e_auto_e_recusa_bypass_confor
     )
     .unwrap_err();
     match err_bypass {
-        ClaudeError::Reported(msg) => {
-            assert!(
-                msg.contains("OpenCode não oferece sandbox"),
-                "mensagem inesperada para Liberado no OpenCode: {msg}"
-            );
-        }
+        ClaudeError::BypassUnsupported { provider } => assert_eq!(provider, "OpenCode"),
         other => panic!(
-            "esperava Reported para Liberado no OpenCode, obteve {:?}",
+            "esperava BypassUnsupported para Liberado no OpenCode, obteve {:?}",
             other
         ),
     }
@@ -971,13 +967,13 @@ fn llm2_generic_build_command_sem_shell_e_recusa_bypass_quando_sandbox_false() {
     .expect_err("Liberado sem supports_sandbox deve falhar");
 
     match err_bypass {
-        ClaudeError::Reported(msg) => {
-            assert!(
-                msg.contains("não oferece sandbox equivalente para o modo Bypass total"),
-                "mensagem inesperada: {msg}"
-            );
+        error @ ClaudeError::BypassUnsupported { .. } => {
+            for locale in [Locale::PtBr, Locale::EnUs] {
+                let message = error.display(locale);
+                assert!(message.contains(&provider.label) && !message.contains("claudeError"), "{message}");
+            }
         }
-        other => panic!("esperava Reported, obteve: {other:?}"),
+        other => panic!("esperava BypassUnsupported, obteve: {other:?}"),
     }
 }
 

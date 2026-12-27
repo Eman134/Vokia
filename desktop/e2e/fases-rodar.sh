@@ -1,7 +1,7 @@
 #!/bin/bash
 # Driver genérico dos E2E em fases (persistencia, configuracoes). Não é chamado direto: veja persistencia-rodar.sh e configuracoes-rodar.sh.
 # Variáveis exigidas: E2E_NAME, E2E_SCRIPT, IDENTIFIER, VITE_PORT, CDP_PORT, PHASES.
-# Opcionais: E2E_BUILD_CMD (compila um shim extra), E2E_EXTRA_PATH (pasta do shim, no PATH do app) e
+# Opcionais: E2E_BUILD_CMD (compila um shim extra; ex.: `e2e_shim gh`) e
 # E2E_NO_PROGRAM + E2E_NO_PROGRAM_PHASE (nessa fase o app sobe sem o programa no PATH, para simular "ausente").
 # E2E_NO_PROGRAMS="fase=programa fase2=programa2" faz o mesmo para várias fases.
 # App com o CLI falso e identificador isolado (outro app_data_dir e outro mutex do single-instance).
@@ -30,11 +30,10 @@ for port in "$VITE_PORT" "$CDP_PORT"; do
   fi
 done
 
-(cd e2e/fake-claude && rustc -O claude-shim.rs -o claude.exe) >> "$LOG" 2>&1 || { echo "BUILD_SHIM_FALHOU" >> "$LOG"; exit 1; }
+e2e_shim claude >> "$LOG" 2>&1 || { echo "BUILD_SHIM_FALHOU" >> "$LOG"; exit 1; }
 if [ -n "${E2E_BUILD_CMD:-}" ]; then
   eval "$E2E_BUILD_CMD" >> "$LOG" 2>&1 || { echo "BUILD_EXTRA_FALHOU" >> "$LOG"; exit 1; }
 fi
-export PATH="$ROOT/e2e/fake-claude:${E2E_EXTRA_PATH:+$E2E_EXTRA_PATH:}$PATH"
 
 path_without() {
   local kept="" dir

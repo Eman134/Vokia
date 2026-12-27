@@ -44,15 +44,22 @@ export class PromptDelivery {
       const blockedAt = Date.now()
       while (!signal.aborted && this.lastOutputAt <= blockedAt) await pause(POLL_MS)
       await this.untilQuiet(signal, CLI_QUIET_MS, CLI_READY_LIMIT_MS)
+      // CLI lenta: o texto já está no campo, e digitar de novo o duplicaria.
+      if (await this.submitIfEchoed(signal)) return true
     }
     return false
   }
 
   private async typePrompt(signal: AbortSignal): Promise<boolean> {
-    const { sessionId, prompt, echoMarker } = this.request
+    const { sessionId, prompt } = this.request
     this.received = ''
     await ptyWrite(sessionId, prompt)
     await pause(ECHO_WAIT_MS)
+    return this.submitIfEchoed(signal)
+  }
+
+  private async submitIfEchoed(signal: AbortSignal): Promise<boolean> {
+    const { sessionId, echoMarker } = this.request
     if (signal.aborted || !this.visibleText().includes(echoMarker)) return false
     await ptyWrite(sessionId, ENTER)
     return true

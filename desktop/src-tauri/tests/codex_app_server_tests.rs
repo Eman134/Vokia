@@ -1528,3 +1528,36 @@ fn mudar_o_modo_troca_o_sandbox_da_thread_ja_carregada() {
         assert_eq!(received.iter().filter(|(method, _)| method == "thread/start").count(), 1);
     });
 }
+
+#[test]
+fn pastas_extras_do_agente_podem_ser_escritas_na_abertura_e_em_cada_turno() {
+    crate::mcp::support::run(async {
+        let server = FakeAppServer::spawn(false);
+        server.client.initialize(Duration::from_secs(5)).await.unwrap();
+        let pool = CodexIdleSessions::default();
+        let program = PathBuf::from("fake-codex");
+        pool.register_client_for_test(ServerKey::new(&program, &[]), Arc::clone(&server.client), Instant::now()).await;
+        let key = SessionKey { project_id: 8, agent: Agent::from_stored("flint").unwrap() };
+        let pid = AtomicU32::new(NO_PID);
+        let extra_dirs = ["C:/test/design".to_string()];
+        let access = ProjectAccess {
+            dir: Path::new("C:/test/repo"),
+            attachments: Path::new("C:/test/att"),
+            extra_dirs: &extra_dirs,
+            mode: ExecutionMode::Auto,
+            builtin_tools: true,
+        };
+        pool.run_persistent_turn(
+            key, None, &program, &[], "", "gpt-6-luna", Access::Project(access),
+            "oi", "oi", None, None, None, None, &pid, None,
+        )
+        .await
+        .unwrap();
+
+        let received = server.received_methods.lock().unwrap();
+        let params_of = |name: &str| received.iter().find(|(method, _)| method == name).map(|(_, params)| params.clone()).unwrap();
+        let expected = json!(["C:/test/att", "C:/test/design"]);
+        assert_eq!(params_of("thread/start")["config"]["sandbox_workspace_write.writable_roots"], expected);
+        assert_eq!(params_of("turn/start")["sandboxPolicy"]["writableRoots"], expected);
+    });
+}

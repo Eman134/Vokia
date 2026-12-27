@@ -11,6 +11,8 @@ use crate::mcp::McpSession;
 use crate::permissions::ExecutionMode;
 use crate::providers::ProviderConfig;
 
+const PROVIDER_LABEL: &str = "OpenCode";
+
 #[cfg_attr(not(test), allow(dead_code))] // usado só nos testes
 pub(crate) fn build_command(
     program: &Path,
@@ -50,10 +52,7 @@ pub(crate) fn build_command_with_resume(
     }
     if let Access::Project(project) = access {
         if project.mode == ExecutionMode::Bypass {
-            return Err(ClaudeError::Reported(
-                "OpenCode não oferece sandbox nem controle de aprovação equivalente para o modo Bypass total."
-                    .to_string(),
-            ));
+            return Err(ClaudeError::BypassUnsupported { provider: PROVIDER_LABEL.to_string() });
         }
         command.arg("--dir").arg(project.dir);
     }

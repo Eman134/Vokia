@@ -5,8 +5,7 @@ cd "$(dirname "$0")/.." || exit 9
 export E2E_NAME=projetos E2E_SCRIPT=projetos.cdp.mjs IDENTIFIER=com.vokia.desktop.e2e11
 export VITE_PORT="${PROJETOS_VITE_PORT:-1451}" CDP_PORT="${PROJETOS_CDP_PORT:-9253}"
 export PHASES="${PROJETOS_PHASES:-principal reabrir sem-gh sem-git}"
-export E2E_BUILD_CMD='(cd e2e/fake-gh && rustc -O gh-shim.rs -o gh.exe)'
-export E2E_EXTRA_PATH="$PWD/e2e/fake-gh"
+export E2E_BUILD_CMD='e2e_shim gh'
 export E2E_NO_PROGRAMS="sem-gh=gh sem-git=git"
 export GH_SHIM_DIR="$PWD/e2e/evidencias-projetos/gh"
 mkdir -p "$GH_SHIM_DIR"

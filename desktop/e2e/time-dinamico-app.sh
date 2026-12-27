@@ -15,8 +15,8 @@ case "${1:?uso: start|stop}" in
     for port in 1420 9222; do
       if netstat -ano | grep -q ":$port .*LISTENING"; then echo "PORTA_OCUPADA $port"; exit 8; fi
     done
-    (cd e2e/fake-claude && rustc -O claude-shim.rs -o claude.exe) > "$OUT/shim.log" 2>&1 || { echo BUILD_SHIM_FALHOU; exit 1; }
-    export PATH="$ROOT/e2e/fake-claude:$PATH" FAKE_CLAUDE_DIR="$OUT/fake"
+    e2e_shim claude > "$OUT/shim.log" 2>&1 || { echo BUILD_SHIM_FALHOU; exit 1; }
+    export FAKE_CLAUDE_DIR="$OUT/fake"
     mkdir -p "$FAKE_CLAUDE_DIR"
     WEBVIEW2_ADDITIONAL_BROWSER_ARGUMENTS="--remote-debugging-port=9222" \
       npx tauri dev --config src-tauri/tauri.dev.conf.json --config "{\"identifier\":\"$IDENTIFIER\"}" > "$OUT/tauri.log" 2>&1 &

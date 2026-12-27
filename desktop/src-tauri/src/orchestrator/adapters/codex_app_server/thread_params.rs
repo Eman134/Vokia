@@ -24,13 +24,20 @@ pub(super) fn sandbox_mode_for(access: Access<'_>) -> &'static str {
     }
 }
 
+// As mesmas pastas que `codex exec` recebe por `--add-dir`: anexos e pastas extras do agente.
+fn writable_roots(project: ProjectAccess<'_>) -> Json {
+    std::iter::once(project.attachments.to_string_lossy().into_owned())
+        .chain(project.extra_dirs.iter().cloned())
+        .collect()
+}
+
 // Vai em cada turno: a thread já carregada no servidor ignora o sandbox de abertura quando o modo de execução muda.
 pub(super) fn sandbox_policy_for(project: ProjectAccess<'_>) -> Json {
     match project.mode {
         ExecutionMode::Planning => json!({ "type": "readOnly" }),
         ExecutionMode::Manual | ExecutionMode::Auto => json!({
             "type": "workspaceWrite",
-            "writableRoots": [project.attachments.to_string_lossy().as_ref()],
+            "writableRoots": writable_roots(project),
         }),
         ExecutionMode::Bypass => json!({ "type": "dangerFullAccess" }),
     }
@@ -74,7 +81,7 @@ pub(super) fn build_thread_common_params(
             if matches!(project.mode, ExecutionMode::Manual | ExecutionMode::Auto) {
                 config_obj.insert(
                     "sandbox_workspace_write.writable_roots".to_string(),
-                    json!([project.attachments.to_string_lossy().as_ref()]),
+                    writable_roots(project),
                 );
             }
         }

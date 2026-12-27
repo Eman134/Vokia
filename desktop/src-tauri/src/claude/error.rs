@@ -30,6 +30,9 @@ pub enum ClaudeError {
         provider: String,
         reason: String,
     },
+    BypassUnsupported {
+        provider: String,
+    },
     Timeout(Duration),
     // Um turno isolado usou uma ferramenta que deveria estar desligada.
     UnexpectedTool(String),
@@ -313,6 +316,9 @@ impl ClaudeError {
                 "claudeError.providerAuthOrBilling",
                 &[("provider", provider), ("reason", reason)],
             ),
+            ClaudeError::BypassUnsupported { provider } => {
+                i18n::format(locale, "claudeError.bypassUnsupported", &[("provider", provider)])
+            }
             ClaudeError::SessionClosed(reason) => i18n::format(
                 locale,
                 "claudeError.sessionClosed",

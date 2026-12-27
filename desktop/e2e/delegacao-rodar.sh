@@ -27,8 +27,7 @@ for port in 1421 9223; do
 done
 
 trap e2e_limpar EXIT
-(cd e2e/fake-claude && rustc -O claude-shim.rs -o claude.exe) >> "$LOG" 2>&1 || { echo "BUILD_SHIM_FALHOU" >> "$LOG"; exit 1; }
-export PATH="$ROOT/e2e/fake-claude:$PATH"
+e2e_shim claude >> "$LOG" 2>&1 || { echo "BUILD_SHIM_FALHOU" >> "$LOG"; exit 1; }
 export FAKE_CLAUDE_DIR="$OUT/fake"
 mkdir -p "$FAKE_CLAUDE_DIR"
 

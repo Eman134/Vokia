@@ -194,7 +194,6 @@
       "transportMcp": "Native MCP",
       "transportCli": "Vokia CLI",
       "transportTextOnly": "Text only",
-      "permReadFallback": "Read-only",
       "foldersNone": "None added",
       "foldersCount": "{count} folder | {count} folders",
       "charsCount": "{count} chars",
@@ -586,7 +585,7 @@
         },
         "research": {
           "label": "Research & Synthesis",
-          "hint": "Read-safe exploration, source gathering, and structured artifact synthesis"
+          "hint": "Source gathering and comparison, with structured artifact synthesis"
         },
         "ops": {
           "label": "Docs & Workflows",
@@ -595,6 +594,26 @@
       },
       "step2ExecutionModeLabel": "Default execution mode for the project",
       "step2TeamLabel": "Active roster for this project",
+      "teamSetup": {
+        "title": "Flow, agent, and role setup",
+        "sourceProject": "Source project",
+        "selectProject": "Select a project…",
+        "pasteJson": "Paste the exported JSON or load a .json file",
+        "chooseFile": "Choose file",
+        "presetSummary": "Flow {flow} · {agents} agents and {roles} roles ready.",
+        "preset": {
+          "label": "Starter preset",
+          "hint": "Starts with the playbook's default flow."
+        },
+        "copy": {
+          "label": "Copy from another project",
+          "hint": "Clones flows, agents, and roles."
+        },
+        "import": {
+          "label": "Import JSON",
+          "hint": "Uses a {schema} bundle."
+        }
+      },
       "step2AutoScanLabel": "Automatically scan memory graph after creation",
       "step2AutoScanHint": "Indexes repository files, decisions, and modules in the background.",
       "step3AgentLabel": "First request recipient (optional)",
@@ -607,7 +626,6 @@
       "summaryOrigin": "Origin",
       "summaryType": "Type",
       "summaryName": "Name",
-      "summaryPermission": "Permission",
       "summaryGraph": "Initial graph",
       "summaryGraphOn": "Scan automatically",
       "summaryGraphOff": "Manual",
@@ -839,6 +857,11 @@
       "guidedTour": "Guided tour",
       "finish": "Finish",
       "gotIt": "Got it",
+      "open": {
+        "newThreadMenu": "Open the New thread menu",
+        "projectPage": "Open Tasks",
+        "sidePanel": "Open the panel"
+      },
       "trial": {
         "run": "Send request",
         "running": "Sent…",

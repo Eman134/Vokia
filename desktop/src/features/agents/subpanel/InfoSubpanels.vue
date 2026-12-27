@@ -26,7 +26,7 @@ const transportLabel = computed(() => {
   if (transport === 'vokia-cli') return t('agents.panel.transportCli')
   return t('agents.panel.transportTextOnly')
 })
-const permissionLabel = computed(() => EXECUTION_MODE_INFO[executionMode.modeOf(projects.selected?.id)]?.label ?? t('agents.panel.permReadFallback'))
+const permissionLabel = computed(() => EXECUTION_MODE_INFO[executionMode.modeOf(projects.selected?.id)].label)
 </script>
 
 <template>

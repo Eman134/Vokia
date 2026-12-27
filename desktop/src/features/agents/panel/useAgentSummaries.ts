@@ -66,7 +66,7 @@ export function useAgentSummaries(selected: Ref<AgentProfile | null>) {
   })
 
   const permissions = computed(
-    () => EXECUTION_MODE_INFO[executionMode.modeOf(projects.selected?.id)]?.label ?? t('agents.panel.permReadFallback'),
+    () => EXECUTION_MODE_INFO[executionMode.modeOf(projects.selected?.id)].label,
   )
 
   const folders = computed(() => {

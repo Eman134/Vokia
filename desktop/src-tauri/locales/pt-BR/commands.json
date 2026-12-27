@@ -356,6 +356,7 @@
     "reported": "A CLI {cli} devolveu um erro: {message}",
     "modelUnavailable": "Modelo {model} indisponível em {provider}: {detail}",
     "providerAuthOrBilling": "Provedor {provider} desativado: {reason}",
+    "bypassUnsupported": "{provider} não oferece sandbox nem controle de aprovação para o modo Bypass total. Escolha outro modo de execução ou outro provedor.",
     "sessionClosedSummary": "A sessão da CLI {cli} foi encerrada.",
     "sessionClosed": "A sessão da CLI {cli} foi encerrada: {reason}",
     "mcp": "Não foi possível preparar o MCP do Vokia: {reason}",

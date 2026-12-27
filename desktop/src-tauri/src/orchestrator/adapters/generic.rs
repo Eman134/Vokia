@@ -24,10 +24,7 @@ pub(crate) fn build_command(
 ) -> Result<(Command, Option<String>), ClaudeError> {
     if let Access::Project(project) = access {
         if project.mode == ExecutionMode::Bypass && !provider.supports_sandbox {
-            return Err(ClaudeError::Reported(format!(
-                "{} não oferece sandbox equivalente para o modo Bypass total.",
-                provider.label
-            )));
+            return Err(ClaudeError::BypassUnsupported { provider: provider.label.clone() });
         }
     }
 

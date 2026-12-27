@@ -5,6 +5,7 @@
 # E2E_KEEP_ARTIFACTS=1 pula a limpeza (inspecionar dados ou reaproveitar o build); as evidências nunca são apagadas.
 E2E_IDENTIFIER_PREFIX="com.vokia.desktop.e2e"
 E2E_TARGET_ROOT="$LOCALAPPDATA/Temp/vokia-e2e-target"
+E2E_SHIM_ROOT="$LOCALAPPDATA/Temp/vokia-e2e-shim"
 # Na suíte, identificador e porta do Vite são os mesmos em todos os roteiros: os dois vão compilados no app, e trocá-los recompilaria a cada um.
 if [ -n "${E2E_SUITE_IDENTIFIER:-}" ]; then
   IDENTIFIER="$E2E_SUITE_IDENTIFIER"
@@ -17,6 +18,18 @@ e2e_isolar() {
   export CARGO_TARGET_DIR="${E2E_CARGO_TARGET_DIR:-$E2E_TARGET_ROOT/$1}"
 }
 
+# Um shim por identificador: com um só para todos, o roteiro que terminasse apagaria o dos outros, e o app deles chamaria a CLI real.
+# Uso: e2e_shim claude|gh. Compila o shim e o põe na frente do PATH.
+e2e_shim() {
+  local root dir
+  root="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
+  dir="$(cygpath -u "$E2E_SHIM_ROOT")/${IDENTIFIER:?e2e_shim exige IDENTIFIER}/$1"
+  mkdir -p "$dir" || return 1
+  E2E_SHIM_SCRIPT="$(cygpath -m "$root/e2e/fake-$1/$1.mjs")" \
+    rustc -O "$(cygpath -m "$root/e2e/fake-$1/$1-shim.rs")" -o "$(cygpath -m "$dir/$1.exe")" || return 1
+  export PATH="$dir:$PATH"
+}
+
 e2e_limpar() {
   [ "${E2E_KEEP_ARTIFACTS:-}" = "1" ] && return 0
   local root id dir
@@ -26,14 +39,13 @@ e2e_limpar() {
       || echo "LIMPEZA_CARGO_FALHOU $CARGO_TARGET_DIR" >&2
     rmdir "$E2E_TARGET_ROOT" 2>/dev/null
   fi
-  rm -f "$root"/e2e/fake-claude/claude.exe "$root"/e2e/fake-claude/claude.pdb \
-    "$root"/e2e/fake-gh/gh.exe "$root"/e2e/fake-gh/gh.pdb 2>/dev/null
   id="${E2E_LIMPEZA_ID:-}"
   # Só apaga dados de identificador de teste: um identificador vazio ou de produção nunca chega ao rm.
   case "$id" in
     "$E2E_IDENTIFIER_PREFIX"?*)
-      for dir in "$APPDATA/$id" "$LOCALAPPDATA/$id"; do
+      for dir in "$APPDATA/$id" "$LOCALAPPDATA/$id" "$E2E_SHIM_ROOT/$id"; do
         [ -d "$dir" ] && { rm -rf "$dir" || echo "LIMPEZA_DADOS_FALHOU $dir" >&2; }
-      done ;;
+      done
+      rmdir "$E2E_SHIM_ROOT" 2>/dev/null ;;
   esac
 }

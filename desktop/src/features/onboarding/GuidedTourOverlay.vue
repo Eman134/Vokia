@@ -4,6 +4,7 @@ import { useI18n } from 'vue-i18n'
 import UiButton from '../../ui/UiButton.vue'
 import { INK_FOCUS_CLASSES } from '../../ui/handDrawn'
 import VokiaMascot from '../brand/VokiaMascot.vue'
+import TourOpen from './TourOpen.vue'
 import TourTrial from './TourTrial.vue'
 import { useGuidedTour } from './useGuidedTour'
 import { useTourPlacement } from './useTourPlacement'
@@ -78,6 +79,7 @@ const nextLabel = computed(() => {
         :destination="tour.currentStep.trial"
         :prompt="t(`onboarding.tour.steps.${tour.currentStep.id}.trialPrompt`)"
       />
+      <TourOpen v-if="tour.currentStep.opens" :target="tour.currentStep.opens" />
 
       <footer class="flex flex-wrap items-center justify-between gap-2 border-t border-line pt-3">
         <button type="button" :class="SKIP_CLASSES" data-testid="guided-tour-skip" @click="tour.skipAll()">

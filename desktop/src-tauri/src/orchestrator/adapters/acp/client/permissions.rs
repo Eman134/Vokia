@@ -48,7 +48,7 @@ pub(super) async fn handle_permission_request(
     } else {
         match access {
             Access::Project(p) if p.mode != ExecutionMode::Planning => PermissionVerdict::Allow,
-            _ => PermissionVerdict::Deny(Some("modo planejamento sem aprovação interativa".to_string())),
+            _ => PermissionVerdict::Deny(None),
         }
     };
 

@@ -194,7 +194,6 @@
       "transportMcp": "MCP nativo",
       "transportCli": "Vokia CLI",
       "transportTextOnly": "Só texto",
-      "permReadFallback": "Leitura",
       "foldersNone": "Nenhuma adicionada",
       "foldersCount": "{count} pasta | {count} pastas",
       "charsCount": "{count} chars",
@@ -586,7 +585,7 @@
         },
         "research": {
           "label": "Pesquisa & Síntese",
-          "hint": "Leitura segura, coleta de fontes e síntese em artefatos estruturados"
+          "hint": "Coleta e comparação de fontes, com síntese em artefatos estruturados"
         },
         "ops": {
           "label": "Documentos & Fluxos",
@@ -595,6 +594,26 @@
       },
       "step2ExecutionModeLabel": "Modo de execução padrão do projeto",
       "step2TeamLabel": "Elenco ativo neste projeto",
+      "teamSetup": {
+        "title": "Setup de flows, agentes e roles",
+        "sourceProject": "Projeto de origem",
+        "selectProject": "Selecione um projeto…",
+        "pasteJson": "Cole o JSON exportado ou carregue um arquivo .json",
+        "chooseFile": "Escolher arquivo",
+        "presetSummary": "Flow {flow} · {agents} agentes e {roles} roles prontos.",
+        "preset": {
+          "label": "Preset inicial",
+          "hint": "Começa com o fluxo padrão do playbook."
+        },
+        "copy": {
+          "label": "Copiar de outro projeto",
+          "hint": "Clona flows, agentes e roles."
+        },
+        "import": {
+          "label": "Importar JSON",
+          "hint": "Usa um bundle {schema}."
+        }
+      },
       "step2AutoScanLabel": "Mapear grafo de memória automaticamente após criar",
       "step2AutoScanHint": "Indexa arquivos, decisões e módulos do repositório em segundo plano.",
       "step3AgentLabel": "Destinatário do primeiro pedido (opcional)",
@@ -607,7 +626,6 @@
       "summaryOrigin": "Origem",
       "summaryType": "Tipo",
       "summaryName": "Nome",
-      "summaryPermission": "Permissão",
       "summaryGraph": "Grafo inicial",
       "summaryGraphOn": "Mapear automaticamente",
       "summaryGraphOff": "Manual",
@@ -839,6 +857,11 @@
       "guidedTour": "Tour guiado",
       "finish": "Concluir",
       "gotIt": "Entendi",
+      "open": {
+        "newThreadMenu": "Abrir o menu Nova thread",
+        "projectPage": "Abrir Tasks",
+        "sidePanel": "Abrir o panel"
+      },
       "trial": {
         "run": "Enviar pedido",
         "running": "Enviado…",

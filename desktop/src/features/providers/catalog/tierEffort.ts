@@ -37,12 +37,14 @@ export function withTierEffort(provider: ProviderConfig, model: string, effort: 
   return { model: bucketOf(provider, model)?.variantModelByEffort[effort] ?? model, effort: null }
 }
 
-// Grava o que o controle mostra: nível ainda sem escolha fica com o padrão exibido, e não com o da CLI.
+// Grava o que o controle mostra: sem escolha, ou com uma que o modelo não aceita, fica o padrão exibido.
 export function resolvedTierEfforts(provider: ProviderConfig): TierEfforts {
   const efforts: TierEfforts = {}
   for (const tier of MODEL_TIERS) {
     const stored = normalizeReasoningEffort(provider.tierEfforts?.[tier])
-    const effort = stored ?? (usesModelSuffix(provider) ? null : tierEffortOf(provider, { model: provider.tiers[tier], effort: null }))
+    const shown = usesModelSuffix(provider) ? null : tierEffortOf(provider, { model: provider.tiers[tier], effort: stored })
+    // Sem níveis conhecidos para o modelo não há controle na tela: a escolha guardada continua valendo.
+    const effort = shown ?? stored
     if (effort) efforts[tier] = effort
   }
   return efforts
