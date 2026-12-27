@@ -15,6 +15,15 @@ export function isDirectProviderRoom(room: Pick<EphemeralRoom, 'members'>): bool
   return room.members.length === 0
 }
 
+type RosterAgent = ReturnType<typeof useRoster>['agents'][number]
+
+// Espelha resolve_member no backend: a sala só se impõe ao agente principal quando fixou um modelo.
+function agentLlm(agent: RosterAgent | undefined, room: EphemeralRoom): Pick<PendingTurnTarget, 'providerId' | 'model'> {
+  const roomFixedModel = Boolean(room.model) && agent?.id === room.members[0]?.agentId
+  if (!agent?.cli || roomFixedModel) return { providerId: room.providerId, model: room.model }
+  return { providerId: agent.cli, model: agent.model }
+}
+
 // Quem responde ao próximo turno da conversa: modelo direto quando sem membros, ou @mencionado/Ember/primeiro membro.
 export function roomTurnTarget(
   text: string,
@@ -36,8 +45,7 @@ export function roomTurnTarget(
     return {
       targetAgentId: m.id,
       targetAgentName: m.name,
-      providerId: m.cli || room.providerId,
-      model: m.model || room.model,
+      ...agentLlm(m, room),
     }
   }
   const member = room.members.find((m) => m.agentId.toLowerCase() === 'ember') ?? room.members[0]
@@ -45,7 +53,6 @@ export function roomTurnTarget(
   return {
     targetAgentId,
     targetAgentName: member?.agentName || roster.nameOf(targetAgentId) || roomProviderLabel(room.providerId),
-    providerId: room.providerId,
-    model: room.model,
+    ...agentLlm(roster.agents.find((agent) => agent.id === targetAgentId), room),
   }
 }

@@ -362,7 +362,6 @@ const roomDecisions = computed(() =>
       :room-id="roomId"
       :pending-turn="turn"
       :provider-id="providerId"
-      :provider-label="providerLabel"
       :model="model"
       :project-id="projectId"
       :stopping="stopping"

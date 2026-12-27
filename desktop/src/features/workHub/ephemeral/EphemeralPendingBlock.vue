@@ -22,7 +22,6 @@ const props = defineProps<{
   roomId: string
   pendingTurn: PendingEphemeralTurn
   providerId?: string | null
-  providerLabel: string
   model?: string | null
   projectId: number | null
   stopping: boolean
