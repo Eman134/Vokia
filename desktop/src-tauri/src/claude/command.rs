@@ -405,13 +405,46 @@ pub(crate) fn base_command_for_provider(cli: &Path, provider_id: &str) -> Comman
     command
 }
 
+fn merged_no_proxy() -> String {
+    let existing = std::env::var("NO_PROXY")
+        .ok()
+        .filter(|v| !v.trim().is_empty())
+        .or_else(|| std::env::var("no_proxy").ok().filter(|v| !v.trim().is_empty()))
+        .unwrap_or_default();
+    let trimmed = existing.trim();
+    if trimmed.is_empty() {
+        return NO_PROXY_HOSTS.to_string();
+    }
+    let mut parts: Vec<String> = trimmed
+        .split(',')
+        .map(str::trim)
+        .filter(|s| !s.is_empty())
+        .map(str::to_string)
+        .collect();
+    for host in NO_PROXY_HOSTS.split(',') {
+        if !parts.iter().any(|p| p.eq_ignore_ascii_case(host)) {
+            parts.push(host.to_string());
+        }
+    }
+    parts.join(",")
+}
+
 pub(crate) fn base_command(cli: &Path) -> Command {
     let mut command = crate::silent_process::configure_tokio_command(cli);
-    command.env("NO_PROXY", NO_PROXY_HOSTS);
+    let no_proxy = merged_no_proxy();
+    command.env("NO_PROXY", &no_proxy);
+    command.env("no_proxy", &no_proxy);
     // Com stdin aberto a CLI espera 3 s por dados antes de responder.
     command.stdin(Stdio::null());
-    for name in STRIPPED_AUTH_ENV {
-        command.env_remove(name);
+    // Só remove chaves da API Anthropic quando o binário é o Claude CLI (outros provedores podem usá-las).
+    let is_claude_bin = cli
+        .file_stem()
+        .and_then(|s| s.to_str())
+        .is_some_and(|stem| stem.to_ascii_lowercase().contains("claude"));
+    if is_claude_bin {
+        for name in STRIPPED_AUTH_ENV {
+            command.env_remove(name);
+        }
     }
     command
 }

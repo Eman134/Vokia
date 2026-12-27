@@ -211,6 +211,7 @@ pub(super) async fn run_turn(
     .await?;
     let mut reply = parse_jsonl_output_with_provider(&stdout, Some(provider), model)?;
     activity.current_step_label = None;
+    activity.tools = reply.activity.tools;
     reply.activity = activity;
     Ok(reply)
 }

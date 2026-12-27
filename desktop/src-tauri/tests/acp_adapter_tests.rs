@@ -281,6 +281,7 @@ fn opencode_flavor_desativa_ferramentas_via_opencode_config_temporario_sem_tocar
 
     let spec = flavor
         .build_spawn_spec(
+            "opencode",
             Path::new("opencode"),
             &[],
             Access::Project(ProjectAccess {
@@ -549,6 +550,7 @@ fn gemini_flavor_rotulo_gemini_args_e_preset_gemini_cli_e_retrocompatibilidade()
     assert_eq!(flavor.flavor_id(), "gemini");
     let spec = flavor
         .build_spawn_spec(
+            "antigravity",
             Path::new("agy"),
             &[],
             Access::Project(ProjectAccess {
@@ -579,6 +581,7 @@ fn gemini_flavor_rotulo_gemini_args_e_preset_gemini_cli_e_retrocompatibilidade()
         is_gemini_cli: false,
     }
     .build_spawn_spec(
+        "antigravity",
         Path::new("agy"),
         &[],
         Access::Project(ProjectAccess {

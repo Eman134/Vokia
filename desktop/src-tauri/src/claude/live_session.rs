@@ -306,13 +306,17 @@ impl LiveSession {
     }
 
     pub async fn close(mut self, grace: Duration) {
+        let pid = self.child.id();
         drop(self.stdin);
         if let Some(tail) = self.stderr_tail.take() {
             tail.abort();
         }
         if timeout(grace, self.child.wait()).await.is_err() {
-            // O kill só falha se o processo já saiu, que é o resultado desejado.
+            if let Some(pid) = pid {
+                super::command::kill_process_tree(pid);
+            }
             let _ = self.child.kill().await;
+            let _ = self.child.wait().await;
         }
     }
 }

@@ -199,7 +199,7 @@ impl AcpRuntimePool {
                 }
             }
             if needs_reopen {
-                let (new_handle, resumed, handoff) = open_acp_session(
+                let reopened = open_acp_session(
                     AcpLaunch {
                         program,
                         user_args,
@@ -213,7 +213,18 @@ impl AcpRuntimePool {
                     },
                     &self.relay_manager,
                 )
-                .await?;
+                .await;
+                let (new_handle, resumed, handoff) = match reopened {
+                    Ok(ok) => ok,
+                    Err(err) => {
+                        let mut guard = self.sessions.lock().unwrap_or_else(PoisonError::into_inner);
+                        if let Some(entry) = guard.get_mut(&key) {
+                            entry.busy = false;
+                            entry.last_used = Instant::now();
+                        }
+                        return Err(err);
+                    }
+                };
                 needs_opening_context = !resumed;
                 recovery_handoff = handoff;
                 let mut h = handle_arc.lock().await;

@@ -6,7 +6,7 @@ use std::time::Duration;
 use serde_json::{json, Value as Json};
 use tokio::process::Command;
 
-use crate::claude::{base_command, Access, ClaudeError};
+use crate::claude::{base_command_for_provider, Access, ClaudeError};
 use crate::mcp::{ExternalMcpServer, RelayEndpoint};
 use crate::permissions::ExecutionMode;
 use crate::providers::ProviderConfig;
@@ -43,6 +43,7 @@ pub trait AcpFlavor: Send + Sync {
 
     fn build_spawn_spec(
         &self,
+        provider_id: &str,
         program: &Path,
         user_args: &[String],
         access: Access<'_>,
@@ -122,13 +123,14 @@ impl AcpFlavor for OpenCodeFlavor {
 
     fn build_spawn_spec(
         &self,
+        provider_id: &str,
         program: &Path,
         user_args: &[String],
         access: Access<'_>,
         relay: Option<&RelayEndpoint>,
         temp_dir: &Path,
     ) -> Result<AcpSpawnSpec, ClaudeError> {
-        let mut command = base_acp_command(program, user_args, access);
+        let mut command = base_acp_command(provider_id, program, user_args, access);
         if !has_subcommand(user_args, "acp") {
             command.arg("acp");
         }
@@ -156,6 +158,7 @@ impl AcpFlavor for OpenCodeFlavor {
                         "headers": {
                             "Authorization": format!("Bearer {}", endpoint.token)
                         },
+                        "timeout": crate::shell_runner::MCP_CLIENT_TOOL_TIMEOUT.as_millis(),
                         "enabled": true
                     }),
                 );
@@ -179,6 +182,11 @@ impl AcpFlavor for OpenCodeFlavor {
         std::fs::write(&config_path, config_json).map_err(|err| {
             ClaudeError::Mcp(format!("falha ao gravar OPENCODE_CONFIG temporário: {err}"))
         })?;
+        #[cfg(unix)]
+        {
+            use std::os::unix::fs::PermissionsExt;
+            let _ = std::fs::set_permissions(&config_path, std::fs::Permissions::from_mode(0o600));
+        }
         command.env("OPENCODE_CONFIG", &config_path);
         temp_files.push(config_path);
 
@@ -274,13 +282,14 @@ impl AcpFlavor for GeminiFlavor {
 
     fn build_spawn_spec(
         &self,
+        provider_id: &str,
         program: &Path,
         user_args: &[String],
         access: Access<'_>,
         _relay: Option<&RelayEndpoint>,
         _temp_dir: &Path,
     ) -> Result<AcpSpawnSpec, ClaudeError> {
-        let mut command = base_acp_command(program, user_args, access);
+        let mut command = base_acp_command(provider_id, program, user_args, access);
         if self.is_gemini_cli {
             if !has_flag(user_args, "--experimental-acp") && !has_subcommand(user_args, "acp") {
                 command.arg("--experimental-acp");
@@ -342,13 +351,14 @@ impl AcpFlavor for GenericAcpFlavor {
 
     fn build_spawn_spec(
         &self,
+        provider_id: &str,
         program: &Path,
         user_args: &[String],
         access: Access<'_>,
         _relay: Option<&RelayEndpoint>,
         _temp_dir: &Path,
     ) -> Result<AcpSpawnSpec, ClaudeError> {
-        let mut command = base_acp_command(program, user_args, access);
+        let mut command = base_acp_command(provider_id, program, user_args, access);
         if !has_subcommand(user_args, "acp") {
             command.arg("acp");
         }
@@ -359,8 +369,13 @@ impl AcpFlavor for GenericAcpFlavor {
     }
 }
 
-fn base_acp_command(program: &Path, user_args: &[String], access: Access<'_>) -> Command {
-    let mut command = base_command(program);
+fn base_acp_command(
+    provider_id: &str,
+    program: &Path,
+    user_args: &[String],
+    access: Access<'_>,
+) -> Command {
+    let mut command = base_command_for_provider(program, provider_id);
     command.kill_on_drop(true);
     command.args(user_args);
     command.current_dir(access.working_dir());

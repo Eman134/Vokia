@@ -77,15 +77,21 @@ async fn collect_output<F: FnMut(&str) -> Result<(), ClaudeError>>(
 ) -> Result<Output, ClaudeError> {
     let stdin = child.stdin.take();
     let (stdout, stderr) = (child.stdout.take(), child.stderr.take());
-    let ((), stdout_buf, stderr_buf) = tokio::try_join!(
+    // `stderr` roda em paralelo sem timeout de inatividade durante o turno; após `stdout` e `wait`
+    // encerrarem, aplica uma graça curta para não travar caso um processo neto herde o pipe.
+    let stderr_task = tokio::spawn(read_stderr(stderr));
+    let ((), stdout_buf) = tokio::try_join!(
         feed_stdin(stdin, stdin_input, limit),
         read_stdout(stdout, limit, on_line),
-        read_stderr(stderr, limit),
     )?;
     let status = timeout(limit, child.wait())
         .await
         .map_err(|_| ClaudeError::Timeout(limit))?
         .map_err(ClaudeError::Spawn)?;
+    let stderr_buf = match timeout(STDERR_DRAIN_GRACE, stderr_task).await {
+        Ok(Ok(Ok(buf))) => buf,
+        _ => Vec::new(),
+    };
     Ok(Output {
         status,
         stdout: stdout_buf,
@@ -101,14 +107,25 @@ async fn feed_stdin(
     let (Some(input), Some(mut stdin)) = (input, stdin) else {
         return Ok(());
     };
-    timeout(limit, stdin.write_all(input.as_bytes()))
+    if let Err(error) = timeout(limit, stdin.write_all(input.as_bytes()))
         .await
         .map_err(|_| ClaudeError::Timeout(limit))?
-        .map_err(ClaudeError::Spawn)?;
-    timeout(limit, stdin.shutdown())
+    {
+        if error.kind() == std::io::ErrorKind::BrokenPipe {
+            return Ok(());
+        }
+        return Err(ClaudeError::Spawn(error));
+    }
+    if let Err(error) = timeout(limit, stdin.shutdown())
         .await
         .map_err(|_| ClaudeError::Timeout(limit))?
-        .map_err(ClaudeError::Spawn)
+    {
+        if error.kind() == std::io::ErrorKind::BrokenPipe {
+            return Ok(());
+        }
+        return Err(ClaudeError::Spawn(error));
+    }
+    Ok(())
 }
 
 async fn read_stdout<F: FnMut(&str) -> Result<(), ClaudeError>>(
@@ -135,20 +152,16 @@ async fn read_stdout<F: FnMut(&str) -> Result<(), ClaudeError>>(
     }
 }
 
-async fn read_stderr(
-    stderr: Option<ChildStderr>,
-    limit: Duration,
-) -> Result<Vec<u8>, ClaudeError> {
+async fn read_stderr(stderr: Option<ChildStderr>) -> Result<Vec<u8>, ClaudeError> {
     let mut buf = Vec::new();
     let Some(mut err) = stderr else {
         return Ok(buf);
     };
     let mut chunk = [0u8; 4096];
-    let step_limit = limit.max(STDERR_DRAIN_GRACE);
     loop {
-        match timeout(step_limit, err.read(&mut chunk)).await {
-            Ok(Ok(0)) => return Ok(buf),
-            Ok(Ok(n)) => {
+        match err.read(&mut chunk).await {
+            Ok(0) => return Ok(buf),
+            Ok(n) => {
                 if buf.len() + n > MAX_STDERR_BYTES {
                     let keep = MAX_STDERR_BYTES.saturating_sub(n);
                     let drop_count = buf.len().saturating_sub(keep);
@@ -158,8 +171,7 @@ async fn read_stderr(
                 }
                 buf.extend_from_slice(&chunk[..n]);
             }
-            Ok(Err(error)) => return Err(ClaudeError::Spawn(error)),
-            Err(_) => return Ok(buf),
+            Err(error) => return Err(ClaudeError::Spawn(error)),
         }
     }
 }

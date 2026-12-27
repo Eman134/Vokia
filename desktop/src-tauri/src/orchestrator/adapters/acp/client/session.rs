@@ -110,6 +110,7 @@ pub async fn open_acp_session(
     let relay_endpoint = relay_guard.as_ref().map(RelaySessionGuard::endpoint);
     let temp_dir = std::env::temp_dir().join(ACP_TEMP_DIR);
     let mut spec = flavor.build_spawn_spec(
+        provider.map(|p| p.id.as_str()).unwrap_or(""),
         program,
         user_args,
         access,
