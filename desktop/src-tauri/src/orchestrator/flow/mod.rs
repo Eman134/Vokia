@@ -3,6 +3,7 @@
 mod batch;
 mod card_sweep;
 mod channel;
+mod command_confirmation;
 mod decisions;
 mod dispatch;
 mod exchange;
@@ -28,6 +29,7 @@ mod worktree_context;
 
 pub(in crate::orchestrator) use batch::*;
 pub(crate) use batch::base_agent;
+pub use command_confirmation::ConfirmationBatches;
 pub use decisions::{answer_decision, dismiss_decision};
 pub(in crate::orchestrator) use dispatch::{dispatch_flow, dispatch_notice, dispatch_request};
 pub(in crate::orchestrator) use exchange::profile_of;

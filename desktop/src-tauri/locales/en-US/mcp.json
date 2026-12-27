@@ -112,6 +112,9 @@
       "description": "Calls command from app_commands_list."
     }
   },
+  "mcpFrequentTools": {
+    "header": "Schemas of the most used tools on the vokia server. Call them directly, without reading their schema files first; for the others, read the schema first."
+  },
   "mcpResults": {
     "titleTooLong": "The card title is longer than 200 characters.",
     "systemFailure": "Could not access the backlog right now. Try again later.",

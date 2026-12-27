@@ -62,11 +62,18 @@ impl TurnUsage {
 
     // A OpenAI conta o cache dentro da entrada e o raciocínio dentro da saída; aqui cada token entra uma vez só.
     pub(crate) fn without_overlap(mut self) -> Self {
-        let subtract = |total: Option<u64>, part: Option<u64>| total.map(|n| n.saturating_sub(part.unwrap_or(0)));
         self.input_tokens = subtract(self.input_tokens, self.cached_input_tokens);
+        self.without_thought_in_output()
+    }
+
+    pub(crate) fn without_thought_in_output(mut self) -> Self {
         self.output_tokens = subtract(self.output_tokens, self.thought_tokens);
         self
     }
+}
+
+fn subtract(total: Option<u64>, part: Option<u64>) -> Option<u64> {
+    total.map(|n| n.saturating_sub(part.unwrap_or(0)))
 }
 
 pub struct Reply {

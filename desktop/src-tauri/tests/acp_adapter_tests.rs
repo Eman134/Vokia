@@ -622,6 +622,95 @@ fn gemini_flavor_rotulo_gemini_args_e_preset_gemini_cli_e_retrocompatibilidade()
     let _ = std::fs::remove_dir_all(&project_dir);
 }
 
+// Falhas cobertas: o Antigravity gastar uma chamada inteira lendo schemas; o texto extra ir a quem já recebe os schemas
+// ou a cada mensagem; oferecer ferramenta fora do escopo; o raciocínio somado duas vezes no total.
+#[test]
+fn sessao_nova_do_antigravity_leva_os_schemas_e_conta_o_raciocinio_uma_vez() {
+    let _ = rustls::crypto::ring::default_provider().install_default();
+    tauri::async_runtime::block_on(async {
+        let dir = temp_test_dir("acp-schemas");
+        let echo = dir.join("eco.cjs");
+        std::fs::write(&echo, r#"
+const rl = require('readline').createInterface({ input: process.stdin });
+const send = (value) => process.stdout.write(JSON.stringify({ jsonrpc: '2.0', ...value }) + '\n');
+rl.on('line', (line) => {
+  if (!line.trim()) return;
+  const msg = JSON.parse(line);
+  if (msg.method === 'session/new') return send({ id: msg.id, result: { sessionId: 'sess-eco' } });
+  if (msg.method !== 'session/prompt') return send({ id: msg.id, result: {} });
+  const content = { type: 'text', text: msg.params.prompt[0].text };
+  send({ method: 'session/update', params: { update: { sessionUpdate: 'agent_message_chunk', content } } });
+  const usage = { inputTokens: 40985, outputTokens: 1882, cachedReadTokens: 65037, thoughtTokens: 1076 };
+  send({ id: msg.id, result: { stopReason: 'end_turn', usage } });
+});
+"#).unwrap();
+        let args = [echo.to_string_lossy().to_string()];
+        let server = McpServer::start().await.expect("McpServer::start");
+        server.install_test_tools();
+        let session = server
+            .open_headless(Binding {
+                room_id: None,
+                project_id: 1,
+                agent: Agent::ember(),
+                agent_name: "Ember".to_string(),
+                slot: ExchangeSlot::default(),
+                scope: ToolScope::Coordinator,
+                shell: None,
+            })
+            .expect("open_headless");
+        let providers = ProviderRegistry::seeded();
+        let pool = AcpRuntimePool::default();
+        let pid = AtomicU32::new(0);
+
+        let mut replies = Vec::new();
+        for (agent, provider) in [
+            (Agent::ember(), "antigravity"),
+            (Agent::ember(), "antigravity"),
+            (Agent::lumen(), "opencode"),
+        ] {
+            let cfg = providers.get(provider).expect("provedor");
+            let reply = pool
+                .run_persistent_turn(
+                    SessionKey { project_id: 7, agent },
+                    None,
+                    Path::new("node"),
+                    &args,
+                    "Papel do agente",
+                    "modelo",
+                    Access::TextOnly,
+                    "Pedido de abertura",
+                    "Pedido seguinte",
+                    None,
+                    Some(&cfg),
+                    Some(&session),
+                    Vec::new(),
+                    None,
+                    &pid,
+                    None,
+                )
+                .await
+                .expect("turno");
+            replies.push(reply);
+        }
+        pool.archive_all().await;
+
+        let opening = &replies[0].text;
+        assert!(opening.starts_with("Papel do agente") && opening.ends_with("Pedido de abertura"), "{opening}");
+        for name in ["app_commands_list", "app_command_call", "memory_graph_query"] {
+            assert!(opening.contains(&format!("- {name}: ")), "falta {name}: {opening}");
+        }
+        assert!(opening.contains(r#""required":["query"]"#), "leva o schema, não só o nome: {opening}");
+        assert!(!opening.contains("- shell: "), "sem acesso ao shell a ferramenta não é oferecida: {opening}");
+        assert_eq!(replies[1].text, "Pedido seguinte", "os schemas vão uma vez por sessão");
+        assert_eq!(replies[2].text, "Papel do agente\n\nPedido de abertura");
+
+        let output = |reply: &Reply| reply.usage.as_ref().and_then(|usage| usage.output_tokens);
+        assert_eq!(output(&replies[0]), Some(1882 - 1076));
+        assert_eq!(output(&replies[2]), Some(1882), "os outros provedores já separam o raciocínio");
+        let _ = std::fs::remove_dir_all(&dir);
+    });
+}
+
 #[test]
 fn acp_recupera_sessao_perdida_32602_e_32002_injetando_handoff() {
     tauri::async_runtime::block_on(async {

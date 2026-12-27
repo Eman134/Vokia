@@ -122,9 +122,13 @@ pub(super) async fn execute_single_prompt(
     }
     let result = prompt_result.map_err(|error| prompt_failure(handle, error))?;
 
-    if let Some(usage) = handle.absorb_usage(&result) {
-        collector.usage = Some(usage);
-    }
+    let usage = handle.absorb_usage(&result).or(collector.usage.take()).map(|usage| {
+        if handle.flavor.counts_thought_as_output() {
+            usage.without_thought_in_output()
+        } else {
+            usage
+        }
+    });
     handle
         .track_wake_and_background(&result, &collector.activity)
         .await;
@@ -146,7 +150,7 @@ pub(super) async fn execute_single_prompt(
         text,
         limits: None,
         activity,
-        usage: collector.usage,
+        usage,
         session_id: Some(handle.session_id.clone()),
     })
 }

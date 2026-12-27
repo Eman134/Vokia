@@ -64,6 +64,8 @@ pub struct McpSession {
     url: String,
     config: Option<McpConfigFile>,
     slot: ExchangeSlot,
+    scope: ToolScope,
+    has_shell: bool,
     external: Vec<ExternalMcpServer>,
 }
 
@@ -82,6 +84,13 @@ impl McpSession {
 
     pub(crate) fn locale(&self) -> crate::i18n::Locale {
         self.shared.app.get().map(crate::i18n::locale_from_app).unwrap_or_default()
+    }
+
+    // Para a CLI que mostra ao modelo só o nome das ferramentas MCP e o faz ler o schema de cada uma num arquivo.
+    pub(crate) fn frequent_schemas(&self) -> Option<String> {
+        let locale = self.locale();
+        let definitions = self.shared.tools.definitions_for(self.scope, self.has_shell, locale);
+        tools::frequent_schemas(&definitions, locale)
     }
 
     pub fn slot(&self) -> &ExchangeSlot {
@@ -180,7 +189,8 @@ impl McpServer {
     pub fn open_session(&self, dir: &Path, binding: Binding) -> Result<McpSession, McpError> {
         let file_name = random_hex(CONFIG_NAME_BYTES).map_err(McpError::Randomness)?;
         let slot = binding.slot.clone();
-        let allowed_tools = self.tool_names(binding.scope, binding.shell.is_some());
+        let (scope, has_shell) = (binding.scope, binding.shell.is_some());
+        let allowed_tools = self.tool_names(scope, has_shell);
         let token = self
             .shared
             .sessions
@@ -197,6 +207,8 @@ impl McpServer {
             config: Some(config),
             token,
             slot,
+            scope,
+            has_shell,
             external: Vec::new(),
         };
         session.write_config(&url)?;
@@ -205,6 +217,7 @@ impl McpServer {
 
     pub fn open_headless(&self, binding: Binding) -> Result<McpSession, McpError> {
         let slot = binding.slot.clone();
+        let (scope, has_shell) = (binding.scope, binding.shell.is_some());
         let token = self
             .shared
             .sessions
@@ -216,6 +229,8 @@ impl McpServer {
             url: self.url(),
             config: None,
             slot,
+            scope,
+            has_shell,
             external: Vec::new(),
         })
     }

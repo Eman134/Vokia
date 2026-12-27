@@ -18,12 +18,13 @@ use super::super::{
     firecrawl_consent, plan_approval, pr_watch, questionnaire, task_card,
 };
 use super::super::fallback::is_switch_decision;
+use super::command_confirmation::{answer_confirmation, dismiss_confirmation};
 use super::fast_path::{promote_fast_path, wants_promotion};
 use super::intake::{handle_request, release_held};
 use super::provider_switch::switch_provider;
 use super::rules::{answers_without_motive, reply_answers_options};
 
-const DECISION_ANSWERED: &str = "decision_answered";
+pub(super) const DECISION_ANSWERED: &str = "decision_answered";
 const DECISION_DISMISSED: &str = "decision_dismissed";
 const ORIGINAL_REQUEST_MAX_CHARS: usize = 1500;
 
@@ -220,30 +221,13 @@ async fn apply_decision_answer(
             resume_agent(app, state, decision, answer, &text).await
         }
         DecisionRoute::CommandConfirmation => {
-            let answered = command_consent::apply_answer(app, state, id, answer).await?;
-            record_decision_event(app, &decision, DECISION_ANSWERED, recorded);
-            match answered {
-                Some(answered) => {
-                    let text = command_consent::resume_text(locale_from_app(app), &answered);
-                    resume_requester(app, state, without_deleted_card(app, decision)?, answer, &text).await
-                }
-                None => settled(Ok(())),
+            if answer_confirmation(app, state, id, decision, answer, recorded).await? {
+                return Ok(());
             }
+            settled(Ok(()))
         }
         DecisionRoute::Generic => answer_generic(app, state, id, decision, answer).await,
     }
-}
-
-// O comando aprovado pode ter apagado o card da decisão: retomar dentro dele falharia.
-fn without_deleted_card(app: &AppHandle, mut decision: PendingDecision) -> Result<PendingDecision, FlowError> {
-    let Some(item_id) = decision.item_id.as_deref() else {
-        return Ok(decision);
-    };
-    let db_state = app.state::<DbState>();
-    if let Err(DbError::BacklogItemNotFound(_)) = db_state.require()?.read_card(decision.project_id, item_id) {
-        decision.item_id = None;
-    }
-    Ok(decision)
 }
 
 async fn answer_generic(
@@ -409,19 +393,6 @@ async fn resume_agent(
     resume_with(app, state, decision, answer, text, context).await
 }
 
-// Quem pediu a confirmação precisa saber o desfecho: sem ele, a mesma ação pedida de novo parece ainda pendente.
-async fn resume_requester(
-    app: &AppHandle,
-    state: &AppState,
-    decision: PendingDecision,
-    answer: &str,
-    text: &str,
-) -> Result<(), FlowError> {
-    let mut context = RequestContext::new(None, decision.item_id.clone(), decision.channel_id);
-    context.same_instance = true;
-    resume_with(app, state, decision, answer, text, context).await
-}
-
 // Decisão feita numa thread avulsa continua nela: a equipe do projeto não assume o turno.
 fn resume_room(app: &AppHandle, room_id: String, agent: &Agent, reply: DecisionReply) {
     let app = app.clone();
@@ -431,7 +402,7 @@ fn resume_room(app: &AppHandle, room_id: String, agent: &Agent, reply: DecisionR
     });
 }
 
-async fn resume_with(
+pub(super) async fn resume_with(
     app: &AppHandle,
     state: &AppState,
     decision: PendingDecision,
@@ -466,7 +437,7 @@ pub fn dismiss_decision(app: &AppHandle, state: &AppState, id: u64) -> Result<()
         let mut decisions = state.decisions.lock().map_err(|_| FlowError::DecisionsPoisoned)?;
         decisions.remove(&id).ok_or(FlowError::UnknownDecision)?
     };
-    command_consent::discard(state, id);
+    dismiss_confirmation(app, state, id)?;
     decision_store::resolve(app, id, None)?;
     crate::shell::sync_user_attention(app, false);
     record_decision_event(
@@ -483,7 +454,7 @@ pub fn dismiss_decision(app: &AppHandle, state: &AppState, id: u64) -> Result<()
     Ok(())
 }
 
-fn record_decision_event(app: &AppHandle, decision: &PendingDecision, kind: &str, payload: serde_json::Value) {
+pub(super) fn record_decision_event(app: &AppHandle, decision: &PendingDecision, kind: &str, payload: serde_json::Value) {
     let Some(db_state) = app.try_state::<DbState>() else {
         return;
     };
