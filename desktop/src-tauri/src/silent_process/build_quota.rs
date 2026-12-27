@@ -34,7 +34,9 @@ mod windows_quota {
     impl BuildQuota {
         fn create() -> Option<Self> {
             let cpus = std::thread::available_parallelism().ok()?.get();
-            let shared_slots = cpus.checked_sub(1).filter(|slots| *slots > 0)?;
+            // Em máquinas com 6+ threads, reserva 2 threads de folga para SO/UI/antivírus além da vaga implícita.
+            let reserve = if cpus >= 6 { 3 } else { 1 };
+            let shared_slots = cpus.checked_sub(reserve).filter(|slots| *slots > 0)?;
             let client = Client::new(shared_slots).ok()?;
             let mut probe = Command::new("cargo");
             client.configure(&mut probe);

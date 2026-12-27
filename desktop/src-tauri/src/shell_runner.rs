@@ -11,7 +11,9 @@ use tokio::time::timeout;
 use crate::claude::{base_command, kill_process_tree};
 use crate::mcp::random_hex;
 use crate::permissions::shell_policy::needs_shell;
-use crate::silent_process::share_build_quota;
+use crate::silent_process::{
+    classify_command, global_build_gate, share_build_quota, spawn_for_agent, CommandWeight,
+};
 
 pub const DEFAULT_TIMEOUT: Duration = Duration::from_secs(120);
 pub use crate::tool_limits::SHELL_MAX_TIMEOUT as MAX_TIMEOUT;
@@ -68,18 +70,36 @@ pub async fn run_with_env(
     extra_env: &[(String, String)],
 ) -> Result<CommandOutcome, RunError> {
     let started = Instant::now();
+    let weight = classify_command(command);
+    // Declarado antes do ChildGuard: em cancelamento/drop, a árvore do processo morre antes de devolver a vaga.
+    let _build_permit = if weight == CommandWeight::HeavyBuild {
+        match timeout(limit, global_build_gate().acquire()).await {
+            Ok(permit) => Some(permit),
+            Err(_) => {
+                return Ok(CommandOutcome {
+                    ending: Ending::TimedOut,
+                    stdout: Captured { text: String::new(), omitted_bytes: 0 },
+                    stderr: Captured { text: String::new(), omitted_bytes: 0 },
+                    elapsed: started.elapsed(),
+                });
+            }
+        }
+    } else {
+        None
+    };
     let capture = Capture::create().map_err(RunError::Capture)?;
     let mut child = match direct_argv(command) {
-        Some(argv) => match spawn(direct_command(&argv), dir, &capture, extra_env) {
+        Some(argv) => match spawn(direct_command(&argv), dir, &capture, extra_env, weight) {
             Err(RunError::Spawn(error)) if error.kind() == io::ErrorKind::NotFound => {
-                spawn(shell_command(command)?, dir, &capture, extra_env)?
+                spawn(shell_command(command)?, dir, &capture, extra_env, weight)?
             }
             other => other?,
         },
-        None => spawn(shell_command(command)?, dir, &capture, extra_env)?,
+        None => spawn(shell_command(command)?, dir, &capture, extra_env, weight)?,
     };
     let mut guard = ChildGuard { pid: child.id() };
-    let ending = match timeout(limit, child.wait()).await {
+    let remaining = limit.saturating_sub(started.elapsed());
+    let ending = match timeout(remaining, child.wait()).await {
         Ok(status) => {
             guard.disarm();
             Ending::Exited(status.map_err(RunError::Wait)?)
@@ -122,6 +142,7 @@ fn spawn(
     dir: &Path,
     capture: &Capture,
     extra_env: &[(String, String)],
+    weight: CommandWeight,
 ) -> Result<tokio::process::Child, RunError> {
     let stdout = File::options().write(true).open(&capture.stdout).map_err(RunError::Capture)?;
     let stderr = File::options().write(true).open(&capture.stderr).map_err(RunError::Capture)?;
@@ -132,9 +153,13 @@ fn spawn(
         .stdout(Stdio::from(stdout))
         .stderr(Stdio::from(stderr))
         .kill_on_drop(true);
-    // Prioridade normal: estes comandos têm prazo, e abaixo do normal ficam sem CPU com a máquina cheia.
-    share_build_quota(&mut command);
-    command.spawn().map_err(RunError::Spawn)
+    // Builds pesados rodam abaixo do normal para ceder CPU ao usuário; comandos leves mantêm prioridade normal.
+    if weight == CommandWeight::HeavyBuild {
+        spawn_for_agent(&mut command).map_err(RunError::Spawn)
+    } else {
+        share_build_quota(&mut command);
+        command.spawn().map_err(RunError::Spawn)
+    }
 }
 
 #[cfg(windows)]
