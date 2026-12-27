@@ -574,6 +574,7 @@ Visão que continua valendo, com o requisito em `docs/backlog/` quando existe:
 - [Adaptadores e streaming dos provedores (Claude, Codex, ACP)](diagramas/adaptadores-provedores.mmd)
 - [Modelo de dados SQLite](diagramas/modelo-dados-sqlite.mmd)
 - [Barra de ação](diagramas/barra-de-acao.mmd)
+- [Estados do agente e da interface](diagramas/estados-do-agente.mmd) · [cobertura e código a adaptar](propostas/estados-visuais.md)
 - [Mapa de evolução do Roadmap](diagramas/mapa-roadmap.mmd)
 
 ## 14. Riscos

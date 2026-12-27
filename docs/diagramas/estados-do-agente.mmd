@@ -1,0 +1,214 @@
+---
+title: "Estados do Vokia · proposta visual (92 estados)"
+---
+stateDiagram-v2
+  direction TB
+
+  state "Turno do agente" as Turno {
+    state "Livre" as livre
+    state "Na fila" as fila
+    state "Esperando vaga" as vaga
+    state "Enviando" as enviando
+    state "Abrindo sessão" as sessao
+    state "Pensando" as pensando
+    state "Planejando" as planejando
+    state "Respondendo" as respondendo
+    state "Compactando contexto" as compactando
+    state "Continuação automática" as continuacao
+    state "Correção entregue" as correcao
+    state "Concluído" as concluido
+
+    [*] --> livre
+    livre --> enviando : pedido
+    livre --> fila : agente ocupado
+    fila --> enviando : vez chegou
+    fila --> vaga : teto de paralelos
+    vaga --> enviando : vaga liberada
+    enviando --> sessao : processo subindo
+    enviando --> pensando : sessão aberta
+    sessao --> pensando
+    pensando --> planejando : plano do turno
+    planejando --> pensando
+    pensando --> respondendo : primeiro trecho de texto
+    respondendo --> pensando : volta a raciocinar
+    pensando --> compactando : contexto cheio
+    compactando --> pensando
+    pensando --> correcao : enviar agora
+    correcao --> pensando
+    respondendo --> continuacao : turno sem terminar
+    continuacao --> pensando
+    respondendo --> concluido : fim do turno
+    concluido --> livre : 15 s
+  }
+
+  state "Ferramentas" as Ferramentas {
+    state "Lendo arquivo" as ler
+    state "Editando" as editar
+    state "Executando comando" as comando
+    state "Buscando no projeto" as buscar
+    state "Listando" as listar
+    state "Buscando na web" as web
+    state "Ferramenta MCP" as mcp
+    state "Comando do Vokia" as appcmd
+    state "Subagente" as sub
+    state "Rodando testes" as testes
+    state "Operação git" as git
+    state "Outra ferramenta" as outra
+    state "Comando em segundo plano" as fundo
+    state "Travado?" as travado
+    state "Ferramenta falhou" as falhaTool
+
+    comando --> testes : é teste
+    comando --> git : é git
+    comando --> fundo : segue em segundo plano
+    comando --> travado : 120 s sem progresso
+    travado --> comando : voltou a progredir
+    comando --> falhaTool : status failed
+  }
+
+  state "Delegação e fluxo" as Delegacao {
+    state "Delegando" as delegando
+    state "Aguardando agentes" as aguardando
+    state "Resultado voltando" as voltando
+    state "Etapa do flow" as etapa
+    state "Agente temporário" as temporario
+    state "Advisor revisando" as advisor
+    state "Correções pedidas" as correcoes
+
+    delegando --> aguardando
+    delegando --> temporario : delegado efêmero
+    aguardando --> voltando : todos retornaram
+    aguardando --> etapa : próxima etapa
+    voltando --> advisor : revisão ligada
+    advisor --> correcoes : NeedsFix
+    correcoes --> aguardando : delegado refaz
+  }
+
+  state "Precisa de você" as Voce {
+    state "Pede permissão" as permissao
+    state "Aprovado sozinho" as auto
+    state "Permissão negada" as negada
+    state "Permissão expirada" as expirada
+    state "Pergunta ou escolha" as pergunta
+    state "Plano para aprovar" as plano
+    state "Ação fora do app" as fora
+    state "Revisão final" as revisao
+    state "Vokia Decision" as decision
+
+    permissao --> negada : negar
+    permissao --> expirada : prazo
+    decision --> auto : regra ou modo Auto
+    decision --> permissao : precisa de você
+  }
+
+  state "Pausa e interrupção" as Pausa {
+    state "Pausando" as pausando
+    state "Pausado" as pausado
+    state "Parando" as parando
+    state "Parado por você" as parado
+    state "Interrompido" as interrompido
+
+    pausando --> pausado
+    parando --> parado
+  }
+
+  state "Erros, verificação e limites" as Erros {
+    state "Turno falhou" as falhou
+    state "Provedor caiu" as caiu
+    state "Repetindo ou sem avanço" as repetindo
+    state "Limite de continuações" as limiteCont
+    state "Objetivo atingido" as atingido
+    state "Perto do limite" as perto
+    state "Limite atingido" as limite
+    state "Limite renovado" as renovado
+    state "Modelo reserva" as reserva
+    state "Modelo indisponível" as indisponivel
+    state "Modo econômico" as economico
+
+    perto --> limite
+    limite --> reserva : há reserva
+    limite --> renovado : janela renova
+    caiu --> falhou : sem retomada
+    repetindo --> limiteCont
+  }
+
+  state "Conexão e provedor" as Rede {
+    state "Sem conexão" as offline
+    state "Reconectando" as reconectando
+    state "Verificando provedor" as verificando
+    state "Aguardando login" as login
+    state "Falha no login" as falhaLogin
+    state "Sessão expirada" as sessaoExp
+    state "CLI ausente" as semCli
+    state "Configurando CLI" as configurando
+    state "Erro no provedor" as erroProv
+
+    offline --> reconectando
+    reconectando --> verificando
+    verificando --> sessaoExp : signed-out
+    verificando --> semCli : missing
+    verificando --> erroProv : error
+    sessaoExp --> login
+    login --> falhaLogin : erro ou cancelado
+    semCli --> configurando
+  }
+
+  state "Card e entrega" as Card {
+    state "Triagem" as triagem
+    state "Gerando plano" as gerando
+    state "Criando worktree" as worktree
+    state "Task na fila" as taskFila
+    state "Task executando" as taskExec
+    state "Task aguardando você" as taskVoce
+    state "CI do PR" as ci
+    state "CI passou" as ciOk
+    state "CI falhou" as ciFalhou
+    state "PR mesclado" as mesclado
+    state "PR fechado" as fechado
+
+    triagem --> gerando
+    gerando --> taskFila : plano aprovado
+    taskFila --> worktree
+    worktree --> taskExec
+    taskExec --> taskVoce
+    taskVoce --> taskExec
+    taskExec --> ci : PR aberto
+    ci --> ciOk
+    ci --> ciFalhou
+    ciOk --> mesclado
+    ciOk --> fechado
+  }
+
+  state "App e interface" as App {
+    state "Abrindo o app" as abrindo
+    state "Carregando conteúdo" as carregando
+    state "Salvando" as salvando
+    state "Sincronizando git" as sincronizando
+    state "Gravando voz" as gravando
+    state "Chamada sem microfone" as mudo
+    state "Transcrevendo" as transcrevendo
+    state "Atualização disponível" as upDisp
+    state "Baixando atualização" as baixando
+    state "Atualização pronta" as upPronta
+    state "Atualização falhou" as upFalhou
+    state "Não lido" as naoLido
+    state "Sugestão de memória" as sugestao
+
+    abrindo --> carregando
+    gravando --> transcrevendo
+    gravando --> mudo : mutar
+    upDisp --> baixando
+    baixando --> upPronta
+    baixando --> upFalhou
+  }
+
+  Turno --> Ferramentas : tool running
+  Ferramentas --> Turno : tool ok
+  Turno --> Delegacao : delegate
+  Delegacao --> Turno : consolida
+  Turno --> Voce : decisão ou permissão
+  Voce --> Turno : resposta
+  Turno --> Pausa : pausar ou parar
+  Pausa --> Turno : retomar
+  Turno --> Erros : erro ou limite
+  Erros --> Turno : continuação
