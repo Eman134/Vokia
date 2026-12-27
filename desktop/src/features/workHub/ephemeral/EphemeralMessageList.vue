@@ -121,9 +121,16 @@ function senderDisplayName(msg: DisplayEphemeralMessage): string {
 
 function senderUsageModel(msg: DisplayEphemeralMessage): string {
   const usage = parsedUsages.value.get(msg.id)
-  if (!usage) return ''
-  if (isDirectMessage(msg)) return usage.model?.trim() || ''
-  return formatUsageModel(usage) ?? ''
+  if (usage) {
+    if (isDirectMessage(msg)) return usage.model?.trim() || ''
+    return formatUsageModel(usage) ?? ''
+  }
+  if (msg.id === interruptedMessageId.value && props.interruptedTurn?.model) {
+    if (isDirectMessage(msg)) return props.interruptedTurn.model
+    const label = roomProviderLabel(props.interruptedTurn.providerId ?? null)
+    return `${label} · ${props.interruptedTurn.model}`
+  }
+  return ''
 }
 
 function agentRoleOf(agentId: string): string {
@@ -183,6 +190,13 @@ const parsedUsages = computed(() => {
     if (msg.usage) map.set(msg.id, parseEphemeralUsage(msg.usage))
   }
   return map
+})
+
+const interruptedMessageId = computed<number | null>(() => {
+  if (props.pendingTurn || !props.interruptedTurn) return null
+  const last = props.messages[props.messages.length - 1]
+  if (!last || last.fromAgent === 'user' || isAgentExchange(last)) return null
+  return last.id
 })
 
 const roomPermissions = computed(() => feed.permissions.filter((permission) => permission.roomId === props.roomId))
@@ -337,6 +351,15 @@ const roomDecisions = computed(() =>
           />
           <ActivityRun v-if="parsedActivities.get(msg.id)" :activity="parsedActivities.get(msg.id)!" />
           <EphemeralAgentText :text="msg.text" :project-id="projectId" :scope="{ agent: msg.fromAgent, roomId }" />
+          <EphemeralInterruptedBlock
+            v-if="interruptedTurn && msg.id === interruptedMessageId"
+            inline
+            :turn="interruptedTurn"
+            :provider-label="providerLabel"
+            :display-name="senderDisplayName(msg)"
+            @resume="emit('resumeInterrupted')"
+            @discard="emit('discardInterrupted')"
+          />
         </div>
       </div>
     </template>
@@ -370,9 +393,9 @@ const roomDecisions = computed(() =>
       @stop="emit('stop')"
     />
 
-    <!-- Turno parado pelo usuário ou cortado ao fechar o app; o que já foi feito está na mensagem acima -->
+    <!-- Turno parado pelo usuário ou cortado ao fechar o app; quando não há mensagem acima, mostra avatar e metadados -->
     <EphemeralInterruptedBlock
-      v-if="!pendingTurn && interruptedTurn"
+      v-if="!pendingTurn && interruptedTurn && interruptedMessageId === null"
       :turn="interruptedTurn"
       :provider-label="providerLabel"
       @resume="emit('resumeInterrupted')"
