@@ -671,7 +671,6 @@
       "noDataBadge": "no data",
       "unavailableBadge": "unavailable",
       "noDataText": "No usage data available",
-      "abovePace": "high pace",
       "refresh": "Refresh",
       "paceAbove": "Above sustainable pace: {quotaUsed}% used vs. {timeElapsed}% of window",
       "paceSustainable": "Sustainable pace: {quotaUsed}% used vs. {timeElapsed}% of window",
