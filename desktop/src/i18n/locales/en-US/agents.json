@@ -840,11 +840,13 @@
       "finish": "Finish",
       "gotIt": "Got it",
       "trial": {
-        "prompt": "Read this project without changing any files and tell me, in a few lines, what it does and where to start.",
         "run": "Send request",
         "running": "Sent…",
         "status": {
-          "running": "Follow the answer in #geral.",
+          "running": {
+            "thread": "Follow the answer in this conversation.",
+            "general": "Follow the answer in #geral."
+          },
           "done": "Done! The answer is in the conversation.",
           "error": "The request was not completed. See why in the conversation."
         }
@@ -853,7 +855,8 @@
         "inicio": {
           "title": "Start with a thread",
           "description": "This is the Work home screen. Write what you want to do here and choose the project, agent, and model that will answer.",
-          "firstActionHint": "Try it: write a request, or type {'@'} and / to see the shortcuts."
+          "firstActionHint": "Try it: send the request below or write your own in the field, with {'@'} and / to see the shortcuts.",
+          "trialPrompt": "Explain in a few lines how you can help me day to day and suggest three requests to get me started."
         },
         "sidebar": {
           "title": "Your conversations live here",
@@ -868,7 +871,8 @@
         "pedido": {
           "title": "Send your first request",
           "description": "This is the project conversation. The orchestrator receives the request and delegates to the agents; use {'@'} to call a specific agent.",
-          "firstActionHint": "Send a read-only request to see the agents answer. It uses your AI provider."
+          "firstActionHint": "Send a read-only request to see the agents answer. It uses your AI provider.",
+          "trialPrompt": "Read this project without changing any files and tell me, in a few lines, what it does and where to start."
         },
         "paginas": {
           "title": "The project pages",
@@ -878,12 +882,14 @@
         "agentes": {
           "title": "Flows, agents, and roles",
           "description": "In Flows you design how the agents work; in Agents you adjust model, instructions, and permissions; in Roles you define responsibilities.",
-          "firstActionHint": "Try it: open a flow to see who does each step."
+          "firstActionHint": "Try it: open a flow or send the request below to learn who does each step.",
+          "trialPrompt": "Explain this project's active flow: which agents take part and what each one does at each step. Do not change anything."
         },
         "backlog": {
           "title": "Follow along in Tasks",
           "description": "Each larger request becomes a card on the board, with its own plan, criteria, and thread. The card moves across columns as the agents work.",
-          "firstActionHint": "Try it: create a card with \"New request\"."
+          "firstActionHint": "Try it: send the request below or create a card with \"New request\".",
+          "trialPrompt": "Create a card in Tasks to review this project's README, with acceptance criteria. Only create the card, without starting the work."
         },
         "canvas": {
           "title": "Agent artifacts",

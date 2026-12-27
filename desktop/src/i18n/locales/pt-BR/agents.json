@@ -840,11 +840,13 @@
       "finish": "Concluir",
       "gotIt": "Entendi",
       "trial": {
-        "prompt": "Leia este projeto sem alterar nenhum arquivo e me diga, em poucas linhas, o que ele faz e por onde começar.",
         "run": "Enviar pedido",
         "running": "Enviado…",
         "status": {
-          "running": "Acompanhe a resposta no #geral.",
+          "running": {
+            "thread": "Acompanhe a resposta nesta conversa.",
+            "general": "Acompanhe a resposta no #geral."
+          },
           "done": "Pronto! A resposta está na conversa.",
           "error": "O pedido não foi concluído. Veja o motivo na conversa."
         }
@@ -853,7 +855,8 @@
         "inicio": {
           "title": "Comece por uma thread",
           "description": "Esta é a tela inicial do Work. Escreva aqui o que você quer fazer e escolha o projeto, o agente e o modelo que vão responder.",
-          "firstActionHint": "Experimente: escreva um pedido ou digite {'@'} e / para ver os atalhos."
+          "firstActionHint": "Experimente: envie o pedido abaixo ou escreva o seu no campo, com {'@'} e / para ver os atalhos.",
+          "trialPrompt": "Explique em poucas linhas como você pode me ajudar no dia a dia e sugira três pedidos para eu começar."
         },
         "sidebar": {
           "title": "Suas conversas ficam aqui",
@@ -868,7 +871,8 @@
         "pedido": {
           "title": "Faça o primeiro pedido",
           "description": "Esta é a conversa do projeto. O orquestrador recebe o pedido e delega aos agentes; use {'@'} para chamar um agente específico.",
-          "firstActionHint": "Envie um pedido de leitura para ver os agentes respondendo. Ele usa o seu provedor de IA."
+          "firstActionHint": "Envie um pedido de leitura para ver os agentes respondendo. Ele usa o seu provedor de IA.",
+          "trialPrompt": "Leia este projeto sem alterar nenhum arquivo e me diga, em poucas linhas, o que ele faz e por onde começar."
         },
         "paginas": {
           "title": "As páginas do projeto",
@@ -878,12 +882,14 @@
         "agentes": {
           "title": "Flows, agentes e papéis",
           "description": "Em Flows você desenha como os agentes trabalham; em Agentes ajusta modelo, instruções e permissões; em Papéis define responsabilidades.",
-          "firstActionHint": "Experimente: abra um flow para ver quem faz cada etapa."
+          "firstActionHint": "Experimente: abra um flow ou envie o pedido abaixo para saber quem faz cada etapa.",
+          "trialPrompt": "Explique o flow ativo deste projeto: quais agentes participam e o que cada um faz em cada etapa. Não altere nada."
         },
         "backlog": {
           "title": "Acompanhe pelas Tasks",
           "description": "Cada pedido maior vira um card no quadro, com plano, critérios e thread própria. O card anda pelas colunas enquanto os agentes trabalham.",
-          "firstActionHint": "Experimente: crie um card com \"Novo pedido\"."
+          "firstActionHint": "Experimente: envie o pedido abaixo ou crie um card com \"Novo pedido\".",
+          "trialPrompt": "Crie um card nas Tasks para revisar o README deste projeto, com critérios de aceite. Só crie o card, sem começar a execução."
         },
         "canvas": {
           "title": "Artefatos dos agentes",

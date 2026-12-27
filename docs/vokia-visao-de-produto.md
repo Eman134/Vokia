@@ -327,7 +327,7 @@ Três etapas na barra:
 ### 8.3 Onboarding e tour guiado
 
 - Primeira abertura: boas-vindas com o mascote, perfil (nome e foto obrigatórios), **provedores** (diagnóstico, login assistido e modelos por nível) e um resumo de como o app se organiza (thread, projeto e páginas). Dali o usuário começa o tour ou vai direto criar o projeto.
-- **Tour guiado** nas telas reais: contorna o elemento de cada etapa (campo da thread, sidebar, páginas do projeto, panel, Inbox) sem bloquear o clique, e avança sozinho quando o usuário abre a próxima tela. Sem projeto, vai até a criação do primeiro; depois continua na conversa dele, com um pedido de teste que só lê o projeto. Fora do tour, cada página mostra uma dica na primeira visita. Pular fica salvo. "Rever o onboarding" em Configurações › Geral.
+- **Tour guiado** nas telas reais: contorna o elemento de cada etapa (campo da thread, sidebar, páginas do projeto, panel, Inbox) sem bloquear o clique, e avança sozinho quando o usuário abre a próxima tela. Sem projeto, vai até a criação do primeiro; depois continua na conversa dele. As etapas em que dá para experimentar um pedido (tela inicial, primeiro pedido, Tasks e Agentes) trazem o texto pronto e o botão **Enviar pedido**: na tela inicial ele abre uma thread nova, nas demais vai para o #geral sem sair da página. Fora do tour, cada página mostra uma dica na primeira visita. Pular fica salvo. "Rever o onboarding" em Configurações › Geral.
 
 ### 8.4 Tasks (quadro do backlog)
 

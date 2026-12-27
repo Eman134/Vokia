@@ -72,7 +72,12 @@ const nextLabel = computed(() => {
 
       <p class="text-caption leading-relaxed text-muted">{{ t(`onboarding.tour.steps.${tour.currentStep.id}.description`) }}</p>
       <p class="text-caption text-ink">{{ t(`onboarding.tour.steps.${tour.currentStep.id}.firstActionHint`) }}</p>
-      <TourTrial v-if="tour.currentStep.trial && tour.isGuidedSequence" />
+      <TourTrial
+        v-if="tour.currentStep.trial"
+        :key="tour.currentStep.id"
+        :destination="tour.currentStep.trial"
+        :prompt="t(`onboarding.tour.steps.${tour.currentStep.id}.trialPrompt`)"
+      />
 
       <footer class="flex flex-wrap items-center justify-between gap-2 border-t border-line pt-3">
         <button type="button" :class="SKIP_CLASSES" data-testid="guided-tour-skip" @click="tour.skipAll()">

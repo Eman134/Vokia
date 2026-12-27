@@ -17,10 +17,10 @@ import { expandDraftTokens } from '../../team/draftTokens'
 import { expandCommand, parseLocalCommand } from '../../team/slashCommands'
 import { useConversationDrafts } from '../../team/useConversationDrafts'
 import { useRoster } from '../../team/useRoster'
-import { useWorkHub } from '../useWorkHub'
 import type { EphemeralRoom } from './ephemeralApi'
 import type { SelectedGitRef } from './GitRefPicker.vue'
 import { roomTurnTarget } from './roomTurnTarget'
+import { submitRoomTurn } from './submitRoomTurn'
 import { useEphemeral } from './useEphemeral'
 
 const QUOTE_MAX_LINES = 8
@@ -41,7 +41,6 @@ export function useEphemeralComposer(params: {
   const artifacts = useArtifacts()
   const roster = useRoster()
   const ephemeral = useEphemeral()
-  const workHub = useWorkHub()
   const attachments = useComposerAttachments()
 
   const draftKey = computed(() => `ephemeral:${room.value.id}`)
@@ -152,18 +151,9 @@ export function useEphemeralComposer(params: {
       return
     }
 
-    ephemeral.startPendingTurn(initialRoomId, text, target)
+    const turn = submitRoomTurn({ room: room.value, text, target, options })
     params.onAfterSend()
-    try {
-      const roomId = await workHub.persistRoom(room.value)
-      if (roomId !== initialRoomId) {
-        ephemeral.transferPendingTurn(initialRoomId, roomId)
-      }
-      await ephemeral.sendTurn(roomId, text, options, target)
-    } catch (e) {
-      ephemeral.clearPendingTurn(initialRoomId)
-      ephemeral.setError(room.value.id, String(e))
-    }
+    await turn
   }
 
   function onKeydown(event: KeyboardEvent): void {

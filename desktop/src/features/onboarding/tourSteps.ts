@@ -7,6 +7,9 @@ export type TourPlace =
   | { page: 'work-hub'; view: Exclude<WorkView['kind'], 'room'> }
   | { page: Exclude<AppPage, 'work-hub' | 'onboarding' | 'projetos' | 'config'> }
 
+// 'thread' abre uma conversa nova a partir da tela inicial; 'general' envia ao #geral do projeto.
+export type TourTrialDestination = 'thread' | 'general'
+
 // O `id` também é a chave dos textos em `onboarding.tour.steps`.
 export interface TourStep {
   id: string
@@ -16,7 +19,8 @@ export interface TourStep {
   targets: readonly string[]
   side: TourCardSide
   needs?: 'project' | 'no-project'
-  trial?: boolean
+  // Para onde vai o pedido pronto da etapa; o texto dele é o `trialPrompt` dos textos.
+  trial?: TourTrialDestination
   // Fora do trajeto do tour: só aparece na primeira visita à página.
   hintOnly?: boolean
 }
@@ -28,15 +32,15 @@ const COMPOSER_TARGET = '[data-composer-drop-zone]'
 const PAGES_TARGETS = ['project-pages-island', 'project-pages-dock', 'project-pages-bar'].map(testId)
 
 export const TOUR_STEPS: readonly TourStep[] = [
-  { id: 'inicio', place: { page: 'work-hub', view: 'home' }, targets: [COMPOSER_TARGET], side: 'right' },
+  { id: 'inicio', place: { page: 'work-hub', view: 'home' }, targets: [COMPOSER_TARGET], side: 'right', trial: 'thread' },
   { id: 'novo-projeto', place: { page: 'novo-projeto' }, targets: [], side: 'left', needs: 'no-project' },
-  { id: FIRST_PROJECT_STEP_ID, place: { page: 'work-hub', view: 'conversation' }, targets: [COMPOSER_TARGET], side: 'above', needs: 'project', trial: true },
-  { id: 'backlog', place: { page: 'backlog' }, targets: [testId('project-page-backlog')], side: 'left', needs: 'project' },
+  { id: FIRST_PROJECT_STEP_ID, place: { page: 'work-hub', view: 'conversation' }, targets: [COMPOSER_TARGET], side: 'above', needs: 'project', trial: 'general' },
+  { id: 'backlog', place: { page: 'backlog' }, targets: [testId('project-page-backlog')], side: 'left', needs: 'project', trial: 'general' },
+  { id: 'agentes', place: { page: 'agentes' }, targets: [testId('project-page-agentes')], side: 'left', needs: 'project', trial: 'general' },
+  { id: 'canvas', place: { page: 'canvas' }, targets: [testId('project-page-canvas')], side: 'left', needs: 'project' },
   // Dicas contextuais: só aparecem na primeira visita à tela, sem alongar o primeiro acesso.
   { id: 'sidebar', place: { page: 'work-hub', view: 'home' }, targets: [testId('app-sidebar')], side: 'right', hintOnly: true },
   { id: 'paginas', place: { page: 'work-hub', view: 'conversation' }, targets: PAGES_TARGETS, side: 'left', needs: 'project', hintOnly: true },
-  { id: 'agentes', place: { page: 'agentes' }, targets: [testId('project-page-agentes')], side: 'left', needs: 'project', hintOnly: true },
-  { id: 'canvas', place: { page: 'canvas' }, targets: [testId('project-page-canvas')], side: 'left', needs: 'project', hintOnly: true },
   { id: 'diff', place: { page: 'diff' }, targets: [testId('project-page-diff')], side: 'left', needs: 'project', hintOnly: true },
   { id: 'memoria', place: { page: 'memoria' }, targets: [testId('topbar-project-memory')], side: 'below', needs: 'project', hintOnly: true },
   { id: 'painel', place: { page: 'work-hub', view: 'conversation' }, targets: [testId('topbar-panel-button')], side: 'below', needs: 'project', hintOnly: true },

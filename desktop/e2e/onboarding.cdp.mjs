@@ -1,7 +1,7 @@
 // Primeiro acesso e tour guiado: boas-vindas, perfil, provedores e pronto; depois o tour nas telas reais, a criação do
 // primeiro projeto pelo assistente e o pedido de teste. Uso (via onboarding-rodar.sh): node e2e/onboarding.cdp.mjs <pre|run|post|report> <fake>
 // App Tauri real (banco novo e CLI falso); a entrada passa pelo mouse e pelo teclado do CDP.
-import { mkdirSync, writeFileSync } from 'node:fs'
+import { existsSync, mkdirSync, statSync, writeFileSync } from 'node:fs'
 import { join } from 'node:path'
 import { BASE_PROJECT_FOLDER, createCdp, sleep, waitUntil, applyLanguage } from './cdp-comum.mjs'
 import { createKit, sameJson } from './apoio-fases.mjs'
@@ -31,17 +31,13 @@ const NARROWEST = { width: 922, height: 720 }
 // Etapa → página e o que ela destaca. `null` = o cartão fica no canto.
 const PROJECT_STEPS = [
   { id: 'pedido', page: 'work-hub', target: '[data-composer-drop-zone]' },
-  { id: 'paginas', page: 'work-hub', target: '[data-testid="project-pages-island"]' },
-  { id: 'agentes', page: 'agentes', target: '[data-testid="project-page-agentes"]' },
   { id: 'backlog', page: 'backlog', target: '[data-testid="project-page-backlog"]' },
+  { id: 'agentes', page: 'agentes', target: '[data-testid="project-page-agentes"]' },
   { id: 'canvas', page: 'canvas', target: '[data-testid="project-page-canvas"]' },
-  { id: 'diff', page: 'diff', target: '[data-testid="project-page-diff"]' },
-  { id: 'memoria', page: 'memoria', target: '[data-testid="topbar-project-memory"]' },
-  { id: 'painel', page: 'work-hub', target: '[data-testid="topbar-panel-button"]' },
-  { id: 'inbox', page: 'inbox', target: '[data-testid="sidebar-inbox"]' },
-  { id: 'config', page: 'inbox', target: '[data-testid="sidebar-settings"]' },
 ]
-const FULL_TOUR_LENGTH = PROJECT_STEPS.length + 2
+// Com projeto, a sequência é "inicio" seguida das etapas acima.
+const FULL_TOUR_LENGTH = PROJECT_STEPS.length + 1
+const stepCount = (index) => `Etapa ${index + 2} de ${FULL_TOUR_LENGTH}`
 
 const kit = createKit({
   identifier: IDENTIFIER,
@@ -181,12 +177,12 @@ async function checkModelsOf(cli, label, expected) {
   await evaluate(`${TIER_INPUTS}[2].focus()`)
   await waitFor(`Boolean(document.querySelector('[role="listbox"] [role="option"]'))`)
   await sleep(SETTLE_MS)
-  const sliders = await evaluate(`${byTestId('onboarding-agent-models')}.querySelectorAll('[data-tier-effort] [role="slider"]').length`)
-  check(`${label}: cada nível tem o controle de esforço`, sliders === 3, sliders)
   const list = await evaluate(`(() => { const list = document.querySelector('[role="listbox"]'); const box = list.getBoundingClientRect(); const field = ${TIER_INPUTS}[2].getBoundingClientRect(); return { options: list.querySelectorAll('[role="option"]').length, inside: box.left >= 0 && box.top >= 0 && box.right <= innerWidth && box.bottom <= innerHeight, apart: box.bottom <= field.top || box.top >= field.bottom, sideScroll: list.scrollWidth > list.clientWidth } })()`)
   check(`${label}: a lista de modelos abre com opções, dentro da janela e sem cobrir o campo`, list.options > 0 && list.inside && list.apart && !list.sideScroll, list)
   await screenshot(`lista-${cli}`)
   await evaluate(`${TIER_INPUTS}[2].blur()`)
+  const sliders = await evaluate(`${byTestId('onboarding-agent-models')}.querySelectorAll('[data-tier-effort] [role="slider"]').length`)
+  check(`${label}: cada nível tem o controle de esforço`, sliders === 3, sliders)
   await click('onboarding-edit-models')
 }
 
@@ -218,6 +214,10 @@ async function dragEffortToEnd(slider) {
   await mouse('mousePressed', box.left)
   await mouse('mouseMoved', (box.left + box.right) / 2)
   await mouse('mouseMoved', box.right)
+  await mouse('mouseReleased', box.right)
+  await sleep(SETTLE_MS)
+}
+
 async function checkFallbackEffort() {
   await click(`onboarding-edit-fallback-${BACKUP_CLI}`)
   await waitFor(`Boolean(${EDIT_DIALOG})`)
@@ -245,10 +245,6 @@ async function checkSecondFallback() {
   await click(`onboarding-add-fallback-${second}`)
   await click(`onboarding-remove-fallback-${second}`)
   check('remover um fallback o tira da cadeia', sameJson(await chainOrder(), [PRIMARY_CLI, BACKUP_CLI]), await chainOrder())
-}
-
-  await mouse('mouseReleased', box.right)
-  await sleep(SETTLE_MS)
 }
 
 async function checkPrimarySaved() {
@@ -288,9 +284,10 @@ async function tourWithoutProject() {
   await checkStep({ id: 'inicio', page: 'work-hub', target: '[data-composer-drop-zone]' }, 'sem projeto')
   await checkClaudeModelsInThreadPicker()
   await screenshot('tour-inicio')
+  await checkProviderQueue()
+  await sendThreadTrial()
   await click('guided-tour-next')
-  await checkStep({ id: 'sidebar', page: 'work-hub', target: '[data-testid="app-sidebar"]' }, 'sem projeto')
-  await screenshot('tour-sidebar')
+  await checkStep({ id: 'novo-projeto', page: 'novo-projeto', target: null }, 'sem projeto')
   await click('guided-tour-back')
   check('"Voltar" retorna à etapa anterior', (await cardStep()) === 'inicio', await cardStep())
   // O contorno não bloqueia a tela: usar o botão real da sidebar leva o tour junto.
@@ -316,13 +313,48 @@ async function createFirstProject() {
   await click('step-next')
   await click('step-create')
   const shown = await checkStep(PROJECT_STEPS[0], 'primeiro projeto')
-  check('criar o primeiro projeto retoma o tour na conversa dele, na etapa 3', shown.text.includes(`Etapa 3 de ${FULL_TOUR_LENGTH}`) && (await evaluate(`${NAVIGATION}.conversationOpen`)), shown.text)
+  check('criar o primeiro projeto retoma o tour na conversa dele, na etapa 2', shown.text.includes(stepCount(0)) && (await evaluate(`${NAVIGATION}.conversationOpen`)), shown.text)
   await screenshot('tour-pedido')
 }
 
-async function sendTrialRequest() {
+async function runTrial() {
   await click('guided-tour-trial-run')
-  const answered = await waitFor(`${byTestId('guided-tour-trial')}?.innerText.includes('A resposta está na conversa')`, TURN_TIMEOUT_MS)
+  return waitFor(`${byTestId('guided-tour-trial')}?.innerText.includes('A resposta está na conversa')`, TURN_TIMEOUT_MS)
+}
+
+const trialPrompt = () => evaluate(`${byTestId('guided-tour-trial')}.querySelector('p').textContent.trim().slice(1, -1)`)
+
+const FAKE_CLI_LOG = join(process.env.FAKE_CLAUDE_DIR ?? join(OUT_DIR, 'fake'), 'fake-log.jsonl')
+const fakeCliLogSize = () => (existsSync(FAKE_CLI_LOG) ? statSync(FAKE_CLI_LOG).size : 0)
+
+async function sendThreadTrial() {
+  const prompt = await trialPrompt()
+  const logSize = fakeCliLogSize()
+  const answered = await runTrial()
+  // Sem o CLI falso no PATH, os próximos pedidos gastariam a assinatura de quem roda o roteiro.
+  if (fakeCliLogSize() === logSize) throw new Error('o pedido não passou pelo CLI falso')
+  const thread = await evaluate(`(() => {
+    const view = ${NAVIGATION}.workView
+    const messages = ${STORE('ephemeral')}.messagesByRoom[view.roomId] ?? []
+    return { view: view.kind, texts: messages.map(({ text }) => text) }
+  })()`)
+  check('"Enviar pedido" na tela inicial abre uma thread com o pedido e a resposta', answered && thread.view === 'room' && thread.texts[0] === prompt && thread.texts.length > 1, { prompt, ...thread })
+  check('o cartão da etapa continua aberto depois do envio', (await cardStep()) === 'inicio', await cardStep())
+  await screenshot('tour-inicio-respondido')
+}
+
+async function sendPageTrial(step) {
+  const prompt = await trialPrompt()
+  const answered = await runTrial()
+  const sent = await evaluate(`${STORE('feed')}.feed.filter((entry) => entry.type === 'message' && entry.from === 'user').map(({ text, channelId, itemId }) => ({ text, channelId: channelId ?? null, itemId: itemId ?? null }))`)
+  const own = sent.filter(({ text }) => text === prompt)
+  check(`o pedido da etapa "${step.id}" é respondido e fica só no #geral`, answered && own.length === 1 && !own[0].channelId && own[0].itemId === null, { prompt, sent })
+  check(`enviar o pedido da etapa "${step.id}" não tira o usuário da página`, (await page()) === step.page && (await cardStep()) === step.id)
+  await screenshot(`tour-${step.id}-respondido`)
+}
+
+async function sendTrialRequest() {
+  const answered = await runTrial()
   const messages = await evaluate(`${STORE('feed')}.feed.filter((entry) => entry.type === 'message').map(({ from, channelId, itemId, text }) => ({ from, channelId: channelId ?? null, itemId: itemId ?? null, text: text.slice(0, 60) }))`)
   check('o pedido de teste é respondido de verdade e o cartão avisa', answered && messages.some(({ from }) => from !== 'user'), { card: await evaluate(`${CARD}?.innerText`), messages })
   check('o pedido de teste fica na conversa do projeto, sem card nem outro canal', messages.every(({ channelId, itemId }) => !channelId && itemId === null), messages)
@@ -330,19 +362,21 @@ async function sendTrialRequest() {
 }
 
 async function walkProjectTour() {
-  await click('guided-tour-next')
-  await checkStep(PROJECT_STEPS[1], '1440x900')
-  await screenshot('tour-paginas')
   await click('project-page-backlog')
-  await checkStep(PROJECT_STEPS[3], 'página aberta pelo usuário')
-  check('a etapa deixada para trás conta como vista', (await tourState()).seenPages.includes('paginas'), await tourState())
+  await checkStep(PROJECT_STEPS[1], 'página aberta pelo usuário')
+  check('a etapa deixada para trás conta como vista', (await tourState()).seenPages.includes('pedido'), await tourState())
   await click('guided-tour-back')
+  await checkStep(PROJECT_STEPS[0], '"Voltar" a partir das Tasks')
+  await click('guided-tour-next')
   for (const [index, step] of PROJECT_STEPS.entries()) {
-    if (index < 2) continue
+    if (index === 0) continue
     const small = index % 2 === 0
     await setViewport(small ? SMALL : DESKTOP)
-    await checkStep(step, small ? '1024x700' : '1440x900')
+    const shown = await checkStep(step, small ? '1024x700' : '1440x900')
+    const button = index === PROJECT_STEPS.length - 1 ? 'Concluir' : 'Próximo'
+    check(`etapa "${step.id}" mostra a contagem e o botão "${button}"`, shown.text.includes(stepCount(index)) && shown.text.includes(button), shown.text)
     await screenshot(`tour-${step.id}`)
+    if (await evaluate(`Boolean(${byTestId('guided-tour-trial')})`)) await sendPageTrial(step)
     await click('guided-tour-next')
   }
   await setViewport(DESKTOP)
@@ -394,7 +428,6 @@ async function run() {
   await setViewport(DESKTOP)
   await firstAccess()
   await tourWithoutProject()
-  await checkProviderQueue()
   await createFirstProject()
   await sendTrialRequest()
   await walkProjectTour()
