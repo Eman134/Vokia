@@ -185,6 +185,21 @@ async function checkChannelScope({ alfa, cards }) {
   await click(TESTID('sidebar-tab-threads'))
 }
 
+async function checkTerminalsSelection({ cards }) {
+  const row = threadRow('Card em andamento')
+  const selected = () => exists(`${row}?.getAttribute('aria-current') === 'page'`)
+  await click(row)
+  const before = await selected()
+  await evaluate(`${STORE('ptyTerminals')}.openWorkspace()`)
+  await sleep(SETTLE_MS)
+  check('na tela de terminais a thread aberta antes perde a seleção', before && !(await selected()))
+  await screenshot('terminais-sem-selecao')
+  await evaluate(`${STORE('ptyTerminals')}.moveToPanel()`)
+  await sleep(SETTLE_MS)
+  check('com os terminais no panel, a thread da página volta a ficar selecionada', (await selected()) && (await evaluate(`${STORE('feed')}.screen.itemId`)) === cards.progress)
+  await evaluate(`${STORE('ptyTerminals')}.leavePanel()`)
+}
+
 async function checkCategories({ alfa }) {
   await click(TESTID('sidebar-tab-channels'))
   await click(TESTID('work-hub-new-category'))
@@ -521,7 +536,7 @@ const data = await seedData()
 await evaluate(`window.__errs = []; window.addEventListener('error', (e) => window.__errs.push(String(e.message))); window.addEventListener('unhandledrejection', (e) => window.__errs.push(String(e.reason)))`)
 await theme('light')
 
-const scenarios = [checkSidebar, checkFreeThread, checkFirstSend, checkUnread, checkChannelScope, checkCategories, checkIsland, checkCommitRefreshesIsland, checkPanelModes, checkPlacement, checkFixedColumn, checkGlobalWork, checkNarrow, checkLanguage, checkProviderLimits, checkProjectRemoval]
+const scenarios = [checkSidebar, checkFreeThread, checkFirstSend, checkUnread, checkChannelScope, checkTerminalsSelection, checkCategories, checkIsland, checkCommitRefreshesIsland, checkPanelModes, checkPlacement, checkFixedColumn, checkGlobalWork, checkNarrow, checkLanguage, checkProviderLimits, checkProjectRemoval]
 for (const scenario of scenarios) {
   try {
     // O aviso de atualização dos CLIs chega a qualquer momento e cobriria a barra.

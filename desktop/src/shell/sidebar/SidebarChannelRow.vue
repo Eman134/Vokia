@@ -6,6 +6,7 @@ import { GENERAL_CHANNEL_ID, GENERAL_CHANNEL_NAME } from '../../features/channel
 import { useUnread } from '../../features/channels/useUnread'
 import { useAttention } from '../../features/decisions/useAttention'
 import { useFeed } from '../../features/team/useFeed'
+import { usePtyTerminals } from '../../features/terminal/usePtyTerminals'
 import { useWorkHub } from '../../features/workHub/useWorkHub'
 import UiUnreadPing from '../../ui/UiUnreadPing.vue'
 import { useNavigation } from '../useNavigation'
@@ -19,9 +20,10 @@ const feed = useFeed()
 const workHub = useWorkHub()
 const unread = useUnread()
 const attention = useAttention()
+const terminals = usePtyTerminals()
 
 const channelId = computed(() => (props.target === GENERAL_CHANNEL_NAME ? GENERAL_CHANNEL_ID : props.target))
-const current = computed(() => navigation.conversationOpen && feed.screen.kind === 'channel' && feed.screen.channel === props.target)
+const current = computed(() => !terminals.workspaceOpen && navigation.conversationOpen && feed.screen.kind === 'channel' && feed.screen.channel === props.target)
 const needsYou = computed(() => attention.channelWaits(props.projectId, channelId.value))
 const isUnread = computed(() => unread.isUnread({ projectId: props.projectId, kind: 'channel', reference: String(channelId.value) }))
 </script>

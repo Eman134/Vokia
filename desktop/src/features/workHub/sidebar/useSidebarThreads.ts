@@ -6,6 +6,7 @@ import { useAttention } from '../../decisions/useAttention'
 import { sortProjects } from '../../projects/projectOrder'
 import type { Project } from '../../projects/projectsApi'
 import { useProjects } from '../../projects/useProjects'
+import { usePtyTerminals } from '../../terminal/usePtyTerminals'
 import type { EphemeralRoom, GlobalActiveThread } from '../ephemeral/ephemeralApi'
 import { useEphemeral } from '../ephemeral/useEphemeral'
 import { useWorkHub } from '../useWorkHub'
@@ -57,6 +58,7 @@ export const useSidebarThreads = defineStore('sidebarThreads', () => {
   const unread = useUnread()
   const attention = useAttention()
   const scope = useSidebarScope()
+  const terminals = usePtyTerminals()
 
   const orderedProjects = computed(() => sortProjects(projects.projects))
   const projectById = computed(() => new Map(projects.projects.map((project) => [project.id, project])))
@@ -77,7 +79,7 @@ export const useSidebarThreads = defineStore('sidebarThreads', () => {
       lastActivityAt: thread.lastActivityAt,
       needsYou: attention.threadWaits(thread.projectId, thread.itemId),
       unread: unread.isUnread({ projectId: thread.projectId, kind: 'thread', reference: thread.itemId }),
-      current: workHub.isThreadOpen(thread),
+      current: !terminals.workspaceOpen && workHub.isThreadOpen(thread),
     }
   }
 
@@ -93,7 +95,7 @@ export const useSidebarThreads = defineStore('sidebarThreads', () => {
       lastActivityAt: room.lastActivityAt,
       needsYou: false,
       unread: unread.isUnread({ projectId: room.projectId, kind: 'room', reference: room.id }),
-      current: workHub.selectedRoom?.id === room.id,
+      current: !terminals.workspaceOpen && workHub.selectedRoom?.id === room.id,
     }
   }
 
