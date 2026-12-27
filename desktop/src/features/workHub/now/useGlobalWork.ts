@@ -92,6 +92,13 @@ export const useGlobalWork = defineStore('globalWork', () => {
       ),
     ),
   )
+  // Os lugares com agente trabalhando, sem repetir; se todos só esperam, os lugares em que esperam.
+  const activePlaces = computed(() => {
+    const waitingKeys = new Set(activeTurns.turns.filter((turn) => turn.state === 'waiting').map((turn) => turn.key))
+    const working = running.value.filter((item) => !waitingKeys.has(item.key))
+    const waiting = working.length === 0
+    return { waiting, titles: [...new Set((waiting ? running.value : working).map((item) => item.title))] }
+  })
   const runningElsewhere = computed(() =>
     running.value.filter((item) =>
       item.roomId
@@ -113,5 +120,5 @@ export const useGlobalWork = defineStore('globalWork', () => {
     void workHub.openChannel(item.channelId || GENERAL_CHANNEL_NAME, item.projectId)
   }
 
-  return { needsYou, running, runningElsewhere, open }
+  return { needsYou, running, activePlaces, runningElsewhere, open }
 })

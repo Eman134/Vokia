@@ -201,6 +201,7 @@ const layoutKey = computed(() =>
     usageLimit.visible,
     globalWork.needsYou.length,
     globalWork.runningElsewhere,
+    ...globalWork.activePlaces.titles,
     inlinePermissions.value.length,
     feed.activeAgents.length,
     activeTurns.agents.length,
@@ -325,7 +326,7 @@ function onFocusOut(event: FocusEvent): void {
               :decision-score="decisionResult?.score ?? null"
               :decision-thinking="decisionThinking"
               :decision-suggestion="decisionResult?.suggestions[0] ?? null"
-              @open-work="globalStatus?.show()"
+              @open-work="globalStatus?.toggleFrom($event)"
             />
             <GlobalStatus ref="globalStatus" @toggle="globalStatusOpen = $event" />
             <ExecutionModeSelector v-model:open="modeOpen" />
@@ -360,7 +361,7 @@ function onFocusOut(event: FocusEvent): void {
           :decision-score="decisionResult?.score ?? null"
           :decision-thinking="decisionThinking"
           :decision-suggestion="decisionResult?.suggestions[0] ?? null"
-          @open-work="globalStatus?.show()"
+          @open-work="globalStatus?.toggleFrom($event)"
         />
         <GlobalStatus v-if="!flow.active" ref="globalStatus" @toggle="globalStatusOpen = $event" />
         <PermissionInline v-if="inlinePermission" :permissions="inlinePermissions" @hide="hideInlinePermissions" />

@@ -289,7 +289,8 @@
       "waitingPermission": "waiting for permission",
       "waiting": "waiting",
       "working": "working",
-      "runningTasks": "Running tasks",
+      "workingOn": "Working on",
+      "waitingOn": "Waiting on",
       "openNowTab": "Open Happening now tab"
     },
     "commands": {

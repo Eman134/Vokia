@@ -1,4 +1,4 @@
-const COMPACT_WIDTH_CLASS = 'w-fit max-w-[min(32rem,100%)]'
+const COMPACT_WIDTH_CLASS = 'w-fit max-w-[min(26rem,100%)]'
 const EXPANDED_WIDTH_CLASS = 'w-full max-w-[min(var(--container-bar),100%)]'
 const CONTENT_WIDTH_CLASS = 'w-fit max-w-full'
 const VOICE_CALL_WIDTH_CLASS = 'w-fit min-w-[min(22rem,100%)] max-w-[min(34rem,100%)]'
