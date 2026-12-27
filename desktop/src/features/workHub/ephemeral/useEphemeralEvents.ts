@@ -4,6 +4,7 @@ import {
   EPHEMERAL_ACTIVITY_EVENT,
   EPHEMERAL_ASSISTANT_MESSAGE_EVENT,
   EPHEMERAL_BRANCH_FINISHED_EVENT,
+  EPHEMERAL_ROOM_RENAMED_EVENT,
   EPHEMERAL_TURN_AGENT_EVENT,
   EPHEMERAL_TURN_FINISHED_EVENT,
   EPHEMERAL_USER_MESSAGE_EVENT,
@@ -12,6 +13,7 @@ import {
   type EphemeralBranchFinishedEvent,
   type EphemeralMessage,
   type EphemeralRoom,
+  type EphemeralRoomRenamedEvent,
   type EphemeralRuntimeTurn,
   type EphemeralTurnAgentEvent,
   type EphemeralTurnFinishedEvent,
@@ -63,6 +65,10 @@ export function useEphemeralEvents(targets: EphemeralEventTargets): void {
 
   function touchRoom(roomId: string, lastActivityAt: number): void {
     rooms.value = rooms.value.map((room) => (room.id === roomId ? { ...room, lastActivityAt } : room))
+  }
+
+  function onRoomRenamed({ roomId, title }: EphemeralRoomRenamedEvent): void {
+    rooms.value = rooms.value.map((room) => (room.id === roomId ? { ...room, title } : room))
   }
 
   function onUserMessage({ roomId, userMessage }: EphemeralUserMessageEvent): void {
@@ -117,6 +123,7 @@ export function useEphemeralEvents(targets: EphemeralEventTargets): void {
     targets.drainQueue(roomId)
   }
 
+  on(EPHEMERAL_ROOM_RENAMED_EVENT, onRoomRenamed)
   on(EPHEMERAL_USER_MESSAGE_EVENT, onUserMessage)
   on(EPHEMERAL_ASSISTANT_MESSAGE_EVENT, onAssistantMessage)
   on(EPHEMERAL_TURN_AGENT_EVENT, onTurnAgent)

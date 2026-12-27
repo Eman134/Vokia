@@ -19,7 +19,7 @@ use crate::orchestrator::ephemeral_turn::{
 use crate::providers::{CommandInvocation, ProviderRegistry};
 
 use super::delegation::{collect_approved_delegations, ApprovedDelegations, DelegationFilterArgs};
-use super::title::{extract_thread_title, fallback_title_from_text, is_default_room_title};
+use super::title::{apply_agent_title, extract_thread_title, is_replaceable_title, name_from_request};
 use super::{
     EphemeralAssistantMessageEvent, EphemeralTurnResult, EphemeralUserMessageEvent,
     EPHEMERAL_ASSISTANT_MESSAGE_EVENT, EPHEMERAL_USER_MESSAGE_EVENT,
@@ -131,6 +131,10 @@ impl<'a> RoomTurn<'a> {
 
     pub(super) async fn run(mut self, message: &RoomMessage) -> Result<EphemeralTurnResult, String> {
         let user_message = self.user_message(message)?;
+        if let Some(title) = name_from_request(self.app, self.db, &self.room.id, &message.text) {
+            self.room.title = title.clone();
+            self.title = Some(title);
+        }
         let error = self.run_hops().await?;
         Ok(EphemeralTurnResult {
             user_message,
@@ -215,7 +219,10 @@ impl<'a> RoomTurn<'a> {
     }
 
     fn needs_title(&self) -> bool {
-        self.history.is_empty() && is_default_room_title(&self.room.title)
+        let first_request = self.history.iter().find(|message| message.from_agent == USER);
+        let first_request = first_request.map_or(&self.user_text, |message| &message.text);
+        self.history.iter().all(|message| message.from_agent == USER)
+            && is_replaceable_title(&self.room.title, first_request)
     }
 
     fn first_prompt(&self, resuming: bool) -> String {
@@ -322,10 +329,9 @@ impl<'a> RoomTurn<'a> {
 
     fn name_room(&mut self, reply: &str) -> String {
         let (extracted, clean) = extract_thread_title(reply);
-        self.title = extracted
-            .or_else(|| fallback_title_from_text(&self.user_text))
-            .and_then(|title| self.db.rename_ephemeral_room(&self.room.id, &title).ok())
-            .map(|room| room.title);
+        if let Some(title) = extracted.and_then(|title| apply_agent_title(self.app, self.db, &self.room.id, &title)) {
+            self.title = Some(title);
+        }
         clean
     }
 

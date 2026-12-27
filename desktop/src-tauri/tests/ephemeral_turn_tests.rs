@@ -49,9 +49,15 @@ const STEERABLE: &str = "MARCA_STEER";
 // Informa uma sessão cujo contexto já passou do limite de rotação.
 const HEAVY: &str = "MARCA_PESADO";
 const HEAVY_TOKENS: u64 = 160_000;
+// Responde com o título da thread na primeira linha.
+const TITLED: &str = "MARCA_TITULO";
+const TITLED_REPLY: &str = "Revisar notas do projeto";
 const BRANCHES: usize = 10;
 const SLOTS: usize = 8;
 const STOP_DEADLINE: Duration = Duration::from_secs(40);
+
+#[path = "ephemeral_naming_tests.rs"]
+mod naming;
 
 struct World {
     app: tauri::App,
@@ -86,6 +92,10 @@ fn cli_source(log: &std::path::Path) -> String {
     .to_string();
     let heavy_result = json!({ "type": "result", "subtype": "success", "result": ANSWER, "is_error": false, "session_id": "sessao-1",
         "usage": { "input_tokens": 10, "cache_read_input_tokens": HEAVY_TOKENS, "output_tokens": 5 } })
+    .to_string();
+    let titled = json!({ "type": "result", "subtype": "success", "is_error": false,
+        "result": format!("<thread_title>{TITLED_REPLY}</thread_title>\n{ANSWER}"),
+        "usage": { "input_tokens": 1, "output_tokens": 1 } })
     .to_string();
     format!(
         r#"use std::io::Write;
@@ -123,6 +133,7 @@ fn main() {{
     if all.contains({BROKEN:?}) {{ eprintln!("quebrou"); std::process::exit(3); }}
     let model = args.iter().position(|a| a == "--model").and_then(|i| args.get(i + 1)).cloned().unwrap_or_default();
     if model == {LIMITED_MODEL:?} {{ println!("{{}}", {limit:?}); std::process::exit(1); }}
+    if all.contains({TITLED:?}) {{ println!("{{}}", {titled:?}); return; }}
     println!("{{}}", {ok:?});
 }}
 "#

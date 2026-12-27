@@ -286,7 +286,7 @@ pub(super) async fn execute_ephemeral_turn(
         let settled = settle_unfinished_turn(app, db, &room_id, stop.is_stopped());
         interrupted = settled.interrupted;
         if let Ok(done) = &mut result {
-            done.room_title = done.room_title.take().or(settled.title);
+            done.room_title = settled.title.or(done.room_title.take());
             if interrupted.is_some() {
                 done.error = None;
             }

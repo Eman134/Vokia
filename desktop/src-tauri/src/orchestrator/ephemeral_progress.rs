@@ -4,7 +4,7 @@ use std::time::Duration;
 use tauri::{AppHandle, Manager};
 
 use crate::claude::{ToolActivity, ToolStatus, TurnActivity};
-use crate::commands::ephemeral::{emit_assistant_message, extract_thread_title, is_default_room_title};
+use crate::commands::ephemeral::{apply_agent_title, emit_assistant_message, extract_thread_title};
 use crate::db::{Db, DbState, EphemeralProgress, InFlightEphemeralTurn, EPHEMERAL_RUN_INTERRUPTED};
 use crate::i18n::{self, Locale};
 
@@ -130,11 +130,7 @@ fn publish_partial_message(app: &AppHandle, db: &Db, room_id: &str) -> Option<St
         .post_ephemeral_progress(room_id, &agent, USER, text.trim(), activity.as_deref())
         .ok()?;
     emit_assistant_message(app, room_id, message);
-    let room = db.read_ephemeral_room(room_id).ok().flatten()?;
-    title
-        .filter(|_| is_default_room_title(&room.title))
-        .and_then(|title| db.rename_ephemeral_room(room_id, &title).ok())
-        .map(|room| room.title)
+    title.and_then(|title| apply_agent_title(app, db, room_id, &title))
 }
 
 fn is_blank(activity: &TurnActivity) -> bool {

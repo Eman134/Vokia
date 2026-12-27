@@ -14,6 +14,14 @@ pub const EPHEMERAL_TURN_AGENT_EVENT: &str = "ephemeral:turn-agent";
 pub const EPHEMERAL_ACTIVITY_EVENT: &str = "ephemeral:activity";
 pub const EPHEMERAL_BRANCH_FINISHED_EVENT: &str = "ephemeral:branch-finished";
 pub const EPHEMERAL_TURN_FINISHED_EVENT: &str = "ephemeral:turn-finished";
+pub const EPHEMERAL_ROOM_RENAMED_EVENT: &str = "ephemeral:room-renamed";
+
+#[derive(Clone, Debug, Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct EphemeralRoomRenamedEvent {
+    pub room_id: String,
+    pub title: String,
+}
 
 #[derive(Clone, Debug, Serialize)]
 #[serde(rename_all = "camelCase")]
@@ -66,7 +74,7 @@ pub struct EphemeralTurnResult {
 }
 
 pub(crate) use room_turn::{emit_assistant_message, post_agent_message};
-pub(crate) use title::{extract_thread_title, is_default_room_title};
+pub(crate) use title::{apply_agent_title, extract_thread_title};
 pub use rooms::*;
 pub use turn::*;
 
