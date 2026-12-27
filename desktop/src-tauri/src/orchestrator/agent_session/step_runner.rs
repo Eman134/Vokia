@@ -1,7 +1,10 @@
+use std::time::Instant;
+
 use tauri::{Manager, State};
 
 use crate::agents::{Agent, AgentProfile};
 use crate::claude::Reply;
+use crate::db::UsageOutcome;
 use crate::events::VokiaEvent;
 use crate::providers::ProviderRegistry;
 use crate::session_key::SessionKey;
@@ -22,7 +25,7 @@ use super::super::fallback::{load_global_active_llm, load_global_fallback, resol
 use super::super::flow::profile_of;
 use super::super::prompts::StepPrompts;
 use super::super::session_pool::{ExchangeSessions, Held};
-use super::super::turns::Exchange;
+use super::super::turns::{record_usage_with_outcome, Exchange};
 
 // Contexto fixo de uma etapa: cada candidato da lista de provedores é tentado com ele até um responder.
 pub(super) struct StepRunner<'a> {
@@ -197,7 +200,10 @@ impl<'a> StepRunner<'a> {
             .prepare_session(&mut held, &mut call, &run, failover.reason, stored_session.is_some())
             .await?;
         let prompts = handoff.as_ref().unwrap_or(self.prompts);
-        match self.attempt(&mut held, &mut call, prompts, first).await {
+        let started = Instant::now();
+        let result = self.attempt(&mut held, &mut call, prompts, first).await;
+        self.record_spent(&call, candidate, idx, failover, started);
+        match result {
             Ok(reply) => self.complete(&mut held, &call, &run, failover, reply).map(Some),
             Err(_) if self.stopped_by_user() => Err(interrupted_error(self.exchange.app)),
             Err(error) => {
@@ -206,6 +212,21 @@ impl<'a> StepRunner<'a> {
                 held.guard.degrade().await;
                 Ok(None)
             }
+        }
+    }
+
+    fn record_spent(
+        &self,
+        call: &AgentCall,
+        candidate: &ResolvedCandidate,
+        idx: usize,
+        failover: &Failover<'_>,
+        started: Instant,
+    ) {
+        let outcome = UsageOutcome::of_failure(self.stopped_by_user());
+        for mut usage in call.take_spent() {
+            failover.stamp_usage(&mut usage, candidate, idx);
+            record_usage_with_outcome(self.exchange, self.agent, &mut usage, started.elapsed().as_millis() as u64, outcome);
         }
     }
 

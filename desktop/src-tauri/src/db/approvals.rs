@@ -35,8 +35,8 @@ impl Db {
     }
 
     pub fn permission_results(&self, project_id: i64, limit: i64) -> Result<Vec<PermissionResult>, DbError> {
-        let conn = self.conn()?;
-        let mut statement = conn.prepare(
+        let conn = self.read_conn()?;
+        let mut statement = conn.prepare_cached(
             "SELECT agent, detail, outcome, created_at, channel_id, item_id FROM ( \
                  SELECT id, agent, detail, outcome, created_at, channel_id, item_id FROM permission_results \
                  WHERE project_id = ?1 ORDER BY id DESC LIMIT ?2 \
@@ -62,7 +62,7 @@ impl Db {
         command: &str,
         root: Option<&str>,
     ) -> Result<ApprovalHistory, DbError> {
-        let conn = self.conn()?;
+        let conn = self.read_conn()?;
         let approval_key = root.unwrap_or(command);
         let (approved, last_denied_at) = conn.query_row(
             "SELECT \

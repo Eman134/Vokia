@@ -36,6 +36,30 @@ impl Db {
         })
     }
 
+    // Card do quadro (não arquivado) pelo id exato, sem carregar o backlog inteiro.
+    pub fn active_card(&self, project_id: i64, id: &str) -> Result<Option<BacklogItem>, DbError> {
+        let conn = self.read_conn()?;
+        ensure_project(&conn, project_id)?;
+        let is_active = conn
+            .prepare_cached("SELECT 1 FROM backlog_items WHERE project_id = ?1 AND id = ?2 AND archived_at IS NULL")?
+            .exists(params![project_id, id])?;
+        if !is_active {
+            return Ok(None);
+        }
+        find_card(&conn, project_id, id).map(Some)
+    }
+
+    // Id e id público dos cards do quadro, na ordem dele.
+    pub fn active_card_keys(&self, project_id: i64) -> Result<Vec<(String, Option<String>)>, DbError> {
+        let conn = self.read_conn()?;
+        ensure_project(&conn, project_id)?;
+        let mut statement = conn.prepare_cached(
+            "SELECT id, public_id FROM backlog_items WHERE project_id = ?1 AND archived_at IS NULL ORDER BY position",
+        )?;
+        let rows = statement.query_map([project_id], |row| Ok((row.get(0)?, row.get(1)?)))?;
+        Ok(rows.collect::<rusqlite::Result<Vec<_>>>()?)
+    }
+
     pub fn read_card(&self, project_id: i64, id: &str) -> Result<BacklogItem, DbError> {
         let conn = self.read_conn()?;
         ensure_project(&conn, project_id)?;
@@ -280,7 +304,7 @@ impl Db {
 
     // Worktrees em uso por um líder, em todos os projetos: cards dele em In progress que já têm worktree.
     pub fn count_team_worktrees(&self, leader: &str) -> Result<i64, DbError> {
-        let conn = self.conn()?;
+        let conn = self.read_conn()?;
         Ok(conn.query_row(
             "SELECT COUNT(*) FROM backlog_items \
              WHERE who = ?1 AND \"column\" = ?2 AND worktree_path IS NOT NULL AND archived_at IS NULL",

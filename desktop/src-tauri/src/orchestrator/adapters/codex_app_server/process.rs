@@ -122,7 +122,7 @@ pub fn build_app_server_command(
             "-c",
             &format!(
                 "mcp_servers.vokia.tool_timeout_sec={}",
-                crate::shell_runner::MCP_CLIENT_TOOL_TIMEOUT.as_secs()
+                crate::tool_limits::TOOL_CALL_LIMIT.as_secs()
             ),
         ]);
     }

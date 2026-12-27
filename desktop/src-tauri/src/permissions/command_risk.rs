@@ -15,6 +15,9 @@ const LOOP_HEADERS: [&str; 6] = ["for", "case", "done", "fi", "esac", "}"];
 const DIRECTORY_CHANGES: [&str; 5] = ["cd", "chdir", "pushd", "set-location", "sl"];
 const POSIX_SHELLS: [&str; 5] = ["sh", "bash", "zsh", "dash", "ksh"];
 const POWERSHELLS: [&str; 2] = ["powershell", "pwsh"];
+const INTERPRETERS: [&str; 15] = [
+    "cmd", "python", "py", "node", "deno", "bun", "ruby", "perl", "php", "npx", "bunx", "uvx", "sudo", "wsl", "start-process",
+];
 const EVALUATORS: [&str; 3] = ["eval", "iex", "invoke-expression"];
 const FIND_EXEC: [&str; 4] = ["-exec", "-execdir", "-ok", "-okdir"];
 const FIND_FILTERS: [&str; 6] = ["-name", "-iname", "-path", "-ipath", "-regex", "-iregex"];
@@ -27,6 +30,17 @@ const ARGUMENTS_FROM_INPUT: &str = "xargs";
 // deixa entender. Ler passa em qualquer pasta, menos credenciais; editar, testar e compilar passam dentro do projeto.
 pub(super) fn command_needs_attention(command: &str, base: &str, roots: &[String]) -> bool {
     CommandReview { base, roots, cwd: base.to_string(), read_outside: false }.demands(command, 0)
+}
+
+// Programas que executam o que vier nos argumentos: liberar a raiz deles liberaria qualquer comando.
+pub(super) fn runs_other_commands(program: &str) -> bool {
+    let name = Program::new(program, &[]).name;
+    let name = name.as_str();
+    WRAPPERS.contains(&name)
+        || POSIX_SHELLS.contains(&name)
+        || POWERSHELLS.contains(&name)
+        || EVALUATORS.contains(&name)
+        || INTERPRETERS.iter().any(|interpreter| name.trim_end_matches(|c: char| c.is_ascii_digit() || c == '.') == *interpreter)
 }
 
 struct CommandReview<'a> {

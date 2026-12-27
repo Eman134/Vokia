@@ -6,7 +6,7 @@ use tokio::net::TcpStream;
 use super::support::*;
 use super::*;
 
-const OVER_LIMIT_BYTES: usize = 64 * 1024 + 1;
+const OVER_LIMIT_BYTES: usize = super::server::MAX_BODY_BYTES + 1;
 const PARSE_ERROR: i64 = -32700;
 const INVALID_REQUEST: i64 = -32600;
 const METHOD_NOT_FOUND: i64 = -32601;
@@ -239,14 +239,14 @@ fn initialize_com_versao_desconhecida_responde_a_mais_recente_suportada() {
 }
 
 #[test]
-fn notifications_initialized_responde_204_sem_corpo() {
+fn notificacao_responde_202_sem_corpo() {
     run(async {
         let (_server, port, token) = started().await;
         let body = json!({ "jsonrpc": "2.0", "method": "notifications/initialized" });
 
         let reply = send(port, &Request::post(port, &token, body)).await;
 
-        assert_eq!(reply.status, 204);
+        assert_eq!(reply.status, 202);
         assert_eq!(reply.body, "");
     });
 }
@@ -376,7 +376,7 @@ fn tools_call_sem_nome_responde_menos_32602() {
 }
 
 #[test]
-fn corpo_acima_de_64_kb_responde_413_e_no_limite_exato_responde_200() {
+fn corpo_acima_do_limite_responde_413_e_no_limite_exato_responde_200() {
     run(async {
         let (_server, port, token) = started().await;
         let padding = |total: usize| {

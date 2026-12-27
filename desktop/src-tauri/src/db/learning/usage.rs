@@ -23,7 +23,7 @@ impl Db {
         let mut conn = self.conn()?;
         let tx = conn.transaction()?;
         {
-            let mut stmt = tx.prepare(
+            let mut stmt = tx.prepare_cached(
                 "INSERT INTO context_usage (project_id, node_id, sent_count, first_sent_at, last_sent_at) \
                  SELECT id, ?2, 1, ?3, ?3 FROM projects WHERE id = ?1 \
                  ON CONFLICT(project_id, node_id) DO UPDATE SET \
@@ -38,9 +38,9 @@ impl Db {
     }
 
     pub fn context_usage(&self, project_id: i64) -> Result<HashMap<String, ContextUsage>, DbError> {
-        let conn = self.conn()?;
+        let conn = self.read_conn()?;
         let mut stmt =
-            conn.prepare("SELECT node_id, sent_count, last_sent_at FROM context_usage WHERE project_id = ?1")?;
+            conn.prepare_cached("SELECT node_id, sent_count, last_sent_at FROM context_usage WHERE project_id = ?1")?;
         let rows = stmt.query_map([project_id], |row| {
             Ok((
                 row.get::<_, String>(0)?,

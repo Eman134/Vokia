@@ -1,4 +1,11 @@
+use super::super::project_instructions::{
+    global_instructions_for_provider, GlobalInstructionsEnv, GLOBAL_INSTRUCTION_FILE_MAX_CHARS, ROOT_INSTRUCTIONS_MAX_CHARS,
+};
 use super::*;
+use crate::providers::ProviderProtocol;
+
+const ROOT_INSTRUCTIONS_LABEL: &str = "Instruções da raiz do projeto";
+const TRUNCATED_MARK: &str = "[incompleto:";
 
 #[test]
 fn tok2_ember_recebe_identidade_sem_bloco_da_arvore() {
@@ -154,7 +161,7 @@ fn instrucoes_da_raiz_entram_no_contexto_de_quem_trabalha_mas_nao_no_do_ember() 
     let dir = instructions_dir("ambos", &[("CLAUDE.md", "Regra do Claude"), ("AGENTS.md", "Regra dos agentes")]);
     let project = project_at(&dir);
 
-    let worker = project_context(&project, None);
+    let worker = project_context(&project, None, Locale::PtBr);
     let ember = project_context_without_tree(&project);
 
     assert!(worker.contains("CLAUDE.md") && worker.contains("Regra do Claude"));
@@ -168,9 +175,9 @@ fn instrucoes_acima_do_teto_entram_cortadas_e_marcadas() {
     let long = "x".repeat(ROOT_INSTRUCTIONS_MAX_CHARS + 500);
     let dir = instructions_dir("longo", &[("CLAUDE.md", &long)]);
 
-    let context = project_context(&project_at(&dir), None);
+    let context = project_context(&project_at(&dir), None, Locale::PtBr);
 
-    assert!(context.contains(ROOT_INSTRUCTIONS_TRUNCATED));
+    assert!(context.contains(TRUNCATED_MARK));
     assert!(context.contains(&"x".repeat(ROOT_INSTRUCTIONS_MAX_CHARS)));
     assert!(!context.contains(&"x".repeat(ROOT_INSTRUCTIONS_MAX_CHARS + 1)));
     let _ = std::fs::remove_dir_all(&dir);
@@ -182,7 +189,7 @@ fn sem_arquivo_ou_com_arquivo_vazio_nao_ha_secao_de_instrucoes() {
     let none = instructions_dir("nenhum", &[]);
 
     for dir in [&empty, &none] {
-        assert!(!project_context(&project_at(dir), None).contains(ROOT_INSTRUCTIONS_LABEL));
+        assert!(!project_context(&project_at(dir), None, Locale::PtBr).contains(ROOT_INSTRUCTIONS_LABEL));
         let _ = std::fs::remove_dir_all(dir);
     }
 }
@@ -221,6 +228,7 @@ fn global_instructions_carrega_claude_config_dir_e_rules_ordenadas() {
         &env,
         ProviderProtocol::ClaudeLive,
         "claude",
+        Locale::PtBr,
     )
     .expect("deveria carregar instruções do CLAUDE_CONFIG_DIR");
 
@@ -257,6 +265,7 @@ fn global_instructions_carrega_codex_home_e_opencode_xdg() {
         &env,
         ProviderProtocol::CodexAppServer,
         "codex",
+        Locale::PtBr,
     )
     .unwrap();
     assert!(codex.contains("codex-rules"));
@@ -267,6 +276,7 @@ fn global_instructions_carrega_codex_home_e_opencode_xdg() {
         &env,
         ProviderProtocol::Acp,
         "opencode",
+        Locale::PtBr,
     )
     .unwrap();
     assert!(opencode.contains("opencode-rules"));
@@ -298,11 +308,12 @@ fn global_instructions_deduplica_conteudo_trunca_utf8_e_ignora_ausentes() {
         &env,
         ProviderProtocol::CodexJsonl,
         "codex",
+        Locale::PtBr,
     )
     .unwrap();
-    assert!(result.contains(ROOT_INSTRUCTIONS_TRUNCATED));
+    assert!(result.contains(TRUNCATED_MARK));
     // Conteúdo idêntico em ~/.codex/AGENTS.md é deduplicado.
-    assert_eq!(result.matches(ROOT_INSTRUCTIONS_TRUNCATED).count(), 1);
+    assert_eq!(result.matches(TRUNCATED_MARK).count(), 1);
 
     let empty_root = temp_global_dir("empty");
     assert!(global_instructions_for_provider(
@@ -310,6 +321,7 @@ fn global_instructions_deduplica_conteudo_trunca_utf8_e_ignora_ausentes() {
         &env,
         ProviderProtocol::GenericCli,
         "generic",
+        Locale::PtBr,
     )
     .is_none());
 

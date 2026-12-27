@@ -94,7 +94,7 @@ pub(super) fn build_thread_common_params(
         );
         config_obj.insert(
             "mcp_servers.vokia.tool_timeout_sec".to_string(),
-            json!(crate::shell_runner::MCP_CLIENT_TOOL_TIMEOUT.as_secs()),
+            json!(crate::tool_limits::TOOL_CALL_LIMIT.as_secs()),
         );
         for server in session.external_servers() {
             config_obj.extend(super::super::codex::external_server_config(server));

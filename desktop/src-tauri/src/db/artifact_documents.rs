@@ -366,7 +366,7 @@ impl Db {
     pub fn list_artifact_summaries(&self, project_id: i64) -> Result<Vec<ArtifactSummary>, DbError> {
         let conn = self.read_conn()?;
         ensure_project(&conn, project_id)?;
-        let mut statement = conn.prepare(&format!(
+        let mut statement = conn.prepare_cached(&format!(
             "SELECT id, '{KIND_PLAN}' AS kind, title, summary, NULL AS file_path, NULL AS source_url, tags, author, item_id, NULL AS group_id, archived_at, updated_at \
              FROM artifacts WHERE project_id = ?1 \
              UNION ALL \
@@ -402,9 +402,9 @@ impl Db {
         item_id: &str,
         execution_id: Option<i64>,
     ) -> Result<Vec<LinkedArtifact>, DbError> {
-        let conn = self.conn()?;
+        let conn = self.read_conn()?;
         ensure_project(&conn, project_id)?;
-        let mut statement = conn.prepare(
+        let mut statement = conn.prepare_cached(
             "SELECT id, kind, title, summary, file_path, author, item_id, execution_id, created_at, updated_at \
              FROM artifact_documents \
              WHERE project_id = ?1 AND item_id = ?2 AND (?3 IS NULL OR execution_id = ?3) \

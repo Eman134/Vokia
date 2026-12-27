@@ -8,8 +8,10 @@ mod error;
 mod live_session;
 mod output;
 mod reset_time;
+mod role_file;
 mod session_cost;
 mod stream;
+mod turn_meter;
 
 pub use activity::{ToolActivity, ToolCategory, ToolDetail, ToolStatus, TurnActivity};
 pub(crate) use activity::{app_command, tool_args_summary, unwrap_mcp_proxy};

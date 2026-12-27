@@ -15,7 +15,7 @@ use super::super::project_context::project_id_from_choice;
 use super::super::validation::{self, VALIDATION_RETURN};
 use super::super::{
     advisor, checkpoint, command_consent, decision_store, economy, ephemeral_decision,
-    firecrawl_consent, plan_approval, questionnaire, task_card,
+    firecrawl_consent, plan_approval, pr_watch, questionnaire, task_card,
 };
 use super::fast_path::{promote_fast_path, wants_promotion};
 use super::intake::{handle_request, release_held};
@@ -35,6 +35,7 @@ enum DecisionRoute {
     Economy,
     PlanApproval,
     FastPath,
+    PullRequest,
     Questionnaire(String),
     CommandConfirmation,
     Generic,
@@ -67,6 +68,8 @@ impl DecisionRoute {
             Self::PlanApproval
         } else if decision.kind == DecisionKind::FastPath {
             Self::FastPath
+        } else if pr_watch::is_pr_decision(&decision.request) {
+            Self::PullRequest
         } else if let Some(text) = round_text {
             Self::Questionnaire(text)
         } else if command_consent::is_pending(state, id)? {
@@ -81,6 +84,7 @@ impl DecisionRoute {
         match self {
             Self::PlanApproval => Some("plan_approval"),
             Self::FastPath => Some("fast_path"),
+            Self::PullRequest => Some("pull_request"),
             Self::Questionnaire(_) => Some("questionnaire"),
             Self::CommandConfirmation => Some("command_confirmation"),
             _ => None,
@@ -206,6 +210,15 @@ async fn apply_decision_answer(
                 i18n::format(locale_from_app(app), "orchestrator.wake.fastPathRunResume", &[("answer", answer)])
             };
             resume_agent(app, state, decision, answer, &text).await
+        }
+        DecisionRoute::PullRequest => {
+            if pr_watch::apply_answer(app, state, &decision, answer).await? {
+                record_decision_event(app, &decision, DECISION_ANSWERED, recorded);
+                return settled(Ok(()));
+            }
+            // Texto livre segue ao agente, sem a marca interna no lugar do pedido.
+            let decision = PendingDecision { request: String::new(), ..decision };
+            answer_generic(app, state, id, decision, answer).await
         }
         DecisionRoute::Questionnaire(text) => {
             record_decision_event(app, &decision, DECISION_ANSWERED, recorded);

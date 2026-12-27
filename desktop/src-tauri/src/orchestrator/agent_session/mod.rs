@@ -20,13 +20,13 @@ pub(super) use step::{StepReply, ask_step};
 pub(super) use provider_session::{encode_provider_session, decode_provider_session};
 pub(super) use session_store::SessionStore;
 pub(super) use session::{SESSION_CLOSE_GRACE, SESSION_IDLE_LIMIT, AgentSession};
-pub(super) use preload::{preload_targets, preload_candidate, open_preloaded_session};
+pub(super) use preload::{global_instructions, preload_targets, preload_candidate, open_preloaded_session};
 pub(super) use call::{AgentCall, DirectCall};
 pub(super) use failover::Failover;
 pub(super) use step::interrupted_error;
 pub(super) use step_call::tool_mode_for;
 pub(super) use tool_access::has_builtin_tools;
-pub(super) use settings::grants_per_session;
+pub(super) use settings::{compact_percent, grants_per_session};
 pub(super) use mcp_launch::{McpLaunch, ProjectShell, offers_shell, open_mcp, open_mcp_headless, send_in_slot_with_steer};
 #[cfg(test)]
 pub(super) use session_store::Place;

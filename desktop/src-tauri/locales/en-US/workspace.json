@@ -141,6 +141,10 @@
     "protocolHint": "Proposal format: first line #plano-pronto, then one marker per line: #estimativa ~<time>; #lote <n>|<title>|<goal>|<task>; <task> (at least one); optional #roteiro <n>|quem:<agent>~modelo:<model>~ctx:<context>~arq:<file>~passo:<step>~pronto:<criterion>~nao:<limit>~apos:<n>, <n>; #risco <sentence>; #etiquetas <t1>, <t2>; plus a free-text summary. With a flow selected, build lots from each agent's role and instructions, and #roteiro quem: only names flow agents. apos: lists the lots that must finish first (no apos: means the previous lot; apos:0 starts with lot 1); lots with the same apos: run in parallel."
   },
   "projectContext": {
+    "rootInstructions": "Project root instructions",
+    "truncatedInstructions": "[incomplete: read {file} for the rest]",
+    "omittedSections": "[incomplete: the sections below are missing. Before a task that touches one of them, read that section in {file}: {titles}]",
+    "truncatedGlobal": "[incomplete: global instructions cut by the context limit]",
     "projectRule": "You work inside the project folder: use tools only inside it and never outside. Isolated tests (data, files, or state that must not touch the real project): use a worktree or, for temporary files and folders, the `temp` folder at the same level as `worktrees` (in app data); never create temporary folders inside the project or in another directory."
   },
   "artifacts": {

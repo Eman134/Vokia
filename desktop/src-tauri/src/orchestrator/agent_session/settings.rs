@@ -20,7 +20,7 @@ pub(super) fn paused_agents(app: &AppHandle, project_id: i64) -> Result<Vec<Agen
 
 pub(super) const AUTO_TRIAGE_ENABLED: &str = "true";
 
-pub(super) fn compact_percent(app: &AppHandle) -> Option<u8> {
+pub(in crate::orchestrator) fn compact_percent(app: &AppHandle) -> Option<u8> {
     app.state::<DbState>()
         .db()
         .and_then(|db| db.auto_compact_percent().ok())

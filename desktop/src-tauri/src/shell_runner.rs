@@ -14,9 +14,7 @@ use crate::permissions::shell_policy::needs_shell;
 use crate::silent_process::share_build_quota;
 
 pub const DEFAULT_TIMEOUT: Duration = Duration::from_secs(120);
-pub const MAX_TIMEOUT: Duration = Duration::from_secs(600);
-// Folga acima de `MAX_TIMEOUT` para o cliente MCP (Claude/Codex) não abortar aos 60 s padrão antes do servidor.
-pub const MCP_CLIENT_TOOL_TIMEOUT: Duration = Duration::from_secs(630);
+pub use crate::tool_limits::SHELL_MAX_TIMEOUT as MAX_TIMEOUT;
 // Prioriza o final da saída (onde costumam estar erros e resumos de teste) mantendo o cabeçalho enxuto.
 pub const OUTPUT_HEAD_BYTES: u64 = 4 * 1024;
 pub const OUTPUT_TAIL_BYTES: u64 = 8 * 1024;

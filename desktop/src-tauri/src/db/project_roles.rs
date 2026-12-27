@@ -51,7 +51,7 @@ pub(in crate::db) fn role_exists(
 }
 
 pub(in crate::db) fn list_role_rows(conn: &rusqlite::Connection, project_id: i64) -> Result<Vec<Role>, DbError> {
-    let mut stmt = conn.prepare(
+    let mut stmt = conn.prepare_cached(
         "SELECT id, name, description, instructions FROM project_roles \
          WHERE project_id = ?1 ORDER BY lower(name), id",
     )?;
@@ -85,7 +85,7 @@ fn role_from_row(row: &rusqlite::Row<'_>) -> rusqlite::Result<Role> {
 
 impl Db {
     pub fn list_project_roles(&self, project_id: i64) -> Result<Vec<Role>, DbError> {
-        let conn = self.conn()?;
+        let conn = self.read_conn()?;
         ensure_project(&conn, project_id)?;
         list_role_rows(&conn, project_id)
     }

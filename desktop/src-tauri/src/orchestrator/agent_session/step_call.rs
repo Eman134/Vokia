@@ -67,6 +67,7 @@ impl StepRunner<'_> {
             has_variables: !exchange.definition.variables.is_empty(),
             collected: StdMutex::default(),
             direct: None,
+            spent: StdMutex::default(),
         }))
     }
 

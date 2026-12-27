@@ -48,7 +48,7 @@ impl Db {
     ) -> Result<Vec<OrchEventRecord>, DbError> {
         let conn = self.read_conn()?;
         let effective_limit = limit.clamp(1, 200) as i64;
-        let mut stmt = conn.prepare(
+        let mut stmt = conn.prepare_cached(
             "SELECT id, project_id, item_id, agent, kind, payload, created_at \
              FROM orch_events \
              WHERE project_id = ?1 \

@@ -15,7 +15,8 @@ use super::console::{tool_summary, ConsoleKind, ConsoleLine, ConsoleParser};
 use super::control::{parse_control_request, ControlRequest, PermissionRequest, PermissionVerdict};
 use super::error::ClaudeError;
 use super::session_cost::SessionCost;
-use super::stream::{into_reply, CliResponse, RateLimits, Reply, StreamAccumulator};
+use super::stream::{into_reply, CliResponse, RateLimits, Reply, StreamAccumulator, TurnUsage};
+use super::turn_meter::TurnMeter;
 use crate::mcp::{ExchangeSlot, McpSession};
 use crate::silent_process::{
     spawn_silent, SilentChild, SilentChildStderr, SilentChildStdin, SilentChildStdout,
@@ -41,6 +42,7 @@ pub struct LiveSession {
     stderr_tail: Option<JoinHandle<String>>,
     mcp: Option<McpSession>,
     cost: SessionCost,
+    meter: TurnMeter,
 }
 
 impl LiveSession {
@@ -100,11 +102,17 @@ impl LiveSession {
             stderr_tail: Some(tokio::spawn(read_stderr_tail(stderr))),
             mcp,
             cost: SessionCost::default(),
+            meter: TurnMeter::default(),
         })
     }
 
     pub fn exchange_slot(&self) -> Option<&ExchangeSlot> {
         self.mcp.as_ref().map(McpSession::slot)
+    }
+
+    // Consumo do turno que terminou em erro; o que deu certo já leva o uso na resposta.
+    pub fn take_partial_usage(&mut self) -> Option<TurnUsage> {
+        std::mem::take(&mut self.meter).partial()
     }
 
     pub fn session_id(&self) -> Option<&str> {
@@ -153,10 +161,14 @@ impl LiveSession {
         if !response.session_id.is_empty() {
             self.session_id = Some(response.session_id.clone());
         }
+        // O acumulado avança também na falha: senão o próximo turno pagaria de novo por este.
+        let turn_cost = response.reported_cost().map(|total| self.cost.turn_cost(total));
+        self.meter.set_cost(turn_cost);
         let mut reply = into_reply(response, limits)?;
         reply.activity = activity;
         if let Some(usage) = reply.usage.as_mut() {
-            usage.cost_usd = usage.cost_usd.map(|total| self.cost.turn_cost(total));
+            usage.cost_usd = turn_cost;
+            self.meter.stamp(usage);
         }
         Ok(reply)
     }
@@ -190,6 +202,7 @@ impl LiveSession {
         O: FnMut(ConsoleLine),
         A: FnMut(TurnActivity),
     {
+        self.meter = TurnMeter::default();
         self.write_user_message(message).await?;
         let mut accumulator = StreamAccumulator::default();
         let mut console = ConsoleParser;
@@ -236,6 +249,7 @@ impl LiveSession {
                     if activity.push_line(line.as_bytes(), Instant::now()) {
                         on_activity(activity.snapshot());
                     }
+                    self.meter.push_line(line.as_bytes());
                     if accumulator.push_line(line.as_bytes())? {
                         let (response, limits) = accumulator.finish()?;
                         return Ok((response, limits, activity.finish()));

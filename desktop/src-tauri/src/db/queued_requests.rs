@@ -72,8 +72,8 @@ fn flow_job_from_row(row: &Row<'_>) -> rusqlite::Result<PersistedFlowJob> {
 
 impl Db {
     pub fn list_queued_requests(&self) -> Result<Vec<QueuedRequestRecord>, DbError> {
-        let conn = self.conn()?;
-        let mut statement = conn.prepare(
+        let conn = self.read_conn()?;
+        let mut statement = conn.prepare_cached(
             "SELECT id, project_id, to_agent, text, channel_id, item_id, attachments, position, user_authored
              FROM queued_requests
              ORDER BY position ASC, id ASC",
@@ -150,7 +150,7 @@ impl Db {
         let tx = conn.transaction()?;
         let entries: Vec<(i64, i64)> = {
             let mut statement =
-                tx.prepare("SELECT id, position FROM queued_requests ORDER BY position ASC, id ASC")?;
+                tx.prepare_cached("SELECT id, position FROM queued_requests ORDER BY position ASC, id ASC")?;
             let rows = statement.query_map([], |row| Ok((row.get(0)?, row.get(1)?)))?;
             rows.collect::<Result<_, _>>()?
         };
@@ -218,8 +218,8 @@ impl Db {
     }
 
     pub fn list_flow_queue(&self) -> Result<Vec<PersistedFlowJob>, DbError> {
-        let conn = self.conn()?;
-        let mut statement = conn.prepare(
+        let conn = self.read_conn()?;
+        let mut statement = conn.prepare_cached(
             "SELECT id, project_id, agent, text, context_json
              FROM flow_queue
              ORDER BY id ASC",

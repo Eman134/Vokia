@@ -592,8 +592,8 @@ fn com_mcp_em_projeto_define_mcp_tool_timeout_acima_do_max_timeout_do_shell() {
             .and_then(|(_, value)| value.map(|value| value.to_string_lossy().into_owned()))
     };
 
-    assert!(crate::shell_runner::MCP_CLIENT_TOOL_TIMEOUT > crate::shell_runner::MAX_TIMEOUT);
-    let expected = crate::shell_runner::MCP_CLIENT_TOOL_TIMEOUT
+    assert!(crate::tool_limits::TOOL_CALL_LIMIT > crate::shell_runner::MAX_TIMEOUT);
+    let expected = crate::tool_limits::TOOL_CALL_LIMIT
         .as_millis()
         .to_string();
 

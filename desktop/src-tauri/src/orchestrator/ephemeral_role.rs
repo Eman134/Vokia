@@ -9,6 +9,7 @@ pub(super) struct RoomRole<'a> {
     pub(super) agent_instructions: &'a str,
     pub(super) flow_context: Option<&'a str>,
     pub(super) project_context: Option<&'a str>,
+    pub(super) global_instructions: Option<&'a str>,
     pub(super) roster_summary: Option<&'a str>,
     pub(super) planning_note: Option<&'a str>,
     pub(super) is_orchestrator: bool,
@@ -24,6 +25,7 @@ impl RoomRole<'_> {
         parts.extend(self.planning_note.map(str::to_string));
         self.push_roster(&mut parts);
         parts.extend(self.project_context.map(str::trim).filter(|text| !text.is_empty()).map(str::to_string));
+        self.push_section(&mut parts, "ephemeral.globalInstructions", self.global_instructions.unwrap_or_default());
         self.push_section(&mut parts, "ephemeral.roomInstructions", self.room_instructions);
         self.push_section(&mut parts, "ephemeral.agentInstructions", self.agent_instructions);
         parts.join("\n\n")

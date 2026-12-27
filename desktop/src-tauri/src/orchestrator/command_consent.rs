@@ -263,7 +263,16 @@ fn extract_origin_target(arguments: &Value) -> Option<String> {
         .and_then(value_as_target_string)
 }
 
+// O caminho entra na chave: aprovar um destino não aprova os outros.
 fn raw_target_key(arguments: &Value) -> Option<String> {
+    let path = extract_target_value(arguments, &["path", "dir"]);
+    match (record_key(arguments), path) {
+        (Some(record), Some(path)) => Some(format!("{record} → {path}")),
+        (record, path) => record.or(path),
+    }
+}
+
+fn record_key(arguments: &Value) -> Option<String> {
     extract_target_value(arguments, &["itemId", "id", "agent", "channelId", "scope"]).or_else(|| {
         let name = extract_target_value(arguments, &["name"]);
         let origin = extract_origin_target(arguments);
@@ -329,6 +338,12 @@ fn confirmation_copy(
         "set_agent_instructions",
         "update_builtin_llm",
         "create_project",
+        "open_card_pr",
+        "prototype_export",
+        "prototype_export_zip",
+        "prototype_import_zip",
+        "prototype_put_asset",
+        "configure_connector",
     ];
     if known.contains(&command) {
         let title_key = format!("orchestrator.commandConsent.{command}.title");

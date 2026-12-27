@@ -62,7 +62,7 @@ impl ProjectCardSettings {
 
 impl Db {
     pub fn card_settings(&self, project_id: i64) -> Result<ProjectCardSettings, DbError> {
-        let conn = self.conn()?;
+        let conn = self.read_conn()?;
         ensure_project(&conn, project_id)?;
         let stored = conn
             .query_row(

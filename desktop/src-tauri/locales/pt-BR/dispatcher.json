@@ -5,6 +5,8 @@
       "uiOnly": "Comando exclusivo da interface gráfica (não disponível via MCP/CLI).",
       "confirmPending": "Aguardando confirmação do usuário no cartão de decisão. Não repita a chamada: quando o usuário responder, o resultado chega a você numa nova mensagem e você continua a partir dali.",
       "crossProject": "Acesso negado: o comando '{command}' só pode operar no projeto vinculado ({bound}), não em {pid}.",
+      "expectedSchema": "Schema esperado para `{command}` (envie apenas os campos necessários):",
+      "taskFailed": "O comando '{command}' foi interrompido: {error}",
       "invalidArgs": "Argumentos inválidos: {error}",
       "unknownCommand": "Comando sem despacho registrado: {name}"
     },
@@ -159,7 +161,7 @@
         "whenToUse": "Para ver quais MCPs de terceiros estão conectados e em quais projetos valem."
       },
       "configure_connector": {
-        "description": "Configura e ativa um conector externo (MCP) em Conectores a partir de nome, comando/args (stdio) ou URL (http), segredos opcionais e teste automático, exibindo um card personalizado na conversa.",
+        "description": "Configura e ativa um conector externo (MCP) em Conectores a partir de nome, comando/args (stdio) ou URL (http), segredos opcionais e teste automático, exibindo um card personalizado na conversa. Bloqueado no planejamento; no modo manual, pede confirmação ao usuário.",
         "whenToUse": "Quando o usuário pedir para conectar ou configurar um novo conector/MCP externo para os agentes usarem."
       },
       "save_mcp_connection": {
@@ -245,6 +247,10 @@
       "load_thread_summaries": {
         "description": "Devolve o resumo de atividade das threads de um projeto (itemId, lastActivity, messageCount, exchangeCount, participants e usage com custo e tempo de trabalho por agente). Parâmetro: projectId.",
         "whenToUse": "Para listar e ordenar threads recentes sem carregar o texto completo do histórico."
+      },
+      "project_instructions_status": {
+        "description": "Mostra quanto do CLAUDE.md e do AGENTS.md da raiz do projeto (`projectId`) entra no contexto dos agentes: [{ file, chars, limit, truncated, omittedSections }].",
+        "whenToUse": "Para saber quais seções das instruções do projeto ficaram de fora do contexto."
       },
       "list_permission_rules": {
         "description": "Lista as regras de permissão de um projeto.",
@@ -571,19 +577,19 @@
         "whenToUse": "Para responder ou fechar as notas de revisão do usuário no protótipo, ou deixar uma nota num elemento."
       },
       "prototype_put_asset": {
-        "description": "Envia ou remove um asset de imagem/fonte do protótipo. Parâmetros: projectId, id, name ([A-Za-z0-9._-]), path (arquivo no projeto) ou dataUri, remove opcional. Use no HTML como asset:<nome>. Devolve os nomes dos assets.",
+        "description": "Envia ou remove um asset de imagem/fonte do protótipo. Parâmetros: projectId, id, name ([A-Za-z0-9._-]), path (arquivo no projeto) ou dataUri, remove opcional. Use no HTML como asset:<nome>. Devolve os nomes dos assets. Com path fora do projeto, pede confirmação ao usuário.",
         "whenToUse": "Para usar imagem, logo ou fonte real no protótipo em vez de placeholders."
       },
       "prototype_export": {
-        "description": "Exporta cada frame como um HTML independente (tokens e assets embutidos, navegação data-go-to funcionando) e um index.html. Parâmetros: projectId, id, dir opcional (relativo ao projeto, padrão prototypes/<id>). Devolve {dir, files}.",
+        "description": "Exporta cada frame como um HTML independente (tokens e assets embutidos, navegação data-go-to funcionando) e um index.html. Parâmetros: projectId, id, dir opcional (relativo ao projeto, padrão prototypes/<id>). Devolve {dir, files}. Bloqueado no planejamento; no modo manual, ou com dir fora do projeto, pede confirmação ao usuário.",
         "whenToUse": "Para entregar o protótipo para implementação ou abri-lo fora do Vokia."
       },
       "prototype_export_zip": {
-        "description": "Exporta o protótipo inteiro num .zip que o Vokia reabre: telas, componentes, assets, tokens, comentários e um preview navegável. Parâmetros: projectId, id, path opcional (arquivo .zip, relativo ao projeto; padrão prototypes/<id>.zip). Devolve {path, files}.",
+        "description": "Exporta o protótipo inteiro num .zip que o Vokia reabre: telas, componentes, assets, tokens, comentários e um preview navegável. Parâmetros: projectId, id, path opcional (arquivo .zip, relativo ao projeto; padrão prototypes/<id>.zip). Devolve {path, files}. Bloqueado no planejamento; no modo manual, ou com path fora do projeto, pede confirmação ao usuário.",
         "whenToUse": "Para guardar, compartilhar ou levar um protótipo para outro projeto."
       },
       "prototype_import_zip": {
-        "description": "Cria um protótipo novo a partir de um .zip gerado por prototype_export_zip. Parâmetros: projectId, path (arquivo .zip, relativo ao projeto ou absoluto). Devolve o artefato criado.",
+        "description": "Cria um protótipo novo a partir de um .zip gerado por prototype_export_zip. Parâmetros: projectId, path (arquivo .zip, relativo ao projeto ou absoluto). Devolve o artefato criado. Com path fora do projeto, pede confirmação ao usuário.",
         "whenToUse": "Para trazer um protótipo exportado de outro projeto ou de outra pessoa."
       },
       "pick_prototype_zip_target": {
@@ -827,7 +833,7 @@
         "whenToUse": "Quando o diff do card foi aprovado na revisão."
       },
       "open_card_pr": {
-        "description": "Faz push da branch do card e abre um PR no GitHub via gh, vinculando-o ao card. Parâmetros: projectId, itemId.",
+        "description": "Faz push da branch do card e abre um PR no GitHub via gh, vinculando-o ao card. Parâmetros: projectId, itemId. Agentes precisam da confirmação do usuário.",
         "whenToUse": "Para abrir o PR de um card aceito na revisão."
       },
       "check_card_pr": {
@@ -1189,7 +1195,7 @@
         "whenToUse": "Para achar onde uma função, tipo ou constante é definida e quem a usa, sem varrer o repositório nem ler arquivos inteiros."
       },
       "write_workspace_file": {
-        "description": "Grava um arquivo de texto do projeto ou de um worktree dele. Parâmetros: projectId, rootPath (opcional), relativePath, content.",
+        "description": "Grava um arquivo de texto do projeto ou de um worktree dele. Parâmetros: projectId, rootPath (opcional), relativePath, content. Só pela tela: agentes editam com as próprias ferramentas de arquivo.",
         "whenToUse": "Para salvar uma edição em um arquivo do projeto."
       },
       "delete_workspace_file": {

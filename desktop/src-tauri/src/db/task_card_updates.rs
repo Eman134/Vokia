@@ -47,8 +47,8 @@ pub(super) fn clear_old_updates(tx: &Transaction, project_id: i64, item_id: Opti
 
 impl Db {
     pub fn task_card_updates(&self, execution_id: i64) -> Result<Vec<TaskCardUpdate>, DbError> {
-        let conn = self.conn()?;
-        let mut statement = conn.prepare(
+        let conn = self.read_conn()?;
+        let mut statement = conn.prepare_cached(
             "SELECT id, sent_at, agent, moment, criteria_done, stages_done, face
              FROM task_card_updates WHERE execution_id = ?1 ORDER BY id",
         )?;

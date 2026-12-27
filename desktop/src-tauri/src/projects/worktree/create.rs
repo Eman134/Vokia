@@ -88,7 +88,7 @@ pub async fn create_with_options(
         }
         for args in rollback_steps {
             if let Err(rollback) = git(&git_path, project_dir, &args).await {
-                eprintln!("Não foi possível desfazer o worktree de {item_id} após o preparo falhar: {rollback}");
+                crate::diagnostics::log_warn!("Não foi possível desfazer o worktree de {item_id} após o preparo falhar: {rollback}");
             }
         }
         return Err(error);
@@ -210,7 +210,7 @@ pub(super) async fn prepare(
         false
     };
     if node_cached {
-        eprintln!(
+        crate::diagnostics::log_warn!(
             "Worktree {} reutilizou node_modules por lockfile idêntico ({} ms).",
             path.display(),
             started.elapsed().as_millis()
@@ -218,7 +218,7 @@ pub(super) async fn prepare(
     } else if let Some(command) = setup_command.map(str::trim).filter(|text| !text.is_empty()) {
         run_setup(path, command, envs).await?;
     }
-    eprintln!(
+    crate::diagnostics::log_warn!(
         "Worktree {} preparado em {} ms (cache_node={}, cache_rust={}).",
         path.display(),
         started.elapsed().as_millis(),

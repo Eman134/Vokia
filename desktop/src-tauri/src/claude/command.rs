@@ -7,11 +7,11 @@ use tokio::process::Command;
 
 use crate::mcp::McpConfigFile;
 use crate::permissions::ExecutionMode;
+use crate::tool_limits::{AGENT_SILENCE_LIMIT, TOOL_CALL_LIMIT};
 
 const TEXT_ONLY_MAX_TURNS: &str = "3";
 const PROJECT_MAX_TURNS: &str = "120";
 const CLI_TIMEOUT: Duration = Duration::from_secs(120);
-const PROJECT_CLI_TIMEOUT: Duration = Duration::from_secs(600);
 // Com uma destas no ambiente a CLI cobraria por uso da API em vez de usar a assinatura. O token OAuth da
 // assinatura (CLAUDE_CODE_OAUTH_TOKEN) e a rota (ANTHROPIC_BASE_URL) ficam.
 const STRIPPED_AUTH_ENV: [&str; 3] = [
@@ -93,7 +93,7 @@ fn text_only_dir() -> &'static Path {
     DIR.get_or_init(|| {
         let dir = std::env::temp_dir().join(TEXT_ONLY_DIR_NAME);
         if let Err(error) = std::fs::create_dir_all(&dir) {
-            eprintln!("Não foi possível criar {}: {error}", dir.display());
+            crate::diagnostics::log_warn!("Não foi possível criar {}: {error}", dir.display());
             return std::env::temp_dir();
         }
         dir
@@ -103,7 +103,7 @@ fn text_only_dir() -> &'static Path {
 pub(crate) fn timeout_for(access: Access<'_>) -> Duration {
     match access {
         Access::TextOnly | Access::Isolated => CLI_TIMEOUT,
-        Access::Project(_) => PROJECT_CLI_TIMEOUT,
+        Access::Project(_) => AGENT_SILENCE_LIMIT,
     }
 }
 
@@ -354,7 +354,7 @@ pub(crate) fn agent_command(
                 command
                     .env(
                         MCP_TOOL_TIMEOUT_ENV,
-                        crate::shell_runner::MCP_CLIENT_TOOL_TIMEOUT
+                        TOOL_CALL_LIMIT
                             .as_millis()
                             .to_string(),
                     )
@@ -364,9 +364,7 @@ pub(crate) fn agent_command(
             }
         }
     }
-    if !role.trim().is_empty() {
-        command.args(["--append-system-prompt", role]);
-    }
+    super::role_file::append_role(&mut command, role);
     command
 }
 

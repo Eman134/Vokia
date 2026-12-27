@@ -41,7 +41,7 @@ pub(super) fn forget_window(label: &str) {
 fn apply(window: &WebviewWindow, resting: bool) {
     let applied = window.with_webview(move |webview| {
         if let Err(error) = set_resting(&webview.controller(), resting) {
-            eprintln!("[shell] WebView2 recusou o descanso ({resting}): {error}");
+            crate::diagnostics::log_warn!("[shell] WebView2 recusou o descanso ({resting}): {error}");
         }
     });
     super::window::report_window_error(applied);

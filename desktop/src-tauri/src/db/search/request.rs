@@ -35,7 +35,7 @@ impl SearchRequest<'_> {
         rows_sql: &str,
         hit_from_row: fn(&Row<'_>) -> rusqlite::Result<SearchHit>,
     ) -> Result<Vec<SearchHit>, DbError> {
-        let mut stmt = self.conn.prepare(rows_sql)?;
+        let mut stmt = self.conn.prepare_cached(rows_sql)?;
         let rows = stmt.query_map(
             params![
                 self.fts_query,

@@ -2,7 +2,7 @@ use serde_json::{json, Value};
 
 use crate::i18n::Locale;
 
-use super::policy::{confirm_by_user, read, ui_only, write, CommandMeta};
+use super::policy::{confirm_by_user, guarded_write, read, ui_only, write, CommandMeta};
 use super::scope::{Owner, Scope::{Global, OwnedById, Project}};
 use super::schemas::*;
 
@@ -43,7 +43,7 @@ pub(super) const COMMANDS: &[CommandMeta] = &[
     read("usage", "get_advisor_config", Global, empty_object_schema),
     read("providers", "list_mcp_catalog", Global, empty_object_schema),
     read("providers", "list_mcp_connections", Global, empty_object_schema),
-    write("providers", "configure_connector", Global, schema_configure_connector),
+    guarded_write("providers", "configure_connector", Global, schema_configure_connector),
     ui_only("providers", "save_mcp_connection"),
     ui_only("providers", "remove_mcp_connection"),
     ui_only("providers", "set_mcp_project_enabled"),
@@ -67,6 +67,7 @@ pub(super) const COMMANDS: &[CommandMeta] = &[
     read("projects", "load_thread_summaries", Project, schema_project_id),
     read("projects", "list_global_active_threads", Project, schema_optional_project_id),
     read("projects", "list_permission_rules", Project, schema_project_id),
+    read("projects", "project_instructions_status", Project, schema_project_id),
     read("projects", "list_permission_results", Project, schema_project_id),
     confirm_by_user("projects", "delete_permission_rule", Project, schema_delete_permission_rule),
     write("inbox", "ack_inbox_item", Project, schema_ack_inbox_item),
@@ -157,8 +158,8 @@ pub(super) const COMMANDS: &[CommandMeta] = &[
     read("artifacts", "prototype_turns", Project, schema_prototype_turns),
     write("artifacts", "prototype_comment", Project, schema_prototype_comment),
     write("artifacts", "prototype_put_asset", Project, schema_prototype_put_asset),
-    write("artifacts", "prototype_export", Project, schema_prototype_export),
-    write("artifacts", "prototype_export_zip", Project, schema_prototype_export_zip),
+    guarded_write("artifacts", "prototype_export", Project, schema_prototype_export),
+    guarded_write("artifacts", "prototype_export_zip", Project, schema_prototype_export_zip),
     write("artifacts", "prototype_import_zip", Project, schema_prototype_import_zip),
     ui_only("artifacts", "pick_prototype_zip_target"),
     read("artifacts", "prototype_inspect_frame", Project, schema_prototype_inspect_frame),
@@ -220,7 +221,7 @@ pub(super) const COMMANDS: &[CommandMeta] = &[
     read("orchestration", "get_card_diff", Project, schema_project_id),
     write("orchestration", "return_card_with_comments", Project, schema_return_card_with_comments),
     write("orchestration", "accept_card_review", Project, schema_backlog_item),
-    write("orchestration", "open_card_pr", Project, schema_backlog_item),
+    confirm_by_user("orchestration", "open_card_pr", Project, schema_backlog_item),
     read("orchestration", "check_card_pr", Project, schema_project_id),
     read("orchestration", "get_card_git_status", Project, schema_project_id),
     read("orchestration", "get_turn_plan", Project, schema_get_turn_plan),
@@ -259,7 +260,7 @@ pub(super) const COMMANDS: &[CommandMeta] = &[
     read("workspace", "workspace_git_status", Project, schema_workspace_git_status),
     confirm_by_user("workspace", "git_checkout_branch", Project, schema_git_checkout_branch),
     read("workspace", "read_workspace_file", Project, schema_workspace_file_path),
-    write("workspace", "write_workspace_file", Project, schema_write_workspace_file),
+    ui_only("workspace", "write_workspace_file"),
     confirm_by_user("workspace", "delete_workspace_file", Project, schema_workspace_file_path),
     ui_only("workspace", "open_workspace_file"),
     ui_only("workspace", "reveal_workspace_file"),
@@ -316,6 +317,28 @@ pub(in crate::commands) fn catalog() -> &'static [CommandMeta] {
 pub fn list_commands() -> Vec<Value> {
     list_commands_for_locale(None, Locale::PtBr)
 }
+
+// Comandos de execução síncrona demorada; `run` os tira do runtime assíncrono.
+pub(super) const BLOCKING_COMMANDS: &[&str] = &[
+    "open_card_pr",
+    "check_card_pr",
+    "get_card_git_status",
+    "run_project_checks",
+    "get_card_diff",
+    "accept_card_review",
+    "return_card_with_comments",
+    "list_turn_checkpoints",
+    "create_turn_checkpoint",
+    "restore_turn_checkpoint",
+    "restore_checkpoint",
+    "preview_turn_checkpoint",
+    "diff_turn_checkpoints",
+    "list_project_files",
+    "list_workspace_dir",
+    "delete_workspace_file",
+    "global_search",
+    "history_search",
+];
 
 pub fn command_domain(name: &str) -> Option<&'static str> {
     COMMANDS

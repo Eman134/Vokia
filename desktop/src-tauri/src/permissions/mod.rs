@@ -1,11 +1,14 @@
+mod abandoned;
 mod broker;
 mod command_allowlist;
 mod command_risk;
+mod file_target;
 mod mode;
 mod paths;
 mod planning;
 mod read_access;
 mod risk;
+mod roots;
 mod scope;
 pub mod shell_policy;
 mod shell_words;
@@ -13,5 +16,7 @@ mod tool_risk;
 
 pub use command_allowlist::{default_patterns, normalize_patterns, AllowlistError, CommandAllowlist};
 pub use broker::{Answer, PermissionBroker, PermissionError, PermissionGate};
+pub(crate) use file_target::is_outside_project;
 pub use mode::ExecutionMode;
+pub(crate) use planning::PLANNING_DENIAL;
 pub use scope::ExecutionOrigin;

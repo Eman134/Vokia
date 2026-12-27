@@ -125,6 +125,30 @@
       "questionRound": "você fez várias perguntas no texto sem abrir decisão. Mantenha o resumo no texto e chame request_decision com kind pergunta, um title curto e cada pergunta num item de questions (com options quando houver)"
     },
     "commandConsent": {
+      "open_card_pr": {
+        "title": "Abrir PR no GitHub?",
+        "detail": "Um agente pediu para enviar a branch deste card ao repositório remoto e abrir um PR.{target}"
+      },
+      "prototype_export": {
+        "title": "Exportar protótipo para o disco?",
+        "detail": "Um agente pediu para gravar os arquivos deste protótipo no disco. Arquivos de mesmo nome no destino são substituídos.{target}"
+      },
+      "prototype_export_zip": {
+        "title": "Exportar protótipo em .zip?",
+        "detail": "Um agente pediu para gravar este protótipo num arquivo .zip. Um arquivo de mesmo nome no destino é substituído.{target}"
+      },
+      "prototype_import_zip": {
+        "title": "Importar protótipo de fora do projeto?",
+        "detail": "Um agente pediu para ler um arquivo .zip que está fora da pasta do projeto.{target}"
+      },
+      "prototype_put_asset": {
+        "title": "Usar arquivo de fora do projeto?",
+        "detail": "Um agente pediu para colocar no protótipo um arquivo que está fora da pasta do projeto.{target}"
+      },
+      "configure_connector": {
+        "title": "Configurar conector externo?",
+        "detail": "Um agente pediu para cadastrar e testar um conector MCP, que executa um programa ou acessa um endereço externo.{target}"
+      },
       "delete_backlog_item": {
         "title": "Excluir card do backlog?",
         "detail": "Um agente pediu para excluir definitivamente este card do backlog. Essa ação é irreversível. Com cascade, o plano e as etapas também são apagados.{target}"
@@ -254,6 +278,7 @@
       "closedDetail": "O PR de {id} foi fechado sem merge.",
       "closedReopen": "Reabrir trabalho",
       "closedArchive": "Arquivar card",
+      "reopenMotive": "o PR foi fechado sem merge; retome o trabalho e abra um PR novo quando estiver pronto",
       "ciConflictTitle": "CI / Conflito no PR",
       "conflictDetail": "Conflito com a branch base.",
       "fixManually": "Corrigir manualmente",
@@ -430,6 +455,20 @@
   "ephemeral": {
     "commandDone": "Comando `/{command}` concluído.",
     "threadContext": "[Contexto da thread]",
+    "globalInstructions": "Instruções globais do usuário:",
+    "olderHistory": "[Resumo compacto do histórico anterior]",
+    "recentMessages": "[Mensagens recentes]",
+    "otherAgentsUpdates": "[Atualizações recentes de outros agentes na thread]",
+    "titleInstruction": "[Instrução: na primeira linha da resposta, escreva um título de 3 a 6 palavras que resuma o assunto, entre <thread_title> e </thread_title>, no idioma da mensagem do usuário. Escreva a resposta normal a partir da linha seguinte.]",
+    "flowActive": "Flow ativo nesta thread: \"{name}\" (líder: {leader}{validation})",
+    "flowValidation": ", validação final: {validation}",
+    "flowRules": "Regras do flow: {rules}",
+    "flowMembers": "Integrantes ({count}):",
+    "teamActive": "Time ativo nesta thread ({count} agentes, líder atual: {leader}):",
+    "agentActive": "Agente ativo nesta thread: {name} (id: {id}){role}",
+    "leaderTag": "líder",
+    "selfTag": "você",
+    "memberLayer": " (camada: {layer})",
     "branchFailed": "{agent} não conseguiu responder: {error}",
     "emptyMessage": "A mensagem não pode ser vazia.",
     "roomNotFound": "Sala {id} não encontrada.",

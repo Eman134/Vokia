@@ -38,7 +38,7 @@ impl Db {
     }
 
     pub fn find_attachment_by_id(&self, id: &str) -> Result<Option<Attachment>, DbError> {
-        let conn = self.conn()?;
+        let conn = self.read_conn()?;
         conn.query_row(
             "SELECT id, name, kind, size, path FROM attachments WHERE id = ?1 LIMIT 1",
             params![id],
@@ -62,7 +62,7 @@ impl Db {
         project_id: i64,
         ids: &[String],
     ) -> Result<Vec<Attachment>, DbError> {
-        let conn = self.conn()?;
+        let conn = self.read_conn()?;
         let mut found = Vec::with_capacity(ids.len());
         for id in ids {
             let attachment = conn
@@ -100,8 +100,8 @@ impl Db {
     }
 
     pub fn list_sent_attachment_ids(&self, project_id: i64) -> Result<Vec<String>, DbError> {
-        let conn = self.conn()?;
-        let mut statement = conn.prepare(&format!(
+        let conn = self.read_conn()?;
+        let mut statement = conn.prepare_cached(&format!(
             "SELECT id FROM attachments WHERE project_id = ?1 AND sent_at IS NOT NULL AND {NOT_IN_THREAD_SQL}"
         ))?;
         let rows = statement.query_map([project_id], |row| row.get(0))?;
@@ -129,9 +129,9 @@ impl Db {
     }
 
     pub fn list_unsent_attachments(&self) -> Result<Vec<(i64, String)>, DbError> {
-        let conn = self.conn()?;
+        let conn = self.read_conn()?;
         let mut statement =
-            conn.prepare("SELECT project_id, id FROM attachments WHERE sent_at IS NULL")?;
+            conn.prepare_cached("SELECT project_id, id FROM attachments WHERE sent_at IS NULL")?;
         let rows = statement.query_map([], |row| Ok((row.get(0)?, row.get(1)?)))?;
         Ok(rows.collect::<Result<_, _>>()?)
     }
@@ -143,8 +143,8 @@ impl Db {
     }
 
     pub fn list_expired_sent_attachments(&self, max_age_ms: i64) -> Result<Vec<(i64, String)>, DbError> {
-        let conn = self.conn()?;
-        let mut statement = conn.prepare(&format!(
+        let conn = self.read_conn()?;
+        let mut statement = conn.prepare_cached(&format!(
             "SELECT project_id, id FROM attachments \
              WHERE sent_at IS NOT NULL AND sent_at < ({NOW_MS_SQL} - ?1) AND {NOT_IN_THREAD_SQL}"
         ))?;

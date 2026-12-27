@@ -187,6 +187,9 @@ pub(in crate::orchestrator) async fn send_in_slot_with_steer(
             |activity| console.live_activity(activity),
         )
         .await;
+    if reply.is_err() {
+        call.add_spent(live.take_partial_usage());
+    }
     if let Some(slot) = &slot {
         // Também na falha: o card já gravado numa tentativa que caiu continua precisando de confirmação.
         let outcome = slot.end();

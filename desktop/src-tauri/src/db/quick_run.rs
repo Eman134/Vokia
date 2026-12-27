@@ -118,7 +118,7 @@ impl Db {
         project_id: i64,
         id: &str,
     ) -> Result<Option<QuickRunRecord>, DbError> {
-        let conn = self.conn()?;
+        let conn = self.read_conn()?;
         conn.query_row(
             "SELECT id, project_id, prompt, agent, provider_id, model,
                     worktree_path, branch, base_ref, status, promoted_card_id,
@@ -132,8 +132,8 @@ impl Db {
     }
 
     pub fn list_quick_runs(&self, project_id: i64) -> Result<Vec<QuickRunRecord>, DbError> {
-        let conn = self.conn()?;
-        let mut stmt = conn.prepare(
+        let conn = self.read_conn()?;
+        let mut stmt = conn.prepare_cached(
             "SELECT id, project_id, prompt, agent, provider_id, model,
                     worktree_path, branch, base_ref, status, promoted_card_id,
                     created_at, updated_at
@@ -188,7 +188,7 @@ impl Db {
         item_id: &str,
     ) -> Result<CardUsageSummary, DbError> {
         let stage_prefix = format!("{item_id}.%");
-        let conn = self.conn()?;
+        let conn = self.read_conn()?;
         let (input_tokens, output_tokens, cached_input_tokens, cost_usd, duration_ms, turns): (
             i64,
             i64,

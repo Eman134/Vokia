@@ -84,9 +84,9 @@ impl Db {
         project_id: Option<i64>,
         status: Option<SuggestionStatus>,
     ) -> Result<Vec<LearningSuggestion>, DbError> {
-        let conn = self.conn()?;
+        let conn = self.read_conn()?;
         let status_str = status.map(SuggestionStatus::as_str);
-        let mut stmt = conn.prepare(
+        let mut stmt = conn.prepare_cached(
             "SELECT id, project_id, kind, operation, status, target_memory_id, skill_slug, skill_scope, \
                     title, content, previous_content, rationale, source_agent, source_card_id, \
                     provider_id, model, created_at, updated_at, resolved_at, category \
@@ -101,7 +101,7 @@ impl Db {
     }
 
     pub fn get_learning_suggestion(&self, id: &str) -> Result<Option<LearningSuggestion>, DbError> {
-        let conn = self.conn()?;
+        let conn = self.read_conn()?;
         conn.query_row(
             "SELECT id, project_id, kind, operation, status, target_memory_id, skill_slug, skill_scope, \
                     title, content, previous_content, rationale, source_agent, source_card_id, \
@@ -135,7 +135,7 @@ impl Db {
         &self,
         project_id: Option<i64>,
     ) -> Result<usize, DbError> {
-        let conn = self.conn()?;
+        let conn = self.read_conn()?;
         let count: i64 = conn.query_row(
             "SELECT COUNT(*) FROM learning_suggestions \
              WHERE status = 'pending' AND (?1 IS NULL OR project_id = ?1)",

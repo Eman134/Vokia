@@ -141,6 +141,10 @@
     "protocolHint": "Formato da proposta: primeira linha #plano-pronto, depois um marcador por linha: #estimativa ~<tempo>; #lote <n>|<título>|<objetivo>|<tarefa>; <tarefa> (ao menos uma); opcional #roteiro <n>|quem:<agente>~modelo:<modelo>~ctx:<contexto>~arq:<arquivo>~passo:<passo>~pronto:<critério>~nao:<limite>~apos:<n>, <n>; #risco <frase>; #etiquetas <t1>, <t2>; além de um resumo em texto livre. Com um flow selecionado, monte lotes a partir do papel e instruções de cada agente, e #roteiro quem: só cita agentes do flow. apos: lista os lotes que precisam terminar antes (sem apos: significa o lote anterior; apos:0 começa com o lote 1); lotes com o mesmo apos: rodam em paralelo."
   },
   "projectContext": {
+    "rootInstructions": "Instruções da raiz do projeto",
+    "truncatedInstructions": "[incompleto: leia {file} para o resto]",
+    "omittedSections": "[incompleto: faltam as seções abaixo. Antes de uma tarefa que toque uma delas, leia a seção em {file}: {titles}]",
+    "truncatedGlobal": "[incompleto: instruções globais cortadas pelo limite de contexto]",
     "projectRule": "Você trabalha na pasta do projeto: use as ferramentas só dentro dela e nunca fora. Testes isolados (dados, arquivos ou estado que não podem tocar o projeto real): use um worktree ou, para arquivos e pastas temporários, a pasta `temp` que fica no mesmo nível da pasta `worktrees` (nos dados do app); nunca crie pastas temporárias dentro do projeto nem em outro diretório."
   },
   "artifacts": {

@@ -93,7 +93,7 @@ pub(super) async fn auto_turn_checkpoint(exchange: &Exchange<'_>, agent: &Agent)
             next_turn,
             &label,
         ) {
-            eprintln!("Aviso: falha ao gravar checkpoint automático de {card_id}: {error}");
+            crate::diagnostics::log_warn!("Aviso: falha ao gravar checkpoint automático de {card_id}: {error}");
         }
     })
     .await;

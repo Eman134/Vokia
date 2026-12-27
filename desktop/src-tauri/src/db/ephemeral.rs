@@ -200,8 +200,8 @@ pub(super) fn insert_message(
 
 impl Db {
     pub fn list_ephemeral_rooms(&self) -> Result<Vec<EphemeralRoom>, DbError> {
-        let conn = self.conn()?;
-        let mut stmt = conn.prepare(&format!(
+        let conn = self.read_conn()?;
+        let mut stmt = conn.prepare_cached(&format!(
             "SELECT {ROOM_COLUMNS} FROM ephemeral_rooms ORDER BY last_activity_at DESC, created_at DESC"
         ))?;
         let rows = stmt.query_map([], room_from_row)?;
@@ -209,7 +209,7 @@ impl Db {
     }
 
     pub fn read_ephemeral_room(&self, room_id: &str) -> Result<Option<EphemeralRoom>, DbError> {
-        let conn = self.conn()?;
+        let conn = self.read_conn()?;
         select_room(&conn, room_id)
     }
 
@@ -404,8 +404,8 @@ impl Db {
         room_id: &str,
         limit: i64,
     ) -> Result<Vec<EphemeralMessage>, DbError> {
-        let conn = self.conn()?;
-        let mut stmt = conn.prepare(
+        let conn = self.read_conn()?;
+        let mut stmt = conn.prepare_cached(
             "SELECT id, room_id, from_agent, to_agent, text, activity, usage, created_at \
              FROM (SELECT * FROM ephemeral_messages WHERE room_id = ?1 ORDER BY id DESC LIMIT ?2) \
              ORDER BY id ASC",

@@ -93,7 +93,7 @@ impl Db {
         let mut conn = self.conn()?;
         let tx = conn.transaction()?;
         let candidates: Vec<(String, String)> = {
-            let mut statement = tx.prepare(
+            let mut statement = tx.prepare_cached(
                 "SELECT p.team_id, p.agent_id FROM orch_placements p \
                  JOIN orch_layers l ON l.project_id = p.project_id AND l.id = p.layer_id \
                  JOIN orch_teams t ON t.project_id = p.project_id AND t.id = p.team_id \
@@ -195,7 +195,7 @@ impl Db {
         if !team_exists(&tx, project_id, id)? {
             return Err(DbError::TeamNotFound(id.to_string()));
         }
-        let mut statement = tx.prepare(
+        let mut statement = tx.prepare_cached(
             "SELECT agent_id FROM orch_placements WHERE project_id = ?1 AND team_id = ?2 ORDER BY agent_id",
         )?;
         let placed: Vec<String> = statement

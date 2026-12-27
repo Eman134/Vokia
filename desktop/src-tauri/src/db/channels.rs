@@ -103,7 +103,7 @@ fn ensure_team_channels(conn: &rusqlite::Connection, project_id: i64) -> Result<
     if project_exists == 0 {
         return Ok(());
     }
-    let mut team_stmt = conn.prepare(
+    let mut team_stmt = conn.prepare_cached(
         "SELECT id, name, leader_agent, instructions FROM orch_teams \
          WHERE project_id = ?1 ORDER BY position, id",
     )?;
@@ -119,7 +119,7 @@ fn ensure_team_channels(conn: &rusqlite::Connection, project_id: i64) -> Result<
         if already_exists > 0 {
             continue;
         }
-        let mut members_stmt = conn.prepare(
+        let mut members_stmt = conn.prepare_cached(
             "SELECT agent_id FROM orch_placements WHERE project_id = ?1 AND team_id = ?2 ORDER BY agent_id",
         )?;
         let mut members: Vec<String> = members_stmt
@@ -147,7 +147,7 @@ impl Db {
     pub fn list_channels(&self, project_id: i64) -> Result<Vec<Channel>, DbError> {
         let conn = self.conn()?;
         ensure_team_channels(&conn, project_id)?;
-        let mut statement = conn.prepare(&format!(
+        let mut statement = conn.prepare_cached(&format!(
             "SELECT {CHANNEL_COLUMNS} FROM channels WHERE project_id = ?1 ORDER BY id"
         ))?;
         let rows = statement.query_map([project_id], channel_from_row)?;
@@ -155,7 +155,7 @@ impl Db {
     }
 
     pub fn read_channel(&self, project_id: i64, id: i64) -> Result<Channel, DbError> {
-        let conn = self.conn()?;
+        let conn = self.read_conn()?;
         conn.query_row(
             &format!("SELECT {CHANNEL_COLUMNS} FROM channels WHERE project_id = ?1 AND id = ?2"),
             params![project_id, id],

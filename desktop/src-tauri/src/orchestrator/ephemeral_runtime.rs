@@ -7,6 +7,7 @@ use serde::{Deserialize, Serialize};
 use tauri::{AppHandle, Manager};
 use tokio::sync::{mpsc, watch};
 
+use crate::claude::TurnUsage;
 pub use crate::db::InFlightEphemeralTurn;
 use crate::db::{Db, DbState, EPHEMERAL_RUN_INTERRUPTED, EPHEMERAL_RUN_RUNNING};
 
@@ -17,15 +18,44 @@ fn with_db<T>(app: &AppHandle, f: impl FnOnce(&Db) -> T) -> Option<T> {
 }
 
 use super::ephemeral_progress::publish_interrupted_turns;
+use super::session_policy::ContextLoad;
 
 const RUNTIME_STATE_FILE: &str = "runtime_state.json";
+const RUNTIME_STATE_STAGED: &str = "runtime_state.json.tmp";
 const APP_FOLDER: &str = "vokia";
 const ROOMS_FOLDER: &str = "ephemeral";
+
+// O quanto a sessão de um agente na thread já acumulou; decide quando ela recomeça.
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
+pub(super) struct SessionLoad {
+    pub(super) turns: u32,
+    pub(super) tokens: u64,
+    #[serde(default)]
+    pub(super) window: Option<u64>,
+}
+
+impl SessionLoad {
+    pub(super) fn after_turn(previous: Option<Self>, usage: Option<&TurnUsage>) -> Self {
+        let previous = previous.unwrap_or_default();
+        let context = usage.map(ContextLoad::from_usage).unwrap_or_default();
+        Self {
+            turns: previous.turns + 1,
+            tokens: if context.tokens > 0 { context.tokens } else { previous.tokens },
+            window: context.window.or(previous.window),
+        }
+    }
+
+    pub(super) fn context(&self) -> ContextLoad {
+        ContextLoad { tokens: self.tokens, window: self.window }
+    }
+}
 
 #[derive(Default, Serialize, Deserialize)]
 struct PersistedEphemeralRuntime {
     #[serde(default)]
     sessions: HashMap<String, String>,
+    #[serde(default)]
+    loads: HashMap<String, SessionLoad>,
     // Campos legados migrados uma única vez para a tabela SQLite `ephemeral_runs`.
     #[serde(default, skip_serializing_if = "HashMap::is_empty")]
     in_flight: HashMap<String, InFlightEphemeralTurn>,
@@ -45,6 +75,7 @@ pub(super) struct EphemeralRuntime {
     // Contador de paradas por thread: cada turno guarda o valor de quando começou e para quando ele muda.
     stops: StdMutex<HashMap<String, watch::Sender<u64>>>,
     sessions: StdMutex<HashMap<String, String>>,
+    loads: StdMutex<HashMap<String, SessionLoad>>,
     active_steers: StdMutex<HashMap<String, Vec<ActiveSteer>>>,
 }
 
@@ -176,13 +207,19 @@ impl EphemeralRuntime {
     fn persist_sessions(&self, app: &AppHandle) {
         let payload = PersistedEphemeralRuntime {
             sessions: self.sessions.lock().map(|m| m.clone()).unwrap_or_default(),
+            loads: self.loads.lock().map(|m| m.clone()).unwrap_or_default(),
             in_flight: HashMap::new(),
             interrupted: HashMap::new(),
         };
         let folder = rooms_dir(app);
         let _ = std::fs::create_dir_all(&folder);
         if let Ok(json) = serde_json::to_string_pretty(&payload) {
-            let _ = std::fs::write(folder.join(RUNTIME_STATE_FILE), json);
+            // Troca por renomeação: queda no meio da escrita não perde as sessões de todas as threads.
+            let staged = folder.join(RUNTIME_STATE_STAGED);
+            let saved = std::fs::write(&staged, json).and_then(|()| std::fs::rename(&staged, folder.join(RUNTIME_STATE_FILE)));
+            if let Err(error) = saved {
+                crate::diagnostics::log_warn!("Não foi possível gravar as sessões das threads: {error}");
+            }
         }
     }
 
@@ -195,6 +232,9 @@ impl EphemeralRuntime {
         };
         if let Ok(mut map) = self.sessions.lock() {
             map.extend(parsed.sessions);
+        }
+        if let Ok(mut map) = self.loads.lock() {
+            map.extend(parsed.loads);
         }
         let has_legacy_runs = !parsed.in_flight.is_empty() || !parsed.interrupted.is_empty();
         if has_legacy_runs {
@@ -215,7 +255,15 @@ impl EphemeralRuntime {
             .and_then(|map| map.get(&key).cloned())
     }
 
-    pub(super) fn save_session(&self, app: &AppHandle, room_id: &str, agent_id: &str, session: String) {
+    pub(super) fn load_of(&self, room_id: &str, agent_id: &str) -> SessionLoad {
+        let key = session_key(room_id, agent_id);
+        self.loads.lock().ok().and_then(|map| map.get(&key).copied()).unwrap_or_default()
+    }
+
+    pub(super) fn save_session(&self, app: &AppHandle, room_id: &str, agent_id: &str, session: String, load: SessionLoad) {
+        if let Ok(mut map) = self.loads.lock() {
+            map.insert(session_key(room_id, agent_id), load);
+        }
         if let Ok(mut map) = self.sessions.lock() {
             map.insert(session_key(room_id, agent_id), session);
         }
@@ -238,6 +286,9 @@ pub(crate) fn clear_ephemeral_sessions(app: &AppHandle, room_id: &str) {
     let runtime = EphemeralRuntime::global();
     let prefix = session_key(room_id, "");
     if let Ok(mut map) = runtime.sessions.lock() {
+        map.retain(|key, _| !key.starts_with(&prefix));
+    }
+    if let Ok(mut map) = runtime.loads.lock() {
         map.retain(|key, _| !key.starts_with(&prefix));
     }
     with_db(app, |db| {

@@ -105,7 +105,7 @@ fn turno_do_agente_vira_um_snapshot_e_desfazer_volta_tudo_com_autor_no_evento() 
 #[test]
 fn comentario_e_asset_aparecem_para_o_agente_sem_vazar_dados_e_exportacao_embute_tudo() {
     let world = world();
-    let project = world.project("proto_assets");
+    let project = world.project_in_dir("proto_assets");
     let argo = world.leader(project);
     let id = prototype(&world, &argo);
 
@@ -195,7 +195,7 @@ fn frame_novo_sem_posicao_entra_a_direita_e_posicao_explicita_vale() {
 #[test]
 fn prototipo_nasce_com_frame_de_design_que_vale_para_todas_as_telas() {
     let world = world();
-    let project = world.project("proto_design");
+    let project = world.project_in_dir("proto_design");
     let argo = world.leader(project);
     let id = prototype(&world, &argo);
 

@@ -102,7 +102,7 @@ pub(super) fn find_last_reset_marker_id(
     card_id: Option<&str>,
     agent: Option<&str>,
 ) -> Result<Option<i64>, DbError> {
-    let mut stmt = conn.prepare(
+    let mut stmt = conn.prepare_cached(
         "SELECT id, text FROM messages \
          WHERE project_id = ?1 \
            AND ((?2 IS NULL AND COALESCE(channel_id, 0) = 0) OR (?2 IS NOT NULL AND (channel_id IS NULL OR channel_id = ?2))) \

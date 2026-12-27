@@ -9,7 +9,7 @@ mod timezone;
 
 pub use model::{UsageAnalyticsQuery, UsageAnalyticsResponse};
 pub use range::UsageQueryError;
-pub use record::NewUsageRecord;
+pub use record::{NewUsageRecord, UsageOutcome};
 pub(super) use reprice::reprice_flawed_usage;
 #[cfg(test)]
 pub use record::diff_cumulative_usage;

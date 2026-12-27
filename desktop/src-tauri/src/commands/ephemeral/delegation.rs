@@ -7,7 +7,7 @@ use tokio::task::JoinSet;
 
 use crate::agents::Team;
 use crate::i18n;
-use crate::orchestrator::ephemeral_context::delegated_prompt;
+use crate::orchestrator::ephemeral_prompt::delegated_prompt;
 use crate::orchestrator::ephemeral_delegation_gate::{
     validate_delegation, DelegationCheckInput, DelegationSource,
 };
@@ -109,12 +109,13 @@ impl RoomTurn<'_> {
         let slots = Arc::new(Semaphore::new(MAX_PARALLEL_DELEGATIONS));
         let from = self.member.clone();
         let announces = delegations.len() == 1;
+        let history = self.current_history()?;
         for (target, request) in delegations {
             self.post(&from.agent_id, &target, &request, None)?;
             let member = resolve_member(&target, &self.room, self.team.as_ref(), Some(self.db));
             let mut turn = self.request_for(member.clone(), announces);
             turn.prompt = delegated_prompt(self.locale, &from.agent_name, &request, &self.user_text);
-            turn.opening_prompt = None;
+            turn.opening_prompt = self.delegated_opening(&member.agent_id, &history, &turn.prompt);
             turn.user_text = request;
             let app = self.app.clone();
             let slots = Arc::clone(&slots);

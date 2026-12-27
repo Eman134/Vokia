@@ -5,6 +5,7 @@ use std::sync::atomic::{AtomicU32, Ordering};
 use serde_json::json;
 use tauri::Manager;
 
+use super::catalog::BLOCKING_COMMANDS;
 use super::{catalog, dispatch_for_project, list_commands_filtered, list_commands_for_locale, CommandPolicy};
 use crate::commands::error::CommandError;
 use crate::db::{Db, DbState, NewProject, ORIGIN_FOLDER};
@@ -13,6 +14,7 @@ use crate::i18n::Locale;
 use crate::mcp::support::build_app;
 
 const APP_LANGUAGE_SETTING: &str = "app_language";
+use crate::permissions::{ExecutionMode, ExecutionOrigin};
 use crate::orchestrator::command_consent::{COMMAND_CONFIRM_ALLOW, COMMAND_CONFIRM_DENY};
 use crate::state::AppState;
 
@@ -463,4 +465,65 @@ fn comando_que_so_recebe_o_id_nao_alcanca_registro_de_outro_projeto() {
     let queued = db.list_queued_requests().unwrap();
     assert!(queued.iter().any(|request| request.id == foreign_id && request.text == "pedido"), "nada mudou no outro projeto");
     assert_eq!(call("remove_queued_request", json!({ "id": own_id })).unwrap(), json!(true));
+}
+
+#[test]
+fn gravacao_protegida_segue_o_modo_e_caminho_de_fora_sempre_pergunta() {
+    let dir = temp_dir("guarded");
+    let app = build_app(&dir);
+    let handle = app.handle();
+    let db_state = handle.state::<DbState>();
+    let db = db_state.require().unwrap();
+    let root = temp_dir("guarded-project");
+    let project_id = create_project(db, "Guarda", root.to_str().unwrap());
+    let call = |mode: ExecutionMode, path: &str| {
+        let origin = ExecutionOrigin::project(project_id);
+        handle.state::<AppState>().permissions.set_mode(handle, origin, mode).unwrap();
+        tauri::async_runtime::block_on(dispatch_for_project(
+            handle,
+            Some(&Agent::argo()),
+            Some(project_id),
+            None,
+            "prototype_export",
+            json!({ "projectId": project_id, "id": "inexistente", "dir": path }),
+        ))
+        .expect("prototype_export registrado")
+    };
+
+    let denied = call(ExecutionMode::Planning, "saida").expect_err("planejamento não grava");
+    assert!(!denied.contains("inexistente"), "a recusa vem antes da execução: {denied}");
+    assert_eq!(call(ExecutionMode::Manual, "saida").unwrap()["status"], "awaiting_user_confirmation");
+    call(ExecutionMode::Auto, "saida").expect_err("no automático executa e falha pelo protótipo inexistente");
+    assert_eq!(call(ExecutionMode::Auto, "../fora").unwrap()["status"], "awaiting_user_confirmation");
+}
+
+#[test]
+fn agente_nao_grava_arquivo_do_projeto_pelo_dispatcher() {
+    let dir = temp_dir("ui-only-write");
+    let app = build_app(&dir);
+    let handle = app.handle();
+    let db_state = handle.state::<DbState>();
+    let root = temp_dir("ui-only-project");
+    fs::write(root.join("a.txt"), "original").unwrap();
+    let project_id = create_project(db_state.require().unwrap(), "Tela", root.to_str().unwrap());
+    tauri::async_runtime::block_on(dispatch_for_project(
+        handle,
+        Some(&Agent::argo()),
+        Some(project_id),
+        None,
+        "write_workspace_file",
+        json!({ "projectId": project_id, "relativePath": "a.txt", "content": "trocado" }),
+    ))
+    .expect("comando registrado")
+    .expect_err("só a tela grava");
+    assert_eq!(fs::read_to_string(root.join("a.txt")).unwrap(), "original");
+    let open_pr = catalog().iter().find(|command| command.name == "open_card_pr").unwrap();
+    assert_eq!(open_pr.policy, CommandPolicy::ConfirmByUser);
+}
+
+#[test]
+fn comandos_demorados_existem_no_catalogo() {
+    for name in BLOCKING_COMMANDS {
+        assert!(catalog().iter().any(|command| command.name == *name), "{name} não está no catálogo");
+    }
 }

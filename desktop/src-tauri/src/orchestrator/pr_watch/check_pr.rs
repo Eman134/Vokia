@@ -8,7 +8,7 @@ use super::transitions::handle_pr_transitions;
 use crate::db::DbState;
 use crate::i18n::{self, locale_from_app};
 
-const PR_VIEW_FIELDS: &str = "number,url,state,mergeable,statusCheckRollup,comments,reviews";
+const PR_VIEW_FIELDS: &str = "number,url,state,headRefOid,mergeable,statusCheckRollup,comments,reviews";
 
 pub fn check_card_pr(
     app: &AppHandle,

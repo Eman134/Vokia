@@ -3,6 +3,7 @@
 mod routes;
 mod schemas;
 
+mod guard;
 mod policy;
 mod scope;
 mod catalog;

@@ -59,7 +59,7 @@ impl Db {
     // Canais com conversa em todos os projetos, lidos ou não. O #geral (id 0) não tem registro nem nome; arquivado fica de fora.
     pub fn list_recent_channels(&self) -> Result<Vec<RecentChannel>, DbError> {
         let conn = self.read_conn()?;
-        let mut statement = conn.prepare(&format!(
+        let mut statement = conn.prepare_cached(&format!(
             "SELECT message.project_id, COALESCE(message.channel_id, {GENERAL_CHANNEL_ID}), MAX(channel.name), MAX(message.created_at) \
              FROM messages message \
              LEFT JOIN channels channel ON channel.id = message.channel_id AND channel.project_id = message.project_id \
@@ -84,7 +84,7 @@ impl Db {
     // Mensagem de canal excluído está excluída; canal arquivado está guardado e não pede atenção.
     pub fn list_unread(&self, project_id: Option<i64>) -> Result<Vec<UnreadConversation>, DbError> {
         let conn = self.read_conn()?;
-        let mut statement = conn.prepare(&format!(
+        let mut statement = conn.prepare_cached(&format!(
             "WITH incoming(project_id, kind, reference, created_at, channel_name) AS ( \
                  SELECT message.project_id, \
                         CASE WHEN NULLIF(message.item_id, '') IS NULL THEN 'channel' ELSE 'thread' END, \
@@ -105,7 +105,7 @@ impl Db {
              SELECT incoming.project_id, incoming.kind, incoming.reference, COUNT(*), MAX(incoming.created_at), MAX(incoming.channel_name) \
              FROM incoming \
              LEFT JOIN conversation_reads seen ON seen.kind = incoming.kind AND seen.reference = incoming.reference \
-                  AND (incoming.kind = 'room' OR seen.project_id = incoming.project_id) \
+                  AND COALESCE(seen.project_id, 0) = CASE WHEN incoming.kind = 'room' THEN 0 ELSE incoming.project_id END \
              WHERE (?1 IS NULL OR incoming.project_id = ?1) \
                AND incoming.created_at > COALESCE(seen.last_read_at, 0) \
              GROUP BY incoming.project_id, incoming.kind, incoming.reference \

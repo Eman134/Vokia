@@ -155,7 +155,8 @@ impl StepRunner<'_> {
         self.fresh_attempt(held, call, access, gate, prompts).await
     }
 
-    // Retomada que falha por motivo que não seja limite ou modelo indisponível recomeça do zero.
+    // Retomada que falha por motivo que não seja limite ou modelo indisponível recomeça do zero, desde que o agente
+    // ainda não tenha feito nada: reenviar o pedido depois disso repetiria edições, cards e delegações.
     async fn fresh_attempt(
         &self,
         held: &Held,
@@ -178,7 +179,9 @@ impl StepRunner<'_> {
                 if call.resume_session.is_some()
                     && !self.stopped_by_user()
                     && !error.is_limit()
-                    && !error.is_model_unavailable() =>
+                    && !error.is_model_unavailable()
+                    && !self.console.has_acted()
+                    && !call.has_collected_actions() =>
             {
                 self.store.clear()?;
                 call.resume_session = None;

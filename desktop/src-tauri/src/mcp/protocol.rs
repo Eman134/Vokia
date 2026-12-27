@@ -5,6 +5,7 @@ use tauri::AppHandle;
 
 use crate::commands::dispatcher;
 use crate::commands::entity_card::artifact_entity_card_from_json;
+use crate::i18n::{format, text, Locale};
 
 use super::agent_view;
 use super::registry::{Binding, ToolRegistry};
@@ -23,7 +24,7 @@ const INVALID_PARAMS: i64 = -32602;
 
 pub enum Reply {
     Json(Value),
-    NoContent,
+    Accepted,
 }
 
 #[derive(Deserialize)]
@@ -41,44 +42,48 @@ pub async fn handle(
     binding: &Binding,
     app: Option<&AppHandle>,
 ) -> Reply {
+    let locale = app.map(crate::i18n::locale_from_app).unwrap_or_default();
     let Ok(message) = serde_json::from_slice::<Value>(body) else {
-        return failure(Value::Null, PARSE_ERROR, "JSON inválido");
+        return failure(Value::Null, PARSE_ERROR, text(locale, "mcpProtocol.invalidJson"));
     };
     let Ok(request) = serde_json::from_value::<Request>(message) else {
-        return failure(Value::Null, INVALID_REQUEST, "requisição JSON-RPC inválida");
+        return failure(Value::Null, INVALID_REQUEST, text(locale, "mcpProtocol.invalidRequest"));
     };
-    let id = request.id.unwrap_or(Value::Null);
+    // Sem id é notificação: ninguém espera resposta, nem mesmo de erro.
+    let Some(id) = request.id else {
+        return Reply::Accepted;
+    };
     match request.method.as_str() {
         "initialize" => success(id, initialize_result(request.params.as_ref())),
-        "notifications/initialized" => Reply::NoContent,
         "ping" => success(id, json!({})),
-        "tools/list" => {
-            let locale = app.map(crate::i18n::locale_from_app).unwrap_or_default();
-            success(
-                id,
-                json!({ "tools": tools.definitions_for(binding.scope, binding.shell.is_some(), locale) }),
-            )
-        }
-        "tools/call" => call_tool(id, request.params.as_ref(), binding, app).await,
+        "tools/list" => success(
+            id,
+            json!({ "tools": tools.definitions_for(binding.scope, binding.shell.is_some(), locale) }),
+        ),
+        "tools/call" => call_tool(id, request.params.as_ref(), binding, app, locale).await,
         "commands/list" => {
             let domain = request
                 .params
                 .as_ref()
                 .and_then(|params| params.get("domain"))
                 .and_then(Value::as_str);
-            let locale = app.map(crate::i18n::locale_from_app).unwrap_or_default();
             success(
                 id,
                 json!({ "commands": dispatcher::list_commands_for_locale(domain, locale) }),
             )
         }
-        "commands/call" => call_app_command(id, request.params.as_ref(), binding, app).await,
-        other => failure(
-            id,
-            METHOD_NOT_FOUND,
-            &format!("método desconhecido: {other}"),
-        ),
+        "commands/call" => call_app_command(id, request.params.as_ref(), binding, app, locale).await,
+        other => failure(id, METHOD_NOT_FOUND, &named(locale, "unknownMethod", other)),
     }
+}
+
+fn named(locale: Locale, key: &str, name: &str) -> String {
+    format(locale, &format!("mcpProtocol.{key}"), &[("name", name)])
+}
+
+pub(super) fn body_too_large(locale: Locale, max_megabytes: usize) -> Value {
+    let message = format(locale, "mcpProtocol.bodyTooLarge", &[("max", &max_megabytes.to_string())]);
+    failure_body(Value::Null, INVALID_REQUEST, &message)
 }
 
 fn initialize_result(params: Option<&Value>) -> Value {
@@ -108,15 +113,16 @@ async fn call_tool(
     params: Option<&Value>,
     binding: &Binding,
     app: Option<&AppHandle>,
+    locale: Locale,
 ) -> Reply {
     let Some((name, arguments)) = call_target(params) else {
-        return failure(id, INVALID_PARAMS, "falta o nome da ferramenta");
+        return failure(id, INVALID_PARAMS, text(locale, "mcpProtocol.toolNameMissing"));
     };
     let Some(app) = app else {
-        return failure(id, INVALID_PARAMS, &format!("ferramenta desconhecida: {name}"));
+        return failure(id, INVALID_PARAMS, &named(locale, "unknownTool", name));
     };
     if name == tools::APP_COMMAND_CALL {
-        return call_meta_app_command(id, arguments, binding, app).await;
+        return call_meta_app_command(id, arguments, binding, app, locale).await;
     }
     if name == tools::SHELL {
         return success(id, tools::shell::call(app, binding, arguments).await);
@@ -126,11 +132,7 @@ async fn call_tool(
     }
     match dispatch_as_agent(app, binding, name, arguments.clone()).await {
         Some(outcome) => success(id, command_reply(outcome)),
-        None => failure(
-            id,
-            INVALID_PARAMS,
-            &format!("ferramenta desconhecida: {name}"),
-        ),
+        None => failure(id, INVALID_PARAMS, &named(locale, "unknownTool", name)),
     }
 }
 
@@ -178,12 +180,13 @@ async fn call_meta_app_command(
     arguments: &Value,
     binding: &Binding,
     app: &AppHandle,
+    locale: Locale,
 ) -> Reply {
     let Some(target_name) = arguments.get("name").and_then(Value::as_str) else {
         return failure(
             id,
             INVALID_PARAMS,
-            "falta o nome do comando em app_command_call",
+            text(locale, "mcpProtocol.metaCommandNameMissing"),
         );
     };
     let target_args = arguments
@@ -191,23 +194,11 @@ async fn call_meta_app_command(
         .filter(|value| !value.is_null())
         .cloned()
         .unwrap_or_else(|| json!({}));
-    let canonical = target_name.strip_prefix(dispatcher::APP_PREFIX).unwrap_or(target_name);
-    if let Some(domain) = dispatcher::command_domain(canonical) {
-        if !binding.scope.allows_command(domain, canonical) {
-            let locale = crate::i18n::locale_from_app(app);
-            let denied = crate::i18n::format(
-                locale,
-                "dispatcher.errors.workerCommandDenied",
-                &[("command", canonical), ("domains", &tools::WORKER_COMMAND_DOMAINS.join(", "))],
-            );
-            return success(id, command_reply(Err(denied)));
-        }
-    }
     match dispatch_as_agent(app, binding, target_name, target_args).await {
         Some(outcome) => success(id, command_reply(outcome)),
         None => success(
             id,
-            command_reply(Err(format!("comando desconhecido: {target_name}"))),
+            command_reply(Err(named(locale, "unknownCommand", target_name))),
         ),
     }
 }
@@ -217,16 +208,17 @@ async fn call_app_command(
     params: Option<&Value>,
     binding: &Binding,
     app: Option<&AppHandle>,
+    locale: Locale,
 ) -> Reply {
     let Some((name, arguments)) = call_target(params) else {
-        return failure(id, INVALID_PARAMS, "falta o nome do comando");
+        return failure(id, INVALID_PARAMS, text(locale, "mcpProtocol.commandNameMissing"));
     };
     let Some(app) = app else {
-        return failure(id, INVALID_PARAMS, &format!("comando desconhecido: {name}"));
+        return failure(id, INVALID_PARAMS, &named(locale, "unknownCommand", name));
     };
     match dispatch_as_agent(app, binding, name, arguments.clone()).await {
         Some(outcome) => success(id, command_reply(outcome)),
-        None => failure(id, INVALID_PARAMS, &format!("comando desconhecido: {name}")),
+        None => failure(id, INVALID_PARAMS, &named(locale, "unknownCommand", name)),
     }
 }
 
@@ -256,9 +248,13 @@ fn success(id: Value, result: Value) -> Reply {
 }
 
 fn failure(id: Value, code: i64, message: &str) -> Reply {
-    Reply::Json(json!({
+    Reply::Json(failure_body(id, code, message))
+}
+
+fn failure_body(id: Value, code: i64, message: &str) -> Value {
+    json!({
         "jsonrpc": JSONRPC_VERSION,
         "id": id,
         "error": { "code": code, "message": message },
-    }))
+    })
 }

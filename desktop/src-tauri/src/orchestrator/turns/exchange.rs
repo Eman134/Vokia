@@ -128,17 +128,15 @@ pub(in crate::orchestrator) fn extract_mentioned_card_ids(
     text: &str,
     already_seen: &std::collections::HashSet<String>,
 ) -> Vec<String> {
-    let Ok(snapshot) = db.list_backlog(project_id) else {
-        return Vec::new();
-    };
-    if snapshot.items.is_empty() {
+    let keys = db.active_card_keys(project_id).unwrap_or_default();
+    if keys.is_empty() {
         return Vec::new();
     }
     let mut by_key = std::collections::HashMap::<String, String>::new();
-    for item in &snapshot.items {
-        by_key.insert(item.id.to_ascii_lowercase(), item.id.clone());
-        if let Some(pub_id) = item.public_id.as_deref() {
-            by_key.insert(pub_id.to_ascii_lowercase(), item.id.clone());
+    for (id, public_id) in &keys {
+        by_key.insert(id.to_ascii_lowercase(), id.clone());
+        if let Some(pub_id) = public_id.as_deref() {
+            by_key.insert(pub_id.to_ascii_lowercase(), id.clone());
         }
     }
 

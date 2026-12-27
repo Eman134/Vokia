@@ -4,18 +4,18 @@ use tauri::{App, Manager};
 
 use crate::db::DbState;
 use crate::i18n::{self, Locale};
-use crate::{agents, attachments, mcp, orchestration, provider_auth, provider_env, providers, roles, shell};
+use crate::{agents, attachments, diagnostics, mcp, orchestration, provider_auth, provider_env, providers, roles, shell};
 
 // Agentes antigos só guardam o nome do papel: o papel é cadastrado se faltar e o agente passa a apontar para o id.
 fn link_roles_to_agents(role_registry: &roles::RoleRegistry, agents: &agents::AgentRegistry) {
     let Ok(team) = agents.team() else { return };
     if let Err(error) = role_registry.adopt_missing(team.profiles()) {
-        eprintln!("[roles] não foi possível cadastrar os papéis em uso: {error}");
+        crate::diagnostics::log_warn!("[roles] não foi possível cadastrar os papéis em uso: {error}");
         return;
     }
     let id_of_name = |name: &str| role_registry.resolve(None, name).ok().map(|role| role.id);
     if let Err(error) = agents.backfill_role_ids(id_of_name) {
-        eprintln!("[roles] não foi possível ligar os agentes aos papéis: {error}");
+        crate::diagnostics::log_warn!("[roles] não foi possível ligar os agentes aos papéis: {error}");
     }
 }
 
@@ -30,6 +30,7 @@ fn fill_missing_tiers(app: &App) {
 
 pub(crate) fn setup(app: &mut App) -> Result<(), Box<dyn Error>> {
     let data_dir = app.path().app_data_dir()?;
+    diagnostics::start(&app.path().app_log_dir().unwrap_or_else(|_| data_dir.join("logs")));
     let providers = providers::ProviderRegistry::load(&data_dir);
     let provider_env = provider_env::ProviderEnvRegistry::load(&data_dir);
     let agents = agents::AgentRegistry::load(&data_dir);
@@ -99,7 +100,7 @@ fn tolerate<T, E: std::fmt::Display>(step: &str, result: Result<T, E>) -> Option
     result
         .map_err(|error| {
             let detail = error.to_string();
-            eprintln!("{}", i18n::format(Locale::default(), "shell.startupStepFailed", &[("step", step), ("detail", &detail)]));
+            crate::diagnostics::log_warn!("{}", i18n::format(Locale::default(), "shell.startupStepFailed", &[("step", step), ("detail", &detail)]));
         })
         .ok()
 }
@@ -177,20 +178,19 @@ fn spawn_ephemeral_cleanup(app: tauri::AppHandle) {
     tauri::async_runtime::spawn(async move {
         let interval = std::time::Duration::from_secs(30 * 60);
         loop {
-            if let (Some(db_state), Ok(data_dir)) = (
-                app.try_state::<DbState>(),
-                app.path().app_data_dir(),
-            ) {
-                if let Some(db) = db_state.db() {
-                    let now_ms = chrono::Utc::now().timestamp_millis();
-                    if let Ok(expired) = db.cleanup_expired_ephemeral_rooms(now_ms) {
-                        for room_id in expired {
-                            let _ = std::fs::remove_dir_all(data_dir.join("ephemeral").join(room_id));
-                        }
-                    }
-                }
-            }
+            diagnostics::guard_step("ephemeral_cleanup", || remove_expired_rooms(&app));
             tokio::time::sleep(interval).await;
         }
     });
+}
+
+fn remove_expired_rooms(app: &tauri::AppHandle) {
+    let (Some(db_state), Ok(data_dir)) = (app.try_state::<DbState>(), app.path().app_data_dir()) else {
+        return;
+    };
+    let Some(db) = db_state.db() else { return };
+    let now_ms = chrono::Utc::now().timestamp_millis();
+    for room_id in db.cleanup_expired_ephemeral_rooms(now_ms).unwrap_or_default() {
+        let _ = std::fs::remove_dir_all(data_dir.join("ephemeral").join(room_id));
+    }
 }

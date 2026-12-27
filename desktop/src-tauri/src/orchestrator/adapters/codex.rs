@@ -63,7 +63,7 @@ pub(crate) fn build_command(
             "-c",
             &format!(
                 "mcp_servers.vokia.tool_timeout_sec={}",
-                crate::shell_runner::MCP_CLIENT_TOOL_TIMEOUT.as_secs()
+                crate::tool_limits::TOOL_CALL_LIMIT.as_secs()
             ),
         ]);
         for server in session.external_servers() {

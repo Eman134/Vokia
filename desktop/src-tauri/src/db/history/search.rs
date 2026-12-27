@@ -81,7 +81,7 @@ fn to_hit(row: RawMessageRow, raw_query: &str, locale: Locale) -> Option<History
 impl Db {
     pub fn history_search(&self, query: &HistorySearchQuery) -> Result<HistorySearchResponse, DbError> {
         let locale = crate::i18n::locale_from_db(self);
-        let conn = self.conn()?;
+        let conn = self.read_conn()?;
         ensure_project_exists(&conn, query.project_id)?;
         let raw_query = query.query.trim();
         if raw_query.is_empty() {

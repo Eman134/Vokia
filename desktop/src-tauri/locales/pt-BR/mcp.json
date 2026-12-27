@@ -235,6 +235,17 @@
     "timedOut": "tempo esgotado, processo encerrado após {seconds} s",
     "truncated": "saída cortada no meio: {bytes} bytes"
   },
+  "mcpProtocol": {
+    "invalidJson": "JSON inválido",
+    "invalidRequest": "requisição JSON-RPC inválida",
+    "unknownMethod": "método desconhecido: {name}",
+    "unknownTool": "ferramenta desconhecida: {name}",
+    "unknownCommand": "comando desconhecido: {name}",
+    "toolNameMissing": "falta o nome da ferramenta",
+    "commandNameMissing": "falta o nome do comando",
+    "metaCommandNameMissing": "falta o nome do comando em app_command_call",
+    "bodyTooLarge": "corpo da requisição acima do limite de {max} MB; divida o conteúdo em chamadas menores"
+  },
   "mcpRelay": {
     "spawnFailed": "falha ao iniciar servidor MCP stdio '{name}': {error}",
     "stdinUnavailable": "stdin indisponível para servidor MCP '{name}'",
@@ -244,6 +255,8 @@
     "channelClosed": "canal de resposta MCP stdio fechado",
     "replyTimeout": "tempo limite ao aguardar resposta do servidor MCP stdio",
     "invalidJson": "JSON inválido",
+    "restartLimit": "o servidor MCP '{name}' encerrou várias vezes em {seconds} s; confira o comando dele em Conectores e tente de novo depois",
+    "clientRequestUnsupported": "pedido não suportado pelo Vokia",
     "bridgeFailed": "falha na ponte MCP do Vokia: {error}"
   },
   "mcpArtifacts": {

@@ -4,7 +4,7 @@ use crate::i18n::Locale;
 use serde_json::json;
 use serde_json::Value;
 
-// Teto explícito do payload JSON de `tools/list` (baseline atual: ~13.1 KB Coordinator / ~11.0 KB Worker,
+// Teto explícito do payload JSON de `tools/list` (baseline abaixo dos tetos 11,5 KB Coordinator / 10,2 KB Worker,
 // já com a tool `firecrawl`, que precisa estar à vista para o agente disparar o consentimento, e com os campos
 // estruturados do `delegate`, que substituíram o texto livre que os líderes parafraseavam).
 // Impede inflação acidental de tokens fixos pagos a cada turno; novos comandos devem entrar em `commands/dispatcher/mod.rs`.
@@ -12,7 +12,7 @@ use serde_json::Value;
 // +460 B para `report_problem`, à vista de todo escopo porque agentes sem supervisão precisam relatar falhas do ambiente.
 // +800 B no Worker para `app_commands_list`/`app_command_call`: sem elas o worker não alcança os comandos de
 // protótipo (`prototype_put_frame`...), restritos aos domínios de WORKER_COMMAND_DOMAINS.
-// O teto vale para o idioma mais longo (pt-BR: ~13.9 KB Coordinator / ~12.5 KB Worker).
+// O teto vale para o idioma mais longo.
 #[cfg_attr(not(test), allow(dead_code))]
 pub(crate) const TOOLS_LIST_COORDINATOR_MAX_BYTES: usize = 11_500;
 

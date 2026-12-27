@@ -249,8 +249,8 @@ pub(super) fn is_solo_card(app: &AppHandle, project_id: i64, item_id: Option<&st
 fn infer_unique_card_id(app: &AppHandle, project_id: i64, brief: &BriefFields) -> Option<String> {
     let state = app.state::<DbState>();
     let db = state.require().ok()?;
-    let snapshot = db.list_backlog(project_id).ok()?;
-    if snapshot.items.is_empty() {
+    let keys = db.active_card_keys(project_id).ok()?;
+    if keys.is_empty() {
         return None;
     }
     let haystack = format!(
@@ -265,17 +265,13 @@ fn infer_unique_card_id(app: &AppHandle, project_id: i64, brief: &BriefFields) -
         .map(|tok| tok.strip_prefix("plano-").unwrap_or(tok))
         .collect();
     let mut matched: Option<String> = None;
-    for item in snapshot.items {
-        let hit = tokens.contains(item.id.as_str())
-            || item
-                .public_id
-                .as_deref()
-                .is_some_and(|pub_id| tokens.contains(pub_id));
+    for (id, public_id) in keys {
+        let hit = tokens.contains(id.as_str()) || public_id.as_deref().is_some_and(|pub_id| tokens.contains(pub_id));
         if hit {
             if matched.is_some() {
                 return None;
             }
-            matched = Some(item.id);
+            matched = Some(id);
         }
     }
     matched
@@ -401,10 +397,10 @@ pub(super) fn check_item(
     let db = state
         .require()
         .map_err(|_| SYSTEM_FAILURE.get(locale).to_string())?;
-    let backlog = db
-        .list_backlog(project_id)
+    let keys = db
+        .active_card_keys(project_id)
         .map_err(|_| SYSTEM_FAILURE.get(locale).to_string())?;
-    if backlog.items.iter().any(|candidate| candidate.id == item) {
+    if keys.iter().any(|(id, _)| id == item) {
         Ok(())
     } else {
         Err(format(

@@ -9,7 +9,7 @@ use tauri::{AppHandle, Emitter, Manager};
 use crate::agents::Agent;
 use crate::claude::{kill_process_tree, Access, ClaudeError, ProjectAccess, Reply, TurnActivity, TurnUsage};
 use crate::commands::ephemeral::{EphemeralTurnAgentEvent, EPHEMERAL_TURN_AGENT_EVENT};
-use crate::db::{DbState, OrchestrationSnapshot};
+use crate::db::{DbState, OrchestrationSnapshot, UsageOutcome};
 use crate::i18n::{locale_from_app, Locale};
 use crate::mcp::Delegation;
 use crate::permissions::{ExecutionMode, ExecutionOrigin, PermissionGate};
@@ -20,33 +20,29 @@ use crate::usage::UsageLimitGate;
 
 use super::adapters::ProviderAdapter;
 use super::agent_session::{
-    decode_provider_session, encode_provider_session, grants_per_session, has_builtin_tools, interrupted_error,
+    global_instructions, grants_per_session, has_builtin_tools, interrupted_error,
     offers_shell, tool_mode_for, AgentCall, DirectCall, Failover, McpLaunch, ProjectShell, SESSION_CLOSE_GRACE,
 };
 use super::console::{ConsoleSink, RoomSpeaker};
 use super::economy::ModelPolicy;
 use super::emit::report_limits;
-use super::ephemeral_decision::{
-    publish_direct_fallback_decision, publish_ephemeral_decision, split_marked_decision,
-};
-use super::ephemeral_llm::{record_thread_usage, thread_model};
+use super::ephemeral_decision::{publish_ephemeral_decision, split_marked_decision};
+use super::ephemeral_direct::resolve_direct_candidate;
+use super::ephemeral_llm::thread_model;
 use super::ephemeral_progress::ProgressRecorder;
 use super::ephemeral_role::RoomRole;
 use super::ephemeral_routing::ResolvedMember;
-use super::ephemeral_runtime::{register_ephemeral_steer, room_dir, EphemeralRuntime, RoomStop};
+use super::ephemeral_runtime::{register_ephemeral_steer, room_dir, RoomStop};
 use super::error::FlowError;
 use super::fallback::{
-    handle_provider_auth_or_billing, load_global_active_llm, load_global_fallback, mark_cooldown,
-    no_provider_error, now_millis_u64, resolve_candidates_with, resolve_model_for_provider,
-    schedule_limit_return, LlmTarget, ResolvedCandidate,
+    load_global_active_llm, load_global_fallback, no_provider_error, resolve_candidates_with, ResolvedCandidate,
 };
 use super::flow::load_orchestration;
 use super::plan_approval::mode_notes;
-use super::project_context::{load_project, project_context_without_tree};
+use super::project_context::{load_project, project_context, project_context_without_tree};
 use super::session_pool::NO_PID;
 
 const ATTACHMENTS_FOLDER: &str = "attachments";
-const MAX_DIRECT_FALLBACK_OPTIONS: usize = 3;
 
 pub(crate) struct EphemeralTurnRequest {
     pub room_id: String,
@@ -133,103 +129,21 @@ async fn run_member(
     result
 }
 
-pub(crate) fn resolve_direct_candidate(
-    profile: &crate::agents::AgentProfile,
-    providers: &ProviderRegistry,
-    locale: Locale,
-) -> Result<ResolvedCandidate, FlowError> {
-    let provider = providers.get(&profile.cli).ok().filter(|p| p.enabled).ok_or_else(|| {
-        FlowError::CliUnavailable(crate::i18n::format(
-            locale,
-            "ephemeral.providerDisabled",
-            &[("provider", &profile.cli)],
-        ))
-    })?;
-    let base_model = resolve_model_for_provider(&provider, None, &profile.model);
-    let reasoning_effort = provider.effort_or_default(profile.reasoning_effort.clone(), None, &base_model);
-    let model = provider.resolve_model_with_effort(&base_model, reasoning_effort.as_deref());
-    Ok(ResolvedCandidate {
-        cli: provider.id.clone(),
-        model,
-        model_tier: None,
-        reasoning_effort,
-        command: provider.default_command.clone(),
-        provider,
-    })
-}
-
-fn collect_direct_fallback_options(
-    failed: &ResolvedCandidate,
-    providers: &ProviderRegistry,
-    state: &AppState,
-    global_fallback: &[LlmTarget],
-    execution_mode: ExecutionMode,
-) -> Vec<ResolvedCandidate> {
-    let now_ms = now_millis_u64();
-    let requires_sandbox = execution_mode == ExecutionMode::Bypass;
-    let mut cooldowns = state.cooldowns.lock().unwrap_or_else(|e| e.into_inner());
-    let mut seen: HashSet<(String, String)> = HashSet::new();
-    seen.insert((failed.cli.clone(), failed.model.clone()));
-    let mut options = Vec::new();
-    for target in global_fallback {
-        let Ok(provider) = providers.get(&target.cli) else {
-            continue;
-        };
-        if !provider.enabled {
-            continue;
-        }
-        if requires_sandbox && !provider.supports_sandbox {
-            continue;
-        }
-        let base_model = resolve_model_for_provider(
-            &provider,
-            target.model_tier,
-            target.model.as_deref().unwrap_or_default(),
-        );
-        let reasoning_effort =
-            provider.effort_or_default(target.reasoning_effort.clone(), target.model_tier, &base_model);
-        let model = provider.resolve_model_with_effort(&base_model, reasoning_effort.as_deref());
-        if !seen.insert((provider.id.clone(), model.clone())) {
-            continue;
-        }
-        if cooldowns.is_cooling(&provider.id, &model) {
-            continue;
-        }
-        if state.usage.is_model_limited(&provider.id, &model, now_ms)
-            && !state.usage.is_provider_using_credits(&provider.id)
-        {
-            continue;
-        }
-        options.push(ResolvedCandidate {
-            cli: provider.id.clone(),
-            model,
-            model_tier: target.model_tier,
-            reasoning_effort,
-            command: provider.default_command.clone(),
-            provider,
-        });
-        if options.len() >= MAX_DIRECT_FALLBACK_OPTIONS {
-            break;
-        }
-    }
-    options
-}
-
 // Contexto fixo do turno de um agente na thread; cada provedor da lista é tentado com ele até um responder.
-struct MemberRunner<'a> {
-    app: &'a AppHandle,
-    state: &'a AppState,
-    locale: Locale,
-    request: &'a EphemeralTurnRequest,
-    agent: &'a Agent,
-    origin: ExecutionOrigin,
-    mode: ExecutionMode,
-    project_context: Option<String>,
-    orchestration: Option<OrchestrationSnapshot>,
-    attachments: PathBuf,
-    grant_per_session: bool,
-    granted: StdMutex<HashSet<String>>,
-    console: ConsoleSink<'a>,
+pub(super) struct MemberRunner<'a> {
+    pub(super) app: &'a AppHandle,
+    pub(super) state: &'a AppState,
+    pub(super) locale: Locale,
+    pub(super) request: &'a EphemeralTurnRequest,
+    pub(super) agent: &'a Agent,
+    pub(super) origin: ExecutionOrigin,
+    pub(super) mode: ExecutionMode,
+    pub(super) project_context: Option<String>,
+    pub(super) orchestration: Option<OrchestrationSnapshot>,
+    pub(super) attachments: PathBuf,
+    pub(super) grant_per_session: bool,
+    pub(super) granted: StdMutex<HashSet<String>>,
+    pub(super) console: ConsoleSink<'a>,
 }
 
 impl<'a> MemberRunner<'a> {
@@ -242,6 +156,8 @@ impl<'a> MemberRunner<'a> {
     ) -> Result<Self, FlowError> {
         let project_id = request.project_id.unwrap_or_default();
         let project = request.project_id.map(|id| load_project(app, id)).transpose()?;
+        // O Ember só roteia: as instruções do projeto pesariam no prompt sem servir para nada.
+        let is_router = !request.direct_provider && agent == &Agent::ember();
         let origin = ExecutionOrigin::room(project_id, &request.room_id);
         let mode = state.permissions.mode(app, &origin);
         let attachments = room_dir(app, &request.room_id).join(ATTACHMENTS_FOLDER);
@@ -256,7 +172,9 @@ impl<'a> MemberRunner<'a> {
             agent,
             origin,
             mode,
-            project_context: project.as_ref().map(project_context_without_tree),
+            project_context: project.as_ref().map(|project| {
+                if is_router { project_context_without_tree(project) } else { project_context(project, None, locale) }
+            }),
             orchestration: load_orchestration(app)?,
             attachments,
             grant_per_session: grants_per_session(app)?,
@@ -274,88 +192,6 @@ impl<'a> MemberRunner<'a> {
         })
     }
 
-    async fn run_direct(
-        &self,
-        candidate: &ResolvedCandidate,
-        providers: &ProviderRegistry,
-    ) -> Result<EphemeralTurnOutput, FlowError> {
-        self.console.reset_acted();
-        self.announce(candidate);
-        let mut call = self.build_call(candidate)?;
-        let started = Instant::now();
-        match self.ask(&mut call).await {
-            Ok(mut reply) => {
-                if let Some(usage) = reply.usage.as_mut() {
-                    usage.provider = Some(candidate.cli.clone());
-                    if usage.model.as_deref().is_none_or(|m| m.trim().is_empty()) {
-                        usage.model = Some(candidate.model.clone());
-                    }
-                    let elapsed = started.elapsed().as_millis() as u64;
-                    record_thread_usage(self.app, self.request.project_id, self.agent, usage, elapsed);
-                }
-                self.complete(&call, candidate, reply)
-            }
-            Err(_) if self.request.stop.is_stopped() => Err(interrupted_error(self.app)),
-            Err(error) => {
-                let acted = self.console.has_acted() || call.has_collected_actions();
-                let retriable = error.is_limit()
-                    || error.is_model_unavailable()
-                    || error.auth_or_billing().is_some();
-                if let Some((err_provider, reason)) = error.auth_or_billing() {
-                    let target_provider = err_provider.unwrap_or(&candidate.cli).to_string();
-                    handle_provider_auth_or_billing(self.app, self.state, &target_provider, &reason);
-                    mark_cooldown(self.state, &candidate.cli, &candidate.model);
-                } else if error.is_limit() {
-                    let now_ms = now_millis_u64();
-                    let resets_at = error.usage_limit().map(|l| l.resets_at).filter(|&r| r > 0);
-                    let entry = self.state.usage.mark_limit_reached(
-                        &candidate.cli,
-                        &candidate.model,
-                        resets_at,
-                        now_ms,
-                    );
-                    schedule_limit_return(self.app.clone(), entry.release_at_ms);
-                    mark_cooldown(self.state, &candidate.cli, &candidate.model);
-                } else if error.is_model_unavailable() {
-                    mark_cooldown(self.state, &candidate.cli, &candidate.model);
-                }
-                if retriable && !acted {
-                    let alternatives = collect_direct_fallback_options(
-                        candidate,
-                        providers,
-                        self.state,
-                        &load_global_fallback(self.app),
-                        self.mode,
-                    );
-                    if !alternatives.is_empty() {
-                        let reason = error.user_message_in(self.locale);
-                        publish_direct_fallback_decision(
-                            self.app,
-                            self.state,
-                            self.locale,
-                            self.agent,
-                            self.origin.project_id,
-                            &self.request.room_id,
-                            self.request.cwd_override.clone(),
-                            candidate,
-                            &reason,
-                            &alternatives,
-                        )?;
-                        return Ok(EphemeralTurnOutput {
-                            text: String::new(),
-                            activity: None,
-                            usage: None,
-                            delegations: Vec::new(),
-                            provider_id: candidate.cli.clone(),
-                            fallback_decision_opened: true,
-                        });
-                    }
-                }
-                Err(error)
-            }
-        }
-    }
-
     async fn first_reply(
         &self,
         candidates: &[ResolvedCandidate],
@@ -364,15 +200,19 @@ impl<'a> MemberRunner<'a> {
         for (idx, candidate) in candidates.iter().enumerate() {
             self.console.reset_acted();
             self.announce(candidate);
-            let mut call = self.build_call(candidate)?;
+            let stored = self.stored_session(candidate);
+            let compacted_from = stored.as_ref().and_then(|_| self.rotation_due(candidate));
+            let mut call = self.build_call(candidate, stored.filter(|_| compacted_from.is_none()))?;
             let started = Instant::now();
-            match self.ask(&mut call).await {
+            let result = self.ask(&mut call).await;
+            self.record_spent(&call, candidate, started);
+            match result {
                 Ok(mut reply) => {
                     failover.register_override(candidate);
                     if let Some(usage) = reply.usage.as_mut() {
                         failover.stamp_usage(usage, candidate, idx);
-                        let elapsed = started.elapsed().as_millis() as u64;
-                        record_thread_usage(self.app, self.request.project_id, self.agent, usage, elapsed);
+                        usage.compacted_from = compacted_from;
+                        self.record_usage(usage, started, UsageOutcome::Ok);
                     }
                     return self.complete(&call, candidate, reply);
                 }
@@ -387,7 +227,7 @@ impl<'a> MemberRunner<'a> {
         Err(no_provider_error(self.app, &self.request.member.agent_name))
     }
 
-    fn announce(&self, candidate: &ResolvedCandidate) {
+    pub(super) fn announce(&self, candidate: &ResolvedCandidate) {
         let member = &self.request.member;
         if let Some(db) = self.app.state::<DbState>().db().filter(|_| self.request.announces) {
             let _ = db.begin_ephemeral_progress(
@@ -411,7 +251,7 @@ impl<'a> MemberRunner<'a> {
         );
     }
 
-    fn build_call(&self, candidate: &ResolvedCandidate) -> Result<AgentCall, FlowError> {
+    pub(super) fn build_call(&self, candidate: &ResolvedCandidate, resume_session: Option<String>) -> Result<AgentCall, FlowError> {
         let request = self.request;
         let adapter = ProviderAdapter::from_config(candidate.provider.clone());
         let mcp = if adapter.has_tools() {
@@ -427,6 +267,10 @@ impl<'a> MemberRunner<'a> {
             None
         };
         let tool_mode = tool_mode_for(&adapter, mcp.is_some());
+        let is_router = !request.direct_provider && self.agent == &Agent::ember();
+        let global = (!is_router)
+            .then(|| global_instructions(self.app, candidate.provider.protocol, &candidate.provider.id))
+            .flatten();
         let role = RoomRole {
             locale: self.locale,
             room_instructions: &request.room_instructions,
@@ -441,30 +285,19 @@ impl<'a> MemberRunner<'a> {
                 request.flow_context.as_deref()
             },
             project_context: self.project_context.as_deref(),
+            global_instructions: global.as_deref(),
             roster_summary: if request.direct_provider {
                 None
             } else {
                 request.roster_summary.as_deref()
             },
             planning_note: mode_notes(self.app, &self.origin, tool_mode, self.locale).0,
-            is_orchestrator: !request.direct_provider && self.agent == &Agent::ember(),
+            is_orchestrator: is_router,
             tool_mode,
             has_shell: offers_shell(mcp.as_ref()),
         }
         .render();
         let (program, user_args) = candidate.program(self.locale, self.agent)?;
-        let session_owner = if request.direct_provider {
-            format!("provider:{}", candidate.cli)
-        } else {
-            self.agent.as_str().to_string()
-        };
-        let session_slot = request
-            .direct_provider
-            .then_some(candidate.reasoning_effort.as_deref())
-            .flatten();
-        let resume_session = EphemeralRuntime::global()
-            .session_of(&request.room_id, &session_owner)
-            .and_then(|stored| decode_provider_session(&stored, &candidate.cli, &candidate.model, session_slot));
         Ok(AgentCall {
             adapter,
             program,
@@ -481,18 +314,21 @@ impl<'a> MemberRunner<'a> {
             direct: request
                 .direct_provider
                 .then(|| DirectCall { command: request.command.clone(), has_history: request.has_history }),
+            spent: StdMutex::default(),
         })
     }
 
-    // Sessão retomada que se perdeu recomeça do zero com o histórico; parada pelo usuário não.
-    async fn ask(&self, call: &mut AgentCall) -> Result<Reply, FlowError> {
+    // Sessão retomada que se perdeu recomeça do zero com o histórico; parada pelo usuário não, nem a que já agiu, para
+    // não repetir edições e comandos.
+    pub(super) async fn ask(&self, call: &mut AgentCall) -> Result<Reply, FlowError> {
         let request = self.request;
         let opening = request.opening_prompt.as_deref().unwrap_or(&request.prompt);
         if call.resume_session.is_none() {
             return self.send(call, opening).await.map_err(FlowError::Claude);
         }
         let resumed = self.send(call, &request.prompt).await;
-        let lost = !request.stop.is_stopped() && resumed.as_ref().is_err_and(ClaudeError::is_session_loss);
+        let acted = self.console.has_acted() || call.has_collected_actions();
+        let lost = !request.stop.is_stopped() && !acted && resumed.as_ref().is_err_and(ClaudeError::is_session_loss);
         if !lost {
             return resumed.map_err(FlowError::Claude);
         }
@@ -552,7 +388,7 @@ impl<'a> MemberRunner<'a> {
         }
     }
 
-    fn complete(
+    pub(super) fn complete(
         &self,
         call: &AgentCall,
         candidate: &ResolvedCandidate,
@@ -560,20 +396,7 @@ impl<'a> MemberRunner<'a> {
     ) -> Result<EphemeralTurnOutput, FlowError> {
         let request = self.request;
         report_limits(self.app, reply.limits)?;
-        let resumable = !request.direct_provider || call.keeps_session();
-        if let Some(session_id) = reply.session_id.as_deref().filter(|id| resumable && !id.trim().is_empty()) {
-            let session_owner = if request.direct_provider {
-                format!("provider:{}", candidate.cli)
-            } else {
-                self.agent.as_str().to_string()
-            };
-            let session_slot = request
-                .direct_provider
-                .then_some(candidate.reasoning_effort.as_deref())
-                .flatten();
-            let session = encode_provider_session(&candidate.cli, &candidate.model, session_slot, session_id);
-            EphemeralRuntime::global().save_session(self.app, &request.room_id, &session_owner, session);
-        }
+        self.save_session(call, candidate, reply.session_id.as_deref(), reply.usage.as_ref());
         let outcome = call
             .collected
             .lock()

@@ -47,7 +47,7 @@ const USAGE_BY_ITEM_SQL: &str = "
     GROUP BY item_id, from_agent";
 
 fn usage_by_item(conn: &Connection, project_id: i64) -> Result<HashMap<String, Vec<ThreadAgentUsage>>, DbError> {
-    let mut statement = conn.prepare(USAGE_BY_ITEM_SQL)?;
+    let mut statement = conn.prepare_cached(USAGE_BY_ITEM_SQL)?;
     let rows = statement.query_map([project_id], |row| {
         Ok((
             row.get::<_, String>(0)?,
@@ -71,7 +71,7 @@ fn usage_by_item(conn: &Connection, project_id: i64) -> Result<HashMap<String, V
 impl Db {
     pub fn load_thread_summaries(&self, project_id: i64) -> Result<Vec<ThreadSummary>, DbError> {
         let conn = self.read_conn()?;
-        let mut summary_stmt = conn.prepare(
+        let mut summary_stmt = conn.prepare_cached(
             "SELECT item_id, \
                     MAX(created_at) AS last_activity, \
                     COUNT(*) AS message_count, \
@@ -100,7 +100,7 @@ impl Db {
 
         let mut participants_by_item: HashMap<String, Vec<String>> =
             HashMap::with_capacity(summaries.len());
-        let mut part_stmt = conn.prepare(
+        let mut part_stmt = conn.prepare_cached(
             "SELECT DISTINCT item_id, from_agent, to_agent \
              FROM messages \
              WHERE project_id = ?1 AND item_id IS NOT NULL AND item_id <> ''",

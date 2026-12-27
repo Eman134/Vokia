@@ -16,7 +16,7 @@ use super::writes::{insert_layer, insert_team, upsert_placement, upsert_settings
 
 impl Db {
     pub fn orchestration(&self) -> Result<OrchestrationSnapshot, DbError> {
-        let conn = self.conn()?;
+        let conn = self.read_conn()?;
         read_snapshot(&conn)
     }
 
@@ -24,7 +24,7 @@ impl Db {
         &self,
         project_id: i64,
     ) -> Result<OrchestrationSnapshot, DbError> {
-        let conn = self.conn()?;
+        let conn = self.read_conn()?;
         read_snapshot_for_project(&conn, project_id)
     }
 

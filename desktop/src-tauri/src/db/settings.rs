@@ -31,6 +31,11 @@ const MEMORY_GRAPH_DETAIL_VALUES: &[&str] = &["minimal", "balanced", "detailed"]
 pub const SETTING_ARTIFACT_TRIAGE_OPEN: &str = "artifact_triage_open";
 pub const SETTING_NOTIFICATIONS_ENABLED: &str = "notifications_enabled";
 pub const SETTING_AUTO_COMPACT_PERCENT: &str = "auto_compact_percent";
+const SETTING_TURN_USAGE_ALERT: &str = "turn_usage_alert_tokens";
+const TURN_USAGE_ALERT_OFF: &str = "off";
+// Espelha TURN_USAGE_ALERT_CHOICES de src/features/settings/row/persistedSettings.ts.
+const TURN_USAGE_ALERT_VALUES: &[&str] = &["1000000", "3000000", "5000000", TURN_USAGE_ALERT_OFF];
+const TURN_USAGE_ALERT_DEFAULT: &str = "3000000";
 pub const AUTO_COMPACT_OFF: &str = "off";
 pub const AUTO_COMPACT_DEFAULT_PERCENT: u8 = 70;
 const AUTO_COMPACT_VALUES: &[&str] = &["50", "60", "70", "80", "90", AUTO_COMPACT_OFF];
@@ -171,6 +176,7 @@ const SETTINGS_SCHEMA: &[(&str, SettingRule)] = &[
     (SETTING_ADVISOR_CONFIG, SettingRule::Json),
     (SETTING_MCP_CONNECTIONS, SettingRule::Json),
     (SETTING_AUTO_COMPACT_PERCENT, SettingRule::OneOf(AUTO_COMPACT_VALUES)),
+    (SETTING_TURN_USAGE_ALERT, SettingRule::OneOf(TURN_USAGE_ALERT_VALUES)),
     (SETTING_ECONOMY_LEVEL, SettingRule::OneOf(ECONOMY_LEVEL_VALUES)),
     (SETTING_ECONOMY_AUTO, SettingRule::OneOf(ECONOMY_AUTO_VALUES)),
     (SETTING_ECONOMY_ENGAGED_BY_AUTO, SettingRule::OneOf(BOOL_VALUES)),
@@ -207,14 +213,15 @@ const SETTING_DEFAULTS: &[(&str, &str)] = &[
     (SETTING_TERMINAL_HIBERNATION, "30"),
     (SETTING_ECONOMY_LEVEL, ECONOMY_LEVEL_NORMAL),
     (SETTING_AUTO_COMPACT_PERCENT, "70"),
+    (SETTING_TURN_USAGE_ALERT, TURN_USAGE_ALERT_DEFAULT),
     (SETTING_ECONOMY_AUTO, ECONOMY_AUTO_ASK),
     (SETTING_ECONOMY_ENGAGED_BY_AUTO, "false"),
 ];
 
 impl Db {
     pub fn load_settings(&self) -> Result<HashMap<String, String>, DbError> {
-        let conn = self.conn()?;
-        let mut statement = conn.prepare("SELECT key, value FROM settings")?;
+        let conn = self.read_conn()?;
+        let mut statement = conn.prepare_cached("SELECT key, value FROM settings")?;
         let rows = statement.query_map([], |row| {
             Ok((row.get::<_, String>(0)?, row.get::<_, String>(1)?))
         })?;
@@ -264,6 +271,13 @@ impl Db {
         } else {
             Some(value.parse().unwrap_or(AUTO_COMPACT_DEFAULT_PERCENT))
         })
+    }
+
+    // Tokens a partir dos quais o turno mostra um aviso; None = desligado.
+    pub fn turn_usage_alert(&self) -> Result<Option<u64>, DbError> {
+        let settings = self.load_settings()?;
+        let value = settings.get(SETTING_TURN_USAGE_ALERT).map_or(TURN_USAGE_ALERT_DEFAULT, String::as_str);
+        Ok(value.parse().ok())
     }
 
     pub fn auto_pause_on_limit(&self) -> Result<bool, DbError> {

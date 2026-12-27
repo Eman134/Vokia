@@ -32,6 +32,7 @@ mod portability;
 mod project_agents;
 mod project_roles;
 mod projects;
+mod pr_watch;
 mod prototype_body;
 mod prototype_design;
 mod pty_workspace;
@@ -62,7 +63,7 @@ pub use artifact_links::{required_source_url, AgentComplement, LinkExtraction};
 pub use artifact_versions::ArtifactVersion;
 pub use artifact_groups::{ArtifactGroup, ArtifactGroupPatch, NewArtifactGroup};
 pub use artifact_kinds::{ArtifactKind, ARTIFACT_KINDS, KIND_LINK, KIND_PLAN};
-pub use messages::{ClearConversationScope, HistoryPage, HistoryScope, StoredTaskResult, anchored_channel, GENERAL_CHANNEL_ID};
+pub use messages::{ClearConversationScope, HistoryPage, HistoryScope, MessageText, StoredTaskResult, anchored_channel, GENERAL_CHANNEL_ID};
 pub use orch_events::OrchEventRecord;
 pub use permission_rules::{root_command, PermissionRule};
 pub use backlog::{
@@ -128,7 +129,7 @@ pub use settings::{
     SETTING_MEMORY_GRAPH_DETAIL, SETTING_PENDING_ORCHESTRATION, AUTO_COMPACT_DEFAULT_PERCENT,
 };
 pub use usage_analytics::{
-    NewUsageRecord, UsageAnalyticsQuery, UsageAnalyticsResponse,
+    NewUsageRecord, UsageOutcome, UsageAnalyticsQuery, UsageAnalyticsResponse,
 };
 pub use work_steps::{
     load_recent_work_steps_safe, work_steps_session_key, NewTurnWorkSteps, TurnWorkStepsRecord,

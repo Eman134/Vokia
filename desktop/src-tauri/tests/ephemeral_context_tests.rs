@@ -1,9 +1,10 @@
-use super::{build_consistent_prompt, build_flow_context_anchor, match_room_flow};
+use super::{build_flow_context_anchor, match_room_flow};
 use crate::agents::AgentRegistry;
 use crate::db::{
-    EphemeralMember, EphemeralMessage, EphemeralRoom, Layer, OrchestrationSettings,
+    EphemeralMember, EphemeralRoom, Layer, OrchestrationSettings,
     OrchestrationSnapshot, Placement, Team as FlowTeam,
 };
+use crate::i18n::Locale;
 
 fn sample_snapshot() -> OrchestrationSnapshot {
     OrchestrationSnapshot {
@@ -108,183 +109,9 @@ fn matches_room_members_to_registered_flow_and_builds_anchor() {
     assert_eq!(matched.name, "Software Engineer");
     assert_eq!(matched.leader_id.as_deref(), Some("argo"));
 
-    let anchor = build_flow_context_anchor(&room, Some(&team), Some(&snapshot), "argo");
+    let anchor = build_flow_context_anchor(Locale::PtBr, &room, Some(&team), Some(&snapshot), "argo");
     assert!(anchor.contains("Flow ativo nesta thread: \"Software Engineer\""));
     assert!(anchor.contains("Argo (id: argo) [líder, você]"));
     assert!(anchor.contains("Flint (id: flint)"));
     assert!(anchor.contains("camada: Implementação"));
-}
-
-#[test]
-fn compacts_old_history_on_fresh_turn_and_keeps_anchor_on_resume() {
-    let history: Vec<EphemeralMessage> = (1..=8)
-        .map(|i| EphemeralMessage {
-            id: i,
-            room_id: "r1".into(),
-            from_agent: if i % 2 == 1 { "user".into() } else { "flint".into() },
-            to_agent: "argo".into(),
-            text: format!("Mensagem número {i}"),
-            activity: None,
-            usage: None,
-            created_at: i,
-        })
-        .collect();
-
-    let fresh = build_consistent_prompt(
-        "Flow ativo nesta thread: \"Software Engineer\"",
-        &history,
-        "argo",
-        "Usuário",
-        "quem compoe esse flow?",
-        false,
-        false,
-    );
-    assert!(fresh.contains("[Contexto da thread]"));
-    assert!(fresh.contains("[Resumo compacto do histórico anterior]"));
-    assert!(fresh.contains("[Mensagens recentes]"));
-
-    let resumed = build_consistent_prompt(
-        "Flow ativo nesta thread: \"Software Engineer\"",
-        &history,
-        "argo",
-        "Usuário",
-        "e da onde tirou isso?",
-        true,
-        false,
-    );
-    assert!(resumed.contains("[Contexto da thread]"));
-    assert!(resumed.contains("[Atualizações recentes de outros agentes na thread]"));
-    assert!(!resumed.contains("[Resumo compacto do histórico anterior]"));
-}
-
-#[test]
-fn resume_delivers_full_unseen_other_agent_messages_without_140_char_truncation() {
-    let long_report = format!(
-        "ESTADO: PRONTO\n\n**1. Papéis**\n{}\n\n**4. Maestri -> Vokia**\n- Fim completo do relatório.",
-        "- Planejador: lê o código e planeja etapas.\n".repeat(40)
-    );
-    let history = vec![
-        EphemeralMessage {
-            id: 1,
-            room_id: "r1".into(),
-            from_agent: "argo".into(),
-            to_agent: "user".into(),
-            text: "Mensagem antiga já vista antes da fala do Ember.".into(),
-            activity: None,
-            usage: None,
-            created_at: 1,
-        },
-        EphemeralMessage {
-            id: 2,
-            room_id: "r1".into(),
-            from_agent: "ember".into(),
-            to_agent: "argo".into(),
-            text: "Leia .maestri/roles e devolva o resumo.".into(),
-            activity: None,
-            usage: None,
-            created_at: 2,
-        },
-        EphemeralMessage {
-            id: 3,
-            room_id: "r1".into(),
-            from_agent: "argo".into(),
-            to_agent: "user".into(),
-            text: long_report.clone(),
-            activity: None,
-            usage: None,
-            created_at: 3,
-        },
-    ];
-
-    let resumed = build_consistent_prompt(
-        "Agente ativo nesta thread: Ember (id: ember)",
-        &history,
-        "ember",
-        "Usuário",
-        "pode configurar",
-        true,
-        false,
-    );
-
-    assert!(resumed.contains("[Atualizações recentes de outros agentes na thread]"));
-    assert!(resumed.contains("**4. Maestri -> Vokia**\n- Fim completo do relatório."));
-    assert!(!resumed.contains("Mensagem antiga já vista antes da fala do Ember."));
-}
-
-#[test]
-fn resume_omits_other_agent_section_when_no_new_messages_since_last_self_turn() {
-    let history = vec![
-        EphemeralMessage {
-            id: 1,
-            room_id: "r1".into(),
-            from_agent: "argo".into(),
-            to_agent: "user".into(),
-            text: "Relatório já processado.".into(),
-            activity: None,
-            usage: None,
-            created_at: 1,
-        },
-        EphemeralMessage {
-            id: 2,
-            room_id: "r1".into(),
-            from_agent: "ember".into(),
-            to_agent: "user".into(),
-            text: "Configuração concluída.".into(),
-            activity: None,
-            usage: None,
-            created_at: 2,
-        },
-    ];
-
-    let resumed = build_consistent_prompt(
-        "Agente ativo nesta thread: Ember (id: ember)",
-        &history,
-        "ember",
-        "Usuário",
-        "obrigado",
-        true,
-        false,
-    );
-
-    assert!(!resumed.contains("[Atualizações recentes de outros agentes na thread]"));
-}
-
-#[test]
-fn resume_respects_safety_cap_for_huge_other_agent_messages() {
-    let huge = "a".repeat(20_000);
-    let history = vec![
-        EphemeralMessage {
-            id: 1,
-            room_id: "r1".into(),
-            from_agent: "ember".into(),
-            to_agent: "argo".into(),
-            text: "Pesquise.".into(),
-            activity: None,
-            usage: None,
-            created_at: 1,
-        },
-        EphemeralMessage {
-            id: 2,
-            room_id: "r1".into(),
-            from_agent: "argo".into(),
-            to_agent: "user".into(),
-            text: huge,
-            activity: None,
-            usage: None,
-            created_at: 2,
-        },
-    ];
-
-    let resumed = build_consistent_prompt(
-        "Agente ativo nesta thread: Ember (id: ember)",
-        &history,
-        "ember",
-        "Usuário",
-        "continue",
-        true,
-        false,
-    );
-
-    assert!(resumed.contains("\n…"));
-    assert!(resumed.chars().count() < 15_000);
 }

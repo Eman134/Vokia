@@ -1,14 +1,10 @@
 use std::collections::{HashMap, HashSet};
 
 use crate::agents::{Agent, Team as AgentTeam};
-use crate::db::{EphemeralMessage, EphemeralRoom, OrchestrationSnapshot};
+use crate::db::{EphemeralRoom, OrchestrationSnapshot};
 use crate::i18n::{self, Locale};
 
-const RECENT_VERBATIM_LIMIT: usize = 6;
-const DIGEST_LINE_MAX_CHARS: usize = 140;
-const RESUME_OTHER_AGENT_LIMIT: usize = 3;
-const RESUME_OTHER_AGENT_MAX_CHARS: usize = 12_000;
-const RESUME_OTHER_AGENTS_TOTAL_BUDGET: usize = 24_000;
+const FLOW_RULES_MAX_CHARS: usize = 220;
 
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub(crate) struct MatchedFlow {
@@ -89,182 +85,75 @@ pub(crate) fn match_room_flow(
     best.map(|(_, _, flow)| flow)
 }
 
-/// Gera o bloco compacto e consistente do flow/time ativo para ser passado no system prompt e na retomada de sessão.
+// Bloco compacto do flow ou time ativo, para o papel do agente e para a retomada da sessão.
 pub(crate) fn build_flow_context_anchor(
+    locale: Locale,
     room: &EphemeralRoom,
     team: Option<&AgentTeam>,
     snapshot: Option<&OrchestrationSnapshot>,
     active_agent_id: &str,
 ) -> String {
     let matched = match_room_flow(room, snapshot);
+    let own_name = display_name(active_agent_id, room, team);
     let mut lines = Vec::<String>::new();
-
     if let Some(flow) = &matched {
-        let leader_display = flow
-            .leader_id
-            .as_deref()
-            .map(|id| display_name(id, room, team))
-            .unwrap_or_else(|| display_name(active_agent_id, room, team));
-        let validation = if flow.final_validation.trim().is_empty() {
-            String::new()
-        } else {
-            format!(", validação final: {}", flow.final_validation.trim())
-        };
-        lines.push(format!(
-            "Flow ativo nesta thread: \"{}\" (líder: {}{})",
-            flow.name, leader_display, validation
-        ));
+        let leader = flow.leader_id.as_deref().map_or(own_name, |id| display_name(id, room, team));
+        lines.push(flow_line(locale, flow, &leader));
         if !flow.instructions.trim().is_empty() {
-            lines.push(format!("Regras do flow: {}", clip_line(&flow.instructions, 220)));
+            let rules = clip_line(&flow.instructions, FLOW_RULES_MAX_CHARS);
+            lines.push(i18n::format(locale, "ephemeral.flowRules", &[("rules", &rules)]));
         }
     } else if room.members.len() > 1 {
-        let leader_display = display_name(active_agent_id, room, team);
-        lines.push(format!(
-            "Time ativo nesta thread ({} agentes, líder atual: {}):",
-            room.members.len(),
-            leader_display
-        ));
+        let count = room.members.len().to_string();
+        lines.push(i18n::format(locale, "ephemeral.teamActive", &[("count", &count), ("leader", &own_name)]));
     } else {
-        let name = display_name(active_agent_id, room, team);
-        let role = role_of(active_agent_id, team);
-        if role.is_empty() {
-            lines.push(format!("Agente ativo nesta thread: {} (id: {})", name, active_agent_id));
-        } else {
-            lines.push(format!(
-                "Agente ativo nesta thread: {} (id: {}) — {}",
-                name, active_agent_id, role
-            ));
-        }
-        return lines.join("\n");
+        let role = role_suffix(active_agent_id, team);
+        return i18n::format(
+            locale,
+            "ephemeral.agentActive",
+            &[("name", &own_name), ("id", active_agent_id), ("role", &role)],
+        );
     }
-
-    let leader_lower = matched
-        .as_ref()
-        .and_then(|f| f.leader_id.as_deref())
-        .map(str::to_ascii_lowercase);
-
-    lines.push(format!("Integrantes ({}):", room.members.len()));
+    let count = room.members.len().to_string();
+    lines.push(i18n::format(locale, "ephemeral.flowMembers", &[("count", &count)]));
     for member in &room.members {
-        let id_lower = member.agent_id.to_ascii_lowercase();
-        let name = display_name(&member.agent_id, room, team);
-        let role = role_of(&member.agent_id, team);
-        let is_leader = leader_lower.as_deref() == Some(id_lower.as_str());
-        let is_self = id_lower.eq_ignore_ascii_case(active_agent_id);
-        let layer = matched
-            .as_ref()
-            .and_then(|f| f.member_layers.get(&id_lower))
-            .map(String::as_str);
-
-        let mut tags = Vec::new();
-        if is_leader {
-            tags.push("líder");
-        }
-        if is_self {
-            tags.push("você");
-        }
-        let tag_str = if tags.is_empty() {
-            String::new()
-        } else {
-            format!(" [{}]", tags.join(", "))
-        };
-        let layer_str = layer
-            .map(|l| format!(" (camada: {l})"))
-            .unwrap_or_default();
-        if role.is_empty() {
-            lines.push(format!("- {name} (id: {}){tag_str}{layer_str}", member.agent_id));
-        } else {
-            lines.push(format!(
-                "- {name} (id: {}){tag_str} — {role}{layer_str}",
-                member.agent_id
-            ));
-        }
+        lines.push(member_line(locale, room, team, matched.as_ref(), &member.agent_id, active_agent_id));
     }
-
     lines.join("\n")
 }
 
-/// Constrói o prompt do turno com consistência entre sessão nova, retomada (`--resume`) e reinício:
-/// - Sempre ancora o flow/time ativo de forma compacta.
-/// - Em `--resume`: envia apenas a âncora + eventuais falas recentes de outros agentes (economia de tokens).
-/// - Em sessão nova/reiniciada: compacta histórico antigo em 1 linha por mensagem e mantém as últimas 6 íntegras.
-pub(crate) fn delegated_prompt(locale: Locale, from: &str, request: &str, user_text: &str) -> String {
-    i18n::format(locale, "ephemeral.delegatedPrompt", &[("from", from), ("request", request), ("userText", user_text)])
+fn flow_line(locale: Locale, flow: &MatchedFlow, leader: &str) -> String {
+    let validation = flow.final_validation.trim();
+    let validation = if validation.is_empty() {
+        String::new()
+    } else {
+        i18n::format(locale, "ephemeral.flowValidation", &[("validation", validation)])
+    };
+    let fields = [("name", flow.name.as_str()), ("leader", leader), ("validation", validation.as_str())];
+    i18n::format(locale, "ephemeral.flowActive", &fields)
 }
 
-pub(crate) fn build_consistent_prompt(
-    flow_anchor: &str,
-    history: &[EphemeralMessage],
+fn member_line(
+    locale: Locale,
+    room: &EphemeralRoom,
+    team: Option<&AgentTeam>,
+    flow: Option<&MatchedFlow>,
+    agent_id: &str,
     active_agent_id: &str,
-    user_label: &str,
-    clean_text: &str,
-    is_resuming: bool,
-    needs_auto_title: bool,
 ) -> String {
-    let mut prompt = String::new();
-
-    if !flow_anchor.trim().is_empty() {
-        prompt.push_str("[Contexto da thread]\n");
-        prompt.push_str(flow_anchor.trim());
-        prompt.push_str("\n\n");
-    }
-
-    if is_resuming {
-        // Na retomada via --resume, a CLI já guarda a própria conversa; sincronizamos na íntegra
-        // as falas de outros agentes que chegaram depois da última participação deste agente.
-        let recent_others = collect_unseen_other_agent_messages(history, active_agent_id);
-        if !recent_others.is_empty() {
-            prompt.push_str("[Atualizações recentes de outros agentes na thread]\n");
-            for (agent, body) in format_resume_other_messages(&recent_others) {
-                prompt.push_str(&format!("{agent}:\n{body}\n\n"));
-            }
-        }
-    } else if !history.is_empty() {
-        if history.len() > RECENT_VERBATIM_LIMIT {
-            let split = history.len() - RECENT_VERBATIM_LIMIT;
-            prompt.push_str("[Resumo compacto do histórico anterior]\n");
-            for msg in &history[..split] {
-                let speaker = if msg.from_agent == "user" {
-                    user_label
-                } else {
-                    &msg.from_agent
-                };
-                prompt.push_str(&format!(
-                    "- {speaker}: {}\n",
-                    clip_line(&msg.text, DIGEST_LINE_MAX_CHARS)
-                ));
-            }
-            prompt.push('\n');
-            prompt.push_str("[Mensagens recentes]\n");
-            for msg in &history[split..] {
-                let speaker = if msg.from_agent == "user" {
-                    user_label
-                } else {
-                    &msg.from_agent
-                };
-                prompt.push_str(&format!("{speaker}: {}\n", msg.text));
-            }
-            prompt.push('\n');
-        } else {
-            prompt.push_str("[Histórico recente]\n");
-            for msg in history {
-                let speaker = if msg.from_agent == "user" {
-                    user_label
-                } else {
-                    &msg.from_agent
-                };
-                prompt.push_str(&format!("{speaker}: {}\n", msg.text));
-            }
-            prompt.push('\n');
-        }
-    }
-
-    prompt.push_str(&format!("{user_label}: {clean_text}"));
-    if needs_auto_title {
-        prompt.push_str(
-            "\n\n[Instruction: On the very first line of your reply, output a concise 3-6 word title summarizing the topic wrapped in <thread_title>...</thread_title> in the same language as the user's message, then write your normal answer starting on the next line.]",
-        );
-    }
-    prompt
+    let is_leader = flow.and_then(|flow| flow.leader_id.as_deref()).is_some_and(|id| id.eq_ignore_ascii_case(agent_id));
+    let is_self = agent_id.eq_ignore_ascii_case(active_agent_id);
+    let tags: Vec<&str> = [(is_leader, "ephemeral.leaderTag"), (is_self, "ephemeral.selfTag")]
+        .into_iter()
+        .filter_map(|(applies, key)| applies.then(|| i18n::text(locale, key)))
+        .collect();
+    let tags = if tags.is_empty() { String::new() } else { format!(" [{}]", tags.join(", ")) };
+    let layer = flow
+        .and_then(|flow| flow.member_layers.get(&agent_id.to_ascii_lowercase()))
+        .map(|layer| i18n::format(locale, "ephemeral.memberLayer", &[("layer", layer)]))
+        .unwrap_or_default();
+    let role = role_suffix(agent_id, team);
+    format!("- {} (id: {agent_id}){tags}{role}{layer}", display_name(agent_id, room, team))
 }
 
 fn display_name(agent_id: &str, room: &EphemeralRoom, team: Option<&AgentTeam>) -> String {
@@ -287,71 +176,18 @@ fn display_name(agent_id: &str, room: &EphemeralRoom, team: Option<&AgentTeam>) 
     agent_id.to_string()
 }
 
-fn role_of(agent_id: &str, team: Option<&AgentTeam>) -> String {
+fn role_suffix(agent_id: &str, team: Option<&AgentTeam>) -> String {
     team.and_then(|t| {
         Agent::from_stored(agent_id)
             .and_then(|a| t.profile(&a))
             .or_else(|| t.named(agent_id).and_then(|a| t.profile(&a)))
     })
-    .map(|p| p.role.clone())
+    .filter(|profile| !profile.role.is_empty())
+    .map(|profile| format!(" — {}", profile.role))
     .unwrap_or_default()
 }
 
-fn collect_unseen_other_agent_messages<'a>(
-    history: &'a [EphemeralMessage],
-    active_agent_id: &str,
-) -> Vec<&'a EphemeralMessage> {
-    let slice = match history
-        .iter()
-        .rposition(|m| m.from_agent.eq_ignore_ascii_case(active_agent_id))
-    {
-        Some(last_self) => &history[last_self + 1..],
-        None => {
-            let start = history.len().saturating_sub(8);
-            &history[start..]
-        }
-    };
-    let mut recent: Vec<&EphemeralMessage> = slice
-        .iter()
-        .rev()
-        .filter(|m| m.from_agent != "user" && !m.from_agent.eq_ignore_ascii_case(active_agent_id))
-        .take(RESUME_OTHER_AGENT_LIMIT)
-        .collect();
-    recent.reverse();
-    recent
-}
-
-// Prioriza as mensagens mais recentes dentro do orçamento total, preservando quebras de linha.
-fn format_resume_other_messages<'a>(
-    messages: &[&'a EphemeralMessage],
-) -> Vec<(&'a str, String)> {
-    let mut remaining = RESUME_OTHER_AGENTS_TOTAL_BUDGET;
-    let mut formatted = Vec::with_capacity(messages.len());
-    for msg in messages.iter().rev() {
-        if remaining == 0 {
-            break;
-        }
-        let budget = remaining.min(RESUME_OTHER_AGENT_MAX_CHARS);
-        let body = clip_message_preserving_lines(&msg.text, budget);
-        let used = body.chars().count();
-        remaining = remaining.saturating_sub(used);
-        formatted.push((msg.from_agent.as_str(), body));
-    }
-    formatted.reverse();
-    formatted
-}
-
-fn clip_message_preserving_lines(text: &str, max_chars: usize) -> String {
-    let trimmed = text.trim();
-    if trimmed.chars().count() <= max_chars {
-        return trimmed.to_string();
-    }
-    let mut out: String = trimmed.chars().take(max_chars).collect();
-    out.push_str("\n…");
-    out
-}
-
-fn clip_line(text: &str, max_chars: usize) -> String {
+pub(super) fn clip_line(text: &str, max_chars: usize) -> String {
     let collapsed = text.split_whitespace().collect::<Vec<_>>().join(" ");
     if collapsed.chars().count() <= max_chars {
         return collapsed;

@@ -48,6 +48,10 @@ pub(super) async fn run(call: CommandCall<'_>) -> Result<Value, DispatchError> {
             app,
             parse_args(arguments)?,
         )),
+        "project_instructions_status" => json_result(projects::project_instructions_status_exec(
+            app,
+            parse_args(arguments)?,
+        )),
         "list_permission_rules" => json_result(projects::list_permission_rules_exec(
             app,
             parse_args(arguments)?,

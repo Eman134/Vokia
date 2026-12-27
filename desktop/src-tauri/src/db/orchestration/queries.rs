@@ -124,7 +124,7 @@ pub(super) fn fetch_placement(
 }
 
 pub(super) fn list_layers(conn: &Connection, project_id: i64) -> Result<Vec<Layer>, DbError> {
-    let mut statement = conn.prepare(&format!(
+    let mut statement = conn.prepare_cached(&format!(
         "SELECT {LAYER_COLUMNS} FROM orch_layers WHERE project_id = ?1 ORDER BY position, id"
     ))?;
     let rows = statement.query_map(params![project_id], layer_from_row)?;
@@ -132,7 +132,7 @@ pub(super) fn list_layers(conn: &Connection, project_id: i64) -> Result<Vec<Laye
 }
 
 pub(super) fn list_teams(conn: &Connection, project_id: i64) -> Result<Vec<Team>, DbError> {
-    let mut statement = conn.prepare(&format!(
+    let mut statement = conn.prepare_cached(&format!(
         "SELECT {TEAM_COLUMNS} FROM orch_teams WHERE project_id = ?1 ORDER BY position, id"
     ))?;
     let rows = statement.query_map(params![project_id], team_from_row)?;
@@ -143,7 +143,7 @@ pub(super) fn list_placements(
     conn: &Connection,
     project_id: i64,
 ) -> Result<Vec<Placement>, DbError> {
-    let mut statement = conn.prepare(&format!(
+    let mut statement = conn.prepare_cached(&format!(
         "SELECT {PLACEMENT_COLUMNS} FROM orch_placements WHERE project_id = ?1 ORDER BY agent_id"
     ))?;
     let rows = statement.query_map(params![project_id], placement_from_row)?;
@@ -151,7 +151,7 @@ pub(super) fn list_placements(
 }
 
 pub(super) fn list_edges(conn: &Connection, project_id: i64) -> Result<Vec<FlowEdge>, DbError> {
-    let mut statement = conn.prepare(&format!(
+    let mut statement = conn.prepare_cached(&format!(
         "SELECT {EDGE_COLUMNS} FROM orch_flow_edges WHERE project_id = ?1 ORDER BY team_id, position, id"
     ))?;
     let rows = statement.query_map(params![project_id], edge_from_row)?;
@@ -162,7 +162,7 @@ pub(super) fn list_gateways(
     conn: &Connection,
     project_id: i64,
 ) -> Result<Vec<FlowGateway>, DbError> {
-    let mut statement = conn.prepare(&format!(
+    let mut statement = conn.prepare_cached(&format!(
         "SELECT {GATEWAY_COLUMNS} FROM orch_flow_gateways WHERE project_id = ?1 ORDER BY team_id, id"
     ))?;
     let rows = statement.query_map(params![project_id], gateway_from_row)?;
@@ -203,7 +203,7 @@ pub(super) fn list_task_stages(
     conn: &Connection,
     project_id: i64,
 ) -> Result<Vec<TaskStage>, DbError> {
-    let mut statement = conn.prepare(&format!(
+    let mut statement = conn.prepare_cached(&format!(
         "SELECT {STAGE_COLUMNS} FROM orch_task_stages WHERE project_id = ?1 ORDER BY project_id, item_id"
     ))?;
     let rows = statement.query_map(params![project_id], stage_from_row)?;
@@ -225,7 +225,7 @@ pub(super) fn is_placed_in(
 
 pub(super) fn layer_ids(conn: &Connection, project_id: i64) -> Result<Vec<String>, DbError> {
     let mut statement =
-        conn.prepare("SELECT id FROM orch_layers WHERE project_id = ?1")?;
+        conn.prepare_cached("SELECT id FROM orch_layers WHERE project_id = ?1")?;
     let rows = statement.query_map(params![project_id], |row| row.get(0))?;
     Ok(rows.collect::<Result<_, _>>()?)
 }

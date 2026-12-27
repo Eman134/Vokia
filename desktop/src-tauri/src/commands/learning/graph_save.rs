@@ -240,7 +240,7 @@ fn record_evidence_best_effort(
     now_ms: i64,
 ) {
     if let Err(err) = record_memory_evidence(db, project_id, memory_id, files, worktree, now_ms) {
-        eprintln!("Aviso: falha ao gravar memory_evidence para {memory_id}: {err}");
+        crate::diagnostics::log_warn!("Aviso: falha ao gravar memory_evidence para {memory_id}: {err}");
     }
 }
 

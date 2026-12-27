@@ -70,8 +70,8 @@ impl Db {
     }
 
     pub fn list_permission_rules(&self, project_id: i64) -> Result<Vec<PermissionRule>, DbError> {
-        let conn = self.conn()?;
-        let mut statement = conn.prepare(
+        let conn = self.read_conn()?;
+        let mut statement = conn.prepare_cached(
             "SELECT tool, command, created_at, last_used_at FROM permission_rules \
              WHERE project_id = ?1 ORDER BY COALESCE(last_used_at, created_at) DESC, tool, command",
         )?;

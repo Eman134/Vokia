@@ -69,8 +69,8 @@ impl Db {
 
     pub fn list_project_memories(&self, project_id: i64) -> Result<Vec<ProjectMemory>, DbError> {
         let mut memories = {
-            let conn = self.conn()?;
-            let mut stmt = conn.prepare(
+            let conn = self.read_conn()?;
+            let mut stmt = conn.prepare_cached(
                 "SELECT id, project_id, fact, source, origin_type, pinned, author, \
                         valid_from, valid_until, superseded_by, wing, room, created_at, updated_at, category \
                  FROM project_memories \
@@ -92,7 +92,7 @@ impl Db {
         project_id: i64,
         memory_id: &str,
     ) -> Result<Option<ProjectMemory>, DbError> {
-        let conn = self.conn()?;
+        let conn = self.read_conn()?;
         conn.query_row(
             "SELECT id, project_id, fact, source, origin_type, pinned, author, \
                     valid_from, valid_until, superseded_by, wing, room, created_at, updated_at, category \

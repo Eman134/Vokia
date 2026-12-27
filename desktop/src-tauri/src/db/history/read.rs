@@ -84,7 +84,7 @@ fn load_page(
 ) -> Result<(Vec<RawMessageRow>, bool), DbError> {
     let reset_after_id = find_last_reset_marker_id(conn, query.project_id, query.channel_id, card, agent)?;
     let limit = query.limit.unwrap_or(HISTORY_READ_DEFAULT_LIMIT).clamp(1, HISTORY_READ_MAX_LIMIT);
-    let mut stmt = conn.prepare(&format!(
+    let mut stmt = conn.prepare_cached(&format!(
         "SELECT {MESSAGE_COLUMNS} FROM messages \
          WHERE project_id = ?1 \
            AND (?2 IS NULL OR id > ?2) \
@@ -146,7 +146,7 @@ fn pack_page_messages(
 impl Db {
     pub fn history_read(&self, query: &HistoryReadQuery) -> Result<HistoryReadResponse, DbError> {
         let locale = crate::i18n::locale_from_db(self);
-        let conn = self.conn()?;
+        let conn = self.read_conn()?;
         ensure_project_exists(&conn, query.project_id)?;
         let agent = normalize_opt(query.agent.as_deref());
         let card = normalize_opt(query.card_id.as_deref());

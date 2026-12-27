@@ -167,7 +167,7 @@ pub(in crate::db) fn next_card_id(conn: &Connection, project_id: i64, _title: &s
 
 pub(super) fn ensure_title_free(conn: &Connection, project_id: i64, title: &str) -> Result<(), DbError> {
     let wanted = title_key(title);
-    let mut statement = conn.prepare(
+    let mut statement = conn.prepare_cached(
         "SELECT id, title FROM backlog_items WHERE project_id = ?1 AND \"column\" <> ?2",
     )?;
     let rows = statement.query_map(params![project_id, DONE_COLUMN], |row| {

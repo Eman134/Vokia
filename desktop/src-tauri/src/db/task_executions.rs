@@ -61,12 +61,12 @@ fn is_execution_root(item_id: &str, parent: Option<&str>) -> bool {
 
 impl Db {
     pub fn current_execution(&self, project_id: i64, item_id: &str) -> Result<Option<TaskExecution>, DbError> {
-        let conn = self.conn()?;
+        let conn = self.read_conn()?;
         open_execution(&conn, project_id, item_id)
     }
 
     pub fn task_execution(&self, project_id: i64, id: i64) -> Result<TaskExecution, DbError> {
-        let conn = self.conn()?;
+        let conn = self.read_conn()?;
         conn.query_row(
             &format!("SELECT {EXECUTION_COLUMNS} FROM task_executions WHERE project_id = ?1 AND id = ?2"),
             params![project_id, id],
@@ -77,9 +77,9 @@ impl Db {
     }
 
     pub fn executions_of(&self, project_id: i64, item_id: &str) -> Result<Vec<TaskExecution>, DbError> {
-        let conn = self.conn()?;
+        let conn = self.read_conn()?;
         ensure_project(&conn, project_id)?;
-        let mut statement = conn.prepare(&format!(
+        let mut statement = conn.prepare_cached(&format!(
             "SELECT {EXECUTION_COLUMNS} FROM task_executions WHERE project_id = ?1 AND item_id = ?2 ORDER BY id"
         ))?;
         let rows = statement.query_map(params![project_id, item_id], execution_from_row)?;
@@ -87,8 +87,8 @@ impl Db {
     }
 
     pub fn open_executions(&self, project_id: i64) -> Result<Vec<TaskExecution>, DbError> {
-        let conn = self.conn()?;
-        let mut statement = conn.prepare(&format!(
+        let conn = self.read_conn()?;
+        let mut statement = conn.prepare_cached(&format!(
             "SELECT {EXECUTION_COLUMNS} FROM task_executions WHERE project_id = ?1 AND ended_at IS NULL ORDER BY id"
         ))?;
         let rows = statement.query_map([project_id], execution_from_row)?;
@@ -107,7 +107,7 @@ impl Db {
     }
 
     pub fn is_execution_paused(&self, project_id: i64, item_id: &str) -> Result<bool, DbError> {
-        let conn = self.conn()?;
+        let conn = self.read_conn()?;
         Ok(open_execution(&conn, project_id, item_id)?.is_some_and(|execution| execution.pause_requested))
     }
 
@@ -126,7 +126,7 @@ impl Db {
     pub fn sync_task_executions(&self, project_id: i64, now: i64) -> Result<Vec<String>, DbError> {
         let mut conn = self.conn()?;
         let tx = conn.transaction()?;
-        let mut statement = tx.prepare(
+        let mut statement = tx.prepare_cached(
             "SELECT id, parent, \"column\", cycle_started_at FROM backlog_items \
              WHERE project_id = ?1 AND archived_at IS NULL AND \"column\" IN (?2, ?3)",
         )?;
@@ -144,7 +144,7 @@ impl Db {
             .map(|(id, _, started)| (id, started))
             .collect();
         drop(statement);
-        let mut statement = tx.prepare(
+        let mut statement = tx.prepare_cached(
             "SELECT e.id, e.item_id, e.error, b.\"column\" FROM task_executions e \
              LEFT JOIN backlog_items b ON b.project_id = e.project_id AND b.id = e.item_id \
              WHERE e.project_id = ?1 AND e.ended_at IS NULL",

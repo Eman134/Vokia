@@ -185,18 +185,16 @@ pub(crate) fn build_compact_memory_context_for_query(
     )];
     let mut card_mem_ids: Vec<&str> = Vec::new();
     if let Some(target_card) = item_id {
-        if let Ok(backlog) = db.list_backlog(project_id) {
-            if let Some(card) = backlog.items.iter().find(|i| i.id == target_card) {
-                let prio = card.priority.as_deref().unwrap_or("normal");
-                lines.push(ContextLine::new(
-                    0,
-                    i18n::format(
-                        locale,
-                        "memoryGraph.compactContext.taskPriority",
-                        &[("card", target_card), ("priority", prio), ("title", &card.title)],
-                    ),
-                ));
-            }
+        if let Ok(Some(card)) = db.active_card(project_id, target_card) {
+            let prio = card.priority.as_deref().unwrap_or("normal");
+            lines.push(ContextLine::new(
+                0,
+                i18n::format(
+                    locale,
+                    "memoryGraph.compactContext.taskPriority",
+                    &[("card", target_card), ("priority", prio), ("title", &card.title)],
+                ),
+            ));
         }
         for mem in memories
             .iter()

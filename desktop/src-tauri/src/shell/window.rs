@@ -113,6 +113,6 @@ pub(crate) fn handle_main_window_event(window: &Window, event: &WindowEvent) {
 
 pub(crate) fn report_window_error(result: tauri::Result<()>) {
     if let Err(error) = result {
-        eprintln!("{}", i18n::format(Locale::default(), "shell.windowUpdateFailed", &[("detail", &error.to_string())]));
+        crate::diagnostics::log_warn!("{}", i18n::format(Locale::default(), "shell.windowUpdateFailed", &[("detail", &error.to_string())]));
     }
 }

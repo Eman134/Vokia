@@ -10,10 +10,11 @@ impl Db {
         &self,
         project_id: i64,
     ) -> Result<LearningReviewState, DbError> {
-        let conn = self.conn()?;
+        let conn = self.read_conn()?;
         let row = conn
             .query_row(
-                "SELECT project_id, last_reviewed_message_id, turns_since_review, last_turn_at, last_review_at \
+                "SELECT project_id, last_reviewed_message_id, turns_since_review, last_turn_at, last_review_at, \
+                        last_reviewed_step_id, failed_attempts, retry_after \
                  FROM learning_review_state WHERE project_id = ?1",
                 [project_id],
                 |row| {
@@ -24,6 +25,9 @@ impl Db {
                         turns_since_review: u32::try_from(turns).unwrap_or(0),
                         last_turn_at: row.get(3)?,
                         last_review_at: row.get(4)?,
+                        last_reviewed_step_id: row.get(5)?,
+                        failed_attempts: row.get(6)?,
+                        retry_after: row.get(7)?,
                     })
                 },
             )
@@ -56,17 +60,33 @@ impl Db {
         &self,
         project_id: i64,
         last_message_id: i64,
+        last_step_id: i64,
         now_ms: i64,
     ) -> Result<(), DbError> {
         let conn = self.conn()?;
         conn.execute(
-            "INSERT INTO learning_review_state (project_id, last_reviewed_message_id, turns_since_review, last_turn_at, last_review_at) \
-             SELECT id, ?2, 0, ?3, ?3 FROM projects WHERE id = ?1 \
+            "INSERT INTO learning_review_state (project_id, last_reviewed_message_id, turns_since_review, last_turn_at, last_review_at, last_reviewed_step_id) \
+             SELECT id, ?2, 0, ?3, ?3, ?4 FROM projects WHERE id = ?1 \
              ON CONFLICT(project_id) DO UPDATE SET \
                 last_reviewed_message_id = MAX(learning_review_state.last_reviewed_message_id, excluded.last_reviewed_message_id), \
+                last_reviewed_step_id = MAX(learning_review_state.last_reviewed_step_id, excluded.last_reviewed_step_id), \
                 turns_since_review = 0, \
+                failed_attempts = 0, \
+                retry_after = 0, \
                 last_review_at = excluded.last_review_at",
-            params![project_id, last_message_id, now_ms],
+            params![project_id, last_message_id, now_ms, last_step_id],
+        )?;
+        Ok(())
+    }
+
+    pub fn mark_learning_review_failed(&self, project_id: i64, retry_after: i64) -> Result<(), DbError> {
+        self.conn()?.execute(
+            "INSERT INTO learning_review_state (project_id, last_reviewed_message_id, turns_since_review, last_turn_at, last_review_at, failed_attempts, retry_after) \
+             SELECT id, 0, 0, 0, 0, 1, ?2 FROM projects WHERE id = ?1 \
+             ON CONFLICT(project_id) DO UPDATE SET \
+                failed_attempts = learning_review_state.failed_attempts + 1, \
+                retry_after = excluded.retry_after",
+            params![project_id, retry_after],
         )?;
         Ok(())
     }
@@ -76,8 +96,8 @@ impl Db {
         idle_before_ms: i64,
         min_turns: u32,
     ) -> Result<Vec<i64>, DbError> {
-        let conn = self.conn()?;
-        let mut stmt = conn.prepare(
+        let conn = self.read_conn()?;
+        let mut stmt = conn.prepare_cached(
             "SELECT project_id FROM learning_review_state \
              WHERE turns_since_review >= ?1 \
                AND last_turn_at > 0 \
@@ -97,8 +117,8 @@ impl Db {
         if limit == 0 {
             return Ok(Vec::new());
         }
-        let conn = self.conn()?;
-        let mut stmt = conn.prepare(
+        let conn = self.read_conn()?;
+        let mut stmt = conn.prepare_cached(
             "SELECT id, from_agent, to_agent, text, item_id FROM ( \
                  SELECT id, from_agent, to_agent, text, item_id \
                  FROM messages \
@@ -125,8 +145,8 @@ impl Db {
         item_id: &str,
         limit: usize,
     ) -> Result<Vec<ReviewMessageEntry>, DbError> {
-        let conn = self.conn()?;
-        let mut stmt = conn.prepare(
+        let conn = self.read_conn()?;
+        let mut stmt = conn.prepare_cached(
             "SELECT id, from_agent, to_agent, text, item_id FROM ( \
                  SELECT id, from_agent, to_agent, text, item_id \
                  FROM messages \
@@ -150,9 +170,11 @@ impl Db {
     pub fn list_work_steps_for_review(
         &self,
         project_id: i64,
+        after_id: i64,
         limit: usize,
     ) -> Result<Vec<super::super::work_steps::TurnWorkStepsRecord>, DbError> {
-        let (records, _) = self.list_history_work_steps(project_id, None, None, limit, 0)?;
+        let (mut records, _) = self.list_history_work_steps(project_id, None, None, limit, 0)?;
+        records.retain(|record| record.id > after_id);
         Ok(records)
     }
 }

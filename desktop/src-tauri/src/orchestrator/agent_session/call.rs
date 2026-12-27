@@ -1,6 +1,7 @@
 use std::path::PathBuf;
 use std::sync::Mutex as StdMutex;
 
+use crate::claude::TurnUsage;
 use crate::mcp::{
     ExchangeOutcome, McpSession,
 };
@@ -29,6 +30,8 @@ pub(in crate::orchestrator) struct AgentCall {
     pub(in crate::orchestrator) has_variables: bool,
     pub(in crate::orchestrator) collected: StdMutex<ExchangeOutcome>,
     pub(in crate::orchestrator) direct: Option<DirectCall>,
+    // Consumo das tentativas que terminaram em erro, para não sumir da contagem.
+    pub(in crate::orchestrator) spent: StdMutex<Vec<TurnUsage>>,
 }
 
 impl AgentCall {
@@ -53,6 +56,7 @@ impl AgentCall {
             has_variables: false,
             collected: StdMutex::default(),
             direct: None,
+            spent: StdMutex::default(),
         }
     }
 
@@ -72,6 +76,16 @@ impl AgentCall {
                 || self.resume_session.is_some()
                 || (!direct.has_history && self.adapter.sends_role_apart())
         })
+    }
+
+    pub(in crate::orchestrator) fn add_spent(&self, usage: Option<TurnUsage>) {
+        if let (Some(usage), Ok(mut spent)) = (usage, self.spent.lock()) {
+            spent.push(usage);
+        }
+    }
+
+    pub(in crate::orchestrator) fn take_spent(&self) -> Vec<TurnUsage> {
+        self.spent.lock().map(|mut spent| std::mem::take(&mut *spent)).unwrap_or_default()
     }
 
     pub(in crate::orchestrator) fn item_id(&self) -> Option<&str> {

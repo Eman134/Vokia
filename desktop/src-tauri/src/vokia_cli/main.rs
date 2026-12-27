@@ -7,6 +7,9 @@ mod http;
 mod output;
 mod text;
 mod tool_args;
+#[allow(dead_code)]
+#[path = "../tool_limits.rs"]
+mod tool_limits;
 
 use std::env;
 use std::process::ExitCode;

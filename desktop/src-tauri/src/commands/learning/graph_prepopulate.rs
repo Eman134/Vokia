@@ -42,19 +42,17 @@ pub(crate) fn prepopulate_triage_graph_from_work_steps(
             }
         }
     }
-    if let Ok(backlog) = db.list_backlog(project_id) {
-        if let Some(card) = backlog.items.iter().find(|i| i.id == card_id) {
-            let text = format!("{} {}", card.title, card.priority.as_deref().unwrap_or(""));
-            for kw in extract_domain_keywords(&text, 4) {
-                let _ = db.upsert_memory_edge(
-                    project_id,
-                    &card_node,
-                    &format!("keyword:{kw}"),
-                    REL_HAS_KEYWORD,
-                    CONFIDENCE_INFERRED,
-                    now_ms,
-                );
-            }
+    if let Ok(Some(card)) = db.active_card(project_id, card_id) {
+        let text = format!("{} {}", card.title, card.priority.as_deref().unwrap_or(""));
+        for kw in extract_domain_keywords(&text, 4) {
+            let _ = db.upsert_memory_edge(
+                project_id,
+                &card_node,
+                &format!("keyword:{kw}"),
+                REL_HAS_KEYWORD,
+                CONFIDENCE_INFERRED,
+                now_ms,
+            );
         }
     }
 }
@@ -66,11 +64,7 @@ pub(crate) fn prepopulate_card_graph_from_plan(
     agent: &str,
     plan: &crate::db::ItemPlanInput,
 ) {
-    let backlog = match db.list_backlog(project_id) {
-        Ok(b) => b,
-        Err(_) => return,
-    };
-    let Some(card) = backlog.items.iter().find(|i| i.id == card_id) else {
+    let Ok(Some(card)) = db.active_card(project_id, card_id) else {
         return;
     };
     let is_high_prio = card

@@ -33,7 +33,7 @@ impl Db {
     }
 
     pub fn agent_session(&self, key: &SessionKey) -> Result<Option<String>, DbError> {
-        let conn = self.conn()?;
+        let conn = self.read_conn()?;
         let session_id = conn
             .query_row(
                 "SELECT session_id FROM agent_sessions WHERE project_id = ?1 AND agent = ?2",
@@ -46,8 +46,8 @@ impl Db {
 
     // Ids de sessão de CLI em uso pelos agentes: o rastreio dos terminais do workspace não pode adotá-los.
     pub fn agent_cli_session_ids(&self) -> Result<HashSet<String>, DbError> {
-        let conn = self.conn()?;
-        let mut statement = conn.prepare(
+        let conn = self.read_conn()?;
+        let mut statement = conn.prepare_cached(
             "SELECT session_id FROM agent_sessions UNION SELECT session_id FROM agent_card_sessions",
         )?;
         let stored = statement
@@ -124,8 +124,8 @@ impl Db {
     }
 
     pub fn agent_pauses(&self) -> Result<Vec<AgentPause>, DbError> {
-        let conn = self.conn()?;
-        let mut statement = conn.prepare(
+        let conn = self.read_conn()?;
+        let mut statement = conn.prepare_cached(
             "SELECT agent_pauses.project_id, agent_pauses.agent FROM agent_pauses \
              JOIN projects ON projects.id = agent_pauses.project_id \
              ORDER BY agent_pauses.paused_at",
@@ -179,7 +179,7 @@ impl Db {
     }
 
     pub fn is_agent_paused(&self, project_id: i64, agent: &Agent) -> Result<bool, DbError> {
-        let conn = self.conn()?;
+        let conn = self.read_conn()?;
         let base = crate::agents::replica_of(agent.as_str()).map(|(base, _)| base);
         let found: Option<i64> = match base {
             Some(base_id) => conn

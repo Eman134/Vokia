@@ -96,7 +96,7 @@ fn remove_agents_outside(
     draft: &TeamFlowDraft,
 ) -> Result<(), DbError> {
     let placed: Vec<String> = {
-        let mut statement = conn.prepare(
+        let mut statement = conn.prepare_cached(
             "SELECT agent_id FROM orch_placements WHERE project_id = ?1 AND team_id = ?2",
         )?;
         let rows = statement.query_map(params![project_id, team_id], |row| row.get(0))?;

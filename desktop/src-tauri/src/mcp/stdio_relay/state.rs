@@ -5,13 +5,16 @@ use std::sync::{Arc, Mutex as StdMutex, PoisonError};
 
 use axum::http::header::{AUTHORIZATION, HOST, ORIGIN};
 use axum::http::{HeaderMap, StatusCode};
+use serde_json::Value;
 use tokio::sync::Mutex as AsyncMutex;
 
-use super::config::{StdioMcpServerConfig, VokiaMcpBridge, BEARER_PREFIX, STDIO_CALL_TIMEOUT};
+use super::clients::StdioClients;
+use super::config::{StdioMcpServerConfig, VokiaMcpBridge, BEARER_PREFIX};
 use super::process::StdioMcpProcess;
 use crate::i18n::Locale;
 use crate::mcp::registry::{constant_time_eq, random_hex, Token};
 use crate::mcp::{McpError, SERVER_NAME};
+use crate::tool_limits::TOOL_CALL_LIMIT;
 
 const TOKEN_BYTES: usize = 32;
 
@@ -20,11 +23,16 @@ pub(super) struct RelayState {
     // Um token por sessão: agentes da mesma pasta dividem o relay, mas cada um chega ao Vokia com a própria identidade.
     sessions: StdMutex<HashMap<String, Option<VokiaMcpBridge>>>,
     stdio_configs: StdMutex<HashMap<String, StdioMcpServerConfig>>,
-    stdio_clients: AsyncMutex<HashMap<String, Arc<StdioMcpProcess>>>,
+    stdio_clients: AsyncMutex<StdioClients>,
     http_client: reqwest::Client,
     closed: AtomicBool,
     // Idioma da sessão mais recente: os erros do relay chegam ao agente que a abriu.
     locale: StdMutex<Locale>,
+}
+
+pub(super) struct RelaySession {
+    pub id: String,
+    pub bridge: Option<VokiaMcpBridge>,
 }
 
 impl RelayState {
@@ -34,9 +42,9 @@ impl RelayState {
             port,
             sessions: StdMutex::new(HashMap::new()),
             stdio_configs: StdMutex::new(HashMap::new()),
-            stdio_clients: AsyncMutex::new(HashMap::new()),
+            stdio_clients: AsyncMutex::new(StdioClients::default()),
             http_client: reqwest::Client::builder()
-                .timeout(STDIO_CALL_TIMEOUT)
+                .timeout(TOOL_CALL_LIMIT)
                 .build()
                 .unwrap_or_default(),
             closed: AtomicBool::new(false),
@@ -73,7 +81,7 @@ impl RelayState {
     pub(super) fn authorize(
         &self,
         headers: &HeaderMap,
-    ) -> Result<Option<VokiaMcpBridge>, StatusCode> {
+    ) -> Result<RelaySession, StatusCode> {
         let host_matches = headers
             .get(HOST)
             .and_then(|v| v.to_str().ok())
@@ -90,7 +98,7 @@ impl RelayState {
         sessions
             .iter()
             .find(|(token, _)| constant_time_eq(presented.as_bytes(), token.as_bytes()))
-            .map(|(_, bridge)| bridge.clone())
+            .map(|(token, bridge)| RelaySession { id: token.clone(), bridge: bridge.clone() })
             .ok_or(StatusCode::UNAUTHORIZED)
     }
 
@@ -133,7 +141,7 @@ impl RelayState {
             .into_iter()
             .filter(|cfg| !cfg.name.trim().is_empty() && cfg.name != SERVER_NAME)
         {
-            guard.entry(cfg.name.clone()).or_insert(cfg);
+            guard.insert(cfg.name.clone(), cfg);
         }
     }
 
@@ -154,32 +162,23 @@ impl RelayState {
             .collect()
     }
 
-    // Um processo por servidor, iniciado na primeira chamada e reaproveitado depois.
-    pub(super) async fn stdio_client(
-        &self,
-        name: &str,
-        cfg: &StdioMcpServerConfig,
-    ) -> Result<Arc<StdioMcpProcess>, String> {
-        let mut clients = self.stdio_clients.lock().await;
-        if let Some(existing) = clients.get(name) {
-            return Ok(Arc::clone(existing));
-        }
-        let created = StdioMcpProcess::spawn(cfg, self.locale())?;
-        clients.insert(name.to_string(), Arc::clone(&created));
-        Ok(created)
+    pub(super) async fn stdio_client(&self, cfg: &StdioMcpServerConfig) -> Result<Arc<StdioMcpProcess>, String> {
+        self.stdio_clients.lock().await.client(cfg, self.locale())
+    }
+
+    pub(super) async fn remember_initialize(&self, server: &str, params: Value) {
+        self.stdio_clients.lock().await.remember_initialize(server, params);
+    }
+
+    pub(super) async fn initialize_params(&self, server: &str) -> Option<Value> {
+        self.stdio_clients.lock().await.initialize_params(server)
     }
 
     pub(super) async fn shutdown(&self) {
         if self.closed.swap(true, Ordering::SeqCst) {
             return;
         }
-        let clients: Vec<Arc<StdioMcpProcess>> = self
-            .stdio_clients
-            .lock()
-            .await
-            .drain()
-            .map(|(_, v)| v)
-            .collect();
+        let clients = self.stdio_clients.lock().await.drain();
         for client in clients {
             client.terminate();
         }

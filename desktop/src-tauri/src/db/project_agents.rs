@@ -67,7 +67,7 @@ pub(in crate::db) fn list_agent_rows(
     conn: &rusqlite::Connection,
     project_id: i64,
 ) -> Result<Vec<AgentProfile>, DbError> {
-    let mut stmt = conn.prepare(&format!(
+    let mut stmt = conn.prepare_cached(&format!(
         "SELECT {AGENT_COLUMNS} FROM project_agents \
          WHERE project_id = ?1 ORDER BY builtin DESC, lower(name), id"
     ))?;
@@ -147,7 +147,7 @@ pub(in crate::db) fn insert_or_update_agent_row(
 
 impl Db {
     pub fn list_project_agents(&self, project_id: i64) -> Result<Vec<AgentProfile>, DbError> {
-        let conn = self.conn()?;
+        let conn = self.read_conn()?;
         ensure_project(&conn, project_id)?;
         list_agent_rows(&conn, project_id)
     }
@@ -157,7 +157,7 @@ impl Db {
         project_id: i64,
         agent_id: &str,
     ) -> Result<Option<AgentProfile>, DbError> {
-        read_agent_row(&*self.conn()?, project_id, agent_id)
+        read_agent_row(&*self.read_conn()?, project_id, agent_id)
     }
 
     pub fn backfill_project_agent_tiers(&self, tier: ModelTier) -> Result<(), DbError> {

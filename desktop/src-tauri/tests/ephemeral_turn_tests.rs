@@ -42,6 +42,9 @@ const ANSWER: &str = "Resposta da CLI";
 const ACTIVE: &str = "MARCA_ATIVO";
 // Aguarda uma segunda linha no stdin (steer) antes de responder.
 const STEERABLE: &str = "MARCA_STEER";
+// Informa uma sessão cujo contexto já passou do limite de rotação.
+const HEAVY: &str = "MARCA_PESADO";
+const HEAVY_TOKENS: u64 = 160_000;
 const BRANCHES: usize = 10;
 const SLOTS: usize = 8;
 const STOP_DEADLINE: Duration = Duration::from_secs(40);
@@ -70,6 +73,14 @@ fn cli_source(log: &std::path::Path) -> String {
         { "type": "tool_use", "id": "t1", "name": "Read", "input": { "file_path": PARTIAL_FILE } },
     ] } })
     .to_string();
+    let heavy = json!({ "type": "assistant", "session_id": "sessao-1", "message": {
+        "id": "m1", "model": "opus", "content": [{ "type": "text", "text": ANSWER }],
+        "usage": { "input_tokens": 10, "cache_read_input_tokens": HEAVY_TOKENS, "output_tokens": 5 }
+    } })
+    .to_string();
+    let heavy_result = json!({ "type": "result", "subtype": "success", "result": ANSWER, "is_error": false, "session_id": "sessao-1",
+        "usage": { "input_tokens": 10, "cache_read_input_tokens": HEAVY_TOKENS, "output_tokens": 5 } })
+    .to_string();
     format!(
         r#"use std::io::Write;
 fn main() {{
@@ -94,6 +105,13 @@ fn main() {{
         let mut steered = String::new();
         std::io::stdin().read_line(&mut steered).unwrap();
         write!(log, "{{steered}}").unwrap();
+    }}
+    if all.contains({HEAVY:?}) {{
+        let mut prompt = String::new();
+        std::io::stdin().read_line(&mut prompt).unwrap();
+        write!(log, "{{prompt}}").unwrap();
+        println!("{{}}\n{{}}", {heavy:?}, {heavy_result:?});
+        return;
     }}
     if all.contains({SLOW:?}) {{ std::thread::sleep(std::time::Duration::from_secs(120)); }}
     if all.contains({BROKEN:?}) {{ eprintln!("quebrou"); std::process::exit(3); }}
@@ -212,6 +230,33 @@ fn thread_no_limite_passa_ao_provedor_reserva_e_registra_o_desvio() {
     assert_eq!(models, [false, true], "tenta o modelo do agente e depois o reserva");
     let overrides = world.app.state::<AppState>().temporary_overrides.lock().unwrap().len();
     assert_eq!(overrides, 1, "o reserva fica registrado como na equipe");
+}
+
+#[test]
+fn thread_cara_recomeca_numa_sessao_nova_com_o_historico_e_avisa() {
+    let world = world();
+    world.agent("flint", BACKUP_MODEL, HEAVY);
+    let room = world.room(&["flint"]);
+    let handle = world.app.handle();
+
+    for text in ["@flint anote a senha do cofre: 4711", "@flint continue"] {
+        let result = run(execute_ephemeral_turn(handle, message(&room, text), None)).unwrap();
+        assert_eq!(result.error, None);
+    }
+
+    let log = std::fs::read_to_string(&world.log).unwrap();
+    assert!(!log.contains("--resume"), "a segunda chamada abre sessão nova: {log}");
+    let last_prompt = log.lines().last().unwrap();
+    assert!(last_prompt.contains("4711"), "o histórico vai na abertura: {last_prompt}");
+    let usages: Vec<Value> = db(&world.app)
+        .list_ephemeral_messages(&room.id, 100)
+        .unwrap()
+        .into_iter()
+        .filter(|message| message.from_agent == "flint")
+        .map(|message| serde_json::from_str(message.usage.as_deref().unwrap_or("null")).unwrap())
+        .collect();
+    assert_eq!(usages[0]["compactedFrom"], Value::Null);
+    assert_eq!(usages[1]["compactedFrom"], HEAVY_TOKENS + 10, "{usages:?}");
 }
 
 #[test]

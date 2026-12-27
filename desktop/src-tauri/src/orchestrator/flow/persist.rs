@@ -6,6 +6,7 @@ use tauri::{AppHandle, Manager};
 
 use crate::agents::Agent;
 use crate::db::{DbError, DbState, SETTING_PENDING_ORCHESTRATION};
+use crate::diagnostics::guard_step;
 use crate::state::{
     AppState, DeferredWake, HeldRequest, RequestContext, WaitingDelegation, WaitingReason,
 };
@@ -125,7 +126,7 @@ pub(crate) fn spawn_pending_autosave(app: AppHandle) {
         let mut last_saved = EMPTY_SNAPSHOT.to_string();
         loop {
             ticker.tick().await;
-            autosave_pending(&app, &mut last_saved);
+            guard_step("pending_autosave", || autosave_pending(&app, &mut last_saved));
         }
     });
 }

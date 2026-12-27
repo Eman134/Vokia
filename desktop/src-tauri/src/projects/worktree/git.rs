@@ -134,7 +134,7 @@ pub(super) async fn refresh_remote_ref(git_path: &Path, project_dir: &Path, refe
         return;
     };
     if let Err(error) = fetch(git_path, project_dir, &[remote, branch]).await {
-        eprintln!("Não foi possível atualizar {reference}; usando a cópia local: {error}");
+        crate::diagnostics::log_warn!("Não foi possível atualizar {reference}; usando a cópia local: {error}");
     }
 }
 

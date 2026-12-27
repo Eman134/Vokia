@@ -124,8 +124,7 @@ fn ensure_room(db: &Db, room_id: &str, project_id: Option<i64>, locale: Locale) 
 
 fn ensure_scope(db: &Db, project_id: i64, scope: &MessageScope<'_>, locale: Locale) -> Result<(), String> {
     if let Some(item_id) = scope.item_id {
-        let items = db.list_backlog(project_id).map_err(|error| error.to_string())?.items;
-        if !items.iter().any(|item| item.id == item_id) {
+        if db.active_card(project_id, item_id).map_err(|error| error.to_string())?.is_none() {
             return Err(i18n::format(locale, "commands.callRecap.itemNotFound", &[("id", item_id)]));
         }
     }

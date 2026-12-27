@@ -1,7 +1,7 @@
 use std::collections::HashSet;
 use std::path::Path;
 
-use crate::orchestrator::project_context::root_instructions;
+use crate::orchestrator::project_instructions::root_instructions;
 
 use super::dedup::memory_significant_tokens;
 
@@ -23,7 +23,7 @@ impl InstructionFiles {
             .map(root_instructions)
             .unwrap_or_default()
             .iter()
-            .flat_map(|(_, text)| passages(text))
+            .flat_map(|(_, excerpt)| passages(&excerpt.text))
             .map(|passage| memory_significant_tokens(&passage))
             .filter(|tokens| tokens.len() >= MIN_COMPARABLE_TOKENS)
             .collect();
