@@ -19,6 +19,18 @@ pub(crate) const TOOLS_LIST_COORDINATOR_MAX_BYTES: usize = 11_500;
 #[cfg_attr(not(test), allow(dead_code))]
 pub(crate) const TOOLS_LIST_WORKER_MAX_BYTES: usize = 10_200;
 
+pub(in crate::mcp) fn narrow_for_scope(scope: ToolScope, mut definition: Value) -> Value {
+    // Worker só alcança WORKER_COMMAND_DOMAINS: restringe o enum e economiza bytes no tools/list.
+    if scope == ToolScope::Worker
+        && definition.get("name").and_then(Value::as_str) == Some(super::names::APP_COMMANDS_LIST)
+    {
+        if let Some(domain) = definition.pointer_mut("/inputSchema/properties/domain") {
+            domain["enum"] = json!(super::names::WORKER_COMMAND_DOMAINS);
+        }
+    }
+    definition
+}
+
 #[cfg_attr(not(test), allow(dead_code))]
 pub(crate) fn definitions_for_scope(scope: ToolScope, locale: Locale) -> Vec<Value> {
     definitions(locale)
@@ -30,6 +42,7 @@ pub(crate) fn definitions_for_scope(scope: ToolScope, locale: Locale) -> Vec<Val
                 .unwrap_or_default();
             scope.allows(name)
         })
+        .map(|definition| narrow_for_scope(scope, definition))
         .collect()
 }
 

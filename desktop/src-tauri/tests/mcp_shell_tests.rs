@@ -484,3 +484,103 @@ fn regra_manual_do_projeto_libera_o_comando_so_nesse_projeto() {
     assert!(!db.has_permission_rule(two, "Bash", "echo *").unwrap());
     drop(repo);
 }
+
+#[test]
+fn planejamento_bloqueia_write_workspace_file_sem_abrir_confirmacao() {
+    let world = world();
+    let repo = repo();
+    let project = world
+        .db()
+        .insert_project(&crate::db::NewProject {
+            name: "plan-ws",
+            symbol: "folder",
+            description: "",
+            path: &repo.0.display().to_string(),
+            origin_kind: "folder",
+            origin_repo: None,
+        })
+        .expect("projeto")
+        .id;
+    let file = repo.0.join("nota.txt");
+    std::fs::write(&file, "original").expect("escrever arquivo");
+    let argo = world.agent("argo", "Argo", project);
+    let origin = crate::permissions::ExecutionOrigin::project(project);
+    world
+        .app
+        .state::<AppState>()
+        .permissions
+        .set_mode(world.app.handle(), origin, ExecutionMode::Planning)
+        .expect("modo planning");
+
+    let blocked = world.command(
+        &argo,
+        "write_workspace_file",
+        json!({ "projectId": project, "relativePath": "nota.txt", "content": "alterado" }),
+    );
+    assert!(blocked.is_error, "{}", blocked.text);
+    assert!(blocked.text.contains("plano"), "{}", blocked.text);
+    assert_eq!(std::fs::read_to_string(&file).unwrap(), "original");
+}
+
+#[test]
+fn prototype_export_bloqueia_path_traversal_e_caminho_fora_do_projeto() {
+    let world = world();
+    let repo = repo();
+    let project = world
+        .db()
+        .insert_project(&crate::db::NewProject {
+            name: "proto-sandbox",
+            symbol: "folder",
+            description: "",
+            path: &repo.0.display().to_string(),
+            origin_kind: "folder",
+            origin_repo: None,
+        })
+        .expect("projeto")
+        .id;
+    let argo = world.agent("argo", "Argo", project);
+    let created = world.command(
+        &argo,
+        "create_artifact",
+        json!({ "projectId": project, "kind": "prototipo", "title": "App" }),
+    );
+    assert!(!created.is_error, "{}", created.text);
+    let id = serde_json::from_str::<Value>(&created.text).unwrap()["id"]
+        .as_str()
+        .unwrap()
+        .to_string();
+
+    let traversal = world.command(
+        &argo,
+        "prototype_export",
+        json!({ "projectId": project, "id": id, "dir": "../fora" }),
+    );
+    assert!(traversal.is_error, "{}", traversal.text);
+
+    let outside = world.command(
+        &argo,
+        "prototype_export",
+        json!({ "projectId": project, "id": id, "dir": world.dir.join("externo").display().to_string() }),
+    );
+    assert!(outside.is_error, "{}", outside.text);
+}
+
+#[test]
+fn shell_remove_sequencias_osc_terminadas_e_nao_terminadas() {
+    let world = world();
+    let repo = repo();
+    let project = world.project("shell-osc");
+    let dev = shell_agent(&world, project, &repo.0);
+    bypass(&world, project);
+
+    let outcome = world.call(
+        &dev,
+        SHELL,
+        json!({ "commands": ["printf '\\033]8;;https://example.com\\007link\\033]8;;\\007\\n\\033]8;;truncado\\nproxima\\n'"] }),
+    );
+    assert!(!outcome.is_error, "{}", outcome.text);
+    let body = outcome.text.split_once("]\n").map_or("", |(_, rest)| rest);
+    assert!(body.contains("link"), "{body}");
+    assert!(body.contains("proxima"), "{body}");
+    assert!(!body.contains("]8;;"), "{body}");
+}

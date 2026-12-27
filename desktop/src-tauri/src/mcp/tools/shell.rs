@@ -64,16 +64,23 @@ pub(in crate::mcp) async fn call(app: &AppHandle, binding: &Binding, arguments: 
     };
     let limit = args
         .timeout_ms
-        .map_or(DEFAULT_TIMEOUT, Duration::from_millis)
+        .map(|ms| Duration::from_millis(ms.max(1)))
+        .unwrap_or(DEFAULT_TIMEOUT)
         .min(MAX_TIMEOUT);
+    // Autoriza sequencialmente antes do pool paralelo para não empilhar vários cartões de permissão simultâneos.
+    let mut verdicts = Vec::with_capacity(args.commands.len());
+    for command in &args.commands {
+        verdicts.push(authorize(app, binding, &shell, command).await);
+    }
     let tasks: Vec<_> = args
         .commands
         .iter()
-        .map(|command| {
+        .zip(verdicts)
+        .map(|(command, verdict)| {
             let (app, binding, shell, command) =
                 (app.clone(), binding.clone(), shell.clone(), command.clone());
             AbortOnDrop(tauri::async_runtime::spawn(async move {
-                execute(&app, &binding, &shell, &command, limit).await
+                execute(&app, &binding, &shell, &command, limit, verdict).await
             }))
         })
         .collect();
@@ -143,8 +150,9 @@ async fn execute(
     shell: &ShellAccess,
     command: &str,
     limit: Duration,
+    verdict: PermissionVerdict,
 ) -> Item {
-    if let PermissionVerdict::Deny(reason) = authorize(app, binding, shell, command).await {
+    if let PermissionVerdict::Deny(reason) = verdict {
         return Item::Denied(reason);
     }
     let extra_env = shell_env_for_project(app, binding.project_id);
@@ -306,13 +314,34 @@ fn strip_ansi(input: &str) -> String {
     let mut chars = input.chars().peekable();
     while let Some(ch) = chars.next() {
         if ch == '\x1b' {
-            if matches!(chars.peek(), Some('[')) {
-                chars.next();
-                while let Some(c) = chars.next() {
-                    if ('@'..='~').contains(&c) {
-                        break;
+            match chars.peek() {
+                Some('[') => {
+                    chars.next();
+                    for c in chars.by_ref() {
+                        if ('@'..='~').contains(&c) {
+                            break;
+                        }
                     }
                 }
+                // OSC (ex.: hyperlinks `\x1b]8;;url\x07` ou terminados por ST `\x1b\\`).
+                // Se a sequência vier truncada sem terminador, para na quebra de linha para não engolir o resto.
+                Some(']') => {
+                    chars.next();
+                    while let Some(c) = chars.next() {
+                        if c == '\x07' {
+                            break;
+                        }
+                        if c == '\n' || c == '\r' {
+                            out.push(c);
+                            break;
+                        }
+                        if c == '\x1b' && matches!(chars.peek(), Some('\\')) {
+                            chars.next();
+                            break;
+                        }
+                    }
+                }
+                _ => {}
             }
             continue;
         }

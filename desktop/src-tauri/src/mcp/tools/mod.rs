@@ -13,6 +13,7 @@ mod shell_distill;
 mod texts;
 
 pub(crate) use backlog::card_text;
+pub(in crate::mcp) use budget::narrow_for_scope;
 #[cfg(test)]
 pub(crate) use budget::{
     check_tools_list_budget, definitions_for_scope, tools_list_payload_bytes,

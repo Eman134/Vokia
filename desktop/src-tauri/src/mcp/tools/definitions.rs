@@ -414,7 +414,12 @@ pub(super) fn tool(locale: Locale, name: &str, properties: Value, required: &[&s
 
 // Nomes e schemas não dependem do idioma; só as descrições mudam.
 pub(crate) fn is_tool(name: &str) -> bool {
-    definitions(Locale::default())
-        .iter()
-        .any(|definition| definition["name"].as_str() == Some(name))
+    static NAMES: std::sync::OnceLock<Vec<String>> = std::sync::OnceLock::new();
+    let names = NAMES.get_or_init(|| {
+        definitions(Locale::default())
+            .into_iter()
+            .filter_map(|def| def["name"].as_str().map(str::to_string))
+            .collect()
+    });
+    names.iter().any(|known| known == name)
 }

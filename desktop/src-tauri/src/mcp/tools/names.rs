@@ -77,11 +77,15 @@ pub(super) const APP_COMMANDS_LIST: &str = "app_commands_list";
 
 pub(in crate::mcp) const APP_COMMAND_CALL: &str = "app_command_call";
 
-pub(super) const COMMAND_DOMAINS: [&str; 12] = [
+pub(super) const COMMAND_DOMAINS: [&str; 21] = [
     "team",
     "projects",
+    "permissions",
+    "usage",
+    "inbox",
     "channels",
     "backlog",
+    "tasks",
     "artifacts",
     "attachments",
     "agents",
@@ -89,7 +93,12 @@ pub(super) const COMMAND_DOMAINS: [&str; 12] = [
     "orchestration",
     "providers",
     "settings",
+    "workspace",
+    "analytics",
     "search",
+    "transcription",
+    "learning",
+    "pty",
 ];
 
 // Administração do Vokia e manutenção do mapa ficam com quem coordena: cada definição a menos sai do contexto

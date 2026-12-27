@@ -20,6 +20,7 @@ use super::names::{
 };
 use super::schema::parse;
 use super::texts::to_json;
+use std::borrow::Cow;
 use crate::db::DbState;
 use crate::i18n::locale_from_app;
 use serde_json::json;
@@ -41,21 +42,34 @@ fn requires_project(name: &str) -> bool {
 }
 
 // O usuário vê o id público (MSG01) e o cita; as operações do banco usam o interno (T1).
-fn with_card_id(app: &AppHandle, binding: &Binding, name: &str, arguments: &Value) -> Value {
-    let mut canonical = arguments.clone();
+fn with_card_id<'a>(app: &AppHandle, binding: &Binding, name: &str, arguments: &'a Value) -> Cow<'a, Value> {
     if binding.project_id <= 0 {
-        return canonical;
+        return Cow::Borrowed(arguments);
     }
-    let field = if CARD_ID_TOOLS.contains(&name) { "id" } else { "item_id" };
-    let card_id = arguments.get(field).and_then(Value::as_str).and_then(|cited| {
-        let state = app.state::<DbState>();
-        let card = state.require().ok()?.read_card(binding.project_id, cited).ok()?;
-        Some(card.id)
-    });
-    if let Some(card_id) = card_id {
-        canonical[field] = json!(card_id);
+    let field = if CARD_ID_TOOLS.contains(&name) {
+        "id"
+    } else if name == MEMORY_GRAPH_SAVE {
+        "card_id"
+    } else {
+        "item_id"
+    };
+    let Some(cited) = arguments.get(field).and_then(Value::as_str) else {
+        return Cow::Borrowed(arguments);
+    };
+    let state = app.state::<DbState>();
+    let Some(card) = state
+        .require()
+        .ok()
+        .and_then(|db| db.read_card(binding.project_id, cited).ok())
+    else {
+        return Cow::Borrowed(arguments);
+    };
+    if card.id == cited {
+        return Cow::Borrowed(arguments);
     }
-    canonical
+    let mut canonical = arguments.clone();
+    canonical[field] = json!(card.id);
+    Cow::Owned(canonical)
 }
 
 // None quando o nome não é uma ferramenta deste módulo.
@@ -78,7 +92,7 @@ pub fn call(app: &AppHandle, binding: &Binding, name: &str, arguments: &Value) -
         return Some(result(&message, true));
     }
     let canonical = with_card_id(app, binding, name, arguments);
-    let arguments = &canonical;
+    let arguments = canonical.as_ref();
     let outcome = match name {
         LIST_BACKLOG => {
             parse(locale, name, arguments).and_then(|args| list_backlog(app, binding, args))

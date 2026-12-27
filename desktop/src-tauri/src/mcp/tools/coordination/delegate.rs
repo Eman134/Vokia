@@ -162,6 +162,8 @@ pub(in crate::mcp::tools) fn delegate(
         intent,
     };
     let mut slot = binding.slot.lock();
+    // Revalida sob o mesmo lock para fechar corrida TOCTOU em chamadas paralelas de `delegate`.
+    check_delegation_room(&slot.delegations, &delegation.agent, &delegation.intent, locale)?;
     // Reenviar ao mesmo agente, tipo e item costuma ser correção do pedido: vale o último.
     let target = delegation.agent.clone();
     let headline = if register_delegation(&mut slot.delegations, delegation) {

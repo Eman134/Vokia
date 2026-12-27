@@ -370,6 +370,10 @@ pub(in crate::commands::dispatcher) fn schema_memory_graph_save(_locale: Locale)
             "cardId": { "type": ["string", "null"] },
             "author": { "type": ["string", "null"] },
             "wing": { "type": ["string", "null"] },
+            "room": { "type": ["string", "null"] },
+            "supersedeId": { "type": ["integer", "null"] },
+            "keywords": { "type": "array", "items": { "type": "string" } },
+            "relations": { "type": "array", "items": { "type": "object" } },
         }),
         &["projectId", "fact"],
     )

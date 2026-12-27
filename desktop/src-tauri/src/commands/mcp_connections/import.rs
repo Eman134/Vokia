@@ -48,7 +48,13 @@ fn string_list(value: Option<&Value>) -> Vec<String> {
 fn bearer_token(entry: &Value) -> Option<&str> {
     entry
         .get("headers")
-        .and_then(|headers| headers.get("Authorization"))
+        .and_then(Value::as_object)
+        .and_then(|headers| {
+            headers
+                .iter()
+                .find(|(key, _)| key.eq_ignore_ascii_case("authorization"))
+                .map(|(_, value)| value)
+        })
         .and_then(Value::as_str)
         .and_then(|value| value.strip_prefix(BEARER_PREFIX))
 }
@@ -95,7 +101,9 @@ fn draft_of(name: &str, entry: &Value) -> Result<ImportedDraft, String> {
         }
     }
     if let Some(token) = bearer_token(entry) {
-        draft.secret_keys.push(IMPORT_BEARER_KEY.to_string());
+        if !draft.secret_keys.iter().any(|k| k == IMPORT_BEARER_KEY) {
+            draft.secret_keys.push(IMPORT_BEARER_KEY.to_string());
+        }
         draft.bearer_key = Some(IMPORT_BEARER_KEY.to_string());
         secrets.insert(IMPORT_BEARER_KEY.to_string(), token.to_string());
     }
