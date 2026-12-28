@@ -16,6 +16,7 @@ use crate::orchestrator::ephemeral_runtime::{has_ephemeral_session, room_dir, Ro
 use crate::orchestrator::ephemeral_turn::{
     interrupted_message, run_ephemeral_turn, EphemeralTurnOutput, EphemeralTurnRequest,
 };
+use crate::orchestrator::turn_plan::next_turn_id;
 use crate::providers::{CommandInvocation, ProviderRegistry};
 
 use super::delegation::{collect_approved_delegations, ApprovedDelegations, DelegationFilterArgs};
@@ -45,6 +46,7 @@ enum NextHop {
 
 // Um envio do usuário na thread, do primeiro agente até a última delegação dele.
 pub(super) struct RoomTurn<'a> {
+    pub(super) turn_id: String,
     pub(super) app: &'a AppHandle,
     pub(super) db: &'a Db,
     pub(super) locale: Locale,
@@ -94,6 +96,7 @@ impl<'a> RoomTurn<'a> {
         }
         let user_text = message.prompt.clone().unwrap_or_else(|| message.text.clone());
         let mut turn = Self {
+            turn_id: next_turn_id(),
             app,
             db,
             locale,
@@ -145,6 +148,7 @@ impl<'a> RoomTurn<'a> {
         }
         let error = self.run_hops().await?;
         Ok(EphemeralTurnResult {
+            turn_id: self.turn_id,
             user_message,
             assistant_message: self.last_message,
             error,

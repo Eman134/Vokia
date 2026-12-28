@@ -61,6 +61,8 @@ pub struct EphemeralBranchFinishedEvent {
 #[serde(rename_all = "camelCase")]
 pub struct EphemeralTurnFinishedEvent {
     pub room_id: String,
+    // Ausente quando o envio falhou antes de o turno existir.
+    pub turn_id: Option<String>,
     pub error: Option<String>,
     pub interrupted: Option<InFlightEphemeralTurn>,
 }
@@ -68,6 +70,7 @@ pub struct EphemeralTurnFinishedEvent {
 #[derive(Clone, Debug, Serialize)]
 #[serde(rename_all = "camelCase")]
 pub struct EphemeralTurnResult {
+    pub turn_id: String,
     pub user_message: EphemeralMessage,
     pub assistant_message: Option<EphemeralMessage>,
     pub error: Option<String>,

@@ -81,7 +81,7 @@ pub(crate) async fn resume_ephemeral_from_decision(
     let _room_guard = lock_ephemeral_room(&message.room_id).await;
     // Ninguém espera este retorno e a tela já mostra o envio: sem o evento, ela ficaria em "Enviando…".
     let turn = open_room_turn(&app, &mut message)
-        .inspect_err(|error| emit_turn_finished(&app, &message.room_id, Some(error.clone()), None))?;
+        .inspect_err(|error| emit_turn_finished(&app, &message.room_id, None, Some(error.clone()), None))?;
     run_room_turn(&app, turn, message, None).await
 }
 
@@ -278,11 +278,17 @@ fn open_room_turn<'a>(app: &'a AppHandle, message: &mut RoomMessage) -> Result<R
     RoomTurn::open(app, db, message)
 }
 
-fn emit_turn_finished(app: &AppHandle, room_id: &str, error: Option<String>, interrupted: Option<InFlightEphemeralTurn>) {
+fn emit_turn_finished(
+    app: &AppHandle,
+    room_id: &str,
+    turn_id: Option<String>,
+    error: Option<String>,
+    interrupted: Option<InFlightEphemeralTurn>,
+) {
     record_turn_error(app, room_id, error.as_deref());
     let _ = app.emit(
         EPHEMERAL_TURN_FINISHED_EVENT,
-        EphemeralTurnFinishedEvent { room_id: room_id.to_string(), error, interrupted },
+        EphemeralTurnFinishedEvent { room_id: room_id.to_string(), turn_id, error, interrupted },
     );
 }
 
@@ -318,6 +324,7 @@ async fn run_room_turn(
     // O erro anterior não pode reaparecer se o app fechar no meio deste turno.
     record_turn_error(app, &room_id, None);
     let stop = turn.stop.clone();
+    let turn_id = turn.turn_id.clone();
     let mut result = turn.run(&message).await;
     let mut interrupted = None;
     if matches!(&result, Ok(done) if done.error.is_none()) {
@@ -336,6 +343,6 @@ async fn run_room_turn(
         Ok(res) => res.error.clone(),
         Err(err) => Some(err.clone()),
     };
-    emit_turn_finished(app, &room_id, finished_error, interrupted);
+    emit_turn_finished(app, &room_id, Some(turn_id), finished_error, interrupted);
     result
 }

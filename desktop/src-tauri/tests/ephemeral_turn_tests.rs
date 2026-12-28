@@ -300,6 +300,27 @@ fn message(room: &EphemeralRoom, text: &str) -> RoomMessage {
 }
 
 #[test]
+fn fim_do_turno_identifica_o_mesmo_turno_do_retorno_do_envio() {
+    let world = world();
+    world.agent("flint", BACKUP_MODEL, "");
+    let room = world.room(&["flint"]);
+    let finished = record(&world.app, super::EPHEMERAL_TURN_FINISHED_EVENT);
+
+    let returned: Vec<Value> = ["@flint primeiro", "@flint segundo"]
+        .into_iter()
+        .map(|text| {
+            let result = run(execute_ephemeral_turn(world.app.handle(), message(&room, text), None)).unwrap();
+            serde_json::to_value(result).unwrap()["turnId"].clone()
+        })
+        .collect();
+
+    let announced: Vec<Value> = finished.lock().unwrap().iter().map(|event| event["turnId"].clone()).collect();
+    assert!(returned.iter().all(Value::is_string), "{returned:?}");
+    assert_eq!(announced, returned);
+    assert_ne!(returned[0], returned[1], "cada envio é um turno");
+}
+
+#[test]
 fn thread_no_limite_passa_ao_provedor_reserva_e_registra_o_desvio() {
     let world = world();
     world.agent("flint", LIMITED_MODEL, "");

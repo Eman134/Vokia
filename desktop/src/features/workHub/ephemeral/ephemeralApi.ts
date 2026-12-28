@@ -84,12 +84,14 @@ export interface EphemeralBranchFinishedEvent {
 
 export interface EphemeralTurnFinishedEvent {
   roomId: string
+  turnId?: string | null
   error: string | null
   interrupted: EphemeralRuntimeTurn | null
 }
 
 export interface EphemeralRuntimeTurn {
   roomId: string
+  turnId?: string | null
   text: string
   cwdOverride: string | null
   executionMode: string | null
@@ -101,6 +103,7 @@ export interface EphemeralRuntimeTurn {
 }
 
 export interface EphemeralTurnResult {
+  turnId?: string | null
   userMessage: EphemeralMessage
   assistantMessage: EphemeralMessage | null
   error: string | null

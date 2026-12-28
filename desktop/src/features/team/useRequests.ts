@@ -76,6 +76,7 @@ export const useRequests = defineStore('requests', () => {
   // Uma raia por (projeto, agente): agentes e projetos distintos rodam em paralelo sem bloquear uns aos outros.
   const drainingLanes = new Set<string>()
   const inFlightByLane = new Map<string, QueuedRequest>()
+  const inFlightIds = new Set<number>()
   const laneKey = (projectId: number, to: Agent): string => `${projectId}:${to}`
   const recheckTimers = new Map<string, ReturnType<typeof setTimeout>>()
   // Callbacks de pedidos com onSettled, por id, até o término (resposta do comando ou evento request-settled).
@@ -194,7 +195,17 @@ export const useRequests = defineStore('requests', () => {
   }
 
   function laneHead(lane: string): QueuedRequest | undefined {
-    return queue.value.find((request) => laneKey(request.projectId, request.to) === lane && isDispatchable(request))
+    return queue.value.find(
+      (request) => laneKey(request.projectId, request.to) === lane && isDispatchable(request) && !inFlightIds.has(request.id),
+    )
+  }
+
+  function removeDispatched(id: number): void {
+    const index = queue.value.findIndex((request) => request.id === id)
+    if (index !== -1) queue.value.splice(index, 1)
+    void removeQueuedRequest(id).catch((error) => {
+      feed.feed.push({ type: 'error', message: t('team.requests.removeError', { error: String(error) }) })
+    })
   }
 
   async function drainLane(lane: string): Promise<void> {
@@ -218,14 +229,14 @@ export const useRequests = defineStore('requests', () => {
         if (head !== candidate) {
           continue
         }
-        queue.value.splice(queue.value.indexOf(head), 1)
-        void removeQueuedRequest(head.id).catch((error) => {
-          feed.feed.push({ type: 'error', message: t('team.requests.removeError', { error: String(error) }) })
-        })
+        // Remove da fila e do SQLite ao iniciar o envio (send_request sem onSettled só responde ao fim do turno).
+        removeDispatched(head.id)
+        inFlightIds.add(head.id)
         inFlightByLane.set(lane, head)
         try {
           await dispatch(head)
         } finally {
+          inFlightIds.delete(head.id)
           inFlightByLane.delete(lane)
         }
       }
@@ -291,6 +302,9 @@ export const useRequests = defineStore('requests', () => {
   )
 
   function startEdit(id: number): boolean {
+    if (inFlightIds.has(id)) {
+      return false
+    }
     const target = queue.value.find((request) => request.id === id)
     if (target === undefined) {
       return false
@@ -303,6 +317,9 @@ export const useRequests = defineStore('requests', () => {
   }
 
   function saveEdit(id: number, text: string): boolean {
+    if (inFlightIds.has(id)) {
+      return false
+    }
     const target = queue.value.find((request) => request.id === id)
     if (target === undefined || (text.trim() === '' && target.attachments.length === 0)) {
       return false
@@ -317,6 +334,9 @@ export const useRequests = defineStore('requests', () => {
   }
 
   function cancelEdit(id: number): void {
+    if (inFlightIds.has(id)) {
+      return
+    }
     const target = queue.value.find((request) => request.id === id)
     if (target !== undefined) {
       target.editing = false
@@ -325,6 +345,9 @@ export const useRequests = defineStore('requests', () => {
   }
 
   function moveQueued(id: number, move: QueueMove): void {
+    if (inFlightIds.has(id)) {
+      return
+    }
     const index = queue.value.findIndex((request) => request.id === id)
     const neighbor = move === 'up' ? index - 1 : index + 1
     if (index !== -1 && neighbor >= 0 && neighbor < queue.value.length) {
@@ -340,19 +363,20 @@ export const useRequests = defineStore('requests', () => {
 
   // Fura a fila: corrige o turno ativo da instância quando o provedor aceita, senão entra como o próximo dela.
   function sendNow(id: number): void {
-    const index = queue.value.findIndex((request) => request.id === id)
-    const request = queue.value[index]
+    if (inFlightIds.has(id)) {
+      return
+    }
+    const request = queue.value.find((entry) => entry.id === id)
     if (request === undefined) {
       return
     }
-    queue.value.splice(index, 1)
-    void removeQueuedRequest(id).catch((error) => {
-      feed.feed.push({ type: 'error', message: t('team.requests.removeError', { error: String(error) }) })
-    })
     const lane = laneKey(request.projectId, request.to)
     const sending = { ...request, editing: false }
+    inFlightIds.add(id)
     inFlightByLane.set(lane, sending)
+    removeDispatched(id)
     void dispatch(sending, true).finally(() => {
+      inFlightIds.delete(id)
       if (inFlightByLane.get(lane)?.id === sending.id) {
         inFlightByLane.delete(lane)
       }
@@ -361,6 +385,9 @@ export const useRequests = defineStore('requests', () => {
   }
 
   function removeQueued(id: number): void {
+    if (inFlightIds.has(id)) {
+      return
+    }
     const index = queue.value.findIndex((request) => request.id === id)
     if (index !== -1) {
       const cancelled = queue.value[index]
@@ -378,7 +405,7 @@ export const useRequests = defineStore('requests', () => {
 
   function cancelForItem(projectId: number, itemId: string): boolean {
     const matching = queue.value.filter(
-      (request) => request.projectId === projectId && request.itemId === itemId,
+      (request) => request.projectId === projectId && request.itemId === itemId && !inFlightIds.has(request.id),
     )
     for (const request of matching) {
       removeQueued(request.id)
@@ -511,7 +538,11 @@ export const useRequests = defineStore('requests', () => {
 
     const paused = control.isPaused(recipient, projectId)
     const waitingBefore = queue.value.filter(
-      (request) => request.projectId === projectId && request.to === recipient && isDispatchable(request),
+      (request) =>
+        request.projectId === projectId &&
+        request.to === recipient &&
+        isDispatchable(request) &&
+        !inFlightIds.has(request.id),
     ).length
     const runningHere = inFlightByLane.has(laneKey(projectId, recipient))
     const target = await requestTarget(projectId, recipient, itemId).catch(() => null)
