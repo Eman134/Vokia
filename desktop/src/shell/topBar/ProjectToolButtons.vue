@@ -56,11 +56,11 @@ function toggleMemory(projectId: number): void {
       type="button"
       data-testid="topbar-panel-button"
       :aria-label="t('sidePanel.toggle')"
-      :aria-pressed="panel.columnShown"
-      :class="[TOOL_BUTTON_CLASSES, panel.columnShown ? TOOL_ACTIVE_CLASSES : TOOL_IDLE_CLASSES]"
+      :aria-pressed="panel.columnShown || panel.choosing"
+      :class="[TOOL_BUTTON_CLASSES, panel.columnShown || panel.choosing ? TOOL_ACTIVE_CLASSES : TOOL_IDLE_CLASSES]"
       @click="panel.toggle()"
     >
-      <UiIcon :icon="panel.columnShown ? PanelRightClose : PanelRightOpen" :size="14" />
+      <UiIcon :icon="panel.columnShown || panel.choosing ? PanelRightClose : PanelRightOpen" :size="14" />
     </button>
   </UiTooltip>
 </template>

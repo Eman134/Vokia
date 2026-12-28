@@ -8,6 +8,7 @@ import UiIcon from '../../ui/UiIcon.vue'
 import UiTooltip from '../../ui/UiTooltip.vue'
 import DiffSidebar from '../diff/page/DiffSidebar.vue'
 import { usePanelDiff } from '../diff/page/usePanelDiff'
+import PanelLauncher from '../sidePanel/PanelLauncher.vue'
 import { useSidePanel } from '../sidePanel/useSidePanel'
 import FileDragGhost from './panel/FileDragGhost.vue'
 import TreeContextMenu from './panel/TreeContextMenu.vue'
@@ -34,8 +35,9 @@ provide(TREE_LIST_CONTAINER, treeContainer)
 provide(OPEN_TREE_CONTEXT_MENU, (event, target) => void contextMenu.value?.openAt(event, target))
 
 const widthStyle = computed(() => (tree.width === null ? AUTO_WIDTH_STYLE : { width: `${tree.width}px` }))
-const isChangesMode = computed(() => tree.onlyChanged && !tree.dirError && panelDiff.page.tab.value === 'changes')
-const isHistoryMode = computed(() => tree.onlyChanged && !tree.dirError && panelDiff.page.tab.value === 'history')
+const isPanelOptionsMode = computed(() => sidePanel.choosing || !tree.available)
+const isChangesMode = computed(() => !isPanelOptionsMode.value && tree.onlyChanged && !tree.dirError && panelDiff.page.tab.value === 'changes')
+const isHistoryMode = computed(() => !isPanelOptionsMode.value && tree.onlyChanged && !tree.dirError && panelDiff.page.tab.value === 'history')
 const someSelected = computed(
   () => panelDiff.page.changes.selectedForCommit.value.size > 0 && !panelDiff.page.changes.allSelected.value,
 )
@@ -60,7 +62,7 @@ function onFilterKeydown(event: KeyboardEvent): void {
     <TreePanelHeader class="w-0 min-w-full" />
     <TreePanelModeTabs class="w-0 min-w-full" />
 
-    <div v-if="!isHistoryMode" class="flex shrink-0 items-center gap-2 border-b border-line px-2 py-1.5">
+    <div v-if="!isHistoryMode && !isPanelOptionsMode" class="flex shrink-0 items-center gap-2 border-b border-line px-2 py-1.5">
       <UiTooltip v-if="isChangesMode" :text="t('diffPage.selectAllFiles')">
         <input
           type="checkbox"
@@ -86,7 +88,8 @@ function onFilterKeydown(event: KeyboardEvent): void {
       </div>
     </div>
 
-    <div v-if="tree.onlyChanged && !tree.dirError" ref="treeContainer" class="flex min-h-0 flex-1 flex-col">
+    <PanelLauncher v-if="isPanelOptionsMode" fixed />
+    <div v-else-if="tree.onlyChanged && !tree.dirError" ref="treeContainer" class="flex min-h-0 flex-1 flex-col">
       <DiffSidebar
         :page="panelDiff.page"
         flush
