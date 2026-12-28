@@ -47,32 +47,69 @@ useDismiss({
   <div
     v-for="placed in cursors"
     :key="placed.cursor.author"
-    class="pointer-events-none absolute z-20 rounded-sm outline-2 outline-offset-2 outline-accent transition-all duration-300 motion-safe:animate-pulse"
-    :style="{ left: `${placed.rect.x}px`, top: `${placed.rect.y}px`, width: `${placed.rect.width}px`, height: `${placed.rect.height}px` }"
-    data-testid="prototype-agent-cursor"
+    class="pointer-events-none absolute z-20 overflow-hidden"
+    :style="{
+      left: `${placed.frameRect.x}px`,
+      top: `${placed.frameRect.y}px`,
+      width: `${placed.frameRect.width}px`,
+      height: `${placed.frameRect.height}px`,
+    }"
+    data-testid="prototype-agent-cursor-clip"
   >
-    <span class="absolute top-full left-0 mt-2 inline-flex items-center gap-1.5 rounded-full bg-accent py-0.5 pr-2.5 pl-0.5 text-tiny font-semibold whitespace-nowrap text-accent-ink shadow-paper">
-      <AgentPortrait :who="placed.cursor.author" :size="18" />
-      {{ t('prototype.agentEditing', { agent: nameOf(placed.cursor.author) }) }}
-    </span>
+    <div
+      class="pointer-events-none absolute rounded-sm outline-2 -outline-offset-2 outline-accent transition-all duration-300 motion-safe:animate-pulse"
+      :style="{
+        left: `${placed.rect.x - placed.frameRect.x}px`,
+        top: `${placed.rect.y - placed.frameRect.y}px`,
+        width: `${placed.rect.width}px`,
+        height: `${placed.rect.height}px`,
+      }"
+      data-testid="prototype-agent-cursor"
+    >
+      <span
+        :class="[
+          'absolute left-1 inline-flex max-w-[calc(100%-8px)] items-center gap-1.5 rounded-full bg-accent py-0.5 pr-2.5 pl-0.5 text-tiny font-semibold whitespace-nowrap text-accent-ink shadow-paper',
+          placed.rect.y + placed.rect.height + 32 > placed.frameRect.y + placed.frameRect.height ? 'bottom-1' : 'top-full mt-1',
+        ]"
+      >
+        <AgentPortrait :who="placed.cursor.author" :size="18" />
+        <span class="truncate">{{ t('prototype.agentEditing', { agent: nameOf(placed.cursor.author) }) }}</span>
+      </span>
+    </div>
   </div>
 
   <div
     v-for="assembly in assemblies"
     :key="assembly.frameId"
-    class="pointer-events-none absolute z-20 rounded-sm outline-2 outline-offset-2 outline-accent/70 transition-all duration-300 ease-out motion-reduce:transition-none"
-    :style="{ left: `${assembly.rect.x}px`, top: `${assembly.rect.y}px`, width: `${assembly.rect.width}px`, height: `${assembly.rect.height}px` }"
-    data-testid="prototype-assembly-cursor"
+    class="pointer-events-none absolute z-20 overflow-hidden"
+    :style="{
+      left: `${assembly.frameRect.x}px`,
+      top: `${assembly.frameRect.y}px`,
+      width: `${assembly.frameRect.width}px`,
+      height: `${assembly.frameRect.height}px`,
+    }"
+    data-testid="prototype-assembly-cursor-clip"
   >
-    <span class="absolute right-0 bottom-0 flex translate-x-1/2 translate-y-1/2 flex-col items-start gap-1">
-      <svg class="size-5 -translate-x-1 -translate-y-1 text-accent" viewBox="0 0 20 20" fill="currentColor" aria-hidden="true">
-        <path d="M3 2l13 7-5.5 1.7L8 16z" stroke="white" stroke-width="1.2" stroke-linejoin="round" />
-      </svg>
-      <span v-if="assembly.author" class="inline-flex items-center gap-1.5 rounded-full bg-accent py-0.5 pr-2.5 pl-0.5 text-tiny font-semibold whitespace-nowrap text-accent-ink shadow-paper">
-        <AgentPortrait :who="assembly.author" :size="18" />
-        {{ t('prototype.agentAssembling', { agent: nameOf(assembly.author) }) }}
+    <div
+      class="pointer-events-none absolute rounded-sm outline-2 -outline-offset-2 outline-accent/70 transition-all duration-300 ease-out motion-reduce:transition-none"
+      :style="{
+        left: `${assembly.rect.x - assembly.frameRect.x}px`,
+        top: `${assembly.rect.y - assembly.frameRect.y}px`,
+        width: `${assembly.rect.width}px`,
+        height: `${assembly.rect.height}px`,
+      }"
+      data-testid="prototype-assembly-cursor"
+    >
+      <span class="absolute right-1 bottom-1 flex max-w-[calc(100%-8px)] flex-col items-end gap-0.5">
+        <svg class="size-4 shrink-0 text-accent" viewBox="0 0 20 20" fill="currentColor" aria-hidden="true">
+          <path d="M3 2l13 7-5.5 1.7L8 16z" stroke="white" stroke-width="1.2" stroke-linejoin="round" />
+        </svg>
+        <span v-if="assembly.author" class="inline-flex max-w-full items-center gap-1.5 rounded-full bg-accent py-0.5 pr-2.5 pl-0.5 text-tiny font-semibold whitespace-nowrap text-accent-ink shadow-paper">
+          <AgentPortrait :who="assembly.author" :size="18" />
+          <span class="truncate">{{ t('prototype.agentAssembling', { agent: nameOf(assembly.author) }) }}</span>
+        </span>
       </span>
-    </span>
+    </div>
   </div>
 
   <button
