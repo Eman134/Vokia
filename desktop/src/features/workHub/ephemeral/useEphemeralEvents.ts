@@ -38,7 +38,8 @@ interface EphemeralEventTargets {
   showError: (roomId: string, error: string | null) => void
   fallbackTargetFor: (roomId: string) => PendingTurnTarget
   clearInterruptedTurn: (roomId: string) => void
-  clearPendingTurn: (roomId: string) => void
+  clearPendingTurn: (roomId: string, runId?: number, turnId?: string | null) => void
+  shouldHandleTurnFinished?: (roomId: string, turnId?: string | null) => boolean
   drainQueue: (roomId: string) => void
 }
 
@@ -118,8 +119,9 @@ export function useEphemeralEvents(targets: EphemeralEventTargets): void {
     if (pending) setPending(roomId, finishBranch(pending, agentId))
   }
 
-  function onTurnFinished({ roomId, error, interrupted }: EphemeralTurnFinishedEvent): void {
-    targets.clearPendingTurn(roomId)
+  function onTurnFinished({ roomId, turnId, error, interrupted }: EphemeralTurnFinishedEvent): void {
+    if (targets.shouldHandleTurnFinished && !targets.shouldHandleTurnFinished(roomId, turnId)) return
+    targets.clearPendingTurn(roomId, undefined, turnId)
     if (interrupted) interruptedByRoom.value = { ...interruptedByRoom.value, [roomId]: interrupted }
     targets.showError(roomId, error)
     targets.drainQueue(roomId)

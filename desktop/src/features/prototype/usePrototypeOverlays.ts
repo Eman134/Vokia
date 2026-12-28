@@ -13,12 +13,14 @@ export interface StageRect {
 export interface PlacedCursor {
   cursor: AgentCursor
   rect: StageRect
+  frameRect: StageRect
 }
 
 export interface PlacedAssembly {
   frameId: string
   author: string | null
   rect: StageRect
+  frameRect: StageRect
 }
 
 export interface PlacedPin {
@@ -28,6 +30,18 @@ export interface PlacedPin {
 
 const REFRESH_DEBOUNCE_MS = 250
 const FRAME_BOX_SELECTOR = '[data-proto-frame]'
+
+// Retorna apenas a interseção visível dentro do frame; null quando totalmente fora da viewport.
+export function clipRectToFrame(rect: StageRect, frame: StageRect): StageRect | null {
+  const left = Math.max(rect.x, frame.x)
+  const top = Math.max(rect.y, frame.y)
+  const right = Math.min(rect.x + rect.width, frame.x + frame.width)
+  const bottom = Math.min(rect.y + rect.height, frame.y + frame.height)
+  const width = right - left
+  const height = bottom - top
+  if (width <= 0 || height <= 0) return null
+  return { x: left, y: top, width, height }
+}
 
 interface OverlaySources {
   stage: Ref<HTMLElement | undefined>
@@ -62,13 +76,21 @@ export function usePrototypeOverlays({ stage, zoom, proto, documentId }: Overlay
     return box ? toStage(box.getBoundingClientRect()) : null
   }
 
-  async function elementRect(frameId: string, selector: string | null): Promise<StageRect | null> {
+  async function elementRect(frameId: string, selector: string | null): Promise<{ rect: StageRect; frameRect: StageRect } | null> {
     const box = boxOf(frameId)
     const frame = frameRect(frameId)
-    if (!box || !frame || !selector) return frame
+    if (!box || !frame) return null
+    if (!selector) return { rect: frame, frameRect: frame }
     const found = await requestFrame<{ rect: StageRect & { left: number; top: number } }>(box.querySelector('iframe'), 'locate', { selector })
-    if (!found) return frame
-    return { x: frame.x + found.rect.left, y: frame.y + found.rect.top, width: found.rect.width, height: found.rect.height }
+    if (!found) return null
+    const raw: StageRect = {
+      x: frame.x + found.rect.left,
+      y: frame.y + found.rect.top,
+      width: found.rect.width,
+      height: found.rect.height,
+    }
+    const clipped = clipRectToFrame(raw, frame)
+    return clipped ? { rect: clipped, frameRect: frame } : null
   }
 
   // Posição do cursor durante a montagem animada: cada frame mantém seu próprio pointer em paralelo.
@@ -76,14 +98,11 @@ export function usePrototypeOverlays({ stage, zoom, proto, documentId }: Overlay
     const frame = frameRect(frameId)
     const rest = assemblies.value.filter((entry) => entry.frameId !== frameId)
     if (rect && frame) {
-      assemblies.value = [
-        ...rest,
-        {
-          frameId,
-          author,
-          rect: { x: frame.x + rect.left, y: frame.y + rect.top, width: rect.width, height: rect.height },
-        },
-      ]
+      const clipped = clipRectToFrame(
+        { x: frame.x + rect.left, y: frame.y + rect.top, width: rect.width, height: rect.height },
+        frame,
+      )
+      assemblies.value = clipped ? [...rest, { frameId, author, rect: clipped, frameRect: frame }] : rest
     } else {
       assemblies.value = rest
     }
@@ -93,8 +112,8 @@ export function usePrototypeOverlays({ stage, zoom, proto, documentId }: Overlay
     const placed = await Promise.all(
       live.cursorsOf(documentId.value).map(async (cursor) => {
         const frameId = cursor.frameId ?? proto.value.frames[0]?.id
-        const rect = frameId ? await elementRect(frameId, cursor.focus) : null
-        return rect ? { cursor, rect } : null
+        const result = frameId ? await elementRect(frameId, cursor.focus) : null
+        return result ? { cursor, rect: result.rect, frameRect: result.frameRect } : null
       }),
     )
     cursors.value = placed.filter((entry): entry is PlacedCursor => entry !== null)
@@ -103,8 +122,8 @@ export function usePrototypeOverlays({ stage, zoom, proto, documentId }: Overlay
   async function placePins(): Promise<void> {
     const open = proto.value.comments.filter((comment) => !comment.resolved)
     const placed = await Promise.all(open.map(async (comment) => {
-      const rect = await elementRect(comment.frameId, comment.selector || null)
-      return rect ? { comment, rect } : null
+      const result = await elementRect(comment.frameId, comment.selector || null)
+      return result ? { comment, rect: result.rect } : null
     }))
     pins.value = placed.filter((entry): entry is PlacedPin => entry !== null)
   }

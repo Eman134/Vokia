@@ -36,8 +36,9 @@ import { useArtifacts } from '../../artifacts/useArtifacts'
 import { expandDraftTokens } from '../draftTokens'
 import { GENERAL_CHANNEL_ID } from '../../channels/channelRouting'
 import { prototypeBarRoute } from '../../prototype/prototypeAgentRequest'
-import { ensurePrototypeThread } from '../../prototype/prototypeThread'
+import { resolvePrototypeRouteTarget } from '../../prototype/prototypeThread'
 import { usePrototypeEditor } from '../../prototype/usePrototypeEditor'
+import { useEphemeral } from '../../workHub/ephemeral/useEphemeral'
 import { quoteBlock } from '../quote'
 
 const QUOTE_MAX_LINES = 12
@@ -55,13 +56,13 @@ export function useComposerSubmit(scope: ComposerScope = 'bar') {
   const providers = useProviders()
   const draftsStore = useConversationDrafts()
   const deliveryMode = ref<DeliveryMode>('auto')
-  const composerAttachments = useComposerAttachments()
   const projects = useProjects()
   const artifacts = useArtifacts()
 
   const draftKey = computed(() =>
     composerDraftKey(scope, projects.selected?.id, feed.screen),
   )
+  const composerAttachments = useComposerAttachments(draftKey)
   const draft = computed({
     get: () => draftsStore.getText(draftKey.value),
     set: (value: string) => draftsStore.setText(draftKey.value, value),
@@ -258,45 +259,54 @@ export function useComposerSubmit(scope: ComposerScope = 'bar') {
       : null
     let resolvedChannelId: number | null | undefined = destination.channelId
     let resolvedItemId: string | null | undefined = destination.itemId
+    let resolvedRoomId: string | null = null
     let to = destination.to
     if (prototypeRoute && prototypeTarget) {
       to = prototypeRoute.to
       const projectId = projects.selected?.id
-      const threadId =
+      const routeDestination =
         projectId !== undefined
-          ? await ensurePrototypeThread({
+          ? await resolvePrototypeRouteTarget({
               projectId,
               documentId: prototypeTarget.documentId,
               title: prototypeTarget.title,
               agent: prototypeRoute.to,
+              itemId: prototypeTarget.itemId,
+              originRoomId: prototypeTarget.originRoomId,
             })
-          : null
-      resolvedItemId = threadId ?? undefined
-      resolvedChannelId = threadId ? undefined : (destination.channelId ?? GENERAL_CHANNEL_ID)
+          : { kind: 'none' as const }
+      if (routeDestination.kind === 'room') {
+        resolvedRoomId = routeDestination.roomId
+      } else if (routeDestination.kind === 'card') {
+        resolvedItemId = routeDestination.itemId
+        resolvedChannelId = undefined
+      } else {
+        resolvedItemId = undefined
+        resolvedChannelId = destination.channelId ?? GENERAL_CHANNEL_ID
+      }
     }
     const channelId = resolvedChannelId
     const itemId = resolvedItemId
-    const pending = draft.value
+    const originDraftKey = draftKey.value
+    const pending = draftsStore.getText(originDraftKey)
     const pendingQuote = requests.pendingQuote
     // O watch do rascunho esvazia as menções confirmadas; guardá-las antes permite restaurá-las na falha.
-    const pendingConfirmed = confirmed.value
-    const batch = composerAttachments.take()
+    const pendingConfirmed = draftsStore.getConfirmed(originDraftKey)
+    const batch = composerAttachments.take(originDraftKey)
     const rawBody = prototypeRoute?.body ?? expandedCommand?.text ?? text
     const finalBody = pendingQuote ? `${quoteBlock(pendingQuote, QUOTE_MAX_LINES)}\n\n${rawBody}` : rawBody
-    draft.value = ''
+    draftsStore.setText(originDraftKey, '')
     requests.clearPendingQuote()
     // A rejeição do comando chega depois do envio: o usuário pode já ter digitado de novo, e isso não se sobrescreve.
     const restore = (): void => {
-      if (draft.value === '') {
-        draft.value = pending
-        confirmed.value = pendingConfirmed
+      if (draftsStore.getText(originDraftKey) === '') {
+        draftsStore.setText(originDraftKey, pending)
+        draftsStore.setConfirmed(originDraftKey, pendingConfirmed)
       }
       if (pendingQuote && requests.pendingQuote === null) {
         requests.requestQuote(pendingQuote)
       }
-      if (composerAttachments.attachments.value.length === 0) {
-        composerAttachments.restore(batch)
-      }
+      composerAttachments.restore(batch, originDraftKey)
     }
     const forceMode = deliveryMode.value === 'auto' ? undefined : deliveryMode.value
     deliveryMode.value = 'auto'
@@ -326,6 +336,11 @@ export function useComposerSubmit(scope: ComposerScope = 'bar') {
     }
     if (resolvedTo) {
       void recordRoutingDecision(rawBody, resolvedTo, true).catch(() => {})
+    }
+    if (resolvedRoomId !== null) {
+      const sent = await useEphemeral().sendDirectNow(resolvedRoomId, finalBody)
+      if (!sent) restore()
+      return
     }
     if (
       !(await requests.send(finalBody, resolvedTo, {

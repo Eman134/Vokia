@@ -6,6 +6,8 @@ import { extractAttachments } from '../../attachments/attachmentBlock'
 import AttachmentPreviewList from '../../attachments/AttachmentPreviewList.vue'
 import { findAgentMentions } from '../../team/agentMentions'
 import MarkdownText from '../../team/MarkdownText.vue'
+import { splitPrototypeRequest } from '../../team/message/prototypeRequestBlock'
+import PrototypeRequestChip from '../../team/message/PrototypeRequestChip.vue'
 import { splitVoiceCall } from '../../team/message/voiceCallBlock'
 import { useRoster } from '../../team/useRoster'
 import type { PendingEphemeralTurn, QueuedEphemeralMessage } from './ephemeralTurnState'
@@ -33,7 +35,8 @@ const queuedParts = computed(
       props.queuedMessages.map((item) => {
         const split = extractAttachments(item.text, { keepMarkers: true })
         const { text } = splitVoiceCall(split.text)
-        return [item.id, { text, attachments: split.attachments }]
+        const { text: displayText, prototype } = splitPrototypeRequest(text)
+        return [item.id, { text: displayText, prototype, attachments: split.attachments }]
       }),
     ),
 )
@@ -55,7 +58,7 @@ function targetNameOf(item: QueuedEphemeralMessage): string {
     <li
       v-for="item in queuedMessages"
       :key="item.id"
-      class="ml-auto flex max-w-[min(42rem,85%)] flex-col items-end gap-1"
+      class="ml-auto flex w-full min-w-0 max-w-[min(42rem,92%)] sm:max-w-[min(42rem,85%)] flex-col items-end gap-1"
       data-testid="ephemeral-queued-item"
     >
       <div class="flex items-center gap-1.5 text-tiny text-muted">
@@ -71,7 +74,7 @@ function targetNameOf(item: QueuedEphemeralMessage): string {
           <X class="size-3" />
         </button>
       </div>
-      <div class="flex items-center gap-1.5">
+      <div class="flex min-w-0 max-w-full items-center gap-1.5">
         <button
           type="button"
           :class="SEND_NOW_BUTTON_CLASSES"
@@ -85,10 +88,20 @@ function targetNameOf(item: QueuedEphemeralMessage): string {
         </button>
         <div class="flex min-w-0 flex-col items-end gap-1">
           <div
-            v-if="queuedParts.get(item.id)!.text"
-            class="rounded-md border border-dashed border-line bg-surface px-3.5 py-2 text-body text-muted"
+            v-if="queuedParts.get(item.id)!.prototype || queuedParts.get(item.id)!.text"
+            class="min-w-0 w-fit max-w-full overflow-hidden rounded-md border border-dashed border-line bg-surface px-3 py-2 sm:px-3.5 text-body text-muted [overflow-wrap:anywhere]"
           >
+            <div v-if="queuedParts.get(item.id)!.prototype" class="flex min-w-0 max-w-full flex-wrap items-start gap-1.5">
+              <PrototypeRequestChip :prototype="queuedParts.get(item.id)!.prototype!" class="mt-0.5 shrink-0" />
+              <MarkdownText
+                v-if="queuedParts.get(item.id)!.text"
+                :text="queuedParts.get(item.id)!.text"
+                :attachments="queuedParts.get(item.id)!.attachments"
+                agent-mentions
+              />
+            </div>
             <MarkdownText
+              v-else
               :text="queuedParts.get(item.id)!.text"
               :attachments="queuedParts.get(item.id)!.attachments"
               agent-mentions

@@ -249,3 +249,7 @@ mod pinned_threads_tests;
 #[cfg(test)]
 #[path = "../../tests/mcp_portability_tests.rs"]
 mod portability_tests;
+
+#[cfg(test)]
+#[path = "../../tests/mcp_artifact_origin_tests.rs"]
+mod artifact_origin_tests;

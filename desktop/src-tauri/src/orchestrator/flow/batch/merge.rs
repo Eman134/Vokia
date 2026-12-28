@@ -122,5 +122,6 @@ pub(in crate::orchestrator) fn merge_batch_activity(
         current_step_label,
         plan: merged_plan,
         user_reply: None,
+        partial_text: None,
     })
 }

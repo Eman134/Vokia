@@ -540,6 +540,7 @@ fn comando_get_turn_plan_le_memoria_filtra_por_card_e_faz_fallback_no_banco() {
         current_step_label: None,
         plan: Some(persisted_plan.clone()),
         user_reply: None,
+        partial_text: None,
     };
     db.insert_message(
         project.id,

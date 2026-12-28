@@ -4,6 +4,7 @@ import { useI18n } from 'vue-i18n'
 import { Check, Copy, Link2 } from 'lucide-vue-next'
 import type { VokiaMessage } from '../events'
 import { useRequests } from '../useRequests'
+import { withoutPrototypeTargets } from './prototypeRequestBlock'
 import { withoutVoiceCall } from './voiceCallBlock'
 import { HOVER_ACTION_CLASSES } from './messageStyle'
 import { useMessageMeta } from './useMessageMeta'
@@ -35,7 +36,7 @@ async function copyRef(): Promise<void> {
 
 async function copyMessageText(): Promise<void> {
   if (!props.message.text) return
-  await navigator.clipboard.writeText(withoutVoiceCall(props.message.text))
+  await navigator.clipboard.writeText(withoutPrototypeTargets(withoutVoiceCall(props.message.text)))
   copiedText.value = true
   clearTimeout(copiedTextTimer)
   copiedTextTimer = setTimeout(() => {
@@ -44,7 +45,7 @@ async function copyMessageText(): Promise<void> {
 }
 
 function quote(): void {
-  requests.requestQuote({ author: meta.author.value, text: withoutVoiceCall(props.message.text), itemId: props.message.itemId })
+  requests.requestQuote({ author: meta.author.value, text: withoutPrototypeTargets(withoutVoiceCall(props.message.text)), itemId: props.message.itemId })
 }
 
 onUnmounted(() => {

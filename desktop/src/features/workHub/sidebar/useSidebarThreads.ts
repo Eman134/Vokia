@@ -172,7 +172,7 @@ export const useSidebarThreads = defineStore('sidebarThreads', () => {
 
   const pinned = computed<SidebarSection<SidebarEntry>>(() => {
     const list = entries.value.filter((entry) => entry.pinned && matchesFilter(entry)).sort(byRecency)
-    const visible = limited(list, PINNED_SECTION, PINNED_LIMIT, false)
+    const visible = limited(list, PINNED_SECTION, PINNED_LIMIT, true)
     return {
       id: PINNED_SECTION,
       project: null,
@@ -185,7 +185,7 @@ export const useSidebarThreads = defineStore('sidebarThreads', () => {
   })
 
   const recent = computed<SidebarSection<RecentEntry>>(() => {
-    const threads = entries.value.filter((entry) => entry.status !== 'done' && matchesFilter(entry))
+    const threads = entries.value.filter((entry) => !entry.pinned && entry.status !== 'done' && matchesFilter(entry))
     const list: RecentEntry[] = [...threads, ...channelEntries.value].sort(byRecency)
     const visible = limited(list, RECENT_SECTION, RECENT_LIMIT, false)
     return {
@@ -201,7 +201,9 @@ export const useSidebarThreads = defineStore('sidebarThreads', () => {
 
   function sectionOf(project: Project | null, single: boolean): SidebarSection {
     const id = project === null ? NO_PROJECT_SECTION : `project:${project.id}`
-    const list = entries.value.filter((entry) => entry.projectId === (project?.id ?? null) && entry.status !== 'done' && matchesFilter(entry)).sort(byStatusThenRecency)
+    const list = entries.value
+      .filter((entry) => entry.projectId === (project?.id ?? null) && !entry.pinned && entry.status !== 'done' && matchesFilter(entry))
+      .sort(byStatusThenRecency)
     const visible = limited(list, id, single ? PROJECT_LIMIT : ALL_PROJECTS_LIMIT, true)
     const busy = list.some((entry) => entry.needsYou || entry.current || entry.status === 'in-progress')
     return {
@@ -224,7 +226,7 @@ export const useSidebarThreads = defineStore('sidebarThreads', () => {
   // Concluídas saem das outras listas e ficam só aqui, recolhidas até o usuário abrir ou filtrar por elas.
   const done = computed<SidebarSection>(() => {
     const list = entries.value
-      .filter((entry) => entry.status === 'done' && matchesFilter(entry) && (scope.project === null || entry.projectId === scope.project.id))
+      .filter((entry) => !entry.pinned && entry.status === 'done' && matchesFilter(entry) && (scope.project === null || entry.projectId === scope.project.id))
       .sort(byRecency)
     const visible = limited(list, DONE_SECTION, PROJECT_LIMIT, true)
     return {

@@ -15,6 +15,7 @@ pub(super) struct DocumentInsert<'a> {
     pub tags: &'a [String],
     pub tabs_json: Option<&'a str>,
     pub author: Option<&'a str>,
+    pub origin_room_id: Option<&'a str>,
     pub group_id: Option<&'a str>,
 }
 
@@ -32,8 +33,8 @@ pub(super) fn insert_document(
     let id = format!("{}-{seq}", document.kind);
     conn.execute(
         "INSERT INTO artifact_documents \
-         (project_id, id, kind, seq, title, summary, body, file_path, source_url, extraction_error, tags, tabs, author, group_id, created_at, updated_at) \
-         VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9, ?10, ?11, ?12, ?13, ?14, \
+         (project_id, id, kind, seq, title, summary, body, file_path, source_url, extraction_error, tags, tabs, author, group_id, origin_room_id, created_at, updated_at) \
+         VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9, ?10, ?11, ?12, ?13, ?14, ?15, \
          CAST(unixepoch('subsec') * 1000 AS INTEGER), CAST(unixepoch('subsec') * 1000 AS INTEGER))",
         params![
             project_id,
@@ -50,6 +51,7 @@ pub(super) fn insert_document(
             document.tabs_json.unwrap_or("[]"),
             document.author,
             document.group_id,
+            document.origin_room_id,
         ],
     )?;
     Ok(id)

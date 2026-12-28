@@ -86,6 +86,7 @@ pub(super) fn publish_ephemeral_decision(
         }
     };
     emit(app, event)?;
+    crate::shell::sync_user_attention(app, true);
     Ok(id)
 }
 

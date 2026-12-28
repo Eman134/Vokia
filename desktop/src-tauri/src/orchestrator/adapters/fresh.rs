@@ -165,6 +165,7 @@ impl FreshTurn<'_, '_> {
             self.pid,
             provider,
             vokia_cli.as_ref(),
+            self.console,
         )
         .await;
         vokia_cli.finalize(result, self.access, call)

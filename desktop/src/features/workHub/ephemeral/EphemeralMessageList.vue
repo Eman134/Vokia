@@ -12,6 +12,8 @@ import MarkdownText from '../../team/MarkdownText.vue'
 import AgentExchangeMessage from '../../team/message/AgentExchangeMessage.vue'
 import { dayBreaks, toMs } from '../../team/message/dayBreaks'
 import DayDivider from '../../team/message/DayDivider.vue'
+import { splitPrototypeRequest, withoutPrototypeTargets } from '../../team/message/prototypeRequestBlock'
+import PrototypeRequestChip from '../../team/message/PrototypeRequestChip.vue'
 import { splitVoiceCall, withoutVoiceCall } from '../../team/message/voiceCallBlock'
 import FallbackBadge from '../../team/message/FallbackBadge.vue'
 import VoiceCallDivider from '../../team/message/VoiceCallDivider.vue'
@@ -84,7 +86,7 @@ onUnmounted(() => {
 
 async function copyMessage(msg: EphemeralMessage): Promise<void> {
   if (!msg.text) return
-  await navigator.clipboard.writeText(withoutVoiceCall(msg.text))
+  await navigator.clipboard.writeText(withoutPrototypeTargets(withoutVoiceCall(msg.text)))
   copiedMsgId.value = msg.id
   clearTimeout(copiedTimer)
   copiedTimer = setTimeout(() => {
@@ -144,7 +146,8 @@ function agentRoleOf(agentId: string): string {
 function userPartsOf(text: string) {
   const split = extractAttachments(text, { keepMarkers: true })
   const { text: speech, voice } = splitVoiceCall(split.text)
-  return { text: speech, voice, attachments: split.attachments }
+  const { text: displayText, prototype } = splitPrototypeRequest(speech)
+  return { text: displayText, voice, prototype, attachments: split.attachments }
 }
 
 function isAgentExchange(msg: DisplayEphemeralMessage): boolean {
@@ -207,7 +210,7 @@ const roomDecisions = computed(() =>
 </script>
 
 <template>
-  <div class="flex w-full flex-col gap-4">
+  <div class="flex w-full min-w-0 flex-col gap-4">
     <template v-for="msg in messages" :key="msg.id">
       <DayDivider v-if="days.has(msg.id)" :day="days.get(msg.id)!" :now="now" />
       <VoiceCallDivider v-if="msg.fromAgent === 'user' && userParts.get(msg.id)!.voice?.first" :agent="msg.toAgent" />
@@ -215,7 +218,7 @@ const roomDecisions = computed(() =>
       <div
         v-if="msg.fromAgent === 'user'"
         :class="[
-          'group ml-auto flex max-w-[min(42rem,85%)] flex-col items-end gap-1 rounded-md transition-colors',
+          'group ml-auto flex w-full min-w-0 max-w-[min(42rem,92%)] sm:max-w-[min(42rem,85%)] flex-col items-end gap-1 rounded-md transition-colors',
           matchesSearch(msg) && 'ring-2 ring-accent/50 bg-accent-soft/20 p-1',
         ]"
         :data-pending="msg.pending ? 'true' : undefined"
@@ -252,13 +255,17 @@ const roomDecisions = computed(() =>
           </span>
         </div>
         <div
-          v-if="userParts.get(msg.id)!.text || userParts.get(msg.id)!.attachments.length === 0"
+          v-if="userParts.get(msg.id)!.prototype || userParts.get(msg.id)!.text || userParts.get(msg.id)!.attachments.length === 0"
           :class="[
-            'rounded-md bg-surface-2 px-3.5 py-2 text-body text-ink transition-opacity',
+            'min-w-0 w-fit max-w-full overflow-hidden rounded-md bg-surface-2 px-3 py-2 sm:px-3.5 text-body text-ink [overflow-wrap:anywhere] transition-opacity',
             msg.pending ? 'opacity-85' : 'opacity-100',
           ]"
         >
-          <MarkdownText :text="userParts.get(msg.id)!.text || msg.text" :project-id="projectId" :attachments="userParts.get(msg.id)!.attachments" agent-mentions html-toggle />
+          <div v-if="userParts.get(msg.id)!.prototype" class="flex min-w-0 max-w-full flex-wrap items-start gap-1.5">
+            <PrototypeRequestChip :prototype="userParts.get(msg.id)!.prototype!" :project-id="projectId" class="mt-0.5 shrink-0" />
+            <MarkdownText v-if="userParts.get(msg.id)!.text" :text="userParts.get(msg.id)!.text" :project-id="projectId" :attachments="userParts.get(msg.id)!.attachments" agent-mentions html-toggle />
+          </div>
+          <MarkdownText v-else :text="userParts.get(msg.id)!.text || msg.text" :project-id="projectId" :attachments="userParts.get(msg.id)!.attachments" agent-mentions html-toggle />
         </div>
         <AttachmentPreviewList
           v-if="userParts.get(msg.id)!.attachments.length > 0"

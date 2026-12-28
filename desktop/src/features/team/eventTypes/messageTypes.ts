@@ -91,6 +91,8 @@ export interface TurnActivity {
   plan?: TurnPlan
   // Resposta curta a uma mensagem que o usuário mandou durante o turno.
   userReply?: string
+  // Texto acumulado em tempo real enquanto o turno ainda está em andamento.
+  partialText?: string
 }
 
 export interface RequestProposal {

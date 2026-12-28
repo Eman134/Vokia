@@ -10,7 +10,6 @@ pub(crate) fn run() {
         .plugin(tauri_plugin_single_instance::init(
             shell::handle_second_instance,
         ))
-        .plugin(tauri_plugin_notification::init())
         .manage(AppState::default())
         .manage(commands::prototype::PrototypeFrameCache::default())
         .register_uri_scheme_protocol(

@@ -984,7 +984,7 @@
     "assigneeLabel": "Edit assignee",
     "editPlaceholder": "What should change in {layer}?",
     "sendEdit": "Send",
-    "sentToAssignee": "Request for {agent} on {layer} queued in conversation.",
+    "sentToAssignee": "Request sent to {agent} on {layer}.",
     "zoomIn": "Zoom in",
     "zoomOut": "Zoom out",
     "toolInteract": "Interact (right-click selects)",
@@ -1059,6 +1059,7 @@
     "menuComment": "Comment",
     "request": {
       "untitled": "Prototype",
+      "changeTag": "Prototype change {title}",
       "element": "{'@'}{agent} in prototype {link}: {prompt}\n\n{targets}",
       "canvas": "{'@'}{agent} in prototype {link}: {prompt}",
       "bar": "In prototype {link}: {prompt}",

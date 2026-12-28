@@ -33,6 +33,45 @@ const CONTROL_RESPONSE_KIND: &str = "control_response";
 const DENIED_MESSAGE: &str = "O usuário negou este comando.";
 const PERMISSION_WAIT_PREFIX: &str = "aguardando sua permissão: ";
 
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum LiveTextChunk<'a> {
+    Delta(&'a str),
+    Block(&'a str),
+}
+
+enum StreamTextEvent {
+    BlockStart,
+    Delta(String),
+}
+
+fn parse_stream_text_event(line: &[u8]) -> Option<StreamTextEvent> {
+    let value: serde_json::Value = serde_json::from_slice(line).ok()?;
+    if value.get("type").and_then(serde_json::Value::as_str) != Some("stream_event") {
+        return None;
+    }
+    if !value
+        .get("parent_tool_use_id")
+        .is_none_or(serde_json::Value::is_null)
+    {
+        return None;
+    }
+    let event = value.get("event")?;
+    match event.get("type").and_then(serde_json::Value::as_str) {
+        Some("content_block_start") => {
+            (event.pointer("/content_block/type").and_then(serde_json::Value::as_str) == Some("text"))
+                .then_some(StreamTextEvent::BlockStart)
+        }
+        Some("content_block_delta") => {
+            if event.pointer("/delta/type").and_then(serde_json::Value::as_str) != Some("text_delta") {
+                return None;
+            }
+            let text = event.pointer("/delta/text").and_then(serde_json::Value::as_str)?;
+            (!text.is_empty()).then(|| StreamTextEvent::Delta(text.to_string()))
+        }
+        _ => None,
+    }
+}
+
 pub struct LiveSession {
     child: SilentChild,
     stdin: SilentChildStdin,
@@ -67,6 +106,7 @@ impl LiveSession {
             mcp.as_ref().and_then(McpSession::config),
         );
         command.args([
+            "--include-partial-messages",
             "--permission-prompts",
             "host",
             "--permission-prompt-tool",
@@ -137,26 +177,28 @@ impl LiveSession {
         O: FnMut(ConsoleLine),
         A: FnMut(TurnActivity),
     {
-        self.send_with_steer(message, None, decide, observe, on_activity)
+        self.send_with_steer(message, None, decide, observe, on_activity, |_| {})
             .await
     }
 
-    pub async fn send_with_steer<D, F, O, A>(
+    pub async fn send_with_steer<D, F, O, A, T>(
         &mut self,
         message: &str,
         steer_rx: Option<&mut mpsc::UnboundedReceiver<String>>,
         decide: D,
         mut observe: O,
         mut on_activity: A,
+        mut on_text: T,
     ) -> Result<Reply, ClaudeError>
     where
         D: Fn(PermissionRequest) -> F,
         F: Future<Output = PermissionVerdict>,
         O: FnMut(ConsoleLine),
         A: FnMut(TurnActivity),
+        T: FnMut(LiveTextChunk<'_>),
     {
         let (response, limits, activity) = self
-            .exchange(message, steer_rx, decide, &mut observe, &mut on_activity)
+            .exchange(message, steer_rx, decide, &mut observe, &mut on_activity, &mut on_text)
             .await?;
         if !response.session_id.is_empty() {
             self.session_id = Some(response.session_id.clone());
@@ -188,25 +230,30 @@ impl LiveSession {
             .map_err(|error| ClaudeError::SessionClosed(error.to_string()))
     }
 
-    async fn exchange<D, F, O, A>(
+    async fn exchange<D, F, O, A, T>(
         &mut self,
         message: &str,
         mut steer_rx: Option<&mut mpsc::UnboundedReceiver<String>>,
         decide: D,
         observe: &mut O,
         on_activity: &mut A,
+        on_text: &mut T,
     ) -> Result<(CliResponse, Option<RateLimits>, TurnActivity), ClaudeError>
     where
         D: Fn(PermissionRequest) -> F,
         F: Future<Output = PermissionVerdict>,
         O: FnMut(ConsoleLine),
         A: FnMut(TurnActivity),
+        T: FnMut(LiveTextChunk<'_>),
     {
         self.meter = TurnMeter::default();
         self.write_user_message(message).await?;
         let mut accumulator = StreamAccumulator::default();
         let mut console = ConsoleParser;
         let mut activity = ActivityParser::new(Instant::now());
+        let mut streamed_in_block = false;
+        let mut emitted_any_text = false;
+        let mut pending_block_sep = false;
         loop {
             // O limite vale entre linhas: a espera pela decisão do usuário não conta, e um agente que segue produzindo não estoura.
             let line = tokio::select! {
@@ -243,7 +290,31 @@ impl LiveSession {
                         .await?;
                 }
                 None => {
+                    match parse_stream_text_event(line.as_bytes()) {
+                        Some(StreamTextEvent::BlockStart) => {
+                            pending_block_sep = emitted_any_text;
+                            streamed_in_block = false;
+                        }
+                        Some(StreamTextEvent::Delta(delta)) => {
+                            if pending_block_sep {
+                                on_text(LiveTextChunk::Delta("\n\n"));
+                                pending_block_sep = false;
+                            }
+                            on_text(LiveTextChunk::Delta(&delta));
+                            streamed_in_block = true;
+                            emitted_any_text = true;
+                        }
+                        None => {}
+                    }
                     for console_line in console.lines(line.as_bytes()) {
+                        if console_line.kind == ConsoleKind::Text {
+                            if streamed_in_block {
+                                streamed_in_block = false;
+                            } else {
+                                on_text(LiveTextChunk::Block(&console_line.text));
+                                emitted_any_text = true;
+                            }
+                        }
                         observe(console_line);
                     }
                     if activity.push_line(line.as_bytes(), Instant::now()) {
@@ -361,4 +432,24 @@ async fn read_stderr_tail(stderr: SilentChildStderr) -> String {
         "
 ",
     )
+}
+
+#[cfg(test)]
+mod tests {
+    use super::{parse_stream_text_event, StreamTextEvent};
+
+    #[test]
+    fn parse_stream_text_event_extrai_deltas_e_ignora_subagentes() {
+        let start = br#"{"type":"stream_event","event":{"type":"content_block_start","index":0,"content_block":{"type":"text","text":""}}}"#;
+        assert!(matches!(parse_stream_text_event(start), Some(StreamTextEvent::BlockStart)));
+
+        let delta = br#"{"type":"stream_event","event":{"type":"content_block_delta","index":0,"delta":{"type":"text_delta","text":"Ola "}}}"#;
+        match parse_stream_text_event(delta) {
+            Some(StreamTextEvent::Delta(text)) => assert_eq!(text, "Ola "),
+            _ => panic!("esperava Delta"),
+        }
+
+        let subagent = br#"{"type":"stream_event","parent_tool_use_id":"toolu_1","event":{"type":"content_block_delta","index":0,"delta":{"type":"text_delta","text":"interno"}}}"#;
+        assert!(parse_stream_text_event(subagent).is_none());
+    }
 }

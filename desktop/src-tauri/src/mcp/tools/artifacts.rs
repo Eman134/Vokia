@@ -2,7 +2,7 @@ use serde::Deserialize;
 use tauri::{AppHandle, Manager};
 
 use crate::commands::artifact_versions::artifact_card_marker;
-use crate::commands::artifacts::notify_artifacts_changed;
+use crate::commands::artifacts::{link_to_running_card, notify_artifacts_changed};
 use crate::commands::backlog::with_plan_agent_ids;
 use crate::commands::entity_card::plan_entity_card;
 use crate::db::{
@@ -238,27 +238,6 @@ fn resolve_artifact_file_path(db: &Db, project_id: i64, raw: Option<String>) -> 
     Some(trimmed)
 }
 
-// Artefato criado ou alterado durante a execução de um card entra na conversa e na galeria daquele card.
-fn link_to_running_card(app: &AppHandle, db: &Db, binding: &Binding, artifact_id: &str) {
-    let project_id = binding.project_id;
-    let Some(item_id) =
-        crate::orchestrator::task_card::running_root_item(app, project_id, &binding.agent)
-    else {
-        return;
-    };
-    let execution_id = db
-        .current_execution(project_id, &item_id)
-        .ok()
-        .flatten()
-        .map(|execution| execution.id);
-    if db
-        .link_artifact_document(project_id, artifact_id, &item_id, execution_id)
-        .unwrap_or(false)
-    {
-        crate::orchestrator::task_card::schedule_publish(app, project_id, &item_id);
-    }
-}
-
 pub(super) fn artifact(app: &AppHandle, binding: &Binding, args: ArtifactArgs) -> ToolText {
     let locale = crate::i18n::locale_from_app(app);
     let state = app.state::<DbState>();
@@ -293,7 +272,7 @@ pub(super) fn artifact(app: &AppHandle, binding: &Binding, args: ArtifactArgs) -
                 .clone()
                 .ok_or_else(|| missing_artifact_field(op, "title"))?;
             let file_path = resolve_artifact_file_path(db, project_id, args.file_path);
-            let document = db
+            let mut document = db
                 .create_artifact_document(
                     project_id,
                     NewArtifactDocument {
@@ -306,11 +285,13 @@ pub(super) fn artifact(app: &AppHandle, binding: &Binding, args: ArtifactArgs) -
                         tabs: args.tabs,
                         author: Some(binding.agent.as_str().to_string()),
                         group_id: args.group_id,
+                        origin_room_id: binding.room_id.clone(),
                         ..NewArtifactDocument::default()
                     },
                 )
                 .map_err(|error| refusal_or_system(locale, &error))?;
-            link_to_running_card(app, db, binding, &document.id);
+            let room_id = binding.room_id.as_deref();
+            link_to_running_card(app, db, &binding.agent, room_id, project_id, &mut document);
             binding
                 .slot
                 .lock()
@@ -321,7 +302,7 @@ pub(super) fn artifact(app: &AppHandle, binding: &Binding, args: ArtifactArgs) -
         }
         ARTIFACT_OP_UPDATE => {
             let file_path = resolve_artifact_file_path(db, project_id, args.file_path);
-            let document = db
+            let mut document = db
                 .update_artifact_document(
                     project_id,
                     &id()?,
@@ -337,7 +318,8 @@ pub(super) fn artifact(app: &AppHandle, binding: &Binding, args: ArtifactArgs) -
                     },
                 )
                 .map_err(|error| refusal_or_system(locale, &error))?;
-            link_to_running_card(app, db, binding, &document.id);
+            let room_id = binding.room_id.as_deref();
+            link_to_running_card(app, db, &binding.agent, room_id, project_id, &mut document);
             notify_artifacts_changed(app, project_id);
             to_json(locale, &document)
         }

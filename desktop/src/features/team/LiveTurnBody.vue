@@ -12,6 +12,7 @@ import {
 } from './activitySummary'
 import CompactToolRows from './CompactToolRows.vue'
 import type { ConsoleEntry, TurnActivity, TurnPlan } from './events'
+import MarkdownText from './MarkdownText.vue'
 import StalledBadge from './StalledBadge.vue'
 import { detectStalledCommand } from './stalledTask'
 import TurnPlanCard from './TurnPlanCard.vue'
@@ -31,6 +32,7 @@ const props = withDefaults(
     showTools?: boolean
     showTerminal?: boolean
     showThinkingPreview?: boolean
+    showPartialText?: boolean
     working: boolean
     now: number
     since?: number
@@ -49,6 +51,7 @@ const props = withDefaults(
     showTools: true,
     showTerminal: true,
     showThinkingPreview: true,
+    showPartialText: true,
     since: undefined,
     consoleEntries: () => [],
     statusTitle: undefined,
@@ -86,6 +89,12 @@ const liveRows = computed(() =>
 const liveThinkingPreview = computed(() =>
   props.showThinkingPreview && props.activity?.thinkingText
     ? summarizeThinking(props.activity.thinkingText, 140) || undefined
+    : undefined,
+)
+
+const livePartialText = computed(() =>
+  props.showPartialText && props.activity?.partialText?.trim()
+    ? props.activity.partialText.trim()
     : undefined,
 )
 
@@ -128,6 +137,9 @@ const stalledInfo = computed(() =>
     {{ liveThinkingPreview }}
   </p>
   <AgentLiveTerminalCard v-if="showTerminal && liveTools.length > 0" :tools="liveTools" />
+  <div v-if="livePartialText" class="min-w-0" data-testid="live-partial-text">
+    <MarkdownText :text="livePartialText" :project-id="projectId" agent-mentions html-toggle />
+  </div>
   <slot name="extra" />
   <span class="flex min-w-0 flex-wrap items-center gap-2 text-caption text-muted">
     <span

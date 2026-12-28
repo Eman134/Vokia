@@ -27,6 +27,7 @@ pub(super) struct LiveTurn<'a, 'c> {
     plan_state: ClaudePlanState,
     last_at: Instant,
     console: &'a ConsoleSink<'c>,
+    saw_text_delta: bool,
 }
 
 impl<'a, 'c> LiveTurn<'a, 'c> {
@@ -36,6 +37,7 @@ impl<'a, 'c> LiveTurn<'a, 'c> {
             plan_state: ClaudePlanState::default(),
             last_at: Instant::now(),
             console,
+            saw_text_delta: false,
         }
     }
 
@@ -116,6 +118,7 @@ impl<'a, 'c> LiveTurn<'a, 'c> {
 
     fn on_agent_response(&mut self, step: &Json, elapsed_ms: u64) {
         if let Some(delta) = non_empty_str(step.get("text_delta")) {
+            self.saw_text_delta = true;
             self.console.reply_delta(delta);
         }
         let active = step.get("state").and_then(Json::as_str) == Some("ACTIVE");
@@ -131,12 +134,19 @@ impl<'a, 'c> LiveTurn<'a, 'c> {
             return;
         };
         let mut updated = false;
-        for block in blocks
-            .iter()
-            .filter(|b| b.get("type").and_then(Json::as_str) == Some("tool_use"))
-        {
-            self.on_tool_use_block(block);
-            updated = true;
+        for block in blocks {
+            match block.get("type").and_then(Json::as_str) {
+                Some("tool_use") => {
+                    self.on_tool_use_block(block);
+                    updated = true;
+                }
+                Some("text") if !self.saw_text_delta => {
+                    if let Some(text) = non_empty_str(block.get("text")) {
+                        self.console.reply_block(text);
+                    }
+                }
+                _ => {}
+            }
         }
         if updated {
             self.publish_activity();

@@ -1,4 +1,6 @@
 use std::collections::{HashMap, HashSet};
+use std::future::Future;
+use std::pin::Pin;
 use std::sync::Arc;
 
 use tauri::{AppHandle, Emitter};
@@ -19,6 +21,10 @@ use super::{EphemeralBranchFinishedEvent, EPHEMERAL_BRANCH_FINISHED_EVENT};
 
 // Teto de agentes rodando ao mesmo tempo; os demais esperam a vez, sem sair do envio.
 const MAX_PARALLEL_DELEGATIONS: usize = 8;
+// Profundidade máxima de sub-delegações dentro de um ramo (ex.: Ember -> Argo -> Lumen/Vigil).
+const MAX_DELEGATION_DEPTH: usize = 3;
+// Quantas rodadas de continuação um mesmo agente do ramo pode fazer após receber retornos.
+const MAX_BRANCH_CONTINUATIONS: usize = 4;
 
 pub(super) struct ApprovedDelegations {
     pub(super) items: Vec<(String, String)>,
@@ -97,75 +103,148 @@ pub(super) async fn collect_approved_delegations(
     }
 }
 
+fn format_replies_block(replies: &[(String, String)]) -> String {
+    replies
+        .iter()
+        .map(|(name, text)| format!("### {name}\n{text}"))
+        .collect::<Vec<_>>()
+        .join("\n\n")
+}
+
 impl RoomTurn<'_> {
     // Devolve o que cada agente respondeu. Quem falha também aparece: some calado, o usuário e a síntese achariam que
-    // todos responderam.
+    // todos responderam. Sub-delegações feitas por qualquer ramo também são executadas antes de devolver à síntese.
     pub(super) async fn run_parallel_delegations(
         &mut self,
         delegations: Vec<(String, String)>,
     ) -> Result<Vec<(String, String)>, String> {
-        let mut branches = JoinSet::new();
-        let mut members = HashMap::new();
-        let slots = Arc::new(Semaphore::new(MAX_PARALLEL_DELEGATIONS));
         let from = self.member.clone();
-        let announces = delegations.len() == 1;
-        let history = self.current_history()?;
-        for (target, request) in delegations {
-            self.post(&from.agent_id, &target, &request, None)?;
-            let member = resolve_member(&target, &self.room, self.team.as_ref(), Some(self.db));
-            let mut turn = self.request_for(member.clone(), announces);
-            turn.prompt = delegated_prompt(self.locale, &from.agent_name, &request, &self.user_text);
-            turn.opening_prompt = self.delegated_opening(&member.agent_id, &history, &turn.prompt);
-            turn.user_text = request;
-            let app = self.app.clone();
-            let slots = Arc::clone(&slots);
-            let branch = branches.spawn(async move {
-                let _slot = slots.acquire_owned().await;
-                run_ephemeral_turn(&app, turn).await
-            });
-            members.insert(branch.id(), member);
-        }
-
-        let mut replies = Vec::new();
-        while let Some(joined) = branches.join_next_with_id().await {
-            let (id, result) = match joined {
-                Ok((id, result)) => (id, result),
-                Err(error) => (error.id(), Err(error.to_string())),
-            };
-            let Some(member) = members.remove(&id) else {
-                continue;
-            };
-            let finished = EphemeralBranchFinishedEvent { room_id: self.room.id.clone(), agent_id: member.agent_id.clone() };
-            let _ = self.app.emit(EPHEMERAL_BRANCH_FINISHED_EVENT, finished);
-            if let Some(text) = self.settle_branch(&member, result)? {
-                replies.push((member.agent_name, text));
-            }
-        }
-        Ok(replies)
+        self.run_delegation_batch(&from, delegations, 1).await
     }
 
-    fn settle_branch(
+    fn run_delegation_batch<'a>(
+        &'a mut self,
+        from: &'a ResolvedMember,
+        delegations: Vec<(String, String)>,
+        depth: usize,
+    ) -> Pin<Box<dyn Future<Output = Result<Vec<(String, String)>, String>> + Send + 'a>> {
+        Box::pin(async move {
+            let mut branches = JoinSet::new();
+            let mut members = HashMap::new();
+            let slots = Arc::new(Semaphore::new(MAX_PARALLEL_DELEGATIONS));
+            let announces = delegations.len() == 1;
+            let history = self.current_history()?;
+            for (target, request) in delegations {
+                self.post(&from.agent_id, &target, &request, None)?;
+                let member = resolve_member(&target, &self.room, self.team.as_ref(), Some(self.db));
+                let mut turn = self.request_for(member.clone(), announces);
+                turn.prompt = delegated_prompt(self.locale, &from.agent_name, &request, &self.user_text);
+                turn.opening_prompt = self.delegated_opening(&member.agent_id, &history, &turn.prompt);
+                turn.user_text = request;
+                let app = self.app.clone();
+                let slots = Arc::clone(&slots);
+                let branch = branches.spawn(async move {
+                    let _slot = slots.acquire_owned().await;
+                    run_ephemeral_turn(&app, turn).await
+                });
+                members.insert(branch.id(), member);
+            }
+
+            let mut replies = Vec::new();
+            while let Some(joined) = branches.join_next_with_id().await {
+                let (id, result) = match joined {
+                    Ok((id, result)) => (id, result),
+                    Err(error) => (error.id(), Err(error.to_string())),
+                };
+                let Some(member) = members.remove(&id) else {
+                    continue;
+                };
+                let finished = EphemeralBranchFinishedEvent {
+                    room_id: self.room.id.clone(),
+                    agent_id: member.agent_id.clone(),
+                };
+                let _ = self.app.emit(EPHEMERAL_BRANCH_FINISHED_EVENT, finished);
+                if let Some((speaker_name, text)) = self.settle_branch(&member, result, depth).await? {
+                    replies.push((speaker_name, text));
+                }
+            }
+            Ok(replies)
+        })
+    }
+
+    async fn settle_branch(
         &mut self,
         member: &ResolvedMember,
-        result: Result<EphemeralTurnOutput, String>,
-    ) -> Result<Option<String>, String> {
-        match result {
-            Ok(output) => {
-                let text = output.text.trim().to_string();
-                if text.is_empty() {
-                    return Ok(None);
+        mut result: Result<EphemeralTurnOutput, String>,
+        depth: usize,
+    ) -> Result<Option<(String, String)>, String> {
+        for continuation in 0..=MAX_BRANCH_CONTINUATIONS {
+            let mut output = match result {
+                Ok(output) => output,
+                // Parada pelo usuário: o envio inteiro termina com um aviso só.
+                Err(_) if self.stop.is_stopped() => return Ok(None),
+                Err(error) => {
+                    let fields = [("agent", member.agent_name.as_str()), ("error", error.as_str())];
+                    let text = i18n::format(self.locale, "ephemeral.branchFailed", &fields);
+                    self.post(&member.agent_id, USER, &text, None)?;
+                    return Ok(Some((member.agent_name.clone(), text)));
                 }
-                self.post(&member.agent_id, USER, &text, Some(&output))?;
-                Ok(Some(text))
+            };
+
+            let approved = collect_approved_delegations(DelegationFilterArgs {
+                app: self.app,
+                provider_id: &output.provider_id,
+                from_agent: &member.agent_id,
+                clean_reply: output.text.trim().to_string(),
+                clean_text: &self.user_text,
+                raw_mcp: std::mem::take(&mut output.delegations),
+                team: self.team.as_ref(),
+            })
+            .await;
+
+            let visible = approved.visible_reply.trim().to_string();
+            if !visible.is_empty() || approved.items.is_empty() {
+                if !visible.is_empty() {
+                    self.post(&member.agent_id, USER, &visible, Some(&output))?;
+                }
             }
-            // Parada pelo usuário: o envio inteiro termina com um aviso só.
-            Err(_) if self.stop.is_stopped() => Ok(None),
-            Err(error) => {
-                let fields = [("agent", member.agent_name.as_str()), ("error", error.as_str())];
-                let text = i18n::format(self.locale, "ephemeral.branchFailed", &fields);
-                self.post(&member.agent_id, USER, &text, None)?;
-                Ok(Some(text))
+
+            let can_recurse = !approved.items.is_empty()
+                && depth < MAX_DELEGATION_DEPTH
+                && !self.stop.is_stopped();
+            if !can_recurse {
+                return Ok((!visible.is_empty()).then(|| (member.agent_name.clone(), visible)));
             }
+
+            let sub_replies = self
+                .run_delegation_batch(member, approved.items, depth + 1)
+                .await?;
+            if self.stop.is_stopped() {
+                return Ok(None);
+            }
+            if sub_replies.is_empty() {
+                return Ok((!visible.is_empty()).then(|| (member.agent_name.clone(), visible)));
+            }
+
+            let block = format_replies_block(&sub_replies);
+            // Sem pedido de retorno ao chamador do ramo (ou sem orçamento de continuação), devolve o resultado dos sub-agentes.
+            if !approved.wait_for_synthesis || continuation == MAX_BRANCH_CONTINUATIONS {
+                if sub_replies.len() == 1 {
+                    return Ok(sub_replies.into_iter().next());
+                }
+                return Ok(Some((member.agent_name.clone(), block)));
+            }
+
+            // Retoma o agente do ramo com as respostas dos sub-agentes para continuar (ex.: Argo -> Vigil -> commit).
+            let history = self.current_history()?;
+            let continue_prompt =
+                i18n::format(self.locale, "ephemeral.branchContinuePrompt", &[("replies", &block)]);
+            let mut turn = self.request_for(member.clone(), true);
+            turn.prompt = continue_prompt;
+            turn.opening_prompt = self.delegated_opening(&member.agent_id, &history, &turn.prompt);
+            turn.user_text = block;
+            result = run_ephemeral_turn(self.app, turn).await;
         }
+        Ok(None)
     }
 }

@@ -19,8 +19,12 @@ export interface PrototypeCallTarget extends CallTargetBase {
   channelId: number
   documentId: string
   title: string
-  // undefined: a thread do protótipo é criada no primeiro pedido; null: o pedido fica no canal.
+  // undefined: a thread do protótipo é resolvida no primeiro pedido; null: o pedido fica no canal.
   itemId?: string | null
+  originItemId?: string | null
+  originRoomId?: string | null
+  // Sala de origem resolvida no primeiro pedido.
+  roomId?: string | null
 }
 
 export interface RoomCallTarget extends CallTargetBase {

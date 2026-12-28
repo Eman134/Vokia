@@ -8,6 +8,7 @@ import { useRequests } from './useRequests'
 import QueueItemEditor from './QueueItemEditor.vue'
 import UiButton from '../../ui/UiButton.vue'
 import { useAnchoredPopover } from '../../ui/useAnchoredPopover'
+import { withoutPrototypeTargets } from './message/prototypeRequestBlock'
 import { withoutVoiceCall } from './message/voiceCallBlock'
 
 const props = defineProps<{ anchor?: HTMLElement | null }>()
@@ -59,7 +60,7 @@ onUnmounted(() => window.removeEventListener('keydown', onKeydown))
           </span>
           <QueueItemEditor v-if="request.editing" :request="request" />
           <template v-else>
-            <p class="wrap-break-word line-clamp-2 whitespace-pre-wrap text-label text-muted">{{ withoutVoiceCall(request.text) }}</p>
+            <p class="wrap-break-word line-clamp-2 whitespace-pre-wrap text-label text-muted">{{ withoutPrototypeTargets(withoutVoiceCall(request.text)) }}</p>
             <div class="mt-1 flex flex-wrap gap-1">
               <UiButton
                 variant="primary"

@@ -3,11 +3,14 @@ use std::path::Path;
 use serde::Deserialize;
 use tauri::{AppHandle, Manager};
 
+use super::origin::link_to_running_card;
 use super::shared::{
     absolutize_in_project, notify_artifacts_changed, remove_unused_copy, ArtifactRefArgs, ListArtifactsArgs,
 };
 use crate::commands::blocking::run_blocking;
 use crate::commands::prototype::mirror_prototype_body;
+use crate::events::Agent;
+use crate::permissions::ExecutionOrigin;
 use crate::db::{
     ArtifactDetail, ArtifactDocument, ArtifactDocumentPatch, ArtifactKind, ArtifactSummary, Db,
     DbState, NewArtifactDocument, ARTIFACT_KINDS,
@@ -98,6 +101,25 @@ pub(crate) fn create_artifact_exec(
         let _ = app.asset_protocol_scope().allow_file(std::path::Path::new(file_path));
     }
     notify_artifacts_changed(app, args.project_id);
+    Ok(document)
+}
+
+// `create_artifact` por `commands/call`: a origem vem da sessão do agente; a interface não tem nenhuma.
+pub(crate) fn create_artifact_from_session_exec(
+    app: &AppHandle,
+    mut args: CreateArtifactArgs,
+    agent: Option<&Agent>,
+    session: Option<&ExecutionOrigin>,
+) -> Result<ArtifactDocument, String> {
+    let room_id = session.and_then(|origin| origin.room_id.clone());
+    args.document.origin_room_id = room_id.clone();
+    let project_id = args.project_id;
+    let mut document = create_artifact_exec(app, args)?;
+    if let Some(agent) = agent {
+        let state = app.state::<DbState>();
+        let db = state.require().map_err(|error| error.to_string())?;
+        link_to_running_card(app, db, agent, room_id.as_deref(), project_id, &mut document);
+    }
     Ok(document)
 }
 

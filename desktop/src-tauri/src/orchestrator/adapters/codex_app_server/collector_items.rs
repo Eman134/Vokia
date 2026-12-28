@@ -101,11 +101,7 @@ impl CodexTurnCollector {
                 if completed {
                     if let Some(text) = extract_agent_message_text(item) {
                         if !text.trim().is_empty() {
-                            if !self.text_by_item.contains_key(&item_id) {
-                                self.item_order.push(item_id.clone());
-                            }
-                            self.text_by_item.insert(item_id.clone(), text);
-                            self.completed_items.insert(item_id, true);
+                            self.record_completed_message(item_id, text);
                         }
                     }
                 }

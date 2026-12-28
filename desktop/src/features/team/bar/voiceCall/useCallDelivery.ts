@@ -2,7 +2,7 @@ import { useErrorBalloon } from '../../../balloon/useErrorBalloon'
 import { roomExecutionTarget } from '../../../permissions/executionTarget'
 import { useExecutionMode } from '../../../permissions/useExecutionMode'
 import { prototypeCallNotes } from '../../../prototype/prototypeAgentRequest'
-import { ensurePrototypeThread } from '../../../prototype/prototypeThread'
+import { resolvePrototypeRouteTarget } from '../../../prototype/prototypeThread'
 import { usePrototypeEditor } from '../../../prototype/usePrototypeEditor'
 import { roomTurnTarget } from '../../../workHub/ephemeral/roomTurnTarget'
 import { useEphemeral } from '../../../workHub/ephemeral/useEphemeral'
@@ -50,12 +50,41 @@ export function useCallDelivery(target: VoiceCallTarget) {
   }
 
   async function sendToPrototype(prototype: PrototypeCallTarget, speech: string, origin: CallOrigin, outcome: DeliveryOutcome): Promise<void> {
-    if (prototype.itemId === undefined) prototype.itemId = await ensurePrototypeThread(prototype)
+    if (prototype.roomId === undefined && prototype.itemId === undefined) {
+      const destination = await resolvePrototypeRouteTarget({
+        projectId: prototype.projectId,
+        documentId: prototype.documentId,
+        title: prototype.title,
+        agent: prototype.agent,
+        itemId: prototype.originItemId,
+        originRoomId: prototype.originRoomId,
+      })
+      if (destination.kind === 'room') {
+        prototype.roomId = destination.roomId
+        prototype.itemId = null
+      } else if (destination.kind === 'card') {
+        prototype.itemId = destination.itemId
+        prototype.roomId = null
+      } else {
+        prototype.itemId = null
+        prototype.roomId = null
+      }
+    }
     const notes = prototypeCallNotes(
       { documentId: prototype.documentId, title: prototype.title, elements: editor.selectedElements, area: editor.selectedArea },
       call.intent,
     )
-    await sendToProject(prototype, voiceCallMessage(speech, { ...origin, notes }), outcome)
+    const message = voiceCallMessage(speech, { ...origin, notes })
+    if (prototype.roomId) {
+      sendToRoom(
+        { kind: 'room', agent: prototype.agent, place: prototype.place, roomId: prototype.roomId, cwd: null },
+        speech,
+        message,
+        outcome,
+      )
+      return
+    }
+    await sendToProject(prototype, message, outcome)
   }
 
   // Não espera a resposta: encerrar a chamada depende só de o pedido ter saído.

@@ -92,13 +92,16 @@ const criterionTextOf: CriterionTextOf = (artifactId, criterionId) => {
 const consoleEntries = computed(() => consoleStore.entriesOf(props.agent.id))
 
 // Fora de 'thinking' (envio) o turno ainda não começou: sem isso, currentTurn devolve a resposta anterior.
+const hasPartialText = computed(() => Boolean(props.activity?.partialText?.trim()))
 const timelineSegments = computed<LiveSegment[]>(() => {
   if (props.state !== 'thinking') return []
-  return liveTimeline(consoleEntries.value, props.activity?.tools ?? []).map((segment) =>
-    segment.kind === 'text'
-      ? segment
-      : { kind: 'tools', tools: segment.tools, rows: activityRows(segment.tools, cardTitleOf, agentNameOf, criterionTextOf) },
-  )
+  return liveTimeline(consoleEntries.value, props.activity?.tools ?? [])
+    .filter((segment) => !(hasPartialText.value && segment.kind === 'text'))
+    .map((segment) =>
+      segment.kind === 'text'
+        ? segment
+        : { kind: 'tools', tools: segment.tools, rows: activityRows(segment.tools, cardTitleOf, agentNameOf, criterionTextOf) },
+    )
 })
 
 const stepLabel = computed(() =>
@@ -158,6 +161,7 @@ const label = computed(() => {
       :show-tools="false"
       :show-terminal="state === 'thinking'"
       :show-thinking-preview="state === 'thinking'"
+      :show-partial-text="state === 'thinking'"
       :working="state === 'thinking' || state === 'sending'"
       :now="now"
       :since="since"

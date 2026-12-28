@@ -10,7 +10,7 @@ const LOGO_SIZE_BY_ORIENTATION: Record<'horizontal' | 'vertical', LogoSize> = {
   vertical: 48,
 }
 // Largura da língua de fogo no viewBox: área livre mínima ao redor da marca.
-const CLEAR_SPACE_UNITS = 4
+const CLEAR_SPACE_UNITS = 1
 
 const logoSize = computed(() => LOGO_SIZE_BY_ORIENTATION[props.orientation])
 const logoVariant = computed(() => (props.onDark ? 'cor' : 'cheio'))

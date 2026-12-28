@@ -15,7 +15,6 @@
     "learningAuto": "Automático",
     "noPlanUsage": "Nenhum uso de plano carregado ainda.",
     "upToDate": "em dia",
-    "nativeNotificationsLabel": "Notificações nativas",
     "providerAutoUpdateLabel": "Atualização automática de provedores",
     "terminalHibernationLabel": "Hibernar terminais parados",
     "commandApprovalLabel": "Aprovação de comando",
@@ -46,8 +45,6 @@
       "saveLearningCadence": "Não foi possível salvar a cadência de revisão: {error}",
       "readUsageThreshold": "Não foi possível ler o limiar de pausa: {error}",
       "saveUsageThreshold": "Não foi possível salvar o limiar de pausa: {error}",
-      "readNotifications": "Não foi possível ler as notificações: {error}",
-      "saveNotifications": "Não foi possível salvar as notificações: {error}",
       "readProviderAutoUpdate": "Não foi possível ler a atualização automática de provedores: {error}",
       "saveProviderAutoUpdate": "Não foi possível salvar a atualização automática de provedores: {error}",
       "readTerminalHibernation": "Não foi possível ler a hibernação dos terminais: {error}",
@@ -165,9 +162,7 @@
         "artifactTriageOpenHint": "Permite triar artefatos sem perguntar quando o provedor não garante um turno sem ferramentas."
       },
       "actionBar": {
-        "description": "Como a barra de baixo, a chama e as notificações se comportam.",
-        "nativeNotifications": "Notificações nativas do sistema",
-        "nativeNotificationsHint": "Avisa quando uma decisão precisa de você com a janela fora de foco.",
+        "description": "Como a barra de baixo e a chama se comportam.",
         "barMode": "Modo da barra",
         "barModeHint": "Automática abre ao passar o mouse ou focar no campo.",
         "barModeAuto": "Automática",
