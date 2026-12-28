@@ -41,13 +41,23 @@ const samePath = (left: string | null, right: string | null): boolean => left?.r
 // Depois de recarregar, a escolha segue o mesmo lugar no git; o que sumiu volta para o checkout atual.
 export function reconcileSelection(selection: SelectedGitRef | null, refs: SelectedGitRef[]): SelectedGitRef | null {
   const current = refs.find((ref) => ref.kind === 'current') ?? null
-  if (!selection || selection.kind === 'current') return current
-  const sameEntry =
-    selection.kind === 'worktree'
-      ? refs.find((ref) => ref.kind === 'worktree' && samePath(ref.path, selection.path))
-      : refs.find((ref) => ref.kind === selection.kind && ref.label === selection.label)
-  const moved = selection.kind === 'remote' ? undefined : refs.find((ref) => ref.kind === 'worktree' && ref.label === selection.label)
-  return sameEntry ?? moved ?? current
+  if (selection?.kind !== 'worktree') return current
+  const worktrees = refs.filter((ref) => ref.kind === 'worktree')
+  const sameFolder = worktrees.find((ref) => samePath(ref.path, selection.path))
+  const moved = worktrees.find((ref) => ref.label === selection.label)
+  return sameFolder ?? moved ?? current
+}
+
+// Onde a escolha já tem pasta é só selecionar; senão, a branch a abrir num worktree novo.
+export type BranchCheckout = { ref: SelectedGitRef } | { branch: string }
+
+export function branchCheckout(item: SelectedGitRef, refs: SelectedGitRef[]): BranchCheckout {
+  if (item.kind === 'current' || item.kind === 'worktree') return { ref: item }
+  if (item.kind === 'branch') return { branch: item.label }
+  // "origin/x" com "x" local usa a local, onde quer que ela esteja.
+  const local = item.label.slice(item.label.indexOf('/') + 1)
+  const existing = refs.find((ref) => ref.kind !== 'remote' && ref.label === local)
+  return existing ? branchCheckout(existing, refs) : { branch: item.label }
 }
 
 export function isSameRef(left: SelectedGitRef | null, right: SelectedGitRef | null): boolean {

@@ -407,6 +407,7 @@
     "broadcastRule": "Request to every agent: a single delegation with agent \"all\"; the app sends it to each one. Skip the leader."
   },
   "flowError": {
+    "task": "The agent run was aborted: {error}",
     "emit": "Could not emit event: {error}",
     "cachePoisoned": "The variables cache became inconsistent after a previous failure.",
     "queuePoisoned": "The request queue became inconsistent after a previous failure.",

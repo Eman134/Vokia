@@ -56,6 +56,7 @@ pub enum FlowError {
     PlanApproval(String),
     // O usuário parou o turno; a mensagem já vem no idioma dele.
     Interrupted(String),
+    Task(tauri::Error),
 }
 
 impl FlowError {
@@ -121,6 +122,9 @@ impl FlowError {
             ),
             FlowError::InvalidAnswer(reason) | FlowError::PlanApproval(reason) => reason.clone(),
             FlowError::Interrupted(message) => message.clone(),
+            FlowError::Task(error) => {
+                i18n::format(locale, "flowError.task", &[("error", &error.to_string())])
+            }
         }
     }
 }

@@ -96,12 +96,13 @@ export function prepareItemWorkspace(projectId: number, itemId: string, workspac
 
 export function createProjectWorktree(
   projectId: number,
-  options?: { baseRef?: string | null; branch?: string | null; name?: string | null },
+  options?: { baseRef?: string | null; branch?: string | null; name?: string | null; useExistingBranch?: boolean },
 ): Promise<CreatedProjectWorktree> {
   return invoke<CreatedProjectWorktree>(CREATE_PROJECT_WORKTREE_COMMAND, {
     projectId,
     baseRef: options?.baseRef?.trim() || null,
     branch: options?.branch?.trim() || null,
     name: options?.name?.trim() || null,
+    useExistingBranch: options?.useExistingBranch ?? false,
   })
 }

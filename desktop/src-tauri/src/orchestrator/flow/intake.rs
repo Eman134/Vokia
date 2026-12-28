@@ -12,11 +12,9 @@ use super::super::project_context::project_dir;
 use super::super::runs::{is_agent_paused, RESUME_NOTE};
 use super::batch;
 use super::chosen_worktree::changes_choice;
-use super::dispatch::spawn_flow;
+use super::dispatch::{run_flow_apart, spawn_flow};
 use super::instance_pick::request_instance;
 use super::job_queue::start_or_enqueue;
-use super::runner::run_flow;
-use super::stop::abandon_flow;
 use super::waiting::drain_waiting;
 
 fn hold_request(
@@ -179,8 +177,8 @@ pub(crate) async fn handle_request_from(
     if let Some(problem) = app.state::<DbState>().problem() {
         return Err(FlowError::DatabaseUnavailable(problem.reason));
     }
-    let team = app
-        .state::<AgentRegistry>()
+    // Equipe inválida recusa o pedido antes de publicar a mensagem.
+    app.state::<AgentRegistry>()
         .team_for(crate::i18n::locale_from_app(app))
         .map_err(FlowError::Team)?;
     project_dir(app, project_id)?;
@@ -240,10 +238,5 @@ pub(crate) async fn handle_request_from(
         spawn_flow(app, key, request_for_agent.to_string(), context);
         return Ok(RequestOutcome::Started);
     }
-    let item_id = context.item_id.clone();
-    let result = run_flow(app, state, key.clone(), request_for_agent, context, &team).await;
-    if result.is_err() {
-        abandon_flow(app, state, &key, item_id.as_deref());
-    }
-    result
+    run_flow_apart(app, state, key, request_for_agent.to_string(), context).await
 }

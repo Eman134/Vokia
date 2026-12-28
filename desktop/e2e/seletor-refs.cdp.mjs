@@ -146,6 +146,20 @@ async function checkCreateFromPicker() {
   await closePicker()
 }
 
+async function checkChoosingBranchCreatesWorktree() {
+  git(repo, 'branch', 'feat/sem-worktree')
+  await openPicker()
+  await until(OPTION('feat/sem-worktree', 'branch'))
+  await click(OPTION('feat/sem-worktree', 'branch'))
+  await untilLabel('feat/sem-worktree')
+  const listed = git(repo, 'worktree', 'list')
+  await openPicker()
+  const selected = await evaluate(`${PICKER}.querySelector('[aria-selected="true"]')?.innerText.replace(/\\s+/g, ' ').trim() ?? null`)
+  check('escolher uma branch sem worktree cria o worktree dela', listed.includes('[feat/sem-worktree]') && selected === 'feat/sem-worktree worktree', { listed, selected })
+  await screenshot('branch-vira-worktree')
+  await closePicker()
+}
+
 const FIELD = `document.querySelector('[data-testid="conversation-composer-field"]')`
 const SEND = `document.querySelector('[data-testid="conversation-composer"] button[aria-label="Enviar"], [data-testid="conversation-composer"] button[aria-label="Send"]')`
 
@@ -197,7 +211,7 @@ try {
   await evaluate(`${STORE('userProfile')}.save('Kai', { icone: 'sol' })`)
   await evaluate(`${STORE('providers')}.dismissUpdatePopup()`)
   await openProject()
-  for (const scenario of [checkNewWorktreeAppears, checkRenameAndRemove, checkCheckoutAndDetached, checkCreateFromPicker, checkSendUsesWorktree]) {
+  for (const scenario of [checkNewWorktreeAppears, checkRenameAndRemove, checkCheckoutAndDetached, checkCreateFromPicker, checkChoosingBranchCreatesWorktree, checkSendUsesWorktree]) {
     await scenario()
   }
 } catch (error) {

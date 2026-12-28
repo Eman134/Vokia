@@ -1177,7 +1177,7 @@
         "whenToUse": "Para escolher branch e worktree de um card já criado."
       },
       "create_project_worktree": {
-        "description": "Cria um worktree isolado no projeto a partir de uma branch ou ref base, para uso em threads avulsas ou trabalho paralelo. Parâmetros: projectId (obrigatório), baseRef (opcional), branch (opcional), name (opcional). Devolve {path, branch, baseRef}.",
+        "description": "Cria um worktree isolado no projeto a partir de uma branch ou ref base, para uso em threads avulsas ou trabalho paralelo. Parâmetros: projectId (obrigatório), baseRef (opcional), branch (opcional), name (opcional), useExistingBranch (opcional: abre a branch local ou remota informada em vez de criar outra). O worktree não é removido pela limpeza automática. Devolve {path, branch, baseRef}.",
         "whenToUse": "Para criar um worktree isolado para uma thread avulsa."
       },
       "set_item_workspace_mode": {

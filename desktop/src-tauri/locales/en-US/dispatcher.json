@@ -1173,7 +1173,7 @@
         "whenToUse": "To choose branch and worktree for an already created card."
       },
       "create_project_worktree": {
-        "description": "Creates an isolated git worktree in the project from a base branch or ref, for use in ephemeral threads or parallel work. Parameters: projectId (required), baseRef (optional), branch (optional), name (optional). Returns {path, branch, baseRef}.",
+        "description": "Creates an isolated git worktree in the project from a base branch or ref, for use in ephemeral threads or parallel work. Parameters: projectId (required), baseRef (optional), branch (optional), name (optional), useExistingBranch (optional: checks out the given local or remote branch instead of creating one). Automatic cleanup never removes it. Returns {path, branch, baseRef}.",
         "whenToUse": "To create an isolated worktree for an ephemeral thread."
       },
       "save_linear_api_key": {

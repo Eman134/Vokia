@@ -7,7 +7,7 @@ import { test } from 'node:test'
 import { createJiti } from 'jiti'
 
 const jiti = createJiti(import.meta.url)
-const { buildGitRefs, reconcileSelection } = jiti('../src/features/workHub/ephemeral/gitRefs.ts')
+const { branchCheckout, buildGitRefs, reconcileSelection } = jiti('../src/features/workHub/ephemeral/gitRefs.ts')
 
 const HEAD = '08719fb6203888744c30809a70baa0b6cc1d4ac4'
 const SHORT = HEAD.slice(0, 7)
@@ -73,17 +73,23 @@ test('worktree escolhido acompanha troca de branch e mudança de pasta', () => {
   assert.equal(reconcileSelection(chosen, moved).path, 'C:/wt/z')
 })
 
-test('worktree ou branch removidos devolvem a seleção à branch atual', () => {
-  const full = buildGitRefs(options({ worktrees: [worktree('C:/wt/a', 'feat/a')], branches: [local('old')] }))
+test('worktree removido devolve a seleção à branch atual', () => {
+  const full = buildGitRefs(options({ worktrees: [worktree('C:/wt/a', 'feat/a')] }))
   const empty = buildGitRefs(options())
   assert.equal(reconcileSelection(find(full, 'worktree', 'feat/a'), empty).kind, 'current')
-  assert.equal(reconcileSelection(find(full, 'branch', 'old'), empty).kind, 'current')
 })
 
-test('branch escolhida é mantida e passa ao worktree quando ganha um', () => {
-  const before = buildGitRefs(options({ branches: [local('feat/a')] }))
-  const chosen = find(before, 'branch', 'feat/a')
-  assert.equal(reconcileSelection(chosen, before).kind, 'branch')
-  const after = buildGitRefs(options({ worktrees: [worktree('C:/wt/a', 'feat/a')], branches: [local('feat/a')] }))
-  assert.equal(reconcileSelection(chosen, after).path, 'C:/wt/a')
+test('branch local ou só remota pede um worktree; o que já tem pasta é só selecionado', () => {
+  const remote = (name) => ({ name, remote: true, current: false })
+  const refs = buildGitRefs(options({
+    worktrees: [worktree('C:/wt/a', 'feat/a')],
+    branches: [local('main'), remote('origin/main'), remote('origin/develop'), remote('origin/feat/a'), remote('origin/feat/nova')],
+  }))
+  const checkout = (kind, label) => branchCheckout(find(refs, kind, label), refs)
+  assert.deepEqual(checkout('branch', 'main'), { branch: 'main' })
+  assert.deepEqual(checkout('remote', 'origin/feat/nova'), { branch: 'origin/feat/nova' })
+  assert.deepEqual(checkout('remote', 'origin/main'), { branch: 'main' })
+  assert.deepEqual(checkout('remote', 'origin/develop'), { ref: find(refs, 'current', 'develop') })
+  assert.deepEqual(checkout('remote', 'origin/feat/a'), { ref: find(refs, 'worktree', 'feat/a') })
+  assert.deepEqual(checkout('worktree', 'feat/a'), { ref: find(refs, 'worktree', 'feat/a') })
 })

@@ -5,6 +5,9 @@ use std::path::{Path, PathBuf};
 use std::process::{Command, Stdio};
 
 use serde_json::{json, Value};
+use tauri::Manager;
+
+use crate::projects::worktree::{project_worktrees_dir, sweep_dead_worktrees};
 
 use super::card_workspace_tests::{commit, git_in, scenario, Scenario, MAIN_BRANCH};
 
@@ -170,4 +173,69 @@ fn branch_atual_antiga_continua_conhecida_quando_a_lista_de_branches_passa_do_te
     git_in(&repo, &["checkout", MAIN_BRANCH]);
 
     assert_eq!(options(&scenario)["currentBranch"], MAIN_BRANCH);
+}
+
+fn open_branch(scenario: &Scenario, branch: &str) -> Result<Value, String> {
+    scenario.call(
+        "create_project_worktree",
+        json!({ "projectId": scenario.project_id, "branch": branch, "useExistingBranch": true }),
+    )
+}
+
+fn folder_of(created: &Value) -> PathBuf {
+    PathBuf::from(created["path"].as_str().expect("caminho"))
+}
+
+#[test]
+fn escolher_branch_sem_worktree_abre_um_nela_sem_criar_outra_branch() {
+    let scenario = scenario();
+    let repo = scenario.repo.path.clone();
+    git_in(&repo, &["branch", "feat/pronta"]);
+
+    let created = open_branch(&scenario, "feat/pronta").expect("worktree da branch local");
+
+    assert_eq!(created["branch"], "feat/pronta");
+    assert_eq!(git_in(&folder_of(&created), &["branch", "--show-current"]), "feat/pronta");
+    assert!(!git_in(&repo, &["branch", "--list"]).contains("vokia/"));
+    assert!(open_branch(&scenario, "feat/pronta").is_err(), "a branch já tem worktree");
+}
+
+#[test]
+fn branch_remota_ganha_uma_local_que_a_rastreia_mesmo_com_pasta_homonima_sobrando() {
+    let scenario = scenario();
+    let repo = scenario.repo.path.clone();
+    git_in(&repo, &["update-ref", "refs/remotes/origin/feat/remota", "HEAD"]);
+    git_in(&repo, &["config", "remote.origin.url", repo.to_str().unwrap()]);
+    git_in(&repo, &["config", "remote.origin.fetch", "+refs/heads/*:refs/remotes/origin/*"]);
+    let data_dir = scenario.world.app.path().app_data_dir().expect("pasta de dados");
+    let leftover = project_worktrees_dir(&data_dir, scenario.project_id).join("origin-feat-remota");
+    fs::create_dir_all(&leftover).unwrap();
+
+    let created = open_branch(&scenario, "origin/feat/remota").expect("worktree da branch remota");
+
+    assert_eq!(created["branch"], "feat/remota");
+    let folder = folder_of(&created);
+    assert!(folder.ends_with("origin-feat-remota-2"), "{folder:?}");
+    assert_eq!(git_in(&folder, &["rev-parse", "--abbrev-ref", "@{upstream}"]), "origin/feat/remota");
+}
+
+#[test]
+fn varredura_de_worktrees_mortos_poupa_os_que_o_usuario_abriu() {
+    let scenario = scenario();
+    let repo = scenario.repo.path.clone();
+    git_in(&repo, &["branch", "feat/parada"]);
+    let chosen = folder_of(&open_branch(&scenario, "feat/parada").expect("worktree escolhido"));
+    let fresh = scenario
+        .call("create_project_worktree", json!({ "projectId": scenario.project_id }))
+        .expect("novo worktree");
+    let data_dir = scenario.world.app.path().app_data_dir().expect("pasta de dados");
+    let root = project_worktrees_dir(&data_dir, scenario.project_id);
+    let orphan = root.join("card-apagado");
+    git_in(&repo, &["worktree", "add", "-b", "vokia/card-apagado", orphan.to_str().unwrap()]);
+
+    let removed = tauri::async_runtime::block_on(sweep_dead_worktrees(&repo, &root, &Default::default()))
+        .expect("varredura");
+
+    assert_eq!(removed, vec!["card-apagado".to_string()]);
+    assert!(chosen.is_dir() && folder_of(&fresh).is_dir());
 }

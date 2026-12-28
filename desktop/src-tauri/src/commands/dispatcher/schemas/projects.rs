@@ -221,6 +221,7 @@ pub(in crate::commands::dispatcher) fn schema_create_project_worktree(_locale: L
             "baseRef": { "type": "string" },
             "branch": { "type": "string" },
             "name": { "type": "string" },
+            "useExistingBranch": { "type": "boolean" },
         }),
         &["projectId"],
     )

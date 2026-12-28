@@ -222,6 +222,23 @@ pub async fn cleanup_done_with_teardown(
     Ok((outcome, teardown_warning))
 }
 
+// Worktree aberto pelo usuário não é de card nenhum: a marca, no diretório git dele, o tira da varredura.
+const MANUAL_MARKER: &str = "vokia-manual";
+
+async fn marker_path(git_path: &Path, worktree_path: &Path) -> Result<PathBuf, WorktreeError> {
+    let admin = git(git_path, worktree_path, &["rev-parse", "--absolute-git-dir"]).await?;
+    Ok(PathBuf::from(admin).join(MANUAL_MARKER))
+}
+
+pub async fn mark_manual(worktree_path: &Path) -> Result<(), WorktreeError> {
+    let marker = marker_path(&find_git()?, worktree_path).await?;
+    std::fs::write(marker, "").map_err(|error| WorktreeError::Io(error.to_string()))
+}
+
+async fn is_manual(git_path: &Path, worktree_path: &Path) -> bool {
+    marker_path(git_path, worktree_path).await.is_ok_and(|marker| marker.is_file())
+}
+
 // Varredura de worktrees mortos: poda referências órfãs no git e limpa pastas cujo card já foi concluído, arquivado ou removido.
 pub async fn sweep_dead_worktrees(
     project_dir: &Path,
@@ -250,7 +267,7 @@ pub async fn sweep_dead_worktrees(
         let Some(name) = entry.file_name().to_str().map(str::to_string) else {
             continue;
         };
-        if active_safe.contains(&name) {
+        if active_safe.contains(&name) || is_manual(&git_path, &path).await {
             continue;
         }
         if matches!(cleanup_done(project_dir, worktrees_root, &name).await, Ok(CleanupOutcome::Removed)) {

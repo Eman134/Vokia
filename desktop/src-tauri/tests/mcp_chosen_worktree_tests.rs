@@ -1,7 +1,6 @@
 // O worktree escolhido no composer é a pasta em que o agente realmente roda: a CLI falsa anota onde foi aberta.
 use std::fs;
 use std::path::{Path, PathBuf};
-use std::sync::atomic::{AtomicU64, Ordering};
 use std::time::{Duration, Instant};
 
 use serde_json::{json, Value};
@@ -16,8 +15,6 @@ const WORKTREE_SUFFIX: &str = "-wt-chosen";
 const DELEGATE_MARKER: &str = "delegar.flag";
 const TURN_TIMEOUT: Duration = Duration::from_secs(20);
 const QUIET_PERIOD: Duration = Duration::from_secs(1);
-// Sem runId o turno roda dentro da chamada MCP e estoura a pilha da thread em build de debug.
-static NEXT_RUN: AtomicU64 = AtomicU64::new(1);
 
 fn cwd_recording_cli() -> FakeCli {
     let answer = |text: &str| json!({ "type": "result", "subtype": "success", "result": text, "is_error": false }).to_string();
@@ -59,7 +56,7 @@ impl Turns {
     }
 
     fn send(&self, extra: Value) -> Result<Value, String> {
-        let mut arguments = json!({ "projectId": self.scenario.project_id, "to": AGENT, "text": "Oi", "runId": NEXT_RUN.fetch_add(1, Ordering::SeqCst) });
+        let mut arguments = json!({ "projectId": self.scenario.project_id, "to": AGENT, "text": "Oi" });
         for (key, value) in extra.as_object().expect("objeto") {
             arguments[key] = value.clone();
         }

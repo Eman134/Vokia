@@ -407,6 +407,7 @@
     "broadcastRule": "Pedido a todos os agentes: uma só delegação com agent \"todos\"; o app envia a cada um. Não passe pelo líder."
   },
   "flowError": {
+    "task": "A execução do agente foi interrompida: {error}",
     "emit": "Não foi possível emitir o evento: {error}",
     "cachePoisoned": "O cache de variáveis ficou inconsistente após uma falha anterior.",
     "queuePoisoned": "A fila de pedidos ficou inconsistente após uma falha anterior.",
