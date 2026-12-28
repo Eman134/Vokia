@@ -206,6 +206,7 @@ impl Db {
                 tabs: Some(source.tabs),
                 author: source.author,
                 group_id: source.group_id,
+                origin_room_id: None,
             },
         )
     }

@@ -984,7 +984,7 @@
     "assigneeLabel": "Responsável pela edição",
     "editPlaceholder": "O que mudar em {layer}?",
     "sendEdit": "Enviar",
-    "sentToAssignee": "Pedido para {agent} sobre {layer} preparado na conversa.",
+    "sentToAssignee": "Pedido enviado para {agent} sobre {layer}.",
     "zoomIn": "Aumentar zoom",
     "zoomOut": "Diminuir zoom",
     "toolInteract": "Interagir (o botão direito seleciona)",
@@ -1059,6 +1059,7 @@
     "menuComment": "Comentar",
     "request": {
       "untitled": "Protótipo",
+      "changeTag": "Alteração protótipo {title}",
       "element": "{'@'}{agent} no protótipo {link}: {prompt}\n\n{targets}",
       "canvas": "{'@'}{agent} no protótipo {link}: {prompt}",
       "bar": "No protótipo {link}: {prompt}",

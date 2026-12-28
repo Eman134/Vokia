@@ -1,3 +1,4 @@
+import { prototypeRequestBlock } from '../team/message/prototypeRequestBlock'
 import type { VoiceCallNote } from '../team/message/voiceCallBlock'
 import type { ComposerTranslation } from 'vue-i18n'
 import { t as globalT } from '../../i18n'
@@ -178,7 +179,16 @@ export function prototypeBarRoute(
   if (!target || !to) return null
   const link = artifactLink(target.documentId, target.title)
   const targets = describeTargets(elements, area)
-  if (targets) return { to, body: globalT('prototype.request.barSelection', { link, targets, prompt: body }) }
+  if (targets) {
+    return {
+      to,
+      body: globalT('prototype.request.barSelection', {
+        link,
+        targets: prototypeRequestBlock(target.documentId, target.title, targets),
+        prompt: body,
+      }),
+    }
+  }
   return { to, body: globalT('prototype.request.bar', { link, prompt: body }) }
 }
 

@@ -27,6 +27,8 @@ export interface PrototypeBarTarget {
   documentId: string
   title: string
   assignee: Agent | null
+  itemId?: string | null
+  originRoomId?: string | null
 }
 
 export const ZOOM_MIN = 0.05
@@ -46,6 +48,8 @@ export const usePrototypeEditor = defineStore('prototypeEditor', () => {
   const attachedPlacement = ref<PrototypePlacement | null>(null)
   const documentId = ref<string | null>(null)
   const documentTitle = ref('')
+  const originItemId = ref<string | null>(null)
+  const originRoomId = ref<string | null>(null)
   // Projeto a que o protótipo aberto pertence (o selecionado ao abri-lo); serve de fallback para o trilho de páginas.
   const projectId = ref<number | null>(null)
   // Quem criou ou alterou por último; o canvas mantém isto em dia.
@@ -81,18 +85,34 @@ export const usePrototypeEditor = defineStore('prototypeEditor', () => {
   const mainDocumentId = computed(() => (attachedPlacement.value === 'main' ? documentId.value : null))
   const inPanel = computed(() => attachedPlacement.value === 'panel')
   const barTarget = computed<PrototypeBarTarget | null>(() =>
-    active.value && documentId.value ? { documentId: documentId.value, title: documentTitle.value, assignee: assignee.value } : null,
+    active.value && documentId.value
+      ? {
+          documentId: documentId.value,
+          title: documentTitle.value,
+          assignee: assignee.value,
+          itemId: originItemId.value,
+          originRoomId: originRoomId.value,
+        }
+      : null,
   )
 
   function attach(
     id: symbol,
     handlers: PrototypeEditorActions,
-    target: { placement: PrototypePlacement; documentId: string; title: string },
+    target: {
+      placement: PrototypePlacement
+      documentId: string
+      title: string
+      itemId?: string | null
+      originRoomId?: string | null
+    },
   ): void {
     attachedId.value = id
     attachedPlacement.value = target.placement
     documentId.value = target.documentId
     documentTitle.value = target.title
+    originItemId.value = target.itemId ?? null
+    originRoomId.value = target.originRoomId ?? null
     projectId.value = projects.selected?.id ?? null
     actions.value = handlers
   }
@@ -104,6 +124,8 @@ export const usePrototypeEditor = defineStore('prototypeEditor', () => {
     attachedPlacement.value = null
     documentId.value = null
     documentTitle.value = ''
+    originItemId.value = null
+    originRoomId.value = null
     projectId.value = null
     assignee.value = null
     actions.value = null

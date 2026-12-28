@@ -70,6 +70,8 @@ export function useCallTarget(roomCwd: () => string | null) {
           documentId: prototype.documentId,
           title: prototype.title,
           itemId: prototype.assignee ? undefined : null,
+          originItemId: prototype.itemId ?? null,
+          originRoomId: prototype.originRoomId ?? null,
         },
       }
     }

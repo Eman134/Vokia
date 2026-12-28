@@ -6,6 +6,8 @@ import { extractAttachments } from '../../attachments/attachmentBlock'
 import AttachmentPreviewList from '../../attachments/AttachmentPreviewList.vue'
 import { findAgentMentions } from '../../team/agentMentions'
 import MarkdownText from '../../team/MarkdownText.vue'
+import { splitPrototypeRequest } from '../../team/message/prototypeRequestBlock'
+import PrototypeRequestChip from '../../team/message/PrototypeRequestChip.vue'
 import { splitVoiceCall } from '../../team/message/voiceCallBlock'
 import { useRoster } from '../../team/useRoster'
 import type { PendingEphemeralTurn, QueuedEphemeralMessage } from './ephemeralTurnState'
@@ -33,7 +35,8 @@ const queuedParts = computed(
       props.queuedMessages.map((item) => {
         const split = extractAttachments(item.text, { keepMarkers: true })
         const { text } = splitVoiceCall(split.text)
-        return [item.id, { text, attachments: split.attachments }]
+        const { text: displayText, prototype } = splitPrototypeRequest(text)
+        return [item.id, { text: displayText, prototype, attachments: split.attachments }]
       }),
     ),
 )
@@ -85,10 +88,20 @@ function targetNameOf(item: QueuedEphemeralMessage): string {
         </button>
         <div class="flex min-w-0 flex-col items-end gap-1">
           <div
-            v-if="queuedParts.get(item.id)!.text"
+            v-if="queuedParts.get(item.id)!.prototype || queuedParts.get(item.id)!.text"
             class="rounded-md border border-dashed border-line bg-surface px-3.5 py-2 text-body text-muted"
           >
+            <div v-if="queuedParts.get(item.id)!.prototype" class="flex flex-wrap items-start gap-1.5">
+              <PrototypeRequestChip :prototype="queuedParts.get(item.id)!.prototype!" class="mt-0.5 shrink-0" />
+              <MarkdownText
+                v-if="queuedParts.get(item.id)!.text"
+                :text="queuedParts.get(item.id)!.text"
+                :attachments="queuedParts.get(item.id)!.attachments"
+                agent-mentions
+              />
+            </div>
             <MarkdownText
+              v-else
               :text="queuedParts.get(item.id)!.text"
               :attachments="queuedParts.get(item.id)!.attachments"
               agent-mentions

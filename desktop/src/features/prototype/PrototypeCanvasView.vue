@@ -1,14 +1,14 @@
 <script setup lang="ts">
 import { computed, nextTick, onBeforeUnmount, onMounted, ref, toRef, watch } from 'vue'
 import { useI18n } from 'vue-i18n'
-import { useNavigation } from '../../shell/useNavigation'
-import type { ArtifactDocument } from '../artifacts/artifactApi'
-import { useBacklog } from '../backlog/useBacklog'
 import { useProjects } from '../projects/useProjects'
 import { composerDraftKey, useConversationDrafts } from '../team/useConversationDrafts'
 import { useFeed } from '../team/useFeed'
 import { useRoster } from '../team/useRoster'
-import { agentRequestMessage, prototypeCardRequest } from './prototypeAgentRequest'
+import type { ArtifactDocument } from '../artifacts/artifactApi'
+import { useBacklog } from '../backlog/useBacklog'
+import { prototypeBarRoute, prototypeCardRequest } from './prototypeAgentRequest'
+import { sendPrototypeRequest } from './prototypeThread'
 import PrototypeCodeDrawer from './PrototypeCodeDrawer.vue'
 import PrototypeComparePane from './PrototypeComparePane.vue'
 import PrototypeContextMenu, { type PrototypeMenuItem } from './PrototypeContextMenu.vue'
@@ -48,7 +48,6 @@ const roster = useRoster()
 const feed = useFeed()
 const drafts = useConversationDrafts()
 const backlog = useBacklog()
-const navigation = useNavigation()
 const editor = usePrototypeEditor()
 const prefs = useAppPreferences()
 
@@ -123,21 +122,32 @@ function frameStyle(frameId: string): Record<string, string> {
 }
 
 function sendToAgent(prompt: string): void {
-  const agentName = assignee.value ? roster.nameOf(assignee.value) : null
+  const agentId = assignee.value
+  const agentName = agentId ? roster.nameOf(agentId) : null
   const layer = selection.layerId.value
-  if (!layer || !agentName) return
-  const text = agentRequestMessage(t, {
-    agentName,
-    documentId: props.document.id,
-    documentTitle: props.document.title,
-    elements: targets.value,
-    area: areaTarget.value,
+  const projectId = projects.selected?.id
+  if (!layer || !agentId || !agentName || projectId === undefined) return
+  const route = prototypeBarRoute(
+    { documentId: props.document.id, title: props.document.title, assignee: agentId },
+    null,
     prompt,
-  })
-  drafts.setText(composerDraftKey('conversation', projects.selected?.id ?? null, feed.screen), text)
-  feed.notify(t('prototype.sentToAssignee', { agent: agentName, layer }))
+    targets.value,
+    areaTarget.value,
+  )
+  if (!route) return
   selection.clear()
-  navigation.openConversation()
+  feed.notify(t('prototype.sentToAssignee', { agent: agentName, layer }))
+  void sendPrototypeRequest(
+    {
+      projectId,
+      documentId: props.document.id,
+      title: props.document.title,
+      agent: route.to,
+      itemId: props.document.itemId ?? null,
+      originRoomId: props.document.originRoomId ?? null,
+    },
+    route.body,
+  )
 }
 
 async function addComment(text: string): Promise<void> {
@@ -252,14 +262,23 @@ function attachEditor(): void {
       closeEditBox: selection.clear,
       exportZip: () => void actions.exportZip(),
     },
-    { placement: props.placement, documentId: props.document.id, title: props.document.title },
+    {
+      placement: props.placement,
+      documentId: props.document.id,
+      title: props.document.title,
+      itemId: props.document.itemId ?? null,
+      originRoomId: props.document.originRoomId ?? null,
+    },
   )
 }
 onMounted(() => {
   attachEditor()
   fitWhenLaidOut()
 })
-watch(() => [props.document.id, props.document.title], attachEditor)
+watch(
+  () => [props.document.id, props.document.title, props.document.itemId, props.document.originRoomId],
+  attachEditor,
+)
 watch(() => props.document.id, fitWhenLaidOut)
 watch([assignee, () => editor.active], () => (editor.assignee = assignee.value), { immediate: true })
 watch(targets, (elements) => (editor.selectedElements = elements), { immediate: true })

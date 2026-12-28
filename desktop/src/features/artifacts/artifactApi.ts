@@ -60,7 +60,8 @@ export interface ArtifactSummary {
   sourceUrl?: string
   tags: string[]
   author?: string
-  itemId?: string
+  itemId?: string | null
+  originRoomId?: string | null
   groupId?: string
   updatedAt: number
   archivedAt?: number | null
@@ -96,6 +97,8 @@ export interface ArtifactDocument {
   tags: string[]
   tabs?: ArtifactTab[]
   author?: string
+  itemId?: string | null
+  originRoomId?: string | null
   groupId?: string
   createdAt: number
   updatedAt: number

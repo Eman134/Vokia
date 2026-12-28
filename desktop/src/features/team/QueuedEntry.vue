@@ -12,6 +12,8 @@ import UiButton from '../../ui/UiButton.vue'
 import { USER_BUBBLE_CLASSES } from '../../ui/handDrawn'
 import UserAvatar from '../profile/UserAvatar.vue'
 import { useUserProfile } from '../profile/useUserProfile'
+import { splitPrototypeRequest } from './message/prototypeRequestBlock'
+import PrototypeRequestChip from './message/PrototypeRequestChip.vue'
 import { withoutVoiceCall } from './message/voiceCallBlock'
 
 const USER_AVATAR_SIZE = 28
@@ -27,6 +29,7 @@ const feed = useFeed()
 // Na thread do próprio card o vínculo é óbvio; nas demais telas o link diz de qual card é o pedido.
 const showsCard = computed(() => props.request.itemId !== undefined && !(feed.screen.kind === 'thread' && feed.screen.itemId === props.request.itemId))
 const position = computed(() => requests.projectQueue.filter((queued) => (queued.target ?? queued.to) === recipient.value).findIndex((queued) => queued.id === props.request.id) + 1)
+const display = computed(() => splitPrototypeRequest(withoutVoiceCall(props.request.text)))
 </script>
 
 <template>
@@ -46,7 +49,11 @@ const position = computed(() => requests.projectQueue.filter((queued) => (queued
         <p
           :class="['wrap-break-word whitespace-pre-wrap px-3 py-1.5 text-control text-muted opacity-70', USER_BUBBLE_CLASSES]"
         >
-          {{ withoutVoiceCall(request.text) }}
+          <span v-if="display.prototype" class="flex flex-wrap items-start gap-1.5">
+            <PrototypeRequestChip :prototype="display.prototype" class="mt-0.5 shrink-0" />
+            <span v-if="display.text">{{ display.text }}</span>
+          </span>
+          <template v-else>{{ display.text }}</template>
         </p>
         <div class="flex gap-1">
           <UiButton

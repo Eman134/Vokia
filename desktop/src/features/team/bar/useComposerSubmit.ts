@@ -36,8 +36,9 @@ import { useArtifacts } from '../../artifacts/useArtifacts'
 import { expandDraftTokens } from '../draftTokens'
 import { GENERAL_CHANNEL_ID } from '../../channels/channelRouting'
 import { prototypeBarRoute } from '../../prototype/prototypeAgentRequest'
-import { ensurePrototypeThread } from '../../prototype/prototypeThread'
+import { resolvePrototypeRouteTarget } from '../../prototype/prototypeThread'
 import { usePrototypeEditor } from '../../prototype/usePrototypeEditor'
+import { useEphemeral } from '../../workHub/ephemeral/useEphemeral'
 import { quoteBlock } from '../quote'
 
 const QUOTE_MAX_LINES = 12
@@ -258,21 +259,31 @@ export function useComposerSubmit(scope: ComposerScope = 'bar') {
       : null
     let resolvedChannelId: number | null | undefined = destination.channelId
     let resolvedItemId: string | null | undefined = destination.itemId
+    let resolvedRoomId: string | null = null
     let to = destination.to
     if (prototypeRoute && prototypeTarget) {
       to = prototypeRoute.to
       const projectId = projects.selected?.id
-      const threadId =
+      const routeDestination =
         projectId !== undefined
-          ? await ensurePrototypeThread({
+          ? await resolvePrototypeRouteTarget({
               projectId,
               documentId: prototypeTarget.documentId,
               title: prototypeTarget.title,
               agent: prototypeRoute.to,
+              itemId: prototypeTarget.itemId,
+              originRoomId: prototypeTarget.originRoomId,
             })
-          : null
-      resolvedItemId = threadId ?? undefined
-      resolvedChannelId = threadId ? undefined : (destination.channelId ?? GENERAL_CHANNEL_ID)
+          : { kind: 'none' as const }
+      if (routeDestination.kind === 'room') {
+        resolvedRoomId = routeDestination.roomId
+      } else if (routeDestination.kind === 'card') {
+        resolvedItemId = routeDestination.itemId
+        resolvedChannelId = undefined
+      } else {
+        resolvedItemId = undefined
+        resolvedChannelId = destination.channelId ?? GENERAL_CHANNEL_ID
+      }
     }
     const channelId = resolvedChannelId
     const itemId = resolvedItemId
@@ -326,6 +337,11 @@ export function useComposerSubmit(scope: ComposerScope = 'bar') {
     }
     if (resolvedTo) {
       void recordRoutingDecision(rawBody, resolvedTo, true).catch(() => {})
+    }
+    if (resolvedRoomId !== null) {
+      const sent = await useEphemeral().sendDirectNow(resolvedRoomId, finalBody)
+      if (!sent) restore()
+      return
     }
     if (
       !(await requests.send(finalBody, resolvedTo, {

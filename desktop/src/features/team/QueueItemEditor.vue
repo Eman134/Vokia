@@ -2,6 +2,7 @@
 import { onMounted, ref } from 'vue'
 import { useI18n } from 'vue-i18n'
 import { useRequests, type QueuedRequest } from './useRequests'
+import { splitPrototypeRequest } from './message/prototypeRequestBlock'
 import { splitVoiceCall } from './message/voiceCallBlock'
 import UiButton from '../../ui/UiButton.vue'
 
@@ -11,13 +12,14 @@ const { t } = useI18n()
 
 const requests = useRequests()
 const spoken = splitVoiceCall(props.request.text)
-const text = ref(spoken.text)
+const prototypeReq = splitPrototypeRequest(spoken.text)
+const text = ref(prototypeReq.text)
 const field = ref<HTMLTextAreaElement | null>(null)
 
 onMounted(() => field.value?.focus())
 
 function save(): void {
-  requests.saveEdit(props.request.id, `${text.value}${spoken.block}`)
+  requests.saveEdit(props.request.id, `${prototypeReq.prefix}${text.value}${prototypeReq.block}${spoken.block}`)
 }
 
 function keep(): void {

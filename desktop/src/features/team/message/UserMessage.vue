@@ -17,6 +17,8 @@ import { INK_FOCUS_CLASSES, USER_BUBBLE_CLASSES } from '../../../ui/handDrawn'
 import MessageActions from './MessageActions.vue'
 import { AVATAR_SIZE, ROW_LIST_CLASSES } from './messageStyle'
 import ProtocolRowLine from './ProtocolRowLine.vue'
+import { splitPrototypeRequest } from './prototypeRequestBlock'
+import PrototypeRequestChip from './PrototypeRequestChip.vue'
 import { splitVoiceCall } from './voiceCallBlock'
 import VoiceCallDetails from './VoiceCallDetails.vue'
 import VoiceCallDivider from './VoiceCallDivider.vue'
@@ -39,6 +41,7 @@ const content = computed(() => {
   const split = extractAttachments(props.message.text, { keepMarkers: true })
   const spoken = splitVoiceCall(split.text)
   const entities = extractEntityCards(spoken.text)
+  const prototypeReq = splitPrototypeRequest(entities.text)
   const cardPaths = new Set(
     entities.cards
       .map((card) => card.filePath)
@@ -49,9 +52,10 @@ const content = computed(() => {
     (attachment) => !cardPaths.has(normalizePathKey(attachment.path)),
   )
   return {
-    text: entities.text,
+    text: prototypeReq.text,
     fullText: split.text,
     voice: spoken.voice,
+    prototype: prototypeReq.prototype,
     attachments: remainingAttachments,
     mentionedAttachments: split.attachments,
     entityCards: entities.cards,
@@ -95,8 +99,12 @@ const runCard = computed(() => {
         <ActivityRow :row="runCard" />
       </ul>
       <ProtocolRowLine v-else-if="protocolRow" :row="protocolRow" :item-id="message.itemId" />
-      <div v-else-if="content.text !== '' || (content.attachments.length === 0 && content.entityCards.length === 0)" :class="[USER_TEXT_CLASSES, USER_BUBBLE_CLASSES]">
-        <MarkdownText :text="content.text" :attachments="content.mentionedAttachments" agent-mentions html-toggle />
+      <div v-else-if="content.prototype || content.text !== '' || (content.attachments.length === 0 && content.entityCards.length === 0)" :class="[USER_TEXT_CLASSES, USER_BUBBLE_CLASSES]">
+        <div v-if="content.prototype" class="flex flex-wrap items-start gap-1.5">
+          <PrototypeRequestChip :prototype="content.prototype" :project-id="message.projectId" class="mt-0.5 shrink-0" />
+          <MarkdownText v-if="content.text !== ''" :text="content.text" :attachments="content.mentionedAttachments" agent-mentions html-toggle />
+        </div>
+        <MarkdownText v-else :text="content.text" :attachments="content.mentionedAttachments" agent-mentions html-toggle />
       </div>
       <VoiceCallDetails
         v-if="content.voice && detailsOpen"

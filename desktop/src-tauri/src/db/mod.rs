@@ -3,6 +3,7 @@ mod agent_sessions;
 mod answered_history;
 mod approvals;
 mod artifact_document_insert;
+mod artifact_document_model;
 mod artifact_documents;
 mod artifact_links;
 mod artifact_groups;

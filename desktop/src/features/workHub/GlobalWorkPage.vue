@@ -4,10 +4,12 @@ import Conversation from '../team/Conversation.vue'
 import ConvertRoomDialog from './ephemeral/ConvertRoomDialog.vue'
 import EphemeralConversation from './ephemeral/EphemeralConversation.vue'
 import RoomSettingsDialog from './ephemeral/RoomSettingsDialog.vue'
+import { useThreadPrototypePanel } from './useThreadPrototypePanel'
 import { useWorkHub } from './useWorkHub'
 
 const navigation = useNavigation()
 const workHub = useWorkHub()
+useThreadPrototypePanel()
 </script>
 
 <template>
