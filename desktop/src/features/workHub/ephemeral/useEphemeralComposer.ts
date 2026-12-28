@@ -43,9 +43,9 @@ export function useEphemeralComposer(params: {
   const artifacts = useArtifacts()
   const roster = useRoster()
   const ephemeral = useEphemeral()
-  const attachments = useComposerAttachments()
 
   const draftKey = computed(() => `ephemeral:${room.value.id}`)
+  const attachments = useComposerAttachments(draftKey)
   const draft = computed<string>({
     get: () => drafts.getText(draftKey.value),
     set: (value) => drafts.setText(draftKey.value, value),
@@ -164,8 +164,9 @@ export function useEphemeralComposer(params: {
       executionMode: executionMode.value,
     }
 
-    drafts.clear(draftKey.value)
-    attachments.take()
+    const originDraftKey = draftKey.value
+    drafts.clear(originDraftKey)
+    attachments.take(originDraftKey)
     pendingQuote.value = null
 
     // Se já houver um turno em andamento nesta thread, enfileira para rodar logo em seguida.

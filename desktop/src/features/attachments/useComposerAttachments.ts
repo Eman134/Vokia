@@ -1,4 +1,4 @@
-import { ref } from 'vue'
+import { computed, ref, toValue, type MaybeRefOrGetter } from 'vue'
 import { t } from '../../i18n'
 import {
   discardAttachment,
@@ -66,65 +66,106 @@ export interface AttachmentBatch {
   attachments: Attachment[]
 }
 
-export function useComposerAttachments() {
+interface DraftAttachmentBucket {
+  attachments: Attachment[]
+  projectId: number | null
+  saving: boolean
+}
+
+const DEFAULT_DRAFT_KEY = 'default'
+const sharedBuckets = ref<Record<string, DraftAttachmentBucket>>({})
+
+function emptyBucket(): DraftAttachmentBucket {
+  return { attachments: [], projectId: null, saving: false }
+}
+
+export function useComposerAttachments(draftKey?: MaybeRefOrGetter<string>) {
   const feed = useFeed()
   const projects = useProjects()
-  const attachments = ref<Attachment[]>([])
-  const projectId = ref<number | null>(null)
-  const saving = ref(false)
+  // Com draftKey, os anexos ficam num registro compartilhado por thread/canal; sem ele, ficam isolados na instância.
+  const buckets = draftKey === undefined ? ref<Record<string, DraftAttachmentBucket>>({}) : sharedBuckets
+  const activeKey = computed(() => (draftKey === undefined ? DEFAULT_DRAFT_KEY : toValue(draftKey)))
+
+  function bucketOf(key: string): DraftAttachmentBucket {
+    return buckets.value[key] ?? emptyBucket()
+  }
+
+  function updateBucket(key: string, next: DraftAttachmentBucket): void {
+    if (next.attachments.length === 0 && next.projectId === null && !next.saving) {
+      if (buckets.value[key] === undefined) return
+      const copy = { ...buckets.value }
+      delete copy[key]
+      buckets.value = copy
+      return
+    }
+    buckets.value = { ...buckets.value, [key]: next }
+  }
+
+  const attachments = computed<Attachment[]>(() => bucketOf(activeKey.value).attachments)
+  const projectId = computed<number | null>(() => bucketOf(activeKey.value).projectId)
+  const saving = computed<boolean>(() => bucketOf(activeKey.value).saving)
 
   // Devolve o projeto onde guardar, ou null (com aviso) quando o lote não pode entrar.
-  function targetProject(incoming: number): number | null {
+  function targetProject(key: string, incoming: number): number | null {
     const selected = projects.selected
     if (selected === null) {
       feed.notify(noProjectNotice())
       return null
     }
-    if (projectId.value !== null && projectId.value !== selected.id) {
-      const owner = projects.projects.find((project) => project.id === projectId.value)
+    const bucket = bucketOf(key)
+    if (bucket.projectId !== null && bucket.projectId !== selected.id) {
+      const owner = projects.projects.find((project) => project.id === bucket.projectId)
       feed.notify(
-        t('attachments.pendingFromOtherProject', { project: owner?.name ?? projectId.value }),
+        t('attachments.pendingFromOtherProject', { project: owner?.name ?? bucket.projectId }),
       )
       return null
     }
-    if (attachments.value.length + incoming > ATTACHMENTS_PER_MESSAGE) {
+    if (bucket.attachments.length + incoming > ATTACHMENTS_PER_MESSAGE) {
       feed.notify(t('attachments.maxPerMessage', { max: ATTACHMENTS_PER_MESSAGE }))
       return null
     }
     return selected.id
   }
 
-  function append(project: number, saved: Attachment[]): void {
+  function append(key: string, project: number, saved: Attachment[]): void {
     if (saved.length === 0) {
       return
     }
-    projectId.value = project
-    attachments.value = [...attachments.value, ...saved]
+    const current = bucketOf(key)
+    updateBucket(key, {
+      ...current,
+      projectId: project,
+      attachments: [...current.attachments, ...saved],
+    })
   }
 
-  async function guard(incoming: number, save: (project: number, sink: Attachment[]) => Promise<void>): Promise<Attachment[]> {
-    if (incoming === 0 || saving.value) {
+  async function guard(
+    incoming: number,
+    save: (project: number, key: string, sink: Attachment[]) => Promise<void>,
+  ): Promise<Attachment[]> {
+    const key = activeKey.value
+    if (incoming === 0 || bucketOf(key).saving) {
       return []
     }
-    const project = targetProject(incoming)
+    const project = targetProject(key, incoming)
     if (project === null) {
       return []
     }
-    saving.value = true
+    updateBucket(key, { ...bucketOf(key), saving: true })
     const saved: Attachment[] = []
     try {
-      await save(project, saved)
+      await save(project, key, saved)
     } catch (error) {
       feed.feed.push({ type: 'error', message: String(error) })
     } finally {
-      append(project, saved)
-      saving.value = false
+      append(key, project, saved)
+      updateBucket(key, { ...bucketOf(key), saving: false })
     }
     return saved
   }
 
   async function addPaths(paths: string[]): Promise<void> {
-    await guard(paths.length, async (project, sink) => {
+    await guard(paths.length, async (project, _key, sink) => {
       sink.push(...(await saveAttachmentFiles(project, paths)))
     })
   }
@@ -138,8 +179,8 @@ export function useComposerAttachments() {
   }
 
   async function addFiles(files: File[]): Promise<Attachment[]> {
-    return guard(files.length, async (project, sink) => {
-      const existingNames = new Set(attachments.value.map((attachment) => attachment.name))
+    return guard(files.length, async (project, key, sink) => {
+      const existingNames = new Set(bucketOf(key).attachments.map((attachment) => attachment.name))
       for (const file of files) {
         const baseName = file.name === '' ? PASTED_IMAGE_NAME : file.name
         const uniqueName = deduplicateFileName(baseName, existingNames)
@@ -151,7 +192,8 @@ export function useComposerAttachments() {
   }
 
   async function remove(id: string): Promise<void> {
-    const owner = projectId.value
+    const key = activeKey.value
+    const owner = bucketOf(key).projectId
     if (owner === null) {
       return
     }
@@ -161,27 +203,44 @@ export function useComposerAttachments() {
       feed.feed.push({ type: 'error', message: String(error) })
       return
     }
-    attachments.value = attachments.value.filter((attachment) => attachment.id !== id)
-    if (attachments.value.length === 0) {
-      projectId.value = null
-    }
+    const current = bucketOf(key)
+    const remaining = current.attachments.filter((attachment) => attachment.id !== id)
+    updateBucket(key, {
+      ...current,
+      attachments: remaining,
+      projectId: remaining.length === 0 ? null : current.projectId,
+    })
   }
 
-  function take(): AttachmentBatch {
+  function take(key: string = activeKey.value): AttachmentBatch {
+    const current = bucketOf(key)
     const batch = {
-      ids: attachments.value.map((attachment) => attachment.id),
-      projectId: projectId.value,
-      attachments: attachments.value,
+      ids: current.attachments.map((attachment) => attachment.id),
+      projectId: current.projectId,
+      attachments: current.attachments,
     }
-    attachments.value = []
-    projectId.value = null
+    updateBucket(key, {
+      ...current,
+      attachments: [],
+      projectId: null,
+    })
     return batch
   }
 
-  function restore(batch: AttachmentBatch): void {
-    attachments.value = batch.attachments
-    projectId.value = batch.projectId
+  function restore(batch: AttachmentBatch, key: string = activeKey.value): void {
+    if (batch.attachments.length === 0) {
+      return
+    }
+    const current = bucketOf(key)
+    if (current.attachments.length > 0) {
+      return
+    }
+    updateBucket(key, {
+      ...current,
+      attachments: [...batch.attachments],
+      projectId: batch.projectId,
+    })
   }
 
-  return { attachments, projectId, saving, pickFiles, addFiles, remove, take, restore }
+  return { draftKey: activeKey, attachments, projectId, saving, pickFiles, addFiles, remove, take, restore }
 }

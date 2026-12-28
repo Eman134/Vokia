@@ -47,8 +47,9 @@ export function useInlineAttachments({ draft, placeCaret, attachments, field, di
     event.preventDefault()
     const start = field.value?.selectionStart ?? draft.value.length
     const end = field.value?.selectionEnd ?? start
+    const originKey = attachments.draftKey.value
     const saved = await attachments.addFiles(files)
-    if (saved.length === 0) return
+    if (saved.length === 0 || attachments.draftKey.value !== originKey) return
     const next = insertAttachmentMarkers(draft.value, start, end, saved)
     draft.value = next.text
     await placeCaret(next.caret)

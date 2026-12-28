@@ -56,13 +56,13 @@ export function useComposerSubmit(scope: ComposerScope = 'bar') {
   const providers = useProviders()
   const draftsStore = useConversationDrafts()
   const deliveryMode = ref<DeliveryMode>('auto')
-  const composerAttachments = useComposerAttachments()
   const projects = useProjects()
   const artifacts = useArtifacts()
 
   const draftKey = computed(() =>
     composerDraftKey(scope, projects.selected?.id, feed.screen),
   )
+  const composerAttachments = useComposerAttachments(draftKey)
   const draft = computed({
     get: () => draftsStore.getText(draftKey.value),
     set: (value: string) => draftsStore.setText(draftKey.value, value),
@@ -287,27 +287,26 @@ export function useComposerSubmit(scope: ComposerScope = 'bar') {
     }
     const channelId = resolvedChannelId
     const itemId = resolvedItemId
-    const pending = draft.value
+    const originDraftKey = draftKey.value
+    const pending = draftsStore.getText(originDraftKey)
     const pendingQuote = requests.pendingQuote
     // O watch do rascunho esvazia as menções confirmadas; guardá-las antes permite restaurá-las na falha.
-    const pendingConfirmed = confirmed.value
-    const batch = composerAttachments.take()
+    const pendingConfirmed = draftsStore.getConfirmed(originDraftKey)
+    const batch = composerAttachments.take(originDraftKey)
     const rawBody = prototypeRoute?.body ?? expandedCommand?.text ?? text
     const finalBody = pendingQuote ? `${quoteBlock(pendingQuote, QUOTE_MAX_LINES)}\n\n${rawBody}` : rawBody
-    draft.value = ''
+    draftsStore.setText(originDraftKey, '')
     requests.clearPendingQuote()
     // A rejeição do comando chega depois do envio: o usuário pode já ter digitado de novo, e isso não se sobrescreve.
     const restore = (): void => {
-      if (draft.value === '') {
-        draft.value = pending
-        confirmed.value = pendingConfirmed
+      if (draftsStore.getText(originDraftKey) === '') {
+        draftsStore.setText(originDraftKey, pending)
+        draftsStore.setConfirmed(originDraftKey, pendingConfirmed)
       }
       if (pendingQuote && requests.pendingQuote === null) {
         requests.requestQuote(pendingQuote)
       }
-      if (composerAttachments.attachments.value.length === 0) {
-        composerAttachments.restore(batch)
-      }
+      composerAttachments.restore(batch, originDraftKey)
     }
     const forceMode = deliveryMode.value === 'auto' ? undefined : deliveryMode.value
     deliveryMode.value = 'auto'
