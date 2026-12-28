@@ -14,9 +14,9 @@ export interface PrototypeRequestSplit {
 const BLOCK_RE = /\s*<!-- vokia:prototype-request:(\{[^\n]*?\}) -->([\s\S]*?)<!-- \/vokia:prototype-request -->/
 const BLOCK_CLOSE = '<!-- /vokia:prototype-request -->'
 const HEADER_PREFIX_RE =
-  /^((?:@[^\s]+\s+)?(?:no protótipo|No protótipo|in prototype|In prototype)\s+\[([^\]]+)\]\(artifact:\/\/([^\s)]+)\):\s*)/
+  /^\s*((?:@[^\s]+\s+)?(?:no protótipo|No protótipo|in prototype|In prototype)\s+\[([^\]]+)\]\(artifact:\/\/([^\s)]+)\):\s*)/
 const LEGACY_TARGET_START_RE =
-  /\n\n(?=(?:Área marcada em |Area marked in |Área livre marcada no canvas: |Free area marked on the canvas: |`[^`]+`(?: \([^)\n]+\))? › `[^`]+`))/
+  /\r?\n[ \t]*\r?\n(?=(?:Área marcada em |Area marked in |Área livre marcada no canvas: |Free area marked on the canvas: |`[^`]+`(?: \([^)\n]+\))? › `[^`]+`))/
 
 function parseHeader(json: string): Pick<PrototypeRequestInfo, 'documentId' | 'title'> | null {
   try {

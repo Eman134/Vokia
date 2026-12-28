@@ -252,7 +252,7 @@ function applySuggestion(prompt: string): void {
     <div class="relative flex min-h-0 flex-1 flex-col">
       <div
         ref="scrollContainer"
-        class="flex min-h-0 flex-1 flex-col overflow-y-auto px-4 py-4"
+        class="flex min-h-0 min-w-0 flex-1 flex-col overflow-x-hidden overflow-y-auto px-3 py-4 sm:px-4"
         @scroll="onScroll"
       >
         <div

@@ -30,7 +30,7 @@ const emit = defineEmits<{ graph: [] }>()
 
 // Limita o comprimento da linha em monitores largos, já que o feed ocupa o painel inteiro.
 const USER_TEXT_CLASSES =
-  'w-fit max-w-[85%] md:max-w-xl lg:max-w-2xl wrap-break-word px-2.5 py-1 text-caption leading-snug'
+  'min-w-0 w-fit max-w-[min(42rem,92%)] sm:max-w-[min(42rem,85%)] overflow-hidden [overflow-wrap:anywhere] px-2.5 py-1 text-caption leading-snug'
 
 const { t } = useI18n()
 const detailsOpen = ref(false)
@@ -100,7 +100,7 @@ const runCard = computed(() => {
       </ul>
       <ProtocolRowLine v-else-if="protocolRow" :row="protocolRow" :item-id="message.itemId" />
       <div v-else-if="content.prototype || content.text !== '' || (content.attachments.length === 0 && content.entityCards.length === 0)" :class="[USER_TEXT_CLASSES, USER_BUBBLE_CLASSES]">
-        <div v-if="content.prototype" class="flex flex-wrap items-start gap-1.5">
+        <div v-if="content.prototype" class="flex min-w-0 max-w-full flex-wrap items-start gap-1.5">
           <PrototypeRequestChip :prototype="content.prototype" :project-id="message.projectId" class="mt-0.5 shrink-0" />
           <MarkdownText v-if="content.text !== ''" :text="content.text" :attachments="content.mentionedAttachments" agent-mentions html-toggle />
         </div>

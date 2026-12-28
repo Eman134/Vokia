@@ -58,7 +58,7 @@ function targetNameOf(item: QueuedEphemeralMessage): string {
     <li
       v-for="item in queuedMessages"
       :key="item.id"
-      class="ml-auto flex max-w-[min(42rem,85%)] flex-col items-end gap-1"
+      class="ml-auto flex w-full min-w-0 max-w-[min(42rem,92%)] sm:max-w-[min(42rem,85%)] flex-col items-end gap-1"
       data-testid="ephemeral-queued-item"
     >
       <div class="flex items-center gap-1.5 text-tiny text-muted">
@@ -74,7 +74,7 @@ function targetNameOf(item: QueuedEphemeralMessage): string {
           <X class="size-3" />
         </button>
       </div>
-      <div class="flex items-center gap-1.5">
+      <div class="flex min-w-0 max-w-full items-center gap-1.5">
         <button
           type="button"
           :class="SEND_NOW_BUTTON_CLASSES"
@@ -89,9 +89,9 @@ function targetNameOf(item: QueuedEphemeralMessage): string {
         <div class="flex min-w-0 flex-col items-end gap-1">
           <div
             v-if="queuedParts.get(item.id)!.prototype || queuedParts.get(item.id)!.text"
-            class="rounded-md border border-dashed border-line bg-surface px-3.5 py-2 text-body text-muted"
+            class="min-w-0 w-fit max-w-full overflow-hidden rounded-md border border-dashed border-line bg-surface px-3 py-2 sm:px-3.5 text-body text-muted [overflow-wrap:anywhere]"
           >
-            <div v-if="queuedParts.get(item.id)!.prototype" class="flex flex-wrap items-start gap-1.5">
+            <div v-if="queuedParts.get(item.id)!.prototype" class="flex min-w-0 max-w-full flex-wrap items-start gap-1.5">
               <PrototypeRequestChip :prototype="queuedParts.get(item.id)!.prototype!" class="mt-0.5 shrink-0" />
               <MarkdownText
                 v-if="queuedParts.get(item.id)!.text"
