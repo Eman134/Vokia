@@ -198,8 +198,6 @@ fn command_of(cfg: &StdioMcpServerConfig) -> tokio::process::Command {
     if let Some(cwd) = &cfg.cwd {
         command.current_dir(cwd);
     }
-    #[cfg(unix)]
-    command.process_group(0);
     command
 }
 

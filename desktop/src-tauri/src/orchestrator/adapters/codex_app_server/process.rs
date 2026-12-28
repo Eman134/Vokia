@@ -132,12 +132,6 @@ pub fn build_app_server_command(
         .stdout(Stdio::piped())
         .stderr(Stdio::piped());
 
-    #[cfg(unix)]
-    {
-        // Coloca o codex app-server em seu próprio process group para encerrar toda a árvore com SIGTERM -> SIGKILL.
-        command.process_group(0);
-    }
-
     command
 }
 

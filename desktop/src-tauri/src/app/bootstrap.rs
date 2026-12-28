@@ -91,6 +91,8 @@ pub(crate) fn setup(app: &mut App) -> Result<(), Box<dyn Error>> {
     crate::pty::manager::spawn_hibernation(app.handle().clone());
     crate::silent_process::spawn_quota_recovery();
     tolerate("setup_tray", shell::setup_tray(app));
+    #[cfg(target_os = "linux")]
+    shell::allow_microphone(app.handle());
     shell::sync_user_attention(app.handle(), false);
     Ok(())
 }

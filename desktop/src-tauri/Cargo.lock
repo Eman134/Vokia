@@ -5784,6 +5784,7 @@ dependencies = [
  "tauri-plugin-updater",
  "tokio",
  "url",
+ "webkit2gtk",
  "webview2-com",
  "which",
  "windows-core",

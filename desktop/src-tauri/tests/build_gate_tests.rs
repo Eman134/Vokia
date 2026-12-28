@@ -3,8 +3,8 @@ use std::sync::Arc;
 use std::time::Duration;
 
 use super::{
-    classify_command, max_concurrent_heavy_builds, should_defer_for_memory_pressure, BuildGate,
-    CommandWeight, MemorySnapshot,
+    classify_command, max_concurrent_heavy_builds, parse_meminfo, should_defer_for_memory_pressure,
+    BuildGate, CommandWeight, MemorySnapshot,
 };
 
 const GB: u64 = 1024 * 1024 * 1024;
@@ -113,4 +113,15 @@ async fn single_slot_gate_serializes_builds_and_releases_on_drop() {
 
     assert_eq!(peak.load(Ordering::SeqCst), 1);
     assert_eq!(gate.active_count(), 0);
+}
+
+// Falhas possíveis: valor em kB lido como bytes; `MemFree` confundido com `MemAvailable`;
+// campo ausente virando zero e travando builds paralelos para sempre.
+#[test]
+fn le_a_memoria_do_proc_meminfo_em_bytes() {
+    let meminfo = "MemTotal:       16384 kB\nMemFree:          128 kB\nMemAvailable:    8192 kB\n";
+    let expected = MemorySnapshot { total_bytes: 16384 * 1024, available_bytes: 8192 * 1024 };
+    assert_eq!(parse_meminfo(meminfo), Some(expected));
+    assert_eq!(parse_meminfo("MemTotal: 16384 kB\n"), None);
+    assert_eq!(parse_meminfo(""), None);
 }

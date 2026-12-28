@@ -211,3 +211,51 @@ jobs:
         env:
           VOKIA_REQUIRE_CLI: '1'
         run: node tests/mcp-vokia-cli-validacao.mjs
+
+  linux:
+    needs: changes
+    if: ${{ !cancelled() && (github.event_name != 'pull_request' || needs.changes.outputs.rust == 'true') }}
+    runs-on: ubuntu-22.04
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 1
+
+      - name: Instalar dependências de sistema do Linux
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y libwebkit2gtk-4.1-dev libayatana-appindicator3-dev librsvg2-dev patchelf xdg-utils xvfb xauth
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+
+      - uses: taiki-e/install-action@nextest
+
+      - uses: Swatinem/rust-cache@v2
+        with:
+          workspaces: desktop/src-tauri
+          shared-key: ci-linux
+          cache-on-failure: true
+
+      - name: Clippy nos binários
+        working-directory: desktop/src-tauri
+        run: cargo clippy --bins
+
+      - name: Compilar vokia-cli para testes
+        working-directory: desktop/src-tauri
+        run: cargo build --bin vokia-cli
+
+      # No Linux os testes que sobem um app exigem display e o GTK só inicializa numa thread por processo:
+      # o nextest roda um processo por teste, e o Xvfb faz as vezes do display.
+      - name: Testes Rust
+        working-directory: desktop/src-tauri
+        run: xvfb-run -a cargo nextest run -E 'not test(live_session)'
+
+      - name: Teste E2E do vokia-cli
+        working-directory: desktop
+        env:
+          VOKIA_REQUIRE_CLI: '1'
+        run: node tests/mcp-vokia-cli-validacao.mjs
+
