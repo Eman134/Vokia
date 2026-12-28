@@ -254,7 +254,7 @@ jobs:
         working-directory: desktop/src-tauri
         env:
           DBUS_SESSION_BUS_ADDRESS: 'disabled:'
-        run: xvfb-run -a cargo nextest run -E 'not test(live_session)'
+        run: xvfb-run -a -s '-screen 0 1280x1024x24 -noreset' cargo nextest run -E 'not test(live_session)'
 
       - name: Teste E2E do vokia-cli
         working-directory: desktop
