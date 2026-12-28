@@ -31,17 +31,6 @@ const FLAG_COMMANDS: &[FlagCommand] = &[
         optional: &[],
     },
     FlagCommand {
-        cli: "update-card",
-        tool: "update_card",
-        required: &[("--id", "id")],
-        optional: &[
-            ("--title", "title"),
-            ("--description", "description"),
-            ("--effort", "effort"),
-            ("--execution-style", "execution_style"),
-        ],
-    },
-    FlagCommand {
         cli: "add-label",
         tool: "backlog_add_label",
         required: &[ITEM_ID, ("--label", "label")],

@@ -93,7 +93,7 @@ function clearAll() {
       </label>
       <button
         type="button"
-        class="h-8 rounded-md border border-line bg-surface px-3 text-control text-ink"
+        class="h-8 cursor-pointer rounded-md border border-line bg-surface px-3 text-control text-ink hover:bg-hover"
         @click="clearAll"
       >
         {{ t('identities.library.clear') }}

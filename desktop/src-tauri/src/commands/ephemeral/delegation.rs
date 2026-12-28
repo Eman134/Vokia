@@ -14,6 +14,7 @@ use crate::orchestrator::ephemeral_delegation_gate::{
     validate_delegation, DelegationCheckInput, DelegationSource,
 };
 use crate::orchestrator::ephemeral_routing::{extract_text_delegation, resolve_member, ResolvedMember};
+use crate::orchestrator::ephemeral_runtime::stop_ephemeral_turn;
 use crate::orchestrator::ephemeral_turn::{run_ephemeral_turn, EphemeralTurnOutput};
 
 use super::room_turn::{RoomTurn, USER};
@@ -111,6 +112,15 @@ fn format_replies_block(replies: &[(String, String)]) -> String {
         .join("\n\n")
 }
 
+async fn abort_delegation_batch(
+    room_id: &str,
+    branches: &mut JoinSet<Result<EphemeralTurnOutput, String>>,
+) {
+    stop_ephemeral_turn(room_id);
+    branches.abort_all();
+    while branches.join_next().await.is_some() {}
+}
+
 impl RoomTurn<'_> {
     // Devolve o que cada agente respondeu. Quem falha também aparece: some calado, o usuário e a síntese achariam que
     // todos responderam. Sub-delegações feitas por qualquer ramo também são executadas antes de devolver à síntese.
@@ -135,7 +145,10 @@ impl RoomTurn<'_> {
             let announces = delegations.len() == 1;
             let history = self.current_history()?;
             for (target, request) in delegations {
-                self.post(&from.agent_id, &target, &request, None)?;
+                if let Err(error) = self.post(&from.agent_id, &target, &request, None) {
+                    abort_delegation_batch(&self.room.id, &mut branches).await;
+                    return Err(error);
+                }
                 let member = resolve_member(&target, &self.room, self.team.as_ref(), Some(self.db));
                 let mut turn = self.request_for(member.clone(), announces);
                 turn.prompt = delegated_prompt(self.locale, &from.agent_name, &request, &self.user_text);
@@ -164,8 +177,13 @@ impl RoomTurn<'_> {
                     agent_id: member.agent_id.clone(),
                 };
                 let _ = self.app.emit(EPHEMERAL_BRANCH_FINISHED_EVENT, finished);
-                if let Some((speaker_name, text)) = self.settle_branch(&member, result, depth).await? {
-                    replies.push((speaker_name, text));
+                match self.settle_branch(&member, result, depth).await {
+                    Ok(Some((speaker_name, text))) => replies.push((speaker_name, text)),
+                    Ok(None) => {}
+                    Err(error) => {
+                        abort_delegation_batch(&self.room.id, &mut branches).await;
+                        return Err(error);
+                    }
                 }
             }
             Ok(replies)

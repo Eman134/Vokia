@@ -21,6 +21,10 @@
       "artifactStep": "3. Artifacts",
       "artifactDesc": "Code & plans delivered"
     },
+    "flowSteps": {
+      "doneSuffix": " · done",
+      "currentSuffix": " · now"
+    },
     "emptySuggestions": {
       "createCardTitle": "Create task card",
       "createCardPrompt": "Create a card to implement ",

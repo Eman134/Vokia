@@ -14,16 +14,20 @@ interface RoomTurn {
 export async function submitRoomTurn({ room, text, target, options }: RoomTurn): Promise<boolean> {
   const ephemeral = useEphemeral()
   let roomId = room.id
-  ephemeral.startPendingTurn(roomId, text, target)
+  const runId = ephemeral.startPendingTurn(roomId, text, target)
   try {
     const persistedId = await useWorkHub().persistRoom(room)
     ephemeral.transferPendingTurn(roomId, persistedId)
     roomId = persistedId
+  } catch (error) {
+    ephemeral.clearPendingTurn(roomId, runId)
+    ephemeral.setError(roomId, String(error))
+    return false
+  }
+  try {
     const result = await ephemeral.sendTurn(roomId, text, options, target)
     return !result.error
-  } catch (error) {
-    ephemeral.clearPendingTurn(roomId)
-    ephemeral.setError(roomId, String(error))
+  } catch {
     return false
   }
 }

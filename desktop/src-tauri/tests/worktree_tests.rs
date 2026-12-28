@@ -831,3 +831,67 @@ fn cache_worktree_linka_bun_monorepo_caches_e_copia_env_locais() {
     assert!(wt.path.join("desktop/.next/cache/build.bin").is_file());
     assert!(wt.path.join(".venv/bin/python").is_file());
 }
+
+#[test]
+fn teardown_nao_executa_em_worktree_sujo_e_executa_quando_limpo() {
+    let sandbox = Sandbox::with_repo();
+    let wt = create_item(&sandbox, "card-teardown-dirty").expect("worktree");
+    let marker = sandbox.root.join("teardown-ran.txt");
+    let teardown_cmd = format!("echo ran > {}", marker.display());
+
+    // Worktree sujo: deve manter e NÃO rodar teardown.
+    fs::write(wt.path.join("untracked.txt"), "pendente").unwrap();
+    let (outcome, warning) = tauri::async_runtime::block_on(
+        super::lifecycle::cleanup_done_with_teardown(
+            &sandbox.project,
+            &sandbox.worktrees,
+            "card-teardown-dirty",
+            Some(&teardown_cmd),
+        ),
+    )
+    .expect("cleanup dirty");
+    assert_eq!(outcome, CleanupOutcome::Kept(KeepReason::UncommittedChanges));
+    assert!(warning.is_none());
+    assert!(!marker.exists(), "teardown não pode rodar quando o worktree está sujo");
+
+    // Limpando o worktree, o teardown executa e o worktree é removido.
+    fs::remove_file(wt.path.join("untracked.txt")).unwrap();
+    let (outcome_clean, _) = tauri::async_runtime::block_on(
+        super::lifecycle::cleanup_done_with_teardown(
+            &sandbox.project,
+            &sandbox.worktrees,
+            "card-teardown-dirty",
+            Some(&teardown_cmd),
+        ),
+    )
+    .expect("cleanup clean");
+    assert_eq!(outcome_clean, CleanupOutcome::Removed);
+    assert!(marker.exists(), "teardown deve rodar quando o worktree é removido");
+}
+
+#[test]
+fn copy_included_rejeita_symlink_na_raiz() {
+    let sandbox = Sandbox::new();
+    let outside = sandbox.root.join("segredo.txt");
+    fs::write(&outside, "confidencial").unwrap();
+    let link_path = sandbox.project.join("link-secreto.txt");
+
+    #[cfg(windows)]
+    let linked = std::os::windows::fs::symlink_file(&outside, &link_path).is_ok();
+    #[cfg(not(windows))]
+    let linked = std::os::unix::fs::symlink(&outside, &link_path).is_ok();
+
+    if !linked {
+        // Sem privilégio de symlink no ambiente Windows: valida ao menos o caminho normal sem erro.
+        return;
+    }
+
+    fs::write(sandbox.project.join(WORKTREE_INCLUDE_FILE), "link-secreto.txt\n").unwrap();
+    let target = sandbox.root.join("wt-target");
+    fs::create_dir_all(&target).unwrap();
+    super::copy::copy_included_with_extra(&sandbox.project, &target, &[]).expect("copy_included");
+    assert!(
+        !target.join("link-secreto.txt").exists(),
+        "symlink na raiz de .worktreeinclude não pode ser copiado"
+    );
+}

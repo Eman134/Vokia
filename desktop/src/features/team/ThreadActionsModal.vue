@@ -16,6 +16,7 @@ import UiNotice from '../../ui/UiNotice.vue'
 import { INK_FOCUS_CLASSES } from '../../ui/handDrawn'
 import { useThreadActions } from './useThreadActions'
 import { useDismiss } from '../../ui/useDismiss'
+import { useRestoreFocus } from '../../ui/useRestoreFocus'
 
 defineOptions({ name: 'ThreadActionsModal' })
 
@@ -76,6 +77,7 @@ const emit = defineEmits<{
 }>()
 
 const { t } = useI18n()
+useRestoreFocus(() => props.open)
 const threadActions = useThreadActions()
 
 const mode = ref<ModalMode>('menu')

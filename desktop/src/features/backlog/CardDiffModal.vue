@@ -4,6 +4,7 @@ import { SELECTED_ROW_CLASSES } from '../../ui/handDrawn'
 import { computed, onMounted, onUnmounted, ref, watch } from 'vue'
 import { useI18n } from 'vue-i18n'
 import UiButton from '../../ui/UiButton.vue'
+import { useRestoreFocus } from '../../ui/useRestoreFocus'
 import { createBacklogItem } from './backlogApi'
 import {
   acceptCardReview,
@@ -30,6 +31,7 @@ const emit = defineEmits<{
 }>()
 
 const { t } = useI18n()
+useRestoreFocus(() => props.open)
 
 const scope = ref<DiffScope>('card')
 const report = ref<CardDiffReport | null>(null)

@@ -28,7 +28,7 @@ const COPY_CODE_SELECTOR = '[data-copy-code]'
 const CHECK_INDEX_ATTRIBUTE = 'checkIndex'
 const REMOVED_ATTRIBUTE = 'removed'
 const PROSE_CLASSES =
-  'min-w-0 max-w-full [overflow-wrap:anywhere] flex flex-col gap-2 text-control text-ink [&_a]:text-accent [&_a]:underline [&_a]:[overflow-wrap:anywhere] [&_blockquote]:border-l-2 [&_blockquote]:border-line [&_blockquote]:pl-3 [&_blockquote]:text-muted [&_code]:rounded-sm [&_code]:bg-surface-2 [&_code]:px-1 [&_code]:py-0.5 [&_code]:font-mono [&_code]:text-small [&_code]:[overflow-wrap:anywhere] [&_del]:text-muted [&_details]:min-w-0 [&_details]:max-w-full [&_details]:rounded-md [&_details]:border [&_details]:border-line [&_details]:bg-surface-2/40 [&_details]:p-3 [&_em]:italic [&_h1]:border-b [&_h1]:border-line [&_h1]:pb-1.5 [&_h1]:text-2xl [&_h1]:font-bold [&_h2]:mt-2 [&_h2]:border-b [&_h2]:border-line [&_h2]:pb-1 [&_h2]:text-lg [&_h2]:font-semibold [&_h3]:mt-1 [&_h3]:text-base [&_h3]:font-semibold [&_h4]:font-semibold [&_h5]:font-semibold [&_h6]:font-semibold [&_hr]:my-2 [&_hr]:border-line [&_kbd]:inline-flex [&_kbd]:items-center [&_kbd]:gap-1 [&_kbd]:rounded-sm [&_kbd]:border [&_kbd]:border-line [&_kbd]:bg-surface-2 [&_kbd]:px-1.5 [&_kbd]:py-0.5 [&_kbd]:font-mono [&_kbd]:text-small [&_ol]:list-decimal [&_ol]:pl-5 [&_pre]:max-w-full [&_pre]:overflow-x-auto [&_pre]:p-3 [&_pre_code]:bg-transparent [&_pre_code]:p-0 [&_pre_code]:whitespace-pre [&_pre_code]:[overflow-wrap:normal] [&_strong]:font-semibold [&_sub]:text-small [&_sub]:text-muted [&_summary]:cursor-pointer [&_summary]:font-medium [&_sup]:text-small [&_table]:block [&_table]:w-full [&_table]:max-w-full [&_table]:overflow-x-auto [&_table]:border-collapse [&_td]:border [&_td]:border-line [&_td]:px-3 [&_td]:py-1.5 [&_td]:align-top [&_th]:border [&_th]:border-line [&_th]:bg-surface-2 [&_th]:px-3 [&_th]:py-1.5 [&_th]:text-left [&_th]:font-semibold [&_ul]:list-disc [&_ul]:pl-5 [&_[data-code-block]]:min-w-0 [&_[data-code-block]]:max-w-full'
+  'min-w-0 max-w-full [overflow-wrap:anywhere] flex flex-col gap-2 text-control text-ink [&_a]:text-accent [&_a]:underline [&_a]:[overflow-wrap:anywhere] [&_blockquote]:border-l-2 [&_blockquote]:border-line [&_blockquote]:pl-3 [&_blockquote]:text-muted [&_code]:rounded-sm [&_code]:bg-surface-2 [&_code]:px-1 [&_code]:py-0.5 [&_code]:font-mono [&_code]:text-small [&_code]:[overflow-wrap:anywhere] [&_del]:text-muted [&_details]:min-w-0 [&_details]:max-w-full [&_details]:rounded-md [&_details]:border [&_details]:border-line [&_details]:bg-surface-2/40 [&_details]:p-3 [&_em]:italic [&_h1]:border-b [&_h1]:border-line [&_h1]:pb-1.5 [&_h1]:text-page [&_h1]:font-bold [&_h2]:mt-2 [&_h2]:border-b [&_h2]:border-line [&_h2]:pb-1 [&_h2]:text-card-title [&_h2]:font-semibold [&_h3]:mt-1 [&_h3]:text-lead [&_h3]:font-semibold [&_h4]:font-semibold [&_h5]:font-semibold [&_h6]:font-semibold [&_hr]:my-2 [&_hr]:border-line [&_kbd]:inline-flex [&_kbd]:items-center [&_kbd]:gap-1 [&_kbd]:rounded-sm [&_kbd]:border [&_kbd]:border-line [&_kbd]:bg-surface-2 [&_kbd]:px-1.5 [&_kbd]:py-0.5 [&_kbd]:font-mono [&_kbd]:text-small [&_ol]:list-decimal [&_ol]:pl-5 [&_pre]:max-w-full [&_pre]:overflow-x-auto [&_pre]:p-3 [&_pre_code]:bg-transparent [&_pre_code]:p-0 [&_pre_code]:whitespace-pre [&_pre_code]:[overflow-wrap:normal] [&_strong]:font-semibold [&_sub]:text-small [&_sub]:text-muted [&_summary]:cursor-pointer [&_summary]:font-medium [&_sup]:text-small [&_table]:block [&_table]:w-full [&_table]:max-w-full [&_table]:overflow-x-auto [&_table]:border-collapse [&_td]:border [&_td]:border-line [&_td]:px-3 [&_td]:py-1.5 [&_td]:align-top [&_th]:border [&_th]:border-line [&_th]:bg-surface-2 [&_th]:px-3 [&_th]:py-1.5 [&_th]:text-left [&_th]:font-semibold [&_ul]:list-disc [&_ul]:pl-5 [&_[data-code-block]]:min-w-0 [&_[data-code-block]]:max-w-full'
 
 const props = defineProps<{
   text: string
@@ -199,7 +199,7 @@ useRemovedArtifactMarks(root, html, resolvedProjectId)
         data-testid="markdown-html-raw"
         :class="[
           'cursor-pointer rounded-sm px-1.5 py-0.5 font-medium transition-colors',
-          !htmlPreview ? 'bg-surface text-ink shadow-xs' : 'text-muted hover:text-ink',
+          !htmlPreview ? 'bg-surface text-ink shadow-seg' : 'text-muted hover:text-ink',
         ]"
         @click="htmlPreview = false"
       >
@@ -211,7 +211,7 @@ useRemovedArtifactMarks(root, html, resolvedProjectId)
         data-testid="markdown-html-preview"
         :class="[
           'cursor-pointer rounded-sm px-1.5 py-0.5 font-medium transition-colors',
-          htmlPreview ? 'bg-surface text-ink shadow-xs' : 'text-muted hover:text-ink',
+          htmlPreview ? 'bg-surface text-ink shadow-seg' : 'text-muted hover:text-ink',
         ]"
         @click="htmlPreview = true"
       >

@@ -1,6 +1,6 @@
-import { listen } from '@tauri-apps/api/event'
+import { listen, type UnlistenFn } from '@tauri-apps/api/event'
 import { defineStore } from 'pinia'
-import { ref } from 'vue'
+import { onScopeDispose, ref } from 'vue'
 import {
   fetchMcpCatalog,
   fetchMcpConnections,
@@ -43,9 +43,23 @@ export const useMcpConnections = defineStore('mcp-connections', () => {
     view.value = await setMcpProjectEnabled(projectId, id, state)
   }
 
+  let disposed = false
+  let unlisten: UnlistenFn | null = null
+
   void listen('mcp-connections-changed', () => {
     void load()
-  }).catch(() => {})
+  })
+    .then((stop) => {
+      if (disposed) stop()
+      else unlisten = stop
+    })
+    .catch(() => {})
+
+  onScopeDispose(() => {
+    disposed = true
+    unlisten?.()
+    unlisten = null
+  })
 
   return { catalog, view, loaded, error, load, save, remove, setProjectState }
 })

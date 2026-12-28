@@ -286,7 +286,7 @@ async function mentionHoverShot() {
 async function run() {
   mkdirSync(SHOTS_DIR, { recursive: true })
   resetFake()
-  await selectBaseProject(evaluate)
+  await selectBaseProject(evaluate, { composer: false })
   if (await evaluate(`Boolean(document.querySelector('[data-testid="profile-dialog"]'))`)) await click('Agora não')
   await viewport({ width: 1280, height: 800 })
   await onboardingShots()

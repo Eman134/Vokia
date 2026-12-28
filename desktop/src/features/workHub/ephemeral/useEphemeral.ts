@@ -44,6 +44,7 @@ import {
 import { EphemeralQueueGuard } from './ephemeralQueueGuard'
 import { useEphemeralEvents } from './useEphemeralEvents'
 import { useRoomErrors } from './useRoomErrors'
+import { useRoomGitRefs } from './useRoomGitRefs'
 
 // A tela inicial mostra uma conversa que só vai para o banco no primeiro envio.
 export const DRAFT_ROOM_ID = 'draft'
@@ -63,6 +64,7 @@ export const useEphemeral = defineStore('ephemeral', () => {
   const queuedByRoom = ref<Record<string, QueuedEphemeralMessage[]>>({})
   const queueGuard = new EphemeralQueueGuard()
   const { errorByRoom, errorOf, showError, setError, loadErrors, forgetError, transferError } = useRoomErrors()
+  const { gitRefOf, setGitRef, forgetGitRef, transferGitRef } = useRoomGitRefs()
   const loading = ref(false)
   const draftChanges = ref<Partial<EphemeralRoom>>({})
 
@@ -113,6 +115,8 @@ export const useEphemeral = defineStore('ephemeral', () => {
 
   function resetDraft(): void {
     draftChanges.value = {}
+    forgetError(DRAFT_ROOM_ID)
+    forgetGitRef(DRAFT_ROOM_ID)
   }
 
   function pendingOf(roomId: string): PendingEphemeralTurn | undefined {
@@ -420,7 +424,7 @@ export const useEphemeral = defineStore('ephemeral', () => {
     if (!next) return
     queuedByRoom.value = next.nextQueue
     // sendTurn chama startPendingTurn de forma síncrona antes do primeiro await: sem hiato entre fila e pending.
-    void sendTurn(roomId, next.item.text, next.item.options, next.item.target)
+    void sendTurn(roomId, next.item.text, next.item.options, next.item.target).catch(() => {})
   }
 
   async function sendTurn(
@@ -454,10 +458,14 @@ export const useEphemeral = defineStore('ephemeral', () => {
           ? { ...r, lastActivityAt: lastTs, ...(result.roomTitle ? { title: result.roomTitle } : {}) }
           : r,
       )
-      showError(roomId, result.error)
+      if (queueGuard.isCurrent(roomId, runId)) {
+        showError(roomId, result.error)
+      }
       return result
     } catch (error) {
-      setError(roomId, String(error))
+      if (queueGuard.isCurrent(roomId, runId)) {
+        setError(roomId, String(error))
+      }
       throw error
     } finally {
       if (queueGuard.isCurrent(roomId, runId)) {
@@ -495,10 +503,14 @@ export const useEphemeral = defineStore('ephemeral', () => {
           ? { ...r, lastActivityAt: lastTs, ...(result.roomTitle ? { title: result.roomTitle } : {}) }
           : r,
       )
-      showError(roomId, result.error)
+      if (queueGuard.isCurrent(roomId, runId)) {
+        showError(roomId, result.error)
+      }
       return result
     } catch (error) {
-      setError(roomId, String(error))
+      if (queueGuard.isCurrent(roomId, runId)) {
+        setError(roomId, String(error))
+      }
       throw error
     } finally {
       if (queueGuard.isCurrent(roomId, runId)) {
@@ -569,6 +581,10 @@ export const useEphemeral = defineStore('ephemeral', () => {
     isSending,
     errorOf,
     setError,
+    gitRefOf,
+    setGitRef,
+    forgetGitRef,
+    transferGitRef,
     displayMessagesOf,
     startPendingTurn,
     transferPendingTurn,

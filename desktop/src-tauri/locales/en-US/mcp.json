@@ -128,6 +128,8 @@
     "emptyValue": "The value cannot be empty.",
     "nonIntegerValue": "The numeric value must be an integer.",
     "unsupportedValue": "The value must be a text or an integer.",
+    "variableRejected": "Variable rejected: {reasons}.",
+    "variableSaved": "Variable {name} saved.",
     "decisionRegistered": "Decision registered. Finish the reply now.",
     "fastPathRun": "Run anyway",
     "fastPathPromote": "Promote to card",
@@ -269,6 +271,11 @@
       "unblock": "Unblock and retry",
       "skip": "Skip criterion and proceed",
       "stop": "Stop execution"
-    }
+    },
+    "criterionBlocked": "Criterion {criterion} of plan {artifact} marked as blocked: {reason}.",
+    "criterionUnblocked": "Criterion {criterion} of plan {artifact} unblocked.",
+    "criterionUpdated": "Criterion {criterion} of plan {artifact} {mark}.",
+    "missingField": "Artifact operation '{op}' requires field '{field}'.",
+    "unknownOp": "Unknown artifact operation: {op}. Use {ops}."
   }
 }

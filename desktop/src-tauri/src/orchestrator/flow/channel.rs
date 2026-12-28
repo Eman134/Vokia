@@ -44,7 +44,11 @@ pub(super) fn find_channel(
     let mut note = channel_note(&channel.name, &names, &outside, locale);
     let instructions = channel.instructions.trim();
     if !instructions.is_empty() {
-        note.push_str(&format!("\n[Instruções do canal #{}]\n{}", channel.name, instructions));
+        note.push_str(&crate::i18n::format(
+            locale,
+            "orchestrator.channelInstructionsBlock",
+            &[("channel", &channel.name), ("instructions", instructions)],
+        ));
     }
     Some(FoundChannel { id: channel.id, note })
 }

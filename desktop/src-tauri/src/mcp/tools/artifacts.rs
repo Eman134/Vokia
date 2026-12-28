@@ -106,9 +106,14 @@ pub(super) fn set_artifact_criterion(
             .map_err(|error| refusal_or_system(locale, &error))?;
         let reason_label =
             reason.unwrap_or_else(|| i18n::text(locale, "mcpArtifacts.blockedReasonDefault"));
-        let message = format!(
-            "Critério {} do plano {} marcado como bloqueado: {}.",
-            args.criterion_id, args.artifact_id, reason_label
+        let message = i18n::format(
+            locale,
+            "mcpArtifacts.criterionBlocked",
+            &[
+                ("criterion", &args.criterion_id),
+                ("artifact", &args.artifact_id),
+                ("reason", reason_label),
+            ],
         );
         record_backlog_change(app, binding, vec![message.clone()]);
         if let Some(stage_id) = stage {
@@ -145,9 +150,13 @@ pub(super) fn set_artifact_criterion(
                 None,
             )
             .map_err(|error| refusal_or_system(locale, &error))?;
-        let message = format!(
-            "Critério {} do plano {} desbloqueado.",
-            args.criterion_id, args.artifact_id
+        let message = i18n::format(
+            locale,
+            "mcpArtifacts.criterionUnblocked",
+            &[
+                ("criterion", &args.criterion_id),
+                ("artifact", &args.artifact_id),
+            ],
         );
         record_backlog_change(app, binding, vec![message.clone()]);
         if let Some(stage_id) = stage {
@@ -180,9 +189,14 @@ pub(super) fn set_artifact_criterion(
     } else {
         CRITERION_UNDONE.get(locale)
     };
-    let message = format!(
-        "Critério {} do plano {} {mark}.",
-        args.criterion_id, args.artifact_id
+    let message = i18n::format(
+        locale,
+        "mcpArtifacts.criterionUpdated",
+        &[
+            ("criterion", &args.criterion_id),
+            ("artifact", &args.artifact_id),
+            ("mark", mark),
+        ],
     );
     record_backlog_change(app, binding, vec![message.clone()]);
     if let Some(stage_id) = stage {
@@ -211,8 +225,8 @@ pub(super) struct ArtifactArgs {
     expected_updated_at: Option<i64>,
 }
 
-fn missing_artifact_field(op: &str, field: &str) -> String {
-    format!("A operação '{op}' de artefato exige o campo '{field}'.")
+fn missing_artifact_field(locale: i18n::Locale, op: &str, field: &str) -> String {
+    i18n::format(locale, "mcpArtifacts.missingField", &[("op", op), ("field", field)])
 }
 
 fn resolve_artifact_file_path(db: &Db, project_id: i64, raw: Option<String>) -> Option<String> {
@@ -249,7 +263,7 @@ pub(super) fn artifact(app: &AppHandle, binding: &Binding, args: ArtifactArgs) -
     let id = || {
         args.id
             .clone()
-            .ok_or_else(|| missing_artifact_field(op, "id"))
+            .ok_or_else(|| missing_artifact_field(locale, op, "id"))
     };
     match op {
         ARTIFACT_OP_LIST => to_json(
@@ -266,11 +280,11 @@ pub(super) fn artifact(app: &AppHandle, binding: &Binding, args: ArtifactArgs) -
             let kind = args
                 .kind
                 .clone()
-                .ok_or_else(|| missing_artifact_field(op, "kind"))?;
+                .ok_or_else(|| missing_artifact_field(locale, op, "kind"))?;
             let title = args
                 .title
                 .clone()
-                .ok_or_else(|| missing_artifact_field(op, "title"))?;
+                .ok_or_else(|| missing_artifact_field(locale, op, "title"))?;
             let file_path = resolve_artifact_file_path(db, project_id, args.file_path);
             let mut document = db
                 .create_artifact_document(
@@ -326,19 +340,20 @@ pub(super) fn artifact(app: &AppHandle, binding: &Binding, args: ArtifactArgs) -
         ARTIFACT_OP_CHECK => {
             let index = args
                 .index
-                .ok_or_else(|| missing_artifact_field(op, "index"))?;
+                .ok_or_else(|| missing_artifact_field(locale, op, "index"))?;
             let done = args
                 .done
-                .ok_or_else(|| missing_artifact_field(op, "done"))?;
+                .ok_or_else(|| missing_artifact_field(locale, op, "done"))?;
             let document = db
                 .set_artifact_check(project_id, &id()?, index, done)
                 .map_err(|error| refusal_or_system(locale, &error))?;
             notify_artifacts_changed(app, project_id);
             to_json(locale, &document)
         }
-        other => Err(format!(
-            "Operação de artefato desconhecida: {other}. Use {}.",
-            ARTIFACT_OPS.join(", ")
+        other => Err(i18n::format(
+            locale,
+            "mcpArtifacts.unknownOp",
+            &[("op", other), ("ops", &ARTIFACT_OPS.join(", "))],
         )),
     }
 }

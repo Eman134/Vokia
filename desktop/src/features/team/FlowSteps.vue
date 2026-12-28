@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { useI18n } from 'vue-i18n'
 import { useFlow } from './useFlow'
 
 type StepState = 'feita' | 'atual' | 'depois'
@@ -14,6 +15,7 @@ const DOT_CLASSES: Record<StepState, string> = {
   depois: 'border border-line text-muted',
 }
 
+const { t } = useI18n()
 const flow = useFlow()
 
 function stateOf(index: number): StepState {
@@ -26,7 +28,7 @@ function stateOf(index: number): StepState {
 
 function stepTitle(name: string, index: number): string {
   const state = stateOf(index)
-  const suffix = state === 'feita' ? ' · feita' : state === 'atual' ? ' · agora' : ''
+  const suffix = state === 'feita' ? t('team.flowSteps.doneSuffix') : state === 'atual' ? t('team.flowSteps.currentSuffix') : ''
   return `${index + 1}. ${name}${suffix}`
 }
 </script>
@@ -41,7 +43,7 @@ function stepTitle(name: string, index: number): string {
       >
         <button
           type="button"
-          class="flex h-7 max-w-full items-center gap-1.5 rounded-full px-1 text-label transition-colors"
+          class="flex h-7 max-w-full cursor-pointer items-center gap-1.5 rounded-full px-1 text-label transition-colors disabled:cursor-not-allowed"
           :class="[STEP_CLASSES[stateOf(index)], stateOf(index) === 'atual' ? 'min-w-0 pr-3 max-lg:pr-1' : '']"
           :title="stepTitle(name, index)"
           :aria-current="stateOf(index) === 'atual' ? 'step' : undefined"

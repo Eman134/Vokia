@@ -18,8 +18,13 @@ fn command(world: &World, who: &Caller, name: &str, arguments: Value) -> Value {
     serde_json::from_str(text).unwrap_or(Value::Null)
 }
 
-fn room(world: &World) -> String {
-    let draft: NewEphemeralRoom = serde_json::from_value(json!({ "kind": "chat", "title": "Assunto" })).unwrap();
+fn room(world: &World, project_id: i64) -> String {
+    let draft: NewEphemeralRoom = serde_json::from_value(json!({
+        "kind": "chat",
+        "title": "Assunto",
+        "projectId": project_id
+    }))
+    .unwrap();
     world.db().create_ephemeral_room(&draft).unwrap().id
 }
 
@@ -28,7 +33,7 @@ fn erro_da_thread_e_gravado_listado_e_dispensado() {
     let world = world();
     let project = world.project("a");
     let argo = world.agent("argo", "Argo", project);
-    let id = room(&world);
+    let id = room(&world, project);
 
     command(&world, &argo, "set_ephemeral_room_error", json!({ "roomId": id, "message": FAILURE }));
     let listed = command(&world, &argo, "list_ephemeral_room_errors", json!({}));

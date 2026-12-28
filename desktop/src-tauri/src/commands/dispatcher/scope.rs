@@ -18,9 +18,17 @@ pub enum Owner {
     QueuedRequest,
     InterruptedRun,
     LearningSuggestion,
+    EphemeralRoom,
 }
 
 impl Owner {
+    pub(super) fn id_field(self) -> &'static str {
+        match self {
+            Self::EphemeralRoom => "roomId",
+            Self::QueuedRequest | Self::InterruptedRun | Self::LearningSuggestion => "id",
+        }
+    }
+
     // None quando o registro não existe: o próprio comando responde com o erro dele.
     pub(super) fn project_id(self, app: &AppHandle, id: Option<&Value>) -> Result<Option<i64>, String> {
         let state = app.state::<DbState>();
@@ -35,6 +43,9 @@ impl Owner {
             Self::InterruptedRun => number.map_or(Ok(None), |id| db.run_project(id)),
             Self::LearningSuggestion => id.and_then(Value::as_str).map_or(Ok(None), |id| {
                 Ok(db.get_learning_suggestion(id)?.map(|suggestion| suggestion.project_id))
+            }),
+            Self::EphemeralRoom => id.and_then(Value::as_str).map_or(Ok(None), |room_id| {
+                Ok(db.read_ephemeral_room(room_id)?.map(|room| room.project_id.unwrap_or(0)))
             }),
         }
     }

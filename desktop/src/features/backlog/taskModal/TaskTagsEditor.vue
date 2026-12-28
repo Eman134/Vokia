@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import { computed, ref } from 'vue'
 import { useI18n } from 'vue-i18n'
+import { INK_FOCUS_CLASSES } from '../../../ui/handDrawn'
 import UiChip from '../../../ui/UiChip.vue'
 import UiMarker from '../../../ui/UiMarker.vue'
 import type { BacklogItem, BacklogTag } from '../backlogTypes'
@@ -47,7 +48,12 @@ function submitNewTag(): void {
       class="inline-flex items-center gap-1 text-meta whitespace-nowrap"
     >
       {{ tagLabel(tag) }}
-      <button type="button" :aria-label="t('backlog.modal.removeTagAria', { tag: tagLabel(tag) })" @click="removeTag(tag)">×</button>
+      <button
+        type="button"
+        :class="['cursor-pointer rounded-sm px-0.5', INK_FOCUS_CLASSES]"
+        :aria-label="t('backlog.modal.removeTagAria', { tag: tagLabel(tag) })"
+        @click="removeTag(tag)"
+      >×</button>
     </UiMarker>
     <UiChip kind="add" :label="t('backlog.modal.addTagChip')" @press="adding = !adding" />
   </section>

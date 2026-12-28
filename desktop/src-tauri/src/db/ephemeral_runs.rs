@@ -231,6 +231,24 @@ impl Db {
         Ok(rows.collect::<Result<_, _>>()?)
     }
 
+    pub fn read_interrupted_ephemeral_run(
+        &self,
+        room_id: &str,
+    ) -> Result<Option<InFlightEphemeralTurn>, DbError> {
+        let conn = self.read_conn()?;
+        Ok(conn
+            .query_row(
+                "SELECT room_id, text, cwd_override, execution_mode,
+                        agent_id, agent_name, provider_id, model, started_at
+                 FROM ephemeral_runs
+                 WHERE room_id = ?1 AND state = ?2",
+                params![room_id, EPHEMERAL_RUN_INTERRUPTED],
+                run_from_row,
+            )
+            .optional()?)
+    }
+
+    #[cfg_attr(not(test), allow(dead_code))]
     pub fn take_interrupted_ephemeral_run(
         &self,
         room_id: &str,

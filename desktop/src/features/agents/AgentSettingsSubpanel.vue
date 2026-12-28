@@ -2,6 +2,7 @@
 import { nextTick, onMounted, ref, useId } from 'vue'
 import { useI18n } from 'vue-i18n'
 import UiCloseButton from '../../ui/UiCloseButton.vue'
+import { useRestoreFocus } from '../../ui/useRestoreFocus'
 import { trapFocus } from '../backlog/dialogFocus'
 import type { AgentProfile } from '../team/teamApi'
 import { SUBPANEL_VIEWS } from './subpanel/subpanelRegistry'
@@ -21,6 +22,8 @@ const { t } = useI18n()
 const dialogRef = ref<HTMLElement>()
 const closeButtonRef = ref<{ $el: HTMLElement } | null>(null)
 const titleId = useId()
+
+useRestoreFocus()
 
 onMounted(() => {
   void nextTick(() => closeButtonRef.value?.$el.focus())

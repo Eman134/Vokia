@@ -111,7 +111,7 @@ async function copyReference(name: string): Promise<void> {
     <div class="flex flex-col gap-0.5 px-2 pb-3">
       <div v-for="name in assetNames" :key="name" class="flex items-center gap-1 rounded-sm px-1 py-0.5 hover:bg-hover">
         <img v-if="proto.assets[name]?.startsWith('data:image')" :src="proto.assets[name]" alt="" class="size-6 shrink-0 rounded-sm border border-line object-cover" />
-        <span class="min-w-0 flex-1 truncate font-mono text-tiny text-ink">asset:{{ name }}</span>
+        <span class="min-w-0 flex-1 truncate font-mono text-tiny text-ink">{{ t('prototype.assetRef', { name }) }}</span>
         <button type="button" :class="ICON_BUTTON" :title="t('prototype.copyAssetRef')" :aria-label="t('prototype.copyAssetRef')" @click="copyReference(name)">
           <UiIcon :icon="Copy" :size="12" />
         </button>

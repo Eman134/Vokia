@@ -24,7 +24,15 @@ interface ConfettiParticle {
   round: boolean
 }
 
-const COLORS = ['#ef4444', '#3b82f6', '#f59e0b', '#10b981', '#a855f7', '#ec4899', '#06b6d4'] as const
+const COLORS = [
+  'var(--color-project-crimson)',
+  'var(--color-feature-blue)',
+  'var(--color-project-amber)',
+  'var(--color-feature-green)',
+  'var(--color-feature-purple)',
+  'var(--color-project-rose)',
+  'var(--color-project-cyan)',
+] as const
 const BALLOON_COUNT = 14
 const CONFETTI_COUNT = 48
 const CLEAR_AFTER_MS = 3900
@@ -123,7 +131,7 @@ watch(
       <path d="M18 40 Q15 52 19 66" fill="none" stroke="currentColor" stroke-width="1.2" class="text-muted/60" />
       <ellipse cx="18" cy="19" rx="14" ry="17" :fill="balloon.color" />
       <polygon points="15,36 21,36 18,40" :fill="balloon.color" />
-      <ellipse cx="13" cy="12" rx="3.2" ry="5.5" fill="#ffffff" fill-opacity="0.35" transform="rotate(-20 13 12)" />
+      <ellipse cx="13" cy="12" rx="3.2" ry="5.5" fill="var(--color-accent-ink)" fill-opacity="0.35" transform="rotate(-20 13 12)" />
     </svg>
   </div>
   </Teleport>

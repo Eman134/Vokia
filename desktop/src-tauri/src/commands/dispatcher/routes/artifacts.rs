@@ -98,9 +98,6 @@ pub(super) async fn run(call: CommandCall<'_>) -> Result<Value, DispatchError> {
         "prototype_inspect_frame" => {
             json_result(prototype::prototype_inspect_frame_exec(app, parse_args(arguments)?).await)
         }
-        "prototype_submit_inspection" => {
-            json_result(prototype::prototype_submit_inspection_exec(app, parse_args(arguments)?))
-        }
         "prototype_delete_frame" => {
             json_result(prototype::prototype_delete_frame_exec(app, parse_args(arguments)?))
         }

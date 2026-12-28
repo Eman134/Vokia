@@ -7,7 +7,7 @@ use crate::flags::{next_val, unknown_arg_in, JsonInput};
 use crate::text::{t, tf};
 use crate::tool_args::{
     parse_delegate, parse_memory_graph_query, parse_memory_graph_save, parse_request_decision,
-    parse_save_item_plan, parse_set_criterion, parse_set_variable,
+    parse_save_item_plan, parse_set_criterion, parse_set_variable, parse_update_card,
 };
 
 const NO_ARG_COMMANDS: [(&str, &str); 4] = [
@@ -39,6 +39,7 @@ where
         "cmd" => parse_cmd(rest, read_stdin),
         "request-decision" => parse_request_decision(rest),
         "delegate" => parse_delegate(rest),
+        "update-card" => parse_update_card(rest),
         "set-variable" => parse_set_variable(rest),
         "save-item-plan" => parse_save_item_plan(rest, read_stdin),
         "set-criterion" => parse_set_criterion(rest),

@@ -4,6 +4,7 @@ use tauri::{AppHandle, Manager};
 
 use crate::attachments;
 use crate::db::{Db, DbError, DbState, OrchestrationSnapshot, ProjectCardSettings};
+use crate::i18n::{self, locale_from_app};
 use crate::orchestration::worktree_policy::{leader_limit, policy_for_card, should_use};
 use crate::projects::worktree;
 use crate::state::{AppState, RequestContext};
@@ -15,8 +16,6 @@ use super::lifecycle::load_orchestration;
 use super::worktree_context::{resolve_worktree_context, ResolvedWorktree};
 
 const QUICK_RUN_PREFIX: &str = "quick-";
-const WORKTREE_WITHOUT_COMMITS: &str =
-    "O repositório ainda não tem commits; o card roda na pasta do projeto, sem worktree.";
 
 // Card que ainda não tem worktree e cujo líder já usa o máximo dele: o pedido espera.
 pub(super) struct WorktreeWait {
@@ -168,7 +167,8 @@ pub(super) async fn working_dir(
     }
     if !worktree::can_branch(project_dir).await {
         if worktree::is_git_repo(project_dir).await {
-            record_card_activity(app, project_id, item, WORKTREE_WITHOUT_COMMITS);
+            let text = i18n::text(locale_from_app(app), "orchestrator.worktreeWithoutCommits");
+            record_card_activity(app, project_id, item, text);
         }
         return Ok(project_dir.to_path_buf());
     }
@@ -188,7 +188,12 @@ pub(super) async fn working_dir(
     )
     .await
     .map_err(|error| {
-        record_card_activity(app, project_id, item, &format!("Falha no preparo do worktree: {error}"));
+        let text = i18n::format(
+            locale_from_app(app),
+            "orchestrator.worktreePrepareFailed",
+            &[("error", &error.to_string())],
+        );
+        record_card_activity(app, project_id, item, &text);
         FlowError::Worktree(error)
     })?;
     if let Some(db) = db {

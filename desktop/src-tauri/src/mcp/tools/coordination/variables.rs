@@ -10,7 +10,7 @@ use super::super::UNSUPPORTED_VALUE;
 use super::super::VARIABLES_FAILURE;
 use super::args::SetVariableArgs;
 use crate::agents::AgentRegistry;
-use crate::i18n::Locale;
+use crate::i18n::{self, Locale};
 use crate::orchestrator::variables_listing;
 use crate::orchestrator::with_cache;
 use crate::state::AppState;
@@ -50,16 +50,17 @@ pub(in crate::mcp::tools) fn set_variable(
     })
     .map_err(|_| VARIABLES_FAILURE.get(locale).to_string())?;
     if !applied.rejected.is_empty() {
-        return Err(format!(
-            "Variável recusada: {}.",
-            applied.rejected.join("; ")
+        return Err(i18n::format(
+            locale,
+            "mcpResults.variableRejected",
+            &[("reasons", &applied.rejected.join("; "))],
         ));
     }
     let mut slot = binding.slot.lock();
     slot.variables.created_variable |= applied.created_variable;
     slot.variables.changed_value |= applied.changed_value;
     slot.variables.accepted.extend(applied.accepted);
-    Ok(format!("Variável {name} registrada."))
+    Ok(i18n::format(locale, "mcpResults.variableSaved", &[("name", &name)]))
 }
 
 pub(super) fn variable_changes(
