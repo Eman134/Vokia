@@ -70,9 +70,11 @@ const WAIT_CONSOLIDATE_CUES: &[&str] = &[
     "aguardando", "consolidar", "consolidado", "unificar", "resumir", "sintetizar",
     "compilar", "comparar", "juntar as respostas", "depois retorno", "volto com",
     "com o resumo", "em mãos", "quando chegar", "quando receber", "quando responder",
-    "assim que receber", "assim que responder", "assim que chegar",
+    "quando retornar", "retornar,", "depois passo", "depois faço", "depois faco",
+    "assim que receber", "assim que responder", "assim que chegar", "assim que retornar",
     "waiting for", "consolidate", "summarize", "synthesize", "compile the", "once they respond",
-    "once i receive", "once i have", "when it arrives", "when they respond", "as soon as i get",
+    "once i receive", "once i have", "when it arrives", "when they respond", "when they return",
+    "as soon as i get", "once it returns",
 ];
 
 const RETURN_TO_CALLER_CUES: &[&str] = &[

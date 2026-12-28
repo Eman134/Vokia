@@ -56,6 +56,9 @@ const HEAVY_TOKENS: u64 = 160_000;
 // Responde com o título da thread na primeira linha.
 const TITLED: &str = "MARCA_TITULO";
 const TITLED_REPLY: &str = "Revisar notas do projeto";
+// Delega ao Lumen na primeira chamada e conclui ao receber o retorno dos agentes delegados.
+const DELEGATES_LUMEN: &str = "MARCA_DELEGA_LUMEN";
+const SUB_DONE: &str = "Argo consolidou após retorno do Lumen.";
 const BRANCHES: usize = 10;
 const SLOTS: usize = 8;
 const STOP_DEADLINE: Duration = Duration::from_secs(40);
@@ -111,9 +114,15 @@ fn cli_source(log: &std::path::Path) -> String {
     let heavy_result = json!({ "type": "result", "subtype": "success", "result": ANSWER, "is_error": false, "session_id": "sessao-1",
         "usage": { "input_tokens": 10, "cache_read_input_tokens": HEAVY_TOKENS, "output_tokens": 5 } })
     .to_string();
-    let titled = json!({ "type": "result", "subtype": "success", "is_error": false,
-        "result": format!("<thread_title>{TITLED_REPLY}</thread_title>\n{ANSWER}"),
-        "usage": { "input_tokens": 1, "output_tokens": 1 } })
+    let titled = json!({ "type": "result", "subtype": "success", "result": format!("<thread_title>{TITLED_REPLY}</thread_title>\n{ANSWER}"),
+        "is_error": false, "usage": { "input_tokens": 1, "output_tokens": 1 } })
+    .to_string();
+    let delegate_lumen = json!({ "type": "result", "subtype": "success",
+        "result": "Deleguei a correção ao Lumen. Quando o Lumen retornar, finalizo.\n\n@Lumen: Corrija o isolamento de anexos por thread no composer.",
+        "is_error": false, "usage": { "input_tokens": 1, "output_tokens": 1 } })
+    .to_string();
+    let sub_done = json!({ "type": "result", "subtype": "success", "result": SUB_DONE,
+        "is_error": false, "usage": { "input_tokens": 1, "output_tokens": 1 } })
     .to_string();
     format!(
         r#"use std::io::Write;
@@ -154,6 +163,16 @@ fn main() {{
     let model = args.iter().position(|a| a == "--model").and_then(|i| args.get(i + 1)).cloned().unwrap_or_default();
     if model == {LIMITED_MODEL:?} {{ println!("{{}}", {limit:?}); std::process::exit(1); }}
     if all.contains({TITLED:?}) {{ println!("{{}}", {titled:?}); return; }}
+    if all.contains({DELEGATES_LUMEN:?}) {{
+        let mut prompt = String::new();
+        let _ = std::io::stdin().read_line(&mut prompt);
+        if prompt.contains("Respostas dos agentes delegados") {{
+            println!("{{}}", {sub_done:?});
+        }} else {{
+            println!("{{}}", {delegate_lumen:?});
+        }}
+        return;
+    }}
     println!("{{}}", {ok:?});
 }}
 "#
@@ -904,4 +923,36 @@ fn equipe_sem_reserva_pergunta_antes_de_continuar_no_provedor_principal() {
     world.wait_for_call_with(BACKUP_MODEL);
     assert!(world.calls().last().unwrap().contains(&format!("--model {BACKUP_MODEL}")));
     assert!(world.pending_decision().is_none());
+}
+
+#[test]
+fn ramo_delegado_executa_sub_delegacao_e_retoma_chamador() {
+    let world = world();
+    world.agent("argo", BACKUP_MODEL, DELEGATES_LUMEN);
+    world.agent("lumen", BACKUP_MODEL, "");
+    let room = world.room(&["ember", "argo", "lumen"]);
+    let mut turn = RoomTurn::open(
+        world.app.handle(),
+        db(&world.app),
+        &message(&room, "Isole os anexos por thread"),
+    )
+    .unwrap();
+
+    let work = vec![("argo".to_string(), "Investigue e corrija o bug de anexos".to_string())];
+    let replies = run(turn.run_parallel_delegations(work)).unwrap();
+
+    assert_eq!(replies, vec![("argo".to_string(), SUB_DONE.to_string())]);
+    let messages = db(&world.app).list_ephemeral_messages(&room.id, 100).unwrap();
+    assert!(
+        messages.iter().any(|m| m.from_agent == "argo" && m.to_agent == "lumen"),
+        "Argo deve delegar ao Lumen dentro do ramo: {messages:?}"
+    );
+    assert!(
+        messages.iter().any(|m| m.from_agent == "lumen" && m.to_agent == "user" && m.text == ANSWER),
+        "Lumen deve executar e responder na thread: {messages:?}"
+    );
+    assert!(
+        messages.iter().any(|m| m.from_agent == "argo" && m.to_agent == "user" && m.text == SUB_DONE),
+        "Argo deve ser retomado com a resposta do Lumen antes de devolver ao Ember: {messages:?}"
+    );
 }
