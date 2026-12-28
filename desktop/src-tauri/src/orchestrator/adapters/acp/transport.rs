@@ -361,12 +361,7 @@ impl AcpTransport {
         let pid = self.pid.swap(NO_PID, Ordering::SeqCst);
         if pid != NO_PID {
             #[cfg(not(windows))]
-            {
-                let pgid = format!("-{pid}");
-                let _ = std::process::Command::new("kill")
-                    .args(["-TERM", &pgid])
-                    .output();
-            }
+            crate::claude::terminate_process_group(pid);
             kill_process_tree(pid);
         }
     }

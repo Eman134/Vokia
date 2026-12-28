@@ -142,20 +142,10 @@ pub fn terminate_process_tree(pid: u32) {
     if pid == NO_PID {
         return;
     }
-    #[cfg(windows)]
-    {
-        kill_process_tree(pid);
-    }
     #[cfg(not(windows))]
     {
-        let pgid = format!("-{pid}");
-        let _ = std::process::Command::new("kill")
-            .args(["-TERM", &pgid])
-            .output();
+        crate::claude::terminate_process_group(pid);
         std::thread::sleep(Duration::from_millis(UNIX_SIGTERM_GRACE_MS));
-        let _ = std::process::Command::new("kill")
-            .args(["-KILL", &pgid])
-            .output();
-        kill_process_tree(pid);
     }
+    kill_process_tree(pid);
 }

@@ -3,12 +3,13 @@ use std::os::unix::process::CommandExt;
 use std::process::{Command, Stdio};
 use std::time::{Duration, Instant};
 
-use super::kill_process_tree;
+use super::{kill_process_tree, terminate_process_group};
 
 // Falhas possíveis:
 // 1. Só o pid pai morre e o neto segue rodando.
 // 2. Neto reparentado (o intermediário já saiu) escapa da varredura por ppid.
 // 3. Neto que abriu grupo próprio escapa do sinal ao grupo.
+// 4. O sinal ao grupo vira `kill -1` e derruba processos que não são do grupo.
 
 fn alive(pid: u32) -> bool {
     let output = Command::new("ps").args(["-o", "stat=", "-p", &pid.to_string()]).output().expect("ps");
@@ -51,3 +52,21 @@ fn encerra_o_neto_reparentado_pelo_grupo() {
 fn encerra_o_neto_que_abriu_grupo_proprio() {
     assert_tree_dies("setsid sleep 60 >/dev/null & echo $!; wait");
 }
+
+fn sleeper() -> std::process::Child {
+    Command::new("sleep").arg("60").process_group(0).spawn().expect("sleep")
+}
+
+#[test]
+fn o_sinal_ao_grupo_nao_atinge_processos_de_fora() {
+    let (mut target, mut bystander) = (sleeper(), sleeper());
+
+    terminate_process_group(target.id());
+    let status = target.wait().expect("alvo");
+
+    assert!(!status.success());
+    assert!(alive(bystander.id()), "processo de fora do grupo foi encerrado");
+    kill_process_tree(bystander.id());
+    let _ = bystander.wait();
+}
+

@@ -159,12 +159,7 @@ impl StdioMcpProcess {
             return;
         }
         #[cfg(not(windows))]
-        {
-            let pgid = format!("-{pid}");
-            let _ = std::process::Command::new("kill")
-                .args(["-TERM", &pgid])
-                .output();
-        }
+        crate::claude::terminate_process_group(pid);
         kill_process_tree(pid);
     }
 }

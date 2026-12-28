@@ -12,19 +12,36 @@ pub fn kill_process_tree(pid: u32) {
         .output();
 }
 
+// Sem o `--`, o `kill` do procps 3.3 (Ubuntu 22.04) lê `-<pgid>` como `-1` e sinaliza todos os processos do usuário.
+#[cfg(not(windows))]
+fn group_signal(signal: &str, pid: u32) -> std::process::Command {
+    let mut command = std::process::Command::new("kill");
+    command
+        .args([signal, "--", &format!("-{pid}")])
+        .stdin(Stdio::null())
+        .stderr(Stdio::null());
+    command
+}
+
+/// Pede o encerramento (`SIGTERM`) ao grupo de processos liderado por `pid`.
+#[cfg(not(windows))]
+pub fn terminate_process_group(pid: u32) {
+    // `-0` e `-1` atingiriam o grupo do próprio app ou todos os processos do usuário.
+    if pid > 1 {
+        let _ = group_signal("-TERM", pid).output();
+    }
+}
+
 // O grupo alcança os netos já reparentados; a lista de descendentes alcança os que abriram grupo próprio.
 #[cfg(not(windows))]
 pub fn kill_process_tree(pid: u32) {
-    // `kill -- -0` e `-1` atingiriam o grupo do próprio app ou todos os processos do usuário.
     if pid <= 1 {
         return;
     }
     let descendants = descendants_of(&snapshot_processes(), pid, usize::MAX);
-    let _ = std::process::Command::new("kill")
-        .args(["-KILL", "--", &format!("-{pid}"), &pid.to_string()])
+    let _ = group_signal("-KILL", pid)
+        .arg(pid.to_string())
         .args(descendants.iter().map(|process| process.pid.to_string()))
-        .stdin(Stdio::null())
-        .stderr(Stdio::null())
         .output();
 }
 

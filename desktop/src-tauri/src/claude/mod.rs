@@ -27,6 +27,8 @@ pub use process_tree::{
 };
 #[cfg(windows)]
 pub use process_tree::is_any_process_running;
+#[cfg(not(windows))]
+pub use process_tree::terminate_process_group;
 pub(crate) use connectivity::is_reachable;
 pub use console::{ConsoleKind, ConsoleLine};
 pub use control::{PermissionRequest, PermissionVerdict};
