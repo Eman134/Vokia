@@ -4,6 +4,7 @@ import { computed, provide, ref } from 'vue'
 import { useI18n } from 'vue-i18n'
 import { moveFocusInContainer } from '../../ui/keyboardNav'
 import { HIDDEN_SCROLLBAR_CLASSES } from '../../ui/pageLayout'
+import UiCloseButton from '../../ui/UiCloseButton.vue'
 import UiIcon from '../../ui/UiIcon.vue'
 import UiTooltip from '../../ui/UiTooltip.vue'
 import DiffSidebar from '../diff/page/DiffSidebar.vue'
@@ -58,9 +59,15 @@ function onFilterKeydown(event: KeyboardEvent): void {
   <aside v-if="sidePanel.filesShown" data-testid="workspace-tree-panel" :style="widthStyle" :class="COLUMN_CLASSES">
     <div class="absolute top-0 bottom-0 left-0 z-10 w-1 cursor-col-resize hover:bg-accent/40" aria-hidden="true" @pointerdown="startResize" @dblclick="tree.resetWidth" />
 
-    <!-- `w-0 min-w-full`: cabeçalho e trechos de busca não ditam a largura automática. -->
-    <TreePanelHeader class="w-0 min-w-full" />
-    <TreePanelModeTabs class="w-0 min-w-full" />
+    <template v-if="!isPanelOptionsMode">
+      <!-- `w-0 min-w-full`: cabeçalho e trechos de busca não ditam a largura automática. -->
+      <TreePanelHeader class="w-0 min-w-full" />
+      <TreePanelModeTabs class="w-0 min-w-full" />
+    </template>
+    <header v-else class="flex h-9 w-0 min-w-full shrink-0 items-center justify-between gap-2 bg-paper px-3">
+      <p class="truncate text-tiny font-semibold uppercase tracking-wide text-faint">{{ t('sidePanel.choose') }}</p>
+      <UiCloseButton class="size-6.5!" data-testid="workspace-tree-close" @press="sidePanel.hideSidebar()" />
+    </header>
 
     <div v-if="!isHistoryMode && !isPanelOptionsMode" class="flex shrink-0 items-center gap-2 border-b border-line px-2 py-1.5">
       <UiTooltip v-if="isChangesMode" :text="t('diffPage.selectAllFiles')">
@@ -88,7 +95,7 @@ function onFilterKeydown(event: KeyboardEvent): void {
       </div>
     </div>
 
-    <PanelLauncher v-if="isPanelOptionsMode" fixed />
+    <PanelLauncher v-if="isPanelOptionsMode" fixed hide-heading />
     <div v-else-if="tree.onlyChanged && !tree.dirError" ref="treeContainer" class="flex min-h-0 flex-1 flex-col">
       <DiffSidebar
         :page="panelDiff.page"
