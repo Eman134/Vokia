@@ -1141,7 +1141,7 @@
         "whenToUse": ""
       },
       "card_workspace_options": {
-        "description": "Workspace options for creating a card in the project. Parameters: projectId. Returns isGitRepo, canBranch, currentBranch, githubRepo, ghInstalled, branches [{name, remote, current}], worktrees [{path, branch, head, isMain, dirty, itemId}] and worktreeInclude (paths copied from .worktreeinclude).",
+        "description": "Workspace options for creating a card in the project. Parameters: projectId. Returns isGitRepo, canBranch, currentBranch, githubRepo, ghInstalled, branches [{name, remote, current}], worktrees [{path, branch, head, isMain, current, dirty, itemId}] (current marks the checkout the project points to) and worktreeInclude (paths copied from .worktreeinclude).",
         "whenToUse": "Before creating a card with a worktree, to pick the base branch or the worktree to copy from."
       },
       "list_github_items": {

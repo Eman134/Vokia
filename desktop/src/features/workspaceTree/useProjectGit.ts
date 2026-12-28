@@ -1,10 +1,9 @@
-import { onScopeDispose, ref, watch, type ComputedRef } from 'vue'
+import { ref, watch, type ComputedRef } from 'vue'
 import { fetchCardWorkspaceOptions } from '../backlog/cardWorkspaceApi'
-import { onEvent } from '../team/eventRegistry'
 import type { Project } from '../projects/projectsApi'
+import { useGitChangeSignals } from './useGitChangeSignals'
 import { checkoutGitBranch, fetchWorkspaceGitStatus, type WorkspaceDiffTotals } from './workspaceTreeApi'
 
-const REFRESH_DELAY_MS = 800
 const REMOTE_BRANCH_PREFIX = 'origin/'
 
 // Branch e linhas alteradas de um projeto. Atualiza quando um agente termina, o backlog muda ou a janela volta ao foco.
@@ -14,7 +13,6 @@ export function useProjectGit(project: ComputedRef<Project | null>) {
   const branches = ref<string[]>([])
   const switching = ref(false)
   const error = ref<string | null>(null)
-  let timer: ReturnType<typeof setTimeout> | undefined
 
   function clear(): void {
     branch.value = null
@@ -34,11 +32,6 @@ export function useProjectGit(project: ComputedRef<Project | null>) {
       // Pasta ausente ou sem git: as páginas aparecem sem branch nem contagem.
       if (project.value?.id === target.id) clear()
     }
-  }
-
-  function scheduleRefresh(): void {
-    clearTimeout(timer)
-    timer = setTimeout(() => void refresh(), REFRESH_DELAY_MS)
   }
 
   async function loadBranches(): Promise<void> {
@@ -80,16 +73,10 @@ export function useProjectGit(project: ComputedRef<Project | null>) {
     },
     { immediate: true },
   )
-  const unregister = [
-    onEvent('backlog-changed', (event) => event.projectId === project.value?.id && scheduleRefresh()),
-    onEvent('agent-state', (event) => event.state === 'idle' && event.projectId === project.value?.id && scheduleRefresh()),
-  ]
-  window.addEventListener('focus', scheduleRefresh)
-  onScopeDispose(() => {
-    clearTimeout(timer)
-    unregister.forEach((off) => off())
-    window.removeEventListener('focus', scheduleRefresh)
-  })
+  useGitChangeSignals(
+    () => project.value?.id,
+    () => void refresh(),
+  )
 
   return { branch, totals, branches, switching, error, refresh, loadBranches, switchBranch }
 }

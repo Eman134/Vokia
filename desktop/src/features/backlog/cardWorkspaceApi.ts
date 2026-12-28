@@ -35,6 +35,7 @@ export interface WorktreeEntry {
   branch: string | null
   head: string
   isMain: boolean
+  current: boolean
   dirty: boolean
   itemId: string | null
 }

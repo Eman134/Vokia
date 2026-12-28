@@ -292,13 +292,15 @@ pub(crate) async fn card_workspace_options_exec(
     let github_repo = inspect_res
         .ok()
         .and_then(|info| info.github_repo().map(str::to_string));
+    // Vem do worktree, não de `branches`: a lista tem teto e não traz repositório sem commit.
+    let current_branch = worktrees
+        .iter()
+        .find(|entry| entry.current)
+        .and_then(|entry| entry.branch.clone());
     Ok(CardWorkspaceOptions {
         is_git_repo: true,
         can_branch,
-        current_branch: branches
-            .iter()
-            .find(|branch| branch.current)
-            .map(|branch| branch.name.clone()),
+        current_branch,
         github_repo,
         gh_installed,
         branches,
@@ -312,15 +314,14 @@ pub(crate) async fn card_workspace_options_exec(
 
 // O git devolve barras normais e o banco guarda as do Windows: a comparação é pelo caminho canônico.
 fn card_of_worktree(cards: &[BacklogItem], root: &Path, path: &Path) -> Option<String> {
-    let canonical = |path: &Path| std::fs::canonicalize(path).unwrap_or_else(|_| path.to_path_buf());
-    let target = canonical(path);
+    let target = worktree::canonical(path);
     cards
         .iter()
         .find(|card| {
             card.worktree_path
                 .as_deref()
-                .is_some_and(|stored| canonical(Path::new(stored)) == target)
-                || canonical(&worktree::worktree_path_for(root, &card.id)) == target
+                .is_some_and(|stored| worktree::canonical(Path::new(stored)) == target)
+                || worktree::canonical(&worktree::worktree_path_for(root, &card.id)) == target
         })
         .map(|card| card.id.clone())
 }
