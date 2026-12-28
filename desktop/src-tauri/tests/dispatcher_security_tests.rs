@@ -448,7 +448,7 @@ fn comando_que_so_recebe_o_id_nao_alcanca_registro_de_outro_projeto() {
     let mine = create_project(db, "Alpha", "/tmp/alpha");
     let other = create_project(db, "Beta", "/tmp/beta");
     let agent = Agent::argo();
-    let enqueue = |project| db.enqueue_queued_request(project, &agent, "pedido", None, None, &[], false).unwrap().id;
+    let enqueue = |project| db.enqueue_queued_request(project, &agent, "pedido", None, None, &[], false, None).unwrap().id;
     let (own_id, foreign_id) = (enqueue(mine), enqueue(other));
     let call = |name: &str, args| {
         tauri::async_runtime::block_on(dispatch_for_project(handle, Some(&agent), Some(mine), None, name, args)).unwrap()

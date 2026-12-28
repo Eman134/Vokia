@@ -256,6 +256,7 @@ pub(in crate::commands::dispatcher) fn schema_send_request(_locale: Locale) -> V
             "attachments": { "type": ["array", "null"], "items": { "type": "string" } },
             "steer": { "type": "boolean" },
             "userAuthored": { "type": "boolean" },
+            "worktreePath": { "type": ["string", "null"] },
         }),
         &["projectId", "to", "text"],
     )
@@ -271,6 +272,7 @@ pub(in crate::commands::dispatcher) fn schema_enqueue_queued_request(_locale: Lo
             "itemId": { "type": ["string", "null"] },
             "attachments": { "type": ["array", "null"], "items": { "type": "string" } },
             "userAuthored": { "type": "boolean" },
+            "worktreePath": { "type": ["string", "null"] },
         }),
         &["projectId", "to", "text"],
     )

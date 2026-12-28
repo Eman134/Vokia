@@ -47,7 +47,8 @@
     },
     "team": {
       "emberNoQueue": "O Ember não possui fila; envie o pedido diretamente para ele delegar.",
-      "referencedMessage": "[Mensagem referenciada {label} · de: {from} · para: {to} · time: {time}]\n{text}"
+      "referencedMessage": "[Mensagem referenciada {label} · de: {from} · para: {to} · time: {time}]\n{text}",
+      "worktreeNotInProject": "O caminho {path} não é um worktree deste projeto."
     },
     "transcription": {
       "invalidBase64": "Áudio base64 inválido: {error}",

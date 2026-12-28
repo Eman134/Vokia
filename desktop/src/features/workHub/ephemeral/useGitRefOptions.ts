@@ -35,9 +35,10 @@ export function useGitRefOptions({ projectId, selection, select }: GitRefOptions
 
   watch(
     projectId,
-    () => {
+    (_project, previous) => {
       options.value = null
-      select(null)
+      // Na montagem a escolha que o dono do seletor guardou continua valendo.
+      if (previous !== undefined) select(null)
       void refresh()
     },
     { immediate: true },

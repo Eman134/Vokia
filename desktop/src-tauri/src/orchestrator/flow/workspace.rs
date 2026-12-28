@@ -3,7 +3,7 @@ use std::path::{Path, PathBuf};
 use tauri::{AppHandle, Manager};
 
 use crate::attachments;
-use crate::db::{Db, DbError, DbState, OrchestrationSnapshot, ProjectCardSettings};
+use crate::db::{Db, DbError, DbState, OrchestrationSnapshot, ProjectCardSettings, ThreadScope};
 use crate::orchestration::worktree_policy::{leader_limit, policy_for_card, should_use};
 use crate::projects::worktree;
 use crate::state::{AppState, RequestContext};
@@ -12,6 +12,7 @@ use super::super::emit::emit_backlog_changed;
 use super::super::error::FlowError;
 use super::super::project_context::load_project;
 use super::lifecycle::load_orchestration;
+use super::chosen_worktree::{chosen_worktree, scope_of};
 use super::worktree_context::{resolve_worktree_context, ResolvedWorktree};
 
 const QUICK_RUN_PREFIX: &str = "quick-";
@@ -89,6 +90,9 @@ pub(super) fn worktree_wait(
     let Some(item_id) = context.item_id.as_deref() else {
         return Ok(None);
     };
+    if chosen_worktree(app, scope_of(project_id, context)).is_some() {
+        return Ok(None);
+    }
     let Some(snapshot) = load_orchestration(app)? else {
         return Ok(None);
     };
@@ -140,13 +144,14 @@ fn record_card_activity(app: &AppHandle, project_id: i64, item: &str, text: &str
     }
 }
 
-// Pedido com card roda no worktree do card quando a política manda; sem card, na pasta do projeto.
+// O worktree escolhido na conversa vale primeiro; depois, o do card quando a política manda; sem card, a pasta do projeto.
 #[allow(clippy::too_many_arguments)]
 pub(super) async fn working_dir(
     app: &AppHandle,
     state: &AppState,
     project_id: i64,
     item_id: Option<&str>,
+    channel_id: Option<i64>,
     snapshot: Option<&OrchestrationSnapshot>,
     project_dir: &Path,
     is_parallel: bool,
@@ -154,6 +159,9 @@ pub(super) async fn working_dir(
 ) -> Result<PathBuf, FlowError> {
     if let Some(item) = item_id.filter(|item| item.starts_with(QUICK_RUN_PREFIX)) {
         return Ok(quick_run_dir(app, project_id, item, project_dir));
+    }
+    if let Some(chosen) = chosen_worktree(app, ThreadScope { project_id, item_id, channel_id }) {
+        return Ok(chosen);
     }
     let (Some(snapshot), Some(item)) = (snapshot, item_id) else {
         return Ok(project_dir.to_path_buf());

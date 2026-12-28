@@ -146,6 +146,48 @@ async function checkCreateFromPicker() {
   await closePicker()
 }
 
+const FIELD = `document.querySelector('[data-testid="conversation-composer-field"]')`
+const SEND = `document.querySelector('[data-testid="conversation-composer"] button[aria-label="Enviar"], [data-testid="conversation-composer"] button[aria-label="Send"]')`
+
+// O envio é interceptado na janela: o roteiro confere o que sai da tela sem chamar a CLI de um provedor.
+const captureSends = () => evaluate(`(() => {
+  const real = window.fetch
+  window.sentRequests = []
+  window.fetch = (url, init) => {
+    if (!String(url).endsWith('/send_request')) return real(url, init)
+    window.sentRequests.push(JSON.parse(init.body))
+    return Promise.resolve(new Response('"finished"', { headers: { 'Tauri-Response': 'ok', 'Content-Type': 'application/json' } }))
+  }
+  return true
+})()`)
+
+async function sendMessage(text) {
+  const before = await evaluate('window.sentRequests.length')
+  await evaluate(`(() => { const field = ${FIELD}; field.value = ${JSON.stringify(text)}; field.dispatchEvent(new Event('input', { bubbles: true })) })()`)
+  await click(SEND)
+  await until(`window.sentRequests.length > ${before}`)
+  return evaluate('window.sentRequests.at(-1)?.worktreePath ?? null')
+}
+
+async function checkSendUsesWorktree() {
+  if (!(await captureSends())) throw new Error('não foi possível interceptar o envio')
+  await openPicker()
+  await click(OPTION('feat/pelo-seletor', 'worktree'))
+  const chosen = await sendMessage('rodar no worktree')
+  check('o envio leva o worktree escolhido', typeof chosen === 'string' && chosen.includes('pelo-seletor'), { chosen })
+  await evaluate(`${STORE('navigation')}.goTo('novo-projeto')`)
+  await sleep(SETTLE_MS)
+  await evaluate(`${STORE('navigation')}.openConversation()`)
+  await until(TRIGGER)
+  await untilLabel('feat/pelo-seletor')
+  check('voltar à conversa mantém a escolha', (await label()) === 'feat/pelo-seletor', await label())
+  await screenshot('envio-no-worktree')
+  await openPicker()
+  await click(OPTION('develop', 'current'))
+  const current = await sendMessage('voltar à pasta do projeto')
+  check('escolher a branch atual envia a volta à pasta padrão', current === '', { current })
+}
+
 prepareRepo()
 await cdp.connect()
 await send('Emulation.setFocusEmulationEnabled', { enabled: true })
@@ -155,7 +197,7 @@ try {
   await evaluate(`${STORE('userProfile')}.save('Kai', { icone: 'sol' })`)
   await evaluate(`${STORE('providers')}.dismissUpdatePopup()`)
   await openProject()
-  for (const scenario of [checkNewWorktreeAppears, checkRenameAndRemove, checkCheckoutAndDetached, checkCreateFromPicker]) {
+  for (const scenario of [checkNewWorktreeAppears, checkRenameAndRemove, checkCheckoutAndDetached, checkCreateFromPicker, checkSendUsesWorktree]) {
     await scenario()
   }
 } catch (error) {

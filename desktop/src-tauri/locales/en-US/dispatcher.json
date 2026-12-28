@@ -17,7 +17,7 @@
     },
     "commands": {
       "send_request": {
-        "description": "Sends a text request to an agent in a project. Parameters: projectId, to, text; optional: itemId, channelId, attachments, steer (boolean to steer an active turn without waiting for it to finish), userAuthored (boolean; true only for user-typed text, which becomes the literal request of the card created or updated in the turn).",
+        "description": "Sends a text request to an agent in a project. Parameters: projectId, to, text; optional: itemId, channelId, attachments, steer (boolean to steer an active turn without waiting for it to finish), userAuthored (boolean; true only for user-typed text, which becomes the literal request of the card created or updated in the turn). Also accepts worktreePath (optional): project worktree where the conversation runs from now on, delegations included; an empty string returns to the default folder and omitting it keeps the current choice.",
         "whenToUse": "To send a request to an agent on behalf of the user. Requires the project and target agent; use after checking the project with list_projects."
       },
       "answer_permission": {
@@ -77,7 +77,7 @@
         "whenToUse": "To inspect requests waiting in the queue."
       },
       "enqueue_queued_request": {
-        "description": "Adds a request to the persisted queue. Parameters: projectId, to, text, channelId (optional), itemId (optional), attachments (optional), userAuthored (optional, true only for user-typed text).",
+        "description": "Adds a request to the persisted queue. Parameters: projectId, to, text, channelId (optional), itemId (optional), attachments (optional), userAuthored (optional, true only for user-typed text). Also accepts worktreePath (optional), passed on to send_request.",
         "whenToUse": "To enqueue a persisted request in the database."
       },
       "ask_btw": {

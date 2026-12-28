@@ -92,7 +92,7 @@ async fn exchange_turns(
     let attachments_dir = attachments_dir(app, key.project_id)?;
     // Snapshot único da troca: edições feitas durante ela só valem na próxima.
     let orchestration = load_orchestration(app)?;
-    let working = working_dir(app, state, key.project_id, item_id, orchestration.as_ref(), &project_dir, false, None).await?;
+    let working = working_dir(app, state, key.project_id, item_id, channel_id, orchestration.as_ref(), &project_dir, false, None).await?;
     let mut definition = interpret_task(app, state, request, key.clone(), team, orchestration.as_ref())
         .await
         .inspect_err(|error| report_step_error(app, key.project_id, &key.agent, MessageScope { channel_id, item_id }, error))?;

@@ -45,7 +45,7 @@ const QUOTE_MAX_LINES = 12
 
 // Rascunho é persistido automaticamente por contexto (conversa/barra), sobrevivendo à troca de página sem modal.
 
-export function useComposerSubmit(scope: ComposerScope = 'bar') {
+export function useComposerSubmit(scope: ComposerScope = 'bar', worktreePath?: () => string) {
   const connection = useConnection()
   const requests = useRequests()
   const requestNotices = useRequestNotices()
@@ -349,6 +349,7 @@ export function useComposerSubmit(scope: ComposerScope = 'bar') {
         attachments: batch.ids,
         attachmentsProjectId: batch.projectId,
         userAuthored: true,
+        worktreePath: worktreePath?.(),
         force: forceMode,
         onEnqueued: requestNotices.announceSent,
         onQueued: requestNotices.markBackendQueued,

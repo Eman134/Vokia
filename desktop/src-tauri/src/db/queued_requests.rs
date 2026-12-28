@@ -19,6 +19,7 @@ pub struct QueuedRequestRecord {
     pub attachments: Vec<String>,
     pub position: i64,
     pub user_authored: bool,
+    pub worktree_path: Option<String>,
 }
 
 #[derive(Clone, Debug)]
@@ -54,6 +55,7 @@ fn queued_request_from_row(row: &Row<'_>) -> rusqlite::Result<QueuedRequestRecor
         attachments,
         position: row.get(7)?,
         user_authored: row.get(8)?,
+        worktree_path: row.get(9)?,
     })
 }
 
@@ -74,7 +76,7 @@ impl Db {
     pub fn list_queued_requests(&self) -> Result<Vec<QueuedRequestRecord>, DbError> {
         let conn = self.read_conn()?;
         let mut statement = conn.prepare_cached(
-            "SELECT id, project_id, to_agent, text, channel_id, item_id, attachments, position, user_authored
+            "SELECT id, project_id, to_agent, text, channel_id, item_id, attachments, position, user_authored, worktree_path
              FROM queued_requests
              ORDER BY position ASC, id ASC",
         )?;
@@ -91,6 +93,7 @@ impl Db {
         item_id: Option<&str>,
         attachments: &[String],
         user_authored: bool,
+        worktree_path: Option<&str>,
     ) -> Result<QueuedRequestRecord, DbError> {
         let mut conn = self.conn()?;
         let tx = conn.transaction()?;
@@ -101,8 +104,8 @@ impl Db {
         )?;
         let attachments_json = serde_json::to_string(attachments).unwrap_or_else(|_| "[]".into());
         tx.execute(
-            "INSERT INTO queued_requests (project_id, to_agent, text, channel_id, item_id, attachments, position, user_authored)
-             VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8)",
+            "INSERT INTO queued_requests (project_id, to_agent, text, channel_id, item_id, attachments, position, user_authored, worktree_path)
+             VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9)",
             params![
                 project_id,
                 to.as_str(),
@@ -111,7 +114,8 @@ impl Db {
                 item_id,
                 attachments_json,
                 position,
-                user_authored
+                user_authored,
+                worktree_path
             ],
         )?;
         let id = tx.last_insert_rowid();
@@ -126,6 +130,7 @@ impl Db {
             attachments: attachments.to_vec(),
             position,
             user_authored,
+            worktree_path: worktree_path.map(str::to_string),
         })
     }
 

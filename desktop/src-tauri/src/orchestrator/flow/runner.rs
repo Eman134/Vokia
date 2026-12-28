@@ -17,6 +17,7 @@ use super::batch::{
     self, close_branch, finish_item, flush_card_settlements_if_settled, mark_deferred_failed,
     mark_user_order, register_main_branch, release_branch, seal_batch, settle_or_defer_runs, BranchOutcome,
 };
+use super::chosen_worktree::remember_choice;
 use super::exchange::{run_exchange, ExchangeRequest};
 use super::job_queue::{combine_queued_jobs, drain_next_jobs_with_db, set_running_item};
 use super::lifecycle::{report_failure, set_agents_idle};
@@ -238,6 +239,9 @@ async fn run_step(
     team: &Team,
 ) -> StepRun {
     let context = &job.context;
+    if let Err(error) = remember_choice(app, key.project_id, context) {
+        return StepRun { exchange: Err(error), parallel_result: None, batch_finish: None, serial_worker: None };
+    }
     if !context.parallel {
         let exchange = run_exchange(
             app,

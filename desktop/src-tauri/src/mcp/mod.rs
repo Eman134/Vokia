@@ -102,6 +102,10 @@ mod card_workspace_tests;
 mod git_refs_tests;
 
 #[cfg(test)]
+#[path = "../../tests/mcp_chosen_worktree_tests.rs"]
+mod chosen_worktree_tests;
+
+#[cfg(test)]
 #[path = "../../tests/mcp_issue_sync_tests.rs"]
 mod issue_sync_tests;
 

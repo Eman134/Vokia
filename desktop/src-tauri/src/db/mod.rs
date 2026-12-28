@@ -48,6 +48,7 @@ mod sprints;
 mod task_card_updates;
 mod task_executions;
 mod thread_summaries;
+mod thread_worktrees;
 pub mod usage_analytics;
 pub mod usage_pricing;
 mod work_steps;
@@ -81,6 +82,7 @@ pub use prototype_body::{ensure_prototype_body_is_visual, looks_like_html, norma
 pub use prototype_design::{design_tokens_css, DESIGN_FRAME_ID};
 pub use task_card_updates::TaskCardUpdate;
 pub use thread_summaries::ThreadSummary;
+pub use thread_worktrees::ThreadScope;
 pub use task_executions::{TaskExecution, OUTCOME_DONE, OUTCOME_FAILED};
 #[cfg(test)]
 pub use backlog::{MicroTask, ScriptBlock};

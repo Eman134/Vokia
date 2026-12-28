@@ -11,6 +11,7 @@ use super::super::error::{FlowError, RequestOutcome};
 use super::super::project_context::project_dir;
 use super::super::runs::{is_agent_paused, RESUME_NOTE};
 use super::batch;
+use super::chosen_worktree::changes_choice;
 use super::dispatch::spawn_flow;
 use super::instance_pick::request_instance;
 use super::job_queue::start_or_enqueue;
@@ -227,7 +228,8 @@ pub(crate) async fn handle_request_from(
         }
         return Ok(RequestOutcome::Paused);
     }
-    if context.steer && matches!(state.sessions.steer_active_turn(&key, request_for_agent).await, Ok(true)) {
+    // Um turno em andamento não troca de pasta: a nova escolha espera o próximo.
+    if context.steer && !changes_choice(app, project_id, &context) && matches!(state.sessions.steer_active_turn(&key, request_for_agent).await, Ok(true)) {
         return Ok(RequestOutcome::Steered);
     }
     if !start_or_enqueue(app, state, key.clone(), request_for_agent, context.clone())? {

@@ -34,6 +34,8 @@ export interface QueuedRequest {
   attachments: string[]
   // Texto digitado pelo usuário: o backend o grava literal no card que o turno criar ou atualizar.
   userAuthored?: boolean
+  // Worktree escolhido no composer; vazio é a pasta padrão, ausente mantém o da conversa.
+  worktreePath?: string
   // Instância que vai atender (ex.: a réplica que já executa o card); some da tela quando o pedido sai da fila.
   target?: Agent
   editing: boolean
@@ -146,6 +148,7 @@ export const useRequests = defineStore('requests', () => {
         request.attachments,
         steer,
         request.userAuthored,
+        request.worktreePath,
       )
       if (outcome === 'queued' || outcome === 'started') {
         if (outcome === 'queued' && (request.onSettled === undefined || waiting.has(request.id))) {
@@ -286,6 +289,7 @@ export const useRequests = defineStore('requests', () => {
         itemId: item.itemId ?? undefined,
         attachments: item.attachments,
         userAuthored: item.userAuthored,
+        worktreePath: item.worktreePath ?? undefined,
         editing: false,
       })
     }
@@ -477,6 +481,7 @@ export const useRequests = defineStore('requests', () => {
       attachments?: string[]
       attachmentsProjectId?: number | null
       userAuthored?: boolean
+      worktreePath?: string
       force?: 'now' | 'queue'
       onQueued?: (id: number) => void
       onRejected?: () => void
@@ -505,6 +510,7 @@ export const useRequests = defineStore('requests', () => {
     const scopeProjectId = options?.projectId ?? screenProjectId
     const channelId = projectId === scopeProjectId ? options?.channelId : undefined
     const itemId = projectId === scopeProjectId ? options?.itemId : undefined
+    const worktreePath = projectId === scopeProjectId ? options?.worktreePath : undefined
 
     // Ember nunca entra em fila; e mensagens com force === 'now' furam a fila e entram imediatamente (steer).
     if (recipient === DEFAULT_RECIPIENT || options?.force === 'now') {
@@ -518,6 +524,7 @@ export const useRequests = defineStore('requests', () => {
         itemId,
         attachments,
         userAuthored: options?.userAuthored,
+        worktreePath,
         editing: false,
         onQueued: options?.onQueued,
         onRejected: options?.onRejected,
@@ -556,6 +563,7 @@ export const useRequests = defineStore('requests', () => {
       itemId,
       attachments,
       userAuthored: options?.userAuthored,
+      worktreePath,
     })
     const id = record.id
     queue.value.push({
@@ -567,6 +575,7 @@ export const useRequests = defineStore('requests', () => {
       itemId,
       attachments,
       userAuthored: options?.userAuthored,
+      worktreePath,
       target: target?.agent,
       editing: false,
       onQueued: options?.onQueued,

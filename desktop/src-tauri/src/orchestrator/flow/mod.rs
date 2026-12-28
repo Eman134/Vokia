@@ -3,6 +3,7 @@
 mod batch;
 mod card_sweep;
 mod channel;
+mod chosen_worktree;
 mod command_confirmation;
 mod decisions;
 mod dispatch;
@@ -37,6 +38,7 @@ pub(in crate::orchestrator) use dispatch::{dispatch_flow, dispatch_notice, dispa
 pub(in crate::orchestrator) use exchange::profile_of;
 pub use instance_pick::request_target;
 pub use intake::handle_request;
+pub(crate) use chosen_worktree::is_project_worktree;
 pub(crate) use intake::{handle_request_from, release_held};
 pub use lifecycle::report_failure;
 pub(crate) use lifecycle::forget_project;

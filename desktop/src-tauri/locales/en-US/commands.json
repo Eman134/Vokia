@@ -47,7 +47,8 @@
     },
     "team": {
       "emberNoQueue": "Ember does not have a queue; send the request directly for delegation.",
-      "referencedMessage": "[Referenced message {label} · from: {from} · to: {to} · time: {time}]\n{text}"
+      "referencedMessage": "[Referenced message {label} · from: {from} · to: {to} · time: {time}]\n{text}",
+      "worktreeNotInProject": "The path {path} is not a worktree of this project."
     },
     "transcription": {
       "invalidBase64": "Invalid base64 audio: {error}",

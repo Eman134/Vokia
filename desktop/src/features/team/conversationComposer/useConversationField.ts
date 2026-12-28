@@ -14,10 +14,10 @@ import { useTaskCommand } from './useTaskCommand'
 import { useWorkspaceFileDrop } from './useWorkspaceFileDrop'
 
 // Liga o rascunho da conversa ao campo: cursor, espelho de destaque, menus, ditado, anexos e arrasto de arquivos.
-export function useConversationField() {
+export function useConversationField(worktreePath: () => string) {
   const connection = useConnection()
   const roster = useRoster()
-  const { draft, confirmed, submit, attachments, isThreadDone } = useComposerSubmit('conversation')
+  const { draft, confirmed, submit, attachments, isThreadDone } = useComposerSubmit('conversation', worktreePath)
   const field = ref<HTMLTextAreaElement>()
   const mirror = ref<HTMLElement>()
   const caret = ref(0)

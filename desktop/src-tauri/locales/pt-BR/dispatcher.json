@@ -17,7 +17,7 @@
     },
     "commands": {
       "send_request": {
-        "description": "Envia um pedido de texto a um agente de um projeto. Parâmetros: projectId, to, text; opcionais: itemId, channelId, attachments, steer (boolean para corrigir um turno ativo sem esperar o término), userAuthored (boolean; true só para texto digitado pelo usuário, que vira o pedido literal do card criado ou atualizado no turno).",
+        "description": "Envia um pedido de texto a um agente de um projeto. Parâmetros: projectId, to, text; opcionais: itemId, channelId, attachments, steer (boolean para corrigir um turno ativo sem esperar o término), userAuthored (boolean; true só para texto digitado pelo usuário, que vira o pedido literal do card criado ou atualizado no turno). Também aceita worktreePath (opcional): worktree do projeto onde a conversa passa a rodar, inclusive nas delegações; string vazia volta à pasta padrão e ausente mantém a escolha atual.",
         "whenToUse": "Para enviar um pedido a um agente em nome do usuário. Exige o projeto e o agente destino; use depois de conferir o projeto com list_projects."
       },
       "answer_permission": {
@@ -77,7 +77,7 @@
         "whenToUse": "Para consultar os pedidos aguardando envio na fila."
       },
       "enqueue_queued_request": {
-        "description": "Adiciona um pedido na fila persistida. Parâmetros: projectId, to, text, channelId (opcional), itemId (opcional), attachments (opcional), userAuthored (opcional, true só para texto digitado pelo usuário).",
+        "description": "Adiciona um pedido na fila persistida. Parâmetros: projectId, to, text, channelId (opcional), itemId (opcional), attachments (opcional), userAuthored (opcional, true só para texto digitado pelo usuário). Aceita ainda worktreePath (opcional), repassado ao send_request.",
         "whenToUse": "Para enfileirar um pedido persistido no banco."
       },
       "ask_btw": {
