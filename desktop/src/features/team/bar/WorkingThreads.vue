@@ -10,6 +10,7 @@ const work = useGlobalWork()
 const titles = computed(() => work.activePlaces.titles)
 const turn = ref(0)
 const current = computed(() => turn.value % Math.max(1, titles.value.length))
+const currentTitle = computed(() => titles.value[current.value] ?? '')
 let timer: ReturnType<typeof setInterval> | undefined
 
 watch(
@@ -26,15 +27,19 @@ onBeforeUnmount(() => clearInterval(timer))
 <template>
   <span class="flex min-w-0 items-center gap-1 text-label font-medium" data-testid="working-threads">
     <span class="shrink-0 text-muted">{{ work.activePlaces.waiting ? t('team.statusRing.waitingOn') : t('team.statusRing.workingOn') }}</span>
-    <!-- Títulos empilhados na mesma célula: a largura é a do maior e a barra não pula a cada troca. -->
-    <span class="grid min-w-0 grid-cols-[minmax(0,1fr)]">
+    <Transition
+      mode="out-in"
+      enter-active-class="transition-opacity duration-200 motion-reduce:transition-none"
+      leave-active-class="transition-opacity duration-150 motion-reduce:transition-none"
+      enter-from-class="opacity-0"
+      leave-to-class="opacity-0"
+    >
       <span
-        v-for="(title, index) in titles"
-        :key="title"
-        class="col-start-1 row-start-1 max-w-56 truncate text-ink transition-opacity duration-300 motion-reduce:transition-none"
-        :class="index === current ? 'opacity-100' : 'opacity-0'"
-        :aria-hidden="index !== current"
-      >{{ title }}</span>
-    </span>
+        v-if="currentTitle"
+        :key="currentTitle"
+        class="min-w-0 max-w-56 truncate text-ink"
+        aria-hidden="false"
+      >{{ currentTitle }}</span>
+    </Transition>
   </span>
 </template>
