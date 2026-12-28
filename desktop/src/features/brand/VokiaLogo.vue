@@ -1,74 +1,91 @@
-<script lang="ts">
-let logoInstances = 0
-</script>
-
 <script setup lang="ts">
+import { computed } from 'vue'
 import {
-  BRAND_GRADIENT,
-  LOGO_DROP_CUT_PATH,
-  LOGO_DROP_PATH,
-  LOGO_FLAME_CORE_PATH,
-  LOGO_FLAME_CUT_PATH,
-  LOGO_FLAME_PATH,
-  LOGO_V_PATH,
   LOGO_VIEWBOX,
+  PIXEL_DROP_CELLS,
+  PIXEL_LOGO_CELLS,
   type LogoSize,
+  type LogoTone,
   type LogoVariant,
 } from './brandLogo'
 
-defineProps<{ variant: LogoVariant; size: LogoSize }>()
+const props = withDefaults(
+  defineProps<{
+    variant: LogoVariant
+    size: LogoSize
+    tone?: LogoTone
+  }>(),
+  {
+    tone: 'prod',
+  },
+)
 
-const OUTLINE_ATTRS = {
-  fill: 'none',
-  stroke: 'currentColor',
-  'stroke-width': 3,
-  'stroke-linejoin': 'round',
-} as const
-// Recorte usa a cor de fundo do pai: sem ele o miolo some ou fica escuro demais.
-const CUT_STYLE = { fill: 'var(--logo-cut, var(--color-bg))' }
-
-const GRADIENT_ID_PREFIX = 'vokia-logo'
-
-const gradientId = `${GRADIENT_ID_PREFIX}-${logoInstances++}`
-const vGradientId = `${gradientId}-v`
-const flameGradientId = `${gradientId}-flame`
+const cellGap = computed(() => (props.size <= 18 ? 0.05 : 0.09))
+const cellSize = computed(() => Number((1 - cellGap.value * 2).toFixed(2)))
+const cellRadius = computed(() => (props.size <= 18 ? 0.08 : 0.18))
 </script>
 
 <template>
   <svg
     :width="size"
     :height="size"
-    :viewBox="`0 0 ${LOGO_VIEWBOX} ${LOGO_VIEWBOX}`"
+    :viewBox="`0 -0.5 ${LOGO_VIEWBOX} ${LOGO_VIEWBOX}`"
     aria-hidden="true"
     :data-variant="variant"
+    :data-tone="tone"
   >
-    <template v-if="variant === 'cheio'">
-      <path :d="LOGO_V_PATH" fill="currentColor" />
-      <path :d="LOGO_FLAME_PATH" fill="currentColor" />
-      <path :d="LOGO_FLAME_CUT_PATH" :style="CUT_STYLE" />
+    <template v-if="variant === 'gota'">
+      <rect
+        v-for="cell in PIXEL_DROP_CELLS"
+        :key="`d-${cell.x}-${cell.y}`"
+        :x="cell.x + cellGap"
+        :y="cell.y + cellGap"
+        :width="cellSize"
+        :height="cellSize"
+        :rx="cellRadius"
+        fill="currentColor"
+      />
     </template>
     <template v-else-if="variant === 'contorno'">
-      <path :d="LOGO_V_PATH" v-bind="OUTLINE_ATTRS" />
-      <path :d="LOGO_FLAME_PATH" v-bind="OUTLINE_ATTRS" />
+      <rect
+        v-for="cell in PIXEL_LOGO_CELLS"
+        :key="`o-${cell.x}-${cell.y}`"
+        :x="cell.x + cellGap"
+        :y="cell.y + cellGap"
+        :width="cellSize"
+        :height="cellSize"
+        :rx="cellRadius"
+        fill="none"
+        stroke="currentColor"
+        stroke-width="0.16"
+        :opacity="cell.monoOpacity"
+      />
     </template>
-    <template v-else-if="variant === 'gota'">
-      <path :d="LOGO_DROP_PATH" fill="currentColor" />
-      <path :d="LOGO_DROP_CUT_PATH" :style="CUT_STYLE" />
+    <template v-else-if="variant === 'cheio'">
+      <rect
+        v-for="cell in PIXEL_LOGO_CELLS"
+        :key="`m-${cell.x}-${cell.y}`"
+        :x="cell.x + cellGap"
+        :y="cell.y + cellGap"
+        :width="cellSize"
+        :height="cellSize"
+        :rx="cellRadius"
+        fill="currentColor"
+        :opacity="cell.monoOpacity"
+      />
     </template>
     <template v-else>
-      <defs>
-        <linearGradient :id="vGradientId" x1="0" y1="0" x2="0" y2="1">
-          <stop offset="0" :stop-color="BRAND_GRADIENT.v.from" />
-          <stop offset="1" :stop-color="BRAND_GRADIENT.v.to" />
-        </linearGradient>
-        <linearGradient :id="flameGradientId" x1="0" y1="1" x2="0" y2="0">
-          <stop offset="0" :stop-color="BRAND_GRADIENT.flame.from" />
-          <stop offset="1" :stop-color="BRAND_GRADIENT.flame.to" />
-        </linearGradient>
-      </defs>
-      <path :d="LOGO_V_PATH" :fill="`url(#${vGradientId})`" />
-      <path :d="LOGO_FLAME_PATH" :fill="`url(#${flameGradientId})`" />
-      <path :d="LOGO_FLAME_CORE_PATH" :fill="BRAND_GRADIENT.core" opacity=".9" />
+      <rect
+        v-for="cell in PIXEL_LOGO_CELLS"
+        :key="`c-${cell.x}-${cell.y}`"
+        :x="cell.x + cellGap"
+        :y="cell.y + cellGap"
+        :width="cellSize"
+        :height="cellSize"
+        :rx="cellRadius"
+        :fill="tone === 'dev' ? cell.fillDev : cell.fillProd"
+        :opacity="cell.colorOpacity"
+      />
     </template>
   </svg>
 </template>

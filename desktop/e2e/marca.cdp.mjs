@@ -12,9 +12,8 @@ const VARIANTS = ['cheio', 'contorno', 'gota', 'cor']
 const SIZES = [64, 32, 16]
 const THEMES = ['light', 'dark']
 const SIGNATURE_LOGO_SIZE = { horizontal: 32, vertical: 48 }
-const SIGNATURE_CLEAR_UNITS = 4
-const LOGO_VIEWBOX = 64
-const EXPECTED_PATH_COUNT = { cheio: 3, contorno: 2, gota: 2, cor: 3 }
+const SIGNATURE_CLEAR_UNITS = 1
+const LOGO_VIEWBOX = 16
 const RAIL_LOGO_SELECTOR = 'a[aria-label="Vokia, início"]'
 const TOGGLE_LABELS = ['Expandir menu', 'Recolher menu']
 
@@ -99,15 +98,15 @@ async function screenshot(name) {
 }
 
 // Roda dentro da página: monta cada variação no Vue do app, nos dois temas e nos tamanhos da nota.
-async function pageMatrix({ variants, sizes, themes, expectedPathCount }) {
+async function pageMatrix({ variants, sizes, themes }) {
   const vue = await import('/node_modules/.vite/deps/vue.js')
   const { default: VokiaLogo } = await import('/src/features/brand/VokiaLogo.vue')
   const constants = await import('/src/features/brand/brandLogo.ts')
-  const expectedPaths = {
-    cheio: [constants.LOGO_V_PATH, constants.LOGO_FLAME_PATH, constants.LOGO_FLAME_CUT_PATH],
-    contorno: [constants.LOGO_V_PATH, constants.LOGO_FLAME_PATH],
-    gota: [constants.LOGO_DROP_PATH, constants.LOGO_DROP_CUT_PATH],
-    cor: [constants.LOGO_V_PATH, constants.LOGO_FLAME_PATH, constants.LOGO_FLAME_CORE_PATH],
+  const expectedRectCount = {
+    cheio: constants.PIXEL_LOGO_CELLS.length,
+    contorno: constants.PIXEL_LOGO_CELLS.length,
+    gota: constants.PIXEL_DROP_CELLS.length,
+    cor: constants.PIXEL_LOGO_CELLS.length,
   }
   const originalTheme = document.documentElement.dataset.theme
   const cells = []
@@ -122,9 +121,9 @@ async function pageMatrix({ variants, sizes, themes, expectedPathCount }) {
         app.mount(host)
         await new Promise((resolve) => requestAnimationFrame(() => resolve()))
         const svg = host.querySelector('svg')
-        const paths = [...svg.querySelectorAll('path')]
+        const rects = [...svg.querySelectorAll('rect')]
         const rect = svg.getBoundingClientRect()
-        const first = getComputedStyle(paths[0])
+        const first = getComputedStyle(rects[0])
         cells.push({
           theme,
           variant,
@@ -132,15 +131,14 @@ async function pageMatrix({ variants, sizes, themes, expectedPathCount }) {
           width: svg.getAttribute('width'),
           height: svg.getAttribute('height'),
           dataVariant: svg.getAttribute('data-variant'),
-          pathCount: paths.length,
-          expectedPathCount: expectedPathCount[variant],
-          pathsMatch: JSON.stringify(paths.map((p) => p.getAttribute('d'))) === JSON.stringify(expectedPaths[variant]),
+          rectCount: rects.length,
+          expectedRectCount: expectedRectCount[variant],
           renderedWidth: rect.width,
           renderedHeight: rect.height,
           hostColor: getComputedStyle(host).color,
-          firstPathFill: first.fill,
-          firstPathStroke: first.stroke,
-          firstPathStrokeWidth: first.strokeWidth,
+          firstRectFill: first.fill,
+          firstRectStroke: first.stroke,
+          firstRectStrokeWidth: first.strokeWidth,
         })
         app.unmount()
         host.remove()
@@ -238,30 +236,19 @@ async function main() {
     await send('Emulation.setDeviceMetricsOverride', { width: VIEWPORT.width, height: VIEWPORT.height, deviceScaleFactor: 1, mobile: false })
     await wait(SETTLE_MS)
 
-    // Critério 1: matriz de variações em 64/32/16 nos dois temas.
-    const cells = await evaluate(`(${pageMatrix.toString()})(${JSON.stringify({ variants: VARIANTS, sizes: SIZES, themes: THEMES, expectedPathCount: EXPECTED_PATH_COUNT })})`)
+    // Critério 1: matriz de variações pixeladas em 64/32/16 nos dois temas.
+    const cells = await evaluate(`(${pageMatrix.toString()})(${JSON.stringify({ variants: VARIANTS, sizes: SIZES, themes: THEMES })})`)
     writeFileSync(join(OUT_DIR, 'matriz.json'), JSON.stringify(cells, null, 2))
     for (const cell of cells) {
       const id = `1 ${cell.theme} ${cell.variant} ${cell.size}px`
       check('1', `${id} · largura/altura = ${cell.size} e data-variant`, cell.width === String(cell.size) && cell.height === String(cell.size) && cell.dataVariant === cell.variant, cell)
-      check('1', `${id} · nº de paths e d dos paths corretos`, cell.pathCount === cell.expectedPathCount && cell.pathsMatch, { pathCount: cell.pathCount, pathsMatch: cell.pathsMatch })
+      check('1', `${id} · nº de micro-tiles correto`, cell.rectCount === cell.expectedRectCount, { rectCount: cell.rectCount, expectedRectCount: cell.expectedRectCount })
       check('1', `${id} · renderiza na caixa ${cell.size} px`, Math.round(cell.renderedWidth) === cell.size, cell.renderedWidth)
       if (cell.variant !== 'cor') {
-        const inherited = cell.variant === 'contorno' ? cell.firstPathStroke : cell.firstPathFill
+        const inherited = cell.variant === 'contorno' ? cell.firstRectStroke : cell.firstRectFill
         check('1', `${id} · currentColor herda a cor do texto (tema ${cell.theme})`, inherited === cell.hostColor, { inherited, hostColor: cell.hostColor })
       }
     }
-    const sixteenOutline = cells.find((cell) => cell.theme === 'light' && cell.variant === 'contorno' && cell.size === 16)
-    check('1', 'contorno em 16 px: traço renderizado (observação de legibilidade)', sixteenOutline !== undefined, sixteenOutline && { strokeWidthViewBox: sixteenOutline.firstPathStrokeWidth, renderedPx: (3 * 16) / LOGO_VIEWBOX })
-
-    // Critério 1 (IDs): gradientes únicos com duas instâncias de "cor".
-    const sameApp = await evaluate(`(${pageGradientIds.toString()})(${JSON.stringify({ sameApp: true })})`)
-    check('1', 'dois logos "cor" no mesmo app têm IDs de gradiente únicos', sameApp.uniqueIds && sameApp.ids.length === 4, sameApp)
-    check('1', 'referências url(#id) do mesmo app resolvem', sameApp.unresolvedCount === 0, sameApp)
-    const separateApps = await evaluate(`(${pageGradientIds.toString()})(${JSON.stringify({ sameApp: false })})`)
-    writeFileSync(join(OUT_DIR, 'ids-apps-separados.json'), JSON.stringify(separateApps, null, 2))
-    check('1 (forma de falha)', 'dois apps Vue separados na mesma página: IDs de gradiente únicos', separateApps.uniqueIds, separateApps)
-    check('1 (forma de falha)', 'com dois apps separados, desmontar o primeiro não deixa o logo restante sem gradiente', separateApps.afterFirstUnmount?.resolves === true && separateApps.afterFirstUnmount?.stops === 2, separateApps.afterFirstUnmount)
 
     // Critério 4: assinatura horizontal e vertical, claro e sobre fundo escuro.
     const combos = [

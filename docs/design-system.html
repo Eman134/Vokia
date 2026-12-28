@@ -1681,48 +1681,12 @@
               <div class="ds-flex-wrap" style="gap: 20px; padding-top: 4px">
                 <!-- App Icon Prod -->
                 <div class="ds-stack" style="align-items: center; gap: 4px">
-                  <svg width="48" height="48" viewBox="0 0 1024 1024" aria-label="Ícone produção">
-                    <defs>
-                      <linearGradient id="icon-tile-p" gradientUnits="userSpaceOnUse" x1="288" y1="-105" x2="736" y2="1129">
-                        <stop offset="0" stop-color="#2b2934"/><stop offset="1" stop-color="#121214"/>
-                      </linearGradient>
-                      <linearGradient id="icon-v-p" x1="0" y1="0" x2="0" y2="1">
-                        <stop offset="0" stop-color="#f08a3c"/><stop offset="1" stop-color="#e0524a"/>
-                      </linearGradient>
-                      <linearGradient id="icon-f-p" x1="0" y1="1" x2="0" y2="0">
-                        <stop offset="0" stop-color="#f08a3c"/><stop offset="1" stop-color="#f6b24a"/>
-                      </linearGradient>
-                    </defs>
-                    <rect width="1024" height="1024" rx="225" fill="url(#icon-tile-p)"/>
-                    <svg x="186" y="186" width="652" height="652" viewBox="0 0 64 64">
-                      <path d="M6 16 H20 L32 44 L44 16 H58 L38 60 H26 Z" fill="url(#icon-v-p)"/>
-                      <path d="M32 40 C 24 34, 23 25, 28 18 C 31 14, 31 9, 29 3 C 38 7, 43 15, 41 24 C 40 29, 37 33, 32 40 Z" fill="url(#icon-f-p)"/>
-                      <path d="M32 34 C 29 31, 28 27, 30 23 C 31 21, 32 19, 32 16 C 35 19, 36 23, 35 27 C 34 30, 33 32, 32 34 Z" fill="#ffe08a" opacity=".9"/>
-                    </svg>
-                  </svg>
+                  <span data-app-icon="prod" data-size="48"></span>
                   <span class="mascot-label">app-icon</span>
                 </div>
                 <!-- App Icon Dev -->
                 <div class="ds-stack" style="align-items: center; gap: 4px">
-                  <svg width="48" height="48" viewBox="0 0 1024 1024" aria-label="Ícone dev">
-                    <defs>
-                      <linearGradient id="icon-tile-d" gradientUnits="userSpaceOnUse" x1="288" y1="-105" x2="736" y2="1129">
-                        <stop offset="0" stop-color="#2b2934"/><stop offset="1" stop-color="#121214"/>
-                      </linearGradient>
-                      <linearGradient id="icon-v-d" x1="0" y1="0" x2="0" y2="1">
-                        <stop offset="0" stop-color="#4aa3f0"/><stop offset="1" stop-color="#2f6fe0"/>
-                      </linearGradient>
-                      <linearGradient id="icon-f-d" x1="0" y1="1" x2="0" y2="0">
-                        <stop offset="0" stop-color="#4aa3f0"/><stop offset="1" stop-color="#7cc4ff"/>
-                      </linearGradient>
-                    </defs>
-                    <rect width="1024" height="1024" rx="225" fill="url(#icon-tile-d)"/>
-                    <svg x="186" y="186" width="652" height="652" viewBox="0 0 64 64">
-                      <path d="M6 16 H20 L32 44 L44 16 H58 L38 60 H26 Z" fill="url(#icon-v-d)"/>
-                      <path d="M32 40 C 24 34, 23 25, 28 18 C 31 14, 31 9, 29 3 C 38 7, 43 15, 41 24 C 40 29, 37 33, 32 40 Z" fill="url(#icon-f-d)"/>
-                      <path d="M32 34 C 29 31, 28 27, 30 23 C 31 21, 32 19, 32 16 C 35 19, 36 23, 35 27 C 34 30, 33 32, 32 34 Z" fill="#d6f0ff" opacity=".9"/>
-                    </svg>
-                  </svg>
+                  <span data-app-icon="dev" data-size="48"></span>
                   <span class="mascot-label">app-icon-dev</span>
                 </div>
                 <!-- Horizontal Signature -->
@@ -2658,26 +2622,92 @@
       // ===================================================================
       // 2. MARCA & MASCOTE (brandLogo.ts + mascotArt.ts)
       // ===================================================================
-      const LOGO_V = 'M6 16 H20 L32 44 L44 16 H58 L38 60 H26 Z';
-      const LOGO_FLAME = 'M32 40 C 24 34, 23 25, 28 18 C 31 14, 31 9, 29 3 C 38 7, 43 15, 41 24 C 40 29, 37 33, 32 40 Z';
-      const LOGO_CORE = 'M32 34 C 29 31, 28 27, 30 23 C 31 21, 32 19, 32 16 C 35 19, 36 23, 35 27 C 34 30, 33 32, 32 34 Z';
-      const LOGO_CUT = 'M32 44 L36 34 C 34 37, 33 39, 32 40 C 31 39, 30 37, 28 34 Z';
-      const LOGO_DROP = 'M32 3 C 36 12, 52 24, 52 40 a20 20 0 0 1 -40 0 C 12 24, 28 12, 32 3 Z';
-      const LOGO_DROP_CUT = 'M20 30 H28 L32 41 L36 30 H44 L35 52 H29 Z';
+      const PIXEL_LOGO_GRID = [
+        '........s.......',
+        '.......g........',
+        '......ggf.......',
+        '.vvv..gccf..vvv.',
+        '.vvv..gccf..vvv.',
+        '..vvv.ggff.vvv..',
+        '..vvv..ff..vvv..',
+        '...vvv....vvv...',
+        '...vvv....vvv...',
+        '....vvv..vvv....',
+        '....vvvvvvvv....',
+        '.....vvvvvv.....',
+        '.....vvvvvv.....',
+        '......vvvv......',
+        '.......vv.......',
+        '................',
+      ];
+      const PIXEL_DROP_GRID = [
+        '.......dd.......',
+        '......dddd......',
+        '.....dddddd.....',
+        '....dddddddd....',
+        '...dddddddddd...',
+        '..dddddddddddd..',
+        '..dd..dddd..dd..',
+        '.ddd..dddd..ddd.',
+        '.dddd..dd..dddd.',
+        '.dddd..dd..dddd.',
+        '.ddddd....ddddd.',
+        '..ddddd..ddddd..',
+        '..dddddd.ddddd..',
+        '...dddddddddd...',
+        '....dddddddd....',
+        '......dddd......',
+      ];
+      const PIXEL_PALETTES = {
+        prod: { v0: '#f08a3c', v1: '#ea6c3e', v2: '#e25647', v3: '#cf403e', f: '#f08a3c', g: '#f6b24a', c: '#ffe08a' },
+        dev: { v0: '#5ab2ff', v1: '#4292f2', v2: '#2f6fe0', v3: '#2355bd', f: '#4aa3f0', g: '#7cc4ff', c: '#d6f0ff' },
+      };
 
-      let uid = 0;
-      function renderLogo(variant, size) {
-        const id = `vk-l-${uid++}`;
-        if (variant === 'cheio') {
-          return `<svg width="${size}" height="${size}" viewBox="0 0 64 64" aria-hidden="true"><path d="${LOGO_V}" fill="currentColor"/><path d="${LOGO_FLAME}" fill="currentColor"/><path d="${LOGO_CUT}" style="fill:var(--logo-cut,var(--color-bg))"/></svg>`;
-        }
-        if (variant === 'contorno') {
-          return `<svg width="${size}" height="${size}" viewBox="0 0 64 64" aria-hidden="true"><path d="${LOGO_V}" fill="none" stroke="currentColor" stroke-width="3" stroke-linejoin="round"/><path d="${LOGO_FLAME}" fill="none" stroke="currentColor" stroke-width="3" stroke-linejoin="round"/></svg>`;
-        }
+      function pixelLogoRects(variant, size, tone = 'prod') {
+        const gap = size <= 18 ? 0.05 : 0.09;
+        const w = (1 - gap * 2).toFixed(2);
+        const rx = size <= 18 ? '0.08' : '0.18';
         if (variant === 'gota') {
-          return `<svg width="${size}" height="${size}" viewBox="0 0 64 64" aria-hidden="true"><path d="${LOGO_DROP}" fill="currentColor"/><path d="${LOGO_DROP_CUT}" style="fill:var(--logo-cut,var(--color-bg))"/></svg>`;
+          let out = '';
+          PIXEL_DROP_GRID.forEach((row, y) => {
+            for (let x = 0; x < 16; x++) {
+              if (row[x] === 'd') out += `<rect x="${(x + gap).toFixed(2)}" y="${(y + gap).toFixed(2)}" width="${w}" height="${w}" rx="${rx}" fill="currentColor"/>`;
+            }
+          });
+          return out;
         }
-        return `<svg width="${size}" height="${size}" viewBox="0 0 64 64" aria-hidden="true"><defs><linearGradient id="${id}v" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#f08a3c"/><stop offset="1" stop-color="#e0524a"/></linearGradient><linearGradient id="${id}f" x1="0" y1="1" x2="0" y2="0"><stop offset="0" stop-color="#f08a3c"/><stop offset="1" stop-color="#f6b24a"/></linearGradient></defs><path d="${LOGO_V}" fill="url(#${id}v)"/><path d="${LOGO_FLAME}" fill="url(#${id}f)"/><path d="${LOGO_CORE}" fill="#ffe08a" opacity=".9"/></svg>`;
+        const pal = PIXEL_PALETTES[tone] || PIXEL_PALETTES.prod;
+        let out = '';
+        PIXEL_LOGO_GRID.forEach((row, y) => {
+          for (let x = 0; x < 16; x++) {
+            const ch = row[x];
+            if (ch === '.') continue;
+            const monoOp = ch === 'c' ? 0.66 : (ch === 'g' ? 0.84 : (ch === 's' ? 0.56 : (ch === 'f' ? 0.92 : 1)));
+            if (variant === 'contorno') {
+              out += `<rect x="${(x + gap).toFixed(2)}" y="${(y + gap).toFixed(2)}" width="${w}" height="${w}" rx="${rx}" fill="none" stroke="currentColor" stroke-width="0.16" opacity="${monoOp}"/>`;
+            } else if (variant === 'cheio') {
+              out += `<rect x="${(x + gap).toFixed(2)}" y="${(y + gap).toFixed(2)}" width="${w}" height="${w}" rx="${rx}" fill="currentColor" opacity="${monoOp}"/>`;
+            } else {
+              const fill = ch === 'v' ? (y <= 5 ? pal.v0 : (y <= 9 ? pal.v1 : (y <= 12 ? pal.v2 : pal.v3))) : (ch === 'f' ? pal.f : (ch === 'g' ? pal.g : pal.c));
+              const op = ch === 's' ? '0.86' : '1';
+              out += `<rect x="${(x + gap).toFixed(2)}" y="${(y + gap).toFixed(2)}" width="${w}" height="${w}" rx="${rx}" fill="${fill}" opacity="${op}"/>`;
+            }
+          }
+        });
+        return out;
+      }
+
+      function renderLogo(variant, size, tone = 'prod') {
+        return `<svg width="${size}" height="${size}" viewBox="0 -0.5 16 16" aria-hidden="true">${pixelLogoRects(variant, size, tone)}</svg>`;
+      }
+
+      function renderAppIcon(tone, size) {
+        const isDev = tone === 'dev';
+        const id = `ds-ai-${tone}-${size}`;
+        const from = isDev ? '#232736' : '#27242b';
+        const to = isDev ? '#10121a' : '#121114';
+        const glow = isDev ? '#4aa3f0' : '#f08a3c';
+        return `<svg width="${size}" height="${size}" viewBox="0 0 1024 1024" aria-label="Ícone ${isDev ? 'dev' : 'produção'}"><defs><linearGradient id="${id}t" gradientUnits="userSpaceOnUse" x1="288" y1="-105" x2="736" y2="1129"><stop offset="0" stop-color="${from}"/><stop offset="1" stop-color="${to}"/></linearGradient><radialGradient id="${id}g" cx="50%" cy="46%" r="46%"><stop offset="0" stop-color="${glow}" stop-opacity="0.14"/><stop offset="1" stop-color="${glow}" stop-opacity="0"/></radialGradient></defs><rect width="1024" height="1024" rx="225" fill="url(#${id}t)"/><rect width="1024" height="1024" rx="225" fill="url(#${id}g)"/><svg x="148" y="158" width="728" height="728" viewBox="0 -0.5 16 16">${pixelLogoRects('cor', 64, tone)}</svg></svg>`;
       }
 
       const FLAME_BODY = 'M32 4 C 34 11, 38 14, 42 19 C 49 27, 52 33, 52 40 C 52 52, 43 60, 32 60 C 21 60, 12 52, 12 40 C 12 31, 18 24, 23 18 C 24 23, 26 25, 29 26 C 27 19, 28 11, 32 4 Z';
@@ -2758,9 +2788,12 @@
         return `<svg width="${size}" height="${size}" viewBox="${art.vb}" aria-hidden="true">${defs}${body}</svg>`;
       }
 
-      // Popular logos e mascotes inline
+      // Popular logos, ícones do app e mascotes inline
       document.querySelectorAll('[data-logo]').forEach((el) => {
-        el.innerHTML = renderLogo(el.dataset.logo, Number(el.dataset.size || 32));
+        el.innerHTML = renderLogo(el.dataset.logo, Number(el.dataset.size || 32), el.dataset.tone || 'prod');
+      });
+      document.querySelectorAll('[data-app-icon]').forEach((el) => {
+        el.innerHTML = renderAppIcon(el.dataset.appIcon, Number(el.dataset.size || 48));
       });
       document.querySelectorAll('[data-mascot]').forEach((el) => {
         el.innerHTML = renderMascot(el.dataset.mascot, Number(el.dataset.size || 56));
