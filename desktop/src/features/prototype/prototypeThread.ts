@@ -1,6 +1,8 @@
 import { t } from '../../i18n'
 import { createBacklogItem, moveBacklogItem, saveBacklogItem } from '../backlog/backlogApi'
 import { useArtifacts } from '../artifacts/useArtifacts'
+import { formatAttachmentsBlock } from '../attachments/attachmentBlock'
+import type { AttachmentBatch } from '../attachments/useComposerAttachments'
 import { useBacklog } from '../backlog/useBacklog'
 import { GENERAL_CHANNEL_ID } from '../channels/channelRouting'
 import type { Agent } from '../team/events'
@@ -123,16 +125,28 @@ export async function resolvePrototypeRouteTarget(target: PrototypeThreadTarget)
 export async function sendPrototypeRequest(
   target: PrototypeThreadTarget,
   body: string,
+  attachments?: AttachmentBatch,
 ): Promise<{ sent: boolean; destination: PrototypeRouteDestination }> {
   const destination = await resolvePrototypeRouteTarget(target)
+  const hasAttachments = Boolean(attachments && attachments.attachments.length > 0)
   if (destination.kind === 'room') {
-    const sent = await useEphemeral().sendDirectNow(destination.roomId, body)
+    const ephemeral = useEphemeral()
+    const room = ephemeral.rooms.find((candidate) => candidate.id === destination.roomId)
+    const attachBlock = hasAttachments
+      ? formatAttachmentsBlock(attachments!.attachments, {
+          directProvider: room ? room.members.length === 0 : false,
+        })
+      : ''
+    const roomBody = attachBlock ? `${body}${body ? '\n\n' : ''}${attachBlock}` : body
+    const sent = await ephemeral.sendDirectNow(destination.roomId, roomBody)
     return { sent, destination }
   }
   const sent = await useRequests().send(body, target.agent, {
     projectId: target.projectId,
     itemId: destination.kind === 'card' ? destination.itemId : undefined,
     channelId: destination.kind === 'none' ? GENERAL_CHANNEL_ID : undefined,
+    attachments: hasAttachments ? attachments!.ids : undefined,
+    attachmentsProjectId: hasAttachments ? attachments!.projectId : undefined,
     userAuthored: true,
   })
   return { sent, destination }

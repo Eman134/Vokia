@@ -6,6 +6,7 @@ import { composerDraftKey, useConversationDrafts } from '../team/useConversation
 import { useFeed } from '../team/useFeed'
 import { useRoster } from '../team/useRoster'
 import type { ArtifactDocument } from '../artifacts/artifactApi'
+import type { AttachmentBatch } from '../attachments/useComposerAttachments'
 import { useBacklog } from '../backlog/useBacklog'
 import { prototypeBarRoute, prototypeCardRequest } from './prototypeAgentRequest'
 import { sendPrototypeRequest } from './prototypeThread'
@@ -121,7 +122,7 @@ function frameStyle(frameId: string): Record<string, string> {
   return { left: `${STAGE_PADDING + position.x}px`, top: `${STAGE_PADDING + position.y}px` }
 }
 
-function sendToAgent(prompt: string): void {
+function sendToAgent(prompt: string, attachments?: AttachmentBatch): void {
   const agentId = assignee.value
   const agentName = agentId ? roster.nameOf(agentId) : null
   const layer = selection.layerId.value
@@ -147,6 +148,7 @@ function sendToAgent(prompt: string): void {
       originRoomId: props.document.originRoomId ?? null,
     },
     route.body,
+    attachments,
   )
 }
 
@@ -158,9 +160,9 @@ async function addComment(text: string): Promise<void> {
   }
 }
 
-function onSubmitEdit(text: string): void {
+function onSubmitEdit(text: string, attachments?: AttachmentBatch): void {
   if (selection.editMode.value === 'comment') void addComment(text)
-  else sendToAgent(text)
+  else sendToAgent(text, attachments)
 }
 
 // O card só cita o protótipo: quem implementa lê as telas pelo link, sem HTML copiado na descrição.
