@@ -111,7 +111,7 @@ function closeThreadMenu(): void {
     </template>
   </section>
   <SidebarSection v-for="section in threads.sections" :key="section.id" :section="section" :now="now" :open-menu-key="openMenuKey" @menu="onMenu" />
-  <p v-if="threads.sections.length === 0 && threads.done.total === 0" class="px-2 py-3 text-caption text-muted">{{ t('sidebar.empty') }}</p>
+  <p v-if="pinned.total === 0 && recent.total === 0 && threads.sections.length === 0 && threads.done.total === 0" class="px-2 py-3 text-caption text-muted">{{ t('sidebar.empty') }}</p>
 
   <SidebarDoneSection :now="now" :open-menu-key="openMenuKey" @menu="onMenu" />
 
