@@ -20,7 +20,6 @@ export const GENERAL_SECTION = section(SECTION_IDS.general, `${GENERAL}.descript
 ])
 
 export const ACTION_BAR_SECTION = section(SECTION_IDS.actionBar, `${ACTION_BAR}.description`, [
-  row(`${ACTION_BAR}.nativeNotifications`, { kind: 'notifications-enabled' }, `${ACTION_BAR}.nativeNotificationsHint`),
   row(`${ACTION_BAR}.barMode`, { kind: 'actionbar-mode' }, `${ACTION_BAR}.barModeHint`),
   row(`${ACTION_BAR}.showFlame`, { kind: 'actionbar-show-flame' }, `${ACTION_BAR}.showFlameHint`),
   row(`${ACTION_BAR}.showStepFlows`, { kind: 'actionbar-show-steps' }, `${ACTION_BAR}.showStepFlowsHint`),

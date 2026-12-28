@@ -24,7 +24,6 @@ export type SettingsControl =
   | { kind: 'learning-mode' }
   | { kind: 'learning-turn-cadence' }
   | { kind: 'memory-graph-detail' }
-  | { kind: 'notifications-enabled' }
   | { kind: 'provider-auto-update' }
   | { kind: 'terminal-hibernation' }
   | { kind: 'update-check-interval' }

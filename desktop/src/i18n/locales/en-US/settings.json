@@ -15,7 +15,6 @@
     "learningAuto": "Automatic",
     "noPlanUsage": "No plan usage loaded yet.",
     "upToDate": "up to date",
-    "nativeNotificationsLabel": "Native notifications",
     "providerAutoUpdateLabel": "Automatic provider updates",
     "terminalHibernationLabel": "Hibernate idle terminals",
     "commandApprovalLabel": "Command approval",
@@ -46,8 +45,6 @@
       "saveLearningCadence": "Could not save review cadence: {error}",
       "readUsageThreshold": "Could not read pause threshold: {error}",
       "saveUsageThreshold": "Could not save pause threshold: {error}",
-      "readNotifications": "Could not read notifications setting: {error}",
-      "saveNotifications": "Could not save notifications setting: {error}",
       "readProviderAutoUpdate": "Could not read the automatic provider updates setting: {error}",
       "saveProviderAutoUpdate": "Could not save the automatic provider updates setting: {error}",
       "readTerminalHibernation": "Could not read the terminal hibernation setting: {error}",
@@ -165,9 +162,7 @@
         "artifactTriageOpenHint": "Lets artifacts be triaged without asking when the provider cannot guarantee a turn without tools."
       },
       "actionBar": {
-        "description": "How the bottom bar, flame, and notifications behave.",
-        "nativeNotifications": "Native system notifications",
-        "nativeNotificationsHint": "Alerts you when a decision needs your input while unfocused.",
+        "description": "How the bottom bar and flame behave.",
         "barMode": "Bar mode",
         "barModeHint": "Automatic opens on hover or input focus.",
         "barModeAuto": "Automatic",

@@ -29,7 +29,6 @@ pub const SETTING_LEARNING_TURN_CADENCE: &str = "learning_turn_cadence";
 pub const SETTING_MEMORY_GRAPH_DETAIL: &str = "memory_graph_detail";
 const MEMORY_GRAPH_DETAIL_VALUES: &[&str] = &["minimal", "balanced", "detailed"];
 pub const SETTING_ARTIFACT_TRIAGE_OPEN: &str = "artifact_triage_open";
-pub const SETTING_NOTIFICATIONS_ENABLED: &str = "notifications_enabled";
 pub const SETTING_AUTO_COMPACT_PERCENT: &str = "auto_compact_percent";
 const SETTING_TURN_USAGE_ALERT: &str = "turn_usage_alert_tokens";
 const TURN_USAGE_ALERT_OFF: &str = "off";
@@ -164,7 +163,6 @@ const SETTINGS_SCHEMA: &[(&str, SettingRule)] = &[
         SETTING_MEMORY_GRAPH_DETAIL,
         SettingRule::OneOf(MEMORY_GRAPH_DETAIL_VALUES),
     ),
-    (SETTING_NOTIFICATIONS_ENABLED, SettingRule::OneOf(BOOL_VALUES)),
     (SETTING_ARTIFACT_TRIAGE_OPEN, SettingRule::OneOf(BOOL_VALUES)),
     (SETTING_PROVIDER_AUTO_UPDATE, SettingRule::OneOf(BOOL_VALUES)),
     (SETTING_PROVIDER_AUTO_UPDATE_BLOCKED, SettingRule::Json),
@@ -208,7 +206,6 @@ const SETTING_DEFAULTS: &[(&str, &str)] = &[
     (SETTING_CONTINUATION_MAX_COUNT, "5"),
     (SETTING_LEARNING_MODE, LEARNING_MODE_ASK),
     (SETTING_LEARNING_TURN_CADENCE, "20"),
-    (SETTING_NOTIFICATIONS_ENABLED, "true"),
     (SETTING_PROVIDER_AUTO_UPDATE, "true"),
     (SETTING_TERMINAL_HIBERNATION, "30"),
     (SETTING_ECONOMY_LEVEL, ECONOMY_LEVEL_NORMAL),
@@ -333,13 +330,6 @@ impl Db {
     pub fn open_triage_allowed(&self) -> Result<bool, DbError> {
         let settings = self.load_settings()?;
         Ok(settings.get(SETTING_ARTIFACT_TRIAGE_OPEN).is_some_and(|value| value == "true"))
-    }
-
-    pub fn notifications_enabled(&self) -> Result<bool, DbError> {
-        let settings = self.load_settings()?;
-        Ok(settings
-            .get(SETTING_NOTIFICATIONS_ENABLED)
-            .map_or(true, |value| value == "true"))
     }
 
     pub fn app_language(&self) -> Result<Option<String>, DbError> {

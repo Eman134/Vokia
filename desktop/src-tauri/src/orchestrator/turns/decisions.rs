@@ -84,12 +84,9 @@ pub(in crate::orchestrator) fn open_decision_returning_id(
                     DecisionOpenAction::Merged(existing_id, updated) => DecisionOpenAction::Merged(existing_id, updated),
                     DecisionOpenAction::Create(pending) => {
                         let event = pending.event(id);
-                        let notice_agent = pending.agent.clone();
-                        let notice_title = pending.title.clone();
                         open.insert(id, pending);
                         drop(open);
                         emit(app, event)?;
-                        crate::shell::notify_decision(app, &id.to_string(), notice_agent.as_str(), &notice_title);
                         crate::shell::sync_user_attention(app, true);
                         if let Some(item_id) = item_id {
                             super::super::task_card::schedule_publish(app, project_id, item_id);

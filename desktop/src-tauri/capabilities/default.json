@@ -8,7 +8,6 @@
     "core:event:allow-unlisten",
     "updater:default",
     "process:allow-restart",
-    "notification:default",
     "core:resources:allow-close",
     "core:webview:allow-create-webview-window",
     "core:window:allow-minimize",
