@@ -168,6 +168,7 @@ fn publish_progress(
 // Ferramenta que ainda rodava não terminou: na conversa ela não pode seguir como em andamento.
 fn settled(mut activity: TurnActivity) -> TurnActivity {
     activity.current_step_label = None;
+    activity.partial_text = None;
     for tool in &mut activity.tools {
         if tool.status == ToolStatus::Running {
             tool.status = ToolStatus::Failed;

@@ -123,6 +123,9 @@ pub struct TurnActivity {
     // Resposta curta a uma mensagem que o usuário mandou durante o turno.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub user_reply: Option<String>,
+    // Texto acumulado enquanto o turno ainda roda; nunca é persistido na mensagem final.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub partial_text: Option<String>,
 }
 
 impl TurnActivity {

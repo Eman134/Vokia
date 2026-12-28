@@ -12,13 +12,14 @@ use crate::session_key::SessionKey;
 use crate::state::AppState;
 
 use super::emit::{emit, now_millis};
-use super::ephemeral_segment::RoomSegment;
+use super::ephemeral_segment::{live_partial_text, RoomSegment};
 use super::error::FlowError;
 
 const TURN_STARTED_TEXT: &str = "início do turno";
 const TURN_PAUSED_TEXT: &str = "pausado: limite de uso atingido";
 const TURN_DONE_TEXT: &str = "concluído";
 const TURN_FAILED_PREFIX: &str = "falhou: ";
+const BLOCK_SEPARATOR: &str = "\n\n";
 const LIVE_ACTIVITY_EMIT_INTERVAL: Duration = Duration::from_millis(100);
 
 #[derive(Clone, Debug, Serialize)]
@@ -48,6 +49,7 @@ pub(crate) struct ConsoleSink<'a> {
     last_plan: Mutex<Option<TurnPlan>>,
     last_activity: Mutex<Option<TurnActivity>>,
     last_activity_emit: Mutex<Option<Instant>>,
+    partial_text: Mutex<String>,
 }
 
 impl<'a> ConsoleSink<'a> {
@@ -62,6 +64,7 @@ impl<'a> ConsoleSink<'a> {
             last_plan: Mutex::new(None),
             last_activity: Mutex::new(None),
             last_activity_emit: Mutex::new(None),
+            partial_text: Mutex::new(String::new()),
         }
     }
 
@@ -81,6 +84,9 @@ impl<'a> ConsoleSink<'a> {
         if let Ok(mut guard) = self.last_activity_emit.lock() {
             *guard = None;
         }
+        if let Ok(mut guard) = self.partial_text.lock() {
+            guard.clear();
+        }
     }
 
     pub(super) fn has_acted(&self) -> bool {
@@ -92,6 +98,10 @@ impl<'a> ConsoleSink<'a> {
             .lock()
             .ok()
             .and_then(|mut guard| guard.take())
+            .map(|mut activity| {
+                activity.partial_text = None;
+                activity
+            })
     }
 
     // O console é auxiliar: falha ao registrar ou emitir não pode derrubar o turno do agente.
@@ -103,14 +113,80 @@ impl<'a> ConsoleSink<'a> {
     }
 
     pub(super) fn reply_delta(&self, delta: &str) {
+        if delta.is_empty() {
+            return;
+        }
         if let Some(room) = &self.room {
             room.text_delta(delta);
+            return;
         }
+        self.push_team_partial("", delta, false);
     }
 
     pub(super) fn reply_block(&self, block: &str) {
+        let trimmed = block.trim();
+        if trimmed.is_empty() {
+            return;
+        }
         if let Some(room) = &self.room {
-            room.text_block(block);
+            room.text_block(trimmed);
+            return;
+        }
+        self.push_team_partial(BLOCK_SEPARATOR, trimmed, true);
+    }
+
+    fn push_team_partial(&self, separator: &str, text: &str, flush_now: bool) {
+        self.acted.store(true, Ordering::SeqCst);
+        let (partial, first_visible) = {
+            let mut buf = self
+                .partial_text
+                .lock()
+                .unwrap_or_else(PoisonError::into_inner);
+            let had_visible = live_partial_text(&buf).is_some();
+            if !buf.is_empty() {
+                buf.push_str(separator);
+            }
+            buf.push_str(text);
+            let partial = live_partial_text(&buf);
+            let first = partial.is_some() && !had_visible;
+            (partial, first)
+        };
+        let Some(partial) = partial else {
+            return;
+        };
+        let activity = {
+            let mut guard = self
+                .last_activity
+                .lock()
+                .unwrap_or_else(PoisonError::into_inner);
+            let mut next = guard.clone().unwrap_or_default();
+            next.partial_text = Some(partial);
+            *guard = Some(next.clone());
+            next
+        };
+        let should_emit = if let Ok(mut last_emit) = self.last_activity_emit.lock() {
+            let now = Instant::now();
+            let due = last_emit
+                .map_or(true, |prev| now.duration_since(prev) >= LIVE_ACTIVITY_EMIT_INTERVAL);
+            if flush_now || first_visible || due {
+                *last_emit = Some(now);
+                true
+            } else {
+                false
+            }
+        } else {
+            true
+        };
+        if should_emit {
+            let _ = emit(
+                self.app,
+                VokiaEvent::AgentActivity {
+                    agent: self.key.agent.clone(),
+                    project_id: self.key.project_id,
+                    activity,
+                    item_id: self.item_id.clone(),
+                },
+            );
         }
     }
 
@@ -125,7 +201,17 @@ impl<'a> ConsoleSink<'a> {
         }
         let activity = match &self.room {
             Some(room) => room.observe(activity),
-            None => activity,
+            None => {
+                let mut next = activity;
+                if next.partial_text.is_none() {
+                    let buf = self
+                        .partial_text
+                        .lock()
+                        .unwrap_or_else(PoisonError::into_inner);
+                    next.partial_text = live_partial_text(&buf);
+                }
+                next
+            }
         };
         let has_running_tool = activity
             .tools

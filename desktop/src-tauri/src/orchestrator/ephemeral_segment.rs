@@ -1,5 +1,6 @@
 use std::collections::HashSet;
 use std::sync::{Arc, Mutex as StdMutex, MutexGuard, PoisonError};
+use std::time::{Duration, Instant};
 
 use tauri::{AppHandle, Emitter};
 
@@ -12,7 +13,41 @@ use super::ephemeral_progress::ProgressRecorder;
 
 const REPLY_OPEN: &str = "<user_reply>";
 const REPLY_CLOSE: &str = "</user_reply>";
+const TITLE_OPEN: &str = "<thread_title>";
+const TITLE_CLOSE: &str = "</thread_title>";
 const BLOCK_SEPARATOR: &str = "\n\n";
+const LIVE_TEXT_EMIT_INTERVAL: Duration = Duration::from_millis(100);
+
+fn strip_tag_blocks(raw: &str, open: &str, close: &str) -> String {
+    let mut out = String::with_capacity(raw.len());
+    let mut rest = raw;
+    while let Some(start) = rest.find(open) {
+        out.push_str(&rest[..start]);
+        let after_open = &rest[start + open.len()..];
+        if let Some(rel_end) = after_open.find(close) {
+            rest = &after_open[rel_end + close.len()..];
+        } else {
+            return out;
+        }
+    }
+    if let Some(lt) = rest.rfind('<') {
+        let tail = &rest[lt..];
+        if open.starts_with(tail) {
+            out.push_str(&rest[..lt]);
+            return out;
+        }
+    }
+    out.push_str(rest);
+    out
+}
+
+// Texto visível durante o streaming: oculta tags internas (<thread_title>, <user_reply>), mesmo enquanto ainda fecham.
+pub(super) fn live_partial_text(raw: &str) -> Option<String> {
+    let without_title = strip_tag_blocks(raw, TITLE_OPEN, TITLE_CLOSE);
+    let without_reply = strip_tag_blocks(&without_title, REPLY_OPEN, REPLY_CLOSE);
+    let trimmed = without_reply.trim();
+    (!trimmed.is_empty()).then(|| trimmed.to_string())
+}
 
 // Resposta do agente a uma mensagem recebida no meio do turno, separada do resto do texto.
 pub(super) fn extract_user_reply(raw: &str) -> (Option<String>, String) {
@@ -57,6 +92,8 @@ struct SegmentState {
     text: String,
     user_reply: Option<String>,
     posted: Posted,
+    last_text_emit: Option<Instant>,
+    had_visible_text: bool,
 }
 
 impl SegmentState {
@@ -72,6 +109,7 @@ impl SegmentState {
             .map(|spent| spent.saturating_sub(self.posted.thinking_ms))
             .filter(|spent| *spent > 0 || self.posted.thinking_ms == 0);
         activity.user_reply = self.user_reply.clone();
+        activity.partial_text = live_partial_text(&self.text);
         activity
     }
 
@@ -81,12 +119,15 @@ impl SegmentState {
         activity.tools.retain(|tool| tool.status != ToolStatus::Running);
         activity.current_step_label = None;
         activity.plan = None;
+        activity.partial_text = None;
         let text = std::mem::take(&mut self.text);
         self.posted.calls.extend(activity.tools.iter().map(|tool| tool.call_id.clone()));
         self.posted.thinking = self.turn.thinking_text.clone().unwrap_or_default();
         self.posted.thinking_ms = self.turn.thinking_ms.unwrap_or_default();
         self.posted.text.push_str(&text);
         self.user_reply = None;
+        self.last_text_emit = None;
+        self.had_visible_text = false;
         EphemeralProgress { text, activity }
     }
 }
@@ -127,41 +168,64 @@ impl RoomSegment {
         let activity = state.visible(&turn);
         state.turn = turn;
         if let Some(progress) = &self.progress {
-            progress.activity(&activity);
+            progress.activity(&without_partial(&activity));
         }
         activity
     }
 
     pub(super) fn text_delta(&self, delta: &str) {
+        if delta.is_empty() {
+            return;
+        }
         if let Some(progress) = &self.progress {
             progress.text_delta(delta);
         }
-        self.push_text("", delta);
+        self.push_text("", delta, false);
     }
 
     pub(super) fn text_block(&self, block: &str) {
-        if let Some(progress) = &self.progress {
-            progress.text_block(block);
+        let trimmed = block.trim();
+        if trimmed.is_empty() {
+            return;
         }
-        self.push_text(BLOCK_SEPARATOR, block.trim());
+        if let Some(progress) = &self.progress {
+            progress.text_block(trimmed);
+        }
+        self.push_text(BLOCK_SEPARATOR, trimmed, true);
     }
 
-    fn push_text(&self, separator: &str, text: &str) {
-        let activity = {
+    fn push_text(&self, separator: &str, text: &str, flush_now: bool) {
+        let (activity, reply_changed) = {
             let mut state = self.lock();
             if !state.text.is_empty() {
                 state.text.push_str(separator);
             }
             state.text.push_str(text);
             let (reply, _) = extract_user_reply(&state.text);
-            if reply.is_none() || reply == state.user_reply {
+            let reply_changed = reply.is_some() && reply != state.user_reply;
+            if reply_changed {
+                state.user_reply = reply;
+            }
+            let activity = state.visible(&state.turn);
+            let has_visible = activity.partial_text.is_some();
+            let first_visible = has_visible && !state.had_visible_text;
+            if has_visible {
+                state.had_visible_text = true;
+            }
+            let now = Instant::now();
+            let due = state
+                .last_text_emit
+                .is_none_or(|prev| now.duration_since(prev) >= LIVE_TEXT_EMIT_INTERVAL);
+            if !reply_changed && !first_visible && !(has_visible && (flush_now || due)) {
                 return;
             }
-            state.user_reply = reply;
-            state.visible(&state.turn)
+            state.last_text_emit = Some(now);
+            (activity, reply_changed)
         };
-        if let Some(progress) = &self.progress {
-            progress.activity(&activity);
+        if reply_changed {
+            if let Some(progress) = &self.progress {
+                progress.activity(&without_partial(&activity));
+            }
         }
         self.emit(activity);
     }
@@ -192,6 +256,7 @@ impl RoomSegment {
         let state = self.lock();
         let turn = if turn.tools.is_empty() && turn.thinking_text.is_none() { &state.turn } else { &turn };
         let mut activity = state.visible(turn);
+        activity.partial_text = None;
         let (tagged, rest) = extract_user_reply(after_posted(text, &state.posted.text));
         let reply = tagged.or(activity.user_reply.take());
         let text = match reply {
@@ -207,5 +272,150 @@ impl RoomSegment {
 
     fn lock(&self) -> MutexGuard<'_, SegmentState> {
         self.state.lock().unwrap_or_else(PoisonError::into_inner)
+    }
+}
+
+fn without_partial(activity: &TurnActivity) -> TurnActivity {
+    let mut copy = activity.clone();
+    copy.partial_text = None;
+    copy
+}
+
+#[cfg(test)]
+mod tests {
+    use std::sync::{Arc, Mutex};
+
+    use serde_json::Value;
+    use tauri::Listener;
+
+    use crate::agents::Agent;
+    use crate::claude::{ToolActivity, ToolCategory, ToolStatus, TurnActivity};
+    use crate::commands::ephemeral::EPHEMERAL_ACTIVITY_EVENT;
+    use crate::events::EVENT_NAME;
+    use crate::mcp::support::build_app;
+    use crate::orchestrator::console::{ConsoleSink, RoomSpeaker};
+    use crate::session_key::SessionKey;
+
+    use super::{live_partial_text, RoomSegment};
+
+    #[test]
+    fn live_partial_text_oculta_tags_internas_completas_e_abertas() {
+        assert_eq!(live_partial_text(""), None);
+        assert_eq!(live_partial_text("   \n "), None);
+        assert_eq!(live_partial_text("<thread_title>Titulo"), None);
+        assert_eq!(live_partial_text("<thread_"), None);
+        assert_eq!(
+            live_partial_text("<thread_title>Titulo curto</thread_title>\nPrimeira parte."),
+            Some("Primeira parte.".to_string())
+        );
+        assert_eq!(
+            live_partial_text("<user_reply>Ja estou vendo</user_reply>\n\nProgresso real"),
+            Some("Progresso real".to_string())
+        );
+        assert_eq!(
+            live_partial_text("Texto inicial <user_reply>em andamento"),
+            Some("Texto inicial".to_string())
+        );
+    }
+
+    #[test]
+    fn room_segment_emite_texto_incremental_e_limpa_ao_dividir_ou_finalizar() {
+        let dir = std::env::temp_dir().join(format!("vokia-seg-test-{}", std::process::id()));
+        let _ = std::fs::create_dir_all(&dir);
+        let app = build_app(&dir);
+        let captured = Arc::new(Mutex::new(Vec::<Value>::new()));
+        let sink = Arc::clone(&captured);
+        let _listener = app.listen(EPHEMERAL_ACTIVITY_EVENT, move |event| {
+            if let Ok(value) = serde_json::from_str::<Value>(event.payload()) {
+                sink.lock().unwrap().push(value);
+            }
+        });
+
+        let segment = RoomSegment::new(
+            app.handle(),
+            RoomSpeaker {
+                room_id: "room-1".to_string(),
+                agent_id: "antigravity".to_string(),
+                agent_name: "Antigravity".to_string(),
+            },
+            None,
+        );
+        segment.text_delta("<thread_title>Release 0.50");
+        assert!(captured.lock().unwrap().is_empty());
+
+        segment.text_delta(".4</thread_title>\nVersao atualizada.");
+        segment.text_block("Workflow em andamento.");
+
+        let events = captured.lock().unwrap().clone();
+        assert_eq!(events.len(), 2);
+        assert_eq!(events[0]["activity"]["partialText"].as_str(), Some("Versao atualizada."));
+        assert_eq!(
+            events[1]["activity"]["partialText"].as_str(),
+            Some("Versao atualizada.\n\nWorkflow em andamento.")
+        );
+
+        let recap = segment.split();
+        assert_eq!(recap.activity.partial_text, None);
+
+        let (_, final_activity) = segment.finish("Release publicada.", TurnActivity::default());
+        assert!(final_activity.is_none());
+        crate::mcp::support::remove_app_data(&app);
+        let _ = std::fs::remove_dir_all(&dir);
+    }
+
+    #[test]
+    fn console_sink_da_equipe_emite_partial_text_e_preserva_com_ferramentas() {
+        let dir = std::env::temp_dir().join(format!("vokia-sink-test-{}", std::process::id()));
+        let _ = std::fs::create_dir_all(&dir);
+        let app = build_app(&dir);
+        let captured = Arc::new(Mutex::new(Vec::<Value>::new()));
+        let sink = Arc::clone(&captured);
+        let _listener = app.listen(EVENT_NAME, move |event| {
+            if let Ok(value) = serde_json::from_str::<Value>(event.payload()) {
+                if value["type"].as_str() == Some("agent-activity") {
+                    sink.lock().unwrap().push(value);
+                }
+            }
+        });
+
+        let console = ConsoleSink::new(
+            app.handle(),
+            SessionKey {
+                project_id: 1,
+                agent: Agent::argo(),
+            },
+            Some("C1".to_string()),
+        );
+        console.reply_block("Primeiro bloco parcial.");
+        console.live_activity(TurnActivity {
+            tools: vec![ToolActivity {
+                call_id: "t1".to_string(),
+                name: "Read".to_string(),
+                category: ToolCategory::Read,
+                target: "main.rs".to_string(),
+                status: ToolStatus::Ok,
+                description: None,
+                added: None,
+                removed: None,
+                change: None,
+                duration_ms: Some(10),
+                detail: None,
+                result: None,
+                exit_code: None,
+                args: None,
+            }],
+            ..TurnActivity::default()
+        });
+
+        let events = captured.lock().unwrap().clone();
+        assert_eq!(events.len(), 2);
+        assert_eq!(events[0]["activity"]["partialText"].as_str(), Some("Primeiro bloco parcial."));
+        assert_eq!(events[1]["activity"]["partialText"].as_str(), Some("Primeiro bloco parcial."));
+        assert_eq!(events[1]["activity"]["tools"].as_array().map(Vec::len), Some(1));
+
+        let persisted = console.take_last_activity().expect("atividade registrada");
+        assert_eq!(persisted.partial_text, None);
+        crate::mcp::support::remove_app_data(&app);
+        let _ = std::fs::remove_dir_all(&dir);
     }
 }

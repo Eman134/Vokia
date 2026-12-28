@@ -38,6 +38,7 @@ fn captura_compacta_turno_com_cargo_test_edicoes_e_mcp_sem_reasoning_cru() {
         current_step_label: None,
         plan: None,
         user_reply: None,
+        partial_text: None,
         tools: vec![
             ToolActivity {
                 call_id: "t0".into(),

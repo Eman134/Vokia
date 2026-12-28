@@ -269,6 +269,18 @@ impl CodexTurnCollector {
         (!self.new_text.is_empty()).then(|| std::mem::take(&mut self.new_text))
     }
 
+    pub(super) fn record_completed_message(&mut self, item_id: String, text: String) {
+        if !self.text_by_item.contains_key(&item_id) {
+            if !self.item_order.is_empty() {
+                self.new_text.push_str("\n\n");
+            }
+            self.new_text.push_str(&text);
+            self.item_order.push(item_id.clone());
+        }
+        self.text_by_item.insert(item_id.clone(), text);
+        self.completed_items.insert(item_id, true);
+    }
+
     pub(super) fn handle_token_usage(&mut self, params: &Json) {
         let token_usage = params
             .get("tokenUsage")

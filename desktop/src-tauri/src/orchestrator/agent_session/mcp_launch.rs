@@ -5,7 +5,7 @@ use std::sync::Arc;
 use tauri::{AppHandle, Manager};
 
 use crate::agents::Agent;
-use crate::claude::{ClaudeError, ConsoleKind, LiveSession, Reply};
+use crate::claude::{ClaudeError, LiveSession, LiveTextChunk, Reply};
 use crate::db::OrchestrationSnapshot;
 use crate::mcp::{
     Binding, ShellAccess, ExchangeSlot, ExternalMcpServer, McpServer, McpSession, McpState,
@@ -178,13 +178,12 @@ pub(in crate::orchestrator) async fn send_in_slot_with_steer(
             message,
             steer_rx,
             |request| gate.clone().decide(request),
-            |line| {
-                if line.kind == ConsoleKind::Text {
-                    console.reply_block(&line.text);
-                }
-                console.record(line);
-            },
+            |line| console.record(line),
             |activity| console.live_activity(activity),
+            |chunk| match chunk {
+                LiveTextChunk::Delta(delta) => console.reply_delta(delta),
+                LiveTextChunk::Block(block) => console.reply_block(block),
+            },
         )
         .await;
     if reply.is_err() {

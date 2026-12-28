@@ -103,19 +103,46 @@ pub(super) async fn run_turn(
     pid: &AtomicU32,
     provider: &ProviderConfig,
     vokia_cli: Option<(&McpSession, &Path)>,
+    console: &super::ConsoleSink<'_>,
 ) -> Result<Reply, ClaudeError> {
     let (mut command, stdin_input) =
         build_command(program, user_args, role, model, access, message, provider)?;
     if let Some((session, cli_path)) = vokia_cli {
         super::inject_vokia_cli_env(&mut command, session, cli_path);
     }
+    let text_paths = provider
+        .generic
+        .as_ref()
+        .map(|spec| spec.text_json_paths.clone())
+        .unwrap_or_default();
+    let mut emitted_plain = false;
     let stdout = super::run_cli_process(
         command,
         access,
         pid,
         stdin_input,
         Some((provider, model)),
-        |_| {},
+        |line| {
+            let trimmed = line.trim();
+            if trimmed.is_empty() {
+                return;
+            }
+            if !text_paths.is_empty() {
+                if let Ok(value) = serde_json::from_str::<Json>(trimmed) {
+                    for path in &text_paths {
+                        if let Some(text) = extract_json_path(&value, path) {
+                            console.reply_block(&text);
+                        }
+                    }
+                }
+                return;
+            }
+            if emitted_plain {
+                console.reply_delta("\n");
+            }
+            console.reply_delta(trimmed);
+            emitted_plain = true;
+        },
     )
     .await?;
     parse_output(&stdout, provider, model)
