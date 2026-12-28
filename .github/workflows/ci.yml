@@ -249,8 +249,11 @@ jobs:
 
       # No Linux os testes que sobem um app exigem display e o GTK só inicializa numa thread por processo:
       # o nextest roda um processo por teste, e o Xvfb faz as vezes do display.
+      # Sem D-Bus: com ele, um segundo app no mesmo processo falha ao exportar `org.gtk.Application`.
       - name: Testes Rust
         working-directory: desktop/src-tauri
+        env:
+          DBUS_SESSION_BUS_ADDRESS: 'disabled:'
         run: xvfb-run -a cargo nextest run -E 'not test(live_session)'
 
       - name: Teste E2E do vokia-cli
