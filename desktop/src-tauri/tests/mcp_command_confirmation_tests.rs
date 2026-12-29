@@ -36,6 +36,10 @@ pub(super) struct Sandbox {
 impl Sandbox {
     // CLI falsa que anota cada mensagem recebida (argumento -p ou linha NDJSON no stdin) e responde com sucesso.
     pub(super) fn new() -> Sandbox {
+        Sandbox::replying(AGENT_REPLY)
+    }
+
+    pub(super) fn replying(reply: &str) -> Sandbox {
         let dir = crate::test_dirs::temp_dir().join(format!(
             "vokia-command-confirmation-{}-{}",
             std::process::id(),
@@ -43,7 +47,7 @@ impl Sandbox {
         ));
         std::fs::create_dir_all(dir.join("projeto")).expect("pasta do projeto");
         let log = dir.join("recebido.log");
-        let line = json!({ "type": "result", "subtype": "success", "result": AGENT_REPLY, "is_error": false });
+        let line = json!({ "type": "result", "subtype": "success", "result": reply, "is_error": false });
         let source = dir.join("fake_cli.rs");
         std::fs::write(
             &source,

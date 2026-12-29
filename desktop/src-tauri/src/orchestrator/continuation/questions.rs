@@ -1,5 +1,6 @@
 const FENCE: &str = "```";
-const MARKUP: [&str; 3] = ["**", "__", "`"];
+const INLINE_CODE: char = '`';
+const EMPHASIS: [&str; 2] = ["**", "__"];
 const BULLETS: [&str; 3] = ["- ", "* ", "+ "];
 const ORDINAL_ENDS: [&str; 2] = [". ", ") "];
 const LABEL_MAX_CHARS: usize = 40;
@@ -9,7 +10,7 @@ const SHORT_QUESTION_CHARS: usize = 40;
 // Perguntas que a resposta faz ao usuário, uma por linha, sem markdown e com o rótulo da linha ("Meta: ...").
 // Só conta frase terminada em "?": interrogação dentro de URL, código ou bloco cercado não é pergunta.
 pub fn reply_questions(text: &str) -> Vec<String> {
-    prose_lines(text).iter().filter_map(|line| question_of(line)).collect()
+    prose_lines(text).iter().filter_map(|line| question_of(line)).map(|question| without_code_marks(&question)).collect()
 }
 
 // Frases interrogativas no texto todo, mesmo várias na mesma linha.
@@ -33,7 +34,7 @@ fn prose_lines(text: &str) -> Vec<String> {
         if line.trim_start().starts_with(FENCE) {
             in_fence = !in_fence;
         } else if !in_fence {
-            lines.push(plain_line(line));
+            lines.push(unmarked_line(line));
         }
     }
     lines
@@ -41,12 +42,21 @@ fn prose_lines(text: &str) -> Vec<String> {
 
 // Linha sem marcador de título, citação ou lista e sem ênfase nem código inline.
 pub fn plain_line(line: &str) -> String {
+    without_code_marks(&unmarked_line(line))
+}
+
+// As crases ficam para quem procura pergunta saber o que é código.
+fn unmarked_line(line: &str) -> String {
     let text = line.trim().trim_start_matches(['#', '>']).trim_start();
-    let mut plain = strip_list_marker(text).to_string();
-    for mark in MARKUP {
-        plain = plain.replace(mark, "");
+    let mut unmarked = strip_list_marker(text).to_string();
+    for mark in EMPHASIS {
+        unmarked = unmarked.replace(mark, "");
     }
-    plain.trim().to_string()
+    unmarked.trim().to_string()
+}
+
+fn without_code_marks(text: &str) -> String {
+    text.replace(INLINE_CODE, "").trim().to_string()
 }
 
 fn strip_list_marker(text: &str) -> &str {
@@ -85,13 +95,16 @@ fn split_label(text: &str) -> (Option<&str>, &str) {
     }
 }
 
-// Fim de frase é pontuação seguida de espaço ou do fim da linha; "package.json" e "?client_id=" não cortam.
+// Fim de frase é pontuação seguida de espaço ou do fim da linha; "package.json" e "?client_id=" não cortam, nem a
+// pontuação de código inline (o "?" de campo opcional em `{ paused?, since? }`).
 fn sentences(text: &str) -> Vec<&str> {
     let mut parts = Vec::new();
     let mut start = 0;
+    let mut in_code = false;
     let mut chars = text.char_indices().peekable();
     while let Some((index, ch)) = chars.next() {
-        let ends = matches!(ch, '.' | '?' | '!') && chars.peek().is_none_or(|(_, next)| next.is_whitespace());
+        in_code ^= ch == INLINE_CODE;
+        let ends = !in_code && matches!(ch, '.' | '?' | '!') && chars.peek().is_none_or(|(_, next)| next.is_whitespace());
         if ends {
             let end = index + ch.len_utf8();
             parts.push(text[start..end].trim());

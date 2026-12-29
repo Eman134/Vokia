@@ -54,6 +54,8 @@ pub(super) const DECISION_RULE: TextKey = TextKey("prompts.decisionRule");
 
 pub(super) const DECISION_FALLBACK_RULE: TextKey = TextKey("prompts.decisionFallbackRule");
 
+pub(super) const CLEAR_QUESTION_RULE: TextKey = TextKey("prompts.clearQuestionRule");
+
 pub(super) const CARD_RULE: TextKey = TextKey("prompts.cardRule");
 
 pub(super) const DELEGATION_RULE: TextKey = TextKey("prompts.delegationRule");
@@ -114,6 +116,7 @@ pub(in crate::orchestrator) fn role(
 ) -> String {
     let plan_hint = plan_protocol_hint(locale);
     let role_source = ROLE_SOURCE_RULE.get(locale);
+    let clear_question = CLEAR_QUESTION_RULE.get(locale);
     let delegation_rule = |key| {
         format(
             locale,
@@ -176,7 +179,7 @@ pub(in crate::orchestrator) fn role(
         &[("name", &profile.name), ("role", &profile.role)],
     );
     format!(
-        "{identity}\n{}\n{global_section}{role_section}{roster} {tools_rules} {layer_sections}{extra}{} {} {} {} {project_context}",
+        "{identity}\n{}\n{global_section}{role_section}{roster} {tools_rules} {clear_question} {layer_sections}{extra}{} {} {} {} {project_context}",
         GROUNDING_RULE.get(locale),
         project_rule(locale),
         DELIVERABLE_LOCATION_RULE.get(locale),
