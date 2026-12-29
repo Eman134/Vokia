@@ -23,6 +23,7 @@ jobs:
     timeout-minutes: 5
     outputs:
       release-id: ${{ steps.release.outputs.id }}
+      body: ${{ steps.notes.outputs.body }}
     steps:
       - uses: actions/checkout@v4
         with:
@@ -169,6 +170,7 @@ jobs:
         with:
           projectPath: desktop
           releaseId: ${{ needs.draft.outputs.release-id }}
+          releaseBody: ${{ needs.draft.outputs.body }}
           includeUpdaterJson: true
           updaterJsonPreferNsis: true
           args: '--target ${{ matrix.target }} --config {"bundle":{"createUpdaterArtifacts":true,"resources":{"target/${{ matrix.target }}/release/${{ matrix.cli_bin }}":"${{ matrix.cli_bin }}"}}}'
