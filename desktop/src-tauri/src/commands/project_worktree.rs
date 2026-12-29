@@ -20,6 +20,8 @@ pub(crate) struct CreateProjectWorktreeArgs {
     pub branch: Option<String>,
     #[serde(default)]
     pub name: Option<String>,
+    #[serde(default)]
+    pub use_existing_branch: bool,
 }
 
 #[derive(Clone, Debug, Serialize)]
@@ -61,6 +63,16 @@ fn next_worktree_slug(name: Option<&str>, branch: Option<&str>) -> String {
     format!("wt-{:x}-{seq}", now & 0xffff_ffff)
 }
 
+fn free_slug(root: &Path, slug: String) -> String {
+    if !root.join(&slug).exists() {
+        return slug;
+    }
+    (2..)
+        .map(|number| format!("{slug}-{number}"))
+        .find(|candidate| !root.join(candidate).exists())
+        .unwrap_or(slug)
+}
+
 fn clean_opt(value: Option<String>) -> Option<String> {
     value
         .map(|text| text.trim().to_string())
@@ -80,10 +92,16 @@ pub(crate) async fn create_project_worktree_exec(
     let base_ref = clean_opt(args.base_ref);
     let branch = clean_opt(args.branch);
     let name = clean_opt(args.name);
-    let slug = next_worktree_slug(name.as_deref(), branch.as_deref());
+    let root = worktrees_root(app, args.project_id)?;
+    let mut slug = next_worktree_slug(name.as_deref(), branch.as_deref());
+    // Quem abre uma branch pronta não escolheu a pasta: uma homônima que sobrou não impede.
+    if args.use_existing_branch && name.is_none() {
+        slug = free_slug(&root, slug);
+    }
     let request = WorktreeRequest {
         branch,
         base_ref: base_ref.clone(),
+        existing_branch: args.use_existing_branch,
         ..WorktreeRequest::default()
     };
     let accelerate = WorktreeAccelerate {
@@ -94,7 +112,7 @@ pub(crate) async fn create_project_worktree_exec(
     };
     let created = worktree::create_with_options(
         project_dir,
-        &worktrees_root(app, args.project_id)?,
+        &root,
         &slug,
         &request,
         project.setup_command.as_deref(),
@@ -102,6 +120,9 @@ pub(crate) async fn create_project_worktree_exec(
     )
     .await
     .map_err(|error| error.localized(locale))?;
+    worktree::mark_manual(&created.path)
+        .await
+        .map_err(|error| error.localized(locale))?;
     Ok(CreatedProjectWorktree {
         path: created.path.to_string_lossy().into_owned(),
         branch: created.branch,
@@ -116,6 +137,7 @@ pub async fn create_project_worktree(
     base_ref: Option<String>,
     branch: Option<String>,
     name: Option<String>,
+    use_existing_branch: Option<bool>,
 ) -> Result<CreatedProjectWorktree, String> {
     create_project_worktree_exec(
         &app,
@@ -124,6 +146,7 @@ pub async fn create_project_worktree(
             base_ref,
             branch,
             name,
+            use_existing_branch: use_existing_branch.unwrap_or(false),
         },
     )
     .await

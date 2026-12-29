@@ -175,6 +175,7 @@ export const useWorkHub = defineStore('workHub', () => {
     const { id: _draftId, createdAt: _createdAt, lastActivityAt: _lastActivityAt, ...thread } = room
     const roomId = await openNewRoom(thread)
     useExecutionMode().transferRoomMode(DRAFT_ROOM_ID, roomId)
+    ephemeral.transferGitRef(DRAFT_ROOM_ID, roomId)
     ephemeral.resetDraft()
     return roomId
   }

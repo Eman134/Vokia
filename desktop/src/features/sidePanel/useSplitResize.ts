@@ -18,12 +18,14 @@ export function useSplitResize(container: Ref<HTMLElement | null>) {
     const handle = event.currentTarget as HTMLElement | null
     const layout = tree.editorLayout
     const rect = container.value?.getBoundingClientRect()
-    if (event.button !== 0 || !handle || !rect || rect.width <= 0 || (layout !== 'split' && layout !== 'full')) return
+    if (event.button !== 0 || !handle || !rect || rect.width <= 0) return
     event.preventDefault()
     handle.setPointerCapture(event.pointerId)
     resizing.value = true
     preview.value = null
 
+    const isFull = layout === 'full'
+    const canExpand = !isFull && tree.openFiles.length > 0
     const startX = event.clientX
     const initialPct = tree.editorWidthPct
     let lastX = startX
@@ -44,10 +46,10 @@ export function useSplitResize(container: Ref<HTMLElement | null>) {
       resizing.value = false
       preview.value = null
       if (!apply) return
-      if (layout === 'split' && reachesFull()) {
+      if (canExpand && reachesFull()) {
         tree.setEditorWidthPct(initialPct)
         tree.setEditorLayout('full')
-      } else if (layout === 'full' && leavesFull()) {
+      } else if (isFull && leavesFull()) {
         tree.setEditorLayout('split')
         tree.setEditorWidthPct(panelPct())
       }
@@ -56,9 +58,9 @@ export function useSplitResize(container: Ref<HTMLElement | null>) {
     function onMove(move: PointerEvent): void {
       if ((move.buttons & 1) === 0) return finish(true)
       lastX = move.clientX
-      if (layout === 'split') {
+      if (!isFull) {
         tree.setEditorWidthPct(panelPct())
-        preview.value = reachesFull() ? { mode: 'expand' } : null
+        preview.value = canExpand && reachesFull() ? { mode: 'expand' } : null
       } else {
         preview.value = leavesFull() ? { mode: 'collapse', rightPx: Math.max(PREVIEW_MIN_RIGHT_PX, rect!.right - lastX) } : null
       }

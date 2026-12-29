@@ -5,12 +5,14 @@ import UiCloseButton from '../../../ui/UiCloseButton.vue'
 import UiIcon from '../../../ui/UiIcon.vue'
 import UiTooltip from '../../../ui/UiTooltip.vue'
 import { usePanelDiff } from '../../diff/page/usePanelDiff'
+import { useSidePanel } from '../../sidePanel/useSidePanel'
 import { useWorkspaceTree } from '../useWorkspaceTree'
 import { ICON_BTN_CLASSES } from './treePanelShared'
 import WorkspaceScopeSelector from './WorkspaceScopeSelector.vue'
 
 const { t } = useI18n()
 const tree = useWorkspaceTree()
+const sidePanel = useSidePanel()
 const panelDiff = usePanelDiff()
 
 function refresh(): void {
@@ -36,7 +38,7 @@ function refresh(): void {
         </button>
       </UiTooltip>
 
-      <UiCloseButton class="size-6.5!" data-testid="workspace-tree-close" @press="tree.setOpen(false)" />
+      <UiCloseButton class="size-6.5!" data-testid="workspace-tree-close" @press="sidePanel.hideSidebar()" />
     </div>
   </header>
 </template>

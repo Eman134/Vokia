@@ -4,20 +4,12 @@ import { computed, nextTick, ref, watch } from 'vue'
 import { useI18n } from 'vue-i18n'
 import { FolderGit2, GitBranch, Plus, Search } from 'lucide-vue-next'
 import { useProjectPages } from '../../../shell/pagesIsland/useProjectPages'
-import {
-  createProjectWorktree,
-  fetchCardWorkspaceOptions,
-  type CardWorkspaceOptions,
-} from '../../backlog/cardWorkspaceApi'
+import { branchCheckout, type SelectedGitRef } from './gitRefs'
+import { useGitRefOptions } from './useGitRefOptions'
+import { useWorktreeCreation } from './useWorktreeCreation'
 import { COMPOSER_LABEL_CLASSES } from '../../team/composer/composerLabel'
 import { INK_FOCUS_CLASSES, SELECTED_ROW_CLASSES } from '../../../ui/handDrawn'
 import { useDismiss } from '../../../ui/useDismiss'
-
-export interface SelectedGitRef {
-  label: string
-  path: string | null
-  kind: 'current' | 'worktree' | 'branch' | 'remote'
-}
 
 const props = defineProps<{
   projectId: number | null
@@ -33,120 +25,51 @@ const pages = useProjectPages()
 const open = ref(false)
 const query = ref('')
 const creatingMode = ref(false)
-const creating = ref(false)
-const createError = ref<string | null>(null)
 const baseRef = ref('')
 const branchName = ref('')
 const rootRef = ref<HTMLElement | null>(null)
 const triggerRef = ref<HTMLButtonElement | null>(null)
 const inputRef = ref<HTMLInputElement | null>(null)
 const branchInputRef = ref<HTMLInputElement | null>(null)
-const options = ref<CardWorkspaceOptions | null>(null)
+const {
+  options,
+  refs: refsList,
+  refresh,
+} = useGitRefOptions({
+  projectId: () => props.projectId,
+  selection: () => props.modelValue,
+  select: (value) => emit('update:modelValue', value),
+})
 
-async function loadOptions(projectId: number | null, preserveSelection = false): Promise<void> {
-  if (projectId === null) {
-    options.value = null
-    emit('update:modelValue', null)
-    return
-  }
-  try {
-    const loaded = await fetchCardWorkspaceOptions(projectId)
-    if (props.projectId !== projectId) return
-    options.value = loaded
-    if (!loaded.isGitRepo) {
-      emit('update:modelValue', null)
-      return
-    }
-    if (
-      preserveSelection &&
-      props.modelValue?.kind === 'worktree' &&
-      props.modelValue.path &&
-      loaded.worktrees.some((wt) => wt.path === props.modelValue?.path)
-    ) {
-      return
-    }
-    if (loaded.currentBranch) {
-      emit('update:modelValue', {
-        label: loaded.currentBranch,
-        path: null,
-        kind: 'current',
-      })
-    } else {
-      emit('update:modelValue', null)
-    }
-  } catch {
-    if (props.projectId === projectId) {
-      options.value = null
-      emit('update:modelValue', null)
-    }
-  }
-}
+const {
+  creating,
+  error: createError,
+  create,
+} = useWorktreeCreation({
+  projectId: () => props.projectId,
+  select: (value) => emit('update:modelValue', value),
+  refresh,
+})
 
 watch(
   () => props.projectId,
-  (id) => {
+  () => {
     open.value = false
     creatingMode.value = false
     createError.value = null
     query.value = ''
-    void loadOptions(id)
   },
-  { immediate: true },
 )
 
-// A branch também muda pelo menu das páginas do projeto; a escolha manual do usuário é mantida.
+// A branch também muda pelo menu das páginas do projeto.
 watch(
   () => (pages.project?.id === props.projectId ? pages.git.branch : null),
   (branch) => {
-    if (branch !== null && props.modelValue?.kind === 'current' && props.modelValue.label !== branch) {
-      void loadOptions(props.projectId, true)
-    }
+    if (branch !== null && branch !== options.value?.currentBranch) void refresh()
   },
 )
 
-const refsList = computed<SelectedGitRef[]>(() => {
-  const opts = options.value
-  if (!opts?.isGitRepo) return []
-  const items: SelectedGitRef[] = []
-  const seen = new Set<string>()
-
-  if (opts.currentBranch) {
-    items.push({ label: opts.currentBranch, path: null, kind: 'current' })
-    seen.add(`current:${opts.currentBranch}`)
-    seen.add(`branch:${opts.currentBranch}`)
-  }
-
-  for (const wt of opts.worktrees) {
-    if (wt.isMain) continue
-    const label = wt.branch || wt.itemId || wt.head.slice(0, 7)
-    const key = `worktree:${label}:${wt.path}`
-    if (seen.has(key)) continue
-    seen.add(key)
-    items.push({ label, path: wt.path, kind: 'worktree' })
-  }
-
-  for (const branch of opts.branches) {
-    if (branch.current) continue
-    const kind = branch.remote ? 'remote' : 'branch'
-    const key = `${kind}:${branch.name}`
-    if (seen.has(key)) continue
-    seen.add(key)
-    items.push({ label: branch.name, path: null, kind })
-  }
-
-  return items
-})
-
-const baseCandidates = computed(() => {
-  const seen = new Set<string>()
-  const list: string[] = []
-  for (const item of refsList.value) {
-    if (!item.label || seen.has(item.label)) continue
-    seen.add(item.label)
-    list.push(item.label)
-  }
-  return list
-})
+const baseCandidates = computed(() => [...new Set(refsList.value.map((item) => item.base))])
 
 const filteredRefs = computed(() => {
   const q = query.value.trim().toLowerCase()
@@ -157,8 +80,8 @@ const filteredRefs = computed(() => {
 })
 
 const isWorktreeSelected = computed(() => props.modelValue?.kind === 'worktree')
-const activeLabel = computed(
-  () => props.modelValue?.label || options.value?.currentBranch || 'branch',
+const activeLabel = computed(() =>
+  creating.value ? t('workHub.worktreeCreating') : props.modelValue?.label || options.value?.currentBranch || 'branch',
 )
 const refTitle = computed(() => `${t('workHub.selectRefTitle')}: ${activeLabel.value}`)
 
@@ -187,12 +110,19 @@ async function toggle(): Promise<void> {
   creatingMode.value = false
   createError.value = null
   query.value = ''
+  void refresh()
   await nextTick()
   inputRef.value?.focus()
 }
 
-function select(item: SelectedGitRef): void {
-  emit('update:modelValue', item)
+// Branch sem worktree não tem pasta onde o agente rodar: escolhê-la cria o worktree dela.
+async function select(item: SelectedGitRef): Promise<void> {
+  const target = branchCheckout(item, refsList.value)
+  if ('ref' in target) {
+    emit('update:modelValue', target.ref)
+  } else if (!(await create({ branch: target.branch, useExistingBranch: true }))) {
+    return
+  }
   close(true)
 }
 
@@ -200,11 +130,7 @@ async function openCreateForm(): Promise<void> {
   creatingMode.value = true
   createError.value = null
   branchName.value = ''
-  baseRef.value =
-    props.modelValue?.label ||
-    options.value?.currentBranch ||
-    baseCandidates.value[0] ||
-    ''
+  baseRef.value = props.modelValue?.base || baseCandidates.value[0] || ''
   await nextTick()
   branchInputRef.value?.focus()
 }
@@ -217,27 +143,7 @@ async function cancelCreate(): Promise<void> {
 }
 
 async function submitCreateWorktree(): Promise<void> {
-  if (props.projectId === null || creating.value) return
-  creating.value = true
-  createError.value = null
-  try {
-    const created = await createProjectWorktree(props.projectId, {
-      baseRef: baseRef.value || null,
-      branch: branchName.value || null,
-    })
-    const nextRef: SelectedGitRef = {
-      label: created.branch,
-      path: created.path,
-      kind: 'worktree',
-    }
-    emit('update:modelValue', nextRef)
-    await loadOptions(props.projectId, true)
-    close(true)
-  } catch (error) {
-    createError.value = String(error)
-  } finally {
-    creating.value = false
-  }
+  if (await create({ baseRef: baseRef.value || null, branch: branchName.value || null })) close(true)
 }
 
 useDismiss({
@@ -344,14 +250,16 @@ useDismiss({
               type="button"
               role="option"
               :aria-selected="isSelected(item)"
+              :title="item.path ?? undefined"
               :class="[
-                'flex w-full cursor-pointer items-center justify-between gap-2 rounded-sm px-2 py-1.5 text-left text-caption transition-colors',
+                'flex w-full cursor-pointer items-center justify-between gap-2 disabled:cursor-wait disabled:opacity-60 rounded-sm px-2 py-1.5 text-left text-caption transition-colors',
                 isSelected(item)
                   ? SELECTED_ROW_CLASSES
                   : 'text-ink hover:bg-hover',
                 INK_FOCUS_CLASSES,
               ]"
-              @click="select(item)"
+              :disabled="creating"
+              @click="void select(item)"
             >
               <span class="flex min-w-0 flex-1 items-center gap-1.5">
                 <FolderGit2 v-if="item.kind === 'worktree'" class="size-3.5 shrink-0 text-accent" />
@@ -365,6 +273,7 @@ useDismiss({
             {{ t('workHub.noRefsFound') }}
           </li>
         </ul>
+        <p v-if="createError" role="alert" class="border-t border-line px-2.5 py-1.5 text-tiny text-danger">{{ createError }}</p>
         <div v-if="options?.canBranch" class="border-t border-line p-1">
           <button
             type="button"

@@ -141,7 +141,10 @@ pub(super) fn enforce_project_binding(
         obj.insert("projectId".into(), json!(bound));
     }
     if let Scope::OwnedById(owner) = command.scope {
-        if let Some(pid) = owner.project_id(app, obj.get("id"))?.filter(|pid| *pid != bound) {
+        if let Some(pid) = owner
+            .project_id(app, obj.get(owner.id_field()))?
+            .filter(|pid| *pid != bound)
+        {
             return Err(cross_project_error(locale, command.name, bound, pid));
         }
     }

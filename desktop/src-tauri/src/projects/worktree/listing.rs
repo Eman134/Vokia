@@ -1,4 +1,4 @@
-use std::path::Path;
+use std::path::{Path, PathBuf};
 
 use serde::Serialize;
 
@@ -23,6 +23,8 @@ pub struct WorktreeEntry {
     pub branch: Option<String>,
     pub head: String,
     pub is_main: bool,
+    // O checkout onde o projeto está, que pode ser um worktree ligado.
+    pub current: bool,
     pub dirty: bool,
     pub item_id: Option<String>,
 }
@@ -62,10 +64,13 @@ pub async fn list_branches(project_dir: &Path) -> Result<Vec<BranchOption>, Work
         .collect())
 }
 
-// Lê `git worktree list --porcelain`: o primeiro bloco é o checkout principal; bare e prunable ficam de fora.
+// Lê `git worktree list --porcelain`: o primeiro bloco é o checkout principal. Ficam de fora bare, prunable e pasta
+// apagada de worktree travado, que o git não marca como prunable.
 pub async fn list_worktrees(project_dir: &Path) -> Result<Vec<WorktreeEntry>, WorktreeError> {
     let git_path = find_git()?;
     let raw = git(&git_path, project_dir, &["worktree", "list", "--porcelain"]).await?;
+    let toplevel = git(&git_path, project_dir, &["rev-parse", "--show-toplevel"]).await?;
+    let project_root = canonical(Path::new(&toplevel));
     let mut entries = Vec::new();
     for block in raw.split("\n\n") {
         let mut path = None;
@@ -83,7 +88,7 @@ pub async fn list_worktrees(project_dir: &Path) -> Result<Vec<WorktreeEntry>, Wo
                 skip = true;
             }
         }
-        let Some(path) = path.filter(|_| !skip) else {
+        let Some(path) = path.filter(|path| !skip && Path::new(path).is_dir()) else {
             continue;
         };
         let dirty = !git(&git_path, Path::new(&path), &["status", "--porcelain"])
@@ -92,6 +97,7 @@ pub async fn list_worktrees(project_dir: &Path) -> Result<Vec<WorktreeEntry>, Wo
             .is_empty();
         entries.push(WorktreeEntry {
             is_main: entries.is_empty(),
+            current: canonical(Path::new(&path)) == project_root,
             path,
             branch,
             head,
@@ -100,4 +106,8 @@ pub async fn list_worktrees(project_dir: &Path) -> Result<Vec<WorktreeEntry>, Wo
         });
     }
     Ok(entries)
+}
+
+pub(crate) fn canonical(path: &Path) -> PathBuf {
+    std::fs::canonicalize(path).unwrap_or_else(|_| path.to_path_buf())
 }

@@ -128,6 +128,8 @@
     "emptyValue": "O valor não pode ser vazio.",
     "nonIntegerValue": "O valor numérico precisa ser um inteiro.",
     "unsupportedValue": "O valor precisa ser um texto ou um número inteiro.",
+    "variableRejected": "Variável recusada: {reasons}.",
+    "variableSaved": "Variável {name} registrada.",
     "decisionRegistered": "Decisão registrada. Termine a resposta agora.",
     "fastPathRun": "Executar assim mesmo",
     "fastPathPromote": "Promover para card",
@@ -269,6 +271,11 @@
       "unblock": "Destravar e tentar novamente",
       "skip": "Pular critério e seguir",
       "stop": "Parar execução"
-    }
+    },
+    "criterionBlocked": "Critério {criterion} do plano {artifact} marcado como bloqueado: {reason}.",
+    "criterionUnblocked": "Critério {criterion} do plano {artifact} desbloqueado.",
+    "criterionUpdated": "Critério {criterion} do plano {artifact} {mark}.",
+    "missingField": "A operação '{op}' de artefato exige o campo '{field}'.",
+    "unknownOp": "Operação de artefato desconhecida: {op}. Use {ops}."
   }
 }

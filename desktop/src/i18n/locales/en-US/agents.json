@@ -632,7 +632,209 @@
       "verificationGateLabel": "Verification Gate · optional",
       "verificationGatePlaceholder": "npm run typecheck",
       "teamCompactHint": "{count} agents ready in this project",
+      "setupPrefix": "setup: {command}",
+      "gatePrefix": "gate: {command}",
       "next": "Next"
+    },
+    "teamPresets": {
+      "dev": {
+        "flowName": "Engineering",
+        "flowInstructions": "Standard development workflow: plan, implement (backend and frontend), and validate with QA.",
+        "roles": {
+          "tech-lead": {
+            "name": "Tech Lead",
+            "description": "Architecture, technical plan, and task breakdown.",
+            "instructions": "Break requests into clear steps and review technical consistency."
+          },
+          "backend-dev": {
+            "name": "Backend Developer",
+            "description": "APIs, database, and business logic.",
+            "instructions": "Implement backend changes with tests and clean code."
+          },
+          "frontend-dev": {
+            "name": "Frontend Developer",
+            "description": "Interface, components, and user experience.",
+            "instructions": "Build accessible, responsive interfaces aligned with the design system."
+          },
+          "qa-engineer": {
+            "name": "QA Engineer",
+            "description": "Testing, review, and acceptance criteria.",
+            "instructions": "Validate edge cases, regressions, and confirm all criteria are met."
+          }
+        },
+        "layers": {
+          "plan": { "name": "Planning", "description": "Technical definition and architecture." },
+          "build": { "name": "Execution", "description": "Code implementation." },
+          "review": { "name": "Review & QA", "description": "Final verification." }
+        },
+        "agents": {
+          "argo": "Coordinate architecture and review before finishing.",
+          "flint": "Focus on reliability, types, and unit tests.",
+          "lumen": "Prioritize visual clarity, usability, and accessibility.",
+          "vigil": "Check tests, typecheck, and potential regressions."
+        }
+      },
+      "design": {
+        "flowName": "Design & Product",
+        "flowInstructions": "From research to prototyping, microcopy, and visual review.",
+        "roles": {
+          "ux-researcher": {
+            "name": "UX Researcher",
+            "description": "User flows, hierarchy, and clarity.",
+            "instructions": "Map friction points, empty states, and core journeys."
+          },
+          "ui-designer": {
+            "name": "UI Designer",
+            "description": "Components, layout, and visual prototypes.",
+            "instructions": "Create cohesive, minimalist screens that are easy to scan."
+          },
+          "ux-writer": {
+            "name": "UX Writer",
+            "description": "Interface copy, labels, and micro-interactions.",
+            "instructions": "Write short, direct copy consistent with the product voice."
+          },
+          "visual-qa": {
+            "name": "Visual QA",
+            "description": "Spacing consistency, contrast, and responsiveness.",
+            "instructions": "Review alignment, contrast, and adaptation across screen sizes."
+          }
+        },
+        "layers": {
+          "discovery": { "name": "Discovery", "description": "Research and information architecture." },
+          "craft": { "name": "Prototyping", "description": "Visual craft and copy." },
+          "polish": { "name": "Visual Review", "description": "Visual quality checklist." }
+        },
+        "agents": {
+          "scout": "Analyze flows and propose usability improvements.",
+          "lumen": "Create clean interfaces with strong visual hierarchy.",
+          "quill": "Review headings, buttons, and empty states.",
+          "vigil": "Ensure contrast, alignment, and consistency."
+        }
+      },
+      "research": {
+        "flowName": "Research & Analysis",
+        "flowInstructions": "Investigate, synthesize evidence, and validate conclusions.",
+        "roles": {
+          "lead-researcher": {
+            "name": "Lead Researcher",
+            "description": "Defines questions, scope, and sources.",
+            "instructions": "Organize the investigation plan and prioritize reliable sources."
+          },
+          "analyst": {
+            "name": "Analyst",
+            "description": "Compares alternatives, pros, cons, and risks.",
+            "instructions": "Synthesize findings into tables and objective recommendations."
+          },
+          "reviewer": {
+            "name": "Reviewer",
+            "description": "Checks gaps, bias, and synthesis quality.",
+            "instructions": "Flag unverified assumptions and review final clarity."
+          }
+        },
+        "layers": {
+          "scope": { "name": "Scope", "description": "Research questions and plan." },
+          "analyze": { "name": "Synthesis", "description": "Gathering and analysis." },
+          "verify": { "name": "Review", "description": "Evidence validation." }
+        },
+        "agents": {
+          "scout": "Map sources and structure the investigation.",
+          "argo": "Compare options with clarity and technical rigor.",
+          "vigil": "Verify facts, consistency, and clarity."
+        }
+      },
+      "ops": {
+        "flowName": "Operations & SRE",
+        "flowInstructions": "Plan safe changes, run automations, and audit risks.",
+        "roles": {
+          "sre-lead": {
+            "name": "SRE Lead",
+            "description": "Reliability, observability, and rollback planning.",
+            "instructions": "Prioritize operational safety and clear rollback plans."
+          },
+          "infra-eng": {
+            "name": "Infrastructure Engineer",
+            "description": "CI/CD, containers, scripts, and automations.",
+            "instructions": "Implement reproducible and well-documented changes."
+          },
+          "auditor": {
+            "name": "Auditor",
+            "description": "Security, permissions, and post-change validation.",
+            "instructions": "Check for secret leaks, permissions, and logs."
+          }
+        },
+        "layers": {
+          "plan": { "name": "Plan", "description": "Impact and rollback." },
+          "execute": { "name": "Execution", "description": "Automation and infra." },
+          "audit": { "name": "Audit", "description": "Security verification." }
+        },
+        "agents": {
+          "argo": "Assess risks, metrics, and rollback plan.",
+          "flint": "Automate with clean, idempotent scripts.",
+          "vigil": "Audit security, permissions, and stability."
+        }
+      },
+      "content": {
+        "flowName": "Editorial",
+        "flowInstructions": "Plan topics, draft content, and review tone and SEO.",
+        "roles": {
+          "strategist": {
+            "name": "Strategist",
+            "description": "Audience, positioning, and editorial plan.",
+            "instructions": "Define goal, target audience, and structure for each piece."
+          },
+          "copywriter": {
+            "name": "Copywriter",
+            "description": "Articles, landing pages, and documentation.",
+            "instructions": "Write with clarity, rhythm, and focus on user benefit."
+          },
+          "editor": {
+            "name": "Editor",
+            "description": "Tone, clarity, and SEO review.",
+            "instructions": "Cut fluff and ensure consistent voice."
+          }
+        },
+        "layers": {
+          "brief": { "name": "Briefing", "description": "Topics and positioning." },
+          "draft": { "name": "Drafting", "description": "Content production." },
+          "edit": { "name": "Editing", "description": "Final review." }
+        },
+        "agents": {
+          "argo": "Align topics and value proposition.",
+          "quill": "Produce direct, engaging, and clear writing.",
+          "scout": "Review clarity, accuracy, and scannability."
+        }
+      },
+      "general": {
+        "flowName": "Main flow",
+        "flowInstructions": "Plan, execute, and review deliverables concisely.",
+        "roles": {
+          "coordinator": {
+            "name": "Coordinator",
+            "description": "Organizes scope, priorities, and plan.",
+            "instructions": "Structure the request into objective steps."
+          },
+          "specialist": {
+            "name": "Specialist",
+            "description": "Executes the core deliverables.",
+            "instructions": "Solve the request with focus and simplicity."
+          },
+          "reviewer": {
+            "name": "Reviewer",
+            "description": "Validates the result before completion.",
+            "instructions": "Review quality and alignment with the goal."
+          }
+        },
+        "layers": {
+          "plan": { "name": "Planning", "description": "Initial organization." },
+          "exec": { "name": "Execution", "description": "Core work." },
+          "review": { "name": "Review", "description": "Final check." }
+        },
+        "agents": {
+          "argo": "Plan before executing.",
+          "flint": "Deliver with clarity and quality.",
+          "vigil": "Check that everything meets the request."
+        }
+      }
     },
     "avatar": {
       "triggerHint": "Change project icon, color, or image",
@@ -1021,6 +1223,7 @@
     "layersFrame": "Frame",
     "layersEmpty": "No elements in this frame.",
     "assetsTitle": "Assets",
+    "assetRef": "asset:{name}",
     "copyAssetRef": "Copy reference",
     "assetUpload": "Upload image or font",
     "assetHint": "Drop files onto the canvas or upload them here.",

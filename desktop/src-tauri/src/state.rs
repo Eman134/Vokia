@@ -134,6 +134,9 @@ pub struct RequestContext {
     // Texto digitado pelo usuário (não um prompt de protocolo do app): vira o pedido literal do card.
     #[serde(default)]
     pub user_authored: bool,
+    // Worktree escolhido no composer: vazio é a pasta padrão e None mantém o da conversa.
+    #[serde(default)]
+    pub worktree_path: Option<String>,
     // Desfecho de algo que esta instância pediu: espera na fila dela em vez de ir para uma réplica sem o histórico.
     #[serde(default)]
     pub same_instance: bool,
@@ -159,6 +162,7 @@ impl RequestContext {
             steer: false,
             silent: false,
             user_authored: false,
+            worktree_path: None,
             same_instance: false,
         }
     }

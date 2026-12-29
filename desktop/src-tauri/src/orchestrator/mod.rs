@@ -79,6 +79,7 @@ pub use error::{FlowError, RequestOutcome};
 pub use flow::{answer_decision_in_room, dismiss_decision, handle_request, report_failure, request_target};
 #[cfg(test)]
 pub(crate) use flow::answer_decision;
+pub(crate) use flow::is_project_worktree;
 pub use shutdown::graceful_shutdown;
 pub(crate) use flow::{
     handle_request_from, publish_plan_stage_change, schedule_done_cleanup,

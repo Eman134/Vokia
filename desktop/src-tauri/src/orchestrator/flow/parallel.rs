@@ -93,7 +93,7 @@ pub(super) async fn run_parallel_item(
         project_context(&project, tree.as_ref(), crate::i18n::locale_from_app(app))
     };
     let orchestration = load_orchestration(app)?;
-    let working = working_dir(app, state, key.project_id, item_id, orchestration.as_ref(), &project_dir, true, batch).await?;
+    let working = working_dir(app, state, key.project_id, item_id, channel_id, orchestration.as_ref(), &project_dir, true, batch).await?;
     let (objective, variables) = batch_task(state, batch).unwrap_or_else(|| (request.to_string(), Vec::new()));
     let definition = parallel_definition(&key.agent, objective, variables);
     let origin = ExecutionOrigin { item_id: item_id.map(str::to_string), channel_id, ..ExecutionOrigin::project(key.project_id) };

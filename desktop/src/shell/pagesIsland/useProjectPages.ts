@@ -91,9 +91,9 @@ export const useProjectPages = defineStore('projectPages', () => {
   const inIslandMode = computed(() => available.value && (layout.pagesPlacement === 'island' || layout.pagesPlacement === 'fixed'))
   const alwaysComplete = computed(() => layout.pagesPlacement === 'fixed')
   // Em janela estreita não cabe uma coluna sempre aberta: a ilha assume.
-  const columnFixed = computed(() => inIslandMode.value && alwaysComplete.value && !sidebar.narrow && !workspaceTree.visible)
-  const floating = computed(() => inIslandMode.value && !columnFixed.value && !workspaceTree.visible)
-  const docked = computed(() => inIslandMode.value && workspaceTree.visible)
+  const columnFixed = computed(() => inIslandMode.value && alwaysComplete.value && !sidebar.narrow && !sidePanel.filesShown)
+  const floating = computed(() => inIslandMode.value && !columnFixed.value && !sidePanel.filesShown)
+  const docked = computed(() => inIslandMode.value && sidePanel.filesShown)
   const isFilesOpen = computed(() => sidePanel.isFilesActive)
   const filesAvailable = computed(() => project.value === null || project.value.path.trim() !== '')
   const openTasks = computed(() =>

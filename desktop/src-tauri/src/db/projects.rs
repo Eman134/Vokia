@@ -2,6 +2,7 @@ use rusqlite::{params, ErrorCode, Row};
 use serde::Serialize;
 
 
+use super::thread_worktrees;
 use super::connection::Db;
 use super::error::DbError;
 
@@ -244,6 +245,8 @@ impl Db {
         for table in PROJECT_CHILD_TABLES {
             tx.execute(&format!("DELETE FROM {table} WHERE project_id = ?1"), [id])?;
         }
+        // O id pode ser reaproveitado por outro projeto.
+        tx.execute("DELETE FROM settings WHERE key LIKE ?1 || '%'", [thread_worktrees::project_prefix(id)])?;
         if tx.execute("DELETE FROM projects WHERE id = ?1", [id])? == 0 {
             return Err(DbError::ProjectNotFound(id));
         }

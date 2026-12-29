@@ -371,7 +371,7 @@ onMounted(async () => {
             <span :class="ROW_DESC_CLASSES">
               {{ EXECUTION_MODE_INFO[activeExecutionMode].description }}
               <template v-if="!executionModeStore.projectOverrideOf(activeProject.id)">
-                ({{ EXECUTION_MODE_INFO[executionModeStore.globalDefaultMode].label }} · Global)
+                ({{ EXECUTION_MODE_INFO[executionModeStore.globalDefaultMode].label }} · {{ t('settings.globalSuffix') }})
               </template>
             </span>
           </div>

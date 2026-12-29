@@ -26,7 +26,6 @@ export const useSidePanel = defineStore('sidePanel', () => {
   const diffTarget = shallowRef<DiffTarget | null>(null)
   // Onde o terminal é desenhado quando a aba dele está à vista.
   const terminalHost = shallowRef<HTMLElement | null>(null)
-  let filesHidden = false
   let hiddenByFocusMode = false
 
   // O onboarding ocupa a janela inteira: o panel só some da vista, e o que estava aberto volta ao sair dele.
@@ -36,15 +35,19 @@ export const useSidePanel = defineStore('sidePanel', () => {
   // Na página de Terminais a aba Terminal não tem o que mostrar: a instância única está na página.
   const terminalTabAway = computed(() => pty.workspaceOpen && activeKind.value === 'terminal')
   const tabsShown = computed(() => !suspended.value && tabsOpen.value && !terminalTabAway.value)
-  const columnShown = computed(() => !suspended.value && (choosing.value || tabsShown.value))
-  const filesShown = computed(() => !suspended.value && tree.visible)
+  const columnShown = computed(() => !suspended.value && tabsShown.value)
+  const filesShown = computed(() => !suspended.value && (tree.visible || (choosing.value && !tree.available)))
   const shown = computed(() => columnShown.value || filesShown.value)
 
   function hide(): void {
     if (!shown.value) return
-    filesHidden = filesShown.value
     choosing.value = false
     if (tabsShown.value) tree.setEditorLayout('collapsed')
+    tree.setOpen(false)
+  }
+
+  function hideSidebar(): void {
+    choosing.value = false
     tree.setOpen(false)
   }
 
@@ -55,25 +58,23 @@ export const useSidePanel = defineStore('sidePanel', () => {
     tree.setEditorLayout('collapsed')
   }
 
-  // Volta ao que estava à vista; sem nada para voltar, pergunta o que mostrar.
+  // Abre por padrão a aba de opções na barrinha lateral direita em vez de Files.
   function show(): void {
-    const restoresFiles = filesHidden && tree.available
-    filesHidden = false
-    if (restoresFiles) tree.setOpen(true)
+    choosing.value = true
+    tree.setOpen(true)
     if (tree.openFiles.length > 0) tree.setEditorLayout('split')
-    if (!restoresFiles && (tree.openFiles.length === 0 || terminalTabAway.value)) choosing.value = true
   }
 
-  // O botão é do panel: com só a coluna Files à vista, ele abre o panel ao lado em vez de fechá-la.
+  // O botão é do panel: abre a aba de opções na barrinha lateral direita por padrão.
   function toggle(): void {
-    if (columnShown.value) hide()
+    if (columnShown.value || (filesShown.value && choosing.value)) hide()
     else if (filesShown.value) choose()
     else show()
   }
 
   function choose(): void {
     choosing.value = true
-    if (tree.openFiles.length > 0) tree.setEditorLayout('split')
+    tree.setOpen(true)
   }
 
   function openFiles(): void {
@@ -176,7 +177,7 @@ export const useSidePanel = defineStore('sidePanel', () => {
 
   // A aba Diff e o modo "só alterados" da coluna andam juntos: sair de um sai do outro.
   const isDiffActive = computed(() => tabsShown.value && activeKind.value === 'diff')
-  const isFilesActive = computed(() => filesShown.value && !isDiffActive.value)
+  const isFilesActive = computed(() => filesShown.value && !choosing.value && !isDiffActive.value)
   watch(
     [isDiffActive, () => tree.hasGit],
     ([isDiff, hasGit], [wasDiff]) => {
@@ -249,6 +250,7 @@ export const useSidePanel = defineStore('sidePanel', () => {
     toggle,
     show,
     hide,
+    hideSidebar,
     hideColumn,
     choose,
     openFiles,

@@ -93,11 +93,17 @@ fn provider_adapter_from_cli_reconhece_os_quatro_provedores_e_rejeita_desconheci
     assert!(antigravity.supports_live_session());
 }
 
+fn shell_command(windows: &str, unix: &str) -> tokio::process::Command {
+    let (shell, flag, script) = if cfg!(windows) { ("cmd.exe", "/C", windows) } else { ("sh", "-c", unix) };
+    let mut command = tokio::process::Command::new(shell);
+    command.args([flag, script]);
+    command
+}
+
 #[test]
 fn run_cli_process_com_exit_code_diferente_de_zero_retorna_claude_error_exit() {
     tauri::async_runtime::block_on(async {
-        let mut cmd = tokio::process::Command::new("cmd.exe");
-        cmd.args(["/C", "echo falha no processo 1>&2 & exit 42"]);
+        let cmd = shell_command("echo falha no processo 1>&2 & exit 42", "echo falha no processo >&2; exit 42");
         let pid = std::sync::atomic::AtomicU32::new(0);
         let res = run_cli_process(cmd, Access::TextOnly, &pid, None, None, |_| {}).await;
         match res {
@@ -114,11 +120,10 @@ fn run_cli_process_com_exit_code_diferente_de_zero_retorna_claude_error_exit() {
 #[test]
 fn run_cli_process_ignora_linhas_jsonl_malformadas_sem_abortar() {
     tauri::async_runtime::block_on(async {
-        let mut cmd = tokio::process::Command::new("cmd.exe");
-        cmd.args([
-            "/C",
+        let cmd = shell_command(
             "echo {malformed_json & echo {\"type\":\"result\",\"result\":\"ok\"}",
-        ]);
+            "echo '{malformed_json'; echo '{\"type\":\"result\",\"result\":\"ok\"}'",
+        );
         let pid = std::sync::atomic::AtomicU32::new(0);
         let mut lines = Vec::new();
         let res = run_cli_process(cmd, Access::TextOnly, &pid, None, None, |line| {

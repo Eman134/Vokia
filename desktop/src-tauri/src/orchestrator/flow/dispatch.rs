@@ -1,6 +1,7 @@
 use std::collections::VecDeque;
 use std::time::{Duration, Instant};
 
+use tauri::async_runtime::JoinHandle;
 use tauri::{AppHandle, Manager};
 
 use crate::agents::{Agent, AgentRegistry};
@@ -16,7 +17,7 @@ use crate::state::{
 };
 
 use super::super::emit::{emit_feed_note_scoped, now_millis};
-use super::super::error::FlowError;
+use super::super::error::{FlowError, RequestOutcome};
 use super::super::runs::is_agent_paused;
 use super::super::{economy, task_card};
 use super::job_queue::push_pending_job;
@@ -230,6 +231,48 @@ pub(super) fn new_delegation(project_id: i64, to_agent: &Agent, context: &Reques
 
 // A sessão já está reservada em pending: o fluxo roda em background e, se falhar, solta a reserva.
 pub(super) fn spawn_flow(app: &AppHandle, key: SessionKey, request: String, context: RequestContext) {
+    start_flow(app, key, request, context, FailureReport::Feed);
+}
+
+// Quem espera o resultado também roda o fluxo numa task própria: aninhado na chamada MCP, ele estoura a pilha.
+pub(super) async fn run_flow_apart(
+    app: &AppHandle,
+    state: &AppState,
+    key: SessionKey,
+    request: String,
+    context: RequestContext,
+) -> Result<RequestOutcome, FlowError> {
+    let item_id = context.item_id.clone();
+    match start_flow(app, key.clone(), request, context, FailureReport::Caller).await {
+        Ok(result) => result,
+        Err(error) => {
+            abandon_flow(app, state, &key, item_id.as_deref());
+            Err(FlowError::Task(error))
+        }
+    }
+}
+
+#[derive(Clone, Copy)]
+enum FailureReport {
+    Feed,
+    Caller,
+}
+
+impl FailureReport {
+    fn publish(self, app: &AppHandle, project_id: i64, error: &FlowError) {
+        if matches!(self, FailureReport::Feed) {
+            let _ = report_failure(app, project_id, error);
+        }
+    }
+}
+
+fn start_flow(
+    app: &AppHandle,
+    key: SessionKey,
+    request: String,
+    context: RequestContext,
+    report: FailureReport,
+) -> JoinHandle<Result<RequestOutcome, FlowError>> {
     let app = app.clone();
     tauri::async_runtime::spawn(async move {
         let project_id = key.project_id;
@@ -243,14 +286,17 @@ pub(super) fn spawn_flow(app: &AppHandle, key: SessionKey, request: String, cont
         {
             Ok(team) => team,
             Err(error) => {
-                let _ = report_failure(&app, project_id, &FlowError::Team(error));
+                let error = FlowError::Team(error);
+                report.publish(&app, project_id, &error);
                 abandon_pre_flow(&app, &state, &key, item_id.as_deref(), batch_id, run_id);
-                return;
+                return Err(error);
             }
         };
-        if let Err(error) = run_flow(&app, &state, key.clone(), &request, context, &team).await {
-            let _ = report_failure(&app, project_id, &error);
+        let result = run_flow(&app, &state, key.clone(), &request, context, &team).await;
+        if let Err(error) = &result {
+            report.publish(&app, project_id, error);
             abandon_flow(&app, &state, &key, item_id.as_deref());
         }
-    });
+        result
+    })
 }

@@ -98,6 +98,14 @@ mod advisor_tests;
 mod card_workspace_tests;
 
 #[cfg(test)]
+#[path = "../../tests/mcp_git_refs_tests.rs"]
+mod git_refs_tests;
+
+#[cfg(test)]
+#[path = "../../tests/mcp_chosen_worktree_tests.rs"]
+mod chosen_worktree_tests;
+
+#[cfg(test)]
 #[path = "../../tests/mcp_issue_sync_tests.rs"]
 mod issue_sync_tests;
 

@@ -19,7 +19,7 @@ import { expandCommand, SLASH_COMMANDS, type MenuCommand } from '../../team/slas
 import { useConversationDrafts } from '../../team/useConversationDrafts'
 import { useRoster } from '../../team/useRoster'
 import type { EphemeralRoom } from './ephemeralApi'
-import type { SelectedGitRef } from './GitRefPicker.vue'
+import type { SelectedGitRef } from './gitRefs'
 import { isDirectProviderRoom, roomTurnTarget } from './roomTurnTarget'
 import { submitRoomTurn } from './submitRoomTurn'
 import { useEphemeral } from './useEphemeral'

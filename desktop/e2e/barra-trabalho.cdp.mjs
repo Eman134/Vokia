@@ -1,5 +1,5 @@
 // E2E do resumo de trabalho na ActionBar. Uso (via barra-trabalho-rodar.sh): node e2e/barra-trabalho.cdp.mjs
-// Formas de falha cobertas: comandos crus na barra, thread que não alterna, largura pulando a cada troca,
+// Formas de falha cobertas: comandos crus na barra, thread que não alterna, espaço vazio à direita de título curto,
 // seta de volta na barra recolhida, lista global sem acesso pelos avatares e campo espremido no fluxo de novo projeto.
 import { createInvoke, dismissCornerOverlays, selectBaseProject, waitUntil } from './cdp-comum.mjs'
 import { createVisualRun } from './frontend-visual-comum.mjs'
@@ -60,7 +60,6 @@ async function startThread({ title, agentId, agentName }) {
 
 async function checkCompact() {
   const shown = await waitUntil(async () => (await readBar())?.thread, TIMEOUT_MS)
-  await waitUntil(() => evaluate(`document.querySelectorAll('[data-testid="working-threads"] [aria-hidden]').length === ${THREADS.length}`), TIMEOUT_MS)
   await sleep(SETTLE_MS)
   const first = await readBar()
   check('vários agentes: a barra diz "Trabalhando em" e a thread', Boolean(shown) && first.summary === 'Trabalhando em' && THREADS.some(({ title }) => title === first.thread), first)
@@ -71,7 +70,7 @@ async function checkCompact() {
   await sleep(SETTLE_MS)
   const second = await readBar()
   check('a thread alterna', second.thread !== first.thread && THREADS.some(({ title }) => title === second.thread), [first.thread, second.thread])
-  check('a largura não muda na troca', second.width === first.width, [first.width, second.width])
+  check('a largura acompanha o título visível', second.width !== first.width, [first.width, second.width])
   await screenshot('02-compacta-alternada')
   for (const width of WIDTHS) {
     await viewport(width, 800)

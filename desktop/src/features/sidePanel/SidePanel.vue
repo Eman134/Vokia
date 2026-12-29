@@ -8,7 +8,6 @@ import { useEditorSession } from '../workspaceTree/editorPane/useEditorSession'
 import { parseArtifactTab } from '../workspaceTree/store/panelTabs'
 import { useWorkspaceTree } from '../workspaceTree/useWorkspaceTree'
 import WorkspaceEditorPane from '../workspaceTree/WorkspaceEditorPane.vue'
-import PanelLauncher from './PanelLauncher.vue'
 import PanelTabBar from './PanelTabBar.vue'
 import { useSidePanel } from './useSidePanel'
 
@@ -17,7 +16,7 @@ const tree = useWorkspaceTree()
 const panel = useSidePanel()
 const session = useEditorSession()
 
-const kind = computed(() => (panel.choosing || !panel.tabsShown ? null : panel.activeKind))
+const kind = computed(() => (!panel.tabsShown ? null : panel.activeKind))
 const artifactTab = computed(() => parseArtifactTab(tree.activeFilePath))
 
 function setTerminalHost(element: unknown): void {
@@ -40,9 +39,8 @@ onBeforeUnmount(() => (panel.terminalHost = null))
       </div>
     </div>
 
-    <PanelLauncher v-if="panel.choosing" />
     <ArtifactPaneView
-      v-else-if="kind === 'artifact' && artifactTab"
+      v-if="kind === 'artifact' && artifactTab"
       :key="tree.activeFilePath ?? artifactTab.artifactId"
       :artifact-id="artifactTab.artifactId"
       :project-id="artifactTab.projectId"

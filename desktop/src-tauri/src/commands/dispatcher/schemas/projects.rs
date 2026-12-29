@@ -1,6 +1,6 @@
 use serde_json::{json, Value};
 
-use crate::i18n::Locale;
+use crate::i18n::{self, Locale};
 
 use super::common::obj_schema;
 
@@ -32,20 +32,20 @@ pub(in crate::commands::dispatcher) fn schema_create_project(_locale: Locale) ->
     )
 }
 
-pub(in crate::commands::dispatcher) fn schema_update_project(_locale: Locale) -> Value {
+pub(in crate::commands::dispatcher) fn schema_update_project(locale: Locale) -> Value {
     obj_schema(
         json!({
-            "id": { "type": "integer", "description": "ID do projeto a atualizar." },
+            "id": { "type": "integer", "description": i18n::text(locale, "dispatcher.schemas.updateProjectId") },
             "input": {
                 "type": "object",
-                "description": "PATCH parcial: informe apenas os campos que deseja alterar. Campos omitidos mantêm o valor atual.",
+                "description": i18n::text(locale, "dispatcher.schemas.updateProjectInput"),
                 "properties": {
                     "name": { "type": "string" },
-                    "symbol": { "type": "string", "description": "Ícone conhecido, ex.: folder | code | terminal | gitBranch | cpu | database | globe | rocket | layers | shield | package | bug | wrench | sparkles | compass | key | box" },
+                    "symbol": { "type": "string", "description": i18n::text(locale, "dispatcher.schemas.updateProjectSymbol") },
                     "description": { "type": "string" },
-                    "color": { "type": ["string", "null"], "description": "rose | peach | yellow | green | teal | blue | purple | pink | indigo | cyan | emerald | lime | amber | orange | slate | crimson (ou null/vazio para limpar)." },
-                    "setupCommand": { "type": ["string", "null"], "description": "Comando de preparo da worktree (string vazia limpa)." },
-                    "teardownCommand": { "type": ["string", "null"], "description": "Comando de encerramento da worktree (string vazia limpa)." },
+                    "color": { "type": ["string", "null"], "description": i18n::text(locale, "dispatcher.schemas.updateProjectColor") },
+                    "setupCommand": { "type": ["string", "null"], "description": i18n::text(locale, "dispatcher.schemas.updateProjectSetupCommand") },
+                    "teardownCommand": { "type": ["string", "null"], "description": i18n::text(locale, "dispatcher.schemas.updateProjectTeardownCommand") },
                     "worktreeCopyPaths": { "type": ["string", "null"] },
                     "worktreeCacheNode": { "type": "boolean" },
                     "worktreeCacheRust": { "type": "boolean" },
@@ -221,6 +221,7 @@ pub(in crate::commands::dispatcher) fn schema_create_project_worktree(_locale: L
             "baseRef": { "type": "string" },
             "branch": { "type": "string" },
             "name": { "type": "string" },
+            "useExistingBranch": { "type": "boolean" },
         }),
         &["projectId"],
     )
@@ -278,14 +279,17 @@ pub(in crate::commands::dispatcher) fn schema_id_required(_locale: Locale) -> Va
     obj_schema(json!({ "id": { "type": "integer" } }), &["id"])
 }
 
-pub(in crate::commands::dispatcher) fn schema_pin_project(_locale: Locale) -> Value {
-    obj_schema(json!({ "id": { "type": ["integer", "null"], "description": "ID do projeto a fixar, ou null para desafixar." } }), &[])
+pub(in crate::commands::dispatcher) fn schema_pin_project(locale: Locale) -> Value {
+    obj_schema(
+        json!({ "id": { "type": ["integer", "null"], "description": i18n::text(locale, "dispatcher.schemas.pinProjectId") } }),
+        &[],
+    )
 }
 
-pub(in crate::commands::dispatcher) fn schema_set_thread_pinned(_locale: Locale) -> Value {
+pub(in crate::commands::dispatcher) fn schema_set_thread_pinned(locale: Locale) -> Value {
     obj_schema(
         json!({
-            "key": { "type": "string", "description": "Chave da thread: thread:<projectId>:<itemId> ou room:<roomId>." },
+            "key": { "type": "string", "description": i18n::text(locale, "dispatcher.schemas.setThreadPinnedKey") },
             "pinned": { "type": "boolean" },
         }),
         &["key", "pinned"],
@@ -296,8 +300,11 @@ pub(in crate::commands::dispatcher) fn schema_inspect_folder(_locale: Locale) ->
     obj_schema(json!({ "path": { "type": "string" } }), &["path"])
 }
 
-pub(in crate::commands::dispatcher) fn schema_inspect_github_repo(_locale: Locale) -> Value {
-    obj_schema(json!({ "repo": { "type": "string", "description": "owner/repo ou URL do GitHub." } }), &["repo"])
+pub(in crate::commands::dispatcher) fn schema_inspect_github_repo(locale: Locale) -> Value {
+    obj_schema(
+        json!({ "repo": { "type": "string", "description": i18n::text(locale, "dispatcher.schemas.inspectGithubRepo") } }),
+        &["repo"],
+    )
 }
 
 pub(in crate::commands::dispatcher) fn schema_clear_conversation(_locale: Locale) -> Value {

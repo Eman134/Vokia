@@ -11,7 +11,7 @@ use crate::orchestrator::ephemeral_routing::find_explicit_mention;
 use crate::orchestrator::ephemeral_runtime::{
     clear_ephemeral_in_flight, discard_interrupted_ephemeral_turn, find_steer_target,
     list_active_ephemeral_turns_state, list_interrupted_ephemeral_turns_state, lock_ephemeral_room,
-    mark_ephemeral_in_flight, take_interrupted_ephemeral_turn, InFlightEphemeralTurn,
+    mark_ephemeral_in_flight, read_interrupted_ephemeral_turn, InFlightEphemeralTurn,
 };
 use crate::permissions::{ExecutionMode, ExecutionOrigin};
 use crate::state::AppState;
@@ -93,10 +93,14 @@ pub(crate) async fn resume_ephemeral_after_fallback(
     cwd_override: Option<String>,
 ) -> Result<EphemeralTurnResult, String> {
     let db_state = app.state::<DbState>();
-    let db = db_state.require().map_err(|error| error.to_string())?;
+    let db = db_state
+        .require()
+        .map_err(|error| error.to_string())
+        .inspect_err(|error| emit_turn_finished(&app, &room_id, None, Some(error.clone()), None))?;
     let messages = db
         .list_ephemeral_messages(&room_id, 24)
-        .map_err(|error| error.to_string())?;
+        .map_err(|error| error.to_string())
+        .inspect_err(|error| emit_turn_finished(&app, &room_id, None, Some(error.clone()), None))?;
     let name = agent.as_ref().and_then(|agent| {
         let team = app.try_state::<AgentRegistry>()?.team().ok()?;
         Some(team.name_of(agent).to_string())
@@ -113,14 +117,19 @@ pub(crate) async fn resume_ephemeral_after_fallback(
         .map(|message| message.text.clone())
         .unwrap_or_default();
     if request.trim().is_empty() {
-        return Err(i18n::text(locale_from_app(&app), "ephemeral.emptyMessage").to_string());
+        let error = i18n::text(locale_from_app(&app), "ephemeral.emptyMessage").to_string();
+        emit_turn_finished(&app, &room_id, None, Some(error.clone()), None);
+        return Err(error);
     }
     let (text, prompt) = match &agent {
         Some(agent) => (format!("@{agent} {request}"), Some(request)),
         None => (request, None),
     };
-    let message = RoomMessage { room_id, text, prompt, cwd_override, recorded: true };
-    execute_ephemeral_turn(&app, message, None).await
+    let mut message = RoomMessage { room_id: room_id.clone(), text, prompt, cwd_override, recorded: true };
+    let _room_guard = lock_ephemeral_room(&message.room_id).await;
+    let turn = open_room_turn(&app, &mut message)
+        .inspect_err(|error| emit_turn_finished(&app, &room_id, None, Some(error.clone()), None))?;
+    run_room_turn(&app, turn, message, None).await
 }
 
 pub(crate) async fn resume_interrupted_ephemeral_turn(
@@ -162,7 +171,7 @@ pub async fn resume_ephemeral_turn(
             .map_err(|error| error.to_string())?;
         (progress, history)
     };
-    let Some(turn) = take_interrupted_ephemeral_turn(&app, &room_id) else {
+    let Some(turn) = read_interrupted_ephemeral_turn(&app, &room_id) else {
         return Err(i18n::format(
             locale_from_app(&app),
             "ephemeral.roomNotFound",
@@ -305,7 +314,12 @@ async fn run_room_turn(
     let permissions = &app.state::<AppState>().permissions;
     let origin = ExecutionOrigin::room(turn.project_id(), &room_id);
     if let Some(mode) = execution_mode {
-        permissions.set_mode(app, origin.clone(), mode).map_err(|error| error.to_string())?;
+        permissions
+            .set_mode(app, origin.clone(), mode)
+            .map_err(|error| error.to_string())
+            .inspect_err(|error| {
+                emit_turn_finished(app, &room_id, Some(turn.turn_id.clone()), Some(error.clone()), None);
+            })?;
     }
     mark_ephemeral_in_flight(
         app,

@@ -47,6 +47,7 @@ fn queued_requests_crud_and_reorder() {
             Some("010"),
             &["att-1".into()],
             true,
+            Some("C:/repo-wt"),
         )
         .unwrap();
     let second = db
@@ -58,6 +59,7 @@ fn queued_requests_crud_and_reorder() {
             None,
             &[],
             false,
+            None,
         )
         .unwrap();
 

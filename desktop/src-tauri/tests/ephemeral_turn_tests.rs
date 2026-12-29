@@ -158,6 +158,9 @@ fn main() {{
         println!("{{}}\n{{}}", {heavy:?}, {heavy_result:?});
         return;
     }}
+    // No Linux, sair sem ler a mensagem faz o app receber `Broken pipe` ao enviá-la.
+    let consumed = [{PARTIAL:?}, {STEERABLE:?}, {DELEGATES_LUMEN:?}].iter().any(|flag| all.contains(flag));
+    if !consumed {{ let _ = std::io::stdin().read_line(&mut String::new()); }}
     if all.contains({SLOW:?}) {{ std::thread::sleep(std::time::Duration::from_secs(120)); }}
     if all.contains({BROKEN:?}) {{ eprintln!("quebrou"); std::process::exit(3); }}
     let model = args.iter().position(|a| a == "--model").and_then(|i| args.get(i + 1)).cloned().unwrap_or_default();

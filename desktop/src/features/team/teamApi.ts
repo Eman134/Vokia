@@ -53,6 +53,7 @@ export interface QueuedRequestRecord {
   attachments: string[]
   position: number
   userAuthored: boolean
+  worktreePath: string | null
 }
 
 export interface AgentPause {
@@ -193,6 +194,7 @@ export function sendRequest(
   attachments?: string[],
   steer?: boolean,
   userAuthored?: boolean,
+  worktreePath?: string,
 ): Promise<RequestOutcome> {
   return invoke<RequestOutcome>(SEND_REQUEST_COMMAND, {
     text,
@@ -204,6 +206,7 @@ export function sendRequest(
     attachments,
     steer,
     userAuthored,
+    worktreePath,
   })
 }
 
@@ -264,6 +267,7 @@ export function enqueueQueuedRequest(params: {
   itemId?: string
   attachments?: string[]
   userAuthored?: boolean
+  worktreePath?: string
 }): Promise<QueuedRequestRecord> {
   return invoke<QueuedRequestRecord>(ENQUEUE_QUEUED_REQUEST_COMMAND, params)
 }

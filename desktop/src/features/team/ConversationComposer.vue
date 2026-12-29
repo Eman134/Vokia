@@ -6,7 +6,7 @@ import { useNavigation } from '../../shell/useNavigation'
 import { useActiveExecutionTarget } from '../permissions/useActiveExecutionTarget'
 import ProjectContextPicker from '../projects/ProjectContextPicker.vue'
 import { useProjects } from '../projects/useProjects'
-import GitRefPicker, { type SelectedGitRef } from '../workHub/ephemeral/GitRefPicker.vue'
+import GitRefPicker from '../workHub/ephemeral/GitRefPicker.vue'
 import RoomExecutionModePicker from '../workHub/ephemeral/RoomExecutionModePicker.vue'
 import { HIDDEN_SCROLLBAR_CLASSES } from '../../ui/pageLayout'
 import UiImageViewer from '../../ui/UiImageViewer.vue'
@@ -28,6 +28,7 @@ import PendingQuoteMention from './PendingQuoteMention.vue'
 import TaskCommandMenu from './conversationComposer/TaskCommandMenu.vue'
 import TriageTargetSelect from './conversationComposer/TriageTargetSelect.vue'
 import { useConversationField } from './conversationComposer/useConversationField'
+import { useThreadWorktree } from './conversationComposer/useThreadWorktree'
 import { useTriageTarget } from './conversationComposer/useTriageTarget'
 import MentionMenu from './MentionMenu.vue'
 import { screenDestination } from './screenRecipient'
@@ -67,13 +68,13 @@ const navigation = useNavigation()
 const shellLayout = useShellLayout()
 const { overPrototype } = useBarPlacement()
 const projects = useProjects()
-const composer = useConversationField()
+const selectedRef = useThreadWorktree()
+const composer = useConversationField(() => selectedRef.value?.path ?? '')
 const { draft, menus, recipient, voice, inline, fileTrigger, taskCommand, drop } = composer
 const triage = useTriageTarget()
 const agentPickerOpen = ref(false)
 const promptModalOpen = ref(false)
 const { target: executionTarget } = useActiveExecutionTarget()
-const selectedRef = ref<SelectedGitRef | null>(null)
 function onProjectSelect(projectId: number | null): void {
   if (projectId !== null) {
     void projects.select(projectId)

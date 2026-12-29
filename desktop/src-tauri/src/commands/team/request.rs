@@ -1,3 +1,5 @@
+use std::path::Path;
+
 use serde::Deserialize;
 use tauri::{AppHandle, Manager};
 
@@ -6,6 +8,7 @@ use super::message_refs::append_referenced_messages;
 use crate::agents::{Agent, AgentRegistry};
 use crate::attachments;
 use crate::db::DbState;
+use crate::i18n::{self, locale_from_app};
 use crate::orchestrator::{self, RequestOutcome};
 use crate::state::{AppState, RequestContext};
 
@@ -23,6 +26,7 @@ pub(crate) struct SendRequestArgs {
     pub steer: bool,
     #[serde(default)]
     pub user_authored: bool,
+    pub worktree_path: Option<String>,
 }
 
 // Anexos viram blocos no fim do texto; os que são artefatos entram como cartões antes deles.
@@ -52,12 +56,32 @@ fn compose_request_text(
     Ok(attachments::append_block(&with_cards, &taken))
 }
 
+async fn ensure_chosen_worktree(app: &AppHandle, project_id: i64, path: Option<&str>) -> Result<(), String> {
+    let Some(path) = path.filter(|path| !path.is_empty()) else {
+        return Ok(());
+    };
+    let locale = locale_from_app(app);
+    let project_dir = {
+        let db = app.state::<DbState>();
+        let db = db.require().map_err(|error| error.to_string())?;
+        db.project(project_id).map_err(|error| error.to_string())?.path
+    };
+    let listed = orchestrator::is_project_worktree(Path::new(&project_dir), path)
+        .await
+        .map_err(|error| error.display(locale))?;
+    if listed {
+        return Ok(());
+    }
+    Err(i18n::format(locale, "commands.team.worktreeNotInProject", &[("path", path)]))
+}
+
 pub(crate) async fn send_request_exec(
     app: &AppHandle,
     args: SendRequestArgs,
 ) -> Result<RequestOutcome, String> {
     let state = app.state::<AppState>();
     ensure_agent_exists(&app.state::<AgentRegistry>(), &args.to)?;
+    ensure_chosen_worktree(app, args.project_id, args.worktree_path.as_deref()).await?;
     let attachment_ids = args.attachments.unwrap_or_default();
     let text = compose_request_text(app, args.project_id, args.text, &attachment_ids)?;
     let text = append_referenced_messages(app, args.project_id, text);
@@ -65,6 +89,7 @@ pub(crate) async fn send_request_exec(
     context.attachments = attachment_ids;
     context.steer = args.steer;
     context.user_authored = args.user_authored;
+    context.worktree_path = args.worktree_path;
     match orchestrator::handle_request(app, &state, &text, args.to, args.project_id, context).await
     {
         Ok(outcome) => Ok(outcome),
@@ -89,6 +114,7 @@ pub async fn send_request(
     attachments: Option<Vec<String>>,
     steer: Option<bool>,
     user_authored: Option<bool>,
+    worktree_path: Option<String>,
 ) -> Result<RequestOutcome, String> {
     send_request_exec(
         &app,
@@ -102,6 +128,7 @@ pub async fn send_request(
             attachments,
             steer: steer.unwrap_or(false),
             user_authored: user_authored.unwrap_or(false),
+            worktree_path,
         },
     )
     .await

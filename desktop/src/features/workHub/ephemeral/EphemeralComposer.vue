@@ -1,9 +1,10 @@
 <script setup lang="ts">
-import { computed, ref } from 'vue'
+import { computed, ref, watch } from 'vue'
 import { useI18n } from 'vue-i18n'
 import { ArrowUp, Clock } from 'lucide-vue-next'
 import { SELECTED_ROW_CLASSES } from '../../../ui/handDrawn'
 import { HIDDEN_SCROLLBAR_CLASSES } from '../../../ui/pageLayout'
+import { usePopoverMenu } from '../../../ui/usePopoverMenu'
 import UiSelectionMark from '../../../ui/UiSelectionMark.vue'
 import AttachmentChips from '../../attachments/AttachmentChips.vue'
 import type { ExecutionTarget } from '../../permissions/executionTarget'
@@ -20,7 +21,8 @@ import QuoteMention from '../../team/QuoteMention.vue'
 import TaskMentionMenu from '../../team/TaskMentionMenu.vue'
 import MicrophoneButton from '../../transcription/MicrophoneButton.vue'
 import type { EphemeralRoom } from './ephemeralApi'
-import GitRefPicker, { type SelectedGitRef } from './GitRefPicker.vue'
+import GitRefPicker from './GitRefPicker.vue'
+import type { SelectedGitRef } from './gitRefs'
 import { CLEANUP_OPTIONS, isCleanupSelected } from './roomCleanup'
 import RoomExecutionModePicker from './RoomExecutionModePicker.vue'
 import ThreadTargetPicker from './ThreadTargetPicker.vue'
@@ -62,6 +64,26 @@ const MENU_CLASSES = 'bottom-full mb-1.5'
 const { t } = useI18n()
 const inputEl = ref<HTMLTextAreaElement>()
 const mirrorEl = ref<HTMLElement>()
+const ttlRootEl = ref<HTMLElement>()
+const ttlTriggerEl = ref<HTMLElement>()
+const ttlMenu = usePopoverMenu(ttlRootEl, ttlTriggerEl)
+
+watch(
+  () => props.ttlMenuOpen,
+  (isOpen) => {
+    if (ttlMenu.open.value !== isOpen) ttlMenu.open.value = isOpen
+  },
+  { immediate: true },
+)
+
+watch(ttlMenu.open, (isOpen) => {
+  if (props.ttlMenuOpen !== isOpen) emit('update:ttlMenuOpen', isOpen)
+})
+
+function onSelectCleanup(hours: number | null): void {
+  ttlMenu.close()
+  emit('selectCleanup', hours)
+}
 
 const draft = computed({
   get: () => props.composer.draft.value,
@@ -186,8 +208,9 @@ defineExpose({ inputEl, mirrorEl })
         :data-testid="compact ? 'ephemeral-composer-expand' : 'ephemeral-empty-composer-expand'"
         @press="emit('expand')"
       />
-      <div class="relative flex items-center" @click.stop>
+      <div ref="ttlRootEl" class="relative flex items-center" @click.stop>
         <button
+          ref="ttlTriggerEl"
           type="button"
           :class="[
             'inline-flex cursor-pointer items-center gap-1 rounded-full text-tiny transition-colors',
@@ -198,26 +221,32 @@ defineExpose({ inputEl, mirrorEl })
           ]"
           :title="room.isTemporary ? t('workHub.autoDeleteAfter', { time: activeTtlShort }) : t('workHub.makeTemporary')"
           :aria-label="t('workHub.autoDeleteLabel')"
-          @click="emit('update:ttlMenuOpen', !ttlMenuOpen)"
+          :aria-expanded="ttlMenu.open.value"
+          aria-haspopup="menu"
+          @click="ttlMenu.toggle()"
         >
           <Clock class="size-3.5" />
           <span v-if="room.isTemporary" class="font-mono text-tiny">{{ activeTtlShort }}</span>
         </button>
         <div
-          v-if="ttlMenuOpen"
+          v-if="ttlMenu.open.value"
+          role="menu"
+          :aria-label="t('workHub.autoDeleteLabel')"
           class="absolute bottom-full left-0 z-20 mb-1.5 flex w-40 flex-col rounded-md border border-line bg-surface p-1 shadow-paper"
         >
           <button
             v-for="opt in CLEANUP_OPTIONS"
             :key="String(opt.hours)"
             type="button"
+            role="menuitemradio"
+            :aria-checked="isCleanupSelected(room, opt.hours)"
             :class="[
               'flex cursor-pointer items-center justify-between rounded-sm px-2 py-1.5 text-left text-tiny transition-colors',
               isCleanupSelected(room, opt.hours)
                 ? SELECTED_ROW_CLASSES
                 : 'text-muted hover:bg-hover hover:text-ink',
             ]"
-            @click="emit('selectCleanup', opt.hours)"
+            @click="onSelectCleanup(opt.hours)"
           >
             <span>{{ t(opt.labelKey) }}</span>
             <UiSelectionMark v-if="isCleanupSelected(room, opt.hours)" />

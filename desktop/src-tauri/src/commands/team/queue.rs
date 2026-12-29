@@ -17,6 +17,7 @@ pub(crate) struct EnqueueQueuedRequestArgs {
     pub attachments: Option<Vec<String>>,
     #[serde(default)]
     pub user_authored: bool,
+    pub worktree_path: Option<String>,
 }
 
 #[derive(Deserialize)]
@@ -66,6 +67,7 @@ pub(crate) fn enqueue_queued_request_exec(
         args.item_id.as_deref(),
         &attachments,
         args.user_authored,
+        args.worktree_path.as_deref(),
     )
     .map_err(|error| error.to_string())
 }
@@ -115,6 +117,7 @@ pub fn enqueue_queued_request(
     item_id: Option<String>,
     attachments: Option<Vec<String>>,
     user_authored: Option<bool>,
+    worktree_path: Option<String>,
 ) -> Result<QueuedRequestRecord, String> {
     enqueue_queued_request_exec(
         &app,
@@ -126,6 +129,7 @@ pub fn enqueue_queued_request(
             item_id,
             attachments,
             user_authored: user_authored.unwrap_or(false),
+            worktree_path,
         },
     )
 }

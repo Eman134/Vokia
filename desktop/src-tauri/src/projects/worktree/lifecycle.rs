@@ -32,6 +32,11 @@ pub(super) fn item_lock(path: &Path) -> Arc<AsyncMutex<()>> {
     Arc::clone(locks.entry(path.to_path_buf()).or_default())
 }
 
+fn prune_unused_item_locks() {
+    let mut locks = ITEM_LOCKS.lock().unwrap_or_else(PoisonError::into_inner);
+    locks.retain(|_, lock| Arc::strong_count(lock) > 1);
+}
+
 // Mesmo card, mesma pasta: a trava faz a segunda chamada esperar a primeira; depois reaproveita o worktree criado.
 #[cfg_attr(not(test), allow(dead_code))]
 pub async fn ensure(
@@ -86,12 +91,25 @@ pub async fn ensure_with_options(
 
 // Só sai o que está integrado à base e sem alterações: trabalho não commitado ou commit fora da base devolve a
 // decisão a quem pediu, e pasta e branch ficam como estavam.
+#[cfg_attr(not(test), allow(dead_code))]
 pub async fn remove(
     project_dir: &Path,
     worktree_path: &Path,
     branch: &str,
     base: &str,
 ) -> Result<RemoveOutcome, WorktreeError> {
+    let (outcome, _) =
+        remove_with_teardown(project_dir, worktree_path, branch, base, None).await?;
+    Ok(outcome)
+}
+
+async fn remove_with_teardown(
+    project_dir: &Path,
+    worktree_path: &Path,
+    branch: &str,
+    base: &str,
+    teardown: Option<(&str, &str)>,
+) -> Result<(RemoveOutcome, Option<String>), WorktreeError> {
     let git_path = find_git()?;
     let worktree_exists = worktree_path.is_dir();
     if worktree_exists {
@@ -110,8 +128,15 @@ pub async fn remove(
         0
     };
     if commits > 0 {
-        return Ok(RemoveOutcome::BranchKept { commits });
+        return Ok((RemoveOutcome::BranchKept { commits }, None));
     }
+    let teardown_warning = match teardown {
+        Some((item_id, command)) if worktree_exists => {
+            let envs = worktree_env(project_dir, worktree_path, item_id);
+            run_teardown(worktree_path, command, &envs).await
+        }
+        _ => None,
+    };
     if worktree_exists {
         let path_arg = worktree_path.to_string_lossy();
         git(
@@ -126,7 +151,7 @@ pub async fn remove(
         git(&git_path, project_dir, &["branch", "-D", branch]).await?;
     }
     release_port(worktree_path);
-    Ok(RemoveOutcome::Removed)
+    Ok((RemoveOutcome::Removed, teardown_warning))
 }
 
 // Resultado da limpeza feita ao concluir um card: nada havia, saiu, ou ficou com o motivo.
@@ -183,43 +208,72 @@ pub async fn cleanup_done_with_teardown(
     }
     let name = safe_name(item_id);
     let path = worktrees_root.join(&name);
-    let default_branch = format!("{BRANCH_PREFIX}{name}");
-    let branch = match current_branch_of(&path).await {
-        Some(branch) => branch,
-        None => default_branch,
+    let lock = item_lock(&path);
+    let result = {
+        let _guard = lock.lock().await;
+        let default_branch = format!("{BRANCH_PREFIX}{name}");
+        let branch = match current_branch_of(&path).await {
+            Some(branch) => branch,
+            None => default_branch,
+        };
+        let git_path = find_git()?;
+        if !path.exists() && !branch_exists(&git_path, project_dir, &branch).await? {
+            Ok((CleanupOutcome::Absent, None))
+        } else {
+            let base = git(&git_path, project_dir, &["branch", "--show-current"]).await?;
+            if base.is_empty() {
+                Ok((CleanupOutcome::Kept(KeepReason::NoBaseBranch), None))
+            } else {
+                let teardown = teardown_command
+                    .map(str::trim)
+                    .filter(|text| !text.is_empty())
+                    .map(|command| (item_id, command));
+                match remove_with_teardown(project_dir, &path, &branch, &base, teardown).await {
+                    Ok((RemoveOutcome::Removed, warning)) => {
+                        let _ = crate::orchestrator::git_checkpoint::delete_card_checkpoints(
+                            project_dir,
+                            item_id,
+                        );
+                        Ok((CleanupOutcome::Removed, warning))
+                    }
+                    Ok((RemoveOutcome::BranchKept { commits }, warning)) => Ok((
+                        CleanupOutcome::Kept(KeepReason::UnmergedCommits {
+                            branch,
+                            commits,
+                            base,
+                        }),
+                        warning,
+                    )),
+                    Err(WorktreeError::UncommittedChanges(_)) => {
+                        Ok((CleanupOutcome::Kept(KeepReason::UncommittedChanges), None))
+                    }
+                    Err(error) => Err(error),
+                }
+            }
+        }
     };
-    let git_path = find_git()?;
-    if !path.exists() && !branch_exists(&git_path, project_dir, &branch).await? {
-        return Ok((CleanupOutcome::Absent, None));
+    drop(lock);
+    if matches!(&result, Ok((CleanupOutcome::Removed | CleanupOutcome::Absent, _))) {
+        prune_unused_item_locks();
     }
-    let base = git(&git_path, project_dir, &["branch", "--show-current"]).await?;
-    if base.is_empty() {
-        return Ok((
-            CleanupOutcome::Kept(KeepReason::NoBaseBranch),
-            None,
-        ));
-    }
-    let teardown_warning = match teardown_command.map(str::trim).filter(|text| !text.is_empty()) {
-        Some(command) if path.is_dir() => {
-            let envs = worktree_env(project_dir, &path, item_id);
-            run_teardown(&path, command, &envs).await
-        }
-        _ => None,
-    };
-    let outcome = match remove(project_dir, &path, &branch, &base).await {
-        Ok(RemoveOutcome::Removed) => {
-            let _ = crate::orchestrator::git_checkpoint::delete_card_checkpoints(project_dir, item_id);
-            CleanupOutcome::Removed
-        }
-        Ok(RemoveOutcome::BranchKept { commits }) => {
-            CleanupOutcome::Kept(KeepReason::UnmergedCommits { branch, commits, base })
-        }
-        Err(WorktreeError::UncommittedChanges(_)) => {
-            CleanupOutcome::Kept(KeepReason::UncommittedChanges)
-        }
-        Err(error) => return Err(error),
-    };
-    Ok((outcome, teardown_warning))
+    result
+}
+
+// Worktree aberto pelo usuário não é de card nenhum: a marca, no diretório git dele, o tira da varredura.
+const MANUAL_MARKER: &str = "vokia-manual";
+
+async fn marker_path(git_path: &Path, worktree_path: &Path) -> Result<PathBuf, WorktreeError> {
+    let admin = git(git_path, worktree_path, &["rev-parse", "--absolute-git-dir"]).await?;
+    Ok(PathBuf::from(admin).join(MANUAL_MARKER))
+}
+
+pub async fn mark_manual(worktree_path: &Path) -> Result<(), WorktreeError> {
+    let marker = marker_path(&find_git()?, worktree_path).await?;
+    std::fs::write(marker, "").map_err(|error| WorktreeError::Io(error.to_string()))
+}
+
+async fn is_manual(git_path: &Path, worktree_path: &Path) -> bool {
+    marker_path(git_path, worktree_path).await.is_ok_and(|marker| marker.is_file())
 }
 
 // Varredura de worktrees mortos: poda referências órfãs no git e limpa pastas cujo card já foi concluído, arquivado ou removido.
@@ -250,7 +304,7 @@ pub async fn sweep_dead_worktrees(
         let Some(name) = entry.file_name().to_str().map(str::to_string) else {
             continue;
         };
-        if active_safe.contains(&name) {
+        if active_safe.contains(&name) || is_manual(&git_path, &path).await {
             continue;
         }
         if matches!(cleanup_done(project_dir, worktrees_root, &name).await, Ok(CleanupOutcome::Removed)) {

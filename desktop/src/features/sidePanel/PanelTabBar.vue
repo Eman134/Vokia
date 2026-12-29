@@ -95,7 +95,7 @@ function onDragEnd(): void {
   tree.setDraggingFile(null)
 }
 
-const isActive = (path: string) => !panel.choosing && path === tree.activeFilePath
+const isActive = (path: string) => path === tree.activeFilePath
 
 function tabClasses(path: string): string[] {
   return [

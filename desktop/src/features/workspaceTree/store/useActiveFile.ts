@@ -57,12 +57,14 @@ export function useActiveFile(context: WorkspaceContext, rootOf: (relativePath: 
     if (!target) {
       // Aba que não é arquivo: nada do arquivo anterior pode sobrar na tela.
       if (!silent) {
+        loadSeq += 1
         fileData.value = null
         fileError.value = null
+        fileLoading.value = false
       }
       return
     }
-    const seq = silent ? loadSeq : ++loadSeq
+    const seq = ++loadSeq
     const isCurrent = () => activeFilePath.value === target.relativePath && seq === loadSeq
     const key = cacheKey(target)
     const cached = silent ? null : cachedFile(key)
@@ -87,7 +89,7 @@ export function useActiveFile(context: WorkspaceContext, rootOf: (relativePath: 
         fileError.value = String(error)
       }
     } finally {
-      if (!silent && seq === loadSeq) fileLoading.value = false
+      if (seq === loadSeq && (!silent || fileLoading.value)) fileLoading.value = false
     }
   }
 
@@ -109,9 +111,11 @@ export function useActiveFile(context: WorkspaceContext, rootOf: (relativePath: 
   }
 
   function clear(): void {
+    loadSeq += 1
     activeFilePath.value = null
     fileData.value = null
     fileError.value = null
+    fileLoading.value = false
   }
 
   async function openExternal(): Promise<void> {

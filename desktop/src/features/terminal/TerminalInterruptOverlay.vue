@@ -7,6 +7,7 @@ import { TOOLBAR_BUTTON_CLASSES } from '../../ui/handDrawn'
 import UiButton from '../../ui/UiButton.vue'
 import UiCloseButton from '../../ui/UiCloseButton.vue'
 import UiIcon from '../../ui/UiIcon.vue'
+import { useRestoreFocus } from '../../ui/useRestoreFocus'
 
 const SECONDARY_ACTION_CLASSES = `${TOOLBAR_BUTTON_CLASSES} h-9 w-full justify-center px-3.5 text-control`
 
@@ -24,6 +25,7 @@ const emit = defineEmits<{
 const { t } = useI18n()
 const titleId = useId()
 const dialogRef = ref<HTMLElement>()
+useRestoreFocus()
 
 function requestDismiss(): void {
   if (props.busy) return

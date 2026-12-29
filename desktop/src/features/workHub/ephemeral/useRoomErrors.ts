@@ -1,6 +1,8 @@
 import { ref } from 'vue'
 import { listEphemeralRoomErrors, setEphemeralRoomError } from './ephemeralApi'
 
+const UNPERSISTED_DRAFT_ROOM_ID = 'draft'
+
 // Erro de cada thread, mostrado até ser dispensado ou outro turno começar; fica no banco para voltar ao reabrir o app.
 export function useRoomErrors() {
   const errorByRoom = ref<Record<string, string | null>>({})
@@ -16,6 +18,7 @@ export function useRoomErrors() {
 
   function setError(roomId: string, error: string | null): void {
     showError(roomId, error)
+    if (roomId === UNPERSISTED_DRAFT_ROOM_ID) return
     void setEphemeralRoomError(roomId, error).catch((failure) => {
       console.warn('Não foi possível gravar o erro da thread', failure)
     })

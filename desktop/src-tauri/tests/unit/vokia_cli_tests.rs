@@ -600,3 +600,73 @@ fn parse_request_decision_com_rodada_de_perguntas() {
     );
     assert!(invalid.is_err(), "--questions inválido deve falhar antes de chamar o app");
 }
+
+#[test]
+fn parse_update_card_effort_inteiro_e_completed_stage_ids() {
+    let parsed = parse_args(
+        &s(&[
+            "update-card",
+            "--id",
+            "card-1",
+            "--title",
+            "Novo título",
+            "--effort",
+            "5",
+            "--execution-style",
+            "solo",
+            "--completed-stage-ids",
+            "s1, s2",
+            "--completed-stage-ids",
+            "s3",
+        ]),
+        || Ok(String::new()),
+    )
+    .unwrap();
+    assert_eq!(
+        parsed,
+        Action::CallTool {
+            name: "update_card".to_string(),
+            arguments: json!({
+                "id": "card-1",
+                "title": "Novo título",
+                "effort": 5,
+                "execution_style": "solo",
+                "completed_stage_ids": ["s1", "s2", "s3"],
+            }),
+        }
+    );
+
+    let bad_effort = parse_args(
+        &s(&["update-card", "--id", "card-1", "--effort", "cinco"]),
+        || Ok(String::new()),
+    );
+    assert!(bad_effort.is_err(), "--effort não numérico deve falhar");
+}
+
+#[test]
+fn parse_delegate_notify_false_preserva_campo() {
+    let parsed = parse_args(
+        &s(&[
+            "delegate",
+            "--agent",
+            "argo",
+            "--task",
+            "Implementar",
+            "--notify",
+            "false",
+        ]),
+        || Ok(String::new()),
+    )
+    .unwrap();
+    assert_eq!(
+        parsed,
+        Action::CallTool {
+            name: "delegate".to_string(),
+            arguments: json!({
+                "agent": "argo",
+                "task": "Implementar",
+                "notify": false,
+            }),
+        }
+    );
+}

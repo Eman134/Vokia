@@ -1,6 +1,6 @@
 [package]
 name = "vokia"
-version = "0.50.5"
+version = "0.50.6"
 edition = "2021"
 authors = ["Kayke (Eman134) <38622418+Eman134@users.noreply.github.com>"]
 homepage = "https://github.com/Eman134/Vokia"
@@ -49,6 +49,9 @@ base64 = "0.22"
 sha2 = "0.10"
 symphonia = { version = "0.5", default-features = false, features = ["mp3", "wav", "pcm", "ogg", "vorbis", "flac", "aac", "isomp4"] }
 zip = { version = "9", default-features = false, features = ["deflate"] }
+
+[target.'cfg(target_os = "linux")'.dependencies]
+webkit2gtk = { version = "2", features = ["v2_40"] }
 
 [target.'cfg(windows)'.dependencies]
 jobserver = "0.1"

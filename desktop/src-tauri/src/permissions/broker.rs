@@ -6,31 +6,22 @@ use tauri::{AppHandle, Emitter, Manager};
 use tokio::sync::oneshot;
 use tokio::time::timeout;
 
-use crate::db::{
-    anchored_channel, PermissionResult, SETTING_DEFAULT_EXECUTION_MODE, SETTING_PROJECT_EXECUTION_MODES,
-};
 use crate::claude::{PermissionRequest, PermissionVerdict};
-use crate::db::{root_command, ApprovalHistory, Db, DbError, DbState};
+use crate::db::{anchored_channel, DbState, PermissionResult};
 use crate::events::{Agent, AgentState, PermissionOutcome, VokiaEvent, EVENT_NAME};
 use crate::orchestrator::now_millis;
+
 use super::abandoned::AbandonedRequest;
-use super::command_risk::runs_other_commands;
+pub use super::gate::PermissionGate;
 use super::mode::ExecutionMode;
-use super::scope::{ExecutionOrigin, ExecutionScope};
-use super::planning::{planning_outcome, PlanningOutcome, PLANNING_DENIAL};
-use super::risk::{is_demanding, is_prototype_allowed};
-use super::roots::{
-    agent_extra_dirs, is_prototype_thread, project_root, prototype_always_roots, prototype_temp_roots, worktrees_root,
+pub(super) use super::rules::{emit_agent_state, COMMAND_FIELD, PATH_FIELD};
+use super::rules::{
+    answer_outcome, deciding_scope, detail, record_answer, root_of, stored_mode, suggests_always,
+    target_of, verdict_of,
 };
+use super::scope::{ExecutionOrigin, ExecutionScope};
 
 pub use crate::tool_limits::PERMISSION_WAIT_LIMIT;
-pub(super) const COMMAND_FIELD: &str = "command";
-pub(super) const PATH_FIELD: &str = "file_path";
-const APPROVAL_SEPARATOR: char = '\u{1f}';
-const ROOT_GRANT_PREFIX: &str = "root:";
-const ROOT_RULE_SUFFIX: &str = " *";
-const ALWAYS_SUGGESTION_MIN_APPROVALS: u32 = 3;
-const DENIAL_SUGGESTION_WINDOW_MS: u64 = 7 * 24 * 60 * 60 * 1000;
 
 #[derive(Debug)]
 pub enum PermissionError {
@@ -75,159 +66,9 @@ struct PendingPermission {
     sender: oneshot::Sender<Answer>,
 }
 
-#[derive(Clone)]
-pub struct PermissionGate<'a> {
-    pub app: &'a AppHandle,
-    pub broker: &'a PermissionBroker,
-    pub agent: Agent,
-    pub project_id: i64,
-    pub item_id: Option<String>,
-    // Thread avulsa de origem: o pedido aparece só nela.
-    pub room_id: Option<String>,
-    pub granted: &'a Mutex<HashSet<String>>,
-    pub grant_per_session: bool,
-}
-
-impl PermissionGate<'_> {
-    fn origin(&self) -> ExecutionOrigin {
-        let item_id = self.item_id.as_deref();
-        ExecutionOrigin {
-            project_id: self.project_id,
-            item_id: self.item_id.clone(),
-            channel_id: self
-                .room_id
-                .is_none()
-                .then(|| crate::orchestrator::agent_channel(self.app, self.project_id, &self.agent, item_id))
-                .flatten(),
-            room_id: self.room_id.clone(),
-        }
-    }
-
-    pub async fn decide(self, request: PermissionRequest) -> PermissionVerdict {
-        let origin = self.origin();
-        let mode = self.broker.mode(self.app, &origin);
-        if mode != ExecutionMode::Planning
-            && rule_allows(self.app, self.project_id, &request.tool, &target_of(&request))
-        {
-            self.announce_by_rule(detail(&request), None);
-            return PermissionVerdict::Allow;
-        }
-        let proj_root = project_root(self.app, self.project_id);
-        let wt_root = worktrees_root(self.app, self.project_id);
-        let always_proto_roots = prototype_always_roots(self.app, self.project_id, proj_root.as_deref());
-        let mode_proto_roots = prototype_temp_roots();
-        let in_prototype_mode = self.broker.is_prototype_mode(self.project_id)
-            || is_prototype_thread(self.app, self.project_id, self.item_id.as_deref());
-        let project_roots: Vec<String> = proj_root.iter().cloned().chain(wt_root.iter().cloned()).collect();
-        if mode != ExecutionMode::Planning
-            && is_prototype_allowed(
-                &request.tool,
-                &request.input,
-                in_prototype_mode,
-                &always_proto_roots,
-                &mode_proto_roots,
-                &project_roots,
-            )
-        {
-            self.announce_by_rule(detail(&request), None);
-            return PermissionVerdict::Allow;
-        }
-        let granted_roots: Vec<String> = always_proto_roots
-            .into_iter()
-            .chain(agent_extra_dirs(self.app, &self.agent))
-            .collect();
-        let demanding = is_demanding(
-            &request.tool,
-            &request.input,
-            proj_root.as_deref(),
-            wt_root.as_deref(),
-            &granted_roots,
-        );
-        match mode {
-            ExecutionMode::Bypass => return self.approve_by_mode(&request, mode),
-            ExecutionMode::Planning => match planning_outcome(&request.tool, &request.input) {
-                PlanningOutcome::Allow if !demanding => return self.approve_by_mode(&request, mode),
-                PlanningOutcome::Allow | PlanningOutcome::Ask => {}
-                PlanningOutcome::Deny => {
-                    let locale = crate::i18n::locale_from_app(self.app);
-                    return PermissionVerdict::Deny(Some(crate::i18n::text(locale, PLANNING_DENIAL).to_string()));
-                }
-            },
-            ExecutionMode::Auto | ExecutionMode::Manual => {}
-        }
-        if mode == ExecutionMode::Auto && !demanding {
-            return self.approve_by_mode(&request, mode);
-        }
-        let approval = approval_key(&request);
-        let root_grant = root_grant_key(&request);
-        if self.grant_per_session
-            && (self.is_granted(&approval) || root_grant.as_deref().is_some_and(|key| self.is_granted(key)))
-        {
-            return PermissionVerdict::Allow;
-        }
-        let (verdict, root) = self
-            .broker
-            .request(
-                self.app,
-                self.agent.clone(),
-                origin,
-                request,
-                demanding,
-            )
-            .await;
-        if verdict == PermissionVerdict::Allow && self.grant_per_session {
-            match root_grant.filter(|_| root) {
-                Some(key) => self.remember(key),
-                None => self.remember(approval),
-            }
-        }
-        verdict
-    }
-
-    // Aprovação automática: por regra salva (`mode` None) ou pelo modo de execução.
-    fn announce_by_rule(&self, detail: String, mode: Option<ExecutionMode>) {
-        // O aviso é uma linha da conversa de canal ou card; a thread avulsa tem a própria lista de atividade.
-        if self.room_id.is_some() {
-            return;
-        }
-        let item_id = self.item_id.as_deref();
-        let channel_id = crate::orchestrator::agent_channel(self.app, self.project_id, &self.agent, item_id);
-        let _ = self.app.emit(
-            EVENT_NAME,
-            VokiaEvent::PermissionByRule {
-                agent: self.agent.clone(),
-                detail,
-                project_id: Some(self.project_id),
-                bypass: mode == Some(ExecutionMode::Bypass),
-                mode,
-                channel_id: anchored_channel(channel_id, item_id),
-                item_id: item_id.map(str::to_string),
-            },
-        );
-    }
-
-    fn approve_by_mode(&self, request: &PermissionRequest, mode: ExecutionMode) -> PermissionVerdict {
-        self.announce_by_rule(detail(request), Some(mode));
-        PermissionVerdict::Allow
-    }
-
-    // Lock envenenado vale como "não aprovado": o comando volta a ser perguntado.
-    fn is_granted(&self, approval: &str) -> bool {
-        self.granted
-            .lock()
-            .is_ok_and(|granted| granted.contains(approval))
-    }
-
-    fn remember(&self, approval: String) {
-        if let Ok(mut granted) = self.granted.lock() {
-            granted.insert(approval);
-        }
-    }
-}
-
 impl PermissionBroker {
     // Sem resposta no limite ou com falha ao avisar a tela, o resultado é negar.
-    async fn request(
+    pub(super) async fn request(
         &self,
         app: &AppHandle,
         agent: Agent,
@@ -239,10 +80,7 @@ impl PermissionBroker {
         let entry = PendingPermission { agent: agent.clone(), origin: origin.clone(), demanding, sender };
         let ExecutionOrigin { project_id, channel_id, .. } = origin;
         let (item_id, room_id) = (origin.item_id.as_deref(), origin.room_id.as_deref());
-        if self
-            .register(&request.id, entry)
-            .is_err()
-        {
+        if self.register(&request.id, entry).is_err() {
             return (PermissionVerdict::Deny(None), false);
         }
         let Ok(now) = now_millis() else {
@@ -367,11 +205,7 @@ impl PermissionBroker {
         self.pending.lock().map_or(0, |pending| pending.len())
     }
 
-    fn register(
-        &self,
-        id: &str,
-        entry: PendingPermission,
-    ) -> Result<(), PermissionError> {
+    fn register(&self, id: &str, entry: PendingPermission) -> Result<(), PermissionError> {
         self.pending
             .lock()
             .map_err(|_: PoisonError<_>| PermissionError::Poisoned)?
@@ -425,7 +259,12 @@ impl PermissionBroker {
 
     // O modo vale só para o escopo mais específico da origem. Bypass resolve como permitidos os pendentes que ele
     // governa e auto só os que aprovaria sozinho; sair do modo não mexe neles.
-    pub fn set_mode(&self, app: &AppHandle, origin: ExecutionOrigin, mode: ExecutionMode) -> Result<(), PermissionError> {
+    pub fn set_mode(
+        &self,
+        app: &AppHandle,
+        origin: ExecutionOrigin,
+        mode: ExecutionMode,
+    ) -> Result<(), PermissionError> {
         let current = self.mode(app, &origin);
         let scope = origin.scope();
         {
@@ -453,7 +292,11 @@ impl PermissionBroker {
     }
 
     // Plano aprovado: o escopo que planejava volta ao modo de antes. None quando já não estava planejando.
-    pub fn leave_planning(&self, app: &AppHandle, origin: &ExecutionOrigin) -> Result<Option<ExecutionMode>, PermissionError> {
+    pub fn leave_planning(
+        &self,
+        app: &AppHandle,
+        origin: &ExecutionOrigin,
+    ) -> Result<Option<ExecutionMode>, PermissionError> {
         if self.mode(app, origin) != ExecutionMode::Planning {
             return Ok(None);
         }
@@ -508,157 +351,6 @@ impl PermissionBroker {
             pending.remove(id);
         }
     }
-}
-
-fn deciding_scope(modes: &HashMap<ExecutionScope, ExecutionMode>, origin: &ExecutionOrigin) -> Option<ExecutionScope> {
-    origin.scopes().into_iter().find(|scope| modes.contains_key(scope))
-}
-
-// Padrão salvo do projeto e, sem ele, o global; vale antes de a interface carregar o projeto.
-fn stored_mode(app: &AppHandle, project_id: i64) -> ExecutionMode {
-    let db_state = app.state::<DbState>();
-    let Some(settings) = db_state.db().and_then(|db| db.load_settings().ok()) else {
-        return ExecutionMode::default();
-    };
-    settings
-        .get(SETTING_PROJECT_EXECUTION_MODES)
-        .and_then(|raw| serde_json::from_str::<HashMap<String, ExecutionMode>>(raw).ok())
-        .and_then(|modes| modes.get(&project_id.to_string()).copied())
-        .or_else(|| {
-            let raw = settings.get(SETTING_DEFAULT_EXECUTION_MODE)?;
-            serde_json::from_value(raw.as_str().into()).ok()
-        })
-        .unwrap_or_default()
-}
-
-fn answer_outcome(answer: &Answer) -> PermissionOutcome {
-    match answer {
-        Answer::Allow { .. } => PermissionOutcome::Allowed,
-        Answer::Deny { .. } | Answer::Closed => PermissionOutcome::Denied,
-    }
-}
-
-fn verdict_of(answer: Option<Answer>) -> PermissionVerdict {
-    match answer {
-        Some(Answer::Allow { .. }) => PermissionVerdict::Allow,
-        Some(Answer::Deny { reason }) => PermissionVerdict::Deny(reason),
-        Some(Answer::Closed) | None => PermissionVerdict::Deny(None),
-    }
-}
-
-fn record_answer(
-    app: &AppHandle,
-    db: &Db,
-    project_id: i64,
-    tool: &str,
-    target: &str,
-    root: Option<&str>,
-    answer: Option<&Answer>,
-) {
-    let recorded = now_millis()
-        .map_err(|error| error.to_string())
-        .and_then(|time| {
-            store_answer(db, project_id, tool, target, root, time, answer).map_err(|error| error.to_string())
-        });
-    if let Err(message) = recorded {
-        let _ = app.emit(EVENT_NAME, VokiaEvent::Error { message });
-    }
-}
-
-fn store_answer(
-    db: &Db,
-    project_id: i64,
-    tool: &str,
-    target: &str,
-    root: Option<&str>,
-    time: u64,
-    answer: Option<&Answer>,
-) -> Result<(), DbError> {
-    // Threads sem projeto usam project_id = 0 e não possuem linha em `projects` (evita FOREIGN KEY constraint failed).
-    if project_id <= 0 {
-        return Ok(());
-    }
-    match answer {
-        Some(Answer::Allow { always, root: by_root }) => {
-            db.record_approval(project_id, tool, target, root, time)?;
-            if *always {
-                match root.filter(|_| *by_root) {
-                    Some(root) => {
-                        db.save_permission_rule(project_id, tool, &format!("{root}{ROOT_RULE_SUFFIX}"), time)?
-                    }
-                    None => db.save_permission_rule(project_id, tool, target, time)?,
-                }
-            }
-            Ok(())
-        }
-        Some(Answer::Deny { .. }) => db.record_denial(project_id, tool, target, time),
-        Some(Answer::Closed) | None => Ok(()),
-    }
-}
-
-// Regra do projeto vale só para o projeto em que foi criada: o filtro é por project_id.
-fn rule_allows(app: &AppHandle, project_id: i64, tool: &str, target: &str) -> bool {
-    if project_id <= 0 {
-        return false;
-    }
-    let db_state = app.state::<DbState>();
-    // Falha ao ler a regra não aprova: o pedido segue para o usuário.
-    db_state
-        .db()
-        .is_some_and(|db| db.has_permission_rule(project_id, tool, target).unwrap_or(false))
-}
-
-// Só o que o usuário costuma aceitar e não recusou na janela recente recebe a sugestão.
-fn suggests_always(history: &ApprovalHistory, now: u64) -> bool {
-    history.approved >= ALWAYS_SUGGESTION_MIN_APPROVALS
-        && history
-            .last_denied_at
-            .is_none_or(|denied| now.saturating_sub(denied) >= DENIAL_SUGGESTION_WINDOW_MS)
-}
-
-// Na thread quem mostra a espera é o próprio pedido: ninguém devolveria o agente a "livre" no projeto.
-pub(super) fn emit_agent_state(app: &AppHandle, agent: &Agent, state: AgentState, origin: &ExecutionOrigin) {
-    if !origin.in_project_conversation() {
-        return;
-    }
-    let (project_id, item_id) = (origin.project_id, origin.item_id.as_deref());
-    crate::orchestrator::record_agent_state(app, project_id, agent, state, item_id);
-    let _ = app.emit(
-        EVENT_NAME,
-        VokiaEvent::AgentState {
-            agent: agent.clone(),
-            state,
-            project_id: Some(project_id),
-            channel_id: crate::orchestrator::agent_channel(app, project_id, agent, item_id),
-            item_id: item_id.map(str::to_string),
-        },
-    );
-}
-
-// Só pedidos com campo de comando têm comando raiz; caminho de arquivo não é comando.
-fn root_of(request: &PermissionRequest) -> Option<String> {
-    request.input.get(COMMAND_FIELD)?;
-    root_command(&target_of(request)).filter(|root| !runs_other_commands(root)).map(str::to_string)
-}
-
-fn root_grant_key(request: &PermissionRequest) -> Option<String> {
-    root_of(request).map(|root| format!("{ROOT_GRANT_PREFIX}{}{APPROVAL_SEPARATOR}{root}", request.tool))
-}
-
-fn approval_key(request: &PermissionRequest) -> String {
-    format!("{}{APPROVAL_SEPARATOR}{}", request.tool, detail(request))
-}
-
-// Espaços e quebras de linha não mudam o pedido: a contagem e a regra usam a forma colapsada.
-fn target_of(request: &PermissionRequest) -> String {
-    detail(request).split_whitespace().collect::<Vec<_>>().join(" ")
-}
-
-fn detail(request: &PermissionRequest) -> String {
-    [COMMAND_FIELD, PATH_FIELD]
-        .iter()
-        .find_map(|field| request.input.get(field).and_then(|value| value.as_str()))
-        .map_or_else(|| request.input.to_string(), str::to_string)
 }
 
 #[cfg(test)]

@@ -47,6 +47,30 @@ fn classifies_known_dispatcher_errors() {
         "BUSY"
     );
     assert_eq!(
+        CommandError::classify_message("O comando 'set_setting' é administrativo e só o coordenador o executa. Seu escopo de comandos: search.").code,
+        "USER_ONLY"
+    );
+    assert_eq!(
+        CommandError::classify_message("Command 'set_setting' is administrative and only the coordinator runs it. Your command scope: search.").code,
+        "USER_ONLY"
+    );
+    assert_eq!(
+        CommandError::classify_message("Comando sem despacho registrado: foo_bar").code,
+        "NOT_FOUND"
+    );
+    assert_eq!(
+        CommandError::classify_message("Command has no registered dispatch handler: foo_bar").code,
+        "NOT_FOUND"
+    );
+    assert_eq!(
+        CommandError::classify_message("comando desconhecido: foo_bar").code,
+        "NOT_FOUND"
+    );
+    assert_eq!(
+        CommandError::classify_message("unknown command: foo_bar").code,
+        "NOT_FOUND"
+    );
+    assert_eq!(
         CommandError::classify_message("Erro inesperado de disco").code,
         "COMMAND_ERROR"
     );

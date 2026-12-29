@@ -1,6 +1,6 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import { computed, effectScope, ref } from 'vue'
+import { computed, createRenderer, ref } from 'vue'
 import { createJiti } from 'jiti'
 
 const jiti = createJiti(import.meta.url)
@@ -97,15 +97,31 @@ test('useVirtualTimeline agrupa compensação de scroll dos itens montados no me
     const listEl = ref({ offsetTop: 0 })
     const followingEnd = ref(false)
 
-    const scope = effectScope()
-    let api
-    scope.run(() => {
-      api = useVirtualTimeline(items, scroller, listEl, followingEnd, {
-        estimatedHeight: 88,
-        gap: 8,
-        overscanPx: 600,
-      })
+    const { createApp } = createRenderer({
+      patchProp() {},
+      insert() {},
+      remove() {},
+      createElement: () => ({}),
+      createText: () => ({}),
+      createComment: () => ({}),
+      setText() {},
+      setElementText() {},
+      parentNode: () => null,
+      nextSibling: () => null,
     })
+
+    let api
+    const app = createApp({
+      setup() {
+        api = useVirtualTimeline(items, scroller, listEl, followingEnd, {
+          estimatedHeight: 88,
+          gap: 8,
+          overscanPx: 600,
+        })
+        return () => null
+      },
+    })
+    app.mount({})
     api.syncScrollPosition()
     const winBefore = api.virtualWindow.value
     const idxA = winBefore.startIndex
@@ -121,7 +137,7 @@ test('useVirtualTimeline agrupa compensação de scroll dos itens montados no me
     // Após o microtask pós-patch, a compensação total (+200px) é aplicada de uma vez.
     await new Promise((resolve) => queueMicrotask(resolve))
     assert.equal(scroller.value.scrollTop, 1700)
-    scope.stop()
+    app.unmount()
   } finally {
     globalThis.HTMLElement = prevHtmlElement
   }

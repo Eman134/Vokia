@@ -7,6 +7,7 @@ mod control;
 mod error;
 mod live_session;
 mod output;
+mod process_tree;
 mod reset_time;
 mod role_file;
 mod session_cost;
@@ -19,13 +20,15 @@ pub use ask::ask;
 #[cfg(test)]
 pub(crate) use command::agent_command;
 pub(crate) use command::{base_command, base_command_for_provider, isolated_listing_args, timeout_for};
-pub use command::{
-    has_active_child_process, kill_process_tree, list_descendant_processes, process_started_at_ms, Access,
+pub use command::{Access, ProjectAccess};
+pub use process_tree::{
+    has_active_child_process, kill_process_tree, list_descendant_processes, process_started_at_ms,
     MAX_DESCENDANT_PROCESSES,
-    ProjectAccess,
 };
 #[cfg(windows)]
-pub use command::is_any_process_running;
+pub use process_tree::is_any_process_running;
+#[cfg(not(windows))]
+pub use process_tree::terminate_process_group;
 pub(crate) use connectivity::is_reachable;
 pub use console::{ConsoleKind, ConsoleLine};
 pub use control::{PermissionRequest, PermissionVerdict};
