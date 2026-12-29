@@ -87,6 +87,48 @@ impl Setup {
         self.command("set_economy_level", json!({ "level": level.as_setting() }));
     }
 
+    fn run_claude_on(&self, cli: &FakeCli) {
+        let mut claude = self.providers().get("claude").expect("preset");
+        claude.default_command = format!("'{}'", PathBuf::from(&cli.program).display());
+        self.providers().save_provider(claude).expect("CLI falsa");
+        let app = &self.world.app;
+        app.manage(crate::mcp::McpState::start(app.handle().clone()));
+    }
+
+    // Um turno numa thread nova com o agente; devolve o uso gravado na resposta.
+    fn thread_turn(&self, agent: &Value, title: &str) -> Value {
+        let room = self
+            .world
+            .db()
+            .create_ephemeral_room(&NewEphemeralRoom {
+                kind: "chat".to_string(),
+                title: title.to_string(),
+                project_id: Some(self.project),
+                members: vec![EphemeralMember {
+                    agent_id: agent["id"].as_str().unwrap().to_string(),
+                    project_id: Some(self.project),
+                    agent_name: Some("Lyra".to_string()),
+                    avatar: None,
+                }],
+                instructions: String::new(),
+                auto_cleanup_hours: None,
+                is_temporary: true,
+                provider_id: None,
+                model: None,
+                reasoning_effort: None,
+            })
+            .expect("sala");
+        let handle = self.world.app.handle().clone();
+        let result = run(send_ephemeral_turn(handle, room.id, "oi".to_string(), None, None)).expect("turno");
+        assert_eq!(result.error, None);
+        let usage = result.assistant_message.expect("resposta").usage.expect("uso");
+        serde_json::from_str::<Value>(&usage).expect("uso em JSON")
+    }
+
+    fn shutdown(&self) {
+        self.world.app.state::<AppState>().sessions.adapters().shutdown_all();
+    }
+
     fn pick(&self, profile: &AgentProfile, route: Option<StepRoute>) -> ResolvedCandidate {
         let policy = ModelPolicy { agent: Some(profile.id.clone()), route };
         let providers = self.providers();
@@ -253,48 +295,52 @@ fn turno_da_thread_roda_no_modelo_economico_e_marca_o_uso() {
          let _ = std::io::stdin().read_line(&mut String::new()); println!(\"{{}}\", {:?}); }}",
         line.to_string(),
     ));
-    let mut claude = setup.providers().get("claude").expect("preset");
-    claude.default_command = format!("'{}'", PathBuf::from(&cli.program).display());
-    setup.providers().save_provider(claude).expect("CLI falsa");
+    setup.run_claude_on(&cli);
     let created = setup.command("create_agent", json!({ "draft": setup.draft(json!({ "economyModel": economy_model() })) }));
-    let app = &setup.world.app;
-    app.manage(crate::mcp::McpState::start(app.handle().clone()));
-
-    let send = |title: &str| {
-        let room = setup
-            .world
-            .db()
-            .create_ephemeral_room(&NewEphemeralRoom {
-                kind: "chat".to_string(),
-                title: title.to_string(),
-                project_id: Some(setup.project),
-                members: vec![EphemeralMember {
-                    agent_id: created["id"].as_str().unwrap().to_string(),
-                    project_id: Some(setup.project),
-                    agent_name: Some("Lyra".to_string()),
-                    avatar: None,
-                }],
-                instructions: String::new(),
-                auto_cleanup_hours: None,
-                is_temporary: true,
-                provider_id: None,
-                model: None,
-                reasoning_effort: None,
-            })
-            .expect("sala");
-        let result = run(send_ephemeral_turn(app.handle().clone(), room.id, "oi".to_string(), None, None)).expect("turno");
-        assert_eq!(result.error, None);
-        let usage = result.assistant_message.expect("resposta").usage.expect("uso");
-        serde_json::from_str::<Value>(&usage).expect("uso em JSON")
-    };
-
-    let normal = send("normal");
+    let normal = setup.thread_turn(&created, "normal");
     assert!(normal.get("economyMode").is_none(), "{normal}");
     assert!(cli.received().contains(&format!("--model\n{MAIN_MODEL}")), "{}", cli.received());
 
     setup.set_level(EconomyLevel::Economic);
-    let economic = send("econômica");
+    let economic = setup.thread_turn(&created, "econômica");
     assert_eq!(economic["economyMode"], true, "{economic}");
     assert!(cli.received().contains(&format!("--model\n{ECONOMY_MODEL}")), "{}", cli.received());
-    app.state::<AppState>().sessions.adapters().shutdown_all();
+    setup.shutdown();
+}
+
+#[test]
+fn modelo_economico_sem_limite_volta_ao_modelo_do_agente_antes_dos_reservas() {
+    let setup = Setup::new();
+    let answer = |is_error: bool, result: &str| {
+        json!({
+            "type": "result", "subtype": "success", "result": result, "is_error": is_error,
+            "usage": { "input_tokens": 10, "output_tokens": 2 },
+        })
+        .to_string()
+    };
+    // Só o modelo econômico está sem limite de uso.
+    let cli = FakeCli::from_source(&format!(
+        "fn main() {{ let args: Vec<String> = std::env::args().skip(1).collect(); \
+         std::fs::write(std::env::current_exe().unwrap().with_file_name(\"args.txt\"), args.join(\"\\n\")).unwrap(); \
+         let _ = std::io::stdin().read_line(&mut String::new()); \
+         let limited = args.iter().any(|arg| arg == {ECONOMY_MODEL:?}); \
+         println!(\"{{}}\", if limited {{ {:?} }} else {{ {:?} }}); }}",
+        answer(true, "You've hit your limit"),
+        answer(false, "feito"),
+    ));
+    setup.run_claude_on(&cli);
+    let reserve = json!([{ "cli": "claude", "model": "sonnet" }]);
+    let draft = setup.draft(json!({ "economyModel": economy_model(), "fallback": reserve }));
+    let created = setup.command("create_agent", json!({ "draft": draft }));
+    setup.set_level(EconomyLevel::Economic);
+
+    // O segundo turno já parte do desvio registrado: nele o modelo do agente também não pode ser rebaixado.
+    for title in ["limite", "seguinte"] {
+        let usage = setup.thread_turn(&created, title);
+        assert_eq!(usage["isFallback"], true, "{title}: {usage}");
+        let received = cli.received();
+        assert!(received.contains(&format!("--model\n{MAIN_MODEL}")), "{title}: {received}");
+        assert!(received.contains("--effort\nhigh"), "{title}: {received}");
+    }
+    setup.shutdown();
 }

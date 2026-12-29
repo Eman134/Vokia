@@ -3,6 +3,7 @@ use crate::agents::AgentProfile;
 use crate::providers::{ModelTier, ProviderRegistry};
 
 use super::super::economy::EconomyLevel;
+use super::candidates::resolve_model_for_provider;
 use super::model::{LlmTarget, TemporaryOverride};
 
 // Quanto o usuário fixou o alvo: decide o que o modo Econômico e a rota da etapa podem trocar.
@@ -61,18 +62,12 @@ pub(super) struct TargetSources<'a> {
 
 impl TargetSources<'_> {
     pub(super) fn raw_targets(self) -> Vec<RawTarget> {
-        let main = self.main_target();
+        let economy = self.economy_main_target();
+        let main = self.profile_target();
         let global = self.followed_global();
         let requested_tier = self.requested_tier();
+        let temporary = self.temporary.as_ref().map(|active| self.temporary_target(active));
         let profile = self.profile;
-        let temporary = self.temporary.map(|active| RawTarget {
-            cli: active.cli,
-            tier: active.model_tier,
-            model: active.model,
-            effort: active.reasoning_effort,
-            command: Some(active.command),
-            pin: Pin::Open,
-        });
         let fallbacks = profile.fallback.iter().map(|target| RawTarget::open(target, target.model_tier));
         let global_fallbacks = self.global_fallback.iter().map(|target| {
             let without_model = target.model.as_deref().is_none_or(str::is_empty);
@@ -81,28 +76,62 @@ impl TargetSources<'_> {
         temporary
             .into_iter()
             .chain(global)
+            .chain(economy)
             .chain([main])
             .chain(fallbacks)
             .chain(global_fallbacks)
             .collect()
     }
 
-    fn main_target(&self) -> RawTarget {
+    fn economy_main_target(&self) -> Option<RawTarget> {
         let profile = self.profile;
-        if let Some(target) = economy_target(profile, self.providers, self.level) {
-            // O comando próprio do agente é do provedor do perfil; outro provedor usa o padrão dele.
-            let command = (target.cli == profile.cli).then(|| profile.command.clone());
-            return RawTarget { command, pin: Pin::Economy, ..RawTarget::open(target, target.model_tier) };
-        }
-        let manual_in_economy = self.level == EconomyLevel::Economic && !profile.follow_default_llm;
+        let target = economy_target(profile, self.providers, self.level)?;
+        // O comando próprio do agente é do provedor do perfil; outro provedor usa o padrão dele.
+        let command = (target.cli == profile.cli).then(|| profile.command.clone());
+        Some(RawTarget { command, pin: Pin::Economy, ..RawTarget::open(target, target.model_tier) })
+    }
+
+    fn profile_target(&self) -> RawTarget {
+        let profile = self.profile;
         RawTarget {
             cli: profile.cli.clone(),
             tier: profile.model_tier,
             model: profile.model.clone(),
             effort: profile.reasoning_effort.clone(),
             command: Some(profile.command.clone()),
-            pin: if manual_in_economy { Pin::Profile } else { Pin::Open },
+            pin: self.profile_pin(),
         }
+    }
+
+    fn profile_pin(&self) -> Pin {
+        if self.level == EconomyLevel::Economic && !self.profile.follow_default_llm {
+            Pin::Profile
+        } else {
+            Pin::Open
+        }
+    }
+
+    fn temporary_target(&self, active: &TemporaryOverride) -> RawTarget {
+        RawTarget {
+            cli: active.cli.clone(),
+            tier: active.model_tier,
+            model: active.model.clone(),
+            effort: active.reasoning_effort.clone(),
+            command: Some(active.command.clone()),
+            // O desvio para o modelo do perfil continua fora do teto, como na primeira tentativa.
+            pin: if self.runs_profile_model(active) { self.profile_pin() } else { Pin::Open },
+        }
+    }
+
+    fn runs_profile_model(&self, active: &TemporaryOverride) -> bool {
+        let profile = self.profile;
+        active.cli == profile.cli
+            && self.providers.get(&profile.cli).is_ok_and(|provider| {
+                let effort =
+                    provider.effort_or_default(profile.reasoning_effort.clone(), profile.model_tier, &profile.model);
+                let base = resolve_model_for_provider(&provider, profile.model_tier, &profile.model);
+                active.model == provider.resolve_model_with_effort(&base, effort.as_deref())
+            })
     }
 
     fn followed_global(&self) -> Option<RawTarget> {
