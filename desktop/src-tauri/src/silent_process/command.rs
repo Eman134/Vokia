@@ -24,6 +24,9 @@ pub fn configure_tokio_command(program: &Path) -> tokio::process::Command {
     command.args(&resolved.prefix_args);
     #[cfg(windows)]
     command.creation_flags(CREATE_NO_WINDOW);
+    // Grupo próprio: `kill_process_tree` alcança também os netos reparentados.
+    #[cfg(unix)]
+    command.process_group(0);
     command
 }
 
@@ -61,6 +64,8 @@ pub fn spawn_for_agent(command: &mut tokio::process::Command) -> io::Result<Sile
     share_build_quota(command);
     #[cfg(windows)]
     command.creation_flags(AGENT_CREATION_FLAGS);
+    #[cfg(unix)]
+    command.process_group(0);
     let child = command.spawn()?;
     #[cfg(not(windows))]
     if let Some(pid) = child.id() {

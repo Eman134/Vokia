@@ -495,11 +495,14 @@ fn vokia_cli_e_app_command_call_devolvem_o_mesmo_que_commands_call() {
         let through_tool: Value = serde_json::from_str(&through_tool.text).expect("JSON");
         assert_eq!(through_tool, expected);
 
-        let output = run(tokio::process::Command::new(&bin)
-            .args(["cmd", command, "--json", &arguments.to_string()])
-            .env("VOKIA_URL", tree.world.server.url())
-            .env("VOKIA_TOKEN", tree.leader.token.as_str())
-            .output())
+        let output = run(async {
+            tokio::process::Command::new(&bin)
+                .args(["cmd", command, "--json", &arguments.to_string()])
+                .env("VOKIA_URL", tree.world.server.url())
+                .env("VOKIA_TOKEN", tree.leader.token.as_str())
+                .output()
+                .await
+        })
         .expect("vokia-cli executa");
         let stdout = String::from_utf8_lossy(&output.stdout);
         assert!(

@@ -42,5 +42,7 @@ mod usage;
 mod whisper;
 
 fn main() {
+    #[cfg(not(windows))]
+    provider_auth::extend_search_path();
     app::run();
 }

@@ -10,6 +10,9 @@ use crate::orchestrator::agent_session::{open_mcp_headless, AgentCall};
 use crate::permissions::ExecutionMode;
 use crate::providers::ToolTransport;
 
+// `productName` do tauri.conf.json.
+const LINUX_RESOURCE_DIR: &str = "Vokia";
+
 const SANDBOX_BLOCK_SIGNS: [&str; 5] = [
     "127.0.0.1",
     "connection refused",
@@ -25,22 +28,27 @@ pub(crate) fn resolve_vokia_cli_path() -> Option<PathBuf> {
 
 fn locate_vokia_cli() -> Option<PathBuf> {
     let exe = std::env::current_exe().ok()?;
-    let dir = exe.parent()?;
+    locate_beside(exe.parent()?)
+}
+
+// Recursos do Tauri: ao lado do executável no Windows, `Resources` no macOS e `lib/<produto>` no deb e AppImage.
+fn locate_beside(dir: &Path) -> Option<PathBuf> {
     let bin = if cfg!(windows) {
         "vokia-cli.exe"
     } else {
         "vokia-cli"
     };
-    let direct = dir.join(bin);
-    if direct.is_file() {
-        return Some(direct);
-    }
-    let resources = dir.join("resources").join(bin);
-    if resources.is_file() {
-        return Some(resources);
-    }
-    let macos_resources = dir.parent()?.join("Resources").join(bin);
-    macos_resources.is_file().then_some(macos_resources)
+    let prefix = dir.parent();
+    [
+        Some(dir.to_path_buf()),
+        Some(dir.join("resources")),
+        prefix.map(|prefix| prefix.join("Resources")),
+        prefix.map(|prefix| prefix.join("lib").join(LINUX_RESOURCE_DIR)),
+    ]
+    .into_iter()
+    .flatten()
+    .map(|candidate| candidate.join(bin))
+    .find(|candidate| candidate.is_file())
 }
 
 pub(crate) fn inject_vokia_cli_env(command: &mut Command, session: &McpSession, cli_path: &Path) {
@@ -153,3 +161,7 @@ fn blocked_by_sandbox(message: &str) -> bool {
     let lower = message.to_ascii_lowercase();
     SANDBOX_BLOCK_SIGNS.iter().any(|sign| lower.contains(sign))
 }
+
+#[cfg(test)]
+#[path = "../../../tests/vokia_cli_locate_tests.rs"]
+mod tests;
