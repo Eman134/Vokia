@@ -101,7 +101,7 @@ export function suggestionFits(item: { sourceCardId?: string | null }, screen: C
     return Boolean(item.sourceCardId) && item.sourceCardId === (screen.subItemId ?? screen.itemId)
   }
   if (screen.kind === 'channel') {
-    return !item.sourceCardId && (screen.channel === GENERAL_CHANNEL_NAME || screen.channel === GENERAL_CHANNEL_ID)
+    return !item.sourceCardId
   }
   return screen.kind === 'all'
 }

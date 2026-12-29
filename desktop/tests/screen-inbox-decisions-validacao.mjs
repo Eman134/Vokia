@@ -68,12 +68,12 @@ const cases = [
     assert.deepEqual(items.map((item) => item.type), ['entry', 'decision', 'entry'])
     assert.equal(items[1].key, 'decisao-8')
   }],
-  ['sugestão de memória sem sourceCardId aparece em #geral e all, mas nunca vaza para outros canais', () => {
+  ['sugestão de memória sem sourceCardId aparece em qualquer canal e all (escopo do projeto), mas não em threads ou logs', () => {
     const looseSuggestion = { sourceCardId: null }
     assert.equal(suggestionFits(looseSuggestion, { kind: 'channel', channel: 'geral' }), true)
     assert.equal(suggestionFits(looseSuggestion, { kind: 'all' }), true)
-    assert.equal(suggestionFits(looseSuggestion, { kind: 'channel', channel: 3 }), false)
-    assert.equal(suggestionFits(looseSuggestion, { kind: 'channel', channel: 'design' }), false)
+    assert.equal(suggestionFits(looseSuggestion, { kind: 'channel', channel: 3 }), true)
+    assert.equal(suggestionFits(looseSuggestion, { kind: 'channel', channel: 'design' }), true)
     assert.equal(suggestionFits(looseSuggestion, { kind: 'thread', itemId: 'T1' }), false)
     assert.equal(suggestionFits(looseSuggestion, { kind: 'logs' }), false)
 
