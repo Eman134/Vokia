@@ -18,16 +18,16 @@ const normalized = computed(() => props.providerId.trim().toLowerCase())
 
 const palette = computed(() => {
   if (normalized.value.includes('claude') || normalized.value.includes('anthropic')) {
-    return { bg: 'bg-[#D97757]/14', border: 'border-[#D97757]/35' }
+    return { bg: 'bg-provider-claude/14', border: 'border-provider-claude/35' }
   }
   if (normalized.value.includes('codex') || normalized.value.includes('openai')) {
     return { bg: 'bg-surface-2', border: 'border-line' }
   }
   if (normalized.value.includes('antigravity') || normalized.value === 'agy') {
-    return { bg: 'bg-[#3B82F6]/14', border: 'border-[#3B82F6]/35' }
+    return { bg: 'bg-provider-antigravity/14', border: 'border-provider-antigravity/35' }
   }
   if (normalized.value.includes('gemini') || normalized.value.includes('google')) {
-    return { bg: 'bg-[#4285F4]/14', border: 'border-[#4285F4]/35' }
+    return { bg: 'bg-provider-gemini/14', border: 'border-provider-gemini/35' }
   }
   if (normalized.value.includes('opencode')) {
     return { bg: 'bg-accent-soft', border: 'border-accent/35' }

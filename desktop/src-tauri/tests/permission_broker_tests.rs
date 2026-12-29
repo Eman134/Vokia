@@ -8,10 +8,11 @@ use serde_json::{json, Value};
 use tauri::{Listener, Manager};
 
 use super::*;
+use super::super::risk::is_demanding;
 use crate::agents::Agent;
 use crate::commands::dispatcher::dispatch;
 use crate::projects::worktree::project_worktrees_dir;
-use crate::db::{ClearConversationScope, DbState, NewProject};
+use crate::db::{ClearConversationScope, Db, DbState, NewProject};
 use crate::mcp::support::build_app;
 use crate::state::AppState;
 

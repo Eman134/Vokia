@@ -56,9 +56,13 @@ export const useAttention = defineStore('attention', () => {
     )
   }
 
+  function roomWaits(roomId: string): boolean {
+    return waiting.value.some((request) => request.roomId === roomId)
+  }
+
   function countOf(projectId: number): number {
     return waiting.value.filter((request) => request.projectId === projectId).length
   }
 
-  return { waiting, threadWaits, channelWaits, countOf }
+  return { waiting, threadWaits, channelWaits, roomWaits, countOf }
 })

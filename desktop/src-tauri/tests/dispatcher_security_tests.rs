@@ -527,3 +527,88 @@ fn comandos_demorados_existem_no_catalogo() {
         assert!(catalog().iter().any(|command| command.name == *name), "{name} não está no catálogo");
     }
 }
+
+#[test]
+fn nenhum_comando_ui_only_tem_rota_executavel() {
+    let dir = temp_dir("ui-only-no-route");
+    let app = build_app(&dir);
+    let handle = app.handle();
+    for cmd in catalog().iter().filter(|c| c.policy == CommandPolicy::UiOnly) {
+        let outcome = tauri::async_runtime::block_on(super::dispatch::run_inner(
+            handle,
+            None,
+            None,
+            None,
+            cmd.name,
+            json!({}),
+        ));
+        assert!(
+            matches!(outcome, Err(super::dispatch::DispatchError::UnknownCommand(_))),
+            "comando UiOnly '{}' não pode ter rota executável no dispatcher",
+            cmd.name
+        );
+    }
+}
+
+#[test]
+fn set_ephemeral_room_error_respeita_bound_project_id() {
+    let dir = temp_dir("ephemeral-room-scope");
+    let app = build_app(&dir);
+    let handle = app.handle();
+    let db_state = handle.state::<DbState>();
+    let db = db_state.require().unwrap();
+    let p1 = create_project(db, "Proj1", "/tmp/proj1");
+    let p2 = create_project(db, "Proj2", "/tmp/proj2");
+    let make_room = |title: &str, project_id: Option<i64>| {
+        db.create_ephemeral_room(&crate::db::NewEphemeralRoom {
+            kind: "team".to_string(),
+            title: title.to_string(),
+            project_id,
+            members: Vec::new(),
+            instructions: String::new(),
+            auto_cleanup_hours: None,
+            is_temporary: true,
+            provider_id: None,
+            model: None,
+            reasoning_effort: None,
+        })
+        .unwrap()
+    };
+    let room_p1 = make_room("R1", Some(p1));
+    let room_p2 = make_room("R2", Some(p2));
+    let room_global = make_room("RG", None);
+    let agent = Agent::argo();
+
+    let denied_other = tauri::async_runtime::block_on(dispatch_for_project(
+        handle,
+        Some(&agent),
+        Some(p1),
+        None,
+        "set_ephemeral_room_error",
+        json!({ "roomId": room_p2.id, "message": "erro" }),
+    ))
+    .expect("comando registrado");
+    assert!(denied_other.is_err(), "sala de outro projeto deve ser recusada");
+
+    let denied_global = tauri::async_runtime::block_on(dispatch_for_project(
+        handle,
+        Some(&agent),
+        Some(p1),
+        None,
+        "set_ephemeral_room_error",
+        json!({ "roomId": room_global.id, "message": "erro" }),
+    ))
+    .expect("comando registrado");
+    assert!(denied_global.is_err(), "sala sem projeto deve ser recusada para agente vinculado");
+
+    let allowed = tauri::async_runtime::block_on(dispatch_for_project(
+        handle,
+        Some(&agent),
+        Some(p1),
+        None,
+        "set_ephemeral_room_error",
+        json!({ "roomId": room_p1.id, "message": "ok" }),
+    ))
+    .expect("comando registrado");
+    assert!(allowed.is_ok(), "sala do mesmo projeto deve ser permitida: {:?}", allowed.err());
+}

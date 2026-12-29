@@ -357,12 +357,14 @@ impl<'a> RoomTurn<'a> {
         if !wait_for_synthesis || replies.is_empty() || self.stop.is_stopped() {
             return Ok(NextHop::Finished);
         }
+        let history = self.current_history()?;
         let block = replies
             .iter()
             .map(|(name, text)| format!("### {name}\n{text}"))
             .collect::<Vec<_>>()
             .join("\n\n");
         self.prompt = i18n::format(self.locale, "ephemeral.synthesisPrompt", &[("replies", &block)]);
+        self.opening_prompt = Some(history_block(self.locale, &history) + &self.prompt);
         Ok(NextHop::Continue)
     }
 

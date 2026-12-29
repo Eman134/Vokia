@@ -4,6 +4,7 @@ import { useI18n } from 'vue-i18n'
 import { INK_FOCUS_CLASSES } from '../../../ui/handDrawn'
 import UiButton from '../../../ui/UiButton.vue'
 import UiCloseButton from '../../../ui/UiCloseButton.vue'
+import { useRestoreFocus } from '../../../ui/useRestoreFocus'
 
 const { t } = useI18n()
 
@@ -18,6 +19,7 @@ const emit = defineEmits<{
 
 const draft = defineModel<string>('draft', { required: true })
 const textareaRef = ref<HTMLTextAreaElement | null>(null)
+useRestoreFocus(() => props.open)
 
 watch(
   () => props.open,

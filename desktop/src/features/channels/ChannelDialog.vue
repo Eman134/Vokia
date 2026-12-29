@@ -5,6 +5,7 @@ import ChannelForm from './ChannelForm.vue'
 import type { Channel } from './channelsApi'
 import { trapFocus } from '../backlog/dialogFocus'
 import UiCloseButton from '../../ui/UiCloseButton.vue'
+import { useRestoreFocus } from '../../ui/useRestoreFocus'
 
 const TITLE_ID = 'canal-titulo'
 const OVERLAY_CLASSES = 'fixed inset-0 z-50 flex items-center justify-center bg-overlay p-4'
@@ -20,6 +21,7 @@ const emit = defineEmits<{ close: [] }>()
 
 const { t } = useI18n()
 const dialog = ref<HTMLElement>()
+useRestoreFocus()
 
 onMounted(() => dialog.value?.querySelector<HTMLElement>('input')?.focus())
 </script>

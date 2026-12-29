@@ -23,6 +23,7 @@ const minimizeButton = ref<{ $el: HTMLElement } | null>(null)
 const titleId = useId()
 let origin: HTMLElement | null = null
 let unlisten: UnlistenFn | null = null
+let disposed = false
 
 async function show(): Promise<void> {
   if (open.value) return
@@ -67,15 +68,21 @@ function onOverlayClick(event: MouseEvent): void {
 
 onMounted(async () => {
   try {
-    unlisten = await listen(CLOSE_REQUESTED_EVENT, () => {
+    const stop = await listen(CLOSE_REQUESTED_EVENT, () => {
       void show()
     })
+    if (disposed) {
+      stop()
+      return
+    }
+    unlisten = stop
   } catch {
     // Sem runtime Tauri (ex.: prévia no navegador), não há evento de janela nativa.
   }
 })
 
 onUnmounted(() => {
+  disposed = true
   unlisten?.()
   unlisten = null
 })

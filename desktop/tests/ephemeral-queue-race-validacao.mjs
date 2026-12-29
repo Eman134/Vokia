@@ -79,7 +79,15 @@ globalThis.__TAURI_INTERNALS__ = {
       steerDeferred = { args, ...deferred() }
       return steerDeferred.promise
     }
-    if (command === 'list_active_ephemeral_turns' || command === 'list_interrupted_ephemeral_turns' || command === 'list_ephemeral_room_errors') return []
+    if (
+      command === 'list_active_ephemeral_turns' ||
+      command === 'list_interrupted_ephemeral_turns' ||
+      command === 'list_ephemeral_room_errors' ||
+      command === 'list_ephemeral_rooms' ||
+      command === 'list_global_active_threads' ||
+      command === 'list_pinned_threads' ||
+      command === 'list_recent_channels'
+    ) return []
     if (command === 'list_queued_requests' || command === 'list_agent_pauses') return []
     if (command === 'request_target') return { agent: args.args.to, busy: busy.has(args.args.to) }
     if (command === 'enqueue_queued_request') return { id: nextQueueDbId++ }
@@ -105,6 +113,8 @@ const jiti = createJiti(import.meta.url)
 const { createPinia, setActivePinia } = jiti('pinia')
 setActivePinia(createPinia())
 const { useEphemeral } = jiti('../src/features/workHub/ephemeral/useEphemeral.ts')
+const { submitRoomTurn } = jiti('../src/features/workHub/ephemeral/submitRoomTurn.ts')
+const { useWorkHub } = jiti('../src/features/workHub/useWorkHub.ts')
 const { useRequests } = jiti('../src/features/team/useRequests.ts')
 const { useFeed } = jiti('../src/features/team/useFeed.ts')
 const { useConnection } = jiti('../src/features/team/useConnection.ts')
@@ -278,4 +288,99 @@ test('useRequests remove da fila/SQLite ao iniciar envio, bloqueia edit/remove e
   sendRequestDeferred.resolve('queued')
   sendRequestDeferred = null
   await settle()
+})
+
+test('useEphemeral não sobrescreve erro quando promise atrasada de T0 resolve com erro ou rejeita após M1 iniciar', async () => {
+  const ephemeral = useEphemeral()
+  const roomId = 'room-stale-error'
+  deferredTurns.length = 0
+
+  // Cenário A: promise atrasada resolve com result.error depois que M1 já está ativo.
+  const t0Promise = ephemeral.sendTurn(roomId, 'T0', undefined, TARGET)
+  ephemeral.enqueueMessage(roomId, 'M1', TARGET)
+
+  emitEvent('ephemeral:turn-finished', { roomId, turnId: 'turn-err-0', error: null, interrupted: null })
+  await settle()
+
+  assert.equal(ephemeral.pendingOf(roomId)?.text, 'M1')
+  assert.equal(ephemeral.errorOf(roomId), null)
+
+  deferredTurns[0].resolve({ ...makeTurnResult(roomId, 'T0', 'turn-err-0'), error: 'erro atrasado de T0' })
+  await t0Promise
+  await settle()
+
+  assert.equal(ephemeral.pendingOf(roomId)?.text, 'M1')
+  assert.equal(ephemeral.errorOf(roomId), null)
+
+  // Cenário B: promise atrasada de M1 rejeita depois que M2 já iniciou.
+  ephemeral.enqueueMessage(roomId, 'M2', TARGET)
+  emitEvent('ephemeral:turn-finished', { roomId, turnId: 'turn-err-1', error: null, interrupted: null })
+  await settle()
+
+  assert.equal(ephemeral.pendingOf(roomId)?.text, 'M2')
+  deferredTurns[1].reject(new Error('falha atrasada de M1'))
+  await settle()
+
+  assert.equal(ephemeral.pendingOf(roomId)?.text, 'M2')
+  assert.equal(ephemeral.errorOf(roomId), null)
+
+  deferredTurns[2].resolve(makeTurnResult(roomId, 'M2', 'turn-err-2'))
+  await settle()
+  assert.equal(ephemeral.pendingOf(roomId), undefined)
+})
+
+test('submitRoomTurn isola falha de persistRoom e não apaga turno 2 drenado quando sendTurn rejeita', async () => {
+  const ephemeral = useEphemeral()
+  const workHub = useWorkHub()
+  const originalPersistRoom = workHub.persistRoom
+  const room = {
+    id: 'room-submit-race',
+    kind: 'chat',
+    title: 'Teste',
+    projectId: null,
+    members: [],
+    instructions: '',
+    autoCleanupHours: null,
+    isTemporary: false,
+    providerId: 'claude',
+    model: 'sonnet',
+    reasoningEffort: null,
+    createdAt: 0,
+    lastActivityAt: 0,
+  }
+
+  try {
+    // 1. Falha antes de sendTurn (persistRoom): limpa pending do runId e registra erro.
+    workHub.persistRoom = async () => {
+      throw new Error('falha ao persistir')
+    }
+    const persistedOk = await submitRoomTurn({ room, text: 'T-fail', target: TARGET, options: {} })
+    assert.equal(persistedOk, false)
+    assert.equal(ephemeral.pendingOf(room.id), undefined)
+    assert.match(ephemeral.errorOf(room.id) ?? '', /falha ao persistir/)
+
+    // 2. Falha atrasada em sendTurn após turno 2 já ter sido drenado: não apaga turno 2 nem sobrescreve erro.
+    deferredTurns.length = 0
+    workHub.persistRoom = async (r) => r.id
+    const t1Promise = submitRoomTurn({ room, text: 'T1', target: TARGET, options: {} })
+    await settle()
+    ephemeral.enqueueMessage(room.id, 'T2', TARGET)
+
+    emitEvent('ephemeral:turn-finished', { roomId: room.id, turnId: 'turn-sub-1', error: null, interrupted: null })
+    await settle()
+    assert.equal(ephemeral.pendingOf(room.id)?.text, 'T2')
+
+    deferredTurns[0].reject(new Error('rejeição atrasada de T1'))
+    assert.equal(await t1Promise, false)
+    await settle()
+
+    assert.equal(ephemeral.pendingOf(room.id)?.text, 'T2')
+    assert.equal(ephemeral.errorOf(room.id), null)
+
+    deferredTurns[1].resolve(makeTurnResult(room.id, 'T2', 'turn-sub-2'))
+    await settle()
+    assert.equal(ephemeral.pendingOf(room.id), undefined)
+  } finally {
+    workHub.persistRoom = originalPersistRoom
+  }
 })

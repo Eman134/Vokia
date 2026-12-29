@@ -29,9 +29,12 @@ export function useDiffScope() {
       return
     }
     try {
-      options.value = await fetchCardWorkspaceOptions(project.id)
+      const loaded = await fetchCardWorkspaceOptions(project.id)
+      if (projects.selected?.id !== project.id) return
+      options.value = loaded
       if (rootPath.value && !options.value.worktrees.some((wt) => matchesPath(wt.path, rootPath.value))) rootPath.value = null
     } catch {
+      if (projects.selected?.id !== project.id) return
       // Sem worktrees e branches a página ainda mostra o diff do diretório principal.
       options.value = null
     }

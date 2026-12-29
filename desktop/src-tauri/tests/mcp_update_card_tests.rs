@@ -432,3 +432,67 @@ fn update_card_com_completed_stage_ids_ignora_vazios_e_mantem_next_stage_pendent
     assert_eq!(body["completedStages"], json!([]));
     assert_eq!(body["nextStage"]["stageId"], json!("plano-T1.1"));
 }
+
+#[test]
+fn vokia_cli_update_card_com_effort_e_completed_stage_ids_e_delegate_notify_false() {
+    let bin = {
+        let bin_name = if cfg!(windows) { "vokia-cli.exe" } else { "vokia-cli" };
+        option_env!("CARGO_BIN_EXE_vokia-cli")
+            .map(std::path::PathBuf::from)
+            .filter(|p| p.exists())
+            .or_else(|| {
+                std::env::var("CARGO_TARGET_DIR")
+                    .ok()
+                    .map(|dir| std::path::PathBuf::from(dir).join("debug").join(bin_name))
+                    .filter(|p| p.exists())
+            })
+            .or_else(|| {
+                std::env::current_exe()
+                    .ok()
+                    .and_then(|exe| exe.parent().and_then(|p| p.parent()).map(|d| d.join(bin_name)))
+                    .filter(|p| p.exists())
+            })
+            .unwrap_or_else(|| {
+                std::path::PathBuf::from(env!("CARGO_MANIFEST_DIR"))
+                    .join("target")
+                    .join("debug")
+                    .join(bin_name)
+            })
+    };
+    assert!(bin.exists(), "vokia-cli não encontrado em {:?}", bin);
+
+    let world = world();
+    let project = world.project("a");
+    let argo = world.agent("argo", "Argo", project);
+    world.call(&argo, "create_card", json!({ "title": "CLI Card" }));
+    world.call(
+        &argo,
+        "save_item_plan",
+        json!({
+            "item_id": "T1",
+            "state": "vinculado",
+            "proposal": "Resumo\n#lote 1|Backend|Base pronta|Criar tabela",
+            "plan": { "id": "T1", "name": "Plano", "meta": "~10min" },
+            "agent": "argo"
+        }),
+    );
+
+    let output = run(tokio::process::Command::new(&bin)
+        .args([
+            "update-card",
+            "--id",
+            "T1",
+            "--effort",
+            "5",
+            "--completed-stage-ids",
+            "plano-T1.1",
+        ])
+        .env("VOKIA_URL", world.server.url())
+        .env("VOKIA_TOKEN", argo.token.as_str())
+        .output())
+    .expect("vokia-cli update-card executa");
+    let stdout = String::from_utf8_lossy(&output.stdout);
+    let stderr = String::from_utf8_lossy(&output.stderr);
+    assert!(output.status.success(), "stdout={stdout} stderr={stderr}");
+    assert_eq!(world.cards(project)[0].effort, Some(5));
+}

@@ -2,6 +2,8 @@ use std::path::{Path, PathBuf};
 
 use super::model::{ExecutableSource, ResolvedExecutable};
 use super::texts::format;
+#[cfg(not(windows))]
+use super::version_managers::version_manager_dirs;
 use crate::i18n::{self, Locale};
 
 fn explicit(program: PathBuf, base_args: Vec<String>) -> ResolvedExecutable {
@@ -87,8 +89,28 @@ fn known_cli_dirs() -> Vec<PathBuf> {
     {
         dirs.push(PathBuf::from("/opt/homebrew/bin"));
         dirs.push(PathBuf::from("/usr/local/bin"));
+        if let Some(h) = &home {
+            dirs.extend(version_manager_dirs(h, |name| std::env::var_os(name)));
+        }
     }
     dirs
+}
+
+/// Acrescenta ao `PATH` os diretórios conhecidos das CLIs: os turnos resolvem pelo `PATH` e os shims
+/// `#!/usr/bin/env node` precisam achar o `node`. Só pode ser chamada antes de existirem outras threads.
+#[cfg(not(windows))]
+pub fn extend_search_path() {
+    let current = std::env::var_os("PATH").unwrap_or_default();
+    let mut paths: Vec<PathBuf> = std::env::split_paths(&current).collect();
+    for dir in known_cli_dirs() {
+        if dir.is_dir() && !paths.contains(&dir) {
+            paths.push(dir);
+        }
+    }
+    match std::env::join_paths(paths) {
+        Ok(joined) => std::env::set_var("PATH", joined),
+        Err(error) => crate::diagnostics::log_warn!("[providers] PATH não pôde ser estendido: {error}"),
+    }
 }
 
 fn executable_candidates(dir: &Path, program: &str) -> Vec<PathBuf> {

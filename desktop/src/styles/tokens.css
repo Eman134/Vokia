@@ -48,6 +48,9 @@
   --color-feature-orange: light-dark(#eb6834, #eb6834);
   --color-feature-purple: light-dark(#6250d6, #6250d6);
   --color-client: light-dark(#c2185b, #c2185b);
+  --color-provider-claude: light-dark(#d97757, #e58e70);
+  --color-provider-antigravity: light-dark(#3b82f6, #60a5fa);
+  --color-provider-gemini: light-dark(#4285f4, #669df6);
 
   /* Claro: tons profundos para o glifo passar de 3:1 sobre surface, surface-2 e hover; escuro: pastéis originais. */
   --color-project-rose: light-dark(#e54166, #d9a0ad);

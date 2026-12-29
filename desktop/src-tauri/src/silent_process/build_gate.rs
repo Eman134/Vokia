@@ -327,9 +327,27 @@ pub fn system_memory() -> Option<MemorySnapshot> {
     })
 }
 
-#[cfg(not(windows))]
+#[cfg(target_os = "linux")]
+pub fn system_memory() -> Option<MemorySnapshot> {
+    parse_meminfo(&std::fs::read_to_string("/proc/meminfo").ok()?)
+}
+
+#[cfg(not(any(windows, target_os = "linux")))]
 pub fn system_memory() -> Option<MemorySnapshot> {
     None
+}
+
+#[cfg(any(target_os = "linux", test))]
+fn parse_meminfo(meminfo: &str) -> Option<MemorySnapshot> {
+    const KILOBYTE: u64 = 1024;
+    let bytes_of = |field: &str| {
+        let value = meminfo.lines().find_map(|line| line.strip_prefix(field)?.strip_prefix(':'))?;
+        value.split_whitespace().next()?.parse::<u64>().ok()?.checked_mul(KILOBYTE)
+    };
+    Some(MemorySnapshot {
+        total_bytes: bytes_of("MemTotal").filter(|total| *total > 0)?,
+        available_bytes: bytes_of("MemAvailable")?,
+    })
 }
 
 #[cfg(test)]

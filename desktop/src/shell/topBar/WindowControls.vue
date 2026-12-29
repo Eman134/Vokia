@@ -83,10 +83,10 @@ onUnmounted(() => {
       type="button"
       :title="t('windowControls.close')"
       :aria-label="t('windowControls.close')"
-      class="group inline-flex h-full w-11 cursor-pointer items-center justify-center rounded-none text-muted transition-colors duration-100 hover:bg-[#c42b1c] hover:text-[#ffffff]!"
+      class="group inline-flex h-full w-11 cursor-pointer items-center justify-center rounded-none text-muted transition-colors duration-100 hover:bg-danger hover:text-accent-ink!"
       @click="closeWindow"
     >
-      <X class="size-3.5 transition-colors duration-100 group-hover:text-[#ffffff]" :stroke-width="1.6" />
+      <X class="size-3.5 transition-colors duration-100 group-hover:text-accent-ink" :stroke-width="1.6" />
     </button>
   </div>
 </template>

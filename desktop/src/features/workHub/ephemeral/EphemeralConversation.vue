@@ -23,6 +23,7 @@ import { useRoster } from '../../team/useRoster'
 import type { EphemeralMessage, EphemeralRoom } from './ephemeralApi'
 import EphemeralComposer from './EphemeralComposer.vue'
 import EphemeralComposerHeader from './EphemeralComposerHeader.vue'
+import EphemeralErrorBanner from './EphemeralErrorBanner.vue'
 import { withoutVoiceCall } from '../../team/message/voiceCallBlock'
 import EphemeralMessageList from './EphemeralMessageList.vue'
 import type { SelectedGitRef } from './gitRefs'
@@ -74,7 +75,12 @@ const sendingQueuedId = ref<number | null>(null)
 const graphMsg = ref<EphemeralMessage | null>(null)
 const ttlMenuOpen = ref(false)
 const promptModalOpen = ref(false)
-const selectedRef = ref<SelectedGitRef | null>(null)
+const selectedRef = computed<SelectedGitRef | null>({
+  get: () => ephemeral.gitRefOf(props.room.id),
+  set: (value) => {
+    ephemeral.setGitRef(props.room.id, value)
+  },
+})
 
 const executionTarget = computed(() => roomExecutionTarget(props.room.id, props.room.projectId))
 const executionMode = computed(() => executionModeStore.modeForTarget(executionTarget.value))
@@ -276,6 +282,11 @@ function applySuggestion(prompt: string): void {
             <div class="flex flex-col items-center">
               <EmptyFeedGuide intercept-apply @pick="applySuggestion" />
             </div>
+            <EphemeralErrorBanner
+              v-if="turnError"
+              :message="turnError"
+              @dismiss="ephemeral.setError(room.id, null)"
+            />
             <EphemeralComposer
               ref="emptyComposerRef"
               :room="room"

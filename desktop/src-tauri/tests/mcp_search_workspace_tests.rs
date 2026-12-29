@@ -466,16 +466,41 @@ fn find_symbol_trata_inexistente_teto_pasta_ignorada_e_arquivo_grande() {
     assert_eq!(partial["scanLimitReached"], true);
 }
 
+fn vokia_cli_bin() -> PathBuf {
+    if let Some(path) = option_env!("CARGO_BIN_EXE_vokia-cli") {
+        let candidate = PathBuf::from(path);
+        if candidate.exists() {
+            return candidate;
+        }
+    }
+    let bin_name = if cfg!(windows) { "vokia-cli.exe" } else { "vokia-cli" };
+    if let Ok(target_dir) = std::env::var("CARGO_TARGET_DIR") {
+        let candidate = PathBuf::from(target_dir).join("debug").join(bin_name);
+        if candidate.exists() {
+            return candidate;
+        }
+    }
+    if let Ok(exe) = std::env::current_exe() {
+        if let Some(dir) = exe.parent().and_then(|p| p.parent()) {
+            let candidate = dir.join(bin_name);
+            if candidate.exists() {
+                return candidate;
+            }
+        }
+    }
+    PathBuf::from(env!("CARGO_MANIFEST_DIR"))
+        .join("target")
+        .join("debug")
+        .join(bin_name)
+}
+
 #[test]
 fn vokia_cli_e_app_command_call_devolvem_o_mesmo_que_commands_call() {
     let tree = tree();
     let worker = tree
         .world
         .agent_with_scope("flint", "Flint", tree.project_id, ToolScope::Worker);
-    let bin = PathBuf::from(env!("CARGO_MANIFEST_DIR"))
-        .join("target")
-        .join("debug")
-        .join(if cfg!(windows) { "vokia-cli.exe" } else { "vokia-cli" });
+    let bin = vokia_cli_bin();
     // A primeira consulta indexa; as comparadas partem do mesmo cache.
     find_symbol(&tree, TARGET);
 
@@ -495,11 +520,14 @@ fn vokia_cli_e_app_command_call_devolvem_o_mesmo_que_commands_call() {
         let through_tool: Value = serde_json::from_str(&through_tool.text).expect("JSON");
         assert_eq!(through_tool, expected);
 
-        let output = run(tokio::process::Command::new(&bin)
-            .args(["cmd", command, "--json", &arguments.to_string()])
-            .env("VOKIA_URL", tree.world.server.url())
-            .env("VOKIA_TOKEN", tree.leader.token.as_str())
-            .output())
+        let output = run(async {
+            tokio::process::Command::new(&bin)
+                .args(["cmd", command, "--json", &arguments.to_string()])
+                .env("VOKIA_URL", tree.world.server.url())
+                .env("VOKIA_TOKEN", tree.leader.token.as_str())
+                .output()
+                .await
+        })
         .expect("vokia-cli executa");
         let stdout = String::from_utf8_lossy(&output.stdout);
         assert!(

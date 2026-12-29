@@ -73,7 +73,7 @@ const bars = computed(() => buildTaskBars(props.tasks, props.metric))
       <div class="flex items-center justify-between gap-2">
         <strong class="truncate text-ink">{{ tooltip.hovered.value.task.code }} · {{ tooltip.hovered.value.task.displayTitle }}</strong>
         <span class="shrink-0 font-mono text-tiny font-semibold text-ink">
-          Fib {{ tooltip.hovered.value.task.effort.level }}{{ tooltip.hovered.value.task.effortEstimated ? ` ${t('usage.analytics.estSuffix')}` : '' }}
+          {{ t('usage.analytics.fibLabel', { level: tooltip.hovered.value.task.effort.level }) }}{{ tooltip.hovered.value.task.effortEstimated ? ` ${t('usage.analytics.estSuffix')}` : '' }}
         </span>
       </div>
       <div :class="TOOLTIP_ROW_CLASSES">

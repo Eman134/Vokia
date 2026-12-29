@@ -13,6 +13,27 @@ use crate::claude::{
 use crate::orchestrator::session_pool::NO_PID;
 use crate::providers::ProviderConfig;
 
+struct ProcessTreeGuard<'a> {
+    pid_slot: &'a AtomicU32,
+    child_pid: Option<u32>,
+}
+
+impl ProcessTreeGuard<'_> {
+    fn disarm(&mut self) {
+        self.child_pid = None;
+        self.pid_slot.store(NO_PID, Ordering::SeqCst);
+    }
+}
+
+impl Drop for ProcessTreeGuard<'_> {
+    fn drop(&mut self) {
+        self.pid_slot.store(NO_PID, Ordering::SeqCst);
+        if let Some(id) = self.child_pid.take() {
+            kill_process_tree(id);
+        }
+    }
+}
+
 pub(in crate::orchestrator) async fn run_cli_process<F>(
     mut command: Command,
     access: Access<'_>,
@@ -27,25 +48,29 @@ where
     if stdin_input.is_some() {
         command.stdin(Stdio::piped());
     }
-    command.stdout(Stdio::piped()).stderr(Stdio::piped());
+    command
+        .stdout(Stdio::piped())
+        .stderr(Stdio::piped())
+        .kill_on_drop(true);
 
     let mut child = crate::silent_process::spawn_silent(command).map_err(ClaudeError::Spawn)?;
     let child_pid = child.id();
     pid.store(child_pid.unwrap_or(NO_PID), Ordering::SeqCst);
+    let mut tree_guard = ProcessTreeGuard {
+        pid_slot: pid,
+        child_pid,
+    };
 
     let limit = timeout_for(access);
-    let outcome = collect_output(&mut child, stdin_input, limit, |line| {
+    let outcome = collect_output(&mut child, &mut tree_guard, stdin_input, limit, |line| {
         on_line(line);
         reject_tool_use(access, line)
     })
     .await;
-    pid.store(NO_PID, Ordering::SeqCst);
     let output = match outcome {
         Ok(output) => output,
         Err(error) => {
-            if let Some(id) = child_pid {
-                kill_process_tree(id);
-            }
+            drop(tree_guard);
             return Err(error);
         }
     };
@@ -71,6 +96,7 @@ fn reject_tool_use(access: Access<'_>, line: &str) -> Result<(), ClaudeError> {
 
 async fn collect_output<F: FnMut(&str) -> Result<(), ClaudeError>>(
     child: &mut Child,
+    tree_guard: &mut ProcessTreeGuard<'_>,
     stdin_input: Option<String>,
     limit: Duration,
     on_line: F,
@@ -88,6 +114,8 @@ async fn collect_output<F: FnMut(&str) -> Result<(), ClaudeError>>(
         .await
         .map_err(|_| ClaudeError::Timeout(limit))?
         .map_err(ClaudeError::Spawn)?;
+    // Desarma logo após `wait` colher o processo para não matar PID reutilizado durante a graça do stderr.
+    tree_guard.disarm();
     let stderr_buf = match timeout(STDERR_DRAIN_GRACE, stderr_task).await {
         Ok(Ok(Ok(buf))) => buf,
         _ => Vec::new(),

@@ -39,6 +39,15 @@
       "noticeAnswered": "{agent} answered your notice:\n\n{result}"
     },
     "worktreeWait": "Waiting for a free worktree for {item} (limit {max}).",
+    "worktreeWithoutCommits": "The repository has no commits yet; the card runs in the project folder without a worktree.",
+    "worktreePrepareFailed": "Failed to prepare worktree: {error}",
+    "delegationInterruptedCard": "Agent {agent} interrupted the delegation for card {item} without completing it.",
+    "delegationInterrupted": "Agent {agent} interrupted the delegation without completing it.",
+    "delegationNoReplyCard": "Agent {agent} did not reply to the delegation for card {item}.",
+    "delegationNoReply": "Agent {agent} did not reply to the delegation.",
+    "replicaDelegationMapLimit": "Delegation to {agent} not sent: map limit reached.",
+    "replicaDelegationRefused": "Delegation to {agent} refused: {motive}",
+    "channelInstructionsBlock": "\n[Channel #{channel} instructions]\n{instructions}",
     "gatewayRouted": "Gateway routed to {agent} via event {event}.",
     "validation": {
       "branchStopped": "Final validation of {item} did not open: a branch stopped before finishing.",

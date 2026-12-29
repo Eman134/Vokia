@@ -1,6 +1,7 @@
 use crate::agents::Agent;
 use crate::claude::{TurnActivity, TurnUsage};
 use crate::events::Speaker;
+use crate::i18n::{self, locale_from_app};
 use crate::mcp::Delegation;
 use crate::orchestration::counters::TaskCounters;
 use crate::orchestration::policy::{self, Passage, Verdict};
@@ -93,7 +94,12 @@ impl ReplicaDelegations<'_, '_> {
         for (helper, request) in requested {
             let name = self.exchange.team.name_of(&helper).to_string();
             if limited {
-                self.notes.push(format!("Delegação para {name} não enviada: limite do mapa atingido."));
+                let locale = locale_from_app(self.exchange.app);
+                self.notes.push(i18n::format(
+                    locale,
+                    "orchestrator.replicaDelegationMapLimit",
+                    &[("agent", &name)],
+                ));
                 continue;
             }
             for (target, passage) in self.deliveries(&helper, &name)? {
@@ -130,7 +136,12 @@ impl ReplicaDelegations<'_, '_> {
                 .filter_map(|branch| Some((branch.routed.as_ref()?.to.clone(), branch)))
                 .collect(),
             Verdict::Refuse(motive) => {
-                self.notes.push(format!("Delegação para {name} recusada: {motive}"));
+                let locale = locale_from_app(self.exchange.app);
+                self.notes.push(i18n::format(
+                    locale,
+                    "orchestrator.replicaDelegationRefused",
+                    &[("agent", name), ("motive", &motive)],
+                ));
                 Vec::new()
             }
             Verdict::Escalate(motive) => {

@@ -1,6 +1,6 @@
 import { invoke } from '@tauri-apps/api/core'
-import { listen } from '@tauri-apps/api/event'
-import { computed, ref } from 'vue'
+import { listen, type UnlistenFn } from '@tauri-apps/api/event'
+import { computed, onScopeDispose, ref } from 'vue'
 import { defineStore } from 'pinia'
 import {
   hasUserSections,
@@ -47,10 +47,24 @@ export const useAgentSections = defineStore('agentSections', () => {
     }
   }
 
+  let disposed = false
+  let unlisten: UnlistenFn | null = null
+
   void syncFromBackend()
   void listen<AgentSectionsState>('agent-sections-changed', (event) => {
     applyLocal(sanitizeSectionsState(event.payload))
-  }).catch(() => {})
+  })
+    .then((stop) => {
+      if (disposed) stop()
+      else unlisten = stop
+    })
+    .catch(() => {})
+
+  onScopeDispose(() => {
+    disposed = true
+    unlisten?.()
+    unlisten = null
+  })
 
   function createSection(rawName: string): AgentSection | null {
     const name = normalizeSectionName(rawName)

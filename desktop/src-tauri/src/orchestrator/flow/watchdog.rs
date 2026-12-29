@@ -486,21 +486,22 @@ pub(super) fn sweep_silent_delegations(app: &AppHandle) {
     for project_id in retry_projects {
         drain_waiting(app, &state, project_id);
     }
+    let locale = locale_from_app(app);
     for delegation in gave_up {
-        let target = delegation
-            .item_id
-            .as_ref()
-            .map_or_else(String::new, |item| format!(" do card {item}"));
-        let message = if delegation.activated {
-            format!(
-                "O agente {} interrompeu a delegação{target} sem concluir.",
-                delegation.to_agent.as_str()
-            )
-        } else {
-            format!(
-                "O agente {} não respondeu à delegação{target}.",
-                delegation.to_agent.as_str()
-            )
+        let agent = delegation.to_agent.as_str();
+        let message = match (delegation.activated, delegation.item_id.as_deref()) {
+            (true, Some(item)) => format(
+                locale,
+                "orchestrator.delegationInterruptedCard",
+                &[("agent", agent), ("item", item)],
+            ),
+            (true, None) => format(locale, "orchestrator.delegationInterrupted", &[("agent", agent)]),
+            (false, Some(item)) => format(
+                locale,
+                "orchestrator.delegationNoReplyCard",
+                &[("agent", agent), ("item", item)],
+            ),
+            (false, None) => format(locale, "orchestrator.delegationNoReply", &[("agent", agent)]),
         };
         if let Some(item) = &delegation.item_id {
             record_on_card(app, delegation.project_id, item, &message);

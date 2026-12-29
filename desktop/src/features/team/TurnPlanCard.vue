@@ -290,7 +290,7 @@ function stepRowClasses(status: TurnPlanStepStatus): string {
             <div v-if="step.status === 'pending'" class="flex shrink-0 items-center gap-1">
               <button
                 type="button"
-                class="cursor-pointer rounded-sm border border-line px-1.5 py-0.5 text-tiny text-muted hover:text-ink disabled:opacity-40"
+                class="cursor-pointer rounded-sm border border-line px-1.5 py-0.5 text-tiny text-muted hover:text-ink disabled:cursor-not-allowed disabled:opacity-40"
                 :disabled="idx === 0 || draftSteps[idx - 1]?.status !== 'pending'"
                 @click="movePendingStep(idx, -1)"
               >
@@ -298,7 +298,7 @@ function stepRowClasses(status: TurnPlanStepStatus): string {
               </button>
               <button
                 type="button"
-                class="cursor-pointer rounded-sm border border-line px-1.5 py-0.5 text-tiny text-muted hover:text-ink disabled:opacity-40"
+                class="cursor-pointer rounded-sm border border-line px-1.5 py-0.5 text-tiny text-muted hover:text-ink disabled:cursor-not-allowed disabled:opacity-40"
                 :disabled="idx === draftSteps.length - 1 || draftSteps[idx + 1]?.status !== 'pending'"
                 @click="movePendingStep(idx, 1)"
               >
@@ -344,7 +344,7 @@ function stepRowClasses(status: TurnPlanStepStatus): string {
           </button>
           <button
             type="button"
-            class="cursor-pointer rounded-sm bg-accent px-2.5 py-1 text-tiny font-medium text-accent-ink disabled:opacity-50"
+            class="cursor-pointer rounded-sm bg-accent px-2.5 py-1 text-tiny font-medium text-accent-ink disabled:cursor-not-allowed disabled:opacity-50"
             :disabled="saving"
             data-testid="turn-plan-save"
             @click="saveAndSteer"

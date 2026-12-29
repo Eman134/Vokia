@@ -384,7 +384,7 @@ impl LiveSession {
         }
         if timeout(grace, self.child.wait()).await.is_err() {
             if let Some(pid) = pid {
-                super::command::kill_process_tree(pid);
+                super::process_tree::kill_process_tree(pid);
             }
             let _ = self.child.kill().await;
             let _ = self.child.wait().await;

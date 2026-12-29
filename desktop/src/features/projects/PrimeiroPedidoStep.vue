@@ -55,10 +55,10 @@ const displayPath = computed(() =>
 
     <div v-if="setupCommand.trim() || verificationCommands.trim()" class="flex flex-wrap gap-2 text-tiny text-muted">
       <span v-if="setupCommand.trim()" class="rounded-md bg-surface-2 px-2 py-1 font-mono">
-        setup: {{ setupCommand.trim() }}
+        {{ t('projects.wizard.setupPrefix', { command: setupCommand.trim() }) }}
       </span>
       <span v-if="verificationCommands.trim()" class="rounded-md bg-surface-2 px-2 py-1 font-mono">
-        gate: {{ verificationCommands.trim() }}
+        {{ t('projects.wizard.gatePrefix', { command: verificationCommands.trim() }) }}
       </span>
     </div>
 

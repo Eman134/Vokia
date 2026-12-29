@@ -70,7 +70,7 @@ function toggle(level: FibonacciEffort): void {
           <div class="w-full rounded-t-sm" :class="[BAR_TRANSITION, bucket.meta.barClass]" :style="{ height: `${bucket.heightPercent}%` }" />
         </div>
         <div class="flex flex-col items-center leading-tight">
-          <span class="font-mono text-caption font-semibold text-ink">Fib {{ bucket.meta.level }}</span>
+          <span class="font-mono text-caption font-semibold text-ink">{{ t('usage.analytics.fibLabel', { level: bucket.meta.level }) }}</span>
           <span class="text-tiny text-muted">{{ bucket.meta.label }} ({{ bucket.meta.humanLabel }})</span>
         </div>
       </button>

@@ -21,7 +21,9 @@ const ERROR_PATTERNS: &[(&str, &[&str])] = &[
         &[
             "restrito ao usuário",
             "só o usuário",
+            "só o coordenador",
             "restricted to the user",
+            "only the coordinator",
             "user-only",
         ],
     ),
@@ -50,8 +52,12 @@ const ERROR_PATTERNS: &[(&str, &[&str])] = &[
         &[
             "não encontrad",
             "não existe",
+            "sem despacho registrado",
+            "comando desconhecido",
             "not found",
             "does not exist",
+            "no registered dispatch handler",
+            "unknown command",
         ],
     ),
     (

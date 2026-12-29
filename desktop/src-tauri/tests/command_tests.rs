@@ -425,6 +425,7 @@ fn comando_base_preserva_no_proxy() {
     assert_eq!(no_proxy.as_deref(), Some("127.0.0.1,localhost"));
 }
 
+#[cfg(windows)]
 #[test]
 fn parse_cmd_shim_resolve_shim_npm_com_dp0_e_espacos_no_caminho() {
     let temp = crate::test_dirs::temp_dir().join(format!(
@@ -460,6 +461,7 @@ endLocal & goto #_undefined_# 2>NUL || title %COMSPEC% & "%_prog%"  "%dp0%\node_
     let _ = std::fs::remove_dir_all(&temp);
 }
 
+#[cfg(windows)]
 #[test]
 fn parse_cmd_shim_resolve_wrapper_para_exe_nativo() {
     let temp = crate::test_dirs::temp_dir().join(format!("vokia-shim-exe-{}", std::process::id()));

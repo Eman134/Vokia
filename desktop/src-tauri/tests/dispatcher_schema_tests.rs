@@ -159,8 +159,12 @@ fn comando_com_argumentos_publica_um_schema_e_o_escopo_aparece_nele() {
             Scope::Project if !publishes("projectId") => {
                 problems.push(format!("{}: escopo de projeto sem projectId no schema", command.name));
             }
-            Scope::OwnedById(_) if !publishes("id") => {
-                problems.push(format!("{}: escopo pelo dono sem id no schema", command.name));
+            Scope::OwnedById(owner) if !publishes(owner.id_field()) => {
+                problems.push(format!(
+                    "{}: escopo pelo dono sem {} no schema",
+                    command.name,
+                    owner.id_field()
+                ));
             }
             Scope::Global if publishes("projectId") => {
                 problems.push(format!("{}: recebe projectId, mas não impõe o projeto do agente", command.name));

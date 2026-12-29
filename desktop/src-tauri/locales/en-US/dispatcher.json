@@ -350,7 +350,7 @@
       },
       "set_item_priority": {
         "description": "Sets or clears a backlog item's priority.",
-        "whenToUse": "To set a card's priority (projectId, itemId, priority: Baixa|Média|Alta|Urgente or empty to clear)."
+        "whenToUse": "To set a card's priority (projectId, itemId, priority: literal values 'Baixa'|'Média'|'Alta'|'Urgente', or empty string to clear)."
       },
       "set_item_effort": {
         "description": "Sets or clears a backlog item's Fibonacci effort.",
@@ -1306,7 +1306,16 @@
       "learningSuggestionScope": "Optional scope for writing SKILL.md (project or global)",
       "activeTurnAgentId": "ID of the agent with an active turn",
       "optionalTurnCardId": "Optional card ID associated with the turn",
-      "dismissDecisionId": "ID of the pending decision to dismiss"
+      "dismissDecisionId": "ID of the pending decision to dismiss",
+      "updateProjectId": "ID of the project to update.",
+      "updateProjectInput": "Partial PATCH: provide only the fields to change. Omitted fields keep their current value.",
+      "updateProjectSymbol": "Known icon, e.g. folder | code | terminal | gitBranch | cpu | database | globe | rocket | layers | shield | package | bug | wrench | sparkles | compass | key | box",
+      "updateProjectColor": "rose | peach | yellow | green | teal | blue | purple | pink | indigo | cyan | emerald | lime | amber | orange | slate | crimson (or null/empty to clear).",
+      "updateProjectSetupCommand": "Worktree setup command (empty string clears).",
+      "updateProjectTeardownCommand": "Worktree teardown command (empty string clears).",
+      "pinProjectId": "ID of the project to pin, or null to unpin.",
+      "setThreadPinnedKey": "Thread key: thread:<projectId>:<itemId> or room:<roomId>.",
+      "inspectGithubRepo": "owner/repo or GitHub URL."
     }
   }
 }
