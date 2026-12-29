@@ -2,6 +2,8 @@ use serde_json::json;
 use tauri::Manager;
 
 use super::backlog_tests::world_with_default_llm as world;
+use super::search_workspace_tests::vokia_cli_bin;
+use super::support::run;
 use super::*;
 use crate::agents::Agent;
 
@@ -11,6 +13,7 @@ const LIMIT: &str = "Limite de 5 delegações com retorno por resposta atingido;
 const EMPTY_TASK: &str = "Informe o campo task da delegação: o que entregar, descrito como resultado.";
 const TO_SELF: &str = "Você não pode delegar a si mesmo.";
 const MAX_PER_REPLY: usize = 5;
+const CARD_SESSION_POST: &str = "Uma sessão de card não posta em canal. Responda na thread do card ou use delegate com notify: true.";
 
 fn agent(id: &str) -> Agent {
     Agent::from_stored(id).expect("agente")
@@ -958,6 +961,49 @@ fn post_channel_message_no_geral_grava_no_canal_geral() {
 
     let general = channels_of(&world, project, crate::db::HistoryScope::General);
     assert_eq!(general, vec![("Oi!".to_string(), Some(0))], "o #geral é o canal 0");
+}
+
+// Visto no #geral: o líder avisava o canal de dentro da sessão do card.
+#[test]
+fn post_channel_message_em_sessao_de_card_e_recusado_em_qualquer_canal() {
+    let world = world();
+    let project = world.project("a");
+    let argo = world.leader(project);
+    let lumen = world.agent("lumen", "Lumen", project);
+    let members = ["lumen".to_string(), "argo".to_string()];
+    let dev = world.db().create_channel(project, "dev", &members).expect("canal").id;
+    let card = world.create(&argo, "Card em execução");
+    let post = |channel: &str| world.call(&lumen, "post_channel_message", json!({ "channel": channel, "text": "Comecei" }));
+
+    lumen.slot.begin(Some(&card), None, None);
+    for channel in ["#geral", "dev"] {
+        let refused = post(channel);
+        assert!(refused.is_error, "{channel}: {}", refused.text);
+        assert_eq!(refused.text, CARD_SESSION_POST);
+    }
+    let output = run(async {
+        tokio::process::Command::new(vokia_cli_bin())
+            .args(["post-channel-message", "--channel", "geral", "--text", "Comecei"])
+            .env("VOKIA_URL", world.server.url())
+            .env("VOKIA_TOKEN", lumen.token.as_str())
+            .output()
+            .await
+    })
+    .expect("vokia-cli executa");
+    let shown = format!("{}{}", String::from_utf8_lossy(&output.stdout), String::from_utf8_lossy(&output.stderr));
+    assert!(!output.status.success(), "{shown}");
+    assert!(shown.contains(CARD_SESSION_POST), "{shown}");
+    assert!(channels_of(&world, project, crate::db::HistoryScope::All).is_empty(), "nada foi gravado");
+
+    lumen.slot.end();
+    for channel in ["#geral", "dev"] {
+        let posted = post(channel);
+        assert!(!posted.is_error, "{channel}: {}", posted.text);
+    }
+    assert_eq!(
+        channels_of(&world, project, crate::db::HistoryScope::Channel(dev)),
+        vec![("Comecei".to_string(), Some(dev))]
+    );
 }
 
 // Visto na jornada: o líder postava "@Flint, leia o arquivo" e dizia ao usuário que a resposta viria no canal.

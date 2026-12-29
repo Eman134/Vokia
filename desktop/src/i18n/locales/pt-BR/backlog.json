@@ -786,7 +786,7 @@
     "criteriaHeading": "Critérios",
     "planHeading": "Plano",
     "threadNote": "Card: {itemId}. Responda e avise nesta thread, sempre citando o id do card.",
-    "runClosing": "Avise Ember ao começar e ao terminar.",
+    "runClosing": "Avise Ember ao começar e ao terminar via delegate com notify: true; não poste em canais.",
     "resumeVerificationNote": "Retomada e verificação de etapas: confira o estado real no worktree/repositório e nos critérios acima; valide o que já foi implementado (incluindo etapas pendentes já adiantadas), marque os critérios verificados e prossiga apenas com o restante até concluir e enviar para revisão.",
     "soloInstruction": "Modo de execução: Ponta a ponta (agente solo). Você é o único responsável por implementar, testar e concluir esta task de ponta a ponta — NÃO delegue etapas de implementação para outros agentes. Se quiser uma segunda opinião, discussão rápida ou revisão pontual de colegas, consulte-os explicitamente como observadores/revisores (via delegate com kind=\"revisar\" ou kind=\"pesquisar\", pedindo apenas parecer objetivo sem editar arquivos).",
     "teamInstruction": "Modo de execução: Flow. Orquestre e delegue as etapas aos agentes do flow conforme o plano e o mapa de orquestração.",

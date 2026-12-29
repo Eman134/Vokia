@@ -29,6 +29,7 @@ use crate::events::RequestProposal;
 use crate::events::VokiaEvent;
 use crate::i18n::format;
 use crate::i18n::locale_from_app;
+use crate::i18n::text;
 use crate::i18n::Locale;
 use crate::task::mentioned_agents;
 use tauri::AppHandle;
@@ -178,6 +179,11 @@ pub(in crate::mcp::tools) fn post_channel_message(
     binding: &Binding,
     args: PostChannelArgs,
 ) -> ToolText {
+    let locale = locale_from_app(app);
+    // O aviso de um card pertence à thread dele; num canal ele chega sem o contexto do card.
+    if binding.slot.lock().item_id.is_some() {
+        return Err(text(locale, "commands.channels.cardSession").to_string());
+    }
     post_agent_message(
         app,
         binding.project_id,
@@ -185,7 +191,6 @@ pub(in crate::mcp::tools) fn post_channel_message(
         &args.channel,
         &args.text,
     )?;
-    let locale = locale_from_app(app);
     let posted = format(locale, "commands.channels.posted", &[("name", args.channel.trim())]);
     let team = app.state::<AgentRegistry>().team().map_err(|error| error.to_string())?;
     let mentioned: Vec<String> = mentioned_agents(&args.text, &team)

@@ -84,7 +84,7 @@
       "description": "Lists recent agent handoffs."
     },
     "post_channel_message": {
-      "description": "Posts to a member channel."
+      "description": "Posts to a member channel; not in a card session."
     },
     "memory_graph_query": {
       "description": "Queries memory graph (2 hops) by query/task."
