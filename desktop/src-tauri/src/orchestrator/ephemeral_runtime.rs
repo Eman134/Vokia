@@ -293,6 +293,14 @@ pub(crate) fn clear_ephemeral_sessions(app: &AppHandle, room_id: &str) {
     if let Ok(mut map) = runtime.loads.lock() {
         map.retain(|key, _| !key.starts_with(&prefix));
     }
+    {
+        let mut locks = runtime.room_locks.lock().unwrap_or_else(|e| e.into_inner());
+        locks.retain(|_, lock| Arc::strong_count(lock) > 1);
+    }
+    {
+        let mut stops = runtime.stops.lock().unwrap_or_else(|e| e.into_inner());
+        stops.retain(|_, sender| sender.receiver_count() > 0);
+    }
     with_db(app, |db| {
         let _ = db.delete_ephemeral_run(room_id);
     });
@@ -329,8 +337,8 @@ pub(crate) fn list_interrupted_ephemeral_turns_state(app: &AppHandle) -> Vec<InF
         .unwrap_or_default()
 }
 
-pub(crate) fn take_interrupted_ephemeral_turn(app: &AppHandle, room_id: &str) -> Option<InFlightEphemeralTurn> {
-    with_db(app, |db| db.take_interrupted_ephemeral_run(room_id).ok())
+pub(crate) fn read_interrupted_ephemeral_turn(app: &AppHandle, room_id: &str) -> Option<InFlightEphemeralTurn> {
+    with_db(app, |db| db.read_interrupted_ephemeral_run(room_id).ok())
         .flatten()
         .flatten()
 }
@@ -342,15 +350,15 @@ pub(crate) fn discard_interrupted_ephemeral_turn(app: &AppHandle, room_id: &str)
 }
 
 pub(crate) async fn lock_ephemeral_room(room_id: &str) -> OwnedMutexGuard<()> {
-    let lock = EphemeralRuntime::global()
-        .room_locks
-        .lock()
-        .map(|mut map| {
-            map.entry(room_id.to_string())
-                .or_insert_with(|| Arc::new(AsyncMutex::new(())))
-                .clone()
-        })
-        .unwrap_or_else(|_| Arc::new(AsyncMutex::new(())));
+    let lock = {
+        let mut map = EphemeralRuntime::global()
+            .room_locks
+            .lock()
+            .unwrap_or_else(|e| e.into_inner());
+        map.entry(room_id.to_string())
+            .or_insert_with(|| Arc::new(AsyncMutex::new(())))
+            .clone()
+    };
     lock.lock_owned().await
 }
 

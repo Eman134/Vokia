@@ -57,6 +57,8 @@ export function usePrototypeOverlays({ stage, zoom, proto, documentId }: Overlay
   const pins = ref<PlacedPin[]>([])
   const assemblies = ref<PlacedAssembly[]>([])
   let timer: ReturnType<typeof setTimeout> | null = null
+  let cursorSeq = 0
+  let pinSeq = 0
   // Painel de comparação, frames novos e redimensionamentos mudam onde cada frame está dentro do palco.
   const resizeObserver = new ResizeObserver(() => refresh())
 
@@ -109,6 +111,7 @@ export function usePrototypeOverlays({ stage, zoom, proto, documentId }: Overlay
   }
 
   async function placeCursors(): Promise<void> {
+    const seq = ++cursorSeq
     const placed = await Promise.all(
       live.cursorsOf(documentId.value).map(async (cursor) => {
         const frameId = cursor.frameId ?? proto.value.frames[0]?.id
@@ -116,15 +119,18 @@ export function usePrototypeOverlays({ stage, zoom, proto, documentId }: Overlay
         return result ? { cursor, rect: result.rect, frameRect: result.frameRect } : null
       }),
     )
+    if (seq !== cursorSeq) return
     cursors.value = placed.filter((entry): entry is PlacedCursor => entry !== null)
   }
 
   async function placePins(): Promise<void> {
+    const seq = ++pinSeq
     const open = proto.value.comments.filter((comment) => !comment.resolved)
     const placed = await Promise.all(open.map(async (comment) => {
       const result = await elementRect(comment.frameId, comment.selector || null)
       return result ? { comment, rect: result.rect } : null
     }))
+    if (seq !== pinSeq) return
     pins.value = placed.filter((entry): entry is PlacedPin => entry !== null)
   }
 
@@ -145,6 +151,8 @@ export function usePrototypeOverlays({ stage, zoom, proto, documentId }: Overlay
   })
   onMounted(refresh)
   onBeforeUnmount(() => {
+    cursorSeq += 1
+    pinSeq += 1
     resizeObserver.disconnect()
     if (timer !== null) clearTimeout(timer)
   })

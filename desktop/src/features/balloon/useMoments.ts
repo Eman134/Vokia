@@ -1,4 +1,4 @@
-import { ref } from 'vue'
+import { onScopeDispose, ref } from 'vue'
 import { defineStore } from 'pinia'
 import { listen, type UnlistenFn } from '@tauri-apps/api/event'
 import { t } from '../../i18n'
@@ -103,6 +103,9 @@ export const useMoments = defineStore('moments', () => {
   const emittedKeys = new Set<string>()
   const consecutiveDismissals = new Map<MomentKind, number>()
   let unlisten: UnlistenFn | null = null
+  let starting: Promise<void> | null = null
+  let disposed = false
+  let sessionToken = 0
 
   async function load(): Promise<void> {
     try {
@@ -234,19 +237,41 @@ export const useMoments = defineStore('moments', () => {
   }
 
   async function start(): Promise<void> {
-    if (!loaded.value) {
-      await load()
+    if (disposed || unlisten !== null) return
+    if (starting !== null) return starting
+    const token = ++sessionToken
+    const run = (async () => {
+      if (!loaded.value) {
+        await load()
+      }
+      if (disposed || token !== sessionToken || unlisten !== null) return
+      const stopListening = await listen<VokiaEvent>(VOKIA_EVENT, ({ payload }) => {
+        handleEvent(payload)
+      })
+      if (disposed || token !== sessionToken) {
+        stopListening()
+        return
+      }
+      unlisten = stopListening
+    })()
+    starting = run
+    try {
+      await run
+    } finally {
+      if (starting === run) starting = null
     }
-    if (unlisten !== null) return
-    unlisten = await listen<VokiaEvent>(VOKIA_EVENT, ({ payload }) => {
-      handleEvent(payload)
-    })
   }
 
   function stop(): void {
+    sessionToken += 1
     unlisten?.()
     unlisten = null
   }
+
+  onScopeDispose(() => {
+    disposed = true
+    stop()
+  })
 
   return {
     preferences,

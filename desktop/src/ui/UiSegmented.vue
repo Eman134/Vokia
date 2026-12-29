@@ -70,7 +70,7 @@ function onOptionKeydown(event: KeyboardEvent): void {
       :disabled="disabled"
       :class="[
         SEGMENTED_OPTION_CLASSES,
-        disabled ? 'cursor-default' : 'cursor-pointer',
+        'cursor-pointer disabled:cursor-not-allowed',
         option.value === model ? SEGMENTED_ACTIVE_CLASSES : SEGMENTED_INACTIVE_CLASSES,
       ]"
       :aria-checked="option.value === model"

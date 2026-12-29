@@ -1,7 +1,8 @@
 <script setup lang="ts">
-import { computed, nextTick, onMounted, ref, watch } from 'vue'
+import { computed, nextTick, onBeforeUnmount, onMounted, ref, watch } from 'vue'
 import { useI18n } from 'vue-i18n'
 import AgentPicker from '../agents/AgentPicker.vue'
+import { discardAttachment } from '../attachments/attachmentsApi'
 import AttachmentChips from '../attachments/AttachmentChips.vue'
 import { useComposerAttachments, type AttachmentBatch } from '../attachments/useComposerAttachments'
 import type { Agent } from '../team/events'
@@ -85,13 +86,27 @@ function send(): void {
   void nextTick(resizeTextarea)
 }
 
+function discardPendingAttachments(): void {
+  if (attachments.attachments.value.length === 0) return
+  const batch = attachments.take()
+  if (batch.projectId === null) return
+  for (const id of batch.ids) {
+    void discardAttachment(batch.projectId, id).catch(() => {})
+  }
+}
+
+function close(): void {
+  discardPendingAttachments()
+  emit('close')
+}
+
 function onKeydown(event: KeyboardEvent): void {
-  if (event.key === 'Enter' && !event.shiftKey) {
+  if (event.key === 'Enter' && !event.isComposing && !event.shiftKey) {
     event.preventDefault()
     send()
   } else if (event.key === 'Escape') {
     event.preventDefault()
-    emit('close')
+    close()
   }
 }
 
@@ -102,6 +117,10 @@ watch(promptText, () => {
 onMounted(() => {
   inputRef.value?.focus()
   resizeTextarea()
+})
+
+onBeforeUnmount(() => {
+  discardPendingAttachments()
 })
 </script>
 
@@ -151,7 +170,7 @@ onMounted(() => {
       >
         {{ t(mode === 'comment' ? 'prototype.addComment' : 'prototype.sendEdit') }}
       </UiButton>
-      <UiCloseButton compact data-testid="prototype-inline-close" @press="emit('close')" />
+      <UiCloseButton compact data-testid="prototype-inline-close" @press="close" />
     </div>
   </div>
 </template>

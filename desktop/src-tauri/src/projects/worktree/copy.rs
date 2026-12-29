@@ -70,6 +70,10 @@ pub(crate) fn worktree_include_entries(project_dir: &Path) -> Vec<PathBuf> {
         .collect()
 }
 
+fn is_symlink(path: &Path) -> bool {
+    std::fs::symlink_metadata(path).is_ok_and(|meta| meta.file_type().is_symlink())
+}
+
 pub(super) fn copy_included_with_extra(
     project_dir: &Path,
     worktree_path: &Path,
@@ -85,7 +89,7 @@ pub(super) fn copy_included_with_extra(
         }
         let source = project_dir.join(&relative);
         let target = worktree_path.join(&relative);
-        if !source.exists() || target.exists() {
+        if is_symlink(&source) || !source.exists() || target.exists() {
             continue;
         }
         copy_path(&source, &target).map_err(|error| {
@@ -97,6 +101,9 @@ pub(super) fn copy_included_with_extra(
 
 // Link simbólico dentro de pasta copiada é ignorado: evita laço e cópia de algo fora do projeto.
 pub(super) fn copy_path(source: &Path, target: &Path) -> std::io::Result<()> {
+    if is_symlink(source) {
+        return Ok(());
+    }
     if source.is_dir() {
         std::fs::create_dir_all(target)?;
         for entry in std::fs::read_dir(source)? {
@@ -153,7 +160,11 @@ pub(super) async fn carry_changes(git_path: &Path, source: &Path, target: &Path)
     }
     for raw in untracked.stdout.split(|byte| *byte == 0).filter(|raw| !raw.is_empty()) {
         let relative = String::from_utf8_lossy(raw).into_owned();
-        copy_path(&source.join(&relative), &target.join(&relative))
+        let src = source.join(&relative);
+        if is_symlink(&src) {
+            continue;
+        }
+        copy_path(&src, &target.join(&relative))
             .map_err(|error| WorktreeError::CopyFailed(format!("{relative}: {error}")))?;
     }
     Ok(())

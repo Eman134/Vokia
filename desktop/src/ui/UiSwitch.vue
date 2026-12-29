@@ -23,7 +23,7 @@ function toggle() {
     :class="[
       TRACK_CLASSES,
       model ? 'bg-accent enabled:hover:bg-accent/85' : 'bg-line enabled:hover:bg-faint',
-      disabled ? 'cursor-default opacity-40' : 'cursor-pointer',
+      'cursor-pointer disabled:cursor-not-allowed disabled:opacity-40',
     ]"
     :aria-checked="model"
     :aria-label="label"

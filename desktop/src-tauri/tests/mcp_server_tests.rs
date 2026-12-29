@@ -403,15 +403,40 @@ fn corpo_acima_do_limite_responde_413_e_no_limite_exato_responde_200() {
     });
 }
 
+fn vokia_cli_bin() -> std::path::PathBuf {
+    if let Some(path) = option_env!("CARGO_BIN_EXE_vokia-cli") {
+        let candidate = std::path::PathBuf::from(path);
+        if candidate.exists() {
+            return candidate;
+        }
+    }
+    let bin_name = if cfg!(windows) { "vokia-cli.exe" } else { "vokia-cli" };
+    if let Ok(target_dir) = std::env::var("CARGO_TARGET_DIR") {
+        let candidate = std::path::PathBuf::from(target_dir).join("debug").join(bin_name);
+        if candidate.exists() {
+            return candidate;
+        }
+    }
+    if let Ok(exe) = std::env::current_exe() {
+        if let Some(dir) = exe.parent().and_then(|p| p.parent()) {
+            let candidate = dir.join(bin_name);
+            if candidate.exists() {
+                return candidate;
+            }
+        }
+    }
+    std::path::PathBuf::from(env!("CARGO_MANIFEST_DIR"))
+        .join("target")
+        .join("debug")
+        .join(bin_name)
+}
+
 #[test]
 fn vokia_cli_lista_tools_de_memoria_e_grafo_via_http_real() {
     run(async {
         let (server, _port, token) = started().await;
         server.install_test_tools();
-        let bin = std::path::Path::new(env!("CARGO_MANIFEST_DIR"))
-            .join("target")
-            .join("debug")
-            .join(if cfg!(windows) { "vokia-cli.exe" } else { "vokia-cli" });
+        let bin = vokia_cli_bin();
         assert!(bin.exists(), "vokia-cli binário deveria existir em {:?}", bin);
 
         let out = tokio::process::Command::new(&bin)

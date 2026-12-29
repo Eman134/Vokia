@@ -33,6 +33,7 @@ export function usePrototypeFrameDrag(
   watch(proto, () => (settling.value = null))
 
   function start(frameId: string, event: PointerEvent): void {
+    stop?.()
     const origin = saved.value.get(frameId)
     if (!origin || event.button !== 0) return
     event.preventDefault()
@@ -55,11 +56,13 @@ export function usePrototypeFrameDrag(
     const cleanup = () => {
       window.removeEventListener('pointermove', onMove)
       window.removeEventListener('pointerup', onUp)
+      window.removeEventListener('pointercancel', cleanup)
       drag.value = null
       stop = null
     }
     window.addEventListener('pointermove', onMove)
     window.addEventListener('pointerup', onUp)
+    window.addEventListener('pointercancel', cleanup)
     stop = cleanup
   }
 

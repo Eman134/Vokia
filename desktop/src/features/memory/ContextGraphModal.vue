@@ -5,6 +5,7 @@ import MarkdownText from '../team/MarkdownText.vue'
 import UiButton from '../../ui/UiButton.vue'
 import UiCloseButton from '../../ui/UiCloseButton.vue'
 import UiSkeleton from '../../ui/UiSkeleton.vue'
+import { useRestoreFocus } from '../../ui/useRestoreFocus'
 import ContextGraphCanvas from './ContextGraphCanvas.vue'
 import GraphClusterMembers from './GraphClusterMembers.vue'
 import GraphCompactionBar from './GraphCompactionBar.vue'
@@ -39,6 +40,7 @@ const emit = defineEmits<{
 }>()
 
 const { t } = useI18n()
+useRestoreFocus(() => props.open)
 const learning = useLearningSuggestions()
 
 const loading = ref(false)

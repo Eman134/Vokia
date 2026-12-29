@@ -96,12 +96,12 @@ export function useScreenInbox(active: ActiveThread) {
   return { decisionCards, resolvedDecisions, permissions, memorySuggestions, cleanupSuggestions, hasCards }
 }
 
-function suggestionFits(item: { sourceCardId?: string | null }, screen: ConversationScreen): boolean {
+export function suggestionFits(item: { sourceCardId?: string | null }, screen: ConversationScreen): boolean {
   if (screen.kind === 'thread') {
     return Boolean(item.sourceCardId) && item.sourceCardId === (screen.subItemId ?? screen.itemId)
   }
   if (screen.kind === 'channel') {
-    return !item.sourceCardId
+    return !item.sourceCardId && (screen.channel === GENERAL_CHANNEL_NAME || screen.channel === GENERAL_CHANNEL_ID)
   }
   return screen.kind === 'all'
 }

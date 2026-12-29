@@ -1,6 +1,6 @@
 use std::collections::HashMap;
 use std::fs;
-use std::sync::{LazyLock, Mutex};
+use std::sync::{LazyLock, Mutex, MutexGuard, PoisonError};
 
 use serde::{Deserialize, Serialize};
 use tauri::{AppHandle, Manager};
@@ -152,6 +152,10 @@ impl SelfImprovingModel {
 static VOKIA_DECISION: LazyLock<Mutex<SelfImprovingModel>> =
     LazyLock::new(|| Mutex::new(SelfImprovingModel::new()));
 
+fn lock_decision() -> MutexGuard<'static, SelfImprovingModel> {
+    VOKIA_DECISION.lock().unwrap_or_else(PoisonError::into_inner)
+}
+
 const ACTION_VERBS: &[&str] = &[
     "criar", "crie", "adicionar", "adicione", "implementar", "implemente", "corrigir", "corrija",
     "arrumar", "arrume", "refatorar", "refatore", "otimizar", "otimize", "remover", "remova",
@@ -215,7 +219,7 @@ pub fn evaluate_prompt(text: &str) -> DecisionScore {
 pub fn evaluate_prompt_with_locale(text: &str, locale: Locale) -> DecisionScore {
     let features = extract_prompt_features(text);
     let (ratio, confidence, samples_learned) = {
-        let model = VOKIA_DECISION.lock().unwrap();
+        let model = lock_decision();
         let (r, c) = model.predict(&features);
         (r, c, model.samples_learned)
     };
@@ -311,7 +315,7 @@ pub fn evaluate_plan_with_locale(text: &str, locale: Locale) -> DecisionScore {
     ];
 
     let (ratio, confidence, samples_learned) = {
-        let model = VOKIA_DECISION.lock().unwrap();
+        let model = lock_decision();
         let (r, c) = model.predict(&features);
         (r, c, model.samples_learned)
     };
@@ -374,7 +378,7 @@ pub fn evaluate_delegation_with_locale(text: &str, locale: Locale) -> DecisionBo
 pub fn record_decision_outcome(text: String, success: bool) -> u64 {
     let features = extract_prompt_features(&text);
     let target = if success { 1.0 } else { 0.0 };
-    let mut model = VOKIA_DECISION.lock().unwrap();
+    let mut model = lock_decision();
     model.update(&features, target);
     model.samples_learned
 }
@@ -396,7 +400,7 @@ pub fn save_decision_model(app: AppHandle) -> Result<String, String> {
     let dir = app.path().app_data_dir().map_err(|e| e.to_string())?;
     fs::create_dir_all(&dir).map_err(|e| e.to_string())?;
     let path = dir.join(MODEL_FILE_NAME);
-    let snap = VOKIA_DECISION.lock().unwrap().snapshot();
+    let snap = lock_decision().snapshot();
     let json = serde_json::to_string_pretty(&snap).map_err(|e| e.to_string())?;
     fs::write(&path, json).map_err(|e| e.to_string())?;
     Ok(path.display().to_string())
@@ -404,14 +408,14 @@ pub fn save_decision_model(app: AppHandle) -> Result<String, String> {
 
 #[tauri::command]
 pub fn export_decision_model() -> Result<String, String> {
-    let snap = VOKIA_DECISION.lock().unwrap().snapshot();
+    let snap = lock_decision().snapshot();
     serde_json::to_string_pretty(&snap).map_err(|e| e.to_string())
 }
 
 #[tauri::command]
 pub fn import_decision_model(json: String) -> Result<DecisionModelSnapshot, String> {
     let snap: DecisionModelSnapshot = serde_json::from_str(&json).map_err(|e| e.to_string())?;
-    let mut model = VOKIA_DECISION.lock().unwrap();
+    let mut model = lock_decision();
     model.apply_snapshot(snap);
     Ok(model.snapshot())
 }
@@ -425,7 +429,7 @@ pub fn calibrate_decision_from_graph(
     let state = app.state::<DbState>();
     let db = state.require().map_err(|e| e.to_string())?;
     let memories = db.list_project_memories(project_id).unwrap_or_default();
-    let mut model = VOKIA_DECISION.lock().unwrap();
+    let mut model = lock_decision();
     for mem in memories.iter().filter(|m| m.is_active()) {
         let features = extract_prompt_features(&mem.fact);
         model.update(&features, 1.0);
@@ -455,7 +459,7 @@ fn tokenize_routing(text: &str) -> Vec<String> {
 }
 
 pub fn route_message(text: &str, candidates: &[RoutingCandidate]) -> RoutingDecision {
-    let model = VOKIA_DECISION.lock().unwrap();
+    let model = lock_decision();
     let tokens = tokenize_routing(text);
     if candidates.is_empty() || tokens.is_empty() {
         return RoutingDecision {
@@ -522,7 +526,7 @@ pub fn route_message(text: &str, candidates: &[RoutingCandidate]) -> RoutingDeci
 pub fn record_routing_outcome(text: &str, agent_id: &str, positive: bool) -> u64 {
     let tokens = tokenize_routing(text);
     let delta = if positive { 0.35_f32 } else { -0.15_f32 };
-    let mut model = VOKIA_DECISION.lock().unwrap();
+    let mut model = lock_decision();
     if !tokens.is_empty() && !agent_id.trim().is_empty() {
         let entry = model.routing_weights.entry(agent_id.to_string()).or_default();
         for tok in tokens {

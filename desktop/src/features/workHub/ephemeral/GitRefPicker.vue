@@ -43,7 +43,7 @@ const inputRef = ref<HTMLInputElement | null>(null)
 const branchInputRef = ref<HTMLInputElement | null>(null)
 const options = ref<CardWorkspaceOptions | null>(null)
 
-async function loadOptions(projectId: number | null, preserveSelection = false): Promise<void> {
+async function loadOptions(projectId: number | null, preserveSelection = true): Promise<void> {
   if (projectId === null) {
     options.value = null
     emit('update:modelValue', null)
@@ -57,13 +57,16 @@ async function loadOptions(projectId: number | null, preserveSelection = false):
       emit('update:modelValue', null)
       return
     }
-    if (
-      preserveSelection &&
-      props.modelValue?.kind === 'worktree' &&
-      props.modelValue.path &&
-      loaded.worktrees.some((wt) => wt.path === props.modelValue?.path)
-    ) {
-      return
+    if (preserveSelection && props.modelValue) {
+      const current = props.modelValue
+      const worktreeValid =
+        current.kind === 'worktree' &&
+        Boolean(current.path) &&
+        loaded.worktrees.some((wt) => wt.path === current.path)
+      const branchValid =
+        (current.kind === 'branch' || current.kind === 'remote') &&
+        loaded.branches.some((br) => br.name === current.label && (br.remote ? 'remote' : 'branch') === current.kind)
+      if (worktreeValid || branchValid) return
     }
     if (loaded.currentBranch) {
       emit('update:modelValue', {

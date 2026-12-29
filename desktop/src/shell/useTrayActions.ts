@@ -23,6 +23,7 @@ export function useTrayActions(): void {
   const awake = useAwake()
   const ptyTerminals = usePtyTerminals()
   let unlisten: UnlistenFn | null = null
+  let disposed = false
 
   async function selectProject(projectId: number): Promise<boolean> {
     if (projects.selected?.id !== projectId) await projects.select(projectId)
@@ -52,15 +53,21 @@ export function useTrayActions(): void {
 
   onMounted(async () => {
     try {
-      unlisten = await listen<TrayAction>(TRAY_ACTION_EVENT, (event) => {
+      const stop = await listen<TrayAction>(TRAY_ACTION_EVENT, (event) => {
         void run(event.payload)
       })
+      if (disposed) {
+        stop()
+        return
+      }
+      unlisten = stop
     } catch {
       // Sem runtime Tauri (ex.: prévia no navegador), não há bandeja.
     }
   })
 
   onUnmounted(() => {
+    disposed = true
     unlisten?.()
     unlisten = null
   })

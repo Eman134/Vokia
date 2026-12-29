@@ -55,9 +55,7 @@ pub(crate) fn parse_delegate(rest: &[String]) -> Result<Action, String> {
     insert_optional(&mut map, &flags, &DELEGATE_BRIEF_FLAGS);
     if let Some(raw_notify) = get_one(&flags, "--notify") {
         let notify = parse_bool("--notify", &raw_notify)?;
-        if notify {
-            map.insert("notify".to_string(), json!(true));
-        }
+        map.insert("notify".to_string(), json!(notify));
     }
     insert_optional(&mut map, &flags, &DELEGATE_OPTIONAL_FLAGS);
     if let Some(seconds) = get_one(&flags, "--ping-seconds") {
@@ -65,6 +63,49 @@ pub(crate) fn parse_delegate(rest: &[String]) -> Result<Action, String> {
         map.insert("ping_seconds".to_string(), json!(seconds));
     }
     Ok(Action::call_tool("delegate", Value::Object(map)))
+}
+
+pub(crate) fn parse_update_card(rest: &[String]) -> Result<Action, String> {
+    let flags = parse_flags(
+        rest,
+        &[
+            "--id",
+            "--title",
+            "--description",
+            "--effort",
+            "--execution-style",
+            "--completed-stage-ids",
+        ],
+    )?;
+    let mut map = Map::new();
+    map.insert("id".to_string(), json!(require_one(&flags, "--id")?));
+    insert_optional(
+        &mut map,
+        &flags,
+        &[
+            ("--title", "title"),
+            ("--description", "description"),
+            ("--execution-style", "execution_style"),
+        ],
+    );
+    if let Some(raw_effort) = get_one(&flags, "--effort") {
+        let effort = parse_integer::<i64>("--effort", &raw_effort)?;
+        map.insert("effort".to_string(), json!(effort));
+    }
+    let stage_ids: Vec<String> = all_values(&flags, "--completed-stage-ids")
+        .into_iter()
+        .flat_map(|raw| {
+            raw.split(',')
+                .map(str::trim)
+                .filter(|s| !s.is_empty())
+                .map(str::to_string)
+                .collect::<Vec<_>>()
+        })
+        .collect();
+    if !stage_ids.is_empty() {
+        map.insert("completed_stage_ids".to_string(), json!(stage_ids));
+    }
+    Ok(Action::call_tool("update_card", Value::Object(map)))
 }
 
 pub(crate) fn parse_set_variable(rest: &[String]) -> Result<Action, String> {

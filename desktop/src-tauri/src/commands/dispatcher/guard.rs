@@ -10,7 +10,8 @@ use crate::state::AppState;
 use super::policy::{CommandMeta, CommandPolicy};
 
 // Argumentos que são caminho no disco: apontar para fora do projeto passa pelo usuário.
-const FILE_ARGUMENTS: [(&str, &str); 4] = [
+const FILE_ARGUMENTS: &[(&str, &str)] = &[
+    ("inspect_folder", "path"),
     ("prototype_export", "dir"),
     ("prototype_export_zip", "path"),
     ("prototype_import_zip", "path"),

@@ -110,7 +110,7 @@ export const useSidebarThreads = defineStore('sidebarThreads', () => {
       title: room.title,
       status: room.isConcluded ? 'done' : 'chat',
       lastActivityAt: room.lastActivityAt,
-      needsYou: false,
+      needsYou: attention.roomWaits(room.id),
       unread: unread.isUnread({ projectId: room.projectId, kind: 'room', reference: room.id }),
       current: !terminals.workspaceOpen && workHub.selectedRoom?.id === room.id,
       pinned: workHub.isPinned(key),
