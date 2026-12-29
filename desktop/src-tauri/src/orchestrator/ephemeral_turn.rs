@@ -24,7 +24,7 @@ use super::agent_session::{
     offers_shell, tool_mode_for, AgentCall, DirectCall, Failover, McpLaunch, ProjectShell, SESSION_CLOSE_GRACE,
 };
 use super::console::{ConsoleSink, RoomSpeaker};
-use super::economy::ModelPolicy;
+use super::economy::{EconomyLevel, ModelPolicy};
 use super::emit::report_limits;
 use super::ephemeral_decision::{publish_ephemeral_decision, split_marked_decision};
 use super::ephemeral_direct::resolve_direct_candidate;
@@ -102,7 +102,8 @@ async fn run_member(
     let runner = MemberRunner::prepare(app, &state, locale, request, &agent)?;
     let providers = app.state::<ProviderRegistry>();
     if request.direct_provider {
-        let candidate = resolve_direct_candidate(&request.member.profile, &providers, locale)?;
+        let economic = state.economy.level() == EconomyLevel::Economic;
+        let candidate = resolve_direct_candidate(&request.member.profile, &providers, locale, economic)?;
         runner.console.started();
         let result = runner.run_direct(&candidate).await;
         runner.console.finished(&result);

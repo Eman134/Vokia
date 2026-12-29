@@ -11,7 +11,7 @@ use super::model::{Agent, AgentProfile, BuiltinOverride};
 use super::registry::{AgentRegistry, stored_mut};
 use super::storage::write_file;
 use super::team::{team_of, with_instructions};
-use super::validation::{require_tier, INSTRUCTIONS_MAX_CHARS, MODEL_MAX_CHARS};
+use super::validation::{is_model_id, own_economy_model, require_tier, INSTRUCTIONS_MAX_CHARS};
 
 impl AgentRegistry {
 
@@ -29,6 +29,7 @@ impl AgentRegistry {
         let reasoning_effort = validate_reasoning_effort(choice.reasoning_effort.as_deref())
             .map_err(AgentError::InvalidReasoningEffort)?;
         let (cli, model) = own_builtin_llm(id, &builtin_name, &choice, providers)?.unzip();
+        let economy_model = builtin_economy_model(id, &builtin_name, choice.economy_model.as_ref(), providers)?;
         // Sem a escolha explícita, o embutido segue o provedor principal.
         require_tier(choice.follow_default_llm.unwrap_or(true), choice.model_tier)?;
         let override_cfg = BuiltinOverride {
@@ -38,6 +39,7 @@ impl AgentRegistry {
             reasoning_effort,
             fallback: choice.fallback,
             follow_default_llm: choice.follow_default_llm,
+            economy_model,
         };
         let mut state = self.lock();
         let stored = stored_mut(&mut state)?;
@@ -91,6 +93,22 @@ pub struct BuiltinLlmChoice {
     pub reasoning_effort: Option<String>,
     pub fallback: Vec<LlmTarget>,
     pub follow_default_llm: Option<bool>,
+    pub economy_model: Option<LlmTarget>,
+}
+
+fn builtin_economy_model(
+    id: &Agent,
+    builtin_name: &str,
+    target: Option<&LlmTarget>,
+    providers: &ProviderRegistry,
+) -> Result<Option<LlmTarget>, AgentError> {
+    let Some((target, provider)) = own_economy_model(target, providers)? else {
+        return Ok(None);
+    };
+    if requires_tools(id) && !provider.has_tools() {
+        return Err(AgentError::BuiltinRequiresTools(builtin_name.to_string()));
+    }
+    Ok(Some(target))
 }
 
 // Sem provedor escolhido o embutido segue o LLM padrão do usuário; o app não escolhe um por ele.
@@ -115,8 +133,7 @@ fn own_builtin_llm(
         choice.model_tier,
         choice.model.as_deref().unwrap_or(""),
     );
-    let model_chars = resolved_model.chars().count();
-    if !(1..=MODEL_MAX_CHARS).contains(&model_chars) || resolved_model.contains(['\n', '\r']) {
+    if !is_model_id(&resolved_model) {
         return Err(AgentError::InvalidModel(resolved_model));
     }
     Ok(Some((cli_id.to_string(), resolved_model)))

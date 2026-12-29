@@ -14,7 +14,7 @@ use super::naming::{allocate_agent_id, name_key};
 use super::loading::load_or_recover;
 use super::storage::{AGENTS_FILE, write_file};
 use super::team::{BuiltinOverrides, Team, team_of, with_instructions};
-use super::validation::{own_provider, require_tier, validate};
+use super::validation::{own_economy_model, own_provider, require_tier, validate};
 
 #[derive(Serialize, Deserialize)]
 #[serde(rename_all = "camelCase")]
@@ -108,7 +108,8 @@ impl AgentRegistry {
         let team = team_of(&stored.agents, &stored.builtin_overrides, Locale::default());
         require_tier(draft.follow_default_llm, draft.model_tier)?;
         let (id, next_id) = allocate_agent_id(&team, stored.next_id);
-        let profile = validate(draft, &team, &id, provider.as_ref())?;
+        let economy_model = own_economy_model(draft.economy_model.as_ref(), providers)?.map(|(target, _)| target);
+        let profile = AgentProfile { economy_model, ..validate(draft, &team, &id, provider.as_ref())? };
         let mut next = stored.agents.clone();
         next.push(profile.clone());
         write_file(
@@ -145,12 +146,14 @@ impl AgentRegistry {
             .position(|profile| &profile.id == id)
             .ok_or_else(|| AgentError::UnknownAgent(id.to_string()))?;
         require_tier(draft.follow_default_llm, draft.model_tier)?;
-        let profile = validate(
+        let economy_model = own_economy_model(draft.economy_model.as_ref(), providers)?.map(|(target, _)| target);
+        let validated = validate(
             draft,
             &team_of(&stored.agents, &stored.builtin_overrides, Locale::default()),
             id,
             provider.as_ref(),
         )?;
+        let profile = AgentProfile { economy_model, ..validated };
         let mut next = stored.agents.clone();
         next[index] = profile.clone();
         write_file(

@@ -1,3 +1,4 @@
+use super::super::economy::EconomyLevel;
 use super::super::economy::ModelChoice;
 use super::super::economy::ModelPolicy;
 use super::super::error::FlowError;
@@ -5,6 +6,7 @@ use super::super::routing::StepRoute;
 use super::cooldown::now_millis_u64;
 use super::model::{LlmTarget, OverrideReason, ResolvedCandidate};
 use super::settings::{load_global_active_llm, load_global_fallback};
+use super::targets::{free_targets, Pin, RawTarget, TargetSources};
 use crate::agents::Agent;
 use crate::agents::AgentProfile;
 use crate::agents::Team;
@@ -94,82 +96,16 @@ pub fn resolve_candidates_with(
         overrides.get(agent).cloned()
     };
 
-    let mut raw_targets: Vec<(
-        String,
-        Option<ModelTier>,
-        String,
-        Option<String>,
-        Option<String>,
-    )> = Vec::new();
-
-    if let Some(ov) = active_override {
-        raw_targets.push((
-            ov.cli,
-            ov.model_tier,
-            ov.model,
-            ov.reasoning_effort,
-            Some(ov.command),
-        ));
+    let level = state.economy.level();
+    let mut raw_targets = TargetSources {
+        profile,
+        providers,
+        global_active,
+        global_fallback,
+        temporary: active_override,
+        level,
     }
-
-    if profile.follow_default_llm {
-        if let Some(global) = global_active {
-            // O nível escolhido no agente vale sobre o modelo fixo do provedor global, se o provedor tem modelo nesse nível.
-            let has_model = |tier: &ModelTier| {
-                providers.get(&global.cli).is_ok_and(|provider| !provider.tiers.get(*tier).trim().is_empty())
-            };
-            let model = match profile.model_tier.filter(has_model) {
-                Some(_) => String::new(),
-                None => global.model.clone().unwrap_or_default(),
-            };
-            let tier = profile.model_tier.or(global.model_tier);
-            raw_targets.push((
-                global.cli.clone(),
-                tier,
-                model,
-                global.reasoning_effort.clone(),
-                None,
-            ));
-        }
-    }
-
-    raw_targets.push((
-        profile.cli.clone(),
-        profile.model_tier,
-        profile.model.clone(),
-        profile.reasoning_effort.clone(),
-        Some(profile.command.clone()),
-    ));
-
-    for target in &profile.fallback {
-        raw_targets.push((
-            target.cli.clone(),
-            target.model_tier,
-            target.model.clone().unwrap_or_default(),
-            target.reasoning_effort.clone(),
-            None,
-        ));
-    }
-    let requested_tier = match global_active {
-        Some(global) if profile.follow_default_llm => profile.model_tier.or(global.model_tier),
-        _ => profile.model_tier,
-    };
-    for target in global_fallback {
-        raw_targets.push((
-            target.cli.clone(),
-            target.model_tier.or_else(|| {
-                target
-                    .model
-                    .as_deref()
-                    .is_none_or(str::is_empty)
-                    .then_some(requested_tier)
-                    .flatten()
-            }),
-            target.model.clone().unwrap_or_default(),
-            target.reasoning_effort.clone(),
-            None,
-        ));
-    }
+    .raw_targets();
 
     let is_ember = agent == &Agent::ember();
     let requires_sandbox = execution_mode == Some(ExecutionMode::Bypass);
@@ -182,20 +118,10 @@ pub fn resolve_candidates_with(
         .as_ref()
         .is_some_and(StepRoute::prefers_free_model)
     {
-        let free_targets: Vec<_> = raw_targets
-            .iter()
-            .filter_map(|(cli, _, _, effort, _)| {
-                let provider = providers
-                    .get(cli)
-                    .ok()
-                    .filter(|provider| provider.enabled)?;
-                let model = provider.free_models.first()?.clone();
-                Some((cli.clone(), None, model, effort.clone(), None))
-            })
-            .collect();
-        raw_targets.splice(0..0, free_targets);
+        raw_targets.splice(0..0, free_targets(&raw_targets, providers));
     }
-    for (cli, tier, model_raw, reasoning_effort, custom_cmd) in raw_targets {
+    for target in raw_targets {
+        let RawTarget { cli, tier, model: model_raw, effort: reasoning_effort, command: custom_cmd, pin } = target;
         let Ok(provider) = providers.get(&cli) else {
             continue;
         };
@@ -222,21 +148,7 @@ pub fn resolve_candidates_with(
         } = if is_free_pick {
             chosen
         } else {
-            let mut routed = match &policy.route {
-                Some(route) => route.apply(chosen),
-                None => chosen,
-            };
-            // Antes do teto do modo Econômico, para o padrão do nível também respeitá-lo.
-            routed.effort = provider.effort_or_default(routed.effort, routed.tier, &routed.model);
-            let user_chosen = policy.route.as_ref().is_some_and(|route| route.user_chosen);
-            if user_chosen {
-                routed
-            } else {
-                let explicit_tier = provider.tiers.tier_of(&routed.model);
-                state
-                    .economy
-                    .constrain(policy.agent.as_ref(), explicit_tier, routed)
-            }
+            apply_policy(state, &provider, policy, pin, chosen)
         };
         // Nível sem modelo cadastrado não substitui a escolha do usuário: o padrão da CLI pode até custar mais.
         let tier_is_empty = tier.is_some_and(|tier| provider.tiers.get(tier).trim().is_empty());
@@ -264,10 +176,39 @@ pub fn resolve_candidates_with(
             reasoning_effort,
             command,
             provider,
+            economy_mode: level == EconomyLevel::Economic,
         });
     }
 
     result
+}
+
+// Rota da etapa e teto do modo Econômico, conforme o quanto o alvo foi fixado pelo usuário.
+fn apply_policy(
+    state: &AppState,
+    provider: &ProviderConfig,
+    policy: &ModelPolicy,
+    pin: Pin,
+    chosen: ModelChoice,
+) -> ModelChoice {
+    let user_chosen = policy.route.as_ref().is_some_and(|route| route.user_chosen);
+    let route = policy.route.as_ref().filter(|_| pin == Pin::Open || user_chosen);
+    let mut routed = match route {
+        Some(route) => route.apply(chosen),
+        None => chosen,
+    };
+    // Antes do teto do modo Econômico, para o padrão do nível também respeitá-lo.
+    routed.effort = provider.effort_or_default(routed.effort, routed.tier, &routed.model);
+    if user_chosen || pin == Pin::Economy {
+        return routed;
+    }
+    let agent = policy.agent.as_ref();
+    // Modelo que o agente manual já tinha só desce por uma exceção cadastrada para ele, nunca pelo teto global.
+    if pin == Pin::Profile && !agent.is_some_and(|agent| state.economy.config().has_rule_for(agent)) {
+        return routed;
+    }
+    let explicit_tier = provider.tiers.tier_of(&routed.model);
+    state.economy.constrain(agent, explicit_tier, routed)
 }
 
 pub(crate) fn effective_tool_transport_for(

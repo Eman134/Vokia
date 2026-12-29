@@ -48,6 +48,9 @@ pub(in crate::orchestrator) fn merge_batch_usage(usages: &[TurnUsage]) -> Option
         if let Some(cost) = usage.cost_usd.filter(|c| c.is_finite()) {
             merged.cost_usd = Some(merged.cost_usd.unwrap_or(0.0) + cost);
         }
+        if usage.economy_mode == Some(true) {
+            merged.economy_mode = Some(true);
+        }
         match usage.is_fallback {
             Some(true) => merged.is_fallback = Some(true),
             Some(false) => saw_fallback_false = true,

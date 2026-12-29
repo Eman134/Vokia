@@ -18,6 +18,7 @@ export function exportedProfileJson(agent: AgentProfile): string {
     reasoningEffort: agent.reasoningEffort ?? null,
     followDefaultLlm: agent.followDefaultLlm,
     fallback: agent.fallback,
+    economyModel: agent.economyModel ?? null,
     extraInstructions: agent.extraInstructions,
     extraDirs: agent.extraDirs ?? [],
     notificationMode: agent.notificationMode ?? 'default',

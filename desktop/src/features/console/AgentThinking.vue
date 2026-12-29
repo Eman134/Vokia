@@ -22,6 +22,7 @@ import CompactToolRows from '../team/CompactToolRows.vue'
 import type { AgentState, ToolActivity, TurnActivity } from '../team/events'
 import LiveTurnBody from '../team/LiveTurnBody.vue'
 import MarkdownText from '../team/MarkdownText.vue'
+import EconomyModeIcon from '../team/message/EconomyModeIcon.vue'
 import { stopAgentTurn, type AgentProfile } from '../team/teamApi'
 import { useFeed } from '../team/useFeed'
 import { useRoster } from '../team/useRoster'
@@ -130,7 +131,7 @@ const label = computed(() => {
       <span class="font-semibold text-ink" :title="agent.name">{{ agent.name }}</span>
       <span v-if="agent.title || agent.role" class="text-small text-muted">{{ agent.title || agent.role }}</span>
       <time v-if="since !== undefined" class="text-small tabular-nums text-muted">{{ timeFormat.format(since) }}</time>
-      <span v-if="shownModel" class="text-small text-muted">· {{ shownModel }}</span>
+      <span v-if="shownModel" class="inline-flex items-center gap-1 text-small text-muted">· {{ shownModel }}<EconomyModeIcon live /></span>
       <TemporaryOverrideBadge
         v-if="override"
         :override="override"

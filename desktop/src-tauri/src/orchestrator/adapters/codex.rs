@@ -298,6 +298,7 @@ pub(crate) fn parse_jsonl_output_with_provider(
                         thought_tokens,
                         cost_usd,
                         is_fallback: None,
+                        economy_mode: None,
                         ..Default::default()
                     }
                     .without_overlap());

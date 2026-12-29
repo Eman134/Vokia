@@ -26,6 +26,7 @@ pub(super) fn team_of(
                 profile.model_tier = override_cfg.model_tier;
                 profile.reasoning_effort = override_cfg.reasoning_effort.clone();
                 profile.fallback = override_cfg.fallback.clone();
+                profile.economy_model = override_cfg.economy_model.clone();
                 if let Some(follow) = override_cfg.follow_default_llm {
                     profile.follow_default_llm = follow;
                 }

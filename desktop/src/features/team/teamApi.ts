@@ -128,6 +128,7 @@ export interface AgentProfile {
   extraInstructions: string
   followDefaultLlm: boolean
   fallback: LlmTarget[]
+  economyModel?: LlmTarget | null
   title?: string | null
   description?: string | null
   chatColor?: string | null
@@ -174,6 +175,7 @@ export interface AgentDraft {
   command: string
   followDefaultLlm: boolean
   fallback: LlmTarget[]
+  economyModel?: LlmTarget | null
   title?: string | null
   description?: string | null
   chatColor?: string | null
@@ -378,6 +380,7 @@ export function updateBuiltinLlm(agent: Agent, params: {
   reasoningEffort?: ReasoningEffort | null
   fallback?: LlmTarget[] | null
   followDefaultLlm?: boolean | null
+  economyModel?: LlmTarget | null
 }): Promise<AgentProfile> {
   return invoke<AgentProfile>(UPDATE_BUILTIN_LLM_COMMAND, {
     agent,
@@ -387,6 +390,7 @@ export function updateBuiltinLlm(agent: Agent, params: {
     reasoningEffort: params.reasoningEffort ?? null,
     fallback: params.fallback ?? null,
     followDefaultLlm: params.followDefaultLlm ?? null,
+    economyModel: params.economyModel ?? null,
   })
 }
 

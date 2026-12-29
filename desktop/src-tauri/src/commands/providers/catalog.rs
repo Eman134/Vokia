@@ -154,7 +154,7 @@ pub(super) fn delete_provider_impl(
     id: &str,
 ) -> Result<(), String> {
     let team = agents.team().map_err(|error| error.to_string())?;
-    if let Some(in_use) = team.profiles().iter().find(|agent| agent.cli == id) {
+    if let Some(in_use) = team.profiles().iter().find(|agent| agent.uses_provider(id)) {
         return Err(crate::i18n::format(
             locale,
             "providers.inUseByAgent",

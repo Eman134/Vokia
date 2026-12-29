@@ -4,7 +4,7 @@ import type { ModelSelectionPayload } from '../../providers/ProviderModelPickerM
 import { EFFORT_LABELS, normalizeReasoningEffort } from '../../providers/providerModelCatalog'
 import { useProviders } from '../../providers/useProviders'
 import { hasToolTransport, toolTransportOf } from '../../team/presetTransport'
-import { DEFAULT_MODEL_TIER, type AgentProfile, type CliPreset, type ModelTier, type ReasoningEffort } from '../../team/teamApi'
+import { DEFAULT_MODEL_TIER, type AgentProfile, type CliPreset, type LlmTarget, type ModelTier, type ReasoningEffort } from '../../team/teamApi'
 import { useRoster } from '../../team/useRoster'
 
 export type ModelMode = 'tier' | 'custom'
@@ -21,10 +21,12 @@ export function useAgentModelChoice(agent: AgentProfile | undefined) {
   const modelTier = ref<ModelTier>(agent?.modelTier ?? DEFAULT_MODEL_TIER)
   const model = ref(agent?.model ?? '')
   const reasoningEffort = ref<ReasoningEffort | null>(normalizeReasoningEffort(agent?.reasoningEffort))
+  const economyModel = ref<LlmTarget | null>(agent?.economyModel ?? null)
   const command = ref(agent?.command ?? '')
   const discoveredModels = ref<string[]>([])
   const discoverError = ref<string | null>(null)
   const pickerOpen = ref(false)
+  const economyPickerOpen = ref(false)
 
   const preset = computed(() => roster.presets.find((candidate) => candidate.id === cli.value))
   const compatiblePresets = computed<CliPreset[]>(() => (isBuiltin ? roster.presets.filter(hasToolTransport) : roster.presets))
@@ -84,6 +86,20 @@ export function useAgentModelChoice(agent: AgentProfile | undefined) {
     pickerOpen.value = false
   }
 
+  function applyEconomyPickerSelection(payload: ModelSelectionPayload): void {
+    economyModel.value = {
+      cli: payload.cli,
+      modelTier: null,
+      model: payload.model,
+      reasoningEffort: payload.reasoningEffort,
+    }
+    economyPickerOpen.value = false
+  }
+
+  function clearEconomyModel(): void {
+    economyModel.value = null
+  }
+
   async function refreshModels(): Promise<void> {
     if (!cli.value || discovering.value) return
     discoverError.value = null
@@ -104,9 +120,11 @@ export function useAgentModelChoice(agent: AgentProfile | undefined) {
     modelTier,
     model,
     reasoningEffort,
+    economyModel,
     command,
     discoverError,
     pickerOpen,
+    economyPickerOpen,
     preset,
     compatiblePresets,
     cliOptions,
@@ -121,6 +139,8 @@ export function useAgentModelChoice(agent: AgentProfile | undefined) {
     effortValue,
     effectiveEffort,
     applyPickerSelection,
+    applyEconomyPickerSelection,
+    clearEconomyModel,
     refreshModels,
   }
 }

@@ -19,6 +19,17 @@ pub(in crate::commands::dispatcher) fn schema_update_builtin_llm(locale: Locale)
                 "description": text(locale, "dispatcher.schemas.reasoningEffort"),
             },
             "fallback": { "type": "array" },
+            "economyModel": {
+                "type": ["object", "null"],
+                "description": text(locale, "dispatcher.schemas.economyModel"),
+                "properties": {
+                    "cli": { "type": "string" },
+                    "modelTier": { "type": ["string", "null"], "enum": ["basic", "intermediate", "advanced", null] },
+                    "model": { "type": ["string", "null"] },
+                    "reasoningEffort": { "type": ["string", "null"] },
+                },
+                "required": ["cli"],
+            },
             "followDefaultLlm": {
                 "type": "boolean",
                 "description": text(locale, "dispatcher.schemas.followDefaultLlm"),

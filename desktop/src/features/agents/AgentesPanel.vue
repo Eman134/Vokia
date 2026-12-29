@@ -1,7 +1,7 @@
 <script setup lang="ts">
 import { computed, nextTick, ref, watch } from 'vue'
 import { useI18n } from 'vue-i18n'
-import ProviderModelPickerModal from '../providers/ProviderModelPickerModal.vue'
+import ProviderModelPickerModal, { type ModelSelectionPayload } from '../providers/ProviderModelPickerModal.vue'
 import { normalizeReasoningEffort } from '../providers/providerModelCatalog'
 import type { AgentProfile } from '../team/teamApi'
 import { useRoster } from '../team/useRoster'
@@ -42,9 +42,34 @@ const summaries = useAgentSummaries(selected)
 const editing = useAgentEditing(selected)
 
 const dialog = ref<{ agent?: AgentProfile } | null>(null)
-const modelPickerOpen = ref(false)
+const modelPickerTarget = ref<'primary' | 'economy' | null>(null)
 const activeSubpanel = ref<AgentSubpanelId | null>(null)
 let subpanelTrigger: HTMLElement | null = null
+
+const isEconomyPicker = computed(() => modelPickerTarget.value === 'economy')
+const pickerProviderId = computed(() =>
+  isEconomyPicker.value
+    ? (selected.value?.economyModel?.cli ?? summaries.resolvedLlm.value?.providerId ?? selected.value?.cli ?? null)
+    : (summaries.resolvedLlm.value?.providerId ?? selected.value?.cli ?? null),
+)
+const pickerModel = computed(() =>
+  isEconomyPicker.value
+    ? (selected.value?.economyModel?.model ?? summaries.resolvedLlm.value?.model ?? selected.value?.model ?? null)
+    : (summaries.resolvedLlm.value?.model ?? selected.value?.model ?? null),
+)
+const pickerTier = computed(() =>
+  isEconomyPicker.value ? (selected.value?.economyModel?.modelTier ?? null) : (selected.value?.modelTier ?? null),
+)
+const pickerEffort = computed(() =>
+  normalizeReasoningEffort(isEconomyPicker.value ? selected.value?.economyModel?.reasoningEffort : selected.value?.reasoningEffort),
+)
+
+function onSelectModel(payload: ModelSelectionPayload): void {
+  const target = modelPickerTarget.value
+  modelPickerTarget.value = null
+  if (target === 'economy') void editing.selectEconomyModel(payload)
+  else void editing.selectModel(payload)
+}
 
 watch(
   () => selected.value?.id,
@@ -91,7 +116,8 @@ async function removeSelected(): Promise<void> {
       :editing="editing"
       :summaries="summaries"
       @subpanel="openSubpanel"
-      @pick-model="modelPickerOpen = true"
+      @pick-model="modelPickerTarget = 'primary'"
+      @pick-economy-model="modelPickerTarget = 'economy'"
       @open-flow="emit('openFlow', $event)"
       @open-role="emit('openRole', $event)"
     />
@@ -109,17 +135,17 @@ async function removeSelected(): Promise<void> {
 
     <ProviderModelPickerModal
       v-if="selected"
-      :open="modelPickerOpen"
-      :title="t('agents.form.selectModelTitle')"
-      :selected-provider-id="summaries.resolvedLlm.value?.providerId ?? selected.cli"
-      :selected-model="summaries.resolvedLlm.value?.model ?? selected.model"
-      :selected-model-tier="selected.modelTier ?? null"
-      :selected-effort="normalizeReasoningEffort(selected.reasoningEffort)"
+      :open="modelPickerTarget !== null"
+      :title="isEconomyPicker ? t('agents.panel.economyModelPickerTitle') : t('agents.form.selectModelTitle')"
+      :selected-provider-id="pickerProviderId"
+      :selected-model="pickerModel"
+      :selected-model-tier="pickerTier"
+      :selected-effort="pickerEffort"
       :allowed-provider-ids="selected.builtin ? summaries.toolCapableProviderIds.value : null"
-      :show-backup-shortcut="true"
-      @close="modelPickerOpen = false"
-      @select="editing.selectModel"
-      @open-backup="modelPickerOpen = false; activeSubpanel = 'backup'"
+      :show-backup-shortcut="!isEconomyPicker"
+      @close="modelPickerTarget = null"
+      @select="onSelectModel"
+      @open-backup="modelPickerTarget = null; activeSubpanel = 'backup'"
     />
 
     <NewAgentDialog v-if="dialog" :agent="dialog.agent" @saved="onSaved" @close="dialog = null" />

@@ -7,7 +7,8 @@ import UiSelect from '../../ui/UiSelect.vue'
 import { trapFocus } from '../backlog/dialogFocus'
 import { renderAvatarArt, resolveAvatarProfile } from '../identities/avatarProfiles'
 import { useAvatarProfiles } from '../identities/useAvatarProfiles'
-import ProviderModelPickerModal from '../providers/ProviderModelPickerModal.vue'
+import ProviderModelPickerModal, { type ModelSelectionPayload } from '../providers/ProviderModelPickerModal.vue'
+import { normalizeReasoningEffort } from '../providers/providerModelCatalog'
 import type { AgentProfile } from '../team/teamApi'
 import { CANCEL_LABEL, CREATE_LABEL, DIALOG_TITLE, EDIT_TITLE, EFFORT_LEVEL_OPTIONS, SAVE_LABEL } from './agentFormCopy'
 import AgentCommandField from './form/AgentCommandField.vue'
@@ -63,6 +64,19 @@ async function submit(): Promise<void> {
 function openBackupFromPicker(): void {
   choice.pickerOpen.value = false
   void nextTick(() => fallbackFields.value?.scrollIntoView())
+}
+
+const isEconomyPicker = computed(() => choice.economyPickerOpen.value)
+const anyPickerOpen = computed(() => choice.pickerOpen.value || choice.economyPickerOpen.value)
+
+function closePicker(): void {
+  choice.pickerOpen.value = false
+  choice.economyPickerOpen.value = false
+}
+
+function handlePickerSelect(payload: ModelSelectionPayload): void {
+  if (isEconomyPicker.value) choice.applyEconomyPickerSelection(payload)
+  else choice.applyPickerSelection(payload)
 }
 
 onMounted(focusName)
@@ -127,16 +141,16 @@ onMounted(focusName)
     </section>
 
     <ProviderModelPickerModal
-      :open="choice.pickerOpen.value"
-      :title="t('agents.form.selectModelTitle')"
-      :selected-provider-id="choice.cli.value"
-      :selected-model="choice.model.value"
-      :selected-model-tier="choice.selectedTier.value"
-      :selected-effort="choice.reasoningEffort.value"
+      :open="anyPickerOpen"
+      :title="isEconomyPicker ? t('agents.panel.economyModelPickerTitle') : t('agents.form.selectModelTitle')"
+      :selected-provider-id="isEconomyPicker ? (choice.economyModel.value?.cli ?? choice.cli.value) : choice.cli.value"
+      :selected-model="isEconomyPicker ? (choice.economyModel.value?.model ?? choice.model.value) : choice.model.value"
+      :selected-model-tier="isEconomyPicker ? (choice.economyModel.value?.modelTier ?? null) : choice.selectedTier.value"
+      :selected-effort="isEconomyPicker ? normalizeReasoningEffort(choice.economyModel.value?.reasoningEffort) : choice.reasoningEffort.value"
       :allowed-provider-ids="choice.pickerProviderIds.value"
-      :show-backup-shortcut="true"
-      @close="choice.pickerOpen.value = false"
-      @select="choice.applyPickerSelection"
+      :show-backup-shortcut="!isEconomyPicker"
+      @close="closePicker()"
+      @select="handlePickerSelect"
       @open-backup="openBackupFromPicker()"
     />
   </div>

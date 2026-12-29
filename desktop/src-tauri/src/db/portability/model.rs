@@ -47,6 +47,8 @@ pub struct PortableAgent {
     pub follow_default_llm: bool,
     #[serde(default)]
     pub fallback: Vec<LlmTarget>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub economy_model: Option<LlmTarget>,
     #[serde(default)]
     pub extra_instructions: String,
     #[serde(default)]

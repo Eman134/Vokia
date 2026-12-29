@@ -67,6 +67,7 @@ pub(super) fn extract_usage_from_result(
         thought_tokens,
         cost_usd,
         is_fallback: None,
+        economy_mode: None,
         ..Default::default()
     })
 }

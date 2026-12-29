@@ -79,6 +79,7 @@ impl AgentImport {
             reasoning_effort: agent.reasoning_effort.clone(),
             follow_default_llm: agent.follow_default_llm,
             fallback: agent.fallback.clone(),
+            economy_model: agent.economy_model.clone(),
             command: String::new(),
             builtin: false,
             extra_instructions: agent.extra_instructions.clone(),
