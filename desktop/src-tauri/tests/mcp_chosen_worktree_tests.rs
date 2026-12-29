@@ -25,6 +25,8 @@ fn main() {{
     let cwd = std::env::current_dir().unwrap();
     let mut log = std::fs::OpenOptions::new().create(true).append(true).open(exe.with_file_name({CWD_LOG:?})).unwrap();
     writeln!(log, "{{}}", cwd.display()).unwrap();
+    // No Linux, sair sem ler a mensagem faz o app receber `Broken pipe` ao enviá-la.
+    let _ = std::io::stdin().read_line(&mut String::new());
     let delegate = cwd.to_string_lossy().ends_with({WORKTREE_SUFFIX:?}) && std::fs::remove_file(exe.with_file_name({DELEGATE_MARKER:?})).is_ok();
     println!("{{}}", if delegate {{ {:?} }} else {{ {:?} }});
 }}"#,
