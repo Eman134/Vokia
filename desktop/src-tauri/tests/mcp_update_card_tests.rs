@@ -477,19 +477,22 @@ fn vokia_cli_update_card_com_effort_e_completed_stage_ids_e_delegate_notify_fals
         }),
     );
 
-    let output = run(tokio::process::Command::new(&bin)
-        .args([
-            "update-card",
-            "--id",
-            "T1",
-            "--effort",
-            "5",
-            "--completed-stage-ids",
-            "plano-T1.1",
-        ])
-        .env("VOKIA_URL", world.server.url())
-        .env("VOKIA_TOKEN", argo.token.as_str())
-        .output())
+    let output = run(async {
+        tokio::process::Command::new(&bin)
+            .args([
+                "update-card",
+                "--id",
+                "T1",
+                "--effort",
+                "5",
+                "--completed-stage-ids",
+                "plano-T1.1",
+            ])
+            .env("VOKIA_URL", world.server.url())
+            .env("VOKIA_TOKEN", argo.token.as_str())
+            .output()
+            .await
+    })
     .expect("vokia-cli update-card executa");
     let stdout = String::from_utf8_lossy(&output.stdout);
     let stderr = String::from_utf8_lossy(&output.stderr);
