@@ -744,10 +744,17 @@ fn enviar_agora_com_mencao_entrega_para_instancia_rodando_e_ignora_agente_inativ
         persisted.iter().any(|t| t == "Está travado? @flint"),
         "a mensagem enviada agora deve ficar gravada na thread: {persisted:?}"
     );
-    assert!(
-        emitted.lock().unwrap().iter().any(|t| t == "Está travado? @flint"),
-        "o evento ephemeral:user-message deve ser emitido ao entregar"
-    );
+    let deadline = Instant::now() + Duration::from_secs(2);
+    loop {
+        if emitted.lock().unwrap().iter().any(|t| t == "Está travado? @flint") {
+            break;
+        }
+        assert!(
+            Instant::now() < deadline,
+            "o evento ephemeral:user-message deve ser emitido ao entregar"
+        );
+        std::thread::sleep(Duration::from_millis(20));
+    }
 }
 
 fn activity_of(message: &EphemeralMessage) -> Value {

@@ -229,7 +229,7 @@
 <!-- Row 12: y=1078..1162 -->
 <text x="68" y="1113" font-size="15" font-weight="600" fill="#23324d">Cross-platform OS (Win · macOS · Linux)</text>
 <text x="68" y="1133" font-size="12.2" fill="#6a6558">Current desktop / CLI availability across operating systems</text>
-<use href="#prt" x="605" y="1109"/><text x="605" y="1140" text-anchor="middle" font-size="11.5" font-weight="600" fill="#b8621c">Windows (macOS soon)</text>
+<use href="#prt" x="605" y="1109"/><text x="605" y="1140" text-anchor="middle" font-size="11.5" font-weight="600" fill="#b8621c">Win / Linux (macOS soon)</text>
 <use href="#prt" x="815" y="1109"/><text x="815" y="1140" text-anchor="middle" font-size="11.5" fill="#6a6558">Win / macOS</text>
 <use href="#chk" x="1025" y="1109"/><text x="1025" y="1140" text-anchor="middle" font-size="11.5" fill="#2b7a38">Cross-platform</text>
 <use href="#prt" x="1235" y="1109"/><text x="1235" y="1140" text-anchor="middle" font-size="11.5" fill="#6a6558">macOS / Win</text>

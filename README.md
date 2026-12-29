@@ -23,9 +23,13 @@
   <a href="https://github.com/Eman134/Vokia/releases/latest">
     <img src="https://img.shields.io/github/v/release/Eman134/Vokia?style=for-the-badge&label=%E2%AC%87%EF%B8%8F%20%20Download%20for%20Windows%20%28x64%29&labelColor=070707&color=4cc2ff&cacheSeconds=300" alt="Download latest Vokia for Windows (.exe)" height="40" />
   </a>
+  &nbsp;
+  <a href="https://github.com/Eman134/Vokia/releases/latest">
+    <img src="https://img.shields.io/github/v/release/Eman134/Vokia?style=for-the-badge&label=%E2%AC%87%EF%B8%8F%20%20Download%20for%20Linux%20%28x64%29&labelColor=070707&color=f5a623&cacheSeconds=300" alt="Download latest Vokia for Linux (.AppImage / .deb)" height="40" />
+  </a>
 </p>
 
-<sub><a href="https://github.com/Eman134/Vokia/releases/latest">latest release</a> &nbsp;·&nbsp; Windows x64 (<code>.exe</code>) &nbsp;·&nbsp; macOS Apple Silicon (planned) &nbsp;·&nbsp; signed auto-updater (<code>latest.json</code>) &nbsp;·&nbsp; <a href="docs/vokia-visao-de-produto.md">Product Vision →</a></sub>
+<sub><a href="https://github.com/Eman134/Vokia/releases/latest">latest release</a> &nbsp;·&nbsp; Windows x64 (<code>.exe</code>) &nbsp;·&nbsp; Linux x64 (<code>.AppImage</code> / <code>.deb</code>) &nbsp;·&nbsp; macOS Apple Silicon (planned) &nbsp;·&nbsp; signed auto-updater (<code>latest.json</code>) &nbsp;·&nbsp; <a href="docs/vokia-visao-de-produto.md">Product Vision →</a></sub>
 
 <!-- Hero demo slot: record docs/assets/readme-hero.webp (or .gif) and uncomment below
 <br /><br />
@@ -320,7 +324,7 @@ At the center is **how work flows**:
 | **Voice calls &amp; live dictation** | Voice calls from any screen, call recaps &amp; pluggable Whisper / API | Voice mode | — | — | — | — |
 | **Multi-project, modes &amp; quota guardrails** | Global → Project → Thread modes, real quota bars &amp; Economic Mode | Projects &amp; modes | Project list | Workspaces | Per-terminal | Per-window |
 | **Full code editor, LSP &amp; autocomplete** | Preview &amp; quick edit (pairs with your IDE) | — | — | — | — | Native IDE (Zed) |
-| **Cross-platform OS (Win · macOS · Linux)** | Windows x64 today (macOS Apple Silicon planned) | Windows / macOS | Cross-platform | macOS / Windows | Cross-platform | Cross-platform |
+| **Cross-platform OS (Win · macOS · Linux)** | Windows x64 &amp; Linux x64 today (macOS Apple Silicon planned) | Windows / macOS | Cross-platform | macOS / Windows | Cross-platform | Cross-platform |
 
 </details>
 
@@ -382,7 +386,7 @@ cd src-tauri
 cargo check --bins
 cargo test --quiet -- --skip live_session
 
-# Local Windows NSIS installer (desktop/src-tauri/target/release/bundle/nsis)
+# Local desktop bundles (Windows NSIS: target/release/bundle/nsis; Linux: target/release/bundle/{deb,appimage})
 cd ..
 npm run tauri:build
 ```
@@ -399,7 +403,7 @@ Development happens on `develop` and merges into `main` via Pull Request.
    git tag -a vX.Y.Z -m "Vokia vX.Y.Z ..."
    git push origin main vX.Y.Z
    ```
-3. The [release workflow](.github/workflows/release.yml) builds `vokia-cli`, bundles and signs the Windows NSIS installer, generates `latest.json`, and creates a draft release.
+3. The [release workflow](.github/workflows/release.yml) creates a draft release, builds `vokia-cli` on Windows and Linux (Ubuntu 22.04), bundles and signs the Windows NSIS installer (`.exe`) and Linux packages (`.deb`, `.AppImage`), and publishes a unified `latest.json`.
 4. Publish the release on GitHub (`latest`) so existing installations receive the update.
 
 ---
