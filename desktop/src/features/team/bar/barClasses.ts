@@ -18,8 +18,11 @@ export const BAR_PROTOTYPE_WRAP_CLASSES = `pointer-events-none fixed z-40 left-[
 export const BAR_POPUPS_CLASSES =
   'pointer-events-none absolute bottom-full left-1/2 mb-3 flex max-h-[calc(100vh-14rem)] w-full -translate-x-1/2 flex-col items-center gap-3'
 // Largura e altura da pílula são animadas pelo `layout` do Motion (FLIP com mola), não por transição CSS.
-export const PILL_CLASSES =
-  'pointer-events-auto relative flex h-12 items-center gap-3 rounded-full border border-line bg-surface pl-2.5 pr-1.5 shadow-bar'
+const PILL_BASE_CLASSES =
+  'pointer-events-auto relative flex items-center gap-3 border border-line bg-surface pl-2.5 pr-1.5 shadow-bar'
+export const PILL_CLASSES = `${PILL_BASE_CLASSES} h-12 rounded-full`
+// Com a decisão inline a pílula cresce e quebra de linha em vez de estourar; 28px mantém a cápsula quando há uma linha só.
+export const PILL_WRAPPING_CLASSES = `${PILL_BASE_CLASSES} min-h-12 flex-wrap justify-center gap-y-1 rounded-[28px] py-1`
 // Mesma pele e altura da pílula; em janelas estreitas os grupos quebram de linha em vez de transbordar.
 export const SUB_PILL_CLASSES =
   'pointer-events-auto flex min-h-12 max-w-full flex-wrap items-center justify-center gap-x-1 gap-y-1 rounded-full border border-line bg-surface px-2.5 py-1.5 shadow-bar'

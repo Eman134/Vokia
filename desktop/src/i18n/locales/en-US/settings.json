@@ -646,6 +646,7 @@
       "renewedText": "{provider} at {percent}% of the {window} window."
     },
     "limit": {
+      "continueWith": "Continue with {label}",
       "continuingWith": "Temporarily continuing with {label}",
       "exhaustedTitle": "Limit reached",
       "resetsWhen": "Limit resets {when}.",
