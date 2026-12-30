@@ -60,10 +60,6 @@ function byRecency(a: RecentEntry, b: RecentEntry): number {
   return b.lastActivityAt - a.lastActivityAt
 }
 
-function byStatusThenRecency(a: SidebarEntry, b: SidebarEntry): number {
-  return THREAD_STATUSES.indexOf(a.status) - THREAD_STATUSES.indexOf(b.status) || byRecency(a, b)
-}
-
 export const useSidebarThreads = defineStore('sidebarThreads', () => {
   const projects = useProjects()
   const workHub = useWorkHub()
@@ -203,7 +199,7 @@ export const useSidebarThreads = defineStore('sidebarThreads', () => {
     const id = project === null ? NO_PROJECT_SECTION : `project:${project.id}`
     const list = entries.value
       .filter((entry) => entry.projectId === (project?.id ?? null) && !entry.pinned && entry.status !== 'done' && matchesFilter(entry))
-      .sort(byStatusThenRecency)
+      .sort(byRecency)
     const visible = limited(list, id, single ? PROJECT_LIMIT : ALL_PROJECTS_LIMIT, true)
     const busy = list.some((entry) => entry.needsYou || entry.current || entry.status === 'in-progress')
     return {
