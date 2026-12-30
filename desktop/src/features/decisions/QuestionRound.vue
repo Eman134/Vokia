@@ -25,8 +25,8 @@ const MAX_SHORTCUT_OPTIONS = 9
 const SEGMENT_CLASSES = 'h-1 flex-1 rounded-full transition-colors'
 const SEGMENT_DONE_CLASSES = 'bg-accent'
 const SEGMENT_TODO_CLASSES = 'bg-line'
-const RECOMMENDED_CLASSES = 'rounded-sm bg-accent-soft px-1.5 py-0.5 text-tiny font-medium text-accent'
-const SHORTCUT_CLASSES = 'font-mono text-tiny text-faint'
+const RECOMMENDED_CLASSES = 'shrink-0 rounded-sm bg-accent-soft px-1.5 py-0.5 text-tiny font-medium text-accent'
+const SHORTCUT_CLASSES = 'shrink-0 font-mono text-tiny text-faint'
 
 const root = ref<HTMLElement | null>(null)
 const draft = props.card.decisionId === null ? undefined : decisions.roundDrafts.get(props.card.decisionId)
@@ -160,7 +160,7 @@ function onKeydown(event: KeyboardEvent): void {
         <p class="text-caption text-muted">{{ hint }}</p>
       </div>
       <div v-if="question.options.length > 0" class="flex flex-wrap items-center gap-1.5" role="group" :aria-label="question.title">
-        <span v-for="(option, index) in question.options" :key="option" class="inline-flex items-center gap-1">
+        <span v-for="(option, index) in question.options" :key="option" class="inline-flex max-w-full items-center gap-1">
           <UiChip :label="option" :selected="answer.selected.includes(option)" @press="toggle(option)" />
           <span v-if="index < MAX_SHORTCUT_OPTIONS" :class="SHORTCUT_CLASSES" aria-hidden="true">{{ index + 1 }}</span>
           <span v-if="question.recommended === option" :class="RECOMMENDED_CLASSES">{{ t('decisions.round.recommended') }}</span>

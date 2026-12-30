@@ -766,7 +766,7 @@
       display: inline-flex;
       min-height: 28px;
       align-items: center;
-      padding: 4px 12px;
+      padding: 4px 12px 8px;
       border-radius: var(--radius-full);
       border: 0;
       background: var(--color-surface-2);
@@ -783,7 +783,7 @@
       bottom: 2px;
       left: 14px;
       width: calc(100% - 28px);
-      height: 6px;
+      height: 4px;
       color: var(--color-ink-pen);
       pointer-events: none;
       transform-origin: left;
@@ -793,6 +793,7 @@
     .ui-chip:hover .ui-chip-mark { transform: scaleX(0.3); }
     .ui-chip[aria-pressed="true"] .ui-chip-mark { transform: scaleX(1); }
     .ui-chip--add {
+      padding: 4px 12px;
       background: transparent;
       border: 1px dashed var(--color-line);
       color: var(--color-muted);
@@ -914,10 +915,21 @@
       font-family: var(--font-sans);
       font-size: var(--text-control);
       color: var(--color-ink);
+      transition: border-color 150ms ease, box-shadow 150ms ease;
+    }
+    .ui-input:focus, .ui-input:focus-visible,
+    .ui-select:focus, .ui-select:focus-visible {
+      outline: none;
+      border-color: color-mix(in srgb, var(--color-ink) 55%, transparent);
+      box-shadow: 0 0 0 2px color-mix(in srgb, var(--color-ink) 10%, transparent);
     }
     .ui-input::placeholder { color: var(--color-faint); }
     .ui-input--mono { font-family: var(--font-mono); font-size: var(--text-meta); }
     .ui-input--error { border-color: var(--color-danger); }
+    .ui-input--error:focus, .ui-input--error:focus-visible {
+      border-color: var(--color-danger);
+      box-shadow: 0 0 0 2px color-mix(in srgb, var(--color-danger) 15%, transparent);
+    }
     .ui-field-error { font-size: var(--text-small); color: var(--color-danger); }
     .ui-field-desc { font-size: var(--text-meta); color: var(--color-muted); }
 
