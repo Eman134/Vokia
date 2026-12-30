@@ -2,6 +2,7 @@
 import { computed, onMounted, ref } from 'vue'
 import { useI18n } from 'vue-i18n'
 import UiButton from '../../ui/UiButton.vue'
+import UiStateGlyph from '../../ui/UiStateGlyph.vue'
 import { formatClock } from './clock'
 import { getWhisperStatus } from './transcriptionApi'
 import type { VoiceRecorderState } from './useVoiceRecorder'
@@ -79,20 +80,10 @@ const buttonLabel = computed(() => {
       @press="emit('toggle')"
     >
       <template v-if="state === 'recording'">
-        <span class="size-2 shrink-0 rounded-full bg-danger motion-safe:animate-pulse" aria-hidden="true" />
+        <UiStateGlyph state="mic" tone="danger" :size="13" />
         <span class="font-mono text-meta tabular-nums">{{ formattedTime }}</span>
       </template>
-      <svg
-        v-else-if="state === 'transcribing'"
-        viewBox="0 0 24 24"
-        class="size-3.5 shrink-0 motion-safe:animate-spin"
-        fill="none"
-        stroke="currentColor"
-        stroke-width="2"
-        aria-hidden="true"
-      >
-        <path d="M21 12a9 9 0 1 1-6.219-8.56" />
-      </svg>
+      <UiStateGlyph v-else-if="state === 'transcribing'" state="wave" tone="accent" :size="16" />
       <svg
         v-else
         viewBox="0 0 24 24"

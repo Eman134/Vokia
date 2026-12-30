@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import { computed } from 'vue'
-import UiHandLine from '../../ui/UiHandLine.vue'
+import UiStateGlyph from '../../ui/UiStateGlyph.vue'
 import { useBacklog } from '../backlog/useBacklog'
 import AgentLiveTerminalCard from '../console/AgentLiveTerminalCard.vue'
 import {
@@ -10,6 +10,11 @@ import {
   type CardTitleOf,
   type CriterionTextOf,
 } from './activitySummary'
+import {
+  resolveAgentVisualState,
+  type AgentVisualState,
+  type AgentVisualStateKind,
+} from './agentVisualState'
 import CompactToolRows from './CompactToolRows.vue'
 import type { ConsoleEntry, TurnActivity, TurnPlan } from './events'
 import MarkdownText from './MarkdownText.vue'
@@ -18,8 +23,13 @@ import { detectStalledCommand } from './stalledTask'
 import TurnPlanCard from './TurnPlanCard.vue'
 import { useRoster } from './useRoster'
 
-const THINKING_DOT_CLASSES = 'size-2 fill-current motion-reduce:animate-none'
-const THINKING_DOT_ANIMATIONS = ['animate-dot-1', 'animate-dot-2', 'animate-dot-3'] as const
+const STATUS_GLYPH_SIZE = 16
+const HIGHER_THAN_STALLED: ReadonlySet<AgentVisualStateKind> = new Set([
+  'paused',
+  'error',
+  'permission',
+  'decision',
+])
 
 const props = withDefaults(
   defineProps<{
@@ -39,6 +49,7 @@ const props = withDefaults(
     consoleEntries?: readonly ConsoleEntry[]
     statusLabel: string
     statusTitle?: string
+    visualState?: AgentVisualState
     activityTestId?: string
     statusTestId?: string
     stalledTestId?: string
@@ -55,6 +66,7 @@ const props = withDefaults(
     since: undefined,
     consoleEntries: () => [],
     statusTitle: undefined,
+    visualState: undefined,
     activityTestId: undefined,
     statusTestId: undefined,
     stalledTestId: undefined,
@@ -107,6 +119,27 @@ const stalledInfo = computed(() =>
     since: props.since,
   }),
 )
+
+const resolvedVisualState = computed<AgentVisualState>(() => {
+  if (props.visualState) {
+    if (stalledInfo.value && !HIGHER_THAN_STALLED.has(props.visualState.kind) && props.visualState.kind !== 'stalled') {
+      return resolveAgentVisualState({
+        state: props.working ? 'thinking' : 'idle',
+        stalled: true,
+        stalledElapsedMs: stalledInfo.value.elapsedMs,
+      })
+    }
+    return props.visualState
+  }
+  return resolveAgentVisualState({
+    state: props.working ? 'thinking' : 'idle',
+    activity: props.activity,
+    stalled: stalledInfo.value !== null,
+    stalledElapsedMs: stalledInfo.value?.elapsedMs,
+    since: props.since,
+    now: props.now,
+  })
+})
 </script>
 
 <template>
@@ -142,6 +175,15 @@ const stalledInfo = computed(() =>
   </div>
   <slot name="extra" />
   <span class="flex min-w-0 flex-wrap items-center gap-2 text-caption text-muted">
+    <UiStateGlyph
+      :state="resolvedVisualState.glyph"
+      :tone="resolvedVisualState.tone"
+      :still="resolvedVisualState.still"
+      :wait-done="resolvedVisualState.waitDone"
+      :wait-total="resolvedVisualState.waitTotal"
+      :size="STATUS_GLYPH_SIZE"
+      data-testid="live-turn-glyph"
+    />
     <span
       class="min-w-0 truncate tabular-nums"
       :title="statusTitle"
@@ -158,13 +200,5 @@ const stalledInfo = computed(() =>
       :item-id="itemId"
       :test-id="stalledTestId"
     />
-    <span class="flex shrink-0 items-center gap-1" aria-hidden="true">
-      <UiHandLine
-        v-for="animation in THINKING_DOT_ANIMATIONS"
-        :key="animation"
-        variant="circle"
-        :class="[THINKING_DOT_CLASSES, animation]"
-      />
-    </span>
   </span>
 </template>

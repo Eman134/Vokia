@@ -17,12 +17,20 @@ import {
   type CardTitleOf,
   type CriterionTextOf,
 } from '../team/activitySummary'
+import {
+  formatTurnLabelWithClock,
+  resolveAgentVisualState,
+  resolveTurnStatusText,
+  type AgentVisualState,
+} from '../team/agentVisualState'
+import { withAgentName } from '../team/agentVisualText'
 import AgentSubprocessTreeCard from '../team/AgentSubprocessTreeCard.vue'
 import CompactToolRows from '../team/CompactToolRows.vue'
 import type { AgentState, ToolActivity, TurnActivity } from '../team/events'
 import LiveTurnBody from '../team/LiveTurnBody.vue'
 import MarkdownText from '../team/MarkdownText.vue'
 import { stopAgentTurn, type AgentProfile } from '../team/teamApi'
+import { useActiveTurns } from '../team/useActiveTurns'
 import { useFeed } from '../team/useFeed'
 import { useRoster } from '../team/useRoster'
 import { useTurnPlans } from '../team/useTurnPlans'
@@ -38,13 +46,10 @@ const props = defineProps<{
   hideStop?: boolean
 }>()
 
-const SENDING_LABEL = 'Enviando…'
-const THINKING_LABEL = 'Pensando…'
-const STOP_LABEL = 'Parar'
 const STOP_ICON_PATH = 'M4.5 4.5h7v7h-7z'
 const TICK_MS = 1000
 
-const { locale } = useI18n()
+const { locale, t } = useI18n()
 const timeFormat = computed(() => new Intl.DateTimeFormat(locale.value, { hour: '2-digit', minute: '2-digit' }))
 const consoleStore = useConsole()
 const backlog = useBacklog()
@@ -52,6 +57,7 @@ const roster = useRoster()
 const turnPlans = useTurnPlans()
 const projects = useProjects()
 const feed = useFeed()
+const activeTurns = useActiveTurns()
 const overrides = useTemporaryOverrides()
 const override = computed(() => overrides.byAgent(props.agent.id))
 const runningOn = useAgentRunningOn()
@@ -115,12 +121,31 @@ const activePlan = computed(() => {
   return fromActivity && fromActivity.steps.length > 0 ? fromActivity : undefined
 })
 
+const activeTurn = computed(() => {
+  const projectId = projects.selected?.id ?? null
+  return activeTurns.turns.find(
+    (entry) => entry.kind === 'project' && entry.projectId === projectId && entry.agentId === props.agent.id,
+  )
+})
+
+const visualState = computed<AgentVisualState>(() => {
+  if (activeTurn.value?.visualState) return activeTurn.value.visualState
+  return resolveAgentVisualState({
+    state: props.state,
+    agentName: props.agent.name,
+    activity: props.activity,
+    since: props.since,
+    now: now.value,
+  })
+})
+
 const label = computed(() => {
-  if (props.state !== 'thinking') return SENDING_LABEL
-  const base = stepLabel.value ?? THINKING_LABEL
-  if (props.since === undefined) return base
-  const clock = formatClock(Math.max(0, now.value - props.since))
-  return stepLabel.value ? `${base} · ${clock}` : `${base} ${clock}`
+  const visual = visualState.value
+  const base =
+    activeTurn.value?.stepLabel ??
+    resolveTurnStatusText(visual, t, { stepLabel: stepLabel.value })
+  const clock = props.since !== undefined ? formatClock(Math.max(0, now.value - props.since)) : undefined
+  return formatTurnLabelWithClock(base, visual, clock)
 })
 </script>
 
@@ -142,13 +167,13 @@ const label = computed(() => {
         type="button"
         class="inline-flex shrink-0 cursor-pointer items-center gap-1 rounded-sm border border-line bg-surface px-1.5 py-0.5 text-tiny font-medium text-danger opacity-0 transition-opacity duration-150 hover:bg-danger-soft focus-visible:opacity-100 group-hover:opacity-100 disabled:cursor-not-allowed disabled:opacity-40 motion-reduce:transition-none"
         :disabled="stopping"
-        :title="`Parar ${agent.name}`"
-        :aria-label="`Parar ${agent.name}`"
+        :title="t('visualStates.actions.stopAgent', { name: agent.name })"
+        :aria-label="t('visualStates.actions.stopAgent', { name: agent.name })"
         data-testid="agent-thinking-stop"
         @click.stop="void stopAgent()"
       >
         <UiIcon :path="STOP_ICON_PATH" :size="10" />
-        <span>{{ STOP_LABEL }}</span>
+        <span>{{ t('visualStates.actions.stop') }}</span>
       </button>
     </span>
 
@@ -167,7 +192,8 @@ const label = computed(() => {
       :since="since"
       :console-entries="consoleEntries"
       :status-label="label"
-      :status-title="`${agent.name} · ${label}`"
+      :status-title="withAgentName(agent.name, visualState, label, ' · ')"
+      :visual-state="visualState"
       status-test-id="agent-thinking-label"
       stalled-test-id="agent-thinking-stalled"
     >

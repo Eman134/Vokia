@@ -13,7 +13,6 @@ export interface AgentPresenceMeta {
   kind: AgentPresenceKind
   label: string
   shortLabel: string
-  badgeClasses: string
   priority: number
 }
 
@@ -62,22 +61,18 @@ export interface BuildAgentPickerOptionsInput {
 const PRESENCE_META: Record<AgentPresenceKind, Omit<AgentPresenceMeta, 'label' | 'shortLabel'>> = {
   working: {
     kind: 'working',
-    badgeClasses: 'bg-ok text-accent-ink border-surface',
     priority: 0,
   },
   waiting: {
     kind: 'waiting',
-    badgeClasses: 'bg-warn text-accent-ink border-surface',
     priority: 1,
   },
   idle: {
     kind: 'idle',
-    badgeClasses: 'bg-surface text-muted border-graphite',
     priority: 2,
   },
   paused: {
     kind: 'paused',
-    badgeClasses: 'bg-surface-2 text-ink border-line',
     priority: 3,
   },
 }

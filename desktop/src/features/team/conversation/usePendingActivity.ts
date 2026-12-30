@@ -4,7 +4,6 @@ import { useChannels } from '../../channels/useChannels'
 import type { TurnActivity } from '../events'
 import {
   filterPendingAgentsForScreen,
-  formatPendingStatusLabel,
   groupPendingAgentsByState,
   type PendingAgentEntry,
 } from '../pendingAgents'
@@ -17,7 +16,7 @@ export interface PendingRun {
   activity: TurnActivity | undefined
 }
 
-// Agentes trabalhando na conversa aberta, um bloco por agente: os com atividade ao vivo primeiro.
+// Agentes trabalhando ou esperando na conversa aberta, um bloco por agente: os com atividade ao vivo primeiro.
 export function usePendingActivity(active: ActiveThread) {
   const feed = useFeed()
   const channels = useChannels()
@@ -25,7 +24,7 @@ export function usePendingActivity(active: ActiveThread) {
 
   const agents = computed<AgentProfile[]>(() => {
     const screen = feed.screen
-    return filterPendingAgentsForScreen(feed.pendingAgents, screen, {
+    return filterPendingAgentsForScreen(feed.activeAgents, screen, {
       channels: channels.allChannels,
       thread: active.thread.value,
       agentItems: feed.stateItem,
@@ -41,9 +40,8 @@ export function usePendingActivity(active: ActiveThread) {
       .map((entry) => ({ entry, activity: feed.liveActivityOf(entry.agent.id, active.itemId.value) }))
       .sort((a, b) => Number(a.activity === undefined) - Number(b.activity === undefined)),
   )
-  const statusLabel = computed(() => formatPendingStatusLabel(groups.value))
 
-  return { agents, runs, statusLabel }
+  return { agents, runs }
 }
 
 export type PendingActivity = ReturnType<typeof usePendingActivity>

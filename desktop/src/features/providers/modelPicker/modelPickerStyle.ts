@@ -1,13 +1,20 @@
 import { INK_FOCUS_CLASSES } from '../../../ui/handDrawn'
+import type { StateGlyphId, StateGlyphTone } from '../../../ui/stateGlyphs'
 import type { ProviderRailStatus } from '../providerModelCatalog'
 
-export const STATUS_DOT_CLASSES: Record<ProviderRailStatus, string> = {
-  connected: 'bg-ok',
-  checking: 'bg-accent motion-safe:animate-pulse',
-  'signed-out': 'bg-warn',
-  missing: 'bg-faint',
-  'limit-reached': 'bg-danger',
-  error: 'bg-danger',
+export interface ProviderStatusGlyph {
+  state: StateGlyphId
+  tone: StateGlyphTone
+  still: boolean
+}
+
+// `connected` é o estado normal (sem glifo de atividade); os demais seguem o catálogo de estados de conexão e provedor.
+export const STATUS_GLYPH: Partial<Record<ProviderRailStatus, ProviderStatusGlyph>> = {
+  checking: { state: 'check', tone: 'muted', still: false },
+  'signed-out': { state: 'signedOut', tone: 'warn', still: true },
+  missing: { state: 'nocli', tone: 'muted', still: true },
+  'limit-reached': { state: 'moon', tone: 'warn', still: false },
+  error: { state: 'perror', tone: 'danger', still: true },
 }
 
 export const STATUS_TEXT_CLASSES: Record<ProviderRailStatus, string> = {

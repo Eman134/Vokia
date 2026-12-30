@@ -1,3 +1,4 @@
+import type { StateGlyphId, StateGlyphTone } from '../../../ui/stateGlyphs'
 import { ENDED_PHASES, type TaskCardFace, type TaskCardMoment, type TaskCardSnapshot, type TaskCardStage, type TaskPhase } from './taskCardApi'
 
 export type StageProgress = 'done' | 'review' | 'running' | 'waiting' | 'pending'
@@ -54,16 +55,22 @@ export function hasRunControls(card: TaskCardSnapshot): boolean {
   return !ENDED_PHASES.has(card.phase) && card.column !== 'In review'
 }
 
-export const PHASE_DOT: Record<TaskPhase, string> = {
-  fila: 'bg-faint',
-  executando: 'bg-accent animate-pulse motion-reduce:animate-none',
-  pausando: 'bg-warn animate-pulse motion-reduce:animate-none',
-  pausada: 'bg-warn',
-  aguardando_voce: 'bg-warn animate-pulse motion-reduce:animate-none',
-  revisao: 'bg-accent',
-  concluida: 'bg-ok',
-  parada: 'bg-faint',
-  falhou: 'bg-danger',
+export interface PhaseGlyphSpec {
+  glyph: StateGlyphId
+  tone: StateGlyphTone
+  still: boolean
+}
+
+export const PHASE_GLYPH: Record<TaskPhase, PhaseGlyphSpec> = {
+  fila: { glyph: 'queue', tone: 'muted', still: false },
+  executando: { glyph: 'exec', tone: 'accent', still: false },
+  pausando: { glyph: 'pausing', tone: 'warn', still: false },
+  pausada: { glyph: 'pause', tone: 'muted', still: true },
+  aguardando_voce: { glyph: 'ask', tone: 'accent', still: false },
+  revisao: { glyph: 'eye', tone: 'accent', still: false },
+  concluida: { glyph: 'done', tone: 'ok', still: true },
+  parada: { glyph: 'stop', tone: 'muted', still: true },
+  falhou: { glyph: 'err', tone: 'danger', still: false },
 }
 
 const MS_PER_MINUTE = 60_000

@@ -1,26 +1,25 @@
 <script setup lang="ts">
 import { computed, ref } from 'vue'
 import { useI18n } from 'vue-i18n'
-import AgentPortrait from '../AgentPortrait.vue'
-import { useFeed } from '../useFeed'
-import { useFlow } from '../useFlow'
-import { useTeamStatus } from '../useTeamStatus'
-import { turnsByAgent, type ActiveTurn } from '../activeTurnsModel'
-import type { RowIconKind } from '../activitySummary'
-import { useActiveTurns } from '../useActiveTurns'
-import { useProjects } from '../../projects/useProjects'
-import { useGlobalWork } from '../../workHub/now/useGlobalWork'
-import { ACTIVITY_ICON_PATHS } from '../activityIcons'
-import { flowLabel } from '../flowSteps'
-import { PAUSED_DOT_CLASS } from '../agentStateStyle'
-import { useAgentControl } from '../../panel/useAgentControl'
+import UiStateGlyph from '../../../ui/UiStateGlyph.vue'
+import { DEFAULT_JITTER, sketchEllipse } from '../../../ui/sketch/sketchPath'
 import { usePanelTab } from '../../panel/usePanelTab'
 import { MAX_PERCENT } from '../../usage/usagePlans'
-import { DEFAULT_JITTER, sketchEllipse } from '../../../ui/sketch/sketchPath'
+import { useGlobalWork } from '../../workHub/now/useGlobalWork'
+import { turnsByAgent, visualOfTurn } from '../activeTurnsModel'
+import { formatVisualStateText, isActionRequiredVisualState } from '../agentVisualState'
+import { announcementTextOf, withAgentName } from '../agentVisualText'
+import AgentPortrait from '../AgentPortrait.vue'
+import { flowLabel } from '../flowSteps'
+import { useActiveTurns } from '../useActiveTurns'
+import { useFlow } from '../useFlow'
+import { useTeamStatus } from '../useTeamStatus'
 import VokiaDecisionRing from './VokiaDecisionRing.vue'
 import WorkingThreads from './WorkingThreads.vue'
 
 const MAX_PARALLEL_AVATARS = 4
+const PRIMARY_GLYPH_SIZE = 16
+const MEMBER_GLYPH_SIZE = 13
 
 const props = defineProps<{
   expanded: boolean
@@ -35,7 +34,6 @@ const emit = defineEmits<{ openWork: [opener: HTMLElement] }>()
 
 const { t } = useI18n()
 const activeTurns = useActiveTurns()
-const projects = useProjects()
 const work = useGlobalWork()
 
 const avatars = ref<HTMLElement>()
@@ -47,64 +45,45 @@ const RING_STROKE = 2.5
 const RING_OFFSET = RING_CENTER - RING_RADIUS
 const RING_SEED = 5
 const RING_PATH = sketchEllipse(RING_RADIUS * 2, RING_RADIUS * 2, RING_SEED, DEFAULT_JITTER)
-// O traço irregular não tem raio fixo: pathLength normaliza o comprimento e os dashes ficam em percentual.
 const PATH_LENGTH = MAX_PERCENT
-const SPINNING_ARC = PATH_LENGTH / 4
-const FULL_RING_DASH = `${PATH_LENGTH} 0`
-const DRAWING_RING_DASH = `${PATH_LENGTH} ${PATH_LENGTH}`
-const SPINNING_RING_DASH = `${SPINNING_ARC} ${PATH_LENGTH - SPINNING_ARC}`
-
 const SEGMENT_COUNT = 4
 
-const feed = useFeed()
 const flow = useFlow()
 const statusStore = useTeamStatus()
-const control = useAgentControl()
 const panelTab = usePanelTab()
+
 const needsYou = computed(() => !flow.active && statusStore.status === 'needs-you')
 const showDecisionRing = computed(
-  () => Boolean(props.hasDraft || props.decisionThinking || props.decisionScore != null) && !flow.active && statusStore.status !== 'working' && !needsYou.value,
+  () =>
+    Boolean(props.hasDraft || props.decisionThinking || props.decisionScore != null) &&
+    !flow.active &&
+    statusStore.status !== 'working' &&
+    !needsYou.value,
 )
 const clampedScore = computed(() => {
   if (props.decisionScore == null) return 0
   return Math.max(0, Math.min(SEGMENT_COUNT, Math.round(props.decisionScore)))
 })
 
-const ringDashArray = computed(() => {
-  if (flow.active) return `${flow.progress * PATH_LENGTH} ${PATH_LENGTH}`
-  if (needsYou.value) return DRAWING_RING_DASH
-  return statusStore.status === 'working' ? SPINNING_RING_DASH : FULL_RING_DASH
-})
+const flowDashArray = computed(() => `${flow.progress * PATH_LENGTH} ${PATH_LENGTH}`)
 const stepTitle = computed(() =>
   flow.active ? t('team.statusRing.flowStep', { step: flow.step, total: flow.total, name: flow.names[flow.step - 1] }) : '',
 )
-// Todos os projetos e threads livres: a mesma fonte do anel e do texto da barra.
+
+// Todos os projetos e threads livres: a mesma fonte do glifo e do texto da barra.
 const members = computed(() => turnsByAgent(activeTurns.turns))
 const isParallel = computed(() => members.value.length >= 2)
 const visibleParallelAgents = computed(() => members.value.slice(-MAX_PARALLEL_AVATARS))
 const extraParallelCount = computed(() => Math.max(0, members.value.length - MAX_PARALLEL_AVATARS))
 
-function isAwaitingPermission(turn: ActiveTurn): boolean {
-  return !turn.roomId && turn.projectId === projects.selected?.id && feed.permissions.some((permission) => permission.agent === turn.agentId)
-}
-
 const parallelTooltip = computed(() =>
   members.value
     .map((turn) => {
-      const stateText = control.isPaused(turn.agentId, turn.projectId)
-        ? t('team.statusRing.paused')
-        : isAwaitingPermission(turn)
-          ? t('team.statusRing.waitingPermission')
-          : (turn.stepLabel ?? t('team.statusRing.working'))
-      return `${turn.agentName}: ${stateText}`
+      const visual = visualOfTurn(turn)
+      return withAgentName(turn.agentName, visual, turn.stepLabel || formatVisualStateText(visual, t), ': ')
     })
     .join('\n'),
 )
-
-const singleActiveIcon = computed<RowIconKind | null>(() => {
-  if (isParallel.value || flow.flow !== null || statusStore.status !== 'working') return null
-  return members.value[0]?.stepIcon ?? null
-})
 
 // A aba Agora só lista o projeto aberto; com trabalho fora dele, abre a lista global.
 function openNowPanel(): void {
@@ -123,15 +102,16 @@ const ringTitle = computed(() => {
   return statusLabel.value
 })
 
-function dotClass(turn: ActiveTurn): string {
-  if (control.isPaused(turn.agentId, turn.projectId)) {
-    return PAUSED_DOT_CLASS
+const actionAnnouncement = computed(() => {
+  if (flow.active) return ''
+  // Sem a contagem regressiva do limite, que faria o aviso se repetir.
+  if (statusStore.limitExhausted) return formatVisualStateText(statusStore.visual, t)
+  if (statusStore.status !== 'working') {
+    return isActionRequiredVisualState(statusStore.visual) ? statusStore.statusText : ''
   }
-  if (isAwaitingPermission(turn)) {
-    return 'bg-danger motion-safe:animate-pulse'
-  }
-  return turn.state === 'waiting' ? 'bg-warn' : 'bg-ok motion-safe:animate-pulse'
-}
+  const urgent = members.value.find((turn) => isActionRequiredVisualState(visualOfTurn(turn)))
+  return urgent ? announcementTextOf(visualOfTurn(urgent), urgent.agentName, t) : ''
+})
 </script>
 
 <template>
@@ -149,7 +129,8 @@ function dotClass(turn: ActiveTurn): string {
   >
     <span
       v-if="!isParallel"
-      class="relative inline-flex size-7.5 shrink-0 items-center justify-center"
+      class="relative inline-flex shrink-0 items-center justify-center"
+      :class="showDecisionRing || flow.active ? 'size-7.5' : 'size-5'"
       data-testid="status-ring-circle"
     >
       <VokiaDecisionRing
@@ -159,9 +140,8 @@ function dotClass(turn: ActiveTurn): string {
         :thinking="decisionThinking"
       />
       <svg
-        v-else
+        v-else-if="flow.active"
         class="size-full shrink-0"
-        :class="{ 'animate-spin': !flow.active && statusStore.status === 'working' }"
         :viewBox="`0 0 ${RING_BOX} ${RING_BOX}`"
         fill="none"
         :stroke-width="RING_STROKE"
@@ -171,13 +151,23 @@ function dotClass(turn: ActiveTurn): string {
           <path :d="RING_PATH" class="stroke-line" />
           <path
             :d="RING_PATH"
-            :class="[statusStore.ring, needsYou && 'ring-draw']"
+            :class="statusStore.ring"
             :pathLength="PATH_LENGTH"
             stroke-linecap="round"
-            :stroke-dasharray="ringDashArray"
+            :stroke-dasharray="flowDashArray"
           />
         </g>
       </svg>
+      <UiStateGlyph
+        v-else
+        :state="statusStore.visual.glyph"
+        :tone="statusStore.visual.tone"
+        :still="statusStore.visual.still"
+        :wait-done="statusStore.visual.waitDone"
+        :wait-total="statusStore.visual.waitTotal"
+        :size="PRIMARY_GLYPH_SIZE"
+        data-testid="status-ring-glyph"
+      />
     </span>
     <span v-else data-testid="agent-dash" class="flex shrink-0 items-center">
       <span
@@ -195,10 +185,18 @@ function dotClass(turn: ActiveTurn): string {
         >
           <AgentPortrait :who="turn.agentId" :size="22" />
           <span
-            class="absolute -right-0.5 -bottom-0.5 size-2 rounded-full ring-1 ring-surface"
-            :class="dotClass(turn)"
+            class="absolute -right-1 -bottom-1 inline-flex items-center justify-center rounded-full bg-surface p-0.5 ring-1 ring-surface"
             aria-hidden="true"
-          />
+          >
+            <UiStateGlyph
+              :state="visualOfTurn(turn).glyph"
+              :tone="visualOfTurn(turn).tone"
+              :still="visualOfTurn(turn).still"
+              :wait-done="visualOfTurn(turn).waitDone"
+              :wait-total="visualOfTurn(turn).waitTotal"
+              :size="MEMBER_GLYPH_SIZE"
+            />
+          </span>
         </span>
       </span>
     </span>
@@ -225,14 +223,6 @@ function dotClass(turn: ActiveTurn): string {
       ]"
       :title="statusLabel"
     >
-      <svg
-        v-if="singleActiveIcon"
-        class="size-3.5 shrink-0 fill-none stroke-current stroke-2 text-muted"
-        viewBox="0 0 24 24"
-        aria-hidden="true"
-      >
-        <path :d="ACTIVITY_ICON_PATHS[singleActiveIcon]" />
-      </svg>
       <span class="truncate">{{ statusLabel }}</span>
     </span>
     <span
@@ -243,26 +233,5 @@ function dotClass(turn: ActiveTurn): string {
       >{{ stepTitle }}</span
     >
   </span>
+  <span class="sr-only" aria-live="polite">{{ actionAnnouncement }}</span>
 </template>
-
-<style scoped>
-.ring-draw {
-  animation: ring-draw 1.6s ease-out infinite;
-}
-
-@keyframes ring-draw {
-  from {
-    stroke-dashoffset: 100;
-  }
-  60%,
-  to {
-    stroke-dashoffset: 0;
-  }
-}
-
-@media (prefers-reduced-motion: reduce) {
-  .ring-draw {
-    animation: none;
-  }
-}
-</style>

@@ -4,8 +4,14 @@ import { useI18n } from 'vue-i18n'
 import UiIcon from '../../../ui/UiIcon.vue'
 import { startVisibleInterval } from '../../../ui/pageVisibility'
 import { formatClock } from '../../team/activitySummary'
+import {
+  formatTurnLabelWithClock,
+  resolveAgentVisualState,
+  resolveTurnStatusText,
+  type AgentVisualState,
+} from '../../team/agentVisualState'
 import LiveTurnBody from '../../team/LiveTurnBody.vue'
-import { STATE_LABELS } from '../../team/agentStateStyle'
+import { useActiveTurns } from '../../team/useActiveTurns'
 import { useFeed } from '../../team/useFeed'
 import { useRoster } from '../../team/useRoster'
 import TemporaryOverrideBadge from '../../agents/TemporaryOverrideBadge.vue'
@@ -32,6 +38,7 @@ const emit = defineEmits<{ stop: [] }>()
 const { t } = useI18n()
 const roster = useRoster()
 const feed = useFeed()
+const activeTurns = useActiveTurns()
 const overrides = useTemporaryOverrides()
 const now = ref(Date.now())
 let stopTimer: (() => void) | null = null
@@ -80,19 +87,35 @@ const modelMeta = computed(() => {
   return model ? `${label} · ${model}` : label
 })
 const liveStepLabel = computed(() => props.pendingTurn.activity?.currentStepLabel?.trim() || undefined)
+const activeTurn = computed(() => {
+  const turnKey = `room:${props.roomId}:${props.pendingTurn.targetAgentId}`
+  return activeTurns.turns.find((entry) => entry.key === turnKey)
+})
+const visualState = computed<AgentVisualState>(() => {
+  if (activeTurn.value?.visualState) return activeTurn.value.visualState
+  const waitsPerm = feed.waitsPermission(props.roomId, props.pendingTurn)
+  const state = waitsPerm ? 'waiting' : props.pendingTurn.phase === 'sending' ? 'sending' : 'thinking'
+  return resolveAgentVisualState({
+    state,
+    agentName: agentName.value,
+    activity: props.pendingTurn.activity,
+    needsPermission: waitsPerm,
+    since: props.pendingTurn.startedAt,
+    now: now.value,
+  })
+})
 const statusLabel = computed(() => {
-  if (props.pendingTurn.phase === 'sending') return t('workHub.agentSending')
-  if (feed.waitsPermission(props.roomId, props.pendingTurn)) return STATE_LABELS.waiting
-  const base = liveStepLabel.value ?? t('workHub.agentResponding')
+  const visual = visualState.value
+  const base =
+    activeTurn.value?.stepLabel ??
+    resolveTurnStatusText(visual, t, { stepLabel: liveStepLabel.value })
   const clock = formatClock(Math.max(0, now.value - props.pendingTurn.startedAt))
-  return liveStepLabel.value ? `${base} · ${clock}` : `${base} ${clock}`
+  return formatTurnLabelWithClock(base, visual, clock)
 })
 </script>
 
 <template>
   <div
-    role="status"
-    :aria-label="`${agentName} · ${statusLabel}`"
     data-testid="ephemeral-agent-responding"
     class="group flex min-w-0 items-start gap-2"
   >
@@ -135,6 +158,7 @@ const statusLabel = computed(() => {
         :now="now"
         :since="pendingTurn.activityAt ?? pendingTurn.startedAt"
         :status-label="statusLabel"
+        :visual-state="visualState"
         activity-test-id="ephemeral-activity-live"
         status-test-id="ephemeral-agent-status-label"
         stalled-test-id="ephemeral-agent-stalled"
