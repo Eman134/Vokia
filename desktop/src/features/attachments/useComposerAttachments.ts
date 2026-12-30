@@ -191,18 +191,7 @@ export function useComposerAttachments(draftKey?: MaybeRefOrGetter<string>) {
     })
   }
 
-  async function remove(id: string): Promise<void> {
-    const key = activeKey.value
-    const owner = bucketOf(key).projectId
-    if (owner === null) {
-      return
-    }
-    try {
-      await discardAttachment(owner, id)
-    } catch (error) {
-      feed.feed.push({ type: 'error', message: String(error) })
-      return
-    }
+  function detach(id: string, key: string = activeKey.value): void {
     const current = bucketOf(key)
     const remaining = current.attachments.filter((attachment) => attachment.id !== id)
     updateBucket(key, {
@@ -210,6 +199,20 @@ export function useComposerAttachments(draftKey?: MaybeRefOrGetter<string>) {
       attachments: remaining,
       projectId: remaining.length === 0 ? null : current.projectId,
     })
+  }
+
+  async function remove(id: string): Promise<void> {
+    const key = activeKey.value
+    const owner = bucketOf(key).projectId
+    if (owner !== null) {
+      try {
+        await discardAttachment(owner, id)
+      } catch (error) {
+        feed.feed.push({ type: 'error', message: String(error) })
+        return
+      }
+    }
+    detach(id, key)
   }
 
   function take(key: string = activeKey.value): AttachmentBatch {
@@ -242,5 +245,18 @@ export function useComposerAttachments(draftKey?: MaybeRefOrGetter<string>) {
     })
   }
 
-  return { draftKey: activeKey, attachments, projectId, saving, pickFiles, addFiles, remove, take, restore }
+  function replace(
+    list: readonly Attachment[],
+    ownerProjectId: number | null,
+    key: string = activeKey.value,
+  ): void {
+    const current = bucketOf(key)
+    updateBucket(key, {
+      ...current,
+      attachments: [...list],
+      projectId: list.length === 0 ? null : ownerProjectId,
+    })
+  }
+
+  return { draftKey: activeKey, attachments, projectId, saving, pickFiles, addFiles, detach, remove, take, restore, replace }
 }

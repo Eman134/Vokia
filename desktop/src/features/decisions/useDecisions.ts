@@ -70,6 +70,7 @@ export const useDecisions = defineStore('decisions', () => {
   // Contador total de entradas: o observador do log usa a diferença dele, pois o array é aparado.
   const answerLogTotal = ref(0)
   const open = ref(false)
+  const restored = ref(false)
   const awaiting = new Map<number, Awaiting>()
   // O cartão desmonta ao fechar o painel ou trocar de tela; o que já foi respondido da rodada fica aqui.
   const roundDrafts = new Map<number, RoundDraft>()
@@ -202,6 +203,8 @@ export const useDecisions = defineStore('decisions', () => {
       pending.value = [...pending.value, ...stored.filter((decision) => !known.has(decision.id))].sort((a, b) => a.id - b.id)
     } catch (error) {
       feed.feed.push({ type: 'error', message: t('decisions.restoreError', { error: String(error) }) })
+    } finally {
+      restored.value = true
     }
   }
 
@@ -364,7 +367,7 @@ export const useDecisions = defineStore('decisions', () => {
     logs.markRead(`decision:${event.id}`)
   }
 
-  return { pending, resolved, createdAt, answerLog, answerLogTotal, roundDrafts, cards, pendingCount, open, apply, dismissAlert, resolveExternal, restore, answer, dismiss, flush, undo, answerPermission, forgetResolved, setOpen, toggle, stop }
+  return { pending, resolved, restored, createdAt, answerLog, answerLogTotal, roundDrafts, cards, pendingCount, open, apply, dismissAlert, resolveExternal, restore, answer, dismiss, flush, undo, answerPermission, forgetResolved, setOpen, toggle, stop }
 })
 
 export function registerDecisionEvents(): void {

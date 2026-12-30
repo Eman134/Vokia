@@ -1,33 +1,31 @@
 import { computed, ref, watch } from 'vue'
 import { defineStore } from 'pinia'
 import { t } from '../../i18n'
+import type { Attachment } from '../attachments/attachmentsApi'
+import { hasBlockingDecisionForRequest, openDecisionIdsForRequest } from '../decisions/queueDecisionGuard'
+import { useDecisions } from '../decisions/useDecisions'
 import type { Agent } from './events'
 import { DEFAULT_RECIPIENT, findNamedAgent } from './agents'
-import {
-  enqueueQueuedRequest,
-  listQueuedRequests,
-  moveQueuedRequest,
-  removeQueuedRequest,
-  requestTarget,
-  updateQueuedRequest,
-} from './teamApi'
+import { enqueueQueuedRequest, listQueuedRequests, removeQueuedRequest } from './queueApi'
+import { createQueueActions } from './queueActions'
+import { requestTarget } from './teamApi'
 import { useAgentControl } from '../panel/useAgentControl'
 import { fetchDbProblem } from '../projects/projectsApi'
 import { useProjects } from '../projects/useProjects'
 import { useRoster } from './useRoster'
 import { askProjectNotice, noProjectNotice, resolveProject } from './projectResolution'
 import { useConnection } from './useConnection'
+import { projectAgentKey } from './projectAgentKey'
 import { useFeed } from './useFeed'
 import {
   createRequestQueueRunner,
-  type QueueMove,
   type QueuedRequest,
   type QuotedMessage,
   type RunResult,
   type SentRequestInfo,
 } from './requestQueueRunner'
 
-export type { QueueMove, QueuedRequest, QuotedMessage, RunResult, SentRequestInfo } from './requestQueueRunner'
+export type { QueueMove, QueueMoveScope, QueuedRequest, QuotedMessage, RunResult, SentRequestInfo } from './requestQueueRunner'
 
 export const useRequests = defineStore('requests', () => {
   const roster = useRoster()
@@ -35,17 +33,36 @@ export const useRequests = defineStore('requests', () => {
   const pendingQuote = ref<QuotedMessage | null>(null)
   const queue = ref<QueuedRequest[]>([])
   const control = useAgentControl()
+  const decisions = useDecisions()
   const projects = useProjects()
   const feed = useFeed()
   const connection = useConnection()
   const loaded = ref(false)
 
+  const pushError = (message: string): void => {
+    feed.feed.push({ type: 'error', message })
+  }
+
   const runner = createRequestQueueRunner({
     queue,
     isLoaded: () => loaded.value,
     isPausesLoaded: () => feed.pausesLoaded,
+    isDecisionsRestored: () => decisions.restored,
     isPaused: (agent, projectId) => control.isPaused(agent, projectId),
-    pushError: (message) => feed.feed.push({ type: 'error', message }),
+    isBlockedByDecision: (request) =>
+      hasBlockingDecisionForRequest(
+        decisions.pending,
+        decisions.resolved,
+        request,
+        request.acknowledgedDecisionIds,
+      ),
+    activityOf: (request) => feed.activity[projectAgentKey(request.projectId, request.target ?? request.to)] ?? '',
+    pushError,
+  })
+  const { startEdit, saveEdit, cancelEdit, moveQueued, removeQueued, cancelForItem } = createQueueActions({
+    queue,
+    runner,
+    pushError,
   })
 
   feed.onRequestSettled(runner.applySettled)
@@ -97,6 +114,7 @@ export const useRequests = defineStore('requests', () => {
         channelId: item.channelId ?? undefined,
         itemId: item.itemId ?? undefined,
         attachments: item.attachments,
+        attachmentItems: item.attachmentItems ? [...item.attachmentItems] : [],
         userAuthored: item.userAuthored,
         worktreePath: item.worktreePath ?? undefined,
         editing: false,
@@ -108,84 +126,20 @@ export const useRequests = defineStore('requests', () => {
   }
 
   watch(
-    [() => control.paused, () => feed.pausesLoaded, loaded, () => Object.keys(feed.activity).length],
+    [
+      () => control.paused,
+      () => feed.pausesLoaded,
+      loaded,
+      () => feed.activity,
+      () => decisions.restored,
+      () => decisions.pending,
+      () => decisions.resolved,
+    ],
     () => {
       if (queue.value.length > 0) runner.drain()
     },
+    { deep: true },
   )
-
-  function startEdit(id: number): boolean {
-    if (runner.isInFlight(id)) return false
-    const target = queue.value.find((request) => request.id === id)
-    if (target === undefined) return false
-    for (const request of queue.value) {
-      request.editing = request.id === id
-    }
-    runner.drain()
-    return true
-  }
-
-  function saveEdit(id: number, text: string): boolean {
-    if (runner.isInFlight(id)) return false
-    const target = queue.value.find((request) => request.id === id)
-    if (target === undefined || (text.trim() === '' && target.attachments.length === 0)) {
-      return false
-    }
-    target.text = text
-    target.editing = false
-    void updateQueuedRequest(id, text).catch((error) => {
-      feed.feed.push({ type: 'error', message: t('team.requests.saveEditError', { error: String(error) }) })
-    })
-    runner.drain()
-    return true
-  }
-
-  function cancelEdit(id: number): void {
-    if (runner.isInFlight(id)) return
-    const target = queue.value.find((request) => request.id === id)
-    if (target !== undefined) target.editing = false
-    runner.drain()
-  }
-
-  function moveQueued(id: number, move: QueueMove): void {
-    if (runner.isInFlight(id)) return
-    const index = queue.value.findIndex((request) => request.id === id)
-    const neighbor = move === 'up' ? index - 1 : index + 1
-    if (index !== -1 && neighbor >= 0 && neighbor < queue.value.length) {
-      const moved = queue.value[index]!
-      queue.value[index] = queue.value[neighbor]!
-      queue.value[neighbor] = moved
-      void moveQueuedRequest(id, move).catch((error) => {
-        feed.feed.push({ type: 'error', message: t('team.requests.reorderError', { error: String(error) }) })
-      })
-    }
-    runner.drain()
-  }
-
-  function removeQueued(id: number): void {
-    if (runner.isInFlight(id)) return
-    const index = queue.value.findIndex((request) => request.id === id)
-    if (index !== -1) {
-      const cancelled = queue.value[index]
-      if (cancelled?.onSettled !== undefined) {
-        const settle = cancelled.onSettled
-        runner.runCallback(() => settle('cancelled'))
-      }
-      queue.value.splice(index, 1)
-      void removeQueuedRequest(id).catch((error) => {
-        feed.feed.push({ type: 'error', message: t('team.requests.removeQueueError', { error: String(error) }) })
-      })
-    }
-    runner.drain()
-  }
-
-  function cancelForItem(projectId: number, itemId: string): boolean {
-    const matching = queue.value.filter(
-      (request) => request.projectId === projectId && request.itemId === itemId && !runner.isInFlight(request.id),
-    )
-    for (const request of matching) removeQueued(request.id)
-    return matching.length > 0
-  }
 
   function hasPendingWork(projectId: number): boolean {
     return (
@@ -244,6 +198,7 @@ export const useRequests = defineStore('requests', () => {
       channelId?: number
       itemId?: string
       attachments?: string[]
+      attachmentItems?: Attachment[]
       attachmentsProjectId?: number | null
       userAuthored?: boolean
       worktreePath?: string
@@ -298,6 +253,13 @@ export const useRequests = defineStore('requests', () => {
     const target = await requestTarget(projectId, recipient, itemId).catch(() => null)
     const targetBusy = (target?.busy ?? false) && !runningHere
     const ahead = paused ? null : (runningHere ? 1 : 0) + waitingBefore + (targetBusy ? 1 : 0)
+    const acknowledgedDecisionIds = openDecisionIdsForRequest(decisions.pending, decisions.resolved, {
+      projectId,
+      to: recipient,
+      target: target?.agent,
+      itemId,
+      channelId,
+    })
     const record = await enqueueQueuedRequest({
       projectId,
       to: recipient,
@@ -317,10 +279,13 @@ export const useRequests = defineStore('requests', () => {
       channelId,
       itemId,
       attachments,
+      attachmentItems: options?.attachmentItems ? [...options.attachmentItems] : undefined,
       userAuthored: options?.userAuthored,
       worktreePath,
       target: target?.agent,
       editing: false,
+      immediate: ahead === 0,
+      acknowledgedDecisionIds,
       onQueued: options?.onQueued,
       onRejected: options?.onRejected,
       onSettled: options?.onSettled,
@@ -335,11 +300,14 @@ export const useRequests = defineStore('requests', () => {
     return projectId === undefined ? [] : queue.value.filter((request) => request.projectId === projectId)
   })
 
+  const editingRequest = computed(() => queue.value.find((request) => request.editing) ?? null)
+
   return {
     pendingMention,
     pendingQuote,
     queue,
     projectQueue,
+    editingRequest,
     queuedFor,
     requestMention,
     takePendingMention,

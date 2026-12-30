@@ -2,7 +2,12 @@
 // 1. onTurnFinished chegando ANTES da promise de send_ephemeral_turn resolver (não pode apagar pending de M1 nem puxar M2);
 // 2. promise de send_ephemeral_turn resolvendo ANTES do evento ephemeral:turn-finished (turnId impede double-drain de M2);
 // 3. sendQueuedNow com steering entregue enquanto o turno termina (sem duplo envio nem item fantasma);
-// 4. useRequests: remoção da fila/SQLite ocorre no início de send_request (aberto), edit/remove bloqueados em voo, e ahead sem dupla contagem.
+// 4. useRequests: remoção da fila/SQLite ocorre no início de send_request (aberto), edit/remove bloqueados em voo, e ahead sem dupla contagem;
+// 5. useEphemeral: item em edição segura a fila da sala (os de trás não passam na frente) e salvar/cancelar/remover libera e drena;
+// 6. useEphemeral: editQueuedMessage recalcula target via roomTurnTarget e moveQueuedMessage reordena com segurança;
+// 7. useEphemeral: fila só drena após delay e sem decisão pendente na sala; decisão aberta durante o delay segura até ser resolvida; sendQueuedNow continua manual;
+// 8. useEphemeral: item 1 retido por decisão na sala não pode segurar item 2 (enfileirado com decisão já aberta);
+// 9. F3 (ephemeral): drainQueue rearma o delay de 350ms quando chamado novamente ao liberar a sala.
 import assert from 'node:assert/strict'
 import { test } from 'node:test'
 import { createJiti } from 'jiti'
@@ -118,8 +123,11 @@ const { useWorkHub } = jiti('../src/features/workHub/useWorkHub.ts')
 const { useRequests } = jiti('../src/features/team/useRequests.ts')
 const { useFeed } = jiti('../src/features/team/useFeed.ts')
 const { useConnection } = jiti('../src/features/team/useConnection.ts')
+const { useDecisions } = jiti('../src/features/decisions/useDecisions.ts')
+useDecisions().restored = true
 
 const settle = () => new Promise((resolve) => setTimeout(resolve, 15))
+const settleDrain = () => new Promise((resolve) => setTimeout(resolve, 420))
 const TARGET = { targetAgentId: 'ember', targetAgentName: 'Ember', providerId: 'claude', model: 'sonnet' }
 
 test('ordem 1: onTurnFinished antes da promise de T0 não apaga pending de M1 nem puxa M2', async () => {
@@ -135,7 +143,7 @@ test('ordem 1: onTurnFinished antes da promise de T0 não apaga pending de M1 ne
 
   // Backend emite finished de T0 ANTES da promise resolver.
   emitEvent('ephemeral:turn-finished', { roomId, turnId: 'turn-t0', error: null, interrupted: null })
-  await settle()
+  await settleDrain()
 
   assert.equal(deferredTurns.length, 2)
   assert.equal(deferredTurns[1].args.text, 'M1')
@@ -145,7 +153,7 @@ test('ordem 1: onTurnFinished antes da promise de T0 não apaga pending de M1 ne
   // Promise atrasada de T0 resolve: NÃO pode apagar pending de M1 nem puxar M2.
   deferredTurns[0].resolve(makeTurnResult(roomId, 'T0', 'turn-t0'))
   await t0Promise
-  await settle()
+  await settleDrain()
 
   assert.equal(deferredTurns.length, 2)
   assert.equal(ephemeral.pendingOf(roomId)?.text, 'M1')
@@ -154,16 +162,16 @@ test('ordem 1: onTurnFinished antes da promise de T0 não apaga pending de M1 ne
   // Encerra M1 normalmente -> puxa M2 e mantém M3.
   emitEvent('ephemeral:turn-finished', { roomId, turnId: 'turn-m1', error: null, interrupted: null })
   deferredTurns[1].resolve(makeTurnResult(roomId, 'M1', 'turn-m1'))
-  await settle()
+  await settleDrain()
 
   assert.equal(deferredTurns.length, 3)
   assert.equal(deferredTurns[2].args.text, 'M2')
   assert.deepEqual(ephemeral.queuedOf(roomId).map((m) => m.text), ['M3'])
 
   deferredTurns[2].resolve(makeTurnResult(roomId, 'M2', 'turn-m2'))
-  await settle()
+  await settleDrain()
   deferredTurns[3].resolve(makeTurnResult(roomId, 'M3', 'turn-m3'))
-  await settle()
+  await settleDrain()
   assert.equal(ephemeral.queuedOf(roomId).length, 0)
   assert.equal(ephemeral.pendingOf(roomId), undefined)
 })
@@ -177,10 +185,10 @@ test('ordem 2: promise de T0 antes do evento turn-finished atrasado com turnId n
   ephemeral.enqueueMessage(roomId, 'M1', TARGET)
   ephemeral.enqueueMessage(roomId, 'M2', TARGET)
 
-  // Promise de T0 resolve primeiro -> inicia M1.
+  // Promise de T0 resolve primeiro -> inicia M1 após delay.
   deferredTurns[0].resolve(makeTurnResult(roomId, 'T0', 'turn-inv-0'))
   await t0Promise
-  await settle()
+  await settleDrain()
 
   assert.equal(deferredTurns.length, 2)
   assert.equal(deferredTurns[1].args.text, 'M1')
@@ -188,16 +196,16 @@ test('ordem 2: promise de T0 antes do evento turn-finished atrasado com turnId n
 
   // Evento atrasado de turn-inv-0 chega durante M1 -> deve ser ignorado.
   emitEvent('ephemeral:turn-finished', { roomId, turnId: 'turn-inv-0', error: null, interrupted: null })
-  await settle()
+  await settleDrain()
 
   assert.equal(deferredTurns.length, 2)
   assert.equal(ephemeral.pendingOf(roomId)?.text, 'M1')
   assert.deepEqual(ephemeral.queuedOf(roomId).map((m) => m.text), ['M2'])
 
   deferredTurns[1].resolve(makeTurnResult(roomId, 'M1', 'turn-inv-1'))
-  await settle()
+  await settleDrain()
   deferredTurns[2].resolve(makeTurnResult(roomId, 'M2', 'turn-inv-2'))
-  await settle()
+  await settleDrain()
 })
 
 test('sendQueuedNow com steering entregue durante fim de turno não duplica envio', async () => {
@@ -300,7 +308,7 @@ test('useEphemeral não sobrescreve erro quando promise atrasada de T0 resolve c
   ephemeral.enqueueMessage(roomId, 'M1', TARGET)
 
   emitEvent('ephemeral:turn-finished', { roomId, turnId: 'turn-err-0', error: null, interrupted: null })
-  await settle()
+  await settleDrain()
 
   assert.equal(ephemeral.pendingOf(roomId)?.text, 'M1')
   assert.equal(ephemeral.errorOf(roomId), null)
@@ -315,7 +323,7 @@ test('useEphemeral não sobrescreve erro quando promise atrasada de T0 resolve c
   // Cenário B: promise atrasada de M1 rejeita depois que M2 já iniciou.
   ephemeral.enqueueMessage(roomId, 'M2', TARGET)
   emitEvent('ephemeral:turn-finished', { roomId, turnId: 'turn-err-1', error: null, interrupted: null })
-  await settle()
+  await settleDrain()
 
   assert.equal(ephemeral.pendingOf(roomId)?.text, 'M2')
   deferredTurns[1].reject(new Error('falha atrasada de M1'))
@@ -367,7 +375,7 @@ test('submitRoomTurn isola falha de persistRoom e não apaga turno 2 drenado qua
     ephemeral.enqueueMessage(room.id, 'T2', TARGET)
 
     emitEvent('ephemeral:turn-finished', { roomId: room.id, turnId: 'turn-sub-1', error: null, interrupted: null })
-    await settle()
+    await settleDrain()
     assert.equal(ephemeral.pendingOf(room.id)?.text, 'T2')
 
     deferredTurns[0].reject(new Error('rejeição atrasada de T1'))
@@ -383,4 +391,274 @@ test('submitRoomTurn isola falha de persistRoom e não apaga turno 2 drenado qua
   } finally {
     workHub.persistRoom = originalPersistRoom
   }
+})
+
+test('useEphemeral: item em edição segura a fila da sala; salvar, cancelar ou remover libera e drena', async () => {
+  const ephemeral = useEphemeral()
+  const roomId = 'room-edit-hold'
+  deferredTurns.length = 0
+
+  const t0Promise = ephemeral.sendTurn(roomId, 'T0', undefined, TARGET)
+  ephemeral.enqueueMessage(roomId, 'M1', TARGET)
+  ephemeral.enqueueMessage(roomId, 'M2', TARGET)
+  const [m1, m2] = ephemeral.queuedOf(roomId)
+
+  assert.equal(ephemeral.startEditQueuedMessage(roomId, m1.id), true)
+
+  // T0 termina enquanto M1 está em edição: M2 NÃO pode passar na frente!
+  emitEvent('ephemeral:turn-finished', { roomId, turnId: 'turn-hold-0', error: null, interrupted: null })
+  deferredTurns[0].resolve(makeTurnResult(roomId, 'T0', 'turn-hold-0'))
+  await t0Promise
+  await settleDrain()
+
+  assert.equal(deferredTurns.length, 1)
+  assert.equal(ephemeral.pendingOf(roomId), undefined)
+  assert.deepEqual(ephemeral.queuedOf(roomId).map((m) => m.id), [m1.id, m2.id])
+
+  // Salvar M1 libera e drena M1 após delay com o texto novo.
+  assert.equal(ephemeral.editQueuedMessage(roomId, m1.id, 'M1 editada'), true)
+  await settleDrain()
+
+  assert.equal(deferredTurns.length, 2)
+  assert.equal(deferredTurns[1].args.text, 'M1 editada')
+  assert.deepEqual(ephemeral.queuedOf(roomId).map((m) => m.id), [m2.id])
+
+  // Coloca M2 em edição antes de M1 terminar; ao encerrar M1, M2 continua segurado até cancelar edição.
+  assert.equal(ephemeral.startEditQueuedMessage(roomId, m2.id), true)
+  emitEvent('ephemeral:turn-finished', { roomId, turnId: 'turn-hold-1', error: null, interrupted: null })
+  deferredTurns[1].resolve(makeTurnResult(roomId, 'M1 editada', 'turn-hold-1'))
+  await settleDrain()
+
+  assert.equal(deferredTurns.length, 2)
+  assert.equal(ephemeral.pendingOf(roomId), undefined)
+
+  ephemeral.cancelEditQueuedMessage(roomId, m2.id)
+  await settleDrain()
+  assert.equal(deferredTurns.length, 3)
+  assert.equal(deferredTurns[2].args.text, 'M2')
+
+  // Remover item em edição libera e drena o próximo.
+  ephemeral.enqueueMessage(roomId, 'M3', TARGET)
+  ephemeral.enqueueMessage(roomId, 'M4', TARGET)
+  const [m3, m4] = ephemeral.queuedOf(roomId)
+  assert.equal(ephemeral.startEditQueuedMessage(roomId, m3.id), true)
+
+  emitEvent('ephemeral:turn-finished', { roomId, turnId: 'turn-hold-2', error: null, interrupted: null })
+  deferredTurns[2].resolve(makeTurnResult(roomId, 'M2', 'turn-hold-2'))
+  await settleDrain()
+  assert.equal(deferredTurns.length, 3)
+
+  ephemeral.removeQueuedMessage(roomId, m3.id)
+  await settleDrain()
+  assert.equal(deferredTurns.length, 4)
+  assert.equal(deferredTurns[3].args.text, 'M4')
+  assert.ok(m4)
+
+  deferredTurns[3].resolve(makeTurnResult(roomId, 'M4', 'turn-hold-4'))
+  await settle()
+  assert.equal(ephemeral.pendingOf(roomId), undefined)
+  assert.equal(ephemeral.queuedOf(roomId).length, 0)
+})
+
+test('useEphemeral: editQueuedMessage recalcula target via roomTurnTarget e moveQueuedMessage reordena', async () => {
+  const ephemeral = useEphemeral()
+  const { useRoster } = jiti('../src/features/team/useRoster.ts')
+  const roster = useRoster()
+  const originalAgents = [...roster.agents]
+  roster.agents = [
+    { id: 'ember', name: 'Ember', role: 'Lead', cli: 'claude', model: 'sonnet', active: true },
+    { id: 'vexa', name: 'Vexa', role: 'Dev', cli: 'codex', model: 'gpt-5', active: true },
+  ]
+
+  const roomId = 'room-reorder-target'
+  ephemeral.rooms.push({
+    id: roomId,
+    kind: 'channel',
+    title: 'Sala',
+    projectId: 1,
+    members: [
+      { agentId: 'ember', agentName: 'Ember' },
+      { agentId: 'vexa', agentName: 'Vexa' },
+    ],
+    instructions: '',
+    autoCleanupHours: null,
+    isTemporary: false,
+    providerId: 'claude',
+    model: null,
+    reasoningEffort: null,
+    createdAt: 0,
+    lastActivityAt: 0,
+  })
+  deferredTurns.length = 0
+
+  try {
+    const t0Promise = ephemeral.sendTurn(roomId, 'T0', undefined, TARGET)
+    ephemeral.enqueueMessage(roomId, 'primeiro', TARGET)
+    ephemeral.enqueueMessage(roomId, 'segundo', TARGET)
+    ephemeral.enqueueMessage(roomId, 'terceiro', TARGET)
+
+    const [p1, p2, p3] = ephemeral.queuedOf(roomId)
+
+    // Reordenar fora dos limites é no-op.
+    assert.equal(ephemeral.moveQueuedMessage(roomId, p1.id, 'up'), false)
+    assert.equal(ephemeral.moveQueuedMessage(roomId, p3.id, 'down'), false)
+
+    // Subir p3 para o meio e descer p1 para o fim.
+    assert.equal(ephemeral.moveQueuedMessage(roomId, p3.id, 'up'), true)
+    assert.deepEqual(ephemeral.queuedOf(roomId).map((m) => m.text), ['primeiro', 'terceiro', 'segundo'])
+    assert.equal(ephemeral.moveQueuedMessage(roomId, p1.id, 'down'), true)
+    assert.deepEqual(ephemeral.queuedOf(roomId).map((m) => m.text), ['terceiro', 'primeiro', 'segundo'])
+
+    // Editar p2 mencionando @Vexa atualiza target via roomTurnTarget.
+    assert.equal(ephemeral.editQueuedMessage(roomId, p2.id, '@Vexa revise isso'), true)
+    const updatedP2 = ephemeral.queuedOf(roomId).find((m) => m.id === p2.id)
+    assert.equal(updatedP2?.target.targetAgentId, 'vexa')
+    assert.equal(updatedP2?.target.targetAgentName, 'Vexa')
+    assert.equal(updatedP2?.target.providerId, 'codex')
+    assert.equal(updatedP2?.target.model, 'gpt-5')
+
+    // Limpa sala.
+    for (const item of [...ephemeral.queuedOf(roomId)]) ephemeral.removeQueuedMessage(roomId, item.id)
+    deferredTurns[0].resolve(makeTurnResult(roomId, 'T0', 'turn-rt-0'))
+    await t0Promise
+    await settle()
+  } finally {
+    roster.agents = originalAgents
+    ephemeral.rooms = ephemeral.rooms.filter((r) => r.id !== roomId)
+  }
+})
+
+test('useEphemeral: delay + decisão pendente segura fila; resolver libera e sendQueuedNow segue manual', async () => {
+  const ephemeral = useEphemeral()
+  const decisions = useDecisions()
+  const roomId = 'room-decision-hold'
+  deferredTurns.length = 0
+
+  const t0Promise = ephemeral.sendTurn(roomId, 'T0', undefined, TARGET)
+  ephemeral.enqueueMessage(roomId, 'M1', TARGET)
+  ephemeral.enqueueMessage(roomId, 'M2', TARGET)
+
+  // Turno termina: antes do delay, M1 ainda não sai.
+  emitEvent('ephemeral:turn-finished', { roomId, turnId: 'turn-dec-0', error: null, interrupted: null })
+  deferredTurns[0].resolve(makeTurnResult(roomId, 'T0', 'turn-dec-0'))
+  await t0Promise
+  await settle()
+  assert.equal(deferredTurns.length, 1)
+
+  // Decisão chega durante o delay -> M1 fica segurada mesmo após o delay passar.
+  decisions.apply({
+    type: 'decision',
+    id: 801,
+    kind: 'aprovacao',
+    agent: 'ember',
+    title: 'Aprovar?',
+    detail: '',
+    options: ['Sim', 'Não'],
+    questions: [],
+    projectId: null,
+    roomId,
+  })
+  await settleDrain()
+  assert.equal(deferredTurns.length, 1)
+  assert.deepEqual(ephemeral.queuedOf(roomId).map((m) => m.text), ['M1', 'M2'])
+
+  // "Enviar agora" segue manual mesmo com decisão aberta.
+  const [m1] = ephemeral.queuedOf(roomId)
+  assert.equal(await ephemeral.sendQueuedNow(roomId, m1.id), true)
+  assert.equal(deferredTurns.length, 2)
+  assert.equal(deferredTurns[1].args.text, 'M1')
+
+  // Termina M1; decisão 801 ainda aberta -> M2 continua segurada.
+  emitEvent('ephemeral:turn-finished', { roomId, turnId: 'turn-dec-1', error: null, interrupted: null })
+  deferredTurns[1].resolve(makeTurnResult(roomId, 'M1', 'turn-dec-1'))
+  await settleDrain()
+  assert.equal(deferredTurns.length, 2)
+  assert.deepEqual(ephemeral.queuedOf(roomId).map((m) => m.text), ['M2'])
+
+  // Resolve decisão 801 -> M2 drena após delay.
+  decisions.resolveExternal({ type: 'decision-resolved', id: 801, answer: 'Sim' })
+  await settleDrain()
+  assert.equal(deferredTurns.length, 3)
+  assert.equal(deferredTurns[2].args.text, 'M2')
+
+  deferredTurns[2].resolve(makeTurnResult(roomId, 'M2', 'turn-dec-2'))
+  await settle()
+  assert.equal(ephemeral.queuedOf(roomId).length, 0)
+  assert.equal(ephemeral.pendingOf(roomId), undefined)
+})
+
+test('bug B (ephemeral): item 1 retido por decisão na sala não segura item 2 enfileirado com a decisão já aberta', async () => {
+  const ephemeral = useEphemeral()
+  const decisions = useDecisions()
+  const roomId = 'room-decision-skip'
+  deferredTurns.length = 0
+
+  const t0Promise = ephemeral.sendTurn(roomId, 'T0', undefined, TARGET)
+  ephemeral.enqueueMessage(roomId, 'M1-antes-da-decisao', TARGET)
+
+  // Decisão abre na sala enquanto T0 ainda roda; usuário enfileira M2 reconhecendo a decisão 802.
+  decisions.apply({
+    type: 'decision',
+    id: 802,
+    kind: 'pergunta',
+    agent: 'ember',
+    title: 'Confirmar?',
+    detail: '',
+    options: ['Sim', 'Não'],
+    questions: [],
+    projectId: null,
+    roomId,
+  })
+  ephemeral.enqueueMessage(roomId, 'M2-resposta-com-decisao', TARGET)
+
+  emitEvent('ephemeral:turn-finished', { roomId, turnId: 'turn-skip-0', error: null, interrupted: null })
+  deferredTurns[0].resolve(makeTurnResult(roomId, 'T0', 'turn-skip-0'))
+  await t0Promise
+  await settleDrain()
+
+  // M2 deve pular M1 (retido por 802) e ser despachada!
+  assert.equal(deferredTurns.length, 2)
+  assert.equal(deferredTurns[1].args.text, 'M2-resposta-com-decisao')
+  assert.deepEqual(ephemeral.queuedOf(roomId).map((m) => m.text), ['M1-antes-da-decisao'])
+
+  // Encerra M2 e resolve decisão 802 -> M1 drena.
+  emitEvent('ephemeral:turn-finished', { roomId, turnId: 'turn-skip-1', error: null, interrupted: null })
+  deferredTurns[1].resolve(makeTurnResult(roomId, 'M2-resposta-com-decisao', 'turn-skip-1'))
+  decisions.resolveExternal({ type: 'decision-resolved', id: 802, answer: 'Sim' })
+  await settleDrain()
+
+  assert.equal(deferredTurns.length, 3)
+  assert.equal(deferredTurns[2].args.text, 'M1-antes-da-decisao')
+  deferredTurns[2].resolve(makeTurnResult(roomId, 'M1-antes-da-decisao', 'turn-skip-2'))
+  await settle()
+  assert.equal(ephemeral.queuedOf(roomId).length, 0)
+})
+
+test('F3 (ephemeral): drainQueue rearma o timer de 350ms quando a sala é liberada novamente', async () => {
+  const ephemeral = useEphemeral()
+  const roomId = 'room-rearm-delay'
+  deferredTurns.length = 0
+
+  const t0Promise = ephemeral.sendTurn(roomId, 'T0', undefined, TARGET)
+  ephemeral.enqueueMessage(roomId, 'M1', TARGET)
+
+  // Primeiro sinal de fim de turno em t=0 -> agenda timer para t=350ms.
+  emitEvent('ephemeral:turn-finished', { roomId, turnId: 'turn-rearm-0', error: null, interrupted: null })
+  await new Promise((r) => setTimeout(r, 200))
+
+  // Em t=200ms, cancelEditQueuedMessage dispara novo drainQueue -> rearma para t=550ms!
+  ephemeral.cancelEditQueuedMessage(roomId, ephemeral.queuedOf(roomId)[0].id)
+  await new Promise((r) => setTimeout(r, 200))
+  // Em t=400ms: ainda não pode ter despachado.
+  assert.equal(deferredTurns.length, 1)
+
+  await new Promise((r) => setTimeout(r, 220))
+  assert.equal(deferredTurns.length, 2)
+  assert.equal(deferredTurns[1].args.text, 'M1')
+
+  deferredTurns[0].resolve(makeTurnResult(roomId, 'T0', 'turn-rearm-0'))
+  await t0Promise
+  deferredTurns[1].resolve(makeTurnResult(roomId, 'M1', 'turn-rearm-1'))
+  await settle()
+  assert.equal(ephemeral.queuedOf(roomId).length, 0)
 })

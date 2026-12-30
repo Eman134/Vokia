@@ -73,7 +73,7 @@
         "whenToUse": "To decide between sending immediately, steering the active turn (send_request with steer), or leaving the request queued."
       },
       "list_queued_requests": {
-        "description": "Lists persisted requests in the incoming queue.",
+        "description": "Lists persisted requests in the incoming queue. No parameters. Each request returns attachments (ids) and attachmentItems (id, name, kind, size, path of the attachments that still exist in the request project).",
         "whenToUse": "To inspect requests waiting in the queue."
       },
       "enqueue_queued_request": {
@@ -85,11 +85,11 @@
         "whenToUse": "To answer quick questions in parallel during a task."
       },
       "update_queued_request": {
-        "description": "Updates the text of a queued request. Parameters: id, text.",
+        "description": "Updates a queued request without changing its position. Parameters: id, text, attachments (optional: replaces the attachment list, [] removes all; omitted keeps the current ones). Returns true if the request existed.",
         "whenToUse": "To edit a request still waiting in the queue."
       },
       "move_queued_request": {
-        "description": "Moves a queued request up or down. Parameters: id, direction ('up' or 'down').",
+        "description": "Swaps a queued request with the previous or next one within the scope. Parameters: id, direction ('up' or 'down'), scope (optional: 'project', default, only among requests of the same project; 'conversation', only among those of the same card or, without a card, the same channel, with #geral = no channel). Returns true if swapped and false when there is no neighbor in the scope.",
         "whenToUse": "To reorder the request queue."
       },
       "remove_queued_request": {

@@ -766,6 +766,11 @@
     "searchEmpty": "Nenhum arquivo ou conteúdo encontrado."
   },
   "attachments": {
+    "kind": {
+      "image": "imagem",
+      "pdf": "PDF",
+      "file": "arquivo"
+    },
     "inline": {
       "expand": "Ampliar {name}",
       "remove": "Remover {name}"

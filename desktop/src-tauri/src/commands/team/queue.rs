@@ -1,10 +1,26 @@
-use serde::Deserialize;
+use serde::{Deserialize, Serialize};
 use tauri::{AppHandle, Manager};
 
 use super::agents::ensure_agent_exists;
 use crate::agents::{Agent, AgentRegistry};
-use crate::db::{DbState, QueuedRequestRecord};
+use crate::attachments::Attachment;
+use crate::db::{Db, DbError, DbState, QueueScope, QueuedRequestRecord};
 use crate::i18n::{self, locale_from_app};
+
+#[derive(Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct QueuedRequestView {
+    #[serde(flatten)]
+    pub record: QueuedRequestRecord,
+    pub attachment_items: Vec<Attachment>,
+}
+
+impl QueuedRequestView {
+    fn load(db: &Db, record: QueuedRequestRecord) -> Result<Self, DbError> {
+        let attachment_items = db.find_attachments(record.project_id, &record.attachments)?;
+        Ok(Self { record, attachment_items })
+    }
+}
 
 #[derive(Deserialize)]
 #[serde(rename_all = "camelCase")]
@@ -25,6 +41,7 @@ pub(crate) struct EnqueueQueuedRequestArgs {
 pub(crate) struct UpdateQueuedRequestArgs {
     pub id: i64,
     pub text: String,
+    pub attachments: Option<Vec<String>>,
 }
 
 #[derive(Deserialize)]
@@ -32,6 +49,7 @@ pub(crate) struct UpdateQueuedRequestArgs {
 pub(crate) struct MoveQueuedRequestArgs {
     pub id: i64,
     pub direction: String,
+    pub scope: Option<QueueScope>,
 }
 
 #[derive(Deserialize)]
@@ -40,12 +58,15 @@ pub(crate) struct RemoveQueuedRequestArgs {
     pub id: i64,
 }
 
-pub(crate) fn list_queued_requests_exec(
-    app: &AppHandle,
-) -> Result<Vec<QueuedRequestRecord>, String> {
+pub(crate) fn list_queued_requests_exec(app: &AppHandle) -> Result<Vec<QueuedRequestView>, String> {
     let state = app.state::<DbState>();
     let db = state.require().map_err(|error| error.to_string())?;
-    db.list_queued_requests().map_err(|error| error.to_string())
+    let records = db.list_queued_requests().map_err(|error| error.to_string())?;
+    records
+        .into_iter()
+        .map(|record| QueuedRequestView::load(db, record))
+        .collect::<Result<_, _>>()
+        .map_err(|error| error.to_string())
 }
 
 pub(crate) fn enqueue_queued_request_exec(
@@ -78,7 +99,7 @@ pub(crate) fn update_queued_request_exec(
 ) -> Result<bool, String> {
     let state = app.state::<DbState>();
     let db = state.require().map_err(|error| error.to_string())?;
-    db.update_queued_request(args.id, &args.text)
+    db.update_queued_request(args.id, &args.text, args.attachments.as_deref())
         .map_err(|error| error.to_string())
 }
 
@@ -88,7 +109,7 @@ pub(crate) fn move_queued_request_exec(
 ) -> Result<bool, String> {
     let state = app.state::<DbState>();
     let db = state.require().map_err(|error| error.to_string())?;
-    db.move_queued_request(args.id, &args.direction)
+    db.move_queued_request(args.id, &args.direction, args.scope.unwrap_or_default())
         .map_err(|error| error.to_string())
 }
 
@@ -103,7 +124,7 @@ pub(crate) fn remove_queued_request_exec(
 }
 
 #[tauri::command]
-pub fn list_queued_requests(app: AppHandle) -> Result<Vec<QueuedRequestRecord>, String> {
+pub fn list_queued_requests(app: AppHandle) -> Result<Vec<QueuedRequestView>, String> {
     list_queued_requests_exec(&app)
 }
 
@@ -135,13 +156,23 @@ pub fn enqueue_queued_request(
 }
 
 #[tauri::command]
-pub fn update_queued_request(app: AppHandle, id: i64, text: String) -> Result<bool, String> {
-    update_queued_request_exec(&app, UpdateQueuedRequestArgs { id, text })
+pub fn update_queued_request(
+    app: AppHandle,
+    id: i64,
+    text: String,
+    attachments: Option<Vec<String>>,
+) -> Result<bool, String> {
+    update_queued_request_exec(&app, UpdateQueuedRequestArgs { id, text, attachments })
 }
 
 #[tauri::command]
-pub fn move_queued_request(app: AppHandle, id: i64, direction: String) -> Result<bool, String> {
-    move_queued_request_exec(&app, MoveQueuedRequestArgs { id, direction })
+pub fn move_queued_request(
+    app: AppHandle,
+    id: i64,
+    direction: String,
+    scope: Option<QueueScope>,
+) -> Result<bool, String> {
+    move_queued_request_exec(&app, MoveQueuedRequestArgs { id, direction, scope })
 }
 
 #[tauri::command]

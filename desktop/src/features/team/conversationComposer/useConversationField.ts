@@ -17,7 +17,10 @@ import { useWorkspaceFileDrop } from './useWorkspaceFileDrop'
 export function useConversationField(worktreePath: () => string) {
   const connection = useConnection()
   const roster = useRoster()
-  const { draft, confirmed, submit, attachments, isThreadDone } = useComposerSubmit('conversation', worktreePath)
+  const { draft, confirmed, submit, attachments, isThreadDone, editingRequest, cancelQueueEdit } = useComposerSubmit(
+    'conversation',
+    worktreePath,
+  )
   const field = ref<HTMLTextAreaElement>()
   const mirror = ref<HTMLElement>()
   const caret = ref(0)
@@ -56,10 +59,19 @@ export function useConversationField(worktreePath: () => string) {
     if (!same) confirmed.value = present
   })
 
+  watch(editingRequest, (next) => {
+    if (next) void placeCaret(draft.value.length)
+  })
+
   function onKeydown(event: KeyboardEvent): void {
     if (menus.menuOpen.value && !taskCommand.match.value) {
       menus.onKeydown(event)
       if (event.defaultPrevented) return
+    }
+    if (event.key === 'Escape' && editingRequest.value) {
+      event.preventDefault()
+      cancelQueueEdit()
+      return
     }
     // Enter envia, Shift+Enter quebra a linha; durante a composição de acento o Enter confirma a letra, não envia.
     if (event.key !== 'Enter' || event.isComposing || event.shiftKey) return
@@ -67,5 +79,26 @@ export function useConversationField(worktreePath: () => string) {
     void submit()
   }
 
-  return { draft, submit, attachments, isThreadDone, field, mirror, locked, syncCaret, placeCaret, onKeydown, menus, recipient, voice, inline, highlight, fileTrigger, taskCommand, drop }
+  return {
+    draft,
+    submit,
+    attachments,
+    isThreadDone,
+    editingRequest,
+    cancelQueueEdit,
+    field,
+    mirror,
+    locked,
+    syncCaret,
+    placeCaret,
+    onKeydown,
+    menus,
+    recipient,
+    voice,
+    inline,
+    highlight,
+    fileTrigger,
+    taskCommand,
+    drop,
+  }
 }

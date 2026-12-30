@@ -25,6 +25,7 @@ import RecipientPicker from './composer/RecipientPicker.vue'
 import DropPreview from './conversationComposer/DropPreview.vue'
 import FileMentionMenu from './conversationComposer/FileMentionMenu.vue'
 import PendingQuoteMention from './PendingQuoteMention.vue'
+import QueueEditBanner from './QueueEditBanner.vue'
 import TaskCommandMenu from './conversationComposer/TaskCommandMenu.vue'
 import TriageTargetSelect from './conversationComposer/TriageTargetSelect.vue'
 import { useConversationField } from './conversationComposer/useConversationField'
@@ -183,6 +184,7 @@ const btwTargetHint = computed(() => {
       </template>
 
       <template #chips>
+        <QueueEditBanner v-if="composer.editingRequest.value" @cancel="composer.cancelQueueEdit()" />
         <DropPreview v-if="drop.showDropTarget.value" :over="drop.isDragOver.value" :label="drop.draggingLabel.value" :icon="drop.draggingIcon.value" />
         <AttachmentChips
           v-if="inline.leading.value.length > 0 || composer.attachments.saving.value"

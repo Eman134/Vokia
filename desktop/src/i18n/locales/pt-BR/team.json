@@ -135,7 +135,10 @@
       "downAria": "Descer pedido para {name}",
       "editAria": "Editar pedido para {name}",
       "removeAria": "Remover pedido para {name}",
-      "editorLabel": "Editar pedido na fila"
+      "editorLabel": "Editar pedido na fila",
+      "editingBanner": "Editando pedido na fila",
+      "editingTag": "Editando",
+      "cancelEdit": "Cancelar edição"
     },
     "btw": {
       "thinking": "pensando em segundo plano…",
@@ -749,8 +752,6 @@
     "resumeTurn": "Retomar",
     "stop": "Parar",
     "stopAgent": "Parar {name}",
-    "queuedLabel": "Na fila",
-    "sendQueuedNowHint": "Enviar agora para {name}",
     "clearContext": "Limpar contexto (/clear)",
     "autoDeleteAfter": "Auto-exclusão após {time} inativo",
     "makeTemporary": "Definir como temporária",

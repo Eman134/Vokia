@@ -766,6 +766,11 @@
     "searchEmpty": "No matching files or content found."
   },
   "attachments": {
+    "kind": {
+      "image": "image",
+      "pdf": "PDF",
+      "file": "file"
+    },
     "inline": {
       "expand": "Enlarge {name}",
       "remove": "Remove {name}"

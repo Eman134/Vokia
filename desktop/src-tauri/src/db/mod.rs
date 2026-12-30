@@ -116,7 +116,7 @@ pub use pty_workspace::{
     PersistedPtySession, PersistedPtyWorkspaceState, LAYOUT_AUTO,
     LAYOUT_COLUMNS,
 };
-pub use queued_requests::{PersistedFlowJob, QueuedRequestRecord};
+pub use queued_requests::{PersistedFlowJob, QueueScope, QueuedRequestRecord};
 pub use runs::{InterruptedRun, RunHandoff, RunMessage, RunProgress};
 pub use learning::{
     category_or_infer, memory_node_id, MemoryCategory, LearningSuggestion, MemoryEdge, MemoryEvidence, MemoryOriginType, NewLearningSuggestion,

@@ -135,7 +135,10 @@
       "downAria": "Move down request for {name}",
       "editAria": "Edit request for {name}",
       "removeAria": "Remove request for {name}",
-      "editorLabel": "Edit queued request"
+      "editorLabel": "Edit queued request",
+      "editingBanner": "Editing queued request",
+      "editingTag": "Editing",
+      "cancelEdit": "Cancel edit"
     },
     "btw": {
       "thinking": "thinking in the background…",
@@ -749,8 +752,6 @@
     "resumeTurn": "Resume",
     "stop": "Stop",
     "stopAgent": "Stop {name}",
-    "queuedLabel": "Queued",
-    "sendQueuedNowHint": "Send now to {name}",
     "clearContext": "Clear context (/clear)",
     "autoDeleteAfter": "Auto-delete after {time} of inactivity",
     "makeTemporary": "Make temporary",

@@ -33,6 +33,7 @@ import EphemeralPendingBlock from './EphemeralPendingBlock.vue'
 import EphemeralQueuedList from './EphemeralQueuedList.vue'
 import EphemeralSenderAvatar from './EphemeralSenderAvatar.vue'
 import { roomProviderLabel } from './roomTurnTarget'
+import { useEphemeral } from './useEphemeral'
 import UserReplyNote from './UserReplyNote.vue'
 import {
   parseEphemeralActivity,
@@ -74,6 +75,7 @@ const { t } = useI18n()
 const roster = useRoster()
 const feed = useFeed()
 const decisions = useDecisions()
+const ephemeral = useEphemeral()
 const now = useMinuteClock()
 const days = computed(() => dayBreaks(props.messages, (msg) => msg.id, (msg) => toMs(msg.createdAt)))
 const speaking = computed(() => (props.pendingTurn ? speakingTurns(props.pendingTurn) : []))
@@ -416,6 +418,9 @@ const roomDecisions = computed(() =>
       :sending-id="sendingQueuedId"
       @send-now="emit('sendQueuedNow', $event)"
       @remove="emit('removeQueued', $event)"
+      @start-edit="ephemeral.startEditQueuedMessage(roomId, $event)"
+      @cancel-edit="ephemeral.cancelEditQueuedMessage(roomId, $event)"
+      @move="(id, direction) => ephemeral.moveQueuedMessage(roomId, id, direction)"
     />
 
     <EphemeralErrorBanner v-if="turnError" :message="turnError" @dismiss="emit('dismissError')" />

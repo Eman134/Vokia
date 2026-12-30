@@ -2,6 +2,7 @@ import { computed, ref } from 'vue'
 import { t } from '../../../i18n'
 import { DEFAULT_RECIPIENT } from '../agents'
 import { mentionSpans } from '../composerMentions'
+import { rebuildQueueText } from '../queueItemText'
 import { expandCommand, parseBtwTarget, parseLocalCommand } from '../slashCommands'
 import {
   composerDraftKey,
@@ -29,7 +30,6 @@ import { screenDestination } from '../screenRecipient'
 import { useFeed } from '../useFeed'
 import { useRoster } from '../useRoster'
 import { useChannels } from '../../channels/useChannels'
-import { useComposerAttachments } from '../../attachments/useComposerAttachments'
 import { useProviders } from '../../providers/useProviders'
 import type { DeliveryMode } from './deliveryMode'
 import { useArtifacts } from '../../artifacts/useArtifacts'
@@ -40,6 +40,8 @@ import { resolvePrototypeRouteTarget } from '../../prototype/prototypeThread'
 import { usePrototypeEditor } from '../../prototype/usePrototypeEditor'
 import { useEphemeral } from '../../workHub/ephemeral/useEphemeral'
 import { quoteBlock } from '../quote'
+import { useQueueEditDraft } from '../useQueueEditDraft'
+import { requestMatchesScreen } from '../useQueueItems'
 
 const QUOTE_MAX_LINES = 12
 
@@ -59,10 +61,32 @@ export function useComposerSubmit(scope: ComposerScope = 'bar', worktreePath?: (
   const projects = useProjects()
   const artifacts = useArtifacts()
 
-  const draftKey = computed(() =>
+  const baseDraftKey = computed(() =>
     composerDraftKey(scope, projects.selected?.id, feed.screen),
   )
-  const composerAttachments = useComposerAttachments(draftKey)
+  const editingRequest = computed(() => {
+    if (scope !== 'conversation') return null
+    const active = requests.editingRequest
+    if (!active || !requestMatchesScreen(active, feed.screen, projects.selected?.id)) return null
+    return active
+  })
+  const editTarget = computed(() => {
+    const active = editingRequest.value
+    if (!active) return null
+    return {
+      id: active.id,
+      text: active.text,
+      projectId: active.projectId,
+      attachments: active.attachmentItems ?? [],
+    }
+  })
+  const queueEdit = useQueueEditDraft({
+    baseDraftKey,
+    editingItem: editTarget,
+    isStillEditing: (id) => requests.queue.some((request) => request.id === id && request.editing),
+    onCancel: (id) => requests.cancelEdit(id),
+  })
+  const { draftKey, attachments: composerAttachments, cancelEdit: cancelQueueEdit } = queueEdit
   const draft = computed({
     get: () => draftsStore.getText(draftKey.value),
     set: (value: string) => draftsStore.setText(draftKey.value, value),
@@ -86,6 +110,22 @@ export function useComposerSubmit(scope: ComposerScope = 'bar', worktreePath?: (
       artifact: (id) => artifacts.documents.find((document) => document.id === id)?.title ?? null,
       group: (id) => artifacts.groups.find((group) => group.id === id)?.name ?? null,
     })
+    if (editingRequest.value) {
+      if (connection.checking || composerAttachments.saving.value) return
+      const active = editingRequest.value
+      const parsed = queueEdit.parsedFor(active.id)
+      const editKey = draftKey.value
+      const batch = composerAttachments.take(editKey)
+      const rebuilt = parsed ? rebuildQueueText(parsed, text) : text
+      if (rebuilt.trim() === '' && batch.ids.length === 0) {
+        composerAttachments.replace(batch.attachments, batch.projectId, editKey)
+        return
+      }
+      if (requests.saveEdit(active.id, rebuilt, batch.ids, batch.attachments)) {
+        queueEdit.clearEditDraft(active.id)
+      }
+      return
+    }
     if ((text === '' && composerAttachments.attachments.value.length === 0) || connection.checking || composerAttachments.saving.value) {
       return
     }
@@ -347,6 +387,7 @@ export function useComposerSubmit(scope: ComposerScope = 'bar', worktreePath?: (
         channelId: channelId ?? undefined,
         itemId: itemId ?? undefined,
         attachments: batch.ids,
+        attachmentItems: batch.attachments,
         attachmentsProjectId: batch.projectId,
         userAuthored: true,
         worktreePath: worktreePath?.(),
@@ -360,5 +401,5 @@ export function useComposerSubmit(scope: ComposerScope = 'bar', worktreePath?: (
     }
   }
 
-  return { draft, confirmed, deliveryMode, attachments: composerAttachments, isThreadDone, submit }
+  return { draft, confirmed, deliveryMode, attachments: composerAttachments, isThreadDone, editingRequest, cancelQueueEdit, submit }
 }

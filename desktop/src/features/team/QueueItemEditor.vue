@@ -1,29 +1,35 @@
 <script setup lang="ts">
-import { onMounted, ref } from 'vue'
+import { computed, onMounted, ref } from 'vue'
 import { useI18n } from 'vue-i18n'
-import { useRequests, type QueuedRequest } from './useRequests'
-import { splitPrototypeRequest } from './message/prototypeRequestBlock'
-import { splitVoiceCall } from './message/voiceCallBlock'
-import UiButton from '../../ui/UiButton.vue'
-
 import { INK_FOCUS_CLASSES } from '../../ui/handDrawn'
-const props = defineProps<{ request: QueuedRequest }>()
-const { t } = useI18n()
+import UiButton from '../../ui/UiButton.vue'
+import { parseEditableQueueText, rebuildQueueText } from './queueItemText'
 
-const requests = useRequests()
-const spoken = splitVoiceCall(props.request.text)
-const prototypeReq = splitPrototypeRequest(spoken.text)
-const text = ref(prototypeReq.text)
+const props = defineProps<{
+  text: string
+  allowEmpty?: boolean
+}>()
+
+const emit = defineEmits<{
+  save: [text: string]
+  cancel: []
+}>()
+
+const { t } = useI18n()
+const parsed = parseEditableQueueText(props.text)
+const draft = ref(parsed.text)
 const field = ref<HTMLTextAreaElement | null>(null)
+const canSave = computed(() => draft.value.trim() !== '' || props.allowEmpty === true || parsed.hasAttachments)
 
 onMounted(() => field.value?.focus())
 
 function save(): void {
-  requests.saveEdit(props.request.id, `${prototypeReq.prefix}${text.value}${prototypeReq.block}${spoken.block}`)
+  if (!canSave.value) return
+  emit('save', rebuildQueueText(parsed, draft.value))
 }
 
 function keep(): void {
-  requests.cancelEdit(props.request.id)
+  emit('cancel')
 }
 
 function onKeydown(event: KeyboardEvent): void {
@@ -42,15 +48,16 @@ function onKeydown(event: KeyboardEvent): void {
   <div class="flex flex-col gap-1.5">
     <textarea
       ref="field"
-      v-model="text"
+      v-model="draft"
       rows="2"
       :aria-label="t('team.queue.editorLabel')"
-      class="w-full resize-none rounded-md border border-line bg-surface-2 px-3 py-2 text-label text-ink outline-none" :class="INK_FOCUS_CLASSES"
+      class="w-full resize-none rounded-md border border-line bg-surface-2 px-3 py-2 text-label text-ink outline-none"
+      :class="INK_FOCUS_CLASSES"
       @keydown="onKeydown"
     />
     <div class="flex justify-end gap-1">
       <UiButton variant="quiet" size="sm" @press="keep">{{ t('team.queue.keep') }}</UiButton>
-      <UiButton variant="primary" size="sm" :disabled="text.trim() === ''" @press="save">{{ t('team.queue.save') }}</UiButton>
+      <UiButton variant="primary" size="sm" :disabled="!canSave" @press="save">{{ t('team.queue.save') }}</UiButton>
     </div>
   </div>
 </template>
