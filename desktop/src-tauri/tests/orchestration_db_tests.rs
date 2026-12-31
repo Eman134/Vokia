@@ -698,7 +698,7 @@ fn apagar_o_projeto_apaga_movimentos_e_pedidos_dele_e_mantem_a_orquestracao() {
     for id in [project, other] {
         t.db.record_handoff(id, &handoff_draft("item-1", "delegar"))
             .unwrap();
-        t.db.start_run(id, "lumen", "implementar", None, None, 1)
+        t.db.start_run(&crate::db::NewRun { project_id: id, agent: "lumen", request: "implementar", run_id: None, item_id: None, channel_id: None, started_at: 1 })
             .unwrap();
     }
 

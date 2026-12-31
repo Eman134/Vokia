@@ -44,6 +44,7 @@ impl RoomRole<'_> {
     }
 
     fn push_tools(&self, parts: &mut Vec<String>) {
+        parts.push(self.text("prompts.clearQuestionRule").to_string());
         let (tools_rule, decision_rule) = match self.tool_mode {
             ToolPromptMode::Mcp => ("prompts.toolsRule", "ephemeral.decisionToolRule"),
             ToolPromptMode::VokiaCli => ("prompts.toolsRuleVokiaCli", "ephemeral.decisionToolRuleVokiaCli"),

@@ -23,6 +23,7 @@ pub struct AppState {
     pub cache: Mutex<HashMap<i64, Cache>>,
     pub flow: Mutex<FlowQueue>,
     pub sessions: SessionPool,
+    pub steering: crate::orchestrator::steer_registry::SteerRegistry,
     pub archive: Mutex<Vec<TaskRecord>>,
     pub permissions: PermissionBroker,
     pub decisions: Mutex<HashMap<u64, PendingDecision>>,
@@ -416,10 +417,17 @@ impl FlowQueue {
     }
 
     pub fn defer_wake(&mut self, project_id: i64, leader_base: Agent, wake: DeferredWake) {
-        self.deferred_wakes
-            .entry((project_id, leader_base))
-            .or_default()
-            .push(wake);
+        let wakes = self.deferred_wakes.entry((project_id, leader_base)).or_default();
+        // Aviso mais recente da mesma instância de agente no mesmo card substitui o anterior,
+        // preservando entregas concorrentes de réplicas distintas (ex.: flint e flint#2).
+        if !wake.feedback && wake.item_id.is_some() {
+            wakes.retain(|existing| {
+                existing.feedback
+                    || existing.item_id != wake.item_id
+                    || existing.from_agent != wake.from_agent
+            });
+        }
+        wakes.push(wake);
     }
 
     pub fn take_deferred_wakes(

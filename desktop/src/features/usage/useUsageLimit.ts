@@ -127,7 +127,7 @@ export const useUsageLimit = defineStore('usageLimit', () => {
       actions: [
         ...targets.map((target, index) => ({
           id: `migrate:${target.preset.id}`,
-          label: t('usage.limit.continuingWith', { label: target.preset.label }),
+          label: t('usage.limit.continueWith', { label: target.preset.label }),
           primary: index === 0,
           run: () => migrateAndContinue(profile, target, event.runId, event.resetsAt),
         })),

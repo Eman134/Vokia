@@ -1,4 +1,4 @@
-use crate::db::Db;
+use crate::db::{Db, QueueScope};
 use crate::events::Agent;
 use crate::state::RequestContext;
 use std::path::PathBuf;
@@ -66,8 +66,9 @@ fn queued_requests_crud_and_reorder() {
     let listed = db.list_queued_requests().unwrap();
     assert_eq!(listed, vec![first.clone(), second.clone()]);
 
-    assert!(db.update_queued_request(first.id, "Primeiro editado").unwrap());
-    assert!(db.move_queued_request(second.id, "up").unwrap());
+    assert!(db.update_queued_request(first.id, "Primeiro editado", None).unwrap());
+    assert!(!db.move_queued_request(second.id, "up", QueueScope::Conversation).unwrap());
+    assert!(db.move_queued_request(second.id, "up", QueueScope::Project).unwrap());
 
     let reordered = db.list_queued_requests().unwrap();
     assert_eq!(reordered[0].id, second.id);

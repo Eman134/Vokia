@@ -15,9 +15,10 @@ pub(super) async fn fresh_reply(
     message: &str,
     console: &ConsoleSink<'_>,
     runtimes: &super::super::adapters::AdapterRuntimePool,
+    inbox: Option<&mut crate::steering::SteerInbox>,
 ) -> Result<Reply, ClaudeError> {
     call.adapter
-        .run_fresh(access, gate, pid, call, message, console, runtimes)
+        .run_fresh_with_steer(access, gate, pid, call, message, console, runtimes, inbox)
         .await
 }
 

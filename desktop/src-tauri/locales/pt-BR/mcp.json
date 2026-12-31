@@ -50,7 +50,7 @@
       "description": "Exclui o card após o usuário confirmar; etapas e plano ficam."
     },
     "request_decision": {
-      "description": "Pede decisão (title≤120, detail≤600, questions?). Planos: save_item_plan."
+      "description": "Pede decisão em linguagem clara, sem código (title≤120, detail≤600, questions?). Planos: save_item_plan."
     },
     "propose_request": {
       "description": "Sugere virar pedido no backlog (não bloqueia)."
@@ -84,7 +84,7 @@
       "description": "Lista passagens recentes entre agentes."
     },
     "post_channel_message": {
-      "description": "Posta mensagem em canal membro."
+      "description": "Posta mensagem em canal membro; não em sessão de card."
     },
     "memory_graph_query": {
       "description": "Consulta grafo de memória (2 saltos) por query/task."

@@ -1,4 +1,4 @@
-import type { RowIconKind } from './activitySummary'
+import { resolveAgentVisualState, VISUAL_STATE_PRECEDENCE, type AgentVisualState } from './agentVisualState'
 import type { AgentProfile } from './teamApi'
 
 export interface ActiveTurn {
@@ -11,8 +11,25 @@ export interface ActiveTurn {
   channelId: number | null
   roomId: string | null
   stepLabel: string | null
-  stepIcon?: RowIconKind | null
   state: 'sending' | 'thinking' | 'waiting'
+  visualState?: AgentVisualState
+}
+
+export function visualOfTurn(turn: ActiveTurn): AgentVisualState {
+  return turn.visualState ?? resolveAgentVisualState({ state: turn.state, agentName: turn.agentName })
+}
+
+export function pickPrimaryTurn(turns: readonly ActiveTurn[]): ActiveTurn | null {
+  let winner: ActiveTurn | null = null
+  let winnerRank = VISUAL_STATE_PRECEDENCE.length + 1
+  for (const turn of turns) {
+    const rank = turn.visualState ? VISUAL_STATE_PRECEDENCE.indexOf(turn.visualState.kind) : VISUAL_STATE_PRECEDENCE.length
+    if (rank >= 0 && rank < winnerRank) {
+      winner = turn
+      winnerRank = rank
+    }
+  }
+  return winner
 }
 
 // Um turno por agente, preferindo o que está trabalhando. Quem só espera vem primeiro, para ficar por baixo na pilha.

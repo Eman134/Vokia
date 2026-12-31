@@ -125,7 +125,6 @@
     "archivedChannels": "Arquivados ({count})",
     "needsYou": "Precisa de você",
     "unread": "Não lida",
-    "agentWorking": "Agente trabalhando",
     "needsYouCount": "{count} precisa de você | {count} precisam de você",
     "runningCount": "{count} em execução",
     "empty": "Nenhuma thread por aqui.",

@@ -11,7 +11,7 @@ use super::orchestration::ensure_project;
 
 const AGENT_COLUMNS: &str = "id, name, role, role_id, avatar, cli, model, model_tier, \
     reasoning_effort, follow_default_llm, fallback, command, builtin, extra_instructions, \
-    title, description, chat_color, extra_dirs, notification_mode, backup_mode";
+    title, description, chat_color, extra_dirs, notification_mode, backup_mode, economy_model";
 
 // Ids de agente não aceitam hífen; o elenco geral ocupa o id mesmo sem registro no projeto, pela posição.
 const AGENT_ID: FreeId = FreeId::joined(
@@ -29,6 +29,8 @@ fn agent_from_row(row: &Row<'_>) -> rusqlite::Result<AgentProfile> {
     let fallback: Vec<LlmTarget> = serde_json::from_str(&fallback_raw).unwrap_or_default();
     let extra_dirs_raw: String = row.get(17)?;
     let extra_dirs: Vec<String> = serde_json::from_str(&extra_dirs_raw).unwrap_or_default();
+    let economy_model_raw: Option<String> = row.get(20)?;
+    let economy_model: Option<LlmTarget> = economy_model_raw.and_then(|raw| serde_json::from_str(&raw).ok());
     let follow_int: i64 = row.get(9)?;
     let builtin_int: i64 = row.get(12)?;
     Ok(AgentProfile {
@@ -43,6 +45,7 @@ fn agent_from_row(row: &Row<'_>) -> rusqlite::Result<AgentProfile> {
         reasoning_effort: row.get(8)?,
         follow_default_llm: follow_int != 0,
         fallback,
+        economy_model,
         command: row.get(11)?,
         builtin: builtin_int != 0,
         extra_instructions: row.get(13)?,
@@ -102,11 +105,13 @@ pub(in crate::db) fn insert_or_update_agent_row(
     let fallback_json = serde_json::to_string(&profile.fallback).unwrap_or_else(|_| "[]".into());
     let extra_dirs_json =
         serde_json::to_string(&profile.extra_dirs).unwrap_or_else(|_| "[]".into());
+    let economy_model_json = profile.economy_model.as_ref().and_then(|target| serde_json::to_string(target).ok());
     conn.execute(
         "INSERT INTO project_agents (project_id, id, name, role, role_id, avatar, cli, model, \
             model_tier, reasoning_effort, follow_default_llm, fallback, command, builtin, \
-            extra_instructions, title, description, chat_color, extra_dirs, notification_mode, backup_mode) \
-         VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9, ?10, ?11, ?12, ?13, ?14, ?15, ?16, ?17, ?18, ?19, ?20, ?21) \
+            extra_instructions, title, description, chat_color, extra_dirs, notification_mode, backup_mode, \
+            economy_model) \
+         VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9, ?10, ?11, ?12, ?13, ?14, ?15, ?16, ?17, ?18, ?19, ?20, ?21, ?22) \
          ON CONFLICT (project_id, id) DO UPDATE SET \
             name = excluded.name, role = excluded.role, role_id = excluded.role_id, \
             avatar = excluded.avatar, cli = excluded.cli, model = excluded.model, \
@@ -116,7 +121,7 @@ pub(in crate::db) fn insert_or_update_agent_row(
             extra_instructions = excluded.extra_instructions, title = excluded.title, \
             description = excluded.description, chat_color = excluded.chat_color, \
             extra_dirs = excluded.extra_dirs, notification_mode = excluded.notification_mode, \
-            backup_mode = excluded.backup_mode, \
+            backup_mode = excluded.backup_mode, economy_model = excluded.economy_model, \
             updated_at = CAST(unixepoch('subsec') * 1000 AS INTEGER)",
         params![
             project_id,
@@ -140,6 +145,7 @@ pub(in crate::db) fn insert_or_update_agent_row(
             extra_dirs_json,
             profile.notification_mode.as_deref().unwrap_or("default"),
             profile.backup_mode.as_deref().unwrap_or("global"),
+            economy_model_json,
         ],
     )?;
     Ok(())

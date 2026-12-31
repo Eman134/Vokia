@@ -36,7 +36,8 @@ const openChannel = (target, projectId) => evaluate(`${STORE('workHub')}.openCha
 const openRoom = (id) => evaluate(`${STORE('navigation')}.openRoom(${JSON.stringify(id)})`)
 const rowWorking = (title) =>
   evaluate(`[...document.querySelectorAll('${testId('sidebar-thread')}')].some((row) => row.innerText.includes(${JSON.stringify(title)}) && (row.querySelector('${testId('sidebar-thread-working')}') || row.parentElement.querySelector('${testId('sidebar-thread-working')}')) !== null)`)
-const speakers = () => evaluate(`[...document.querySelectorAll('${testId('ephemeral-agent-responding')}')].map((block) => block.getAttribute('aria-label'))`)
+const speakers = () =>
+  evaluate(`[...document.querySelectorAll('${testId('ephemeral-agent-responding')}')].map((block) => block.querySelector('.font-semibold').textContent.trim() + ' · ' + block.querySelector('${testId('ephemeral-agent-status-label')}').textContent.trim())`)
 
 async function inChannels(projectId, channelId, expected, label) {
   for (const [name, target] of [['#geral', 'geral'], ['#dev', channelId]]) {

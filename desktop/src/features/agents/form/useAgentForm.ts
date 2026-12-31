@@ -77,6 +77,7 @@ export function useAgentForm(agent: AgentProfile | undefined) {
       command: choice.command.value.trim(),
       followDefaultLlm: choice.followDefaultLlm.value,
       fallback,
+      economyModel: choice.economyModel.value,
       title: title.value.trim() || null,
       description: description.value.trim() || null,
       chatColor: agent?.chatColor ?? null,
@@ -96,6 +97,7 @@ export function useAgentForm(agent: AgentProfile | undefined) {
         reasoningEffort: choice.effectiveEffort.value,
         fallback,
         followDefaultLlm: choice.followDefaultLlm.value,
+        economyModel: choice.economyModel.value,
       })
     }
     return agent ? roster.update(agent.id, draft(fallback)) : roster.create(draft(fallback))

@@ -1,16 +1,23 @@
 <script setup lang="ts">
 import { computed } from 'vue'
 import { useI18n } from 'vue-i18n'
+import UiStateGlyph from '../../ui/UiStateGlyph.vue'
 import { useProjects } from '../projects/useProjects'
 import AgentPortrait from '../team/AgentPortrait.vue'
+import { resolveAgentVisualState, type AgentVisualState } from '../team/agentVisualState'
 import type { Agent, VokiaBatchProgress } from '../team/events'
+import { useActiveTurns } from '../team/useActiveTurns'
 import { useRoster } from '../team/useRoster'
 import { batchKey, useOrchestration } from './useOrchestration'
+
+const HEADER_GLYPH_SIZE = 16
+const ROW_GLYPH_SIZE = 13
 
 const { t } = useI18n()
 const orchestration = useOrchestration()
 const projects = useProjects()
 const roster = useRoster()
+const activeTurns = useActiveTurns()
 
 const openBatches = computed(() =>
   [...orchestration.batches.values()].filter((batch) => batch.projectId === projects.selected?.id),
@@ -20,6 +27,7 @@ interface BatchStepRow {
   agent: Agent
   name: string
   status: 'returned' | 'running' | 'pending'
+  visual?: AgentVisualState
 }
 
 function stepRows(batch: VokiaBatchProgress): BatchStepRow[] {
@@ -32,11 +40,14 @@ function stepRows(batch: VokiaBatchProgress): BatchStepRow[] {
       : runningSet.has(agent)
         ? 'running'
         : 'pending'
-    return {
-      agent,
-      name: roster.nameOf(agent),
-      status,
-    }
+    const name = roster.nameOf(agent)
+    const visual =
+      status === 'running'
+        ? (activeTurns.turns.find(
+            (entry) => entry.kind === 'project' && entry.projectId === batch.projectId && entry.agentId === agent,
+          )?.visualState ?? resolveAgentVisualState({ state: 'thinking', agentName: name }))
+        : undefined
+    return { agent, name, status, visual }
   })
 }
 
@@ -58,8 +69,15 @@ function isComplete(batch: VokiaBatchProgress): boolean {
       class="flex flex-col gap-2"
     >
       <div class="flex items-center justify-between gap-2">
-        <span class="text-caption font-semibold text-ink">
-          {{ t('orchestration.batch.delegatedBy', { name: roster.nameOf(batch.leader) }) }}
+        <span class="flex min-w-0 items-center gap-1.5 text-caption font-semibold text-ink">
+          <UiStateGlyph
+            :state="isComplete(batch) ? 'back' : 'waitTeam'"
+            :tone="isComplete(batch) ? 'ok' : 'muted'"
+            :wait-done="batch.returned"
+            :wait-total="batch.total"
+            :size="HEADER_GLYPH_SIZE"
+          />
+          <span class="truncate">{{ t('orchestration.batch.delegatedBy', { name: roster.nameOf(batch.leader) }) }}</span>
         </span>
         <span class="rounded-full bg-surface-2 px-2 py-0.5 text-tiny font-medium text-muted tabular-nums">
           {{ t('orchestration.batch.returnedCount', { returned: batch.returned, total: batch.total }) }}
@@ -78,21 +96,31 @@ function isComplete(batch: VokiaBatchProgress): boolean {
           </span>
           <span
             v-if="row.status === 'returned'"
-            class="shrink-0 text-tiny font-semibold text-ok"
+            class="inline-flex shrink-0 items-center gap-1 text-tiny font-semibold text-ok"
           >
-            ✓ {{ t('orchestration.batch.returned') }}
+            <UiStateGlyph state="done" tone="ok" :size="ROW_GLYPH_SIZE" still />
+            {{ t('orchestration.batch.returned') }}
           </span>
           <span
-            v-else-if="row.status === 'running'"
-            class="shrink-0 motion-safe:animate-pulse text-tiny font-semibold text-accent"
+            v-else-if="row.status === 'running' && row.visual"
+            class="inline-flex shrink-0 items-center gap-1 text-tiny font-semibold text-accent"
           >
-            ● {{ t('orchestration.batch.running') }}
+            <UiStateGlyph
+              :state="row.visual.glyph"
+              :tone="row.visual.tone"
+              :still="row.visual.still"
+              :wait-done="row.visual.waitDone"
+              :wait-total="row.visual.waitTotal"
+              :size="ROW_GLYPH_SIZE"
+            />
+            {{ t('orchestration.batch.running') }}
           </span>
           <span
             v-else
-            class="shrink-0 text-tiny text-muted"
+            class="inline-flex shrink-0 items-center gap-1 text-tiny text-muted"
           >
-            ○ {{ t('orchestration.batch.pending') }}
+            <UiStateGlyph state="queue" tone="muted" :size="ROW_GLYPH_SIZE" still />
+            {{ t('orchestration.batch.pending') }}
           </span>
         </li>
       </ul>

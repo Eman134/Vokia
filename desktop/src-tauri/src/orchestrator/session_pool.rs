@@ -165,15 +165,6 @@ impl SessionPool {
             .await;
     }
 
-    // Entrega correção de rumo (steering) diretamente ao turno ativo quando o provedor suporta.
-    pub(crate) async fn steer_active_turn(
-        &self,
-        key: &SessionKey,
-        message: &str,
-    ) -> Result<bool, FlowError> {
-        self.adapters.steer_turn(key, message).await
-    }
-
     pub(super) fn stop_epoch(&self, key: &SessionKey) -> u64 {
         self.slot(key.clone()).stops.load(Ordering::SeqCst)
     }

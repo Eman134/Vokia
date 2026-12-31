@@ -354,6 +354,7 @@ impl CodexTurnCollector {
                 thought_tokens,
                 cost_usd: None,
                 is_fallback: None,
+                economy_mode: None,
                 context_tokens: self.context_tokens,
                 context_window: self.context_window,
                 ..TurnUsage::default()
@@ -414,6 +415,7 @@ impl CodexTurnCollector {
                 thought_tokens: (d_thought > 0).then_some(d_thought),
                 cost_usd: None,
                 is_fallback: None,
+                economy_mode: None,
                 context_tokens: self.context_tokens,
                 context_window: self.context_window,
                 ..TurnUsage::default()

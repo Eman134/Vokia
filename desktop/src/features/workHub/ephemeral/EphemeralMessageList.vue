@@ -15,6 +15,7 @@ import DayDivider from '../../team/message/DayDivider.vue'
 import { splitPrototypeRequest, withoutPrototypeTargets } from '../../team/message/prototypeRequestBlock'
 import PrototypeRequestChip from '../../team/message/PrototypeRequestChip.vue'
 import { splitVoiceCall, withoutVoiceCall } from '../../team/message/voiceCallBlock'
+import EconomyModeIcon from '../../team/message/EconomyModeIcon.vue'
 import FallbackBadge from '../../team/message/FallbackBadge.vue'
 import VoiceCallDivider from '../../team/message/VoiceCallDivider.vue'
 import TurnUsageNotices from '../../team/message/TurnUsageNotices.vue'
@@ -33,6 +34,7 @@ import EphemeralPendingBlock from './EphemeralPendingBlock.vue'
 import EphemeralQueuedList from './EphemeralQueuedList.vue'
 import EphemeralSenderAvatar from './EphemeralSenderAvatar.vue'
 import { roomProviderLabel } from './roomTurnTarget'
+import { useEphemeral } from './useEphemeral'
 import UserReplyNote from './UserReplyNote.vue'
 import {
   parseEphemeralActivity,
@@ -74,6 +76,7 @@ const { t } = useI18n()
 const roster = useRoster()
 const feed = useFeed()
 const decisions = useDecisions()
+const ephemeral = useEphemeral()
 const now = useMinuteClock()
 const days = computed(() => dayBreaks(props.messages, (msg) => msg.id, (msg) => toMs(msg.createdAt)))
 const speaking = computed(() => (props.pendingTurn ? speakingTurns(props.pendingTurn) : []))
@@ -296,8 +299,9 @@ const roomDecisions = computed(() =>
             <span class="text-control font-semibold text-ink">{{ senderDisplayName(msg) }}</span>
             <span v-if="agentRoleOf(msg.fromAgent)" class="text-small text-muted">{{ agentRoleOf(msg.fromAgent) }}</span>
             <span v-if="msg.createdAt" class="text-tiny tabular-nums text-faint">{{ formatMsgTime(msg.createdAt) }}</span>
-            <span v-if="senderUsageModel(msg)" class="text-small text-muted">
-              · {{ senderUsageModel(msg) }}
+            <span v-if="senderUsageModel(msg)" class="inline-flex items-center gap-1 text-small text-muted">
+              <span>· {{ senderUsageModel(msg) }}</span>
+              <EconomyModeIcon :active="parsedUsages.get(msg.id)?.economyMode" />
             </span>
             <FallbackBadge :message="toVokiaMessage(msg)" />
             <span
@@ -416,6 +420,9 @@ const roomDecisions = computed(() =>
       :sending-id="sendingQueuedId"
       @send-now="emit('sendQueuedNow', $event)"
       @remove="emit('removeQueued', $event)"
+      @start-edit="ephemeral.startEditQueuedMessage(roomId, $event)"
+      @cancel-edit="ephemeral.cancelEditQueuedMessage(roomId, $event)"
+      @move="(id, direction) => ephemeral.moveQueuedMessage(roomId, id, direction)"
     />
 
     <EphemeralErrorBanner v-if="turnError" :message="turnError" @dismiss="emit('dismissError')" />

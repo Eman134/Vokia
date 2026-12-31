@@ -646,6 +646,7 @@
       "renewedText": "{provider} em {percent}% da janela {window}."
     },
     "limit": {
+      "continueWith": "Continuar com {label}",
       "continuingWith": "Continuando temporariamente com {label}",
       "exhaustedTitle": "Limite esgotado",
       "resetsWhen": "O limite volta {when}.",
@@ -803,6 +804,7 @@
     "listLabel": "Nível de consumo",
     "badge": "Econômico",
     "badgeTitle": "Modo econômico ligado: poupa cota dos planos",
+    "messageIconLabel": "Modo econômico ativo",
     "readError": "Não foi possível ler o modo econômico: {error}",
     "saveError": "Não foi possível salvar o modo econômico: {error}",
     "enabledConfirm": "Modo econômico ligado",

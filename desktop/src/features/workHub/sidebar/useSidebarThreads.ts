@@ -1,13 +1,24 @@
 import { computed } from 'vue'
 import { defineStore } from 'pinia'
+import { t } from '../../../i18n'
 import { GENERAL_CHANNEL_ID, GENERAL_CHANNEL_NAME } from '../../channels/channelRouting'
 import { useUnread } from '../../channels/useUnread'
 import { belongsToThread } from '../../decisions/decisionThread'
 import { useAttention } from '../../decisions/useAttention'
+import { useDecisions } from '../../decisions/useDecisions'
 import { sortProjects } from '../../projects/projectOrder'
 import type { Project } from '../../projects/projectsApi'
 import { useProjects } from '../../projects/useProjects'
+import { pickPrimaryTurn } from '../../team/activeTurnsModel'
+import {
+  pickHighestPrecedenceVisualState,
+  resolveAgentVisualState,
+  resolveTurnStatusText,
+  type AgentVisualState,
+} from '../../team/agentVisualState'
+import { useActiveTurns } from '../../team/useActiveTurns'
 import { useFeed } from '../../team/useFeed'
+import { useRoster } from '../../team/useRoster'
 import { usePtyTerminals } from '../../terminal/usePtyTerminals'
 import type { EphemeralRoom, GlobalActiveThread } from '../ephemeral/ephemeralApi'
 import { useEphemeral } from '../ephemeral/useEphemeral'
@@ -46,6 +57,11 @@ export interface SidebarChannelEntry extends Omit<EntryBase, 'status'> {
 }
 export type RecentEntry = SidebarEntry | SidebarChannelEntry
 
+export interface SidebarEntryStatus {
+  visual: AgentVisualState
+  text: string
+}
+
 export interface SidebarSection<Entry = SidebarEntry> {
   id: string
   project: Project | null
@@ -60,17 +76,16 @@ function byRecency(a: RecentEntry, b: RecentEntry): number {
   return b.lastActivityAt - a.lastActivityAt
 }
 
-function byStatusThenRecency(a: SidebarEntry, b: SidebarEntry): number {
-  return THREAD_STATUSES.indexOf(a.status) - THREAD_STATUSES.indexOf(b.status) || byRecency(a, b)
-}
-
 export const useSidebarThreads = defineStore('sidebarThreads', () => {
   const projects = useProjects()
   const workHub = useWorkHub()
   const ephemeral = useEphemeral()
   const unread = useUnread()
   const attention = useAttention()
+  const decisions = useDecisions()
+  const activeTurns = useActiveTurns()
   const feed = useFeed()
+  const roster = useRoster()
   const scope = useSidebarScope()
   const terminals = usePtyTerminals()
 
@@ -203,7 +218,7 @@ export const useSidebarThreads = defineStore('sidebarThreads', () => {
     const id = project === null ? NO_PROJECT_SECTION : `project:${project.id}`
     const list = entries.value
       .filter((entry) => entry.projectId === (project?.id ?? null) && !entry.pinned && entry.status !== 'done' && matchesFilter(entry))
-      .sort(byStatusThenRecency)
+      .sort(byRecency)
     const visible = limited(list, id, single ? PROJECT_LIMIT : ALL_PROJECTS_LIMIT, true)
     const busy = list.some((entry) => entry.needsYou || entry.current || entry.status === 'in-progress')
     return {
@@ -244,6 +259,80 @@ export const useSidebarThreads = defineStore('sidebarThreads', () => {
     return workHub.threads.filter((thread) => thread.statusGroup === 'in-progress' && (projectId === undefined || thread.projectId === projectId)).length
   }
 
+  function statusOf(entry: SidebarEntry): SidebarEntryStatus | null {
+    if (entry.kind === 'room') {
+      const roomTurns = activeTurns.turns.filter(
+        (turn) => turn.kind === 'ephemeral' && turn.roomId === entry.room.id && turn.visualState,
+      )
+      const primary = pickPrimaryTurn(roomTurns)
+      if (primary?.visualState) {
+        return { visual: primary.visualState, text: primary.stepLabel ?? resolveTurnStatusText(primary.visualState, t) }
+      }
+      if (ephemeral.isSending(entry.room.id)) {
+        const visual = resolveAgentVisualState({ state: 'sending' })
+        return { visual, text: resolveTurnStatusText(visual, t) }
+      }
+      if (entry.needsYou) {
+        const perm = feed.permissions.find((permission) => permission.roomId === entry.room.id)
+        const visual = perm
+          ? resolveAgentVisualState({ state: 'waiting', needsPermission: true, agentName: roster.nameOf(perm.agent) })
+          : resolveAgentVisualState({
+              state: 'waiting',
+              needsDecision: true,
+              decisionKind: decisions.pending.find((decision) => decision.roomId === entry.room.id)?.kind,
+            })
+        return { visual, text: resolveTurnStatusText(visual, t) }
+      }
+      return null
+    }
+
+    const { projectId, itemId } = entry.thread
+    const threadTurns = activeTurns.turns.filter(
+      (turn) =>
+        turn.kind === 'project' &&
+        turn.projectId === projectId &&
+        turn.itemId !== null &&
+        belongsToThread(turn.itemId, itemId) &&
+        turn.visualState,
+    )
+    const primary = pickPrimaryTurn(threadTurns)
+    const primaryStatus = primary?.visualState
+      ? { visual: primary.visualState, text: primary.stepLabel ?? resolveTurnStatusText(primary.visualState, t) }
+      : null
+    let needsYouStatus: { visual: AgentVisualState; text: string } | null = null
+    if (entry.needsYou) {
+      const perm = feed.permissions.find(
+        (permission) =>
+          !permission.roomId &&
+          (permission.projectId === null || permission.projectId === projectId) &&
+          permission.itemId !== undefined &&
+          belongsToThread(permission.itemId, itemId),
+      )
+      const dec = perm
+        ? undefined
+        : decisions.pending.find(
+            (decision) =>
+              !decision.roomId &&
+              (decision.projectId === null || decision.projectId === projectId) &&
+              decision.itemId !== null &&
+              belongsToThread(decision.itemId, itemId),
+          )
+      const visual = perm
+        ? resolveAgentVisualState({ state: 'waiting', needsPermission: true, agentName: roster.nameOf(perm.agent) })
+        : resolveAgentVisualState({ state: 'waiting', needsDecision: true, decisionKind: dec?.kind })
+      needsYouStatus = { visual, text: resolveTurnStatusText(visual, t) }
+    }
+    if (primaryStatus && needsYouStatus) {
+      const winner = pickHighestPrecedenceVisualState([primaryStatus.visual, needsYouStatus.visual])
+      return winner === needsYouStatus.visual ? needsYouStatus : primaryStatus
+    }
+    return primaryStatus ?? needsYouStatus
+  }
+
+  function visualStateOf(entry: SidebarEntry): AgentVisualState | null {
+    return statusOf(entry)?.visual ?? null
+  }
+
   // Turno de agente em andamento agora, não a coluna do card. Fica fora de `entries` para não refazer as listas a cada trecho da resposta.
   function isWorking(entry: SidebarEntry): boolean {
     if (entry.kind === 'room') return ephemeral.isSending(entry.room.id)
@@ -264,5 +353,5 @@ export const useSidebarThreads = defineStore('sidebarThreads', () => {
     else void workHub.openRoom(entry.room.id, entry.room.projectId)
   }
 
-  return { entries, hasUnread, orderedProjects, statusCounts, pinned, recent, sections, done, runningCount, isWorking, open }
+  return { entries, hasUnread, orderedProjects, statusCounts, pinned, recent, sections, done, runningCount, isWorking, statusOf, visualStateOf, open }
 })

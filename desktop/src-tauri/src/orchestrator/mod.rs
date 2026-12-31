@@ -21,7 +21,6 @@ mod emit;
 pub(crate) mod ephemeral_context;
 pub(crate) mod ephemeral_decision;
 pub(crate) mod ephemeral_direct;
-pub(crate) mod ephemeral_segment;
 mod ephemeral_session;
 pub(crate) mod instruction_excerpt;
 pub(crate) mod project_instructions;
@@ -29,9 +28,12 @@ pub(crate) mod ephemeral_delegation_gate;
 mod ephemeral_llm;
 pub(crate) mod ephemeral_prompt;
 pub(crate) mod ephemeral_progress;
+mod progress_recorder;
 mod ephemeral_role;
 pub(crate) mod ephemeral_routing;
 pub(crate) mod ephemeral_runtime;
+pub(crate) mod steer_registry;
+pub(crate) mod turn_segment;
 pub(crate) mod ephemeral_turn;
 mod error;
 pub(crate) mod fallback;
@@ -82,7 +84,7 @@ pub(crate) use flow::answer_decision;
 pub(crate) use flow::is_project_worktree;
 pub use shutdown::graceful_shutdown;
 pub(crate) use flow::{
-    handle_request_from, publish_plan_stage_change, schedule_done_cleanup,
+    clear_obsolete_card_wakes, handle_request_from, publish_plan_stage_change, schedule_done_cleanup,
     spawn_dead_worktree_sweeper, spawn_delegation_watchdog,
 };
 pub(crate) use memory_review::{

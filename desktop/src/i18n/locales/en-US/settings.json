@@ -646,6 +646,7 @@
       "renewedText": "{provider} at {percent}% of the {window} window."
     },
     "limit": {
+      "continueWith": "Continue with {label}",
       "continuingWith": "Temporarily continuing with {label}",
       "exhaustedTitle": "Limit reached",
       "resetsWhen": "Limit resets {when}.",
@@ -803,6 +804,7 @@
     "listLabel": "Usage level",
     "badge": "Economy",
     "badgeTitle": "Economy mode is on: it saves plan quota",
+    "messageIconLabel": "Economy mode active",
     "readError": "Could not read economy mode: {error}",
     "saveError": "Could not save economy mode: {error}",
     "enabledConfirm": "Economy mode on",

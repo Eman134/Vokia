@@ -106,6 +106,10 @@ impl EconomyConfig {
         self.max_instances.map_or(configured, |cap| configured.min(cap)).max(1)
     }
 
+    pub fn has_rule_for(&self, agent: &Agent) -> bool {
+        self.rule_for(agent).is_some()
+    }
+
     fn rule_for(&self, agent: &Agent) -> Option<&AgentEconomy> {
         let id = agent.as_str();
         self.agents.get(replica_of(id).map_or(id, |(base, _)| base))

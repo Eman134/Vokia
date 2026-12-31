@@ -87,10 +87,12 @@ onUnmounted(() => window.removeEventListener('keydown', onKeydown))
             :key="action.id"
             :variant="action.primary ? 'primary' : 'quiet'"
             size="sm"
+            class="max-w-full"
+            :title="action.label"
             :disabled="action.disabled"
             @press="store.act(item.id, action.id)"
           >
-            {{ action.label }}
+            <span class="truncate">{{ action.label }}</span>
           </UiButton>
         </div>
       </div>

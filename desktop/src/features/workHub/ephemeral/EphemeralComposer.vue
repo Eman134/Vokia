@@ -17,6 +17,7 @@ import HighlightSegments from '../../team/composer/HighlightSegments.vue'
 import DropPreview from '../../team/conversationComposer/DropPreview.vue'
 import FileMentionMenu from '../../team/conversationComposer/FileMentionMenu.vue'
 import MentionMenu from '../../team/MentionMenu.vue'
+import QueueEditBanner from '../../team/QueueEditBanner.vue'
 import QuoteMention from '../../team/QuoteMention.vue'
 import TaskMentionMenu from '../../team/TaskMentionMenu.vue'
 import MicrophoneButton from '../../transcription/MicrophoneButton.vue'
@@ -142,6 +143,7 @@ defineExpose({ inputEl, mirrorEl })
     </template>
 
     <template #chips>
+      <QueueEditBanner v-if="composer.editingQueued.value" @cancel="composer.cancelQueueEdit()" />
       <QuoteMention
         v-if="pendingQuote"
         :author="pendingQuote.author"

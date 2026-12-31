@@ -283,6 +283,7 @@ pub(in crate::commands::dispatcher) fn schema_update_queued_request(_locale: Loc
         json!({
             "id": { "type": "integer" },
             "text": { "type": "string" },
+            "attachments": { "type": ["array", "null"], "items": { "type": "string" } },
         }),
         &["id", "text"],
     )
@@ -293,6 +294,7 @@ pub(in crate::commands::dispatcher) fn schema_move_queued_request(_locale: Local
         json!({
             "id": { "type": "integer" },
             "direction": { "type": "string" },
+            "scope": { "type": ["string", "null"], "enum": ["project", "conversation", null] },
         }),
         &["id", "direction"],
     )
@@ -397,6 +399,7 @@ pub(in crate::commands::dispatcher) fn schema_request_target(_locale: Locale) ->
             "projectId": { "type": "integer" },
             "to": { "type": "string" },
             "itemId": { "type": ["string", "null"] },
+            "channelId": { "type": ["integer", "null"] },
         }),
         &["projectId", "to"],
     )

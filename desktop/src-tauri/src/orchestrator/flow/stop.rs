@@ -8,6 +8,7 @@ use crate::session_key::SessionKey;
 use crate::state::{AppState, DeferredSettlement};
 
 use super::super::emit::{emit_backlog_changed, emit_feed_note_scoped, emit_state, now_millis, reconcile_waiting};
+use super::super::ephemeral_progress::publish_unfinished_turn;
 use super::super::error::{FlowError, RequestOutcome};
 use super::super::{decision_store, task_card};
 use super::batch::{
@@ -30,6 +31,72 @@ fn remove_flow_jobs(app: &AppHandle, ids: Vec<i64>) {
             let _ = db.remove_flow_job(id);
         }
     }
+}
+
+// Quando um card vai para revisão ou é concluído, avisos internos antigos de delegação na fila não devem
+// acordar o líder de novo em turnos redundantes; pedidos escritos pelo usuário permanecem intactos.
+pub(crate) fn clear_obsolete_card_wakes(
+    app: &AppHandle,
+    state: &AppState,
+    project_id: i64,
+    item_id: &str,
+) {
+    let mut removed_db_ids = Vec::new();
+    let mut settlements = Vec::new();
+    if let Ok(mut flow) = state.flow.lock() {
+        flow.take_deferred_wakes(|pid, wake| {
+            pid == project_id && !wake.feedback && wake.item_id.as_deref() == Some(item_id)
+        });
+        let (removed_held, kept_held): (Vec<_>, Vec<_>) = std::mem::take(&mut flow.held_requests)
+            .into_iter()
+            .partition(|request| {
+                request.project_id == project_id
+                    && request.context.item_id.as_deref() == Some(item_id)
+                    && request.context.silent
+                    && !request.context.user_authored
+                    && !request.context.feedback
+            });
+        flow.held_requests = kept_held;
+        for request in removed_held {
+            if let Some(run_id) = request.context.run_id {
+                upsert_deferred(
+                    &mut settlements,
+                    DeferredSettlement {
+                        run_id,
+                        project_id,
+                        outcome: RequestOutcome::Finished,
+                    },
+                );
+            }
+        }
+        for (key, deque) in flow.pending.iter_mut() {
+            if key.project_id != project_id {
+                continue;
+            }
+            let (removed, kept) = std::mem::take(deque).into_iter().partition::<Vec<_>, _>(|job| {
+                job.context.item_id.as_deref() == Some(item_id)
+                    && job.context.silent
+                    && !job.context.user_authored
+                    && !job.context.feedback
+            });
+            *deque = kept.into_iter().collect();
+            for job in removed {
+                removed_db_ids.extend(job.db_id);
+                if let Some(run_id) = job.context.run_id {
+                    upsert_deferred(
+                        &mut settlements,
+                        DeferredSettlement {
+                            run_id,
+                            project_id,
+                            outcome: RequestOutcome::Finished,
+                        },
+                    );
+                }
+            }
+        }
+    }
+    remove_flow_jobs(app, removed_db_ids);
+    let _ = emit_settlements(app, settlements);
 }
 
 pub(super) fn abandon_pre_flow(
@@ -122,7 +189,8 @@ pub(crate) async fn stop_task_flow(
     };
     for key in &active_keys {
         state.continuations.cancel_agent(project_id, &key.agent);
-        let _ = state.sessions.interrupt_turn(key).await;
+        interrupt_keeping_segment(app, state, key).await;
+        let _ = emit_state(app, project_id, key.agent.clone(), AgentState::Idle, Some(item_id));
     }
     if let Ok(mut decisions) = state.decisions.lock() {
         decisions.retain(|_, d| !(d.project_id == project_id && d.item_id.as_deref() == Some(item_id)));
@@ -196,6 +264,19 @@ fn collect_and_clear_waiters(
     sweep.waiters
 }
 
+// Interrompe o turno e deixa na conversa o que o agente já tinha escrito.
+async fn interrupt_keeping_segment(app: &AppHandle, state: &AppState, key: &SessionKey) -> bool {
+    // Capturados antes de interromper: o turno sai do registro assim que morre.
+    let live = state.steering.team_segments(key.project_id, &key.agent);
+    let interrupted = state.sessions.interrupt_turn(key).await.unwrap_or(false);
+    if let Some(db) = app.state::<DbState>().db() {
+        for segment in &live {
+            publish_unfinished_turn(app, db, segment);
+        }
+    }
+    interrupted
+}
+
 async fn stop_single_agent_turn(
     app: &AppHandle,
     state: &AppState,
@@ -209,7 +290,7 @@ async fn stop_single_agent_turn(
         project_id,
         agent: agent.clone(),
     };
-    let interrupted = state.sessions.interrupt_turn(&key).await.unwrap_or(false);
+    let interrupted = interrupt_keeping_segment(app, state, &key).await;
     let (active_item, active_channel) = state
         .flow
         .lock()

@@ -1,5 +1,16 @@
 import type { AvatarExpression } from '../identities/avatarProfiles'
+import {
+  resolveAgentVisualState,
+  type AgentVisualState,
+  type AgentVisualStateInput,
+} from './agentVisualState'
 import type { AgentState } from './events'
+
+export {
+  resolveAgentVisualState,
+  type AgentVisualState,
+  type AgentVisualStateInput,
+}
 
 export type AgentEmotion = 'base' | 'pensando' | 'atento' | 'sonolento' | 'preocupado' | 'comemorando'
 
@@ -11,14 +22,23 @@ export interface AgentEmotionInput {
   justFinished: boolean
 }
 
+const VISUAL_TO_EMOTION: Record<AgentVisualState['kind'], AgentEmotion> = {
+  paused: 'sonolento',
+  error: 'preocupado',
+  permission: 'atento',
+  decision: 'atento',
+  stalled: 'preocupado',
+  tool: 'pensando',
+  responding: 'pensando',
+  thinking: 'pensando',
+  sending: 'pensando',
+  waiting: 'atento',
+  done: 'comemorando',
+  idle: 'base',
+}
+
 export function resolveAgentEmotion(input: AgentEmotionInput): AgentEmotion {
-  if (input.paused) return 'sonolento'
-  if (input.hasError) return 'preocupado'
-  if (input.needsUser) return 'atento'
-  if (input.state === 'thinking' || input.state === 'sending') return 'pensando'
-  if (input.state === 'waiting') return 'atento'
-  if (input.justFinished) return 'comemorando'
-  return 'base'
+  return VISUAL_TO_EMOTION[resolveAgentVisualState(input).kind]
 }
 
 export function emotionToExpression(emotion: AgentEmotion, baseExpression: AvatarExpression): AvatarExpression {

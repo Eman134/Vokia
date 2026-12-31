@@ -5,6 +5,7 @@ use tokio::sync::mpsc::UnboundedReceiver;
 
 use crate::events::AgentChildNode;
 use crate::orchestrator::adapters::ConsoleSink;
+use crate::steering::{next_steer, SteerInbox};
 
 use super::super::terminal::TerminalOutputUpdate;
 use super::super::transport::TransportError;
@@ -12,6 +13,7 @@ use super::background::{
     collect_agent_children, should_extend_idle_deadline, BACKGROUND_RECHECK_INTERVAL,
     CHILDREN_POLL_INTERVAL,
 };
+use super::control::steer_acp_session;
 use super::incoming::PromptCollector;
 use super::prompt::PromptContext;
 use super::session::{drain_incoming, AcpSessionHandle};
@@ -64,6 +66,7 @@ pub(super) async fn drive_prompt(
     channels: &mut PromptChannels,
     params: Json,
     ctx: PromptContext<'_>,
+    mut inbox: Option<&mut SteerInbox>,
 ) -> Result<Json, TransportError> {
     let transport = &handle.transport;
     tokio::task::yield_now().await;
@@ -79,6 +82,12 @@ pub(super) async fn drive_prompt(
     let result = loop {
         tokio::select! {
             res = reply.wait() => break res,
+            steer = next_steer(&mut inbox) => {
+                let delivered = steer_acp_session(handle, &steer).await;
+                if let (false, Some(inbox)) = (matches!(delivered, Ok(true)), inbox.as_mut()) {
+                    inbox.miss(&steer);
+                }
+            }
             _ = &mut idle_deadline => {
                 if should_extend_idle_deadline(handle, transport, &collector.activity, prompt_started).await {
                     idle_deadline.as_mut().reset(tokio::time::Instant::now() + BACKGROUND_RECHECK_INTERVAL);

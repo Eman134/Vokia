@@ -1,3 +1,4 @@
+use crate::orchestrator::fallback::{resolve_model_for_provider, LlmTarget};
 use crate::providers::{
     validate_reasoning_effort, ModelTier, ProviderConfig,
     ProviderRegistry,
@@ -120,6 +121,7 @@ pub(super) fn validate(
         reasoning_effort,
         follow_default_llm: draft.follow_default_llm,
         fallback: draft.fallback.clone(),
+        economy_model: draft.economy_model.clone(),
         command: own_command(&draft.cli, provider, &draft.command),
         builtin: false,
         extra_instructions: String::new(),
@@ -185,12 +187,43 @@ fn validate_model(draft: &AgentDraft, provider: Option<&ProviderConfig>) -> Resu
         ("", Some(tier), Some(provider)) => provider.tiers.get(tier).to_string(),
         (other, _, _) => other.to_string(),
     };
-    let model_chars = resolved_model.chars().count();
-    let model_is_valid = (1..=MODEL_MAX_CHARS).contains(&model_chars) && !resolved_model.contains(['\n', '\r']);
-    if (has_own_provider || !resolved_model.is_empty()) && !model_is_valid {
+    if (has_own_provider || !resolved_model.is_empty()) && !is_model_id(&resolved_model) {
         return Err(AgentError::InvalidModel(resolved_model));
     }
     Ok(resolved_model)
+}
+
+// Mesmas regras do provedor principal; devolve o provedor para o chamador aplicar as restrições do agente.
+pub(super) fn own_economy_model(
+    target: Option<&LlmTarget>,
+    providers: &ProviderRegistry,
+) -> Result<Option<(LlmTarget, ProviderConfig)>, AgentError> {
+    let Some(target) = target else {
+        return Ok(None);
+    };
+    let cli = target.cli.trim();
+    if cli.is_empty() {
+        return Err(AgentError::ProviderRequired);
+    }
+    let provider = providers.get(cli).map_err(|_| AgentError::UnknownCli(cli.to_string()))?;
+    let model = target.model.as_deref().map(str::trim).filter(|model| !model.is_empty());
+    let resolved = resolve_model_for_provider(&provider, target.model_tier, model.unwrap_or_default());
+    if !is_model_id(&resolved) {
+        return Err(AgentError::InvalidModel(resolved));
+    }
+    let reasoning_effort = validate_reasoning_effort(target.reasoning_effort.as_deref())
+        .map_err(AgentError::InvalidReasoningEffort)?;
+    let normalized = LlmTarget {
+        cli: cli.to_string(),
+        model_tier: target.model_tier,
+        model: model.map(str::to_string),
+        reasoning_effort,
+    };
+    Ok(Some((normalized, provider)))
+}
+
+pub(super) fn is_model_id(model: &str) -> bool {
+    (1..=MODEL_MAX_CHARS).contains(&model.chars().count()) && !model.contains(['\n', '\r'])
 }
 
 pub(super) fn normalize_optional_text(

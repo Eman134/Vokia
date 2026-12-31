@@ -1,4 +1,4 @@
-// Conversa sem card é "chat"; as demais seguem a coluna do card. A ordem é a da lista.
+// Conversa sem card é "chat"; as demais seguem a coluna do card. A ordem é a do filtro.
 export const THREAD_STATUSES = ['chat', 'in-progress', 'in-review', 'ready', 'backlog', 'done'] as const
 export type SidebarStatus = (typeof THREAD_STATUSES)[number]
 
@@ -41,5 +41,4 @@ export const STATUS_LOOKS: Record<SidebarStatus, StatusLook> = {
   },
 }
 
-export const WORKING_ICON_PATH = 'M8 2.5A5.5 5.5 0 1 1 2.5 8'
 export const RECENT_ICON_PATH = 'M8 3.5a4.5 4.5 0 1 0 4.5 4.5A4.5 4.5 0 0 0 8 3.5z M8 5.5v2.7l1.8 1.1'

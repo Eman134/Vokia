@@ -104,7 +104,7 @@ pub(super) fn wake_leader_if_needed(
         text,
         feedback: false,
     };
-    match wake_gate(app, state, project_id, leader, item_id) {
+    match wake_gate(app, state, project_id, leader, item_id, false) {
         WakeGate::Drop => false,
         WakeGate::Wake if !leader_is_busy_or_queued(state, project_id, leader, allow_current_turn) => {
             spawn_silent_requests(app, project_id, vec![wake]);
@@ -133,6 +133,7 @@ pub(super) fn wake_gate(
     project_id: i64,
     leader: &Agent,
     item_id: Option<&str>,
+    is_feedback: bool,
 ) -> WakeGate {
     let db_state = app.state::<DbState>();
     let Some(db) = db_state.db() else {
@@ -141,6 +142,9 @@ pub(super) fn wake_gate(
     if let Some(item) = item_id {
         match db.read_card(project_id, item) {
             Ok(card) if card.column.as_deref() == Some("Done") => return WakeGate::Drop,
+            Ok(card) if !is_feedback && card.column.as_deref() == Some("In review") => {
+                return WakeGate::Drop;
+            }
             Err(_) => return WakeGate::Drop,
             Ok(_) => {}
         }
@@ -175,7 +179,7 @@ pub(in crate::orchestrator) fn flush_deferred_wake(
     let mut ready = Vec::new();
     let mut still_waiting = Vec::new();
     for wake in wakes {
-        match wake_gate(app, state, project_id, &wake.leader, wake.item_id.as_deref()) {
+        match wake_gate(app, state, project_id, &wake.leader, wake.item_id.as_deref(), wake.feedback) {
             WakeGate::Wake => ready.push(wake),
             WakeGate::Defer => still_waiting.push(wake),
             WakeGate::Drop => {}
@@ -264,7 +268,7 @@ pub(super) fn deliver_notice_feedback(
         text,
         feedback: true,
     };
-    match wake_gate(app, state, key.project_id, requester, outcome.item_id) {
+    match wake_gate(app, state, key.project_id, requester, outcome.item_id, true) {
         WakeGate::Drop => {}
         WakeGate::Defer => {
             if let Ok(mut flow) = state.flow.lock() {

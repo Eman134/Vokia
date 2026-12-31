@@ -5,6 +5,8 @@ import { useAgentControl } from '../panel/useAgentControl'
 import { useUsage } from '../usage/useUsage'
 import { useUsageLimit } from '../usage/useUsageLimit'
 import { usageLimitText } from '../usage/usageLimitCopy'
+import { turnsByAgent, visualOfTurn } from './activeTurnsModel'
+import { resolveAgentVisualState, resolveTeamStatusVisual, type AgentVisualState } from './agentVisualState'
 import { useFeed } from './useFeed'
 import { useRoster } from './useRoster'
 import { useActiveTurns } from './useActiveTurns'
@@ -21,6 +23,14 @@ import {
 
 const DONE_TICK_MS = 1000
 const ERROR_HOLD_MS = 10_000
+const LIMIT_VISUAL: AgentVisualState = {
+  kind: 'error',
+  glyph: 'moon',
+  tone: 'warn',
+  still: false,
+  labelKey: 'visualStates.labels.moon',
+  textKey: 'visualStates.texts.limitHit',
+}
 
 export const useTeamStatus = defineStore('teamStatus', () => {
   const feed = useFeed()
@@ -79,17 +89,39 @@ export const useTeamStatus = defineStore('teamStatus', () => {
     }),
   )
 
+  const limitExhausted = computed(() => status.value !== 'working' && usageLimit.visible && usageLimit.notice !== null)
+  // Um só agente: glifo e texto saem do mesmo turno.
+  const soloTurn = computed(() => {
+    const members = turnsByAgent(activeTurns.turns)
+    return members.length === 1 ? members[0] : undefined
+  })
+
+  function needsYouVisual(): AgentVisualState {
+    const [card] = decisions.cards
+    if (card?.kind === 'permissao') {
+      return resolveAgentVisualState({ state: 'waiting', needsPermission: true, agentName: roster.nameOf(card.agent) })
+    }
+    return resolveAgentVisualState({ state: 'waiting', needsDecision: true, decisionKind: card?.kind })
+  }
+
+  const visual = computed<AgentVisualState>(() => {
+    if (limitExhausted.value) return LIMIT_VISUAL
+    if (status.value === 'needs-you') return needsYouVisual()
+    if (status.value === 'working' && soloTurn.value) return visualOfTurn(soloTurn.value)
+    return resolveTeamStatusVisual(status.value)
+  })
+
   const copy = computed(() => {
     if (status.value === 'working') {
-      return workingCopy(activeTurns.agents, activeTurns.primaryStepLabel)
+      const stepLabel = soloTurn.value ? (soloTurn.value.stepLabel ?? undefined) : activeTurns.primaryStepLabel
+      return workingCopy(activeTurns.agents, stepLabel, visual.value)
     }
     if (status.value === 'error') {
       const last = lastOutcome.value
       return errorCopy(last?.type === 'error' ? last.message : '')
     }
-    return status.value === 'needs-you' ? needsYouCopy() : STATUS_COPY[status.value]
+    return status.value === 'needs-you' ? needsYouCopy(needsYouVisual()) : STATUS_COPY[status.value]
   })
-  const limitExhausted = computed(() => status.value !== 'working' && usageLimit.visible && usageLimit.notice !== null)
   const ring = computed(() => (limitExhausted.value ? 'stroke-warn' : STATUS_RING[status.value]))
   const statusText = computed(() => {
     if (limitExhausted.value && usageLimit.notice !== null) {
@@ -146,5 +178,5 @@ export const useTeamStatus = defineStore('teamStatus', () => {
 
   onScopeDispose(stopDoneTimer)
 
-  return { status, ring, limitExhausted, statusText, placeholder }
+  return { status, visual, ring, limitExhausted, statusText, placeholder }
 })

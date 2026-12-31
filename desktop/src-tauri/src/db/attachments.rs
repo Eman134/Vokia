@@ -9,6 +9,10 @@ const NOW_MS_SQL: &str = "CAST(unixepoch('subsec') * 1000 AS INTEGER)";
 // Limpezas de anexos enviados poupam os que uma thread ainda mostra.
 const NOT_IN_THREAD_SQL: &str = "NOT EXISTS (SELECT 1 FROM ephemeral_messages AS message \
     WHERE instr(message.text, replace(attachments.path, '\\', '/')) > 0)";
+// Anexo de pedido na fila ainda não foi enviado, mas não é rascunho: a fila sobrevive à reabertura do app.
+const NOT_IN_QUEUE_SQL: &str = "NOT EXISTS (SELECT 1 FROM queued_requests AS queued, \
+    json_each(queued.attachments) AS entry \
+    WHERE queued.project_id = attachments.project_id AND entry.value = attachments.id)";
 
 impl Db {
     pub fn insert_attachment(
@@ -130,15 +134,16 @@ impl Db {
 
     pub fn list_unsent_attachments(&self) -> Result<Vec<(i64, String)>, DbError> {
         let conn = self.read_conn()?;
-        let mut statement =
-            conn.prepare_cached("SELECT project_id, id FROM attachments WHERE sent_at IS NULL")?;
+        let mut statement = conn.prepare_cached(&format!(
+            "SELECT project_id, id FROM attachments WHERE sent_at IS NULL AND {NOT_IN_QUEUE_SQL}"
+        ))?;
         let rows = statement.query_map([], |row| Ok((row.get(0)?, row.get(1)?)))?;
         Ok(rows.collect::<Result<_, _>>()?)
     }
 
     pub fn delete_unsent_attachments(&self) -> Result<(), DbError> {
         let conn = self.conn()?;
-        conn.execute("DELETE FROM attachments WHERE sent_at IS NULL", [])?;
+        conn.execute(&format!("DELETE FROM attachments WHERE sent_at IS NULL AND {NOT_IN_QUEUE_SQL}"), [])?;
         Ok(())
     }
 

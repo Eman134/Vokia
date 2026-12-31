@@ -2,13 +2,17 @@
 import { computed, onMounted, onUnmounted, ref, watch } from 'vue'
 import { useI18n } from 'vue-i18n'
 import { Mic, MicOff, PhoneOff } from 'lucide-vue-next'
+import UiStateGlyph from '../../../../ui/UiStateGlyph.vue'
+import type { StateGlyphId, StateGlyphTone } from '../../../../ui/stateGlyphs'
 import { useBacklog } from '../../../backlog/useBacklog'
+import { useProjects } from '../../../projects/useProjects'
 import { useEphemeral } from '../../../workHub/ephemeral/useEphemeral'
 import { formatClock } from '../../../transcription/clock'
 import WhisperSetupPopover from '../../../transcription/WhisperSetupPopover.vue'
 import { activeToolSummary } from '../../activitySummary'
 import { agentName } from '../../agents'
 import AgentPortrait from '../../AgentPortrait.vue'
+import { useActiveTurns } from '../../useActiveTurns'
 import { useFeed } from '../../useFeed'
 import { useRoster } from '../../useRoster'
 import CallIntentMenu from './CallIntentMenu.vue'
@@ -24,6 +28,8 @@ const PORTRAIT_SIZE = 20
 const { t } = useI18n()
 const call = useVoiceCallStore()
 const feed = useFeed()
+const activeTurns = useActiveTurns()
+const projects = useProjects()
 const roster = useRoster()
 const backlog = useBacklog()
 const ephemeral = useEphemeral()
@@ -76,14 +82,48 @@ const showingMutedIdle = computed(
     !inbox.card.value &&
     !working.value,
 )
+
+const callGlyph = computed<{ state: StateGlyphId; tone: StateGlyphTone; still: boolean; waitDone?: number; waitTotal?: number }>(() => {
+  if (recorder.error.value || recorder.noSignal.value || held.value) {
+    return { state: 'err', tone: 'danger', still: false }
+  }
+  if (finishing.value) return { state: 'stopping', tone: 'muted', still: false }
+  if (inbox.card.value) return { state: 'ask', tone: 'accent', still: false }
+  if (working.value) {
+    const target = props.target
+    const turn = target.kind === 'room'
+      ? activeTurns.turns.find((entry) => entry.kind === 'ephemeral' && entry.roomId === target.roomId)
+      : activeTurns.turns.find(
+          (entry) =>
+            entry.kind === 'project' &&
+            entry.projectId === (projects.selected?.id ?? null) &&
+            entry.agentId === target.agent,
+        )
+    if (turn?.visualState) {
+      return {
+        state: turn.visualState.glyph,
+        tone: turn.visualState.tone,
+        still: turn.visualState.still,
+        waitDone: turn.visualState.waitDone,
+        waitTotal: turn.visualState.waitTotal,
+      }
+    }
+    return { state: 'think', tone: 'accent', still: false }
+  }
+  if (call.muted) return { state: 'muted', tone: 'warn', still: true }
+  return { state: 'mic', tone: 'danger', still: false }
+})
 </script>
 
 <template>
   <div ref="root" class="relative flex min-w-0 items-center gap-2 pl-1.5 pr-0.5" data-testid="voice-call-island">
-    <span
-      class="size-2 shrink-0 rounded-full"
-      :class="call.muted ? 'bg-faint' : 'bg-danger motion-safe:animate-pulse'"
-      aria-hidden="true"
+    <UiStateGlyph
+      :state="callGlyph.state"
+      :tone="callGlyph.tone"
+      :still="callGlyph.still"
+      :wait-done="callGlyph.waitDone"
+      :wait-total="callGlyph.waitTotal"
+      :size="16"
     />
     <span class="inline-flex shrink-0" :title="t('voiceCall.destination', destination)" data-testid="voice-call-destination">
       <AgentPortrait :who="target.agent" :size="PORTRAIT_SIZE" />

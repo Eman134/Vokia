@@ -1,7 +1,5 @@
 use std::sync::atomic::AtomicU32;
 
-use tokio::sync::mpsc;
-
 use super::mcp_slot::McpSlot;
 use super::provider::ProviderAdapter;
 use super::runtime_pool::AdapterRuntimePool;
@@ -12,6 +10,7 @@ use crate::orchestrator::agent_session::AgentCall;
 use crate::orchestrator::console::ConsoleSink;
 use crate::permissions::PermissionGate;
 use crate::providers::ProviderConfig;
+use crate::steering::SteerInbox;
 
 struct FreshTurn<'a, 'c> {
     access: Access<'a>,
@@ -27,7 +26,7 @@ impl FreshTurn<'_, '_> {
     async fn codex_app_server(
         &self,
         provider: &ProviderConfig,
-        steer_rx: Option<&mut mpsc::UnboundedReceiver<String>>,
+        inbox: Option<&mut SteerInbox>,
     ) -> Result<Reply, ClaudeError> {
         let call = self.call;
         let slot = McpSlot::open(call)?;
@@ -47,14 +46,14 @@ impl FreshTurn<'_, '_> {
                 self.pid,
                 Some(self.console),
                 call.turn_session(),
-                steer_rx,
+                inbox,
             )
             .await;
         drop(slot);
         result
     }
 
-    async fn acp(&self, provider: &ProviderConfig) -> Result<Reply, ClaudeError> {
+    async fn acp(&self, provider: &ProviderConfig, inbox: Option<&mut SteerInbox>) -> Result<Reply, ClaudeError> {
         let call = self.call;
         let slot = McpSlot::open(call)?;
         let result = self
@@ -74,6 +73,7 @@ impl FreshTurn<'_, '_> {
                 self.pid,
                 Some(self.console),
                 call.turn_session(),
+                inbox,
             )
             .await;
         drop(slot);
@@ -198,7 +198,7 @@ impl ProviderAdapter {
         message: &str,
         console: &ConsoleSink<'_>,
         runtimes: &AdapterRuntimePool,
-        steer_rx: Option<&mut mpsc::UnboundedReceiver<String>>,
+        inbox: Option<&mut SteerInbox>,
     ) -> Result<Reply, ClaudeError> {
         let turn = FreshTurn {
             access,
@@ -212,10 +212,10 @@ impl ProviderAdapter {
         let provider = self.config();
         let result = match self {
             Self::Claude(_) => {
-                claude::run_fresh(access, turn.gate, pid, call, message, console, steer_rx).await
+                claude::run_fresh(access, turn.gate, pid, call, message, console, inbox).await
             }
-            Self::CodexAppServer(_) => turn.codex_app_server(provider, steer_rx).await,
-            Self::Acp(_) => turn.acp(provider).await,
+            Self::CodexAppServer(_) => turn.codex_app_server(provider, inbox).await,
+            Self::Acp(_) => turn.acp(provider, inbox).await,
             Self::Codex(_) => turn.codex_jsonl(provider).await,
             Self::OpenCode(_) => turn.opencode(self, provider).await,
             Self::Antigravity(_) => turn.antigravity(self, provider).await,

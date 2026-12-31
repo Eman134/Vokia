@@ -1,4 +1,12 @@
 import { t } from '../../../i18n'
+import type { StateGlyphTone } from '../../../ui/stateGlyphs'
+import {
+  formatVisualStateText,
+  resolveAgentVisualState,
+  resolveTeamStatusVisual,
+  type AgentVisualState,
+} from '../agentVisualState'
+import { textNamesAgent } from '../agentVisualText'
 import type { AgentProfile } from '../teamApi'
 import { errorSummary } from '../errorSummary'
 import { doneRule } from './doneRule'
@@ -9,6 +17,7 @@ import { restRule } from './restRule'
 import type { StatusCopy, StatusRule, TeamStatus, TeamStatusInput } from './types'
 import { workingRule } from './workingRule'
 
+export { resolveAgentVisualState, resolveTeamStatusVisual }
 export type { StatusCopy, StatusRule, TeamStatus, TeamStatusInput } from './types'
 
 export const STATUS_RULES: readonly StatusRule[] = [
@@ -58,13 +67,21 @@ export const STATUS_COPY: Record<Exclude<TeamStatus, 'working' | 'needs-you' | '
   },
 }
 
+const TONE_RING: Record<StateGlyphTone, string> = {
+  accent: 'stroke-accent',
+  ok: 'stroke-ok',
+  warn: 'stroke-warn',
+  danger: 'stroke-danger',
+  muted: 'stroke-muted',
+}
+
 export const STATUS_RING: Record<TeamStatus, string> = {
-  paused: 'stroke-danger',
-  error: 'stroke-danger',
-  'needs-you': 'stroke-danger',
-  working: 'stroke-ok',
-  done: 'stroke-ok',
-  rest: 'stroke-faint',
+  paused: TONE_RING[resolveTeamStatusVisual('paused').tone],
+  error: TONE_RING[resolveTeamStatusVisual('error').tone],
+  'needs-you': TONE_RING[resolveTeamStatusVisual('needs-you').tone],
+  working: TONE_RING[resolveTeamStatusVisual('working').tone],
+  done: TONE_RING[resolveTeamStatusVisual('done').tone],
+  rest: TONE_RING[resolveTeamStatusVisual('rest').tone],
 }
 
 export function resolveTeamStatus(input: TeamStatusInput): TeamStatus {
@@ -77,15 +94,15 @@ export function errorCopy(message: string): StatusCopy {
 }
 
 // O contador de decisões já mostra quantas esperam; repetir aqui só polui a barra.
-export function needsYouCopy(): StatusCopy {
+export function needsYouCopy(visual: AgentVisualState): StatusCopy {
   return {
-    status: t('team.status.needsYou.status'),
+    status: formatVisualStateText(visual, t),
     detail: '',
     placeholder: t('team.status.needsYou.placeholder'),
   }
 }
 
-export function workingCopy(agents: readonly AgentProfile[], stepLabel?: string): StatusCopy {
+export function workingCopy(agents: readonly AgentProfile[], stepLabel?: string, visual?: AgentVisualState): StatusCopy {
   if (agents.length > 1) {
     return {
       status: stepLabel || t('team.status.working.runningTasks'),
@@ -94,9 +111,11 @@ export function workingCopy(agents: readonly AgentProfile[], stepLabel?: string)
     }
   }
   const [agent] = agents
+  const placeholder = t('team.status.working.messageTo', { name: agent.name })
+  if (stepLabel && visual && textNamesAgent(visual, agent.name)) return { status: stepLabel, detail: '', placeholder }
   return {
     status: stepLabel ? agent.name : t('team.status.working.agentWorking', { name: agent.name }),
     detail: stepLabel ?? t('team.status.working.oneAgent'),
-    placeholder: t('team.status.working.messageTo', { name: agent.name }),
+    placeholder,
   }
 }

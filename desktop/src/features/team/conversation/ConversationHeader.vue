@@ -1,5 +1,6 @@
 <script setup lang="ts">
 import { useI18n } from 'vue-i18n'
+import UiStateGlyph from '../../../ui/UiStateGlyph.vue'
 import { agentName } from '../agents'
 import AgentPortrait from '../AgentPortrait.vue'
 import { useFeed } from '../useFeed'
@@ -41,7 +42,7 @@ const feed = useFeed()
           data-testid="thread-triaging-badge"
           class="inline-flex shrink-0 items-center gap-1 rounded-sm bg-accent-soft px-1.5 py-0.5 text-tiny font-medium text-accent"
         >
-          <span class="size-1.5 rounded-full bg-accent animate-pulse" aria-hidden="true" />
+          <UiStateGlyph state="triage" :size="13" />
           {{ t('team.triagingBadge') }}
         </span>
         <span

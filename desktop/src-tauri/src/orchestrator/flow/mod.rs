@@ -21,6 +21,7 @@ mod replica_delegation;
 mod restore;
 mod rules;
 mod runner;
+mod steering;
 mod stop;
 mod waiter_sweep;
 mod waiting;
@@ -31,6 +32,7 @@ mod worktree_context;
 pub(in crate::orchestrator) use batch::*;
 pub(crate) use batch::base_agent;
 pub use command_confirmation::ConfirmationBatches;
+pub(in crate::orchestrator) use steering::requeue_steer;
 pub use decisions::{answer_decision_in_room, dismiss_decision};
 #[cfg(test)]
 pub(crate) use decisions::{answer_decision, matches_expected_room};
@@ -48,7 +50,7 @@ pub(crate) use metrics::{active_instances, all_active_instances, has_flow, queue
 pub(crate) use persist::autosave_pending;
 pub(crate) use persist::{restore_pending, save_pending, spawn_pending_autosave};
 pub(crate) use restore::restore_flow_queue;
-pub(crate) use stop::{stop_agent_turn, stop_task_flow};
+pub(crate) use stop::{clear_obsolete_card_wakes, stop_agent_turn, stop_task_flow};
 pub(in crate::orchestrator) use waiting::drain_all_waiting;
 pub(crate) use waiting::drain_waiting_for_project;
 pub(crate) use watchdog::{
@@ -75,3 +77,7 @@ mod tests;
 #[cfg(test)]
 #[path = "../../../tests/delegation_watchdog_tests.rs"]
 mod watchdog_tests;
+
+#[cfg(test)]
+#[path = "../../../tests/flow_steer_tests.rs"]
+mod steer_tests;

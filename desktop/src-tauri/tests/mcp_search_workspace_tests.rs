@@ -466,7 +466,7 @@ fn find_symbol_trata_inexistente_teto_pasta_ignorada_e_arquivo_grande() {
     assert_eq!(partial["scanLimitReached"], true);
 }
 
-fn vokia_cli_bin() -> PathBuf {
+pub(super) fn vokia_cli_bin() -> PathBuf {
     if let Some(path) = option_env!("CARGO_BIN_EXE_vokia-cli") {
         let candidate = PathBuf::from(path);
         if candidate.exists() {

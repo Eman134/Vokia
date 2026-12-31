@@ -29,6 +29,7 @@ const PROJECT_CHILD_TABLES: &[&str] = &[
     "channels",
     "queued_requests",
     "flow_queue",
+    "live_segments",
     "project_card_settings",
     "orch_flow_edges",
     "orch_flow_gateways",

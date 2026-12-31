@@ -62,25 +62,6 @@ impl AdapterRuntimePool {
         self.acp.shutdown_all_sync();
     }
 
-    pub(crate) async fn steer_turn(
-        &self,
-        key: &SessionKey,
-        message: &str,
-    ) -> Result<bool, FlowError> {
-        if self
-            .codex
-            .steer_turn(key, message)
-            .await
-            .map_err(FlowError::Claude)?
-        {
-            return Ok(true);
-        }
-        self.acp
-            .steer_turn(key, message)
-            .await
-            .map_err(FlowError::Claude)
-    }
-
     #[cfg_attr(not(test), allow(dead_code))]
     pub(crate) async fn interrupt_turn(&self, key: &SessionKey) -> Result<bool, FlowError> {
         if self

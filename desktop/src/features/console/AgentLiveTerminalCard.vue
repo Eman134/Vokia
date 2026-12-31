@@ -1,6 +1,8 @@
 <script setup lang="ts">
 import { computed, nextTick, onUnmounted, ref, watch } from 'vue'
 import { useI18n } from 'vue-i18n'
+import UiStateGlyph from '../../ui/UiStateGlyph.vue'
+import type { StateGlyphId, StateGlyphTone } from '../../ui/stateGlyphs'
 import { startVisibleInterval } from '../../ui/pageVisibility'
 import type { ToolActivity } from '../team/events'
 
@@ -39,6 +41,11 @@ const outputText = computed(() => activeCommand.value?.result?.trimEnd() ?? '')
 const isRunning = computed(() => activeCommand.value?.status === 'running')
 const isFailed = computed(() => activeCommand.value?.status === 'failed')
 const exitCode = computed(() => activeCommand.value?.exitCode)
+const statusGlyph = computed<{ state: StateGlyphId; tone: StateGlyphTone; still: boolean }>(() => {
+  if (isRunning.value) return { state: 'cmd', tone: 'accent', still: false }
+  if (isFailed.value) return { state: 'err', tone: 'danger', still: true }
+  return { state: 'done', tone: 'ok', still: true }
+})
 
 const shouldShow = computed(() => {
   const cmd = activeCommand.value
@@ -122,10 +129,11 @@ onUnmounted(() => {
     data-testid="message-live-terminal"
   >
     <div class="flex min-w-0 items-center gap-1.5 text-tiny">
-      <span
-        class="size-1.5 shrink-0 rounded-full"
-        :class="isRunning ? 'motion-safe:animate-pulse bg-ok' : isFailed ? 'bg-danger' : 'bg-muted'"
-        aria-hidden="true"
+      <UiStateGlyph
+        :state="statusGlyph.state"
+        :tone="statusGlyph.tone"
+        :still="statusGlyph.still"
+        :size="13"
       />
       <span class="shrink-0 select-none font-mono text-muted" aria-hidden="true">$</span>
       <span class="min-w-0 flex-1 truncate font-mono font-medium text-ink" :title="commandLabel">

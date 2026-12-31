@@ -196,6 +196,10 @@ mod problem_report_tests;
 mod agent_tier_tests;
 
 #[cfg(test)]
+#[path = "../../tests/mcp_economy_model_tests.rs"]
+mod economy_model_tests;
+
+#[cfg(test)]
 #[path = "../../tests/mcp_provider_efforts_tests.rs"]
 mod provider_efforts_tests;
 
@@ -238,6 +242,10 @@ mod call_recap_tests;
 #[cfg(test)]
 #[path = "../../tests/mcp_thread_error_tests.rs"]
 mod thread_error_tests;
+
+#[cfg(test)]
+#[path = "../../tests/mcp_queue_tests.rs"]
+mod queue_tests;
 
 #[cfg(test)]
 #[path = "../../tests/mcp_provider_commands_tests.rs"]

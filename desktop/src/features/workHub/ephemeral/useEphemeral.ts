@@ -16,7 +16,6 @@ import {
   sendEphemeralTurn,
   setEphemeralRoomConcluded,
   setEphemeralRoomTemporary,
-  steerEphemeralTurn,
   stopEphemeralTurn,
   updateEphemeralRoomMembers,
   updateEphemeralRoomModel,
@@ -33,16 +32,14 @@ import {
   buildDisplayMessages,
   completeTurnMessages,
   createPendingTurn,
-  createQueuedMessage,
   hydratePendingTurn,
-  mergeEphemeralMessages,
   type DisplayEphemeralMessage,
   type PendingEphemeralTurn,
   type PendingTurnTarget,
-  type QueuedEphemeralMessage,
 } from './ephemeralTurnState'
 import { EphemeralQueueGuard } from './ephemeralQueueGuard'
 import { useEphemeralEvents } from './useEphemeralEvents'
+import { useEphemeralQueue } from './useEphemeralQueue'
 import { useRoomErrors } from './useRoomErrors'
 import { useRoomGitRefs } from './useRoomGitRefs'
 
@@ -61,12 +58,19 @@ export const useEphemeral = defineStore('ephemeral', () => {
   const messagesByRoom = ref<Record<string, EphemeralMessage[]>>({})
   const pendingByRoom = ref<Record<string, PendingEphemeralTurn>>({})
   const interruptedByRoom = ref<Record<string, EphemeralRuntimeTurn>>({})
-  const queuedByRoom = ref<Record<string, QueuedEphemeralMessage[]>>({})
   const queueGuard = new EphemeralQueueGuard()
   const { errorByRoom, errorOf, showError, setError, loadErrors, forgetError, transferError } = useRoomErrors()
   const { gitRefOf, setGitRef, forgetGitRef, transferGitRef } = useRoomGitRefs()
   const loading = ref(false)
   const draftChanges = ref<Partial<EphemeralRoom>>({})
+  const queue = useEphemeralQueue({
+    rooms,
+    messagesByRoom,
+    queueGuard,
+    isSending,
+    fallbackTargetFor,
+    sendTurn,
+  })
 
   function fallbackTargetFor(roomId: string): PendingTurnTarget {
     const room = rooms.value.find((r) => r.id === roomId)
@@ -106,7 +110,7 @@ export const useEphemeral = defineStore('ephemeral', () => {
     clearInterruptedTurn,
     clearPendingTurn,
     shouldHandleTurnFinished: (roomId, turnId) => queueGuard.shouldHandleFinishedEvent(roomId, turnId),
-    drainQueue,
+    drainQueue: queue.drainQueue,
   })
 
   function changeDraft(changes: Partial<EphemeralRoom>): void {
@@ -125,10 +129,6 @@ export const useEphemeral = defineStore('ephemeral', () => {
 
   function interruptedOf(roomId: string): EphemeralRuntimeTurn | undefined {
     return interruptedByRoom.value[roomId]
-  }
-
-  function queuedOf(roomId: string): QueuedEphemeralMessage[] {
-    return queuedByRoom.value[roomId] ?? []
   }
 
   function isSending(roomId: string): boolean {
@@ -156,12 +156,7 @@ export const useEphemeral = defineStore('ephemeral', () => {
       pendingByRoom.value = nextPending
       queueGuard.transfer(fromRoomId, toRoomId)
     }
-    const queued = queuedByRoom.value[fromRoomId]
-    if (queued && queued.length > 0) {
-      const nextQueued = { ...queuedByRoom.value, [toRoomId]: [...(queuedByRoom.value[toRoomId] ?? []), ...queued] }
-      delete nextQueued[fromRoomId]
-      queuedByRoom.value = nextQueued
-    }
+    queue.transferQueued(fromRoomId, toRoomId)
     transferError(fromRoomId, toRoomId)
   }
 
@@ -172,115 +167,6 @@ export const useEphemeral = defineStore('ephemeral', () => {
     const next = { ...pendingByRoom.value }
     delete next[roomId]
     pendingByRoom.value = next
-  }
-
-  function enqueueMessage(
-    roomId: string,
-    text: string,
-    target: PendingTurnTarget,
-    options?: EphemeralTurnOptions,
-  ): void {
-    const item = createQueuedMessage(text, target, options)
-    queuedByRoom.value = {
-      ...queuedByRoom.value,
-      [roomId]: [...(queuedByRoom.value[roomId] ?? []), item],
-    }
-  }
-
-  function removeQueuedMessage(roomId: string, id: number): void {
-    const list = queuedByRoom.value[roomId]
-    if (!list) return
-    const nextList = list.filter((item) => item.id !== id)
-    if (nextList.length === 0) {
-      const next = { ...queuedByRoom.value }
-      delete next[roomId]
-      queuedByRoom.value = next
-    } else {
-      queuedByRoom.value = { ...queuedByRoom.value, [roomId]: nextList }
-    }
-  }
-
-  async function sendDirectNow(
-    roomId: string,
-    text: string,
-    target?: PendingTurnTarget,
-  ): Promise<boolean> {
-    const clean = text.trim()
-    if (!clean) return false
-    const resolvedTarget = target ?? fallbackTargetFor(roomId)
-    if (!isSending(roomId)) {
-      void sendTurn(roomId, clean, undefined, resolvedTarget)
-      return true
-    }
-    try {
-      const result = await steerEphemeralTurn(roomId, clean)
-      if (result.delivered) {
-        if (result.userMessage) {
-          messagesByRoom.value = {
-            ...messagesByRoom.value,
-            [roomId]: mergeEphemeralMessages(messagesByRoom.value[roomId] ?? [], [result.userMessage]),
-          }
-        }
-        return true
-      }
-    } catch {
-      // Se o steering falhar, entra como próximo pedido na fila sem perder a pergunta.
-    }
-    if (!isSending(roomId)) {
-      void sendTurn(roomId, clean, undefined, resolvedTarget)
-      return true
-    }
-    const item = createQueuedMessage(clean, resolvedTarget)
-    queuedByRoom.value = {
-      ...queuedByRoom.value,
-      [roomId]: [item, ...(queuedByRoom.value[roomId] ?? [])],
-    }
-    return false
-  }
-
-  async function sendQueuedNow(roomId: string, id: number): Promise<boolean> {
-    const list = queuedByRoom.value[roomId]
-    const item = list?.find((entry) => entry.id === id)
-    if (!item || !queueGuard.beginSteering(id)) return false
-    if (!isSending(roomId)) {
-      queueGuard.endSteering(id)
-      removeQueuedMessage(roomId, id)
-      void sendTurn(roomId, item.text, item.options, item.target)
-      return true
-    }
-    try {
-      const result = await steerEphemeralTurn(roomId, item.text)
-      if (result.delivered) {
-        removeQueuedMessage(roomId, id)
-        if (result.userMessage) {
-          messagesByRoom.value = {
-            ...messagesByRoom.value,
-            [roomId]: mergeEphemeralMessages(messagesByRoom.value[roomId] ?? [], [result.userMessage]),
-          }
-        }
-        return true
-      }
-    } catch {
-      // Se o steering não estiver disponível ou falhar, prioriza o item na fila sem perder a mensagem.
-    } finally {
-      queueGuard.endSteering(id)
-    }
-    // O turno pode ter terminado e drenado este item durante o await de steering.
-    const stillQueued = queuedByRoom.value[roomId]?.find((entry) => entry.id === id)
-    if (!stillQueued) return false
-    if (!isSending(roomId)) {
-      removeQueuedMessage(roomId, id)
-      void sendTurn(roomId, stillQueued.text, stillQueued.options, stillQueued.target)
-      return true
-    }
-    const current = queuedByRoom.value[roomId]
-    if (current && current.length > 1 && current[0]?.id !== id) {
-      queuedByRoom.value = {
-        ...queuedByRoom.value,
-        [roomId]: [stillQueued, ...current.filter((entry) => entry.id !== id)],
-      }
-    }
-    return false
   }
 
   async function stopTurn(roomId: string): Promise<boolean> {
@@ -419,14 +305,6 @@ export const useEphemeral = defineStore('ephemeral', () => {
     rooms.value = rooms.value.map((r) => (r.id === roomId ? updated : r))
   }
 
-  function drainQueue(roomId: string): void {
-    const next = queueGuard.dequeueIfIdle(roomId, isSending(roomId), queuedByRoom.value)
-    if (!next) return
-    queuedByRoom.value = next.nextQueue
-    // sendTurn chama startPendingTurn de forma síncrona antes do primeiro await: sem hiato entre fila e pending.
-    void sendTurn(roomId, next.item.text, next.item.options, next.item.target).catch(() => {})
-  }
-
   async function sendTurn(
     roomId: string,
     text: string,
@@ -470,7 +348,7 @@ export const useEphemeral = defineStore('ephemeral', () => {
     } finally {
       if (queueGuard.isCurrent(roomId, runId)) {
         clearPendingTurn(roomId, runId)
-        drainQueue(roomId)
+        queue.drainQueue(roomId)
       }
     }
   }
@@ -515,7 +393,7 @@ export const useEphemeral = defineStore('ephemeral', () => {
     } finally {
       if (queueGuard.isCurrent(roomId, runId)) {
         clearPendingTurn(roomId, runId)
-        drainQueue(roomId)
+        queue.drainQueue(roomId)
       }
     }
   }
@@ -528,9 +406,7 @@ export const useEphemeral = defineStore('ephemeral', () => {
   function cleanupRoomState(roomId: string): void {
     clearPendingTurn(roomId)
     clearInterruptedTurn(roomId)
-    const nextQueued = { ...queuedByRoom.value }
-    delete nextQueued[roomId]
-    queuedByRoom.value = nextQueued
+    queue.clearQueued(roomId)
     forgetError(roomId)
   }
 
@@ -570,14 +446,14 @@ export const useEphemeral = defineStore('ephemeral', () => {
     messagesByRoom,
     pendingByRoom,
     interruptedByRoom,
-    queuedByRoom,
+    queuedByRoom: queue.queuedByRoom,
     errorByRoom,
     loading,
     draftChanges,
     resetDraft,
     pendingOf,
     interruptedOf,
-    queuedOf,
+    queuedOf: queue.queuedOf,
     isSending,
     errorOf,
     setError,
@@ -589,10 +465,14 @@ export const useEphemeral = defineStore('ephemeral', () => {
     startPendingTurn,
     transferPendingTurn,
     clearPendingTurn,
-    enqueueMessage,
-    removeQueuedMessage,
-    sendDirectNow,
-    sendQueuedNow,
+    enqueueMessage: queue.enqueueMessage,
+    startEditQueuedMessage: queue.startEditQueuedMessage,
+    cancelEditQueuedMessage: queue.cancelEditQueuedMessage,
+    editQueuedMessage: queue.editQueuedMessage,
+    moveQueuedMessage: queue.moveQueuedMessage,
+    removeQueuedMessage: queue.removeQueuedMessage,
+    sendDirectNow: queue.sendDirectNow,
+    sendQueuedNow: queue.sendQueuedNow,
     stopTurn,
     syncRuntimeTurns,
     loadRooms,

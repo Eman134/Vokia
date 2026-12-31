@@ -13,6 +13,8 @@ export interface TrackedRequest {
   // Instância que de fato atende o pedido (ex.: a réplica "Davi 2"); só se conhece quando ela muda de estado.
   instance?: Agent
   reply?: string
+  // Mensagem recebida enquanto o agente ainda trabalhava (trecho fechado por steer); só fecha o pedido ao voltar a idle.
+  pendingReply?: string
 }
 
 const SUMMARY_MAX_CHARS = 220
@@ -50,10 +52,25 @@ export function afterAgentState(request: TrackedRequest, event: VokiaAgentState)
 }
 
 // Devolve o pedido atualizado quando a mensagem é a resposta dele; `null` quando a mensagem é de outra conversa.
-export function afterMessage(request: TrackedRequest, message: VokiaMessage): TrackedRequest | null {
+export function afterMessage(
+  request: TrackedRequest,
+  message: VokiaMessage,
+  options?: { agentStillWorking?: boolean },
+): TrackedRequest | null {
   if (request.phase === 'answered' || request.phase === 'failed') return null
   if (message.to !== 'user' || !isAgentOrReplica(message.from, request.to) || !inScope(request, message)) return null
   const reply = summarizeReply(message.text)
   if (reply === '' && !message.isError) return null
-  return { ...request, phase: message.isError ? 'failed' : 'answered', reply }
+  if (options?.agentStillWorking && !message.isError) {
+    return { ...request, phase: 'working', pendingReply: reply }
+  }
+  return { ...request, phase: message.isError ? 'failed' : 'answered', reply, pendingReply: undefined }
+}
+
+// Quando o agente encerra o turno (idle) após ter publicado resposta, conclui o pedido pendente.
+export function settleOnIdle(request: TrackedRequest, event: VokiaAgentState): TrackedRequest | null {
+  if (event.state !== 'idle' || request.pendingReply === undefined) return null
+  if (request.phase === 'answered' || request.phase === 'failed') return null
+  if (!isAgentOrReplica(event.agent, request.to) || !inScope(request, event)) return null
+  return { ...request, phase: 'answered', reply: request.pendingReply, pendingReply: undefined }
 }

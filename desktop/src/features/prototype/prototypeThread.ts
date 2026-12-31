@@ -146,6 +146,7 @@ export async function sendPrototypeRequest(
     itemId: destination.kind === 'card' ? destination.itemId : undefined,
     channelId: destination.kind === 'none' ? GENERAL_CHANNEL_ID : undefined,
     attachments: hasAttachments ? attachments!.ids : undefined,
+    attachmentItems: hasAttachments ? attachments!.attachments : undefined,
     attachmentsProjectId: hasAttachments ? attachments!.projectId : undefined,
     userAuthored: true,
   })

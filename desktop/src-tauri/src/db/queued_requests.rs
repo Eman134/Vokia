@@ -22,6 +22,14 @@ pub struct QueuedRequestRecord {
     pub worktree_path: Option<String>,
 }
 
+#[derive(Clone, Copy, Debug, Default, Deserialize, PartialEq, Eq)]
+#[serde(rename_all = "camelCase")]
+pub enum QueueScope {
+    #[default]
+    Project,
+    Conversation,
+}
+
 #[derive(Clone, Debug)]
 pub struct PersistedFlowJob {
     pub id: i64,
@@ -39,6 +47,10 @@ fn parse_stored_agent(value: &str, col: usize) -> rusqlite::Result<Agent> {
             format!("agente inválido: {value}").into(),
         )
     })
+}
+
+fn attachments_to_json(attachments: &[String]) -> String {
+    serde_json::to_string(attachments).unwrap_or_else(|_| "[]".into())
 }
 
 fn queued_request_from_row(row: &Row<'_>) -> rusqlite::Result<QueuedRequestRecord> {
@@ -102,7 +114,7 @@ impl Db {
             [],
             |row| row.get(0),
         )?;
-        let attachments_json = serde_json::to_string(attachments).unwrap_or_else(|_| "[]".into());
+        let attachments_json = attachments_to_json(attachments);
         tx.execute(
             "INSERT INTO queued_requests (project_id, to_agent, text, channel_id, item_id, attachments, position, user_authored, worktree_path)
              VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9)",
@@ -141,22 +153,42 @@ impl Db {
             .optional()?)
     }
 
-    pub fn update_queued_request(&self, id: i64, text: &str) -> Result<bool, DbError> {
+    pub fn update_queued_request(
+        &self,
+        id: i64,
+        text: &str,
+        attachments: Option<&[String]>,
+    ) -> Result<bool, DbError> {
         let conn = self.conn()?;
         let updated = conn.execute(
-            "UPDATE queued_requests SET text = ?2 WHERE id = ?1",
-            params![id, text],
+            "UPDATE queued_requests SET text = ?2, attachments = COALESCE(?3, attachments) WHERE id = ?1",
+            params![id, text, attachments.map(attachments_to_json)],
         )?;
         Ok(updated > 0)
     }
 
-    pub fn move_queued_request(&self, id: i64, direction: &str) -> Result<bool, DbError> {
+    pub fn move_queued_request(
+        &self,
+        id: i64,
+        direction: &str,
+        scope: QueueScope,
+    ) -> Result<bool, DbError> {
         let mut conn = self.conn()?;
         let tx = conn.transaction()?;
         let entries: Vec<(i64, i64)> = {
-            let mut statement =
-                tx.prepare_cached("SELECT id, position FROM queued_requests ORDER BY position ASC, id ASC")?;
-            let rows = statement.query_map([], |row| Ok((row.get(0)?, row.get(1)?)))?;
+            let mut statement = tx.prepare_cached(
+                "SELECT other.id, other.position
+                 FROM queued_requests AS other
+                 JOIN queued_requests AS target ON target.id = ?1 AND target.project_id = other.project_id
+                 WHERE ?2 = 0 OR (
+                     other.item_id IS target.item_id
+                     AND (target.item_id IS NOT NULL OR COALESCE(other.channel_id, 0) = COALESCE(target.channel_id, 0))
+                 )
+                 ORDER BY other.position ASC, other.id ASC",
+            )?;
+            let by_conversation = scope == QueueScope::Conversation;
+            let rows = statement
+                .query_map(params![id, by_conversation], |row| Ok((row.get(0)?, row.get(1)?)))?;
             rows.collect::<Result<_, _>>()?
         };
         let Some(index) = entries.iter().position(|(row_id, _)| *row_id == id) else {

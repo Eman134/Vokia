@@ -34,6 +34,9 @@ pub struct TurnUsage {
     pub cost_usd: Option<f64>,
     #[serde(default, rename = "isFallback", skip_serializing_if = "Option::is_none")]
     pub is_fallback: Option<bool>,
+    // O modo Econômico estava ativo quando o modelo do turno foi escolhido.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub economy_mode: Option<bool>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub context_tokens: Option<u64>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
@@ -260,6 +263,7 @@ impl CliResponse {
             thought_tokens: None,
             cost_usd,
             is_fallback: None,
+            economy_mode: None,
             context_tokens: self.assistant_context_tokens,
             context_window: self.context_window(),
             ..Default::default()
@@ -279,6 +283,20 @@ impl CliResponse {
         self.main_model_usage()
             .and_then(|(_, usage)| usage.get("contextWindow"))
             .and_then(Json::as_u64)
+    }
+}
+
+impl CliResponse {
+    pub(super) fn failed(&self) -> bool {
+        self.is_error
+    }
+
+    // Dois turnos do mesmo pedido: o segundo manda no desfecho e no custo, e o texto do primeiro não se perde.
+    pub(super) fn followed_by(self, mut next: Self) -> Self {
+        if !next.is_error && !self.result.is_empty() {
+            next.result = format!("{}\n\n{}", self.result, next.result).trim_end().to_string();
+        }
+        next
     }
 }
 

@@ -6,6 +6,7 @@ use crate::orchestrator::agent_session::{
     decode_provider_session, encode_provider_session, AgentCall, AgentSession, SessionStore,
 };
 use crate::orchestrator::console::ConsoleSink;
+use crate::steering::SteerInbox;
 use crate::orchestrator::error::FlowError;
 use crate::orchestrator::prompts::StepPrompts;
 use crate::permissions::PermissionGate;
@@ -56,10 +57,11 @@ impl ProviderAdapter {
         first: bool,
         console: &ConsoleSink<'_>,
         runtimes: &AdapterRuntimePool,
+        inbox: Option<&mut SteerInbox>,
     ) -> Result<Option<Reply>, FlowError> {
         match (self, access) {
             (Self::Claude(provider), Access::Project(project)) => held
-                .reply(project, gate, store, call, prompts, first, console)
+                .reply(project, gate, store, call, prompts, first, console, inbox)
                 .await
                 .map_err(|err| match err {
                     FlowError::Claude(err) => FlowError::Claude(err.with_cli(&provider.id)),
@@ -75,6 +77,7 @@ impl ProviderAdapter {
                     prompts,
                     console,
                     runtimes,
+                    inbox,
                 };
                 args.run_codex(provider).await.map(Some)
             }
@@ -88,6 +91,7 @@ impl ProviderAdapter {
                     prompts,
                     console,
                     runtimes,
+                    inbox,
                 };
                 args.run_acp(provider).await.map(Some)
             }
@@ -105,6 +109,7 @@ struct LiveTurnArgs<'a, 'c> {
     prompts: &'a StepPrompts,
     console: &'a ConsoleSink<'c>,
     runtimes: &'a AdapterRuntimePool,
+    inbox: Option<&'a mut SteerInbox>,
 }
 
 impl LiveTurnArgs<'_, '_> {
@@ -131,6 +136,7 @@ impl LiveTurnArgs<'_, '_> {
                 Some(&self.gate),
                 &self.held.pid,
                 Some(self.console),
+                self.inbox,
             )
             .await;
         drop(slot);
@@ -163,6 +169,7 @@ impl LiveTurnArgs<'_, '_> {
                 Some(&self.gate),
                 &self.held.pid,
                 Some(self.console),
+                self.inbox,
             )
             .await;
         drop(slot);

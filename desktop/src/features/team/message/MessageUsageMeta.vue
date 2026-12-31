@@ -2,6 +2,7 @@
 import { toRef } from 'vue'
 import type { VokiaMessage } from '../events'
 import TokenUsageChart from '../TokenUsageChart.vue'
+import EconomyModeIcon from './EconomyModeIcon.vue'
 import { useMessageMeta } from './useMessageMeta'
 
 const props = defineProps<{ message: VokiaMessage }>()
@@ -14,7 +15,10 @@ const meta = useMessageMeta(toRef(props, 'message'))
 
 <template>
   <time class="text-small tabular-nums text-muted">{{ meta.timeFormat.value.format(message.time) }}</time>
-  <span v-if="meta.usageModel.value" data-testid="message-usage" class="text-small text-muted">· {{ meta.usageModel.value }}</span>
+  <span v-if="meta.usageModel.value" data-testid="message-usage" class="inline-flex items-center gap-1 text-small text-muted">
+    <span>· {{ meta.usageModel.value }}</span>
+    <EconomyModeIcon :active="message.usage?.economyMode" />
+  </span>
   <span v-if="meta.usageCost.value || meta.usageSplit.value" data-testid="message-usage-detail" :class="USAGE_REVEAL_CLASSES">
     <span v-if="meta.usageCost.value" class="tabular-nums text-small text-muted">· {{ meta.usageCost.value }}</span>
     <TokenUsageChart :usage="message.usage" />

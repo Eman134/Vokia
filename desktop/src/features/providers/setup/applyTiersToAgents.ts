@@ -16,7 +16,15 @@ function nextModelFor(agent: Agent, draft: ProviderConfig, changed: readonly Mod
 async function moveAgent(roster: Roster, agent: Agent, draft: ProviderConfig, model: string): Promise<void> {
   const tier = agent.modelTier!
   if (agent.builtin) {
-    await roster.updateBuiltin(agent.id, { cli: draft.id, modelTier: tier, model })
+    await roster.updateBuiltin(agent.id, {
+      cli: draft.id,
+      modelTier: tier,
+      model,
+      reasoningEffort: agent.reasoningEffort ?? null,
+      fallback: agent.fallback,
+      followDefaultLlm: agent.followDefaultLlm,
+      economyModel: agent.economyModel ?? null,
+    })
     return
   }
   await roster.update(agent.id, {
@@ -30,6 +38,7 @@ async function moveAgent(roster: Roster, agent: Agent, draft: ProviderConfig, mo
     command: agent.command,
     followDefaultLlm: agent.followDefaultLlm,
     fallback: agent.fallback,
+    economyModel: agent.economyModel ?? null,
     title: agent.title ?? null,
     description: agent.description ?? null,
     chatColor: agent.chatColor ?? null,

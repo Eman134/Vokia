@@ -6,10 +6,13 @@ use tauri::{AppHandle, Emitter};
 
 use crate::claude::{ToolStatus, TurnActivity};
 use crate::commands::ephemeral::EPHEMERAL_ACTIVITY_EVENT;
-use crate::db::EphemeralProgress;
+use crate::db::{EphemeralProgress, SegmentPlace};
+use crate::events::VokiaEvent;
+use crate::session_key::SessionKey;
 
 use super::console::{EphemeralActivityEvent, RoomSpeaker};
-use super::ephemeral_progress::ProgressRecorder;
+use super::emit::emit;
+use super::progress_recorder::{ProgressRecorder, ProgressTarget};
 
 const REPLY_OPEN: &str = "<user_reply>";
 const REPLY_CLOSE: &str = "</user_reply>";
@@ -67,14 +70,16 @@ pub(super) fn extract_user_reply(raw: &str) -> (Option<String>, String) {
 
 // O Codex devolve no fim o texto do turno inteiro; compara sem os espaços porque ele separa os blocos de outro jeito.
 fn after_posted<'t>(text: &'t str, posted: &str) -> &'t str {
+    if posted.trim().is_empty() {
+        return text;
+    }
     let mut rest = text.chars();
     for expected in posted.chars().filter(|c| !c.is_whitespace()) {
         if rest.by_ref().find(|c| !c.is_whitespace()) != Some(expected) {
             return text;
         }
     }
-    let rest = rest.as_str().trim_start();
-    if rest.is_empty() { text } else { rest }
+    rest.as_str().trim_start()
 }
 
 // O que os trechos anteriores já levaram para a conversa; a CLI continua mandando o turno acumulado.
@@ -92,6 +97,7 @@ struct SegmentState {
     text: String,
     user_reply: Option<String>,
     posted: Posted,
+    was_split: bool,
     last_text_emit: Option<Instant>,
     had_visible_text: bool,
 }
@@ -113,12 +119,15 @@ impl SegmentState {
         activity
     }
 
-    // A ferramenta que ainda roda segue no trecho novo; congelada aqui, pareceria ter terminado ou falhado.
-    fn split(&mut self) -> EphemeralProgress {
+    // Com o turno seguindo, a ferramenta que ainda roda vai para o trecho novo; congelada aqui, pareceria ter terminado
+    // ou falhado. Parado, este é o último trecho e leva tudo.
+    fn split(&mut self, turn_goes_on: bool) -> EphemeralProgress {
         let mut activity = self.visible(&self.turn);
-        activity.tools.retain(|tool| tool.status != ToolStatus::Running);
-        activity.current_step_label = None;
-        activity.plan = None;
+        if turn_goes_on {
+            activity.tools.retain(|tool| tool.status != ToolStatus::Running);
+            activity.current_step_label = None;
+            activity.plan = None;
+        }
         activity.partial_text = None;
         let text = std::mem::take(&mut self.text);
         self.posted.calls.extend(activity.tools.iter().map(|tool| tool.call_id.clone()));
@@ -126,28 +135,62 @@ impl SegmentState {
         self.posted.thinking_ms = self.turn.thinking_ms.unwrap_or_default();
         self.posted.text.push_str(&text);
         self.user_reply = None;
+        self.was_split = true;
         self.last_text_emit = None;
         self.had_visible_text = false;
         EphemeralProgress { text, activity }
     }
 }
 
-// Trecho do turno que está na tela: começa com o turno e recomeça a cada mensagem que o usuário manda ao agente.
-#[derive(Clone)]
-pub(crate) struct RoomSegment {
-    app: AppHandle,
-    speaker: RoomSpeaker,
-    progress: Option<ProgressRecorder>,
-    state: Arc<StdMutex<SegmentState>>,
+// Onde o turno acontece: decide por onde a atividade sai e onde o trecho fechado é publicado.
+pub(super) enum SegmentStage {
+    // Thread avulsa.
+    Room { speaker: RoomSpeaker },
+    // Conversa da equipe, num card ou num canal.
+    Team { key: SessionKey, item_id: Option<String>, channel_id: Option<i64> },
 }
 
-impl RoomSegment {
-    pub(super) fn new(app: &AppHandle, speaker: RoomSpeaker, progress: Option<ProgressRecorder>) -> Self {
-        Self { app: app.clone(), speaker, progress, state: Arc::default() }
+// Trecho do turno que está na tela: começa com o turno e recomeça a cada mensagem que o usuário manda ao agente.
+#[derive(Clone)]
+pub(crate) struct TurnSegment {
+    app: AppHandle,
+    stage: Arc<SegmentStage>,
+    state: Arc<StdMutex<SegmentState>>,
+    // O progresso vai ao banco para sobreviver a uma interrupção; turnos auxiliares não o guardam.
+    progress: Option<ProgressRecorder>,
+}
+
+impl TurnSegment {
+    pub(super) fn room(app: &AppHandle, speaker: RoomSpeaker, progress: Option<ProgressRecorder>) -> Self {
+        Self::new(app, SegmentStage::Room { speaker }, progress)
     }
 
-    pub(crate) fn speaker(&self) -> &RoomSpeaker {
-        &self.speaker
+    pub(super) fn team(app: &AppHandle, key: SessionKey, item_id: Option<String>, channel_id: Option<i64>) -> Self {
+        Self::new(app, SegmentStage::Team { key, item_id, channel_id }, None)
+    }
+
+    // Turno cuja resposta vai para a conversa do card ou canal.
+    pub(super) fn conversation(app: &AppHandle, key: SessionKey, item_id: Option<String>, channel_id: Option<i64>) -> Self {
+        let place = SegmentPlace {
+            project_id: key.project_id,
+            agent: key.agent.as_str().to_string(),
+            item_id: item_id.clone(),
+            channel_id,
+        };
+        let progress = ProgressRecorder::new(app, ProgressTarget::Conversation(place));
+        Self::new(app, SegmentStage::Team { key, item_id, channel_id }, Some(progress))
+    }
+
+    fn new(app: &AppHandle, stage: SegmentStage, progress: Option<ProgressRecorder>) -> Self {
+        Self { app: app.clone(), stage: Arc::new(stage), state: Arc::default(), progress }
+    }
+
+    pub(super) fn stage(&self) -> &SegmentStage {
+        &self.stage
+    }
+
+    pub(super) fn is_room(&self) -> bool {
+        matches!(*self.stage, SegmentStage::Room { .. })
     }
 
     pub(super) fn reset(&self) {
@@ -161,6 +204,29 @@ impl RoomSegment {
         if let Some(progress) = &self.progress {
             progress.close();
         }
+    }
+
+    // O app está fechando: o que foi feito até agora fica no banco, mesmo que o turno ainda morra com erro.
+    pub(crate) fn freeze_progress(&self) {
+        if let Some(progress) = &self.progress {
+            progress.freeze();
+        }
+    }
+
+    // Só vale com o turno no ar: fechar o turno também encerra o gravador.
+    pub(crate) fn is_frozen(&self) -> bool {
+        self.progress.as_ref().is_some_and(ProgressRecorder::is_closed)
+    }
+
+    // Respostas a mensagens do meio do turno, contando as dos trechos que já foram para a conversa.
+    pub(crate) fn reply_count(&self) -> usize {
+        let state = self.lock();
+        [&state.posted.text, &state.text].iter().map(|text| text.matches(REPLY_CLOSE).count()).sum()
+    }
+
+    // Depois de um corte, o fim do turno só publica o que ainda não foi para a conversa.
+    pub(super) fn was_split(&self) -> bool {
+        self.lock().was_split
     }
 
     pub(super) fn observe(&self, turn: TurnActivity) -> TurnActivity {
@@ -231,16 +297,37 @@ impl RoomSegment {
     }
 
     pub(super) fn emit(&self, activity: TurnActivity) {
-        let _ = self
-            .app
-            .emit(EPHEMERAL_ACTIVITY_EVENT, EphemeralActivityEvent { speaker: self.speaker.clone(), activity });
+        match &*self.stage {
+            SegmentStage::Room { speaker, .. } => {
+                let event = EphemeralActivityEvent { speaker: speaker.clone(), activity };
+                let _ = self.app.emit(EPHEMERAL_ACTIVITY_EVENT, event);
+            }
+            SegmentStage::Team { key, item_id, .. } => {
+                let event = VokiaEvent::AgentActivity {
+                    agent: key.agent.clone(),
+                    project_id: key.project_id,
+                    activity,
+                    item_id: item_id.clone(),
+                };
+                let _ = emit(&self.app, event);
+            }
+        }
     }
 
     // Congela o que foi feito até aqui e devolve para virar mensagem; o que vier depois começa outro trecho.
     pub(crate) fn split(&self) -> EphemeralProgress {
+        self.cut(true)
+    }
+
+    // O mesmo corte num turno parado: nada continua depois dele.
+    pub(crate) fn seal(&self) -> EphemeralProgress {
+        self.cut(false)
+    }
+
+    fn cut(&self, turn_goes_on: bool) -> EphemeralProgress {
         let (recap, live) = {
             let mut state = self.lock();
-            let recap = state.split();
+            let recap = state.split(turn_goes_on);
             let live = state.visible(&state.turn);
             if let Some(progress) = &self.progress {
                 progress.restart(&live);
@@ -296,7 +383,7 @@ mod tests {
     use crate::orchestrator::console::{ConsoleSink, RoomSpeaker};
     use crate::session_key::SessionKey;
 
-    use super::{live_partial_text, RoomSegment};
+    use super::{live_partial_text, TurnSegment};
 
     #[test]
     fn live_partial_text_oculta_tags_internas_completas_e_abertas() {
@@ -331,7 +418,7 @@ mod tests {
             }
         });
 
-        let segment = RoomSegment::new(
+        let segment = TurnSegment::room(
             app.handle(),
             RoomSpeaker {
                 room_id: "room-1".to_string(),

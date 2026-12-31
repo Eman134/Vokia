@@ -21,7 +21,7 @@ import FlowSteps from './FlowSteps.vue'
 import BarNotices from './bar/BarNotices.vue'
 import { useErrorNotices } from '../balloon/useErrorNotices'
 import PanelShell from '../panel/PanelShell.vue'
-import { BAR_COLLAPSE_TOTAL_MS, BAR_ELEVATED_WRAP_CLASSES, BAR_FADE_ABOVE_SCROLLBAR_CLASSES, BAR_FADE_CLASSES, BAR_FADE_EDGE_CLASSES, BAR_POPUPS_CLASSES, BAR_PROTOTYPE_WRAP_CLASSES, BAR_SPRING, BAR_WRAP_CLASSES, PILL_CLASSES, PILL_ULTRA_CLASSES } from './bar/barClasses'
+import { BAR_COLLAPSE_TOTAL_MS, BAR_ELEVATED_WRAP_CLASSES, BAR_FADE_ABOVE_SCROLLBAR_CLASSES, BAR_FADE_CLASSES, BAR_FADE_EDGE_CLASSES, BAR_POPUPS_CLASSES, BAR_PROTOTYPE_WRAP_CLASSES, BAR_SPRING, BAR_WRAP_CLASSES, PILL_CLASSES, PILL_ULTRA_CLASSES, PILL_WRAPPING_CLASSES } from './bar/barClasses'
 import { useProjectPages } from '../../shell/pagesIsland/useProjectPages'
 import { useNavigation } from '../../shell/useNavigation'
 import { useShellLayout } from '../../shell/useShellLayout'
@@ -211,6 +211,11 @@ const layoutKey = computed(() =>
     voiceCall.target !== null,
   ].join('|'),
 )
+const pillShapeClasses = computed(() => {
+  if (voiceCall.target !== null) return PILL_CLASSES
+  if (ultraExpanded.value) return PILL_ULTRA_CLASSES
+  return inlinePermission.value ? PILL_WRAPPING_CLASSES : PILL_CLASSES
+})
 const pillWidthClass = computed(() =>
   pillWidthClassOf({
     voiceCall: voiceCall.target !== null,
@@ -283,7 +288,7 @@ function onFocusOut(event: FocusEvent): void {
       layout
       :layout-dependency="layoutKey"
       :transition="BAR_SPRING"
-      :class="[ultraExpanded ? PILL_ULTRA_CLASSES : PILL_CLASSES, NARROW_GAP_CLASS, pillWidthClass]"
+      :class="[pillShapeClasses, NARROW_GAP_CLASS, pillWidthClass]"
       @pointerenter="onPointerEnter"
       @pointerleave="onPointerLeave"
       @focusin="focusWithin = true"

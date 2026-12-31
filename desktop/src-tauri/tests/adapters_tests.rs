@@ -1173,6 +1173,7 @@ fn llm3_remover_provedor_em_uso_por_agente_e_recusado() {
                 model_tier: None,
                 model: Some("sonnet".to_string()),
                 reasoning_effort: None,
+                economy_model: None,
                 fallback: Vec::new(),
                 follow_default_llm: Some(false),
             },
@@ -1216,6 +1217,7 @@ fn llm4_resolve_candidates_prioridade_override_follow_default_agent_e_global_fal
         model_tier: None,
         reasoning_effort: None,
         follow_default_llm: true,
+        economy_model: None,
         fallback: vec![crate::orchestrator::fallback::LlmTarget {
             cli: "codex".to_string(),
             model_tier: None,
@@ -1332,6 +1334,7 @@ fn mdl1_modelo_especifico_em_active_llm_propaga_para_ember_e_lider_e_faz_fallbac
         model_tier: None,
         reasoning_effort: None,
         follow_default_llm: true,
+        economy_model: None,
         fallback: Vec::new(),
         command: "claude".to_string(),
         builtin: true,
@@ -1429,6 +1432,7 @@ fn llm4_resolve_candidates_filtra_ember_mcp_sandbox_bypass_e_cooldown_tracker() 
         model_tier: None,
         reasoning_effort: None,
         follow_default_llm: false,
+        economy_model: None,
         fallback: vec![
             crate::orchestrator::fallback::LlmTarget {
                 cli: "opencode".to_string(), // supports_mcp: false
@@ -1481,6 +1485,7 @@ fn llm4_resolve_candidates_filtra_ember_mcp_sandbox_bypass_e_cooldown_tracker() 
         model_tier: None,
         reasoning_effort: None,
         follow_default_llm: false,
+        economy_model: None,
         fallback: vec![crate::orchestrator::fallback::LlmTarget {
             cli: "claude".to_string(),
             model_tier: None,
@@ -1547,6 +1552,7 @@ fn llm4_expiracao_automatica_vs_clear_temporary_override() {
         model_tier: None,
         reasoning_effort: None,
         follow_default_llm: false,
+        economy_model: None,
         fallback: vec![],
         command: "claude".to_string(),
         builtin: false,
@@ -1689,6 +1695,7 @@ fn agentes_embutidos_tem_titulo_e_descricao_e_seguem_o_principal_por_escolha() {
                 model_tier: None,
                 model: Some("opus".to_string()),
                 reasoning_effort: None,
+                economy_model: None,
                 fallback: vec![],
                 follow_default_llm: Some(false),
             },
@@ -1733,6 +1740,7 @@ fn llm4_update_builtin_llm_aceita_mcp_e_recusa_sem_mcp() {
                 model_tier: Some(crate::providers::ModelTier::Advanced),
                 model: Some("opus".to_string()),
                 reasoning_effort: Some("high".to_string()),
+                economy_model: None,
                 fallback: vec![],
                 follow_default_llm: None,
             },
@@ -1792,6 +1800,7 @@ fn llm4_update_builtin_llm_aceita_mcp_e_recusa_sem_mcp() {
                 model_tier: None,
                 model: Some("base".to_string()),
                 reasoning_effort: None,
+                economy_model: None,
                 fallback: vec![],
                 follow_default_llm: None,
             },

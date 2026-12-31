@@ -85,3 +85,16 @@ fn rodada_respeita_o_limite_de_perguntas_do_cartao() {
 fn pergunta_trivial_de_continuar_nao_espera_o_usuario() {
     assert!(!is_waiting_for_human("Terminei a primeira parte. Posso continuar?"));
 }
+
+#[test]
+fn interrogacao_entre_aspas_em_relatorio_nao_espera_o_usuario() {
+    let reply = "O lote 5 do T2 não pode ser fechado: encontrei 4 defeitos.\n\n\
+1. D1: o leitor de tela anuncia \"Travado?\" a cada segundo.\n\
+Reproduzir: deixar um agente em Pensando. Saem \"Ember · Travado?\" e 'Travado?' ou \u{201c}Travado?\u{201d} sem parar.";
+    assert!(reply_questions(reply).is_empty(), "{:?}", reply_questions(reply));
+    assert!(!is_waiting_for_human(reply));
+    assert_eq!(
+        reply_questions("It's ready. Can we merge \"PR #28\" now?"),
+        ["It's ready. Can we merge \"PR #28\" now?"]
+    );
+}

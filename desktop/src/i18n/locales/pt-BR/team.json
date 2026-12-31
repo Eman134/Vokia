@@ -135,7 +135,10 @@
       "downAria": "Descer pedido para {name}",
       "editAria": "Editar pedido para {name}",
       "removeAria": "Remover pedido para {name}",
-      "editorLabel": "Editar pedido na fila"
+      "editorLabel": "Editar pedido na fila",
+      "editingBanner": "Editando pedido na fila",
+      "editingTag": "Editando",
+      "cancelEdit": "Cancelar edição"
     },
     "btw": {
       "thinking": "pensando em segundo plano…",
@@ -264,7 +267,6 @@
       "clearPrompt": "Prompt claro e acionável"
     },
     "offline": "Sem conexão",
-    "pendingStatus": "{names} está {state} | {names} estão {state}",
     "activity": {
       "hiddenLines": "mais {count} linha | mais {count} linhas",
       "occurrences": "{count} ocorrências"
@@ -550,7 +552,6 @@
         "placeholder": "Peça algo ao projeto ou mencione {'@'}alguém"
       },
       "needsYou": {
-        "status": "Precisa de você",
         "placeholder": "Responda ou mencione {'@'}alguém"
       },
       "working": {
@@ -741,16 +742,12 @@
     "worktreeActiveBadge": "worktree",
     "you": "Você",
     "messageSending": "Enviando…",
-    "agentSending": "Enviando…",
-    "agentResponding": "Respondendo…",
     "replyToYou": "Respondendo a você",
     "messageWaitsCommand": "Mensagem entregue. {name} lê assim que o comando atual terminar.",
     "interruptedBy": "{name} foi interrompido",
     "resumeTurn": "Retomar",
     "stop": "Parar",
     "stopAgent": "Parar {name}",
-    "queuedLabel": "Na fila",
-    "sendQueuedNowHint": "Enviar agora para {name}",
     "clearContext": "Limpar contexto (/clear)",
     "autoDeleteAfter": "Auto-exclusão após {time} inativo",
     "makeTemporary": "Definir como temporária",

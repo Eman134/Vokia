@@ -238,6 +238,52 @@ fn resposta_da_decisao_leva_o_pedido_original_ao_agente() {
     assert!(received.contains(ORIGINAL_REQUEST), "quem retoma precisa do pedido: {received}");
 }
 
+// Falha coberta: o "?" dos campos opcionais entre crases virava uma rodada de perguntas com a assinatura como texto.
+#[test]
+fn entrega_que_descreve_tipos_em_codigo_nao_abre_pergunta() {
+    let world = world();
+    let sandbox = Sandbox::replying(
+        "Lote 2/5 concluído.\n\n### API do resolvedor\n\
+         - Entrada: `{ paused?, hasError?, state: AgentState, justFinished? }`\n\
+         - Saída: `{ kind, glyph: StateGlyphId, toolCategory?, waitTotal? }`",
+    );
+    let (project, _) = setup(&world, &sandbox);
+
+    say(&world, project, None, "Implemente o resolvedor de estados");
+
+    let decisions = world.app.state::<AppState>().decisions.lock().unwrap().clone();
+    assert!(decisions.is_empty(), "{:?}", decisions.values().map(|pending| &pending.questions).collect::<Vec<_>>());
+}
+
+#[test]
+fn pergunta_que_cita_codigo_continua_virando_decisao() {
+    let world = world();
+    let sandbox = Sandbox::replying("Ajuste do resolvedor\n\nPosso remover o campo `paused?` do resolvedor?");
+    let (project, _) = setup(&world, &sandbox);
+
+    say(&world, project, None, "Revise o resolvedor de estados");
+
+    let decisions = world.app.state::<AppState>().decisions.lock().unwrap().clone();
+    let details: Vec<&str> = decisions.values().map(|pending| pending.detail.as_str()).collect();
+    assert_eq!(details, ["Posso remover o campo paused? do resolvedor?"]);
+}
+
+#[test]
+fn request_decision_com_tipo_em_codigo_no_detalhe_e_aceita() {
+    let world = world();
+    let sandbox = Sandbox::new();
+    let (_, ember) = setup(&world, &sandbox);
+    ember.slot.begin(None, None, None);
+
+    let outcome = world.call(
+        &ember,
+        "request_decision",
+        json!({ "kind": "pergunta", "title": "Qual formato manter?", "detail": "Hoje a entrada é `{ paused? , since? }`." }),
+    );
+
+    assert!(!outcome.is_error, "{}", outcome.text);
+}
+
 #[test]
 fn ajustar_plano_proposto_nao_inicia_o_card_e_proibe_implementar() {
     let world = world();

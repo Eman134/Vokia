@@ -3,6 +3,8 @@ use std::sync::Arc;
 use crate::claude::{Access, ProjectAccess, Reply};
 use crate::events::{CompactionScope, VokiaEvent};
 use crate::permissions::PermissionGate;
+use crate::session_key::SessionKey;
+use crate::steering::SteerInbox;
 
 use super::call::AgentCall;
 use super::handoff::{build_handoff_prompts, handoff_reason_label};
@@ -12,6 +14,7 @@ use super::settings::compact_percent;
 use super::step_runner::{CandidateRun, StepRunner};
 use super::super::emit::emit;
 use super::super::error::FlowError;
+use super::super::flow::requeue_steer;
 use super::super::fallback::OverrideReason;
 use super::super::prompts::StepPrompts;
 use super::super::session_policy::{call_mode, CallMode, CHARS_PER_TOKEN};
@@ -93,12 +96,47 @@ impl StepRunner<'_> {
         Ok(handoff)
     }
 
+    // O turno fica visível para mensagens enquanto roda; o que ele não ler vira o próximo pedido do agente.
     pub(super) async fn attempt(
         &self,
         held: &mut Held,
         call: &mut AgentCall,
         prompts: &StepPrompts,
         first: bool,
+    ) -> Result<Reply, FlowError> {
+        // Registrado mesmo sem entrega no meio do turno: Parar e a conversa ocupada também precisam enxergá-lo.
+        let segment = self.console.segment();
+        let replies_before = segment.reply_count();
+        let (guard, inbox) = self.exchange.state.steering.register(segment);
+        let mut inbox = call.adapter.supports_steer().then_some(inbox);
+        let result = self.attempt_reply(held, call, prompts, first, inbox.as_mut()).await;
+        drop(guard);
+        if let Some(inbox) = inbox {
+            let answered = segment.reply_count() - replies_before;
+            self.requeue(inbox.into_undelivered(result.is_err(), answered))?;
+        }
+        result
+    }
+
+    // Parar o agente descarta também o que ele ainda não tinha lido.
+    fn requeue(&self, undelivered: Vec<String>) -> Result<(), FlowError> {
+        if undelivered.is_empty() || self.stopped_by_user() {
+            return Ok(());
+        }
+        let exchange = self.exchange;
+        let key = SessionKey { project_id: self.project_id(), agent: self.agent.clone() };
+        // Um pedido só: cada um entraria na frente do anterior e a ordem do usuário se inverteria.
+        let request = undelivered.join("\n\n");
+        requeue_steer(exchange.app, exchange.state, key, &request, exchange.item_id, exchange.channel_id)
+    }
+
+    async fn attempt_reply(
+        &self,
+        held: &mut Held,
+        call: &mut AgentCall,
+        prompts: &StepPrompts,
+        first: bool,
+        mut inbox: Option<&mut SteerInbox>,
     ) -> Result<Reply, FlowError> {
         let exchange = self.exchange;
         let granted = Arc::clone(&held.guard.granted);
@@ -140,6 +178,7 @@ impl StepRunner<'_> {
                         first,
                         self.console,
                         exchange.state.sessions.adapters(),
+                        inbox.as_deref_mut(),
                     )
                     .await?;
                 if let Some(reply) = live {
@@ -152,7 +191,7 @@ impl StepRunner<'_> {
             grant_per_session: false,
             ..gate
         };
-        self.fresh_attempt(held, call, access, gate, prompts).await
+        self.fresh_attempt(held, call, access, gate, prompts, inbox).await
     }
 
     // Retomada que falha por motivo que não seja limite ou modelo indisponível recomeça do zero, desde que o agente
@@ -164,6 +203,7 @@ impl StepRunner<'_> {
         access: Access<'_>,
         gate: PermissionGate<'_>,
         prompts: &StepPrompts,
+        mut inbox: Option<&mut SteerInbox>,
     ) -> Result<Reply, FlowError> {
         let adapters = self.exchange.state.sessions.adapters();
         let message = if call.resume_session.is_some() {
@@ -171,7 +211,7 @@ impl StepRunner<'_> {
         } else {
             &prompts.opening
         };
-        let result = fresh_reply(access, gate.clone(), &held.slot.pid, call, message, self.console, adapters)
+        let result = fresh_reply(access, gate.clone(), &held.slot.pid, call, message, self.console, adapters, inbox.as_deref_mut())
             .await
             .map_err(FlowError::Claude);
         match result {
@@ -185,7 +225,7 @@ impl StepRunner<'_> {
             {
                 self.store.clear()?;
                 call.resume_session = None;
-                fresh_reply(access, gate, &held.slot.pid, call, &prompts.opening, self.console, adapters)
+                fresh_reply(access, gate, &held.slot.pid, call, &prompts.opening, self.console, adapters, inbox)
                     .await
                     .map_err(FlowError::Claude)
             }

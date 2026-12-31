@@ -28,6 +28,7 @@ fn sample_profile(cli: &str) -> AgentProfile {
         model_tier: Some(ModelTier::Intermediate),
         reasoning_effort: None,
         follow_default_llm: false,
+        economy_model: None,
         fallback: Vec::new(),
         command: String::new(),
         builtin: true,

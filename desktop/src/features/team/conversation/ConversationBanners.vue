@@ -5,6 +5,7 @@ import { useI18n } from 'vue-i18n'
 import { useNavigation } from '../../../shell/useNavigation'
 import UiButton from '../../../ui/UiButton.vue'
 import UiIcon from '../../../ui/UiIcon.vue'
+import UiStateGlyph from '../../../ui/UiStateGlyph.vue'
 import { useGraphScan } from '../../memory/useGraphScan'
 import { useProjects } from '../../projects/useProjects'
 import { agentName } from '../agents'
@@ -33,13 +34,13 @@ const recap = computed(() => {
 </script>
 
 <template>
-  <div v-if="scanning" :class="BANNER_CLASSES" role="status" data-testid="graph-scan-banner">
-    <span class="size-2 shrink-0 motion-safe:animate-pulse rounded-full bg-accent" aria-hidden="true" />
+  <div v-if="scanning" :class="BANNER_CLASSES" data-testid="graph-scan-banner">
+    <UiStateGlyph state="search" :size="13" />
     <span class="min-w-0 flex-1 truncate">
       {{ t('team.graphScan.scanningPrefix') }}<strong>{{ graphScan.scanningProjectName }}</strong>{{ t('team.graphScan.scanningSuffix') }}
     </span>
   </div>
-  <div v-else-if="scanDone" :class="[BANNER_CLASSES, 'justify-between']" role="status" data-testid="graph-scan-done">
+  <div v-else-if="scanDone" :class="[BANNER_CLASSES, 'justify-between']" data-testid="graph-scan-done">
     <span class="min-w-0 flex-1 truncate">{{ scanDone.text }}</span>
     <div class="flex shrink-0 items-center gap-1.5">
       <UiButton variant="quiet" size="sm" @press="navigation.goTo('memoria')">{{ t('team.graphScan.viewMemory') }}</UiButton>

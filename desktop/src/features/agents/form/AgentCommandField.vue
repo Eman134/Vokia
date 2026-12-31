@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { INK_FOCUS_CLASSES } from '../../../ui/handDrawn'
+import { CONTROL_FOCUS_CLASSES } from '../../../ui/formControls'
 import { COMMAND_LABEL, RESTORE_DEFAULT_LABEL } from '../agentesCopy'
 import { LABEL_CLASSES } from './formClasses'
 import type { AgentForm } from './useAgentForm'
@@ -28,11 +28,11 @@ const form = props.form
       :placeholder="form.choice.preset.value?.defaultCommand ?? ''"
       :disabled="form.submitting.value"
       :class="[
-        'h-9 w-full min-w-0 rounded-md border bg-surface px-3 font-mono text-control text-ink placeholder:text-faint',
-        INK_FOCUS_CLASSES,
+        'h-9 w-full min-w-0 rounded-md border bg-surface px-3 font-mono text-control text-ink placeholder:text-faint transition-[border-color,box-shadow]',
+        CONTROL_FOCUS_CLASSES,
         form.commandError.value ? 'border-danger' : 'border-line',
       ]"
-      :aria-invalid="Boolean(form.commandError.value)"
+      :aria-invalid="Boolean(form.commandError.value) || undefined"
       @keydown.enter.prevent="emit('submit')"
     />
     <span v-if="form.commandError.value" role="alert" class="text-small text-danger">{{ form.commandError.value }}</span>

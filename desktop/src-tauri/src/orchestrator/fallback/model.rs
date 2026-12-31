@@ -79,4 +79,5 @@ pub struct ResolvedCandidate {
     pub reasoning_effort: Option<String>,
     pub command: String,
     pub provider: ProviderConfig,
+    pub economy_mode: bool,
 }

@@ -219,7 +219,7 @@ const RUN = {
     check('critério 1: contagem começa em 05:00/04:5x', FIVE_MINUTES_LABEL.test(await evaluate(`document.querySelector('[data-testid="permission-countdown"]').textContent.trim()`)))
     check('critério 8: primeira vez neste projeto', cardText.includes('Primeira vez neste projeto'), cardText)
     check('critério 1: agente em waiting some dos pontinhos "pensando"', (await evaluate(`${TEAM}.thinkingAgent?.id ?? null`)) === null)
-    check('critério 1: barra em "Precisa de você"', (await statusLine()).startsWith('Precisa de você'), await statusLine())
+    check('critério 1: barra diz quem pede permissão', /pede permissão$/.test(await statusLine()), await statusLine())
     check('critério 7: barra compacta NÃO expandiu e não mostra a linha de decisão', (await evaluate(`${INLINE} === null`)) === true && (await pillIsCompact()) === true, await evaluate(`({ hover: ${PILL}.matches(':hover'), focus: ${PILL}.matches(':focus-within'), classes: ${PILL}.className })`))
     check('critério 7: anel vermelho (stroke-danger) pulsando', (await ringStrokeClass()).includes('stroke-danger') && (await ringAnimation()) === 'pulse', `${await ringStrokeClass()} / ${await ringAnimation()}`)
     await screenshot(PNG_NAMES.card)

@@ -50,7 +50,7 @@
       "description": "Deletes the card once the user confirms; stages and plan stay."
     },
     "request_decision": {
-      "description": "Asks decision (title≤120, detail≤600, questions?). Plans: save_item_plan."
+      "description": "Asks decision in plain words, no code (title≤120, detail≤600, questions?). Plans: save_item_plan."
     },
     "propose_request": {
       "description": "Flags reply as backlog proposal (non-blocking)."
@@ -84,7 +84,7 @@
       "description": "Lists recent agent handoffs."
     },
     "post_channel_message": {
-      "description": "Posts to a member channel."
+      "description": "Posts to a member channel; not in a card session."
     },
     "memory_graph_query": {
       "description": "Queries memory graph (2 hops) by query/task."

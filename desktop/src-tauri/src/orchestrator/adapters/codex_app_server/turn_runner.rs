@@ -15,6 +15,7 @@ use crate::session_key::SessionKey;
 
 use super::super::turn_session::TurnSession;
 use super::super::ConsoleSink;
+use crate::steering::SteerInbox;
 use super::collector::CumulativeTokenCheckpoint;
 use super::errors::{enrich_code_mode_error, is_thread_not_found_error};
 use super::process::{CodexIdleConfig, ServerKey};
@@ -83,6 +84,7 @@ impl CodexIdleSessions {
         gate: Option<&PermissionGate<'_>>,
         pid_slot: &AtomicU32,
         console: Option<&ConsoleSink<'_>>,
+        inbox: Option<&mut SteerInbox>,
     ) -> Result<Reply, ClaudeError> {
         let server_key = ServerKey::new(program, user_args);
         let client = self.ensure_server(&server_key, None).await?;
@@ -224,7 +226,7 @@ impl CodexIdleSessions {
             let mut threads = self.threads.lock().unwrap_or_else(PoisonError::into_inner);
             if let Some(entry) = threads.get_mut(&session_key) {
                 entry.state = ThreadLifecycleState::Active;
-                entry.active_turn_id = Some(turn_id);
+                entry.active_turn_id = Some(turn_id.clone());
                 entry.last_used = Instant::now();
             }
         }
@@ -234,9 +236,9 @@ impl CodexIdleSessions {
                 &client,
                 &session_key,
                 &thread_id,
-                None,
+                Some(&turn_id),
                 &mut events_rx,
-                None,
+                inbox,
                 access,
                 provider,
                 model,
@@ -319,7 +321,7 @@ impl CodexIdleSessions {
         pid_slot: &AtomicU32,
         console: Option<&ConsoleSink<'_>>,
         session: TurnSession<'_>,
-        steer_rx: Option<&mut tokio::sync::mpsc::UnboundedReceiver<String>>,
+        inbox: Option<&mut SteerInbox>,
     ) -> Result<Reply, ClaudeError> {
         let server_key = ServerKey::new(program, user_args);
         let client = self.ensure_server(&server_key, None).await?;
@@ -374,7 +376,7 @@ impl CodexIdleSessions {
                     &thread_id,
                     turn_id.as_deref(),
                     &mut events_rx,
-                    steer_rx,
+                    inbox,
                     access,
                     provider,
                     model,

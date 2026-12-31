@@ -3,6 +3,7 @@ import UiSelectionMark from './UiSelectionMark.vue'
 import { computed, nextTick, onBeforeUnmount, ref, useId, watch, type CSSProperties } from 'vue'
 import { useI18n } from 'vue-i18n'
 
+import { CONTROL_FOCUS_CLASSES } from './formControls'
 import { INK_FOCUS_CLASSES, SELECTED_ROW_CLASSES } from './handDrawn'
 const { t } = useI18n()
 const props = withDefaults(
@@ -215,7 +216,7 @@ function onRefresh() {
 }
 
 const INPUT_CLASSES =
-  `h-9 w-full min-w-0 rounded-md border border-line bg-surface pl-3 pr-9 text-control text-ellipsis text-ink placeholder:text-faint transition-colors enabled:hover:border-faint ${INK_FOCUS_CLASSES} disabled:cursor-default disabled:opacity-40`
+  `h-9 w-full min-w-0 rounded-md border border-line bg-surface pl-3 pr-9 text-control text-ellipsis text-ink placeholder:text-faint transition-[border-color,box-shadow] enabled:hover:border-faint ${CONTROL_FOCUS_CLASSES} disabled:cursor-not-allowed disabled:opacity-40`
 const REFRESH_CLASSES =
   `inline-flex size-9 shrink-0 cursor-pointer items-center justify-center rounded-md border border-line bg-surface text-muted enabled:hover:border-faint enabled:hover:bg-hover enabled:hover:text-ink ${INK_FOCUS_CLASSES} disabled:cursor-not-allowed disabled:opacity-40`
 </script>

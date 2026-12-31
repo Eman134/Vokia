@@ -92,11 +92,13 @@ export class EphemeralQueueGuard {
     roomId: string,
     isSending: boolean,
     queuedByRoom: Record<string, QueuedEphemeralMessage[]>,
+    isBlocked?: (item: QueuedEphemeralMessage) => boolean,
   ): { item: QueuedEphemeralMessage; nextQueue: Record<string, QueuedEphemeralMessage[]> } | null {
     if (isSending) return null
     const queue = queuedByRoom[roomId]
     if (!queue || queue.length === 0) return null
-    const index = queue.findIndex((entry) => !this.steeringIds.has(entry.id))
+    if (queue.some((entry) => entry.editing)) return null
+    const index = queue.findIndex((entry) => !this.steeringIds.has(entry.id) && !isBlocked?.(entry))
     if (index === -1) return null
     const item = queue[index]!
     const rest = [...queue.slice(0, index), ...queue.slice(index + 1)]

@@ -47,6 +47,7 @@ pub fn graceful_shutdown(app: &AppHandle, state: &AppState) -> ShutdownReport {
         }))
         .unwrap_or(0);
 
+    state.steering.freeze_progress();
     state.sessions.close_all();
     state.pty.kill_all();
     let _ = state.awake.set_active(false);

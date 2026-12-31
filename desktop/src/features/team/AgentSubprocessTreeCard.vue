@@ -1,9 +1,13 @@
 <script setup lang="ts">
 import { computed } from 'vue'
 import { useI18n } from 'vue-i18n'
-import type { Agent } from './events'
+import UiStateGlyph from '../../ui/UiStateGlyph.vue'
 import { buildAgentChildrenTree } from './agentChildrenTree'
+import { resolveAgentVisualState, type AgentVisualState } from './agentVisualState'
+import type { Agent, AgentState } from './events'
 import { useFeed } from './useFeed'
+
+const GLYPH_SIZE = 13
 
 const props = defineProps<{ agentId: Agent }>()
 
@@ -13,6 +17,10 @@ const feed = useFeed()
 const rows = computed(() =>
   buildAgentChildrenTree(feed.childrenOf(props.agentId).filter((node) => node.kind === 'session')),
 )
+
+function childVisual(state: AgentState): AgentVisualState {
+  return resolveAgentVisualState({ state })
+}
 </script>
 
 <template>
@@ -23,7 +31,7 @@ const rows = computed(() =>
     data-testid="message-subprocess-tree"
   >
     <div class="flex items-center gap-1.5 text-tiny font-medium text-muted">
-      <span class="size-1.5 shrink-0 motion-safe:animate-pulse rounded-full bg-ok" aria-hidden="true" />
+      <UiStateGlyph state="sub" tone="accent" :size="GLYPH_SIZE" />
       <span class="rounded-sm bg-surface px-1.5 py-0.5 font-mono text-ink">
         {{ t('team.childrenTree.subagentsCount', rows.length) }}
       </span>
@@ -36,7 +44,12 @@ const rows = computed(() =>
         :style="{ paddingLeft: `${row.depth * 14}px` }"
       >
         <span class="shrink-0 select-none font-mono text-muted">{{ row.isLast ? '└─' : '├─' }}</span>
-        <span class="size-1.5 shrink-0 rounded-full" :class="row.presence.dot" aria-hidden="true" />
+        <UiStateGlyph
+          :state="childVisual(row.node.state).glyph"
+          :tone="childVisual(row.node.state).tone"
+          :still="childVisual(row.node.state).still"
+          :size="GLYPH_SIZE"
+        />
         <span class="min-w-0 truncate font-medium text-ink">{{ row.node.label }}</span>
         <span v-if="row.node.pid" class="shrink-0 font-mono text-muted">#{{ row.node.pid }}</span>
         <span class="shrink-0 text-muted">· {{ row.presence.label }}</span>

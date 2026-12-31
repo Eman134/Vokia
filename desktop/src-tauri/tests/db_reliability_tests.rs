@@ -67,7 +67,7 @@ fn schema_version_is_recorded_and_recover_runs_on_reopen() {
             .unwrap()
             .query_row("SELECT MAX(version) FROM schema_version", [], |r| r.get(0))
             .unwrap();
-        assert_eq!(version, 5);
+        assert_eq!(version, 7);
 
         let project = db
             .insert_project(&NewProject {

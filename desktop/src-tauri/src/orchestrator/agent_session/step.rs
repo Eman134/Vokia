@@ -9,6 +9,7 @@ use crate::session_key::SessionKey;
 use super::step_runner::run_step;
 use super::super::console::ConsoleSink;
 use super::super::emit::emit_state;
+use super::super::ephemeral_progress::publish_failed_turn;
 use super::super::error::FlowError;
 use super::super::prompts::StepPrompts;
 use super::super::session_pool::ExchangeSessions;
@@ -17,7 +18,9 @@ use super::super::turns::Exchange;
 pub(in crate::orchestrator) struct StepReply {
     pub(in crate::orchestrator) text: String,
     pub(in crate::orchestrator) outcome: ExchangeOutcome,
+    // `activity` é a do turno inteiro; `published`, a que ainda não foi para a conversa.
     pub(in crate::orchestrator) activity: Option<TurnActivity>,
+    pub(in crate::orchestrator) published: Option<TurnActivity>,
     pub(in crate::orchestrator) usage: Option<TurnUsage>,
 }
 
@@ -46,18 +49,31 @@ pub(in crate::orchestrator) async fn ask_step(
             agent: agent.clone(),
         },
         item_id.map(str::to_string),
-    );
+    )
+    .in_conversation(exchange.channel_id);
     console.started();
     auto_turn_checkpoint(exchange, agent).await;
     let result = run_step(exchange, sessions, agent, prompts, &console).await;
-    if result.is_err() {
+    if let Err(error) = &result {
         if let Some(partial) = console.take_last_activity() {
             super::super::turns::record_turn_work_steps(exchange, agent, Some(&partial), None);
         }
+        publish_failed_turn(app, error, console.segment());
     }
     console.finished(&result);
     state.economy.mark_turn_end(agent);
-    result
+    result.map(|reply| unposted(&console, reply))
+}
+
+// Uma mensagem no meio do turno já publicou o começo dele: o fim leva só o que veio depois.
+fn unposted(console: &ConsoleSink<'_>, mut reply: StepReply) -> StepReply {
+    let segment = console.segment();
+    if segment.was_split() {
+        let (text, activity) = segment.finish(&reply.text, reply.activity.clone().unwrap_or_default());
+        reply.text = text;
+        reply.published = activity;
+    }
+    reply
 }
 
 pub(super) async fn auto_turn_checkpoint(exchange: &Exchange<'_>, agent: &Agent) {

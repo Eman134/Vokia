@@ -166,6 +166,7 @@ pub async fn test_acp_connection(
             "Responda apenas OK.",
             None,
             None,
+            None,
         )
         .await;
         handle.terminate();

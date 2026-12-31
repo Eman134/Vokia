@@ -135,7 +135,10 @@
       "downAria": "Move down request for {name}",
       "editAria": "Edit request for {name}",
       "removeAria": "Remove request for {name}",
-      "editorLabel": "Edit queued request"
+      "editorLabel": "Edit queued request",
+      "editingBanner": "Editing queued request",
+      "editingTag": "Editing",
+      "cancelEdit": "Cancel edit"
     },
     "btw": {
       "thinking": "thinking in the background…",
@@ -264,7 +267,6 @@
       "clearPrompt": "Clear and actionable prompt"
     },
     "offline": "Offline",
-    "pendingStatus": "{names} is {state} | {names} are {state}",
     "activity": {
       "hiddenLines": "{count} more line | {count} more lines",
       "occurrences": "{count} occurrences"
@@ -550,7 +552,6 @@
         "placeholder": "Ask the project something or mention {'@'}someone"
       },
       "needsYou": {
-        "status": "Needs you",
         "placeholder": "Reply or mention {'@'}someone"
       },
       "working": {
@@ -741,16 +742,12 @@
     "worktreeActiveBadge": "worktree",
     "you": "You",
     "messageSending": "Sending…",
-    "agentSending": "Sending…",
-    "agentResponding": "Responding…",
     "replyToYou": "Replying to you",
     "messageWaitsCommand": "Message delivered. {name} will read it as soon as the current command finishes.",
     "interruptedBy": "{name} was interrupted",
     "resumeTurn": "Resume",
     "stop": "Stop",
     "stopAgent": "Stop {name}",
-    "queuedLabel": "Queued",
-    "sendQueuedNowHint": "Send now to {name}",
     "clearContext": "Clear context (/clear)",
     "autoDeleteAfter": "Auto-delete after {time} of inactivity",
     "makeTemporary": "Make temporary",

@@ -296,7 +296,8 @@ async fn execute_replica_round(
     let StepReply {
         text: reply_text,
         outcome,
-        mut activity,
+        activity: _,
+        published: mut activity,
         mut usage,
     } = ask_replica(exchange, sessions, agent, tool_mode, prompt_text).await?;
     let batch_activity = batch.and(activity.clone());

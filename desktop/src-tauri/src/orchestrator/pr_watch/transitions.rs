@@ -9,7 +9,7 @@ use crate::diagnostics::log_warn;
 use crate::i18n::{self, locale_from_app, Locale};
 use crate::mcp::SlotDecision;
 use crate::orchestrator::emit::{emit_backlog_changed, emit_state, now_millis};
-use crate::orchestrator::flow::{handle_request_from, report_failure, schedule_done_cleanup};
+use crate::orchestrator::flow::{clear_obsolete_card_wakes, handle_request_from, report_failure, schedule_done_cleanup};
 use crate::orchestrator::error::FlowError;
 use crate::orchestrator::turns::open_decision;
 use crate::state::{AppState, RequestContext};
@@ -83,6 +83,7 @@ impl PrTransition<'_> {
         let _ = self
             .db
             .add_card_activity(self.project_id, &self.item.id, &note);
+        clear_obsolete_card_wakes(self.app, self.state, self.project_id, &self.item.id);
         schedule_done_cleanup(self.app, self.project_id, &self.item.id);
         let _ = emit_backlog_changed(self.app, self.project_id);
     }

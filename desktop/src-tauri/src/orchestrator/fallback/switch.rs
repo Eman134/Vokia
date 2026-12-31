@@ -111,6 +111,7 @@ fn alternatives(offer: &SwitchOffer<'_>) -> Result<Vec<ResolvedCandidate>, FlowE
         model: String::new(),
         follow_default_llm: false,
         fallback: targets,
+        economy_model: None,
         ..own
     };
     let policy = ModelPolicy { agent: Some((*agent).clone()), route: None };
