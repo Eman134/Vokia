@@ -16,8 +16,8 @@ use super::{parse, result, SHELL};
 
 pub(super) const MAX_COMMANDS: usize = 16;
 pub(super) const COMMAND_MAX_CHARS: usize = 4_000;
-const AGGREGATE_OUTPUT_MAX_CHARS: usize = 24_000;
-const AGGREGATE_OUTPUT_ECONOMIC_MAX_CHARS: usize = 12_000;
+const AGGREGATE_OUTPUT_MAX_CHARS: usize = 12_000;
+const AGGREGATE_OUTPUT_ECONOMIC_MAX_CHARS: usize = 6_000;
 // O pedido entra no PermissionGate como o Bash nativo: regras salvas, modos e histórico de aprovação continuam valendo.
 const GATE_TOOL: &str = "Bash";
 const GATE_COMMAND_FIELD: &str = "command";

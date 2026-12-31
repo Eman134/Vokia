@@ -25,16 +25,29 @@ pub(super) fn wake_for_branch_completion(
     outcome: &BranchOutcome<'_>,
 ) -> bool {
     let locale = locale_from_app(app);
-    // O fluxo completo ou uma delegação serial não devolve texto no retorno da função: a resposta é a última fala ao usuário na thread do card.
-    let flow_reply = (outcome.awaits_return || outcome.serial_worker.is_some())
-        .then(|| app.state::<DbState>().db().and_then(|db| db.last_card_reply(key.project_id, item).ok().flatten()))
+    // Quando o retorno não trouxe texto direto (fluxo completo, serial ou retomada após decisão), busca a última fala
+    // do próprio agente na thread do card para não acordar o líder com "sem texto adicional" nem com fala de outro agente.
+    let worker_base = base_agent(&key.agent);
+    let has_parallel_text = outcome
+        .parallel_result
+        .as_deref()
+        .is_some_and(|text| !text.trim().is_empty());
+    let flow_reply = (!has_parallel_text)
+        .then(|| {
+            app.state::<DbState>().db().and_then(|db| {
+                db.last_card_reply_by_agent(key.project_id, item, worker_base.as_str())
+                    .ok()
+                    .flatten()
+                    .or_else(|| db.last_card_reply(key.project_id, item).ok().flatten())
+            })
+        })
         .flatten();
     let body = outcome
         .parallel_result
         .as_deref()
-        .or(flow_reply.as_deref())
         .map(str::trim)
         .filter(|text| !text.is_empty())
+        .or_else(|| flow_reply.as_deref().map(str::trim).filter(|text| !text.is_empty()))
         .unwrap_or_else(|| crate::i18n::text(locale, "orchestrator.wake.emptyResult"));
     let wake_text = crate::i18n::format(
         locale,

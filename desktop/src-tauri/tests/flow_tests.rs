@@ -2699,4 +2699,101 @@ mod orchestration_continuity {
             "o snapshot é consumido na abertura"
         );
     }
+
+    #[tokio::test]
+    async fn aviso_mais_recente_do_mesmo_agente_no_mesmo_card_substitui_o_anterior() {
+        let world = world();
+        let project = world.project();
+        let item = world.card(project, "In progress");
+        let (argo, lumen) = (Agent::argo(), Agent::lumen());
+        world.hold_leader_waiting(project, &argo);
+        world.mark_busy(project, &argo);
+        for result in ["lote 1 antigo", "lote 2 e 3 atual"] {
+            world.open_branches(project, &item, 1);
+            let key = SessionKey { project_id: project, agent: lumen.clone() };
+            let mut outcome = branch(&item, Some(&argo));
+            outcome.parallel_result = Some(result.to_string());
+            release_branch(world.app.handle(), &world.state(), &world.team(), &key, outcome).await;
+        }
+
+        batch::flush_deferred_wake(world.app.handle(), &world.state(), project, &argo);
+
+        let queued = world.wait_wake(project, &argo).await;
+        assert_eq!(queued.len(), 1, "aviso antigo do mesmo agente no mesmo card deve ser substituído: {queued:?}");
+        assert!(queued[0].contains("lote 2 e 3 atual"), "{}", queued[0]);
+    }
+
+    #[tokio::test]
+    async fn retorno_sem_texto_direto_busca_ultima_fala_do_proprio_agente() {
+        let world = world();
+        let project = world.project();
+        let item = world.card(project, "In progress");
+        let (argo, lumen) = (Agent::argo(), Agent::lumen());
+        world.db().insert_message(project, Speaker::from(lumen.clone()), Speaker::User, "Lote 2 entregue com testes.", 1000, None, Some(&item), None, None, None).unwrap();
+        world.db().insert_message(project, Speaker::from(argo.clone()), Speaker::User, "Aguardando retorno.", 2000, None, Some(&item), None, None, None).unwrap();
+        world.open_branches(project, &item, 1);
+        world.hold_leader_waiting(project, &argo);
+        world.mark_busy(project, &argo);
+
+        let key = SessionKey { project_id: project, agent: lumen };
+        let mut outcome = branch(&item, Some(&argo));
+        outcome.parallel = true;
+        outcome.awaits_return = false;
+        outcome.parallel_result = None;
+        release_branch(world.app.handle(), &world.state(), &world.team(), &key, outcome).await;
+
+        batch::flush_deferred_wake(world.app.handle(), &world.state(), project, &argo);
+
+        let queued = world.wait_wake(project, &argo).await;
+        assert_eq!(queued.len(), 1, "{queued:?}");
+        assert!(queued[0].contains("Lote 2 entregue com testes."), "deve trazer a última fala do próprio agente: {}", queued[0]);
+    }
+
+    #[tokio::test]
+    async fn in_review_descarta_avisos_obsoletos_e_preserva_pedido_do_usuario() {
+        let world = world();
+        let project = world.project();
+        let item = world.card(project, "In progress");
+        let (argo, vigil) = (Agent::argo(), Agent::lumen());
+        world.hold_leader_waiting(project, &argo);
+        world.mark_busy(project, &argo);
+        {
+            let state = world.state();
+            let mut flow = state.flow.lock().unwrap();
+            flow.defer_wake(project, argo.clone(), wake(&argo, &vigil, Some(&item), "lote 5 antigo"));
+            let mut silent_ctx = RequestContext::new(None, Some(item.clone()), None);
+            silent_ctx.silent = true;
+            silent_ctx.user_authored = false;
+            let mut user_ctx = RequestContext::new(None, Some(item.clone()), None);
+            user_ctx.silent = false;
+            user_ctx.user_authored = true;
+            let key = SessionKey { project_id: project, agent: argo.clone() };
+            let queue = flow.pending.entry(key).or_default();
+            queue.push_back(QueuedJob::new(None, "A delegação para Vigil foi interrompida.".to_string(), silent_ctx));
+            queue.push_back(QueuedJob::new(None, "Crie o card T3 ao finalizar.".to_string(), user_ctx));
+        }
+
+        world.db().advance_card(project, &item, "In review").unwrap();
+        clear_obsolete_card_wakes(world.app.handle(), &world.state(), project, &item);
+
+        // Novo aviso de delegação em card já em In review também é descartado pelo wake_gate.
+        world.open_branches(project, &item, 1);
+        let key = SessionKey { project_id: project, agent: vigil };
+        let mut outcome = branch(&item, Some(&argo));
+        outcome.parallel_result = Some("retorno tardio".to_string());
+        release_branch(world.app.handle(), &world.state(), &world.team(), &key, outcome).await;
+
+        let state = world.state();
+        let flow = state.flow.lock().unwrap();
+        assert!(flow.deferred_wakes.is_empty(), "avisos adiados do card em revisão devem sair");
+        let argo_key = SessionKey { project_id: project, agent: argo };
+        let remaining: Vec<&str> = flow
+            .pending
+            .get(&argo_key)
+            .into_iter()
+            .flatten()
+            .map(|job| job.text.as_str())
+            .collect();
+        assert_eq!(remaining, ["Crie o card T3 ao finalizar."]);
+    }
 }

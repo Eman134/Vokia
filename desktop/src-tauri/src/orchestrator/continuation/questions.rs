@@ -96,22 +96,55 @@ fn split_label(text: &str) -> (Option<&str>, &str) {
 }
 
 // Fim de frase é pontuação seguida de espaço ou do fim da linha; "package.json" e "?client_id=" não cortam, nem a
-// pontuação de código inline (o "?" de campo opcional em `{ paused?, since? }`).
+// pontuação dentro de código inline (`{ paused? }`) ou de trechos citados entre aspas (`"Ember · Travado?"`).
 fn sentences(text: &str) -> Vec<&str> {
     let mut parts = Vec::new();
     let mut start = 0;
     let mut in_code = false;
+    let mut quote: Option<char> = None;
+    let mut prev: Option<char> = None;
     let mut chars = text.char_indices().peekable();
     while let Some((index, ch)) = chars.next() {
-        in_code ^= ch == INLINE_CODE;
-        let ends = !in_code && matches!(ch, '.' | '?' | '!') && chars.peek().is_none_or(|(_, next)| next.is_whitespace());
+        if quote.is_none() && ch == INLINE_CODE {
+            in_code = !in_code;
+        } else if !in_code {
+            match quote {
+                Some(open) if matches_closing_quote(open, ch) => quote = None,
+                None if is_opening_quote(ch, prev) => quote = Some(ch),
+                _ => {}
+            }
+        }
+        let ends = !in_code
+            && quote.is_none()
+            && matches!(ch, '.' | '?' | '!')
+            && chars.peek().is_none_or(|(_, next)| next.is_whitespace());
         if ends {
             let end = index + ch.len_utf8();
             parts.push(text[start..end].trim());
             start = end;
         }
+        prev = Some(ch);
     }
     parts.push(text[start..].trim());
     parts.retain(|part| !part.is_empty());
     parts
+}
+
+fn is_opening_quote(ch: char, prev: Option<char>) -> bool {
+    match ch {
+        '"' | '\u{201c}' => true,
+        // Apóstrofo no meio de palavra (it's, d'água) não abre citação.
+        '\'' | '\u{2018}' => prev.is_none_or(|p| !p.is_alphanumeric()),
+        _ => false,
+    }
+}
+
+fn matches_closing_quote(open: char, ch: char) -> bool {
+    match open {
+        '"' => ch == '"',
+        '\u{201c}' => ch == '\u{201d}' || ch == '"',
+        '\'' => ch == '\'',
+        '\u{2018}' => ch == '\u{2019}' || ch == '\'',
+        _ => false,
+    }
 }

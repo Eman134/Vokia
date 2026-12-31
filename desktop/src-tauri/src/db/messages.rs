@@ -119,6 +119,25 @@ impl Db {
             .optional()?)
     }
 
+    pub fn last_card_reply_by_agent(
+        &self,
+        project_id: i64,
+        item_id: &str,
+        agent_base: &str,
+    ) -> Result<Option<String>, DbError> {
+        let replica_pattern = format!("{agent_base}#%");
+        Ok(self
+            .conn()?
+            .query_row(
+                "SELECT text FROM messages WHERE project_id = ?1 AND item_id = ?2 \
+                 AND (from_agent = ?3 OR from_agent LIKE ?4) \
+                 AND to_agent = 'user' AND trim(text) <> '' ORDER BY id DESC LIMIT 1",
+                params![project_id, item_id, agent_base, replica_pattern],
+                |row| row.get(0),
+            )
+            .optional()?)
+    }
+
     #[cfg_attr(not(test), allow(dead_code))]
     pub fn clear_messages(&self, project_id: i64) -> Result<(), DbError> {
         self.clear_messages_scoped(project_id, None)

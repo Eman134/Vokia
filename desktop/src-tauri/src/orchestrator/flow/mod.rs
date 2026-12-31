@@ -49,6 +49,7 @@ pub(crate) use persist::autosave_pending;
 pub(crate) use persist::{restore_pending, save_pending, spawn_pending_autosave};
 pub(crate) use restore::restore_flow_queue;
 pub(crate) use stop::{stop_agent_turn, stop_task_flow};
+pub(in crate::orchestrator) use stop::clear_obsolete_card_wakes;
 pub(in crate::orchestrator) use waiting::drain_all_waiting;
 pub(crate) use waiting::drain_waiting_for_project;
 pub(crate) use watchdog::{
