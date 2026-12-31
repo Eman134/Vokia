@@ -264,7 +264,6 @@
       "clearPrompt": "Prompt claro e acionável"
     },
     "offline": "Sem conexão",
-    "pendingStatus": "{names} está {state} | {names} estão {state}",
     "activity": {
       "hiddenLines": "mais {count} linha | mais {count} linhas",
       "occurrences": "{count} ocorrências"
@@ -550,7 +549,6 @@
         "placeholder": "Peça algo ao projeto ou mencione {'@'}alguém"
       },
       "needsYou": {
-        "status": "Precisa de você",
         "placeholder": "Responda ou mencione {'@'}alguém"
       },
       "working": {
@@ -741,8 +739,6 @@
     "worktreeActiveBadge": "worktree",
     "you": "Você",
     "messageSending": "Enviando…",
-    "agentSending": "Enviando…",
-    "agentResponding": "Respondendo…",
     "replyToYou": "Respondendo a você",
     "messageWaitsCommand": "Mensagem entregue. {name} lê assim que o comando atual terminar.",
     "interruptedBy": "{name} foi interrompido",

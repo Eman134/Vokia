@@ -6,6 +6,7 @@ import UiButton from '../../ui/UiButton.vue'
 import UiChip from '../../ui/UiChip.vue'
 import UiField from '../../ui/UiField.vue'
 import UiIcon from '../../ui/UiIcon.vue'
+import UiStateGlyph from '../../ui/UiStateGlyph.vue'
 import { useNavigation } from '../../shell/useNavigation'
 import { extractAttachments } from '../attachments/attachmentBlock'
 import { COLUMN_LABEL } from '../backlog/backlogTypes'
@@ -239,8 +240,8 @@ function dismissChoice(): void {
     <template v-if="resolved">
       <div v-if="asMessage" class="mt-1 flex flex-wrap items-center gap-2 text-caption">
         <span class="inline-flex items-center gap-1.5 font-medium" :class="resolved.sent ? 'text-ok' : 'text-accent'" :data-testid="resolved.sent ? 'decision-sent-status' : 'decision-sending-status'">
-          <UiIcon v-if="resolved.sent" :icon="Check" :size="13" />
-          <span v-else class="size-2 rounded-full bg-accent animate-pulse" aria-hidden="true" />
+          <UiStateGlyph v-if="resolved.sent" state="done" tone="ok" :size="13" still />
+          <UiStateGlyph v-else state="send" tone="accent" :size="13" />
           <span v-if="resolvedAnswer">{{ resolvedAnswer }} ·</span>
           {{ resolved.sent ? t('decisions.sentToAgent') : t('decisions.sendingToAgent') }}
         </span>
@@ -287,7 +288,7 @@ function dismissChoice(): void {
             class="inline-flex items-center gap-1.5 text-caption font-medium text-accent"
             data-testid="decision-sending-status"
           >
-            <span class="size-2 rounded-full bg-accent animate-pulse" aria-hidden="true" />
+            <UiStateGlyph state="send" tone="accent" :size="13" />
             {{ t('decisions.sendingToAgent') }}
           </span>
           <span
@@ -295,7 +296,7 @@ function dismissChoice(): void {
             class="inline-flex items-center gap-1.5 text-caption font-medium text-ok"
             data-testid="decision-sent-status"
           >
-            <UiIcon :icon="Check" :size="13" />
+            <UiStateGlyph state="done" tone="ok" :size="13" still />
             {{ t('decisions.sentToAgent') }}
           </span>
           <div v-if="!resolved.sent && resolved.decisionId !== null" class="flex items-center gap-1.5">

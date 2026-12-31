@@ -1,10 +1,11 @@
 <script setup lang="ts">
 import UiSelectionMark from '../../../ui/UiSelectionMark.vue'
+import UiStateGlyph from '../../../ui/UiStateGlyph.vue'
 import { useI18n } from 'vue-i18n'
 import { INK_FOCUS_CLASSES, SELECTED_ROW_CLASSES } from '../../../ui/handDrawn'
 import ProviderIcon from '../ProviderIcon.vue'
 import type { ProviderRailItem } from '../providerModelCatalog'
-import { QUOTA_BAR_CLASSES, STATUS_DOT_CLASSES, STATUS_TEXT_CLASSES } from './modelPickerStyle'
+import { QUOTA_BAR_CLASSES, STATUS_GLYPH, STATUS_TEXT_CLASSES } from './modelPickerStyle'
 
 const FULL_PERCENT = 100
 
@@ -48,7 +49,14 @@ const { t } = useI18n()
             <span v-if="rail.isActive" class="size-1.5 shrink-0 rounded-full bg-accent" :title="t('providers.picker.selectedProviderTitle')" aria-hidden="true" />
           </span>
           <span class="flex items-center gap-1 text-tiny" :class="STATUS_TEXT_CLASSES[rail.status]">
-            <span class="size-1.5 shrink-0 rounded-full" :class="STATUS_DOT_CLASSES[rail.status]" aria-hidden="true" />
+            <UiStateGlyph
+              v-if="STATUS_GLYPH[rail.status]"
+              :state="STATUS_GLYPH[rail.status]!.state"
+              :tone="STATUS_GLYPH[rail.status]!.tone"
+              :still="STATUS_GLYPH[rail.status]!.still"
+              :size="13"
+            />
+            <span v-else class="size-1.5 shrink-0 rounded-full bg-ok" aria-hidden="true" />
             <span class="truncate">{{ rail.statusLabel }}</span>
           </span>
         </div>

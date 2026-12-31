@@ -62,6 +62,10 @@ export function useAgentStateMaps() {
     return stateSince.value[agent]
   }
 
+  function sinceFor(agent: Agent, projectId: number): number | undefined {
+    return stateSinceByKey.value[projectAgentKey(projectId, agent)]
+  }
+
   function activeAgentsForItems(itemIds: ReadonlySet<string>): Set<Agent> {
     const agents = new Set<Agent>()
     for (const [agent, agentItemId] of Object.entries(stateItem.value)) {
@@ -94,7 +98,7 @@ export function useAgentStateMaps() {
     setOrDrop(stateItemByKey.value, key, itemId, state)
   }
 
-  return { states, stateSince, stateItem, stateChannel, stateOf, itemOf, sinceOf, activeAgentsForItems, running, record }
+  return { states, stateSince, stateItem, stateChannel, stateOf, itemOf, sinceOf, sinceFor, activeAgentsForItems, running, record }
 }
 
 export type AgentStateMaps = ReturnType<typeof useAgentStateMaps>

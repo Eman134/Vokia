@@ -2,12 +2,16 @@
 import { computed, ref } from 'vue'
 import { useI18n } from 'vue-i18n'
 import UiSearchPicker from '../../ui/UiSearchPicker.vue'
+import UiStateGlyph from '../../ui/UiStateGlyph.vue'
 import AgentPortrait from '../team/AgentPortrait.vue'
+import { resolveAgentVisualState, type AgentVisualState } from '../team/agentVisualState'
 import type { Agent } from '../team/events'
 import type { AgentProfile } from '../team/teamApi'
+import { useActiveTurns } from '../team/useActiveTurns'
 import { useFeed } from '../team/useFeed'
 import { useRoster } from '../team/useRoster'
 import { useAgentControl } from '../panel/useAgentControl'
+import { useProjects } from '../projects/useProjects'
 import { useActiveLlm } from '../providers/useActiveLlm'
 import { useTemporaryOverrides } from '../providers/useTemporaryOverrides'
 import {
@@ -21,6 +25,7 @@ import {
 
 const OPTION_PORTRAIT_SIZE = 28
 const TRIGGER_PORTRAIT_SIZE = 18
+const PRESENCE_GLYPH_SIZE = 13
 
 const CHIP_CLASSES =
   'inline-flex max-w-full items-center truncate rounded-sm bg-surface-2 px-1.5 py-0.5 font-mono text-tiny text-muted'
@@ -29,7 +34,7 @@ const CHIP_OVERRIDE_CLASSES =
 const COUNT_BADGE_CLASSES =
   'inline-flex min-w-5 items-center justify-center rounded-full bg-accent-soft px-1.5 py-0.5 text-tiny font-semibold tabular-nums text-accent'
 const STATUS_BADGE_BASE =
-  'absolute -right-0.5 -bottom-0.5 grid size-3.5 place-items-center rounded-full border'
+  'absolute -right-1 -bottom-1 inline-flex items-center justify-center rounded-full border border-line bg-surface p-0.5'
 
 const props = withDefaults(
   defineProps<{
@@ -86,9 +91,23 @@ const emit = defineEmits<{
 const { t } = useI18n()
 const roster = useRoster()
 const feed = useFeed()
+const activeTurns = useActiveTurns()
+const projects = useProjects()
 const control = useAgentControl()
 const activeLlm = useActiveLlm()
 const overrides = useTemporaryOverrides()
+
+function presenceVisualOf(agentId: Agent): AgentVisualState {
+  const projectId = projects.selected?.id ?? null
+  const turn = activeTurns.turns.find(
+    (entry) => entry.kind === 'project' && entry.projectId === projectId && entry.agentId === agentId,
+  )
+  if (turn?.visualState) return turn.visualState
+  return resolveAgentVisualState({
+    paused: control.isPaused(agentId),
+    state: feed.stateOf(agentId),
+  })
+}
 
 const query = ref('')
 
@@ -248,57 +267,19 @@ function onSelect(item: AgentPickerOption): void {
       <span v-else class="relative flex shrink-0">
         <AgentPortrait :who="item.agent.id" :size="OPTION_PORTRAIT_SIZE" />
         <span
-          :class="[STATUS_BADGE_BASE, item.presence.badgeClasses]"
+          :class="STATUS_BADGE_BASE"
           :title="item.presence.label"
           role="img"
           :aria-label="item.presence.label"
         >
-          <!-- Trabalhando: raio / atividade (distinguível sem cor) -->
-          <svg
-            v-if="item.presence.kind === 'working'"
-            class="size-2.5 motion-safe:animate-pulse"
-            viewBox="0 0 12 12"
-            fill="currentColor"
-            aria-hidden="true"
-          >
-            <path d="M6.8 1L2.6 6.5h3L5.2 11l4.2-5.5h-3L6.8 1z" />
-          </svg>
-          <!-- Aguardando: relógio -->
-          <svg
-            v-else-if="item.presence.kind === 'waiting'"
-            class="size-2.5"
-            viewBox="0 0 12 12"
-            fill="none"
-            stroke="currentColor"
-            stroke-width="1.6"
-            stroke-linecap="round"
-            aria-hidden="true"
-          >
-            <path d="M6 3.2V6l2 1.4" />
-          </svg>
-          <!-- Pausado: duas barras verticais -->
-          <svg
-            v-else-if="item.presence.kind === 'paused'"
-            class="size-2.5"
-            viewBox="0 0 12 12"
-            fill="currentColor"
-            aria-hidden="true"
-          >
-            <rect x="3" y="2.5" width="2" height="7" rx="0.6" />
-            <rect x="7" y="2.5" width="2" height="7" rx="0.6" />
-          </svg>
-          <!-- Livre: círculo vazado -->
-          <svg
-            v-else
-            class="size-2"
-            viewBox="0 0 12 12"
-            fill="none"
-            stroke="currentColor"
-            stroke-width="2"
-            aria-hidden="true"
-          >
-            <circle cx="6" cy="6" r="3" />
-          </svg>
+          <UiStateGlyph
+            :state="presenceVisualOf(item.agent.id).glyph"
+            :tone="presenceVisualOf(item.agent.id).tone"
+            :still="presenceVisualOf(item.agent.id).still"
+            :wait-done="presenceVisualOf(item.agent.id).waitDone"
+            :wait-total="presenceVisualOf(item.agent.id).waitTotal"
+            :size="PRESENCE_GLYPH_SIZE"
+          />
         </span>
       </span>
     </template>

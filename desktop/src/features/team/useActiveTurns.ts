@@ -1,80 +1,245 @@
-import { computed } from 'vue'
+import { computed, ref, watch } from 'vue'
 import { defineStore } from 'pinia'
 import { t } from '../../i18n'
-import { useBacklog } from '../backlog/useBacklog'
+import { useVisibleInterval } from '../../ui/pageVisibility'
+import { currentTurn } from '../console/consoleTurn'
+import { useConsole } from '../console/useConsole'
+import { belongsToThread } from '../decisions/decisionThread'
+import { useDecisions } from '../decisions/useDecisions'
+import { useOrchestration } from '../orchestration/useOrchestration'
+import { useAgentControl } from '../panel/useAgentControl'
 import { useProjects } from '../projects/useProjects'
+import { useUsageLimit } from '../usage/useUsageLimit'
 import { speakingTurns, type PendingEphemeralTurn } from '../workHub/ephemeral/ephemeralTurnState'
 import { useEphemeral } from '../workHub/ephemeral/useEphemeral'
-import { activeToolSummary } from './activitySummary'
 import { dedupeActiveAgents, pickPrimaryStepLabel, type ActiveTurn } from './activeTurnsModel'
-import { STATE_LABELS } from './agentStateStyle'
+import { resolveAgentVisualState, resolveTurnStatusText } from './agentVisualState'
+import type { ConsoleEntry, VokiaBatchProgress, VokiaDecision } from './events'
+import { projectAgentKey } from './projectAgentKey'
+import { detectStalledCommand } from './stalledTask'
 import { useFeed } from './useFeed'
 import { useRoster } from './useRoster'
 
-// Fonte única de turnos em andamento (projetos + threads livres) para ActionBar, GlobalStatus e painéis.
+const TURN_CLOCK_MS = 1000
+
+interface TextClockEntry {
+  text: string
+  lastTextAt: number
+}
+
+// Fonte única de turnos em andamento (projetos + threads livres) para ActionBar, GlobalStatus, sidebar e conversa.
 export const useActiveTurns = defineStore('activeTurns', () => {
   const feed = useFeed()
   const roster = useRoster()
-  const backlog = useBacklog()
   const projects = useProjects()
   const ephemeral = useEphemeral()
+  const control = useAgentControl()
+  const decisions = useDecisions()
+  const consoleStore = useConsole()
+  const orchestration = useOrchestration()
+  const usageLimit = useUsageLimit()
+  const now = ref(Date.now())
+  const textClocks = new Map<string, TextClockEntry>()
 
-  function cardTitleOf(id: string): string | undefined {
-    return backlog.items.find((item) => item.id === id)?.title
+  function lastTextAtFor(key: string, partialText: string | undefined): number | undefined {
+    const trimmed = partialText?.trim() ?? ''
+    if (!trimmed) {
+      textClocks.delete(key)
+      return undefined
+    }
+    const existing = textClocks.get(key)
+    if (!existing || existing.text !== trimmed) {
+      const updated = now.value
+      textClocks.set(key, { text: trimmed, lastTextAt: updated })
+      return updated
+    }
+    return existing.lastTextAt
   }
 
-  function projectStepFor(agentId: string, projectId: number): Pick<ActiveTurn, 'stepLabel' | 'stepIcon'> {
-    if (projectId === projects.selected?.id) {
-      if (feed.stateOf(agentId) === 'waiting') {
-        return { stepLabel: feed.waitingLabel(agentId) ?? feed.stepLabelOf(agentId, projectId) ?? null }
-      }
-      const tool = activeToolSummary(
-        feed.liveActivityOf(agentId),
-        cardTitleOf,
-        (id) => roster.nameOf(id),
+  function pendingPermissionForProject(projectId: number, agentId: string): boolean {
+    return feed.permissions.some(
+      (permission) =>
+        !permission.roomId &&
+        permission.agent === agentId &&
+        (permission.projectId === null || permission.projectId === projectId),
+    )
+  }
+
+  function pendingDecisionForProject(
+    projectId: number,
+    agentId: string,
+    itemId: string | undefined,
+  ): VokiaDecision | undefined {
+    const matchingAgent = decisions.pending.filter(
+      (decision) =>
+        !decision.roomId &&
+        decision.agent === agentId &&
+        (decision.projectId === null || decision.projectId === projectId),
+    )
+    if (matchingAgent.length === 0) return undefined
+    if (itemId) {
+      const scoped = matchingAgent.find(
+        (decision) =>
+          decision.itemId !== null &&
+          (belongsToThread(decision.itemId, itemId) || belongsToThread(itemId, decision.itemId)),
       )
-      if (tool?.label) return { stepLabel: tool.label, stepIcon: tool.icon }
+      if (scoped) return scoped
     }
-    return { stepLabel: feed.stepLabelOf(agentId, projectId) ?? null }
+    return matchingAgent[0]
+  }
+
+  function hasTurnError(projectId: number, agentId: string, entries: readonly ConsoleEntry[]): boolean {
+    if (
+      usageLimit.visible &&
+      usageLimit.notice?.agent === agentId &&
+      (usageLimit.notice.projectId === 0 || usageLimit.notice.projectId === projectId)
+    ) {
+      return true
+    }
+    const turnEntries = currentTurn(entries)
+    const last = turnEntries[turnEntries.length - 1]
+    return last?.kind === 'failed' || last?.kind === 'error'
+  }
+
+  function batchForLeader(
+    projectId: number,
+    leader: string,
+    itemId: string | undefined,
+  ): VokiaBatchProgress | undefined {
+    let fallback: VokiaBatchProgress | undefined
+    for (const batch of orchestration.batches.values()) {
+      if (batch.projectId !== projectId || batch.leader !== leader || batch.done) continue
+      if (itemId && batch.itemId && (batch.itemId === itemId || belongsToThread(batch.itemId, itemId))) {
+        return batch
+      }
+      fallback ??= batch
+    }
+    return fallback
+  }
+
+  function waitingContextFor(
+    projectId: number,
+    agentId: string,
+    itemId: string | undefined,
+    turnState: ActiveTurn['state'],
+  ): { waitDone?: number; waitTotal?: number; waitingNames?: string[] } {
+    const batch = batchForLeader(projectId, agentId, itemId)
+    if (batch) {
+      const activeIds = batch.running.length > 0 ? batch.running : (batch.dispatched ?? [])
+      return {
+        waitDone: batch.returned,
+        waitTotal: batch.total,
+        waitingNames: activeIds.map((id) => roster.nameOf(id) || id),
+      }
+    }
+    if (turnState === 'waiting' && projectId === projects.selected?.id) {
+      const targets = feed.waitingFor(agentId)
+      if (targets.length > 0) {
+        return { waitingNames: targets.map((id) => roster.nameOf(id) || id) }
+      }
+    }
+    return {}
   }
 
   function roomTurn(roomId: string, turn: PendingEphemeralTurn): ActiveTurn {
-    const waiting = feed.waitsPermission(roomId, turn)
-    const tool = activeToolSummary(turn.activity, cardTitleOf, (id) => roster.nameOf(id))
-    const step =
-      tool?.label ??
-      turn.activity?.currentStepLabel?.trim() ??
-      (turn.phase === 'sending' ? t('workHub.agentSending') : t('workHub.agentResponding'))
+    const key = `room:${roomId}:${turn.targetAgentId}`
+    const waitingPermission = feed.waitsPermission(roomId, turn)
+    const pendingDecision = decisions.pending.find((decision) => decision.roomId === roomId)
+    const state: ActiveTurn['state'] = waitingPermission || pendingDecision
+      ? 'waiting'
+      : turn.phase === 'sending'
+        ? 'sending'
+        : 'thinking'
+    const partialText = turn.activity?.partialText
+    const agentName = roster.nameOf(turn.targetAgentId) || turn.targetAgentName || turn.targetAgentId
+    const since = turn.activityAt ?? turn.startedAt
+    const stalledInfo = detectStalledCommand({
+      working: state === 'thinking' || state === 'sending',
+      entries: [],
+      activity: turn.activity,
+      now: now.value,
+      since,
+    })
+    const visualState = resolveAgentVisualState({
+      state,
+      agentName,
+      activity: turn.activity,
+      needsPermission: waitingPermission,
+      needsDecision: Boolean(pendingDecision),
+      decisionKind: pendingDecision?.kind,
+      stalled: stalledInfo !== null,
+      stalledElapsedMs: stalledInfo?.elapsedMs,
+      lastTextAt: lastTextAtFor(key, partialText),
+      since: turn.startedAt,
+      now: now.value,
+    })
+    const stepLabel = resolveTurnStatusText(visualState, t, {
+      stepLabel: turn.activity?.currentStepLabel,
+    })
+
     return {
-      key: `room:${roomId}:${turn.targetAgentId}`,
+      key,
       kind: 'ephemeral',
       agentId: turn.targetAgentId,
-      agentName: roster.nameOf(turn.targetAgentId) || turn.targetAgentName || turn.targetAgentId,
+      agentName,
       projectId: ephemeral.rooms.find((entry) => entry.id === roomId)?.projectId ?? null,
       itemId: null,
       channelId: null,
       roomId,
-      stepLabel: waiting ? STATE_LABELS.waiting : step,
-      stepIcon: waiting ? null : tool?.icon,
-      state: waiting ? 'waiting' : turn.phase === 'sending' ? 'sending' : 'thinking',
+      stepLabel,
+      state,
+      visualState,
     }
   }
 
   const turns = computed<ActiveTurn[]>(() => {
     const projectTurns: ActiveTurn[] = feed.running.map(({ projectId, agent, state, itemId, channelId }) => {
-      const step = projectStepFor(agent, projectId)
+      const key = projectAgentKey(projectId, agent)
+      const turnState: ActiveTurn['state'] = state === 'waiting' ? 'waiting' : state === 'sending' ? 'sending' : 'thinking'
+      const activity = feed.liveActivityFor(agent, projectId)
+      const since = feed.sinceFor(agent, projectId) ?? (projectId === projects.selected?.id ? feed.sinceOf(agent) : undefined)
+      const consoleEntries = consoleStore.entries[key] ?? []
+      const pendingDecision = pendingDecisionForProject(projectId, agent, itemId)
+      const stalledInfo = detectStalledCommand({
+        working: turnState === 'thinking' || turnState === 'sending',
+        entries: consoleEntries,
+        activity,
+        now: now.value,
+        since,
+      })
+      const waitingContext = waitingContextFor(projectId, agent, itemId, turnState)
+      const agentName = roster.nameOf(agent) || agent
+      const visualState = resolveAgentVisualState({
+        paused: control.isPaused(agent, projectId),
+        hasError: hasTurnError(projectId, agent, consoleEntries),
+        needsPermission: pendingPermissionForProject(projectId, agent),
+        needsDecision: Boolean(pendingDecision),
+        decisionKind: pendingDecision?.kind,
+        stalled: stalledInfo !== null,
+        stalledElapsedMs: stalledInfo?.elapsedMs,
+        state: turnState,
+        agentName,
+        activity,
+        lastTextAt: lastTextAtFor(key, activity?.partialText),
+        since,
+        now: now.value,
+        ...waitingContext,
+      })
+      const stepLabel = resolveTurnStatusText(visualState, t, {
+        stepLabel: feed.stepLabelOf(agent, projectId),
+      })
       return {
-        key: `${projectId}:${agent}`,
+        key,
         kind: 'project',
         agentId: agent,
-        agentName: roster.nameOf(agent) || agent,
+        agentName,
         projectId,
         itemId: itemId ?? null,
         channelId: channelId ?? null,
         roomId: null,
-        stepLabel: step.stepLabel ?? STATE_LABELS[state],
-        stepIcon: step.stepIcon,
-        state: state === 'waiting' ? 'waiting' : state === 'sending' ? 'sending' : 'thinking',
+        stepLabel,
+        state: turnState,
+        visualState,
       }
     })
 
@@ -84,6 +249,22 @@ export const useActiveTurns = defineStore('activeTurns', () => {
 
     return [...projectTurns, ...ephemeralTurns]
   })
+
+  watch(
+    () => turns.value.map((turn) => turn.key),
+    (activeKeys) => {
+      const activeSet = new Set(activeKeys)
+      for (const key of textClocks.keys()) {
+        if (!activeSet.has(key)) textClocks.delete(key)
+      }
+    },
+  )
+
+  useVisibleInterval(() => {
+    if (feed.running.length > 0 || Object.keys(ephemeral.pendingByRoom).length > 0) {
+      now.value = Date.now()
+    }
+  }, TURN_CLOCK_MS)
 
   const agents = computed(() => dedupeActiveAgents(turns.value, (id) => roster.profileOf(id)))
   const primaryStepLabel = computed(() => pickPrimaryStepLabel(turns.value))

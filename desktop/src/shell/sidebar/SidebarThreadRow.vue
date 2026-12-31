@@ -6,9 +6,10 @@ import { projectColorOf } from '../../features/projects/projectColors'
 import ProjectIcon from '../../features/projects/ProjectIcon.vue'
 import { agentName } from '../../features/team/agents'
 import { relativeTime } from '../../features/workHub/sidebar/relativeTime'
-import { STATUS_LOOKS, WORKING_ICON_PATH } from '../../features/workHub/sidebar/threadStatuses'
+import { STATUS_LOOKS } from '../../features/workHub/sidebar/threadStatuses'
 import { useSidebarThreads, type SidebarEntry } from '../../features/workHub/sidebar/useSidebarThreads'
 import UiIcon from '../../ui/UiIcon.vue'
+import UiStateGlyph from '../../ui/UiStateGlyph.vue'
 import UiUnreadPing from '../../ui/UiUnreadPing.vue'
 import { INK_FOCUS_CLASSES } from '../../ui/handDrawn'
 import { NEEDS_YOU_DOT_CLASSES, ROW_CLASSES, ROW_IN_LIST_CLASSES, ROW_TIME_CLASSES } from './sidebarClasses'
@@ -31,14 +32,22 @@ const { t } = useI18n()
 const threads = useSidebarThreads()
 const moreButton = ref<HTMLElement>()
 
-const working = computed(() => threads.isWorking(props.entry))
+const entryStatus = computed(() => threads.statusOf(props.entry))
+const visualState = computed(() => entryStatus.value?.visual ?? null)
+const stateText = computed(() => entryStatus.value?.text ?? '')
 const look = computed(() => STATUS_LOOKS[props.entry.status])
 const actionsLabel = computed(() => t('team.threads.actionsAria', { title: props.entry.title }))
+const rowAriaLabel = computed(() => {
+  if (stateText.value) return `${props.entry.title} — ${stateText.value}`
+  if (props.entry.needsYou) return `${props.entry.title} — ${t('sidebar.needsYou')}`
+  if (props.entry.status !== 'chat') return `${props.entry.title} — ${t(look.value.labelKey)}`
+  return props.entry.title
+})
 const hint = computed(() => {
   const { entry } = props
-  if (entry.kind === 'room') return [entry.title, entry.project?.name].filter(Boolean).join(' · ')
+  if (entry.kind === 'room') return [entry.title, stateText.value || undefined, entry.project?.name].filter(Boolean).join(' · ')
   const { publicId, activeAgent, projectName } = entry.thread
-  return [entry.title, publicId, activeAgent && agentName(activeAgent), projectName].filter(Boolean).join(' · ')
+  return [entry.title, stateText.value || undefined, publicId, activeAgent && agentName(activeAgent), projectName].filter(Boolean).join(' · ')
 })
 
 function openMenuAt(x: number, y: number): void {
@@ -60,6 +69,7 @@ function onMoreClick(): void {
       :data-status="entry.status"
       :class="[ROW_CLASSES, ROW_IN_LIST_CLASSES, 'col-span-full', entry.current ? 'text-ink-pen' : 'text-ink hover:bg-hover', entry.unread && 'font-semibold']"
       :aria-current="entry.current ? 'page' : undefined"
+      :aria-label="rowAriaLabel"
       :title="hint"
       @click="emit('open')"
     >
@@ -80,8 +90,22 @@ function onMoreClick(): void {
         </span>
       </span>
       <span :class="[ROW_TIME_CLASSES, TIME_SWAP_CLASSES, menuOpen && 'opacity-0']">
-        <span v-if="working" role="img" data-testid="sidebar-thread-working" class="flex justify-end text-accent" :aria-label="t('sidebar.agentWorking')" :title="t('sidebar.agentWorking')">
-          <UiIcon :path="WORKING_ICON_PATH" :size="STATUS_ICON_SIZE" class="motion-safe:animate-spin" />
+        <span
+          v-if="visualState"
+          role="img"
+          data-testid="sidebar-thread-working"
+          class="flex justify-end"
+          :aria-label="stateText"
+          :title="stateText"
+        >
+          <UiStateGlyph
+            :state="visualState.glyph"
+            :tone="visualState.tone"
+            :still="visualState.still"
+            :wait-done="visualState.waitDone"
+            :wait-total="visualState.waitTotal"
+            :size="STATUS_ICON_SIZE"
+          />
         </span>
         <template v-else>{{ entry.lastActivityAt > 0 ? relativeTime(entry.lastActivityAt, now) : '' }}</template>
       </span>

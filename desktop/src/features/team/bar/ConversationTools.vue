@@ -2,14 +2,16 @@
 import { computed } from 'vue'
 import { useI18n } from 'vue-i18n'
 import { useNavigation } from '../../../shell/useNavigation'
+import UiStateGlyph from '../../../ui/UiStateGlyph.vue'
+import UiUnreadPing from '../../../ui/UiUnreadPing.vue'
 import { GENERAL_CHANNEL_NAME } from '../../channels/channelRouting'
-import { useEphemeral } from '../../workHub/ephemeral/useEphemeral'
-import { useSidebarThreads, type SidebarEntry } from '../../workHub/sidebar/useSidebarThreads'
+import { useSidebarThreads, type SidebarEntry, type SidebarEntryStatus } from '../../workHub/sidebar/useSidebarThreads'
 import { useWorkHub } from '../../workHub/useWorkHub'
 import { useFeed } from '../useFeed'
 import { holdBarExpanded } from './useBarHover'
 
 const QUICK_THREADS_LIMIT = 3
+const QUICK_GLYPH_SIZE = 13
 
 const emit = defineEmits<{ newRequest: [] }>()
 
@@ -17,7 +19,6 @@ const { t } = useI18n()
 const navigation = useNavigation()
 const feed = useFeed()
 const workHub = useWorkHub()
-const ephemeral = useEphemeral()
 const sidebarThreads = useSidebarThreads()
 
 // Mostra as 3 threads com atividade mais recente (seja do usuário ou do agente, card ou conversa livre).
@@ -32,9 +33,13 @@ const generalOpen = computed(
   () => navigation.conversationOpen && feed.screen.kind === 'channel' && feed.screen.channel === GENERAL_CHANNEL_NAME,
 )
 
-function isWorking(entry: SidebarEntry): boolean {
-  if (entry.kind === 'room') return ephemeral.isSending(entry.room.id)
-  return entry.status === 'in-progress'
+function statusFor(entry: SidebarEntry): SidebarEntryStatus | null {
+  return sidebarThreads.statusOf(entry)
+}
+
+function titleFor(entry: SidebarEntry): string {
+  const status = statusFor(entry)
+  return status ? `${entry.title} · ${status.text}` : entry.title
 }
 
 function openGeneral(): void {
@@ -75,23 +80,22 @@ function openEntry(entry: SidebarEntry): void {
                 ? 'border-accent/40 bg-surface text-ink font-semibold hover:bg-hover'
                 : 'border-line/70 bg-surface/70 text-muted hover:bg-hover hover:text-ink'
           "
-          :title="entry.title"
+          :title="titleFor(entry)"
           @click="openEntry(entry)"
         >
-          <UiUnreadPing v-if="entry.unread" :label="t('sidebar.unread')" />
-          <span
-            v-else-if="entry.needsYou"
-            class="size-1.5 shrink-0 rounded-full bg-danger"
-            aria-hidden="true"
-          />
-          <span
-            v-else-if="isWorking(entry)"
-            class="size-1.5 shrink-0 rounded-full bg-accent motion-safe:animate-pulse"
-            aria-hidden="true"
+          <UiUnreadPing v-if="entry.unread && !statusFor(entry)" :label="t('sidebar.unread')" />
+          <UiStateGlyph
+            v-else-if="statusFor(entry)"
+            :state="statusFor(entry)!.visual.glyph"
+            :tone="statusFor(entry)!.visual.tone"
+            :still="statusFor(entry)!.visual.still"
+            :wait-done="statusFor(entry)!.visual.waitDone"
+            :wait-total="statusFor(entry)!.visual.waitTotal"
+            :size="QUICK_GLYPH_SIZE"
           />
           <span
             v-else
-            class="size-1.5 shrink-0 rounded-full bg-warn"
+            class="size-1.5 shrink-0 rounded-full bg-muted/60"
             aria-hidden="true"
           />
           <span class="truncate">{{ entry.title }}</span>

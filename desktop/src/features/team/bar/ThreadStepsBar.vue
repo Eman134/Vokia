@@ -1,9 +1,10 @@
 <script setup lang="ts">
 import { computed, ref } from 'vue'
 import { useI18n } from 'vue-i18n'
-import { Check } from 'lucide-vue-next'
 import { useNavigation } from '../../../shell/useNavigation'
 import { INK_FOCUS_CLASSES } from '../../../ui/handDrawn'
+import type { StateGlyphId, StateGlyphTone } from '../../../ui/stateGlyphs'
+import UiStateGlyph from '../../../ui/UiStateGlyph.vue'
 import { usePopoverMenu } from '../../../ui/usePopoverMenu'
 import { useBacklog } from '../../backlog/useBacklog'
 import type { TaskCardSnapshot } from '../taskCard/taskCardApi'
@@ -13,6 +14,7 @@ import type { ThreadStep } from './useThreadSteps'
 
 type PillState = 'done' | 'current' | 'pending'
 
+const STEP_GLYPH_SIZE = 13
 const STEP_CLASSES: Record<PillState, string> = {
   done: 'text-ink hover:bg-hover',
   current: 'bg-ink text-bg font-semibold',
@@ -23,10 +25,13 @@ const DOT_CLASSES: Record<PillState, string> = {
   current: 'bg-bg text-ink',
   pending: 'border border-line text-muted',
 }
-const POPOVER_DOT_CLASSES: Record<PillState, string> = {
-  done: 'border-ok bg-ok text-bg',
-  current: 'border-accent bg-accent motion-safe:animate-pulse',
-  pending: 'border-muted/60 bg-transparent',
+
+function stepGlyphOf(step: ThreadStep): { glyph: StateGlyphId; tone: StateGlyphTone; still: boolean } {
+  if (step.progress === 'done') return { glyph: 'done', tone: 'ok', still: true }
+  if (step.progress === 'review') return { glyph: 'eye', tone: 'accent', still: true }
+  if (step.progress === 'running') return { glyph: 'flow', tone: 'accent', still: false }
+  if (step.progress === 'waiting') return { glyph: 'ask', tone: 'accent', still: false }
+  return { glyph: 'queue', tone: 'muted', still: true }
 }
 
 const props = defineProps<{
@@ -185,12 +190,13 @@ function toggleCriterion(criterionId: string): void {
                 : 'text-ink'
           "
         >
-          <span
-            class="mt-0.5 inline-flex size-4 shrink-0 items-center justify-center rounded-full border"
-            :class="POPOVER_DOT_CLASSES[pillStateOf(step, index)]"
-            aria-hidden="true"
-          >
-            <Check v-if="pillStateOf(step, index) === 'done'" class="size-2.5" />
+          <span class="mt-0.5 inline-flex size-4 shrink-0 items-center justify-center" aria-hidden="true">
+            <UiStateGlyph
+              :state="stepGlyphOf(step).glyph"
+              :tone="stepGlyphOf(step).tone"
+              :still="stepGlyphOf(step).still"
+              :size="STEP_GLYPH_SIZE"
+            />
           </span>
           <div class="flex min-w-0 flex-1 flex-col">
             <span

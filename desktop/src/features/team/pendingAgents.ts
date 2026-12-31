@@ -1,21 +1,21 @@
-import { i18n } from '../../i18n'
 import type { Channel } from '../channels/channelsApi'
 import { GENERAL_CHANNEL_ID, GENERAL_CHANNEL_NAME } from '../channels/channelRouting'
-import { STATE_LABELS } from './agentStateStyle'
 import type { Agent, AgentState } from './events'
 import type { AgentProfile } from './teamApi'
 import type { ConversationScreen } from './timeline'
 
 export type PendingState = 'thinking' | 'sending'
+// Quem espera outros agentes segue visível na conversa, mas não conta como trabalhando (isPendingState).
+export type VisibleTurnState = PendingState | 'waiting'
 
 export interface PendingAgentEntry {
   agent: AgentProfile
-  state: PendingState
+  state: VisibleTurnState
   since?: number
 }
 
 export interface PendingAgentGroup {
-  state: PendingState
+  state: VisibleTurnState
   entries: PendingAgentEntry[]
 }
 
@@ -30,7 +30,7 @@ export interface PendingScreenContext {
   triagingIds?: ReadonlySet<string>
 }
 
-const PENDING_STATE_ORDER: readonly PendingState[] = ['thinking', 'sending']
+const VISIBLE_STATE_ORDER: readonly VisibleTurnState[] = ['thinking', 'sending', 'waiting']
 
 export function isPendingState(state: AgentState): state is PendingState {
   return state === 'thinking' || state === 'sending'
@@ -97,14 +97,15 @@ export function groupPendingAgentsByState(
   states: Record<Agent, AgentState>,
   stateSince: Partial<Record<Agent, number>> = {},
 ): PendingAgentGroup[] {
-  const buckets: Record<PendingState, PendingAgentEntry[]> = {
+  const buckets: Record<VisibleTurnState, PendingAgentEntry[]> = {
     thinking: [],
     sending: [],
+    waiting: [],
   }
 
   for (const agent of agents) {
     const state = states[agent.id] ?? 'idle'
-    if (!isPendingState(state)) {
+    if (state === 'idle') {
       continue
     }
     buckets[state].push({
@@ -114,24 +115,8 @@ export function groupPendingAgentsByState(
     })
   }
 
-  return PENDING_STATE_ORDER.filter((state) => buckets[state].length > 0).map((state) => ({
+  return VISIBLE_STATE_ORDER.filter((state) => buckets[state].length > 0).map((state) => ({
     state,
     entries: buckets[state],
   }))
-}
-
-export function formatPendingStatusLabel(groups: readonly PendingAgentGroup[]): string | undefined {
-  if (groups.length === 0) {
-    return undefined
-  }
-  return groups
-    .map((group) => {
-      const names = group.entries.map((entry) => entry.agent.name).join(', ')
-      return i18n.global.t(
-        'team.pendingStatus',
-        { names, state: STATE_LABELS[group.state] },
-        group.entries.length,
-      )
-    })
-    .join('; ')
 }

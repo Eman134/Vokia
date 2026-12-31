@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import { computed, onMounted, onUnmounted, ref } from 'vue'
 import { useI18n } from 'vue-i18n'
+import UiStateGlyph from '../../../ui/UiStateGlyph.vue'
 import { INK_FOCUS_CLASSES } from '../../../ui/handDrawn'
 import AgentPortrait from '../AgentPortrait.vue'
 import MarkdownText from '../MarkdownText.vue'
@@ -51,7 +52,7 @@ onUnmounted(() => window.removeEventListener('keydown', onKeydown))
         v-if="active.status === 'thinking'"
         class="inline-flex items-center gap-1.5 text-tiny text-muted"
       >
-        <span class="size-2 motion-safe:animate-pulse rounded-full bg-accent" aria-hidden="true" />
+        <UiStateGlyph state="think" tone="accent" :size="13" />
         {{ t('team.btw.thinking') }}
       </span>
       <div class="ml-auto flex items-center gap-1.5">
@@ -85,8 +86,9 @@ onUnmounted(() => window.removeEventListener('keydown', onKeydown))
     >
       <MarkdownText :text="active.answer || t('team.btw.noAnswer')" agent-mentions />
     </div>
-    <p v-else-if="active.status === 'error'" class="mt-2 border-t border-line pt-2 text-caption text-danger">
-      {{ active.error }}
+    <p v-else-if="active.status === 'error'" class="mt-2 flex items-center gap-1.5 border-t border-line pt-2 text-caption text-danger">
+      <UiStateGlyph state="err" tone="danger" :size="13" />
+      <span>{{ active.error }}</span>
     </p>
   </aside>
 </template>

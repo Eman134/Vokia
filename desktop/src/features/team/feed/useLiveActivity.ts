@@ -57,6 +57,10 @@ export function useLiveActivity() {
     return liveActivity.value[key]
   }
 
+  function liveActivityFor(agent: Agent, projectId: number): TurnActivity | undefined {
+    return liveActivity.value[projectAgentKey(projectId, agent)]
+  }
+
   function stepLabelOf(agent: Agent, projectId?: number): string | undefined {
     const resolved = projectId ?? projects.selected?.id ?? lastProject.value[agent] ?? null
     if (resolved === null) return undefined
@@ -69,7 +73,7 @@ export function useLiveActivity() {
       .map(([key]) => Number(key.split(':')[0]))
   }
 
-  return { activity, lastProject, recordTurn, recordChildren, recordState, childrenOf, liveActivityOf, stepLabelOf, projectsOf }
+  return { activity, lastProject, recordTurn, recordChildren, recordState, childrenOf, liveActivityOf, liveActivityFor, stepLabelOf, projectsOf }
 }
 
 export type LiveActivity = ReturnType<typeof useLiveActivity>

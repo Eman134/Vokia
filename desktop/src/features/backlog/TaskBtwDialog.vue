@@ -3,6 +3,7 @@ import { computed, nextTick, onMounted, onUnmounted, ref } from 'vue'
 import { useI18n } from 'vue-i18n'
 import UiButton from '../../ui/UiButton.vue'
 import UiCloseButton from '../../ui/UiCloseButton.vue'
+import UiStateGlyph from '../../ui/UiStateGlyph.vue'
 import { INK_FOCUS_CLASSES } from '../../ui/handDrawn'
 import AgentPortrait from '../team/AgentPortrait.vue'
 import MarkdownText from '../team/MarkdownText.vue'
@@ -109,13 +110,14 @@ onUnmounted(() => {
         <div v-if="session" class="flex flex-col gap-2" role="status" aria-live="polite" data-testid="task-btw-result">
           <p class="wrap-break-word text-meta text-muted">{{ session.question }}</p>
           <span v-if="thinking" class="inline-flex items-center gap-1.5 text-tiny text-muted">
-            <span class="size-2 motion-safe:animate-pulse rounded-full bg-accent" aria-hidden="true" />
+            <UiStateGlyph state="think" tone="accent" :size="13" />
             {{ t('team.btw.thinking') }}
           </span>
           <div v-else-if="session.status === 'done'" class="max-h-72 overflow-y-auto border-t border-line pt-2 text-small text-ink">
             <MarkdownText :text="session.answer || t('team.btw.noAnswer')" agent-mentions />
           </div>
           <div v-else class="flex items-start gap-2 border-t border-line pt-2">
+            <UiStateGlyph state="err" tone="danger" :size="13" class="mt-0.5" />
             <p class="min-w-0 flex-1 text-caption text-danger">{{ session.error }}</p>
             <button type="button" :class="LINK_BUTTON_CLASSES" @click="retry">{{ t('backlog.modal.btwRetry') }}</button>
           </div>

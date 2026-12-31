@@ -11,7 +11,6 @@ const {
   isAgentInScreen,
   filterPendingAgentsForScreen,
   groupPendingAgentsByState,
-  formatPendingStatusLabel,
 } = jiti('../src/features/team/pendingAgents.ts')
 
 console.log('=== Iniciando Validação de pendingAgents (item-9) ===\n')
@@ -183,20 +182,21 @@ test('groupPendingAgentsByState agrupa por estado preservando thinking antes de 
   )
 })
 
-test('formatPendingStatusLabel formata singular, plural e múltiplos grupos', () => {
-  assert.equal(formatPendingStatusLabel([]), undefined)
-
-  const single = groupPendingAgentsByState([ROSTER[1]], { kairo: 'thinking' })
-  assert.equal(formatPendingStatusLabel(single), 'Kairo está pensando')
-
-  const sameState = groupPendingAgentsByState([ROSTER[1], ROSTER[2]], { kairo: 'thinking', vexa: 'thinking' })
-  assert.equal(formatPendingStatusLabel(sameState), 'Kairo, Vexa estão pensando')
-
-  const multiGroup = groupPendingAgentsByState(
-    [ROSTER[1], ROSTER[2], ROSTER[3]],
-    { kairo: 'thinking', vexa: 'thinking', sentry: 'sending' },
+test('groupPendingAgentsByState mantém na conversa quem espera outros agentes, depois de quem trabalha', () => {
+  const groups = groupPendingAgentsByState(
+    ROSTER,
+    { ember: 'waiting', kairo: 'sending', vexa: 'thinking', sentry: 'idle' },
+    { ember: 1000 },
   )
-  assert.equal(formatPendingStatusLabel(multiGroup), 'Kairo, Vexa estão pensando; Sentry está enviando')
+  assert.deepEqual(
+    groups.map((group) => [group.state, group.entries.map((entry) => entry.agent.id)]),
+    [
+      ['thinking', ['vexa']],
+      ['sending', ['kairo']],
+      ['waiting', ['ember']],
+    ],
+  )
+  assert.equal(groups[2].entries[0].since, 1000)
 })
 
 const failed = results.filter((r) => !r.passed)

@@ -2,6 +2,7 @@
 import { computed, ref } from 'vue'
 import { useI18n } from 'vue-i18n'
 import UiButton from '../../../ui/UiButton.vue'
+import UiStateGlyph from '../../../ui/UiStateGlyph.vue'
 import AgentPicker from '../../agents/AgentPicker.vue'
 import { DEFAULT_RECIPIENT } from '../../team/agents'
 import type { Agent } from '../../team/events'
@@ -19,7 +20,7 @@ import type { TaskConfirmKind } from './useTaskConfirm'
 import { useTaskItem } from './useTaskItem'
 
 const STATUS_CLASSES = 'inline-flex items-center gap-1.5 text-caption'
-const PULSE_DOT_CLASSES = 'size-2 motion-safe:animate-pulse rounded-full bg-accent'
+const STATUS_GLYPH_SIZE = 13
 
 const props = defineProps<{ item: BacklogItem }>()
 const emit = defineEmits<{ openThread: []; openDiff: []; confirm: [kind: TaskConfirmKind] }>()
@@ -79,11 +80,11 @@ function runMainAction(): void {
     <div class="flex min-w-0 items-center gap-3">
       <UiButton variant="quiet" size="sm" @press="emit('openThread')">{{ t('backlog.modal.openThread') }}</UiButton>
       <span v-if="task.isActiveRun.value" :class="STATUS_CLASSES" class="text-ink">
-        <span :class="PULSE_DOT_CLASSES" aria-hidden="true" />
+        <UiStateGlyph state="exec" tone="accent" :size="STATUS_GLYPH_SIZE" />
         {{ t('backlog.modal.runningStatus') }}
       </span>
       <span v-else-if="task.isPlanBusy.value" :class="STATUS_CLASSES" class="text-ink">
-        <span :class="PULSE_DOT_CLASSES" aria-hidden="true" />
+        <UiStateGlyph :state="isTriage ? 'triage' : 'genplan'" tone="accent" :size="STATUS_GLYPH_SIZE" />
         {{ isTriage ? t('backlog.modal.triageStatus') : t('backlog.modal.writingPlanStatus') }}
       </span>
       <span v-else-if="task.column.value === 'In review'" :class="STATUS_CLASSES" class="text-muted">

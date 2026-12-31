@@ -5,6 +5,7 @@ import team from './team.json'
 import settings from './settings.json'
 import artifacts from './artifacts.json'
 import agents from './agents.json'
+import states from './states.json'
 
 export default {
   ...common,
@@ -14,4 +15,5 @@ export default {
   ...settings,
   ...artifacts,
   ...agents,
+  ...states,
 }

@@ -1,6 +1,7 @@
 import { mkdirSync, writeFileSync } from 'node:fs'
 import { join } from 'node:path'
-import { TEAM_LISTING_JS } from './time-fixture.mjs'
+import { APP_MOUNTED_JS, STORE } from './store-acessor.mjs'
+import { TEAM_AGENTS, TEAM_LISTING_JS } from './time-fixture.mjs'
 
 const CDP_PORT = process.env.ESTADO_CDP_PORT ?? '9222'
 const APP_URL = process.env.ESTADO_APP_URL ?? 'http://localhost:1420/'
@@ -11,8 +12,16 @@ const DEBUG_LIST_URL = `http://127.0.0.1:${CDP_PORT}/json/list`
 const VIEWPORT = { width: 1440, height: 900 }
 const EVENT_NAME = 'vokia://event'
 const LISTENERS_EXPECTED = 2
-// Repouso na página Conversas mostra o texto da tela aberta, não o do status (composerPlaceholder.ts); a tela padrão é #geral.
-const REST_CONVERSAS_PLACEHOLDER = 'Mensagem para o time · #geral'
+const PROJECT_ID = 1
+// O campo de pedido só existe fora das conversas, que têm composer próprio.
+const PAGE_WITH_FIELD = 'backlog'
+const REST_PLACEHOLDER = 'Peça algo ao projeto ou mencione @alguém'
+const REST = { text: 'Tudo em dia · nada rodando', glyph: 'rest', tone: 'text-muted' }
+const DONE = { text: 'Pedido concluído · tudo certo', glyph: 'done', tone: 'text-ok' }
+const ERRORED = { text: 'falhou', glyph: 'err', tone: 'text-danger' }
+const PAUSED = { text: 'Agentes pausados · retome pela barra', glyph: 'pause', tone: 'text-muted' }
+const EMBER_THINKING = { text: 'Ember · Pensando…', glyph: 'think', tone: 'text-accent' }
+const EMBER_WAITING = { text: 'Ember · Aguardando agentes', glyph: 'waitTeam', tone: 'text-muted' }
 const DONE_HOLD_MS = 15000
 const DONE_TOLERANCE_MS = 2000
 const DONE_MID_CHECK_MS = 13000
@@ -34,9 +43,9 @@ const CRITERIOS = {
   1: 'Erro e Trabalhando ao mesmo tempo mostram Erro (prioridade)',
   2: 'Depois de um erro, a próxima mensagem de agente tira o Erro',
   3: 'Último agente parado sem erro: Pedido concluído por DONE_HOLD_MS, depois Tudo em dia · nada rodando',
-  4: 'Ember e Vexa ativos: 2 em paralelo e dois traços',
-  5: 'fiveHour >= 90: Time pausado com anel stroke-danger',
-  6: 'Um agente trabalhando: anel girando, sem mascote',
+  4: 'Vários agentes ativos: um retrato com glifo por agente, no lugar do glifo único',
+  5: 'Todos os agentes pausados: Agentes pausados com o glifo de pausa parado',
+  6: 'Um agente trabalhando: glifo do estado em movimento',
   7: 'Extra (pedido delegado): Pedido concluído só no fim da delegação',
   8: 'Extra (formas de falha): sem trabalho não há Pedido concluído; intervalo liberado',
   9: 'Extra (formas de falha): placeholder do chip de destinatário preservado',
@@ -44,7 +53,6 @@ const CRITERIOS = {
 const NOT_VERIFIED = [
   'Backend real: a ordem da mensagem final antes do Idle (orchestrator.rs:105-106) não foi executada pelo Rust. O E2E emite os eventos nessa ordem, mas sem o CLI.',
   'Respostas e delegação reais do Claude CLI (ask_agent, delegation): não exercitadas; os eventos são emitidos pelo stub.',
-  'Uso real do plano: o plan-usage foi emitido pelo stub, não veio do CLI.',
   'Rede e offline: não tocados nesta etapa.',
   'Viewport 1200x780 e tema escuro: não executados; a verificação foi em 1440x900 e tema claro.',
 ]
@@ -68,8 +76,9 @@ const IPC_STUB = `(() => {
       window.__IPC_LOG__.push({ cmd, args })
       if (cmd === 'list_agents') return Promise.resolve(${TEAM_LISTING_JS})
       if (cmd === 'check_connection') return Promise.resolve(true)
-      if (cmd === 'get_settings') return Promise.resolve({ user_name: 'Estado E2E' })
-      if (cmd === 'list_projects') return Promise.resolve([{ id: 1, name: 'estado-e2e', path: 'C:/estado-e2e', selected: true, createdAt: 0, symbol: 'folder', description: '', originKind: 'folder', originRepo: null, pinned: true, lastActivityAt: null }])
+      if (cmd === 'get_settings') return Promise.resolve({ user_name: 'Estado E2E', user_avatar: '{"icone":"sol"}', guided_tour_state: '{"skippedAll":true}' })
+      if (cmd === 'list_projects') return Promise.resolve([{ id: ${PROJECT_ID}, name: 'estado-e2e', path: 'C:/estado-e2e', selected: true, createdAt: 0, symbol: 'folder', description: '', originKind: 'folder', originRepo: null, pinned: true, lastActivityAt: null }])
+      if (cmd === 'list_backlog') return Promise.resolve({ items: [], plans: [], sprints: [] })
       if (cmd.startsWith('list_') || cmd === 'load_history') return Promise.resolve([])
       if (cmd === 'plugin:event|listen') {
         listeners.push({ event: args.event, handler: args.handler })
@@ -114,14 +123,10 @@ function check(criterio, nome, esperado, obtido) {
 
 const v = check
 
-const msg = (from, to, text) => ({ type: 'message', from, to, text, time: Date.now() })
-const agentState = (agent, state) => ({ type: 'agent-state', agent, state })
+const msg = (from, to, text) => ({ type: 'message', from, to, text, time: Date.now(), projectId: PROJECT_ID })
+const agentState = (agent, state) => ({ type: 'agent-state', agent, state, projectId: PROJECT_ID })
+const agentPauses = (agents) => ({ type: 'agent-pauses-changed', pauses: agents.map((agent) => ({ projectId: PROJECT_ID, agent })) })
 const failure = (message) => ({ type: 'error', message })
-const planUsage = (percent) => ({
-  type: 'plan-usage',
-  fiveHour: { percent, resetsAt: Math.floor(Date.now() / 1000) + 3600 },
-  sevenDay: { percent: 10, resetsAt: Math.floor(Date.now() / 1000) + 86400 },
-})
 
 async function connect() {
   const targets = await (await fetch(DEBUG_LIST_URL)).json()
@@ -216,8 +221,11 @@ async function openFresh() {
   if (navigation.errorText) throw new Error(`falha ao abrir ${APP_URL}: ${navigation.errorText}`)
   await wait(READY_WAIT_MS)
   // Recolhida, a barra não monta o campo: o mouse entra pela pílula e fica lá, como o usuário faria.
-  await waitUntil(`!!document.querySelector('form')`, LOAD_TIMEOUT_MS)
-  const pill = await evaluate(`(() => { const box = document.querySelector('form').getBoundingClientRect(); return { x: box.left + box.width / 2, y: box.top + box.height / 2 } })()`)
+  await waitUntil(APP_MOUNTED_JS, LOAD_TIMEOUT_MS)
+  await evaluate(`${STORE('navigation')}.goTo('${PAGE_WITH_FIELD}')`)
+  await waitUntil(`!!document.querySelector('form [data-testid="status-ring-circle"]')`, LOAD_TIMEOUT_MS)
+  await wait(SETTLE_MS)
+  const pill = await evaluate(`(() => { const box = document.querySelector('form:has([data-testid="status-ring-circle"])').getBoundingClientRect(); return { x: box.left + box.width / 2, y: box.top + box.height / 2 } })()`)
   await send('Input.dispatchMouseEvent', { type: 'mouseMoved', x: pill.x, y: pill.y })
   const ready = await waitUntil(
     `document.readyState === 'complete' && !!document.querySelector('${INPUT_SELECTOR}') && window.__listenerCount() >= ${LISTENERS_EXPECTED}`,
@@ -234,21 +242,34 @@ async function emit(event) {
   await wait(RENDER_WAIT_MS)
 }
 
-function readStatus() {
+// O texto fica na dica do glifo: com o mouse na barra, os controles tomam o lugar do rótulo.
+async function readStatus() {
+  const { STATE_GLYPH_MARKUP, buildWaitTeamGlyph } = await import('/src/ui/stateGlyphs.ts')
+  const normalize = (markup) => {
+    const svg = document.createElementNS('http://www.w3.org/2000/svg', 'svg')
+    svg.innerHTML = markup
+    return svg.innerHTML
+  }
+  const drawings = [...Object.entries(STATE_GLYPH_MARKUP), ['waitTeam', buildWaitTeamGlyph(0, 3).markup]]
   const form = document.querySelector('form:has(input[role="combobox"])')
-  const ring = form.querySelector('svg[aria-hidden="true"] circle:not(.stroke-line)')
+  const ring = form.querySelector('[data-testid="status-ring-circle"]')
+  const dash = form.querySelector('[data-testid="agent-dash"]')
+  const glyph = ring?.querySelector('svg.state-glyph') ?? null
   const chip = form.querySelector('span.bg-accent-soft')
   return {
-    text: form.querySelector('span.flex-col > span.font-semibold').textContent.trim(),
-    ring: ring ? ring.getAttribute('class') : null,
-    spinning: form.querySelector('svg.animate-spin') !== null,
-    dashes: form.querySelectorAll('[data-testid="agent-dash"] > span').length,
+    text: (ring ?? dash).parentElement.title,
+    glyph: glyph && (drawings.find(([, markup]) => normalize(markup) === glyph.innerHTML)?.[0] ?? 'desconhecido'),
+    tone: glyph && ([...glyph.classList].find((name) => name.startsWith('text-')) ?? null),
+    moving: glyph !== null && glyph.getAnimations({ subtree: true }).some((animation) => animation.playState === 'running'),
+    members: dash ? dash.querySelectorAll('svg.state-glyph').length : 0,
     placeholder: form.querySelector('input[role="combobox"]').placeholder,
     value: form.querySelector('input[role="combobox"]').value,
     chip: chip ? chip.childNodes[0].textContent.trim() : null,
     liveIntervals: window.__liveIntervals(),
   }
 }
+
+const look = ({ text, glyph, tone }) => ({ text, glyph, tone })
 
 async function scenarioErroEPrioridade() {
   await openFresh()
@@ -257,30 +278,30 @@ async function scenarioErroEPrioridade() {
   const working = await call(readStatus)
   await emit(failure('falhou'))
   const errored = await call(readStatus)
-  v(1, 'pré-condição: sem erro, Ember trabalhando', 'Ember trabalhando · um agente', working.text)
-  v(1, 'erro e Ember trabalhando: texto de Erro', 'Algo quebrou · o último pedido falhou', errored.text)
-  v(1, 'erro e Ember trabalhando: anel stroke-danger sem giro', { ring: 'stroke-danger', spinning: false }, { ring: errored.ring, spinning: errored.spinning })
+  v(1, 'pré-condição: sem erro, Ember trabalhando', EMBER_THINKING, look(working))
+  v(1, 'erro e Ember trabalhando: texto de Erro', ERRORED, look(errored))
+  v(1, 'pré-condição: glifo de Pensando em movimento', true, working.moving)
 
   await emit(agentState('vexa', 'thinking'))
   const withVexa = await call(readStatus)
-  observations.push(`dois agentes ativos com Erro: texto "${withVexa.text}", traços ${withVexa.dashes}, anel ${withVexa.ring}. Com dois agentes o anel não aparece, então a cor de Erro não é visível nesse modo.`)
+  observations.push(`dois agentes ativos com Erro: dica "${withVexa.text}", ${withVexa.members} retratos. Com dois agentes o glifo único não aparece, então o Erro não é visível nesse modo.`)
   await emit(agentState('ember', 'idle'))
   await emit(agentState('vexa', 'idle'))
   const afterIdle = await call(readStatus)
-  v(2, 'erro com agentes ocioso: Erro continua', 'Algo quebrou · o último pedido falhou', afterIdle.text)
+  v(2, 'erro com agentes ocioso: Erro continua', ERRORED, look(afterIdle))
 
   await emit(msg('user', 'ember', 'tenta de novo'))
   await emit(agentState('ember', 'thinking'))
   const newRequest = await call(readStatus)
-  v(2, 'mensagem do usuário e novo trabalho: Erro continua', 'Algo quebrou · o último pedido falhou', newRequest.text)
+  v(2, 'mensagem do usuário e novo trabalho: Erro continua', ERRORED, look(newRequest))
 
   await emit(msg('ember', 'user', 'resposta'))
   const replied = await call(readStatus)
-  v(2, 'próxima mensagem de agente tira o Erro (Ember ainda trabalhando)', 'Ember trabalhando · um agente', replied.text)
+  v(2, 'próxima mensagem de agente tira o Erro (Ember ainda trabalhando)', EMBER_THINKING, look(replied))
 
   await emit(agentState('ember', 'idle'))
   const done = await call(readStatus)
-  v(2, 'depois da resposta e do Idle: Pedido concluído', 'Pedido concluído · tudo certo', done.text)
+  v(2, 'depois da resposta e do Idle: Pedido concluído', DONE, look(done))
 }
 
 async function scenarioConcluidoERepouso() {
@@ -291,23 +312,23 @@ async function scenarioConcluidoERepouso() {
   const startedAt = Date.now()
   await emit(agentState('ember', 'idle'))
   const concluded = await call(readStatus)
-  v(3, 'durante o intervalo: Pedido concluído · tudo certo', 'Pedido concluído · tudo certo', concluded.text)
-  v(3, 'durante o intervalo: anel stroke-ok e placeholder de Concluído', { ring: 'stroke-ok', placeholder: 'Peça a próxima feature' }, { ring: concluded.ring, placeholder: concluded.placeholder })
+  v(3, 'durante o intervalo: Pedido concluído · tudo certo', DONE, look(concluded))
+  v(3, 'durante o intervalo: placeholder de Concluído', 'Peça a próxima feature', concluded.placeholder)
   v(3, 'durante o intervalo: um timer a mais (Concluído)', baseline + 1, concluded.liveIntervals)
 
   await wait(DONE_MID_CHECK_MS - (Date.now() - startedAt))
   const midway = await call(readStatus)
-  v(3, `aos ${DONE_MID_CHECK_MS / 1000} s ainda: Pedido concluído`, 'Pedido concluído · tudo certo', midway.text)
+  v(3, `aos ${DONE_MID_CHECK_MS / 1000} s ainda: Pedido concluído`, DONE, look(midway))
 
   const backToRest = await waitUntil(
-    `document.querySelector('form:has(input[role="combobox"]) span.flex-col > span.font-semibold').textContent.trim() === 'Tudo em dia · nada rodando'`,
+    `document.querySelector('[data-testid="status-ring-circle"]')?.parentElement.title === '${REST.text}'`,
     DONE_WAIT_TIMEOUT_MS,
   )
   const elapsed = Date.now() - startedAt
   const rest = await call(readStatus)
   v(3, 'volta a Tudo em dia · nada rodando dentro do tempo limite', true, backToRest)
-  v(3, 'após o intervalo: Tudo em dia · nada rodando', 'Tudo em dia · nada rodando', rest.text)
-  v(3, 'após o intervalo: anel stroke-faint e placeholder de repouso da página Conversas', { ring: 'stroke-faint', placeholder: REST_CONVERSAS_PLACEHOLDER }, { ring: rest.ring, placeholder: rest.placeholder })
+  v(3, 'após o intervalo: Tudo em dia · nada rodando', REST, look(rest))
+  v(3, 'após o intervalo: glifo parado e placeholder de repouso', { moving: false, placeholder: REST_PLACEHOLDER }, { moving: rest.moving, placeholder: rest.placeholder })
   v(3, 'volta ao repouso não antes de DONE_HOLD_MS', true, elapsed >= DONE_HOLD_MS)
   v(3, 'volta ao repouso em até DONE_HOLD_MS mais a tolerância', true, elapsed <= DONE_HOLD_MS + DONE_TOLERANCE_MS)
   observations.push(`tempo até o repouso: ${elapsed} ms após o Idle (DONE_HOLD_MS ${DONE_HOLD_MS} ms)`)
@@ -316,7 +337,7 @@ async function scenarioConcluidoERepouso() {
   await emit(msg('user', 'ember', 'nova'))
   await emit(agentState('ember', 'idle'))
   const noWork = await call(readStatus)
-  v(8, 'Idle sem nova resposta de agente não mostra Pedido concluído', 'Tudo em dia · nada rodando', noWork.text)
+  v(8, 'Idle sem nova resposta de agente não mostra Pedido concluído', REST, look(noWork))
 }
 
 async function scenarioOutroAgenteInterrompeConcluido() {
@@ -326,12 +347,12 @@ async function scenarioOutroAgenteInterrompeConcluido() {
   await emit(msg('ember', 'user', 'pronto'))
   await emit(agentState('ember', 'idle'))
   const concluded = await call(readStatus)
-  v(8, 'pré-condição: Pedido concluído antes do novo pedido', 'Pedido concluído · tudo certo', concluded.text)
+  v(8, 'pré-condição: Pedido concluído antes do novo pedido', DONE, look(concluded))
 
   await emit(msg('user', 'ember', 'novo pedido'))
   await emit(agentState('ember', 'thinking'))
   const interrupted = await call(readStatus)
-  v(3, 'outro agente começa e encerra a Concluído: Ember trabalhando', 'Ember trabalhando · um agente', interrupted.text)
+  v(3, 'outro agente começa e encerra a Concluído: Ember trabalhando', EMBER_THINKING, look(interrupted))
   v(8, 'o novo trabalho libera o timer da Concluído', baseline, interrupted.liveIntervals)
 }
 
@@ -340,61 +361,55 @@ async function scenarioParalelo() {
   await emit(agentState('ember', 'thinking'))
   await emit(agentState('vexa', 'thinking'))
   const parallel = await call(readStatus)
-  v(4, 'Ember e Vexa ativos: 2 em paralelo', '2 em paralelo · várias coisas ao mesmo tempo', parallel.text)
-  v(4, 'Ember e Vexa ativos: dois traços e sem anel', { dashes: 2, ring: null }, { dashes: parallel.dashes, ring: parallel.ring })
+  v(4, 'Ember e Vexa ativos: a dica traz o estado de cada um', 'Ember: Pensando…\nVexa: Pensando…', parallel.text)
+  v(4, 'Ember e Vexa ativos: dois glifos e nenhum glifo único', { members: 2, glyph: null }, { members: parallel.members, glyph: parallel.glyph })
   v(4, 'Ember e Vexa ativos: placeholder do modo paralelo', 'Peça algo e escolha o projeto', parallel.placeholder)
   await emit(agentState('kairo', 'thinking'))
   const three = await call(readStatus)
-  v(4, 'Ember, Vexa e Kairo ativos (Kairo sem estado prévio): 3 em paralelo', '3 em paralelo · várias coisas ao mesmo tempo', three.text)
-  v(4, 'Ember, Vexa e Kairo ativos: três traços e sem anel', { dashes: 3, ring: null }, { dashes: three.dashes, ring: three.ring })
+  v(4, 'Ember, Vexa e Kairo ativos (Kairo sem estado prévio): três estados na dica', 'Ember: Pensando…\nVexa: Pensando…\nKairo: Pensando…', three.text)
+  v(4, 'Ember, Vexa e Kairo ativos: três glifos e nenhum glifo único', { members: 3, glyph: null }, { members: three.members, glyph: three.glyph })
   await emit(agentState('sentry', 'waiting'))
   await emit(agentState('oracle', 'thinking'))
   const five = await call(readStatus)
-  v(4, 'os cinco agentes ativos: 5 em paralelo', '5 em paralelo · várias coisas ao mesmo tempo', five.text)
-  v(4, 'os cinco agentes ativos: cinco traços', 5, five.dashes)
+  v(4, 'os cinco agentes ativos: cinco estados na dica', 5, five.text.split('\n').length)
+  v(4, 'os cinco agentes ativos: a pilha mostra no máximo quatro retratos', 4, five.members)
   for (const agent of ['ember', 'vexa', 'kairo', 'sentry', 'oracle']) await emit(agentState(agent, 'idle'))
   const rest = await call(readStatus)
-  v(4, 'os cinco agentes livres: sem traços e com anel', { dashes: 0, ring: 'stroke-faint' }, { dashes: rest.dashes, ring: rest.ring })
+  v(4, 'os cinco agentes livres: sem retratos e com o glifo de repouso', { members: 0, ...REST }, { members: rest.members, ...look(rest) })
 }
 
 async function scenarioPausado() {
   await openFresh()
-  const noData = await call(readStatus)
-  v(5, 'fiveHour nulo (sem dados) não pausa', { text: 'Tudo em dia · nada rodando', ring: 'stroke-faint' }, { text: noData.text, ring: noData.ring })
+  const team = TEAM_AGENTS.map((agent) => agent.id)
+  await emit(agentPauses(team.slice(1)))
+  const partial = await call(readStatus)
+  v(5, 'um agente ainda livre: o time não aparece pausado', REST, look(partial))
 
-  await emit(planUsage(89))
-  const below = await call(readStatus)
-  v(5, 'fiveHour 89 não pausa (limite é 90)', 'Tudo em dia · nada rodando', below.text)
-
-  await emit(planUsage(92))
+  await emit(agentPauses(team))
   const paused = await call(readStatus)
-  v(5, 'fiveHour 92: Time pausado com anel stroke-danger', { text: 'Time pausado · retome pela barra', ring: 'stroke-danger' }, { text: paused.text, ring: paused.ring })
-  v(5, 'pausado: placeholder de repouso (pausa só informa)', 'Peça algo ao projeto ou mencione @alguém', paused.placeholder)
-  await evaluate(`document.querySelector('aside button[aria-label="Abrir conversa de Vexa"]')?.click()`)
-  await wait(RENDER_WAIT_MS)
-  const pausedOnAgentScreen = await call(readStatus)
-  v(5, 'pausado na tela do Vexa: o placeholder do status vence "Mensagem para Vexa"', 'Peça algo ao projeto ou mencione @alguém', pausedOnAgentScreen.placeholder)
+  v(5, 'todos pausados: Agentes pausados com o glifo de pausa', PAUSED, look(paused))
+  v(5, 'todos pausados: glifo parado e placeholder de repouso (pausa só informa)', { moving: false, placeholder: REST_PLACEHOLDER }, { moving: paused.moving, placeholder: paused.placeholder })
 
   await emit(agentState('ember', 'thinking'))
   const pausedWorking = await call(readStatus)
-  v(5, 'pausado tem prioridade sobre Ember trabalhando', 'Time pausado · retome pela barra', pausedWorking.text)
+  v(5, 'pausado tem prioridade sobre Ember trabalhando', PAUSED, look(pausedWorking))
 
-  await emit(planUsage(50))
+  await emit(agentPauses([]))
   const resumed = await call(readStatus)
-  v(5, 'uso abaixo de 90: volta a Ember trabalhando', 'Ember trabalhando · um agente', resumed.text)
+  v(5, 'ao retomar: volta a Ember pensando', EMBER_THINKING, look(resumed))
 }
 
 async function scenarioUmAgente() {
   await openFresh()
   await emit(agentState('ember', 'thinking'))
   const thinking = await call(readStatus)
-  v(6, 'um agente trabalhando: Ember trabalhando · um agente', 'Ember trabalhando · um agente', thinking.text)
-  v(6, 'um agente trabalhando: anel girando e stroke-ok', { spinning: true, ring: 'stroke-ok' }, { spinning: thinking.spinning, ring: thinking.ring })
+  v(6, 'um agente trabalhando: Ember · Pensando…', EMBER_THINKING, look(thinking))
+  v(6, 'um agente trabalhando: glifo em movimento', true, thinking.moving)
   v(6, 'placeholder mira o agente trabalhando', 'Mensagem para @Ember', thinking.placeholder)
 
   await emit(agentState('ember', 'waiting'))
   const waiting = await call(readStatus)
-  v(6, 'agente em espera conta como trabalhando', { text: 'Ember trabalhando · um agente', spinning: true }, { text: waiting.text, spinning: waiting.spinning })
+  v(6, 'agente em espera conta como trabalhando', { ...EMBER_WAITING, moving: true }, { ...look(waiting), moving: waiting.moving })
 }
 
 async function scenarioDelegado() {
@@ -406,22 +421,22 @@ async function scenarioDelegado() {
   await emit(msg('ember', 'vexa', 'faça a parte X'))
   await emit(agentState('vexa', 'thinking'))
   const delegating = await call(readStatus)
-  v(7, 'durante a delegação: 2 em paralelo', '2 em paralelo · várias coisas ao mesmo tempo', delegating.text)
+  v(7, 'durante a delegação: Ember espera Vexa, que trabalha', 'Ember: Aguardando Vexa\nVexa: Pensando…', delegating.text)
 
   await emit(agentState('vexa', 'idle'))
   const vexa = await call(readStatus)
-  v(7, 'Vexa terminou e Ember ainda espera: não é Pedido concluído', 'Ember trabalhando · um agente', vexa.text)
+  v(7, 'Vexa terminou e Ember ainda espera: não é Pedido concluído', EMBER_WAITING, look(vexa))
 
   await emit(msg('vexa', 'ember', 'parte X feita'))
   await emit(agentState('ember', 'thinking'))
   const summarizing = await call(readStatus)
-  v(7, 'Ember resume a resposta do Vexa: continua trabalhando', 'Ember trabalhando · um agente', summarizing.text)
+  v(7, 'Ember resume a resposta do Vexa: continua trabalhando', EMBER_THINKING, look(summarizing))
   v(8, 'delegação sem fim: sem timer da Concluído', baseline, summarizing.liveIntervals)
 
   await emit(msg('ember', 'user', 'resumo final'))
   await emit(agentState('ember', 'idle'))
   const concluded = await call(readStatus)
-  v(7, 'fim da delegação: Pedido concluído · tudo certo', 'Pedido concluído · tudo certo', concluded.text)
+  v(7, 'fim da delegação: Pedido concluído · tudo certo', DONE, look(concluded))
   v(7, 'fim da delegação: um timer a mais (Concluído)', baseline + 1, concluded.liveIntervals)
 }
 
@@ -432,15 +447,16 @@ async function scenarioChipPreservaPlaceholder() {
   await emit(msg('ember', 'user', 'pronto'))
   await emit(agentState('ember', 'idle'))
   const concluded = await call(readStatus)
-  v(9, 'pré-condição: Pedido concluído com placeholder de Concluído', { text: 'Pedido concluído · tudo certo', placeholder: 'Peça a próxima feature' }, { text: concluded.text, placeholder: concluded.placeholder })
+  v(9, 'pré-condição: Pedido concluído com placeholder de Concluído', { ...DONE, placeholder: 'Peça a próxima feature' }, { ...look(concluded), placeholder: concluded.placeholder })
 
   await moveMouse(await pointAt(PILL_EL))
   await clickAt(await pointAt(INPUT_EL))
-  await typeText('@d')
+  await typeText('@v')
   await press('Enter')
   const chose = await call(readStatus)
   v(9, 'escolher Vexa com @ durante a Concluído: o campo vira "@Vexa " e não há chip', { chip: null, value: '@Vexa ' }, { chip: chose.chip, value: chose.value })
-  v(9, 'status continua Pedido concluído com o chip', 'Pedido concluído · tudo certo', chose.text)
+  // Com rascunho no campo, o anel de decisão ocupa o lugar do glifo; o texto do estado não muda.
+  v(9, 'com rascunho: o texto continua Pedido concluído e o anel de decisão cobre o glifo', { text: DONE.text, glyph: null }, { text: chose.text, glyph: chose.glyph })
 }
 
 function renderResult(startedAt, browserVersion, failed) {

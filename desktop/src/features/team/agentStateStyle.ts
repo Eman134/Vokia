@@ -1,4 +1,6 @@
 import { t } from '../../i18n'
+import type { StateGlyphTone } from '../../ui/stateGlyphs'
+import { resolveAgentVisualState } from './agentVisualState'
 import type { AgentState } from './events'
 
 export const STATE_LABELS: Record<AgentState, string> = {
@@ -16,21 +18,28 @@ export const STATE_LABELS: Record<AgentState, string> = {
   },
 }
 
-const DOT_CLASSES: Record<AgentState, string> = {
-  sending: 'motion-safe:animate-pulse bg-muted',
-  thinking: 'motion-safe:animate-pulse bg-ok',
-  waiting: 'bg-warn',
-  idle: 'bg-faint',
+const TONE_DOT_CLASSES: Record<StateGlyphTone, string> = {
+  accent: 'bg-accent',
+  ok: 'bg-ok',
+  warn: 'bg-warn',
+  danger: 'bg-danger',
+  muted: 'bg-muted',
+}
+
+function dotClassFor(state: AgentState, paused: boolean): string {
+  const visual = resolveAgentVisualState({ state, paused })
+  const base = TONE_DOT_CLASSES[visual.tone]
+  return !visual.still && (state === 'sending' || state === 'thinking') ? `motion-safe:animate-pulse ${base}` : base
 }
 
 export function pausedLabel(): string {
   return t('team.agentState.paused')
 }
 export const PAUSED_LABEL = 'pausado'
-export const PAUSED_DOT_CLASS = 'bg-muted'
+export const PAUSED_DOT_CLASS = TONE_DOT_CLASSES[resolveAgentVisualState({ state: 'idle', paused: true }).tone]
 
 export function presenceOf(state: AgentState, paused: boolean): { label: string; dot: string } {
   return paused
     ? { label: pausedLabel(), dot: PAUSED_DOT_CLASS }
-    : { label: STATE_LABELS[state], dot: DOT_CLASSES[state] }
+    : { label: STATE_LABELS[state], dot: dotClassFor(state, false) }
 }

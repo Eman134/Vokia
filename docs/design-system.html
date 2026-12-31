@@ -167,9 +167,6 @@
       --font-hand: 'Caveat', cursive;
 
       /* Animações */
-      --animate-dot-1: dot-pulse 1.2s ease-in-out infinite;
-      --animate-dot-2: dot-pulse 1.2s ease-in-out 0.2s infinite;
-      --animate-dot-3: dot-pulse 1.2s ease-in-out 0.4s infinite;
       --animate-permission-sway: permission-sway 8s ease-in-out infinite;
     }
 
@@ -184,10 +181,6 @@
 
     @keyframes unread-ping { 75%, 100% { transform: scale(2); opacity: 0; } }
     @media (prefers-reduced-motion: reduce) { .ds-unread-ping > span:first-child { animation: none !important; } }
-    @keyframes dot-pulse {
-      0%, 60%, 100% { opacity: 0.3; transform: translateY(0); }
-      30% { opacity: 1; transform: translateY(-2px); }
-    }
 
     @keyframes hand-draw {
       from { stroke-dashoffset: 4000; }
@@ -217,9 +210,6 @@
 
     @media (prefers-reduced-motion: reduce) {
       :root {
-        --animate-dot-1: none;
-        --animate-dot-2: none;
-        --animate-dot-3: none;
         --animate-permission-sway: none;
       }
       *, *::before, *::after {
@@ -2264,6 +2254,10 @@
                 <span style="font-size: var(--text-caption); color: var(--color-muted)">Renderiza ícones Lucide (<code class="inline-code">:icon</code>, stroke 1.75) ou SVG inline (<code class="inline-code">:path</code>, viewBox 16×16) com <code class="inline-code">size</code> padrão 16 e <code class="inline-code">aria-hidden="true"</code>.</span>
               </div>
               <div class="ds-stack" style="gap: 6px; border: 1px solid var(--color-line); border-radius: var(--radius-md); padding: 12px">
+                <code class="inline-code">UiStateGlyph</code>
+                <span style="font-size: var(--text-caption); color: var(--color-muted)">Glifo único do catálogo de estados (90 SVG em <code class="inline-code">stateGlyphs.ts</code>, viewBox 24×24, <code class="inline-code">aria-hidden="true"</code>). Uma forma de linha por estado, no peso dos ícones Lucide, sem nós cheios nos vértices. Tamanhos <code class="inline-code">13</code>/<code class="inline-code">16</code>, cores <code class="inline-code">accent</code>/<code class="inline-code">ok</code>/<code class="inline-code">warn</code>/<code class="inline-code">danger</code>/<code class="inline-code">muted</code>, modo <code class="inline-code">still</code> e satélites <code class="inline-code">waitDone</code>/<code class="inline-code">waitTotal</code>.</span>
+              </div>
+              <div class="ds-stack" style="gap: 6px; border: 1px solid var(--color-line); border-radius: var(--radius-md); padding: 12px">
                 <code class="inline-code">UiImageViewer</code>
                 <span style="font-size: var(--text-caption); color: var(--color-muted)">Lightbox em <code class="inline-code">z-60</code> (<code class="inline-code">src</code>, <code class="inline-code">alt</code>) com trap de foco, fechamento por Escape/backdrop e restauração de foco ao gatilho original.</span>
               </div>
@@ -2394,13 +2388,18 @@
 
           <div class="ds-grid-3">
             <div class="ds-panel ds-stack" style="align-items: center; text-align: center">
-              <span class="mascot-label">--animate-dot-1/2/3</span>
-              <div style="display: inline-flex; gap: 5px; padding: 14px 0">
-                <span style="width: 7px; height: 7px; border-radius: 9999px; background: var(--color-ink-pen); animation: var(--animate-dot-1)"></span>
-                <span style="width: 7px; height: 7px; border-radius: 9999px; background: var(--color-ink-pen); animation: var(--animate-dot-2)"></span>
-                <span style="width: 7px; height: 7px; border-radius: 9999px; background: var(--color-ink-pen); animation: var(--animate-dot-3)"></span>
+              <span class="mascot-label">--animate-state-*</span>
+              <div style="display: inline-flex; align-items: center; gap: 6px; padding: 10px 0; color: var(--color-accent)">
+                <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                  <line x1="12" y1="6.5" x2="6.5" y2="16.5" style="stroke-dasharray: 10; animation: var(--animate-state-link)"></line>
+                  <line x1="12" y1="6.5" x2="17.5" y2="16.5" style="stroke-dasharray: 10; animation: var(--animate-state-link); animation-delay: 0.4s"></line>
+                  <line x1="6.5" y1="16.5" x2="17.5" y2="16.5" style="stroke-dasharray: 10; animation: var(--animate-state-link); animation-delay: 0.8s"></line>
+                  <circle cx="12" cy="6.5" r="2.2" fill="currentColor" stroke="none"></circle>
+                  <circle cx="6.5" cy="16.5" r="2.2" fill="currentColor" stroke="none"></circle>
+                  <circle cx="17.5" cy="16.5" r="2.2" fill="currentColor" stroke="none"></circle>
+                </svg>
               </div>
-              <span style="font-size: var(--text-tiny); color: var(--color-muted)">Indicador de agente digitando</span>
+              <span style="font-size: var(--text-tiny); color: var(--color-muted)">Glifos de estado (<code class="inline-code">UiStateGlyph</code>)</span>
             </div>
 
             <div class="ds-panel ds-stack" style="align-items: center; text-align: center">
@@ -2420,6 +2419,50 @@
               </div>
               <span style="font-size: var(--text-tiny); color: var(--color-muted)">Respiração, concentração e celebração</span>
             </div>
+          </div>
+
+          <div class="ds-panel ds-stack">
+            <strong style="font-size: var(--text-lead)">Tokens <code class="inline-code">--animate-state-*</code> &amp; <code class="inline-code">UiStateGlyph</code></strong>
+            <p style="margin: 0; font-size: var(--text-caption); color: var(--color-muted)">
+              Base visual única para sidebar (<code class="inline-code">13</code>), conversa (<code class="inline-code">16</code>) e barra flutuante (<code class="inline-code">16</code>). Todos os tokens abaixo são zerados (<code class="inline-code">none</code>) em <code class="inline-code">prefers-reduced-motion: reduce</code> e com <code class="inline-code">still</code> no componente; forma e texto continuam distinguindo o estado.
+            </p>
+            <div class="ds-flex-wrap" style="gap: 6px">
+              <span class="inline-code">--animate-state-inl</span>
+              <span class="inline-code">--animate-state-inr</span>
+              <span class="inline-code">--animate-state-spin</span>
+              <span class="inline-code">--animate-state-fall</span>
+              <span class="inline-code">--animate-state-side</span>
+              <span class="inline-code">--animate-state-nudge</span>
+              <span class="inline-code">--animate-state-pulse</span>
+              <span class="inline-code">--animate-state-blink</span>
+              <span class="inline-code">--animate-state-draw</span>
+              <span class="inline-code">--animate-state-march</span>
+              <span class="inline-code">--animate-state-sway</span>
+              <span class="inline-code">--animate-state-pop</span>
+              <span class="inline-code">--animate-state-ping</span>
+              <span class="inline-code">--animate-state-shake</span>
+              <span class="inline-code">--animate-state-flip</span>
+              <span class="inline-code">--animate-state-once</span>
+              <span class="inline-code">--animate-state-link</span>
+              <span class="inline-code">--animate-state-node</span>
+            </div>
+            <div class="ds-grid-3" style="margin-top: 6px">
+              <div class="ds-stack" style="gap: 4px; border: 1px solid var(--color-line); border-radius: var(--radius-md); padding: 10px">
+                <strong style="font-size: var(--text-caption); color: var(--color-accent)">Pensando (<code class="inline-code">think</code>)</strong>
+                <span style="font-size: var(--text-tiny); color: var(--color-muted)">Triângulo de ideias se ligando (<code class="inline-code">link</code> + <code class="inline-code">node</code>). Após 30 s o rótulo vira “Ainda pensando”.</span>
+              </div>
+              <div class="ds-stack" style="gap: 4px; border: 1px solid var(--color-line); border-radius: var(--radius-md); padding: 10px">
+                <strong style="font-size: var(--text-caption); color: var(--color-accent)">Respondendo (<code class="inline-code">write</code>)</strong>
+                <span style="font-size: var(--text-tiny); color: var(--color-muted)">Onda saindo em fila com cursor. Texto parado por mais de 3 s aplica <code class="inline-code">still</code> e congela a onda.</span>
+              </div>
+              <div class="ds-stack" style="gap: 4px; border: 1px solid var(--color-line); border-radius: var(--radius-md); padding: 10px">
+                <strong style="font-size: var(--text-caption); color: var(--color-ok)">Aguardando agentes (<code class="inline-code">waitTeam</code>)</strong>
+                <span style="font-size: var(--text-tiny); color: var(--color-muted)">Quem delegou no centro com até 3 satélites (proporção acima de 3). Cada retorno vira <code class="inline-code">ok</code>; todos prontos trocam para a seta <code class="inline-code">back</code>.</span>
+              </div>
+            </div>
+            <span style="font-size: var(--text-tiny); color: var(--color-muted)">
+              Precedência única: <code class="inline-code">pausado › erro › permissão › decisão › travado › ferramenta › respondendo › pensando › enviando › esperando › concluído › livre</code>. Cores semânticas: <code class="inline-code">text-accent</code>, <code class="inline-code">text-ok</code>, <code class="inline-code">text-warn</code>, <code class="inline-code">text-danger</code>, <code class="inline-code">text-muted</code>. Textos em <code class="inline-code">src/i18n/locales/{pt-BR,en-US}/states.json</code> (<code class="inline-code">visualStates.*</code>).
+            </span>
           </div>
 
           <div class="ds-panel ds-stack">
