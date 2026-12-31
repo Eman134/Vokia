@@ -5,49 +5,30 @@ use crate::claude::ClaudeError;
 use super::super::flavor::AcpSteeringMode;
 use super::session::{AcpSessionHandle, ACP_RPC_TIMEOUT};
 
-pub async fn steer_acp_session(
-    handle: &mut AcpSessionHandle,
-    message: &str,
-) -> Result<bool, ClaudeError> {
+// Devolve false quando o provedor recebeu a mensagem e a devolveu sem ler.
+pub(super) async fn steer_acp_session(handle: &AcpSessionHandle, message: &str) -> Result<bool, ClaudeError> {
     match handle.flavor.steering_mode() {
         AcpSteeringMode::CustomMethod(method) => {
+            let params = json!({ "sessionId": handle.session_id, "message": message });
             let res = handle
                 .transport
-                .request(
-                    method,
-                    json!({
-                        "sessionId": handle.session_id,
-                        "message": message,
-                    }),
-                    ACP_RPC_TIMEOUT,
-                )
+                .request(method, params, ACP_RPC_TIMEOUT)
                 .await
                 .map_err(ClaudeError::from)?;
-            if let Some(unread) = res.get("unreadSteers").and_then(Json::as_array) {
-                for item in unread {
-                    if let Some(text) = item.as_str() {
-                        handle.unread_steers.push(text.to_string());
-                    }
-                }
-            } else if res
-                .get("unreadSteers")
-                .and_then(Json::as_u64)
-                .is_some_and(|n| n > 0)
-            {
-                handle.unread_steers.push(message.to_string());
-            }
-            Ok(true)
+            let unread = match res.get("unreadSteers") {
+                Some(Json::Array(items)) => !items.is_empty(),
+                other => other.and_then(Json::as_u64).is_some_and(|count| count > 0),
+            };
+            Ok(!unread)
         }
         AcpSteeringMode::SecondPrompt => {
+            let params = json!({
+                "sessionId": handle.session_id,
+                "prompt": [{ "type": "text", "text": message }],
+            });
             handle
                 .transport
-                .notify(
-                    "session/prompt",
-                    json!({
-                        "sessionId": handle.session_id,
-                        "prompt": [{ "type": "text", "text": message }],
-                    }),
-                )
+                .notify("session/prompt", params)
                 .await
                 .map_err(ClaudeError::from)?;
             Ok(true)

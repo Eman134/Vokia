@@ -143,7 +143,7 @@ const showsComposer = computed(() => projects.selected !== null && feed.screen.k
         <ScreenInboxCards :inbox="inbox" />
         <PendingActivityList :activity="pending" :item-id="active.itemId.value" />
         <ol v-if="feed.screen.kind !== 'logs' && queueItems.length > 0" :aria-label="t('team.queue.pendingLabel')" class="mt-3 flex w-full min-w-0 flex-col gap-3">
-          <li v-for="request in queueItems" :key="request.id"><QueuedEntry :request="request" /></li>
+          <li v-for="(request, index) in queueItems" :key="request.id"><QueuedEntry :request="request" :index="index" :total="queueItems.length" /></li>
         </ol>
         <BarNoticesSpacer @resize="scroll.followEnd()" />
       </section>

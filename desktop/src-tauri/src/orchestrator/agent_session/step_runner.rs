@@ -294,11 +294,13 @@ impl<'a> StepRunner<'a> {
             .unwrap_or_default();
         let mut usage = reply.usage.unwrap_or_default();
         failover.stamp_usage(&mut usage, candidate, run.idx);
+        let activity = Some(reply.activity)
+            .filter(|activity| activity.thinking_ms.is_some() || !activity.tools.is_empty() || activity.plan.is_some());
         Ok(StepReply {
             text: reply.text,
             outcome,
-            activity: Some(reply.activity)
-                .filter(|activity| activity.thinking_ms.is_some() || !activity.tools.is_empty() || activity.plan.is_some()),
+            published: activity.clone(),
+            activity,
             usage: Some(usage),
         })
     }

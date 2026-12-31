@@ -5,6 +5,8 @@ use rusqlite::Connection;
 use super::{backup_path, latest_version, BASE_SCHEMA, BASE_VERSION, HISTORY_RETENTION_DAYS, MIGRATIONS, MS_PER_DAY};
 use crate::db::{Db, DbError};
 
+const LIVE_SEGMENTS_VERSION: i64 = 6;
+
 fn fresh_dir(name: &str) -> PathBuf {
     let dir = crate::test_dirs::temp_dir().join(format!("vokia-migr-{name}-{}", std::process::id()));
     let _ = std::fs::remove_dir_all(&dir);
@@ -59,6 +61,37 @@ fn banco_antigo_migra_com_os_dados_e_deixa_uma_copia() {
     let new_dir = fresh_dir("novo");
     let new = Db::open(&new_dir).unwrap();
     assert_eq!(schema_of(&db.conn().unwrap()), schema_of(&new.conn().unwrap()));
+}
+
+#[test]
+fn banco_sem_o_trecho_em_andamento_ganha_a_tabela_sem_perder_a_conversa() {
+    let dir = fresh_dir("trecho");
+    let old = base_database(&dir);
+    for migration in MIGRATIONS.iter().filter(|migration| migration.version < LIVE_SEGMENTS_VERSION) {
+        old.execute_batch(migration.sql).unwrap();
+        old.execute("INSERT INTO schema_version(version) VALUES (?1)", [migration.version]).unwrap();
+    }
+    old.execute("INSERT INTO projects(id, name, symbol, description, path, origin_kind) VALUES (1, 'P', 'P', '', '/p', 'folder')", []).unwrap();
+    old.execute(
+        "INSERT INTO messages(project_id, from_agent, to_agent, text, created_at, channel_id) VALUES (1, 'user', 'flint', 'oi', 1, 1)",
+        [],
+    )
+    .unwrap();
+    old.execute(
+        "INSERT INTO orch_runs(project_id, agent, request, state, started_at) VALUES (1, 'flint', 'pedido antigo', 'interrompido', 1)",
+        [],
+    )
+    .unwrap();
+    drop(old);
+
+    let db = Db::open(&dir).expect("o banco antigo abre");
+    let runs = db.interrupted_runs().unwrap();
+    assert_eq!(runs.len(), 1);
+    assert_eq!((runs[0].request.as_str(), runs[0].channel_id), ("pedido antigo", None));
+    let kept: String = db.conn().unwrap().query_row("SELECT text FROM messages", [], |row| row.get(0)).unwrap();
+    assert_eq!(kept, "oi");
+    assert!(db.live_segments().unwrap().is_empty());
+    assert!(backup_path(&dir.join("vokia.db"), LIVE_SEGMENTS_VERSION - 1).exists());
 }
 
 #[test]

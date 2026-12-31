@@ -2,7 +2,7 @@ use tauri::{AppHandle, Manager};
 
 use crate::agents::{replica_of, Agent, AgentError, AgentRegistry};
 use crate::claude::UsageLimit;
-use crate::db::{DbState, InterruptedRun, RunHandoff, RunMessage, RunProgress};
+use crate::db::{DbState, InterruptedRun, NewRun, RunHandoff, RunMessage, RunProgress};
 use crate::events::{AgentState, VokiaEvent};
 use crate::session_key::SessionKey;
 use crate::state::{AppState, RequestContext};
@@ -41,21 +41,22 @@ pub(super) fn begin_run(
     app: &AppHandle,
     key: &SessionKey,
     request: &str,
-    item_id: Option<&str>,
+    context: &RequestContext,
     run_id: Option<u64>,
 ) -> Result<Option<i64>, FlowError> {
     let started_at = millis_now()?;
     let run_id = run_id.and_then(|id| i64::try_from(id).ok());
     let state = app.state::<DbState>();
     let result = state.require().and_then(|db| {
-        db.start_run(
-            key.project_id,
-            base_agent(&key.agent),
+        db.start_run(&NewRun {
+            project_id: key.project_id,
+            agent: base_agent(&key.agent),
             request,
             run_id,
-            item_id,
+            item_id: context.item_id.as_deref(),
+            channel_id: context.channel_id,
             started_at,
-        )
+        })
     });
     match result {
         Ok(id) => Ok(Some(id)),
@@ -259,7 +260,7 @@ async fn continue_run(
     let mut context = RequestContext::new(
         run.run_id.and_then(|id| u64::try_from(id).ok()),
         context_item_id,
-        None,
+        run.channel_id,
     );
     context.resumed_run = Some(run.id);
     handle_request(app, state, &text, recipient, run.project_id, context).await

@@ -1,12 +1,14 @@
 use tauri::AppHandle;
 
-use crate::agents::{replica_of, Agent};
+use crate::agents::{is_agent_or_replica, replica_of, Agent};
+use crate::events::AgentState;
 use crate::orchestration::instances;
 use crate::orchestration::snapshot::placement_of;
 use crate::session_key::SessionKey;
 use crate::state::AppState;
 
 use super::super::error::FlowError;
+use super::super::steer_registry::same_conversation;
 use super::lifecycle::load_orchestration;
 
 const EMBER_MAX_INSTANCES: i64 = 3;
@@ -83,6 +85,33 @@ pub(super) fn request_instance(
     }
 }
 
+// Quem está no meio de um turno nesta conversa (o destinatário ou uma réplica): como na thread, a mensagem do
+// usuário é dele, mesmo com outra instância livre.
+pub(super) fn conversation_instance(
+    state: &AppState,
+    project_id: i64,
+    recipient: &Agent,
+    item_id: Option<&str>,
+    channel_id: Option<i64>,
+) -> Option<Agent> {
+    if let Some(agent) = state.steering.team_turn(project_id, recipient, item_id, channel_id) {
+        return Some(agent);
+    }
+    let flow = state.flow.lock().ok()?;
+    flow.pending
+        .keys()
+        .filter(|key| key.project_id == project_id && is_agent_or_replica(key.agent.as_str(), recipient))
+        // Quem só espera um lote ou uma decisão não está em turno.
+        .filter(|key| flow.agent_states.get(&(project_id, key.agent.clone())) != Some(&AgentState::Waiting))
+        .filter(|key| {
+            let running = flow.running.get(*key);
+            let channel = flow.agent_channels.get(&(project_id, key.agent.clone(), running.cloned())).copied();
+            same_conversation(running.map(String::as_str), channel, item_id, channel_id)
+        })
+        .map(|key| key.agent.clone())
+        .min_by_key(|agent| (agent != recipient, agent.to_string()))
+}
+
 // Mesma escolha de instância que o pedido faria agora; ocupada quer dizer que ele entraria na fila dela.
 pub fn request_target(
     app: &AppHandle,
@@ -90,7 +119,11 @@ pub fn request_target(
     project_id: i64,
     recipient: &Agent,
     item_id: Option<&str>,
+    channel_id: Option<i64>,
 ) -> Result<(Agent, bool), FlowError> {
+    if let Some(agent) = conversation_instance(state, project_id, recipient, item_id, channel_id) {
+        return Ok((agent, true));
+    }
     let agent = request_instance(app, state, project_id, recipient, item_id);
     let flow = state.flow.lock().map_err(|_| FlowError::QueuePoisoned)?;
     let busy = flow.pending.contains_key(&SessionKey {

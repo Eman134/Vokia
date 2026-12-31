@@ -195,7 +195,7 @@ fn prepare_job(
     };
     let journal = match job.context.resumed_run.take() {
         Some(id) => Some(id),
-        None => begin_run(app, key, &job.request, job.item_id(), journal_run)?,
+        None => begin_run(app, key, &job.request, &job.context, journal_run)?,
     };
     // O aviso vai só no texto da troca: no registro ele voltaria repetido a cada retomada.
     if awaits_plan_approval(app, key.project_id, job)? {

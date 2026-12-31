@@ -1,5 +1,6 @@
 <script setup lang="ts">
 import { computed } from 'vue'
+import UserReplyNote from '../../workHub/ephemeral/UserReplyNote.vue'
 import ActivityRun from '../ActivityRun.vue'
 import type { VokiaMessage } from '../events'
 import TurnPlanCard from '../TurnPlanCard.vue'
@@ -19,6 +20,7 @@ const planStatus = computed(() =>
 </script>
 
 <template>
+  <UserReplyNote v-if="message.activity?.userReply" :text="message.activity.userReply" />
   <TurnPlanCard v-if="plan" :plan="plan" :status="planStatus" :class="planClass" />
   <ActivityRun v-if="message.activity" :activity="message.activity" />
   <WorkStepsAccordion

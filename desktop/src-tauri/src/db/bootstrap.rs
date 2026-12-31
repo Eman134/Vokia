@@ -20,6 +20,7 @@ const MIGRATIONS: &[Migration] = &[
     Migration { version: 4, sql: include_str!("migrations/0004_artifact_origin_room.sql") },
     Migration { version: 5, sql: include_str!("migrations/0005_queued_request_worktree.sql") },
     Migration { version: 6, sql: include_str!("migrations/0006_agent_economy_model.sql") },
+    Migration { version: 7, sql: include_str!("migrations/0007_live_segments.sql") },
 ];
 
 const HISTORY_RETENTION_DAYS: i64 = 90;

@@ -23,6 +23,7 @@ pub struct AppState {
     pub cache: Mutex<HashMap<i64, Cache>>,
     pub flow: Mutex<FlowQueue>,
     pub sessions: SessionPool,
+    pub steering: crate::orchestrator::steer_registry::SteerRegistry,
     pub archive: Mutex<Vec<TaskRecord>>,
     pub permissions: PermissionBroker,
     pub decisions: Mutex<HashMap<u64, PendingDecision>>,

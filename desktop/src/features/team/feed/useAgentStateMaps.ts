@@ -98,7 +98,15 @@ export function useAgentStateMaps() {
     setOrDrop(stateItemByKey.value, key, itemId, state)
   }
 
-  return { states, stateSince, stateItem, stateChannel, stateOf, itemOf, sinceOf, sinceFor, activeAgentsForItems, running, record }
+  function restartSince(projectId: number | null, agent: Agent): void {
+    if (projectId === null) {
+      globalStateSince.value[agent] = Date.now()
+      return
+    }
+    stateSinceByKey.value[projectAgentKey(projectId, agent)] = Date.now()
+  }
+
+  return { states, stateSince, stateItem, stateChannel, stateOf, itemOf, sinceOf, sinceFor, activeAgentsForItems, running, record, restartSince }
 }
 
 export type AgentStateMaps = ReturnType<typeof useAgentStateMaps>

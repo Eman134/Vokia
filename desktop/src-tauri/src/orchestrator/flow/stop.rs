@@ -8,6 +8,7 @@ use crate::session_key::SessionKey;
 use crate::state::{AppState, DeferredSettlement};
 
 use super::super::emit::{emit_backlog_changed, emit_feed_note_scoped, emit_state, now_millis, reconcile_waiting};
+use super::super::ephemeral_progress::publish_unfinished_turn;
 use super::super::error::{FlowError, RequestOutcome};
 use super::super::{decision_store, task_card};
 use super::batch::{
@@ -172,7 +173,8 @@ pub(crate) async fn stop_task_flow(
     };
     for key in &active_keys {
         state.continuations.cancel_agent(project_id, &key.agent);
-        let _ = state.sessions.interrupt_turn(key).await;
+        interrupt_keeping_segment(app, state, key).await;
+        let _ = emit_state(app, project_id, key.agent.clone(), AgentState::Idle, Some(item_id));
     }
     if let Ok(mut decisions) = state.decisions.lock() {
         decisions.retain(|_, d| !(d.project_id == project_id && d.item_id.as_deref() == Some(item_id)));
@@ -246,6 +248,19 @@ fn collect_and_clear_waiters(
     sweep.waiters
 }
 
+// Interrompe o turno e deixa na conversa o que o agente já tinha escrito.
+async fn interrupt_keeping_segment(app: &AppHandle, state: &AppState, key: &SessionKey) -> bool {
+    // Capturados antes de interromper: o turno sai do registro assim que morre.
+    let live = state.steering.team_segments(key.project_id, &key.agent);
+    let interrupted = state.sessions.interrupt_turn(key).await.unwrap_or(false);
+    if let Some(db) = app.state::<DbState>().db() {
+        for segment in &live {
+            publish_unfinished_turn(app, db, segment);
+        }
+    }
+    interrupted
+}
+
 async fn stop_single_agent_turn(
     app: &AppHandle,
     state: &AppState,
@@ -259,7 +274,7 @@ async fn stop_single_agent_turn(
         project_id,
         agent: agent.clone(),
     };
-    let interrupted = state.sessions.interrupt_turn(&key).await.unwrap_or(false);
+    let interrupted = interrupt_keeping_segment(app, state, &key).await;
     let (active_item, active_channel) = state
         .flow
         .lock()

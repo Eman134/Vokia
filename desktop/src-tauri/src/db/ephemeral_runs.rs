@@ -37,7 +37,7 @@ pub struct EphemeralProgress {
     pub activity: TurnActivity,
 }
 
-fn progress_from(text: Option<String>, activity: Option<String>) -> EphemeralProgress {
+pub(super) fn progress_from(text: Option<String>, activity: Option<String>) -> EphemeralProgress {
     EphemeralProgress {
         text: text.unwrap_or_default(),
         activity: activity.and_then(|raw| serde_json::from_str(&raw).ok()).unwrap_or_default(),

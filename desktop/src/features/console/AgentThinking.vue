@@ -35,6 +35,7 @@ import { useActiveTurns } from '../team/useActiveTurns'
 import { useFeed } from '../team/useFeed'
 import { useRoster } from '../team/useRoster'
 import { useTurnPlans } from '../team/useTurnPlans'
+import UserReplyNote from '../workHub/ephemeral/UserReplyNote.vue'
 import { liveTimeline } from './liveTimeline'
 import { useConsole } from './useConsole'
 
@@ -122,6 +123,8 @@ const activePlan = computed(() => {
   return fromActivity && fromActivity.steps.length > 0 ? fromActivity : undefined
 })
 
+const waitsToRead = computed(() => feed.waitsToReadMessage(props.agent.id, props.itemId))
+
 const activeTurn = computed(() => {
   const projectId = projects.selected?.id ?? null
   return activeTurns.turns.find(
@@ -166,7 +169,7 @@ const label = computed(() => {
       <button
         v-if="!hideStop"
         type="button"
-        class="inline-flex shrink-0 cursor-pointer items-center gap-1 rounded-sm border border-line bg-surface px-1.5 py-0.5 text-tiny font-medium text-danger opacity-0 transition-opacity duration-150 hover:bg-danger-soft focus-visible:opacity-100 group-hover:opacity-100 disabled:cursor-not-allowed disabled:opacity-40 motion-reduce:transition-none"
+        class="inline-flex shrink-0 cursor-pointer items-center gap-1 rounded-sm border border-line bg-surface px-1.5 py-0.5 text-tiny font-medium text-danger transition-opacity duration-150 hover:bg-danger-soft disabled:cursor-not-allowed disabled:opacity-40 motion-reduce:transition-none"
         :disabled="stopping"
         :title="t('visualStates.actions.stopAgent', { name: agent.name })"
         :aria-label="t('visualStates.actions.stopAgent', { name: agent.name })"
@@ -177,6 +180,11 @@ const label = computed(() => {
         <span>{{ t('visualStates.actions.stop') }}</span>
       </button>
     </span>
+
+    <UserReplyNote v-if="state === 'thinking' && activity?.userReply" :text="activity.userReply" />
+    <p v-else-if="state === 'thinking' && waitsToRead" class="text-caption text-muted" data-testid="agent-message-waiting">
+      {{ t('workHub.messageWaitsCommand', { name: agent.name }) }}
+    </p>
 
     <LiveTurnBody
       :agent-id="agent.id"

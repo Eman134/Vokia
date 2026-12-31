@@ -57,6 +57,7 @@ impl TurnLoop<'_, '_> {
         let StepReply {
             text: reply,
             activity,
+            published,
             mut usage,
             outcome,
         } = step;
@@ -122,7 +123,7 @@ impl TurnLoop<'_, '_> {
         }
         Ok(ReadTurn {
             visible,
-            attachments: Attachments { activity, proposal, usage },
+            attachments: Attachments { activity: published, proposal, usage },
             confirmations,
             raised,
             delegations,

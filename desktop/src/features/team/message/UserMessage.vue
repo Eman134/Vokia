@@ -123,6 +123,7 @@ const runCard = computed(() => {
         v-if="content.attachments.length > 0"
         :attachments="content.attachments"
         align="end"
+        savable
         data-testid="message-attachments"
       />
     </div>

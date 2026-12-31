@@ -18,6 +18,7 @@ use crate::claude::{Access, ClaudeError, Reply};
 use crate::mcp::{McpRelayManager, McpSession, StdioMcpServerConfig, VokiaMcpBridge};
 use crate::orchestrator::adapters::turn_session::TurnSession;
 use crate::orchestrator::adapters::ConsoleSink;
+use crate::steering::SteerInbox;
 use crate::orchestrator::session_pool::NO_PID;
 use crate::permissions::{ExecutionMode, PermissionGate};
 use crate::providers::{ProviderCommand, ProviderConfig};
@@ -26,7 +27,7 @@ use crate::session_key::SessionKey;
 use self::opening::opening_message;
 use self::client::{
     discover_acp_commands, discover_acp_models, interrupt_acp_session, open_acp_session, run_acp_prompt,
-    steer_acp_session, test_acp_connection, AcpLaunch, SharedAcpSession,
+    test_acp_connection, AcpLaunch, SharedAcpSession,
 };
 
 pub const ACP_DEFAULT_IDLE_TIMEOUT: Duration = Duration::from_secs(5 * 60);
@@ -151,6 +152,7 @@ impl AcpRuntimePool {
         gate: Option<&PermissionGate<'_>>,
         pid_sink: &AtomicU32,
         console: Option<&ConsoleSink<'_>>,
+        inbox: Option<&mut SteerInbox>,
     ) -> Result<Reply, ClaudeError> {
         // O sandbox entra na abertura do processo: outro modo de execução pede outro processo.
         let mode = access.session_mode();
@@ -288,7 +290,7 @@ impl AcpRuntimePool {
         let result = {
             let mut h = shared_handle.lock().await;
             pid_sink.store(h.transport.pid(), Ordering::SeqCst);
-            let res = run_acp_prompt(&mut h, access, &prompt_text, gate, console).await;
+            let res = run_acp_prompt(&mut h, access, &prompt_text, gate, console, inbox).await;
             let has_bg = h.wakes_after_prompt_ends || !h.unsent_background_turns.is_empty();
             pid_sink.store(NO_PID, Ordering::SeqCst);
             (res, has_bg)
@@ -330,6 +332,7 @@ impl AcpRuntimePool {
         pid_sink: &AtomicU32,
         console: Option<&ConsoleSink<'_>>,
         session: TurnSession<'_>,
+        inbox: Option<&mut SteerInbox>,
     ) -> Result<Reply, ClaudeError> {
         let opened = open_acp_session(
             AcpLaunch {
@@ -364,27 +367,10 @@ impl AcpRuntimePool {
             opening_message(role, message, handle.flavor.as_ref(), mcp_session)
         };
 
-        let res = run_acp_prompt(&mut handle, access, &prompt, gate, console).await;
+        let res = run_acp_prompt(&mut handle, access, &prompt, gate, console, inbox).await;
         handle.terminate();
         pid_sink.store(NO_PID, Ordering::SeqCst);
         res
-    }
-
-    pub async fn steer_turn(&self, key: &SessionKey, message: &str) -> Result<bool, ClaudeError> {
-        let handle_arc = {
-            let guard = self.sessions.lock().unwrap_or_else(PoisonError::into_inner);
-            guard.get(key).map(|e| Arc::clone(&e.handle))
-        };
-        let Some(arc) = handle_arc else {
-            return Ok(false);
-        };
-        let Ok(mut handle) = arc.try_lock() else {
-            // Se o prompt está em execução, ainda podemos tentar enviar steering se o transporte permitir;
-            // no entanto, `arc` fica travado durante `run_acp_prompt`. Retornamos false se ocupado ou
-            // usamos canal futuro.
-            return Ok(false);
-        };
-        steer_acp_session(&mut handle, message).await
     }
 
     pub async fn interrupt_turn(&self, key: &SessionKey) -> Result<bool, ClaudeError> {

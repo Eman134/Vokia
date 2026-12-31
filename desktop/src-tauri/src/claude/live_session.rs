@@ -5,7 +5,6 @@ use std::process::Stdio;
 use std::time::{Duration, Instant};
 
 use tokio::io::{AsyncBufReadExt, AsyncWriteExt, BufReader, Lines};
-use tokio::sync::mpsc;
 use tokio::task::JoinHandle;
 use tokio::time::timeout;
 
@@ -14,10 +13,12 @@ use super::command::{agent_command, timeout_for, Access};
 use super::console::{tool_summary, ConsoleKind, ConsoleLine, ConsoleParser};
 use super::control::{parse_control_request, ControlRequest, PermissionRequest, PermissionVerdict};
 use super::error::ClaudeError;
+use super::follow_up::FollowUp;
 use super::session_cost::SessionCost;
 use super::stream::{into_reply, CliResponse, RateLimits, Reply, StreamAccumulator, TurnUsage};
 use super::turn_meter::TurnMeter;
 use crate::mcp::{ExchangeSlot, McpSession};
+use crate::steering::{next_steer, SteerInbox};
 use crate::silent_process::{
     spawn_silent, SilentChild, SilentChildStderr, SilentChildStdin, SilentChildStdout,
 };
@@ -184,7 +185,7 @@ impl LiveSession {
     pub async fn send_with_steer<D, F, O, A, T>(
         &mut self,
         message: &str,
-        steer_rx: Option<&mut mpsc::UnboundedReceiver<String>>,
+        inbox: Option<&mut SteerInbox>,
         decide: D,
         mut observe: O,
         mut on_activity: A,
@@ -198,7 +199,7 @@ impl LiveSession {
         T: FnMut(LiveTextChunk<'_>),
     {
         let (response, limits, activity) = self
-            .exchange(message, steer_rx, decide, &mut observe, &mut on_activity, &mut on_text)
+            .exchange(message, inbox, decide, &mut observe, &mut on_activity, &mut on_text)
             .await?;
         if !response.session_id.is_empty() {
             self.session_id = Some(response.session_id.clone());
@@ -233,7 +234,7 @@ impl LiveSession {
     async fn exchange<D, F, O, A, T>(
         &mut self,
         message: &str,
-        mut steer_rx: Option<&mut mpsc::UnboundedReceiver<String>>,
+        mut inbox: Option<&mut SteerInbox>,
         decide: D,
         observe: &mut O,
         on_activity: &mut A,
@@ -254,22 +255,34 @@ impl LiveSession {
         let mut streamed_in_block = false;
         let mut emitted_any_text = false;
         let mut pending_block_sep = false;
+        let mut follow_up = FollowUp::default();
         loop {
+            let line_limit = follow_up.line_limit(self.timeout);
             // O limite vale entre linhas: a espera pela decisão do usuário não conta, e um agente que segue produzindo não estoura.
             let line = tokio::select! {
                 biased;
-                steer = recv_steer(&mut steer_rx) => {
-                    let _ = self.write_user_message(&steer).await;
+                steer = next_steer(&mut inbox) => {
+                    match self.write_user_message(&steer).await {
+                        Ok(()) => follow_up.steered(),
+                        Err(_) => if let Some(inbox) = inbox.as_mut() { inbox.miss(&steer) },
+                    }
                     continue;
                 }
-                next = timeout(self.timeout, self.lines.next_line()) => {
-                    next.map_err(|_| ClaudeError::Timeout(self.timeout))?
-                        .map_err(|error| ClaudeError::SessionClosed(error.to_string()))?
+                next = timeout(line_limit, self.lines.next_line()) => match next {
+                    Ok(line) => line.map_err(|error| ClaudeError::SessionClosed(error.to_string()))?,
+                    Err(_) => match follow_up.take() {
+                        Some((response, limits)) => return Ok((response, limits, activity.finish())),
+                        None => return Err(ClaudeError::Timeout(self.timeout)),
+                    },
                 }
             };
             let Some(line) = line else {
+                if let Some((response, limits)) = follow_up.take() {
+                    return Ok((response, limits, activity.finish()));
+                }
                 return Err(ClaudeError::SessionClosed(self.closing_reason().await));
             };
+            follow_up.read_line(&line);
             match parse_control_request(line.as_bytes()) {
                 Some(ControlRequest::Permission(request)) => {
                     let id = request.id.clone();
@@ -308,6 +321,7 @@ impl LiveSession {
                     }
                     for console_line in console.lines(line.as_bytes()) {
                         if console_line.kind == ConsoleKind::Text {
+                            follow_up.read_text(&console_line.text);
                             if streamed_in_block {
                                 streamed_in_block = false;
                             } else {
@@ -322,8 +336,10 @@ impl LiveSession {
                     }
                     self.meter.push_line(line.as_bytes());
                     if accumulator.push_line(line.as_bytes())? {
-                        let (response, limits) = accumulator.finish()?;
-                        return Ok((response, limits, activity.finish()));
+                        let (response, limits) = std::mem::take(&mut accumulator).finish()?;
+                        if let Some((response, limits)) = follow_up.close_turn(response, limits) {
+                            return Ok((response, limits, activity.finish()));
+                        }
                     }
                 }
             }
@@ -389,19 +405,6 @@ impl LiveSession {
             let _ = self.child.kill().await;
             let _ = self.child.wait().await;
         }
-    }
-}
-
-async fn recv_steer(rx: &mut Option<&mut mpsc::UnboundedReceiver<String>>) -> String {
-    match rx.as_mut() {
-        Some(receiver) => match receiver.recv().await {
-            Some(message) => message,
-            None => {
-                *rx = None;
-                std::future::pending().await
-            }
-        },
-        None => std::future::pending().await,
     }
 }
 

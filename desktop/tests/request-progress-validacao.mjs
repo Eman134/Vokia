@@ -6,7 +6,7 @@ import { createJiti } from 'jiti'
 const jiti = createJiti(import.meta.url)
 const { createPinia, setActivePinia } = jiti('pinia')
 const { nextTick } = jiti('vue')
-const { afterAgentState, afterMessage, instanceFor, summarizeReply } = jiti('../src/features/balloon/requestProgress.ts')
+const { afterAgentState, afterMessage, instanceFor, settleOnIdle, summarizeReply } = jiti('../src/features/balloon/requestProgress.ts')
 const { useBalloons } = jiti('../src/features/balloon/useBalloons.ts')
 const { REQUEST_TIMEOUT_MS } = jiti('../src/features/balloon/balloonTypes.ts')
 
@@ -112,6 +112,24 @@ await test('mensagem de erro do agente marca o pedido como falho', () => {
 await test('pedido já respondido ignora mensagens seguintes', () => {
   assert.equal(afterMessage(request({ phase: 'answered' }), message()), null)
   assert.equal(afterMessage(request({ phase: 'failed' }), message()), null)
+})
+
+await test('mensagem do agente no meio do turno (thinking) não encerra o pedido; só conclui ao voltar a idle', () => {
+  const mid = afterMessage(
+    request({ phase: 'working' }),
+    message({ text: 'Trecho fechado antes do steer.' }),
+    { agentStillWorking: true },
+  )
+  assert.equal(mid.phase, 'working')
+  assert.equal(mid.pendingReply, 'Trecho fechado antes do steer.')
+
+  const final = afterMessage(mid, message({ text: 'Trabalho concluído.' }), { agentStillWorking: true })
+  assert.equal(final.phase, 'working')
+  assert.equal(final.pendingReply, 'Trabalho concluído.')
+
+  const settled = settleOnIdle(final, state({ state: 'idle' }))
+  assert.equal(settled.phase, 'answered')
+  assert.equal(settled.reply, 'Trabalho concluído.')
 })
 
 await test('resumo tira bloco de código, junta espaços e corta em 220 caracteres', () => {

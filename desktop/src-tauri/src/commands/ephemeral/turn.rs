@@ -9,7 +9,7 @@ use crate::i18n::{self, locale_from_app};
 use crate::orchestrator::ephemeral_progress::{publish_recap, resume_prompt, settle_unfinished_turn, whole_turn};
 use crate::orchestrator::ephemeral_routing::find_explicit_mention;
 use crate::orchestrator::ephemeral_runtime::{
-    clear_ephemeral_in_flight, discard_interrupted_ephemeral_turn, find_steer_target,
+    clear_ephemeral_in_flight, discard_interrupted_ephemeral_turn,
     list_active_ephemeral_turns_state, list_interrupted_ephemeral_turns_state, lock_ephemeral_room,
     mark_ephemeral_in_flight, read_interrupted_ephemeral_turn, InFlightEphemeralTurn,
 };
@@ -222,7 +222,8 @@ pub fn steer_ephemeral_turn_exec(
     let mentioned = (!room.is_direct_provider())
         .then(|| find_explicit_mention(&text, &room, team.as_ref()))
         .flatten();
-    let Some(target) = find_steer_target(&args.room_id, mentioned.as_deref()) else {
+    let running = app.state::<AppState>().steering.room_target(&args.room_id, mentioned.as_deref());
+    let Some((target, speaker)) = running else {
         return Ok(SteerEphemeralResult {
             delivered: false,
             target_agent_id: mentioned,
@@ -232,8 +233,7 @@ pub fn steer_ephemeral_turn_exec(
     };
     // Antes de entregar: depois disso o agente já pode responder, e a resposta entraria no trecho antigo.
     publish_recap(app, db, &target.segment);
-    let speaker = target.segment.speaker();
-    if !target.send(i18n::format(locale, "ephemeral.steerPrompt", &[("text", &text)])) {
+    if !target.send(i18n::format(locale, "ephemeral.steerPrompt", &[("text", &text)]), &text) {
         return Ok(SteerEphemeralResult {
             delivered: false,
             target_agent_id: Some(speaker.agent_id.clone()),

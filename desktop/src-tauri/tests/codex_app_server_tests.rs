@@ -549,6 +549,7 @@ fn protocolo_dois_turnos_consecutivos_reutilizam_app_server_e_retomam_thread_id(
                 None,
                 &pid,
                 None,
+                None,
             )
             .await
             .expect("primeiro turno deve concluir");
@@ -589,6 +590,7 @@ fn protocolo_dois_turnos_consecutivos_reutilizam_app_server_e_retomam_thread_id(
                 None,
                 None,
                 &pid,
+                None,
                 None,
             )
             .await
@@ -682,6 +684,7 @@ fn idle_pool_nunca_descarrega_com_aprovacao_pergunta_terminal_background_ou_guar
             None,
             &pid,
             None,
+            None,
         )
         .await
         .unwrap();
@@ -768,6 +771,7 @@ fn thread_archive_enviado_ao_remover_agente_encerrar_projeto_ou_limpar_worktree(
             None,
             &pid,
             None,
+            None,
         )
         .await
         .unwrap();
@@ -796,6 +800,7 @@ fn thread_archive_enviado_ao_remover_agente_encerrar_projeto_ou_limpar_worktree(
             None,
             &pid,
             None,
+            None,
         )
         .await
         .unwrap();
@@ -819,6 +824,7 @@ fn thread_archive_enviado_ao_remover_agente_encerrar_projeto_ou_limpar_worktree(
             None,
             None,
             &pid,
+            None,
             None,
         )
         .await
@@ -874,8 +880,7 @@ fn steering_entrega_correcao_no_turno_ativo_e_interrupt_cancela_turno() {
             agent: Agent::from_stored("argo").unwrap(),
         };
 
-        // Sem turno ativo -> steer retorna Ok(false)
-        assert!(!pool.steer_turn(&key, "antes do turno").await.unwrap());
+        let (sender, mut inbox) = crate::steering::SteerInbox::channel();
 
         // Inicia turno que fica ativo aguardando steering
         let pool_turn = Arc::clone(&pool);
@@ -900,6 +905,7 @@ fn steering_entrega_correcao_no_turno_ativo_e_interrupt_cancela_turno() {
                     None,
                     &pid,
                     None,
+                    Some(&mut inbox),
                 )
                 .await
         });
@@ -917,11 +923,10 @@ fn steering_entrega_correcao_no_turno_ativo_e_interrupt_cancela_turno() {
         }
 
         // Envia correção (steering) enquanto o turno ainda está rodando
-        let steered = pool
-            .steer_turn(&key, "foca primeiro nos testes unitários")
-            .await
-            .expect("steer deve suceder");
-        assert!(steered, "correção deveria ter entrado no turno ativo");
+        let message = "foca primeiro nos testes unitários".to_string();
+        sender
+            .send(crate::steering::Steer { prompt: message.clone(), request: message })
+            .expect("turno ainda ouvindo");
 
         let reply = turn_handle.await.unwrap().expect("turno deve concluir");
         assert!(reply.text.contains("foca primeiro nos testes unitários"));
@@ -952,6 +957,7 @@ fn steering_entrega_correcao_no_turno_ativo_e_interrupt_cancela_turno() {
                     None,
                     None,
                     &pid,
+                    None,
                     None,
                 )
                 .await
@@ -1355,17 +1361,13 @@ fn shutdown_all_sync_encerra_arvore_de_processos_sem_deixar_orfaos() {
 }
 
 #[test]
-fn adapter_runtime_pool_delega_steer_interrupt_e_responde_requisicao_de_aprovacao_do_servidor() {
+fn adapter_runtime_pool_delega_interrupt_e_responde_requisicao_de_aprovacao_do_servidor() {
     tauri::async_runtime::block_on(async {
         let runtime_pool = crate::orchestrator::adapters::AdapterRuntimePool::default();
         let idle_key = SessionKey {
             project_id: 99,
             agent: Agent::from_stored("flint").unwrap(),
         };
-        assert!(!runtime_pool
-            .steer_turn(&idle_key, "sem turno")
-            .await
-            .unwrap());
         assert!(!runtime_pool.interrupt_turn(&idle_key).await.unwrap());
 
         // Simula requisição server -> client de aprovação durante um turno ativo
@@ -1452,6 +1454,7 @@ fn adapter_runtime_pool_delega_steer_interrupt_e_responde_requisicao_de_aprovaca
             None,
             &pid,
             None,
+            None,
         )
         .await
         .expect("turno conclui apos responder aprovacao");
@@ -1514,6 +1517,7 @@ fn mudar_o_modo_troca_o_sandbox_da_thread_ja_carregada() {
             pool.run_persistent_turn(
                 key.clone(), None, &program, &[], "", "gpt-6-luna", project_access(dir, att, mode),
                 "oi", "oi", None, None, None, None, &pid, None,
+                None,
             )
             .await
             .unwrap();
@@ -1551,6 +1555,7 @@ fn pastas_extras_do_agente_podem_ser_escritas_na_abertura_e_em_cada_turno() {
         pool.run_persistent_turn(
             key, None, &program, &[], "", "gpt-6-luna", Access::Project(access),
             "oi", "oi", None, None, None, None, &pid, None,
+            None,
         )
         .await
         .unwrap();

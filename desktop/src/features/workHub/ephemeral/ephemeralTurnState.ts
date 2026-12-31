@@ -1,3 +1,4 @@
+import type { Attachment } from '../../attachments/attachmentsApi'
 import type { TurnActivity, TurnUsage } from '../../team/events'
 import type {
   EphemeralMessage,
@@ -38,6 +39,9 @@ export interface QueuedEphemeralMessage {
   options?: EphemeralTurnOptions
   target: PendingTurnTarget
   queuedAt: number
+  editing?: boolean
+  attachments?: Attachment[]
+  acknowledgedDecisionIds?: number[]
 }
 
 export interface DisplayEphemeralMessage extends EphemeralMessage {
@@ -71,6 +75,7 @@ export function createQueuedMessage(
   target: PendingTurnTarget,
   options?: EphemeralTurnOptions,
   now = Date.now(),
+  extra?: Pick<QueuedEphemeralMessage, 'attachments' | 'acknowledgedDecisionIds'>,
 ): QueuedEphemeralMessage {
   return {
     id: nextQueueId++,
@@ -78,6 +83,9 @@ export function createQueuedMessage(
     options,
     target,
     queuedAt: now,
+    editing: false,
+    ...(extra?.attachments ? { attachments: extra.attachments } : {}),
+    ...(extra?.acknowledgedDecisionIds?.length ? { acknowledgedDecisionIds: extra.acknowledgedDecisionIds } : {}),
   }
 }
 

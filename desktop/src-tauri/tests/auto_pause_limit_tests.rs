@@ -112,7 +112,7 @@ fn pause_run_pausa_todos_os_agentes_do_projeto_e_interrompe_o_run() {
     let db = db_state.require().unwrap();
     let project_id = create_project(&db, "p1", &setup.dir);
     let run_id = db
-        .start_run(project_id, "flint", "Implementar API", None, Some("item-51"), 1_000)
+        .start_run(&crate::db::NewRun { project_id, agent: "flint", request: "Implementar API", run_id: None, item_id: Some("item-51"), channel_id: None, started_at: 1_000 })
         .unwrap();
     let flint = Agent::from_stored("flint").unwrap();
     let replica = replica_id(&flint, 2);

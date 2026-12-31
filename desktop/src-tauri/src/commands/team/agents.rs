@@ -41,6 +41,8 @@ pub struct RequestTargetArgs {
     pub to: Agent,
     #[serde(default)]
     pub item_id: Option<String>,
+    #[serde(default)]
+    pub channel_id: Option<i64>,
 }
 
 #[derive(Serialize)]
@@ -117,6 +119,7 @@ pub(crate) fn request_target_exec(
         args.project_id,
         &args.to,
         args.item_id.as_deref(),
+        args.channel_id,
     )
     .map_err(|error| error.to_string())?;
     Ok(RequestTarget { agent, busy })

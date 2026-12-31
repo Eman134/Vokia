@@ -17,7 +17,7 @@
     },
     "commands": {
       "send_request": {
-        "description": "Sends a text request to an agent in a project. Parameters: projectId, to, text; optional: itemId, channelId, attachments, steer (boolean to steer an active turn without waiting for it to finish), userAuthored (boolean; true only for user-typed text, which becomes the literal request of the card created or updated in the turn). Also accepts worktreePath (optional): project worktree where the conversation runs from now on, delegations included; an empty string returns to the default folder and omitting it keeps the current choice.",
+        "description": "Sends a text request to an agent in a project. Parameters: projectId, to, text; optional: itemId, channelId, attachments, steer (boolean: if the recipient is in the middle of a turn on the same card or channel, delivers the message into that turn, closing the part already done, and returns steered; otherwise the request goes to the front of the queue), userAuthored (boolean; true only for user-typed text, which becomes the literal request of the card created or updated in the turn). Also accepts worktreePath (optional): project worktree where the conversation runs from now on, delegations included; an empty string returns to the default folder and omitting it keeps the current choice.",
         "whenToUse": "To send a request to an agent on behalf of the user. Requires the project and target agent; use after checking the project with list_projects."
       },
       "answer_permission": {
@@ -69,11 +69,11 @@
         "whenToUse": "To dismiss a thread's error after handling it."
       },
       "request_target": {
-        "description": "Returns which agent instance would handle a request now and whether it is busy. Parameters: projectId, to; optional: itemId (the card stays on the instance already running it). Returns { agent, busy }; busy true means the request would queue on that instance.",
+        "description": "Returns which agent instance would handle a request now and whether it is busy. Parameters: projectId, to; optional: itemId, channelId. Returns { agent, busy }. If the recipient or one of its replicas is in a turn in the same conversation (the card in itemId; without a card, the channel in channelId, or #geral without it), agent is whoever is in that turn and busy is true. Otherwise agent is the instance that would handle the request (a card stays on the instance already running it) and busy true means it would queue there.",
         "whenToUse": "To decide between sending immediately, steering the active turn (send_request with steer), or leaving the request queued."
       },
       "list_queued_requests": {
-        "description": "Lists persisted requests in the incoming queue.",
+        "description": "Lists persisted requests in the incoming queue. No parameters. Each request returns attachments (ids) and attachmentItems (id, name, kind, size, path of the attachments that still exist in the request project).",
         "whenToUse": "To inspect requests waiting in the queue."
       },
       "enqueue_queued_request": {
@@ -85,11 +85,11 @@
         "whenToUse": "To answer quick questions in parallel during a task."
       },
       "update_queued_request": {
-        "description": "Updates the text of a queued request. Parameters: id, text.",
+        "description": "Updates a queued request without changing its position. Parameters: id, text, attachments (optional: replaces the attachment list, [] removes all; omitted keeps the current ones). Returns true if the request existed.",
         "whenToUse": "To edit a request still waiting in the queue."
       },
       "move_queued_request": {
-        "description": "Moves a queued request up or down. Parameters: id, direction ('up' or 'down').",
+        "description": "Swaps a queued request with the previous or next one within the scope. Parameters: id, direction ('up' or 'down'), scope (optional: 'project', default, only among requests of the same project; 'conversation', only among those of the same card or, without a card, the same channel, with #geral = no channel). Returns true if swapped and false when there is no neighbor in the scope.",
         "whenToUse": "To reorder the request queue."
       },
       "remove_queued_request": {

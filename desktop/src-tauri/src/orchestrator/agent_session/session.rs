@@ -5,9 +5,10 @@ use std::time::{Duration, Instant};
 
 use crate::claude::{Access, ClaudeError, LiveSession, ProjectAccess, Reply};
 use crate::permissions::PermissionGate;
+use crate::steering::SteerInbox;
 
 use super::call::AgentCall;
-use super::mcp_launch::{open_mcp, send_in_slot};
+use super::mcp_launch::{open_mcp, send_in_slot_with_steer};
 use super::session_store::{Attempt, Place, SessionStore};
 use super::super::console::ConsoleSink;
 use super::super::error::FlowError;
@@ -78,6 +79,7 @@ impl AgentSession {
         prompts: &StepPrompts,
         first: bool,
         console: &ConsoleSink<'_>,
+        mut inbox: Option<&mut SteerInbox>,
     ) -> Result<Option<Reply>, FlowError> {
         let place = Place::of(project, call);
         let provider_key = (call.adapter.config().id.clone(), call.model.clone());
@@ -94,6 +96,7 @@ impl AgentSession {
                     prompts,
                     first,
                     console,
+                    inbox.as_deref_mut(),
                 )
                 .await
             {
@@ -200,6 +203,7 @@ impl AgentSession {
         prompts: &StepPrompts,
         _first: bool,
         console: &ConsoleSink<'_>,
+        inbox: Option<&mut SteerInbox>,
     ) -> Result<Reply, ClaudeError> {
         let is_fresh_preload = attempt == Attempt::Reuse
             && self.is_unused_preload()
@@ -234,7 +238,7 @@ impl AgentSession {
         };
         self.pid
             .store(live.pid().unwrap_or(NO_PID), Ordering::SeqCst);
-        match send_in_slot(&mut live, call, message, &gate, console).await {
+        match send_in_slot_with_steer(&mut live, call, message, inbox, &gate, console).await {
             Ok(reply) => {
                 self.session_id = live.session_id().map(str::to_string);
                 self.live = Some(live);

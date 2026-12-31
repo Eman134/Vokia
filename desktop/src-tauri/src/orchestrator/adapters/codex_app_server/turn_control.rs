@@ -12,6 +12,7 @@ use crate::orchestrator::turn_plan::TurnPlan;
 use crate::permissions::PermissionGate;
 use crate::providers::ProviderConfig;
 use crate::session_key::SessionKey;
+use crate::steering::{next_steer, SteerInbox};
 use crate::usage::model::ProviderPlanUsage;
 use crate::usage::now_millis as usage_now_millis;
 
@@ -20,19 +21,6 @@ use super::collector::{CodexTurnCollector, CumulativeTokenCheckpoint, TurnEventC
 use super::errors::classify_app_server_error;
 use super::rpc::{CodexRpcClient, ServerEvent};
 use super::sessions::CodexIdleSessions;
-
-async fn recv_codex_steer(rx: &mut Option<&mut mpsc::UnboundedReceiver<String>>) -> String {
-    match rx.as_mut() {
-        Some(receiver) => match receiver.recv().await {
-            Some(message) => message,
-            None => {
-                *rx = None;
-                std::future::pending().await
-            }
-        },
-        None => std::future::pending().await,
-    }
-}
 
 pub(super) fn permission_request_from_codex(
     id: &Json,
@@ -66,7 +54,7 @@ impl CodexIdleSessions {
         thread_id: &str,
         turn_id: Option<&str>,
         events_rx: &mut mpsc::UnboundedReceiver<ServerEvent>,
-        mut steer_rx: Option<&mut mpsc::UnboundedReceiver<String>>,
+        mut inbox: Option<&mut SteerInbox>,
         access: Access<'_>,
         provider: Option<&ProviderConfig>,
         model: &str,
@@ -80,10 +68,11 @@ impl CodexIdleSessions {
         loop {
             let next_event = tokio::select! {
                 biased;
-                steer = recv_codex_steer(&mut steer_rx) => {
-                    let _ = client
-                        .turn_steer(thread_id, turn_id, &steer, self.config.rpc_timeout)
-                        .await;
+                steer = next_steer(&mut inbox) => {
+                    let sent = client.turn_steer(thread_id, turn_id, &steer, self.config.rpc_timeout).await;
+                    if let (false, Some(inbox)) = (matches!(sent, Ok(true)), inbox.as_mut()) {
+                        inbox.miss(&steer);
+                    }
                     continue;
                 }
                 event = timeout(line_timeout, events_rx.recv()) => {
@@ -194,32 +183,6 @@ impl CodexIdleSessions {
         client
             .respond(id, response_result)
             .map_err(|err| ClaudeError::SessionClosed(err.to_string()))
-    }
-
-    /// Envia uma correção (steering) diretamente ao turno ativo do Codex sem esperar o fim.
-    /// Retorna `Ok(true)` quando entregue ao turno ativo, ou `Ok(false)` se não houver turno ativo.
-    pub async fn steer_turn(&self, key: &SessionKey, message: &str) -> Result<bool, ClaudeError> {
-        let active = {
-            let threads = self.threads.lock().unwrap_or_else(PoisonError::into_inner);
-            threads.get(key).and_then(|entry| {
-                entry.active_turn_id.as_ref().map(|turn_id| {
-                    (
-                        entry.server_key.clone(),
-                        entry.thread_id.clone(),
-                        turn_id.clone(),
-                    )
-                })
-            })
-        };
-        let Some((server_key, thread_id, turn_id)) = active else {
-            return Ok(false);
-        };
-        let Some(client) = self.existing_server(&server_key).await else {
-            return Ok(false);
-        };
-        client
-            .turn_steer(&thread_id, Some(&turn_id), message, self.config.rpc_timeout)
-            .await
     }
 
     pub async fn interrupt_turn(&self, key: &SessionKey) -> Result<bool, ClaudeError> {

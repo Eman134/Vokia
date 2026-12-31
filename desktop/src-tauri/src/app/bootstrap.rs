@@ -66,6 +66,9 @@ pub(crate) fn setup(app: &mut App) -> Result<(), Box<dyn Error>> {
     app.manage(DbState::open(&data_dir));
     fill_missing_tiers(app);
     restore_persisted_state(app);
+    if let Some(db) = app.state::<DbState>().db() {
+        tolerate("publish_interrupted_segments", crate::orchestrator::ephemeral_progress::publish_interrupted_segments(db));
+    }
     // Um anexo nunca enviado é sobra de rascunho; falha na limpeza não pode impedir o app de abrir.
     if let Some(db) = app.state::<DbState>().db() {
         let _ = attachments::purge_unsent(db, &data_dir);

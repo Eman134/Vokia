@@ -1,11 +1,13 @@
 import { computed, nextTick, ref, watch, type ComputedRef, type Ref } from 'vue'
 import { useArtifacts } from '../../artifacts/useArtifacts'
-import { formatAttachmentsBlock } from '../../attachments/attachmentBlock'
-import { useComposerAttachments } from '../../attachments/useComposerAttachments'
+import { extractAttachments, formatAttachmentsBlock, isImageAttachmentPath } from '../../attachments/attachmentBlock'
+import type { Attachment } from '../../attachments/attachmentsApi'
 import type { ExecutionMode } from '../../permissions/executionModes'
 import { useProviderCommands } from '../../providers/useProviderCommands'
 import { findAgentMentions } from '../../team/agentMentions'
 import { useComposerMenus } from '../../team/bar/useComposerMenus'
+import { rebuildQueueTextWithoutAttachments } from '../../team/queueItemText'
+import { useQueueEditDraft } from '../../team/useQueueEditDraft'
 import { quoteBlock } from '../../team/quote'
 import type { QuotedMessage } from '../../team/useRequests'
 import { draftInserter } from '../../team/composer/draftInsertion'
@@ -44,8 +46,41 @@ export function useEphemeralComposer(params: {
   const roster = useRoster()
   const ephemeral = useEphemeral()
 
-  const draftKey = computed(() => `ephemeral:${room.value.id}`)
-  const attachments = useComposerAttachments(draftKey)
+  const baseDraftKey = computed(() => `ephemeral:${room.value.id}`)
+  const editingQueued = computed(() => ephemeral.queuedOf(room.value.id).find((item) => item.editing) ?? null)
+
+  function attachmentsFromQueued(item: NonNullable<typeof editingQueued.value>): Attachment[] {
+    if (item.attachments?.length) return [...item.attachments]
+    return extractAttachments(item.text).attachments.map((att) => ({
+      id: att.path,
+      name: att.name,
+      kind: isImageAttachmentPath(att.name) ? 'image' : att.label.toLowerCase() === 'pdf' ? 'pdf' : 'file',
+      size: 0,
+      path: att.path,
+    }))
+  }
+
+  const editTarget = computed(() => {
+    const active = editingQueued.value
+    if (!active) return null
+    return {
+      id: active.id,
+      text: active.text,
+      projectId: room.value.projectId,
+      attachments: attachmentsFromQueued(active),
+    }
+  })
+
+  const queueEdit = useQueueEditDraft({
+    baseDraftKey,
+    editingItem: editTarget,
+    keyPrefix: 'ephemeral',
+    isStillEditing: (id) =>
+      Object.values(ephemeral.queuedByRoom).some((list) => list.some((item) => item.id === id && item.editing)),
+    onCancel: (id) => ephemeral.cancelEditQueuedMessage(room.value.id, id),
+    onFocus: (caretPos) => void placeCaret(caretPos),
+  })
+  const { draftKey, attachments, cancelEdit: cancelQueueEdit } = queueEdit
   const draft = computed<string>({
     get: () => drafts.getText(draftKey.value),
     set: (value) => drafts.setText(draftKey.value, value),
@@ -138,6 +173,27 @@ export function useEphemeralComposer(params: {
     const attachedList = [...attachments.attachments.value]
     if (!rawTrimmed && attachedList.length === 0) return
 
+    if (editingQueued.value) {
+      const active = editingQueued.value
+      const parsed = queueEdit.parsedFor(active.id)
+      const expandedTokens = expandDraftTokens(rawTrimmed, {
+        artifact: (id) => artifacts.documents.find((doc) => doc.id === id)?.title ?? null,
+        group: (id) => artifacts.groups.find((group) => group.id === id)?.name ?? null,
+      })
+      const isNative = providerCommands.commands.value.some(({ name }) => expandedTokens.split(/\s/, 1)[0] === `/${name}`)
+      const expandedCmd = isNative ? null : expandCommand(expandedTokens)
+      const nextText = expandedCmd?.text ?? expandedTokens
+      const body = parsed ? rebuildQueueTextWithoutAttachments(parsed, nextText) : nextText
+      const attachBlock = formatAttachmentsBlock(attachedList, {
+        directProvider: room.value.members.length === 0,
+      })
+      const finalText = attachBlock ? `${body}${body.trim() ? '\n\n' : ''}${attachBlock}` : body
+      if (ephemeral.editQueuedMessage(room.value.id, active.id, finalText, undefined, attachedList)) {
+        queueEdit.clearEditDraft(active.id)
+      }
+      return
+    }
+
     if (rawTrimmed === '/clear' && attachedList.length === 0) {
       drafts.clear(draftKey.value)
       await ephemeral.clearRoom(room.value.id)
@@ -171,7 +227,7 @@ export function useEphemeralComposer(params: {
 
     // Se já houver um turno em andamento nesta thread, enfileira para rodar logo em seguida.
     if (ephemeral.isSending(initialRoomId)) {
-      ephemeral.enqueueMessage(initialRoomId, text, target, options)
+      ephemeral.enqueueMessage(initialRoomId, text, target, options, attachedList)
       params.onAfterSend()
       return
     }
@@ -186,6 +242,11 @@ export function useEphemeralComposer(params: {
       menus.onKeydown(event)
       if (event.defaultPrevented) return
     }
+    if (event.key === 'Escape' && editingQueued.value) {
+      event.preventDefault()
+      cancelQueueEdit()
+      return
+    }
     if (event.key === 'Enter' && !event.isComposing && !event.shiftKey) {
       event.preventDefault()
       void send()
@@ -196,6 +257,8 @@ export function useEphemeralComposer(params: {
     draft,
     pendingQuote,
     attachments,
+    editingQueued,
+    cancelQueueEdit,
     voice,
     menus,
     providerCommands,

@@ -62,8 +62,9 @@ impl ProviderAdapter {
         self.config().has_tools()
     }
 
-    pub(in crate::orchestrator) fn supports_ephemeral_steer(&self) -> bool {
-        matches!(self, Self::Claude(_) | Self::CodexAppServer(_))
+    // Recebem mensagem no meio do turno: stdin no Claude, `turn/steer` no Codex e o steering do ACP.
+    pub(in crate::orchestrator) fn supports_steer(&self) -> bool {
+        matches!(self, Self::Claude(_) | Self::CodexAppServer(_) | Self::Acp(_))
     }
 
     // Nos demais protocolos as instruções do agente vão no texto da primeira mensagem.
