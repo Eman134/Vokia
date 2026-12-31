@@ -26,6 +26,7 @@ import { stopAgentTurn, type AgentProfile } from '../team/teamApi'
 import { useFeed } from '../team/useFeed'
 import { useRoster } from '../team/useRoster'
 import { useTurnPlans } from '../team/useTurnPlans'
+import UserReplyNote from '../workHub/ephemeral/UserReplyNote.vue'
 import { liveTimeline } from './liveTimeline'
 import { useConsole } from './useConsole'
 
@@ -38,13 +39,10 @@ const props = defineProps<{
   hideStop?: boolean
 }>()
 
-const SENDING_LABEL = 'Enviando…'
-const THINKING_LABEL = 'Pensando…'
-const STOP_LABEL = 'Parar'
 const STOP_ICON_PATH = 'M4.5 4.5h7v7h-7z'
 const TICK_MS = 1000
 
-const { locale } = useI18n()
+const { t, locale } = useI18n()
 const timeFormat = computed(() => new Intl.DateTimeFormat(locale.value, { hour: '2-digit', minute: '2-digit' }))
 const consoleStore = useConsole()
 const backlog = useBacklog()
@@ -115,9 +113,11 @@ const activePlan = computed(() => {
   return fromActivity && fromActivity.steps.length > 0 ? fromActivity : undefined
 })
 
+const waitsToRead = computed(() => feed.waitsToReadMessage(props.agent.id, props.itemId))
+
 const label = computed(() => {
-  if (props.state !== 'thinking') return SENDING_LABEL
-  const base = stepLabel.value ?? THINKING_LABEL
+  if (props.state !== 'thinking') return t('workHub.agentSending')
+  const base = stepLabel.value ?? t('workHub.agentResponding')
   if (props.since === undefined) return base
   const clock = formatClock(Math.max(0, now.value - props.since))
   return stepLabel.value ? `${base} · ${clock}` : `${base} ${clock}`
@@ -140,17 +140,22 @@ const label = computed(() => {
       <button
         v-if="!hideStop"
         type="button"
-        class="inline-flex shrink-0 cursor-pointer items-center gap-1 rounded-sm border border-line bg-surface px-1.5 py-0.5 text-tiny font-medium text-danger opacity-0 transition-opacity duration-150 hover:bg-danger-soft focus-visible:opacity-100 group-hover:opacity-100 disabled:cursor-not-allowed disabled:opacity-40 motion-reduce:transition-none"
+        class="inline-flex shrink-0 cursor-pointer items-center gap-1 rounded-sm border border-line bg-surface px-1.5 py-0.5 text-tiny font-medium text-danger transition-opacity duration-150 hover:bg-danger-soft disabled:cursor-not-allowed disabled:opacity-40 motion-reduce:transition-none"
         :disabled="stopping"
-        :title="`Parar ${agent.name}`"
-        :aria-label="`Parar ${agent.name}`"
+        :title="t('workHub.stopAgent', { name: agent.name })"
+        :aria-label="t('workHub.stopAgent', { name: agent.name })"
         data-testid="agent-thinking-stop"
         @click.stop="void stopAgent()"
       >
         <UiIcon :path="STOP_ICON_PATH" :size="10" />
-        <span>{{ STOP_LABEL }}</span>
+        <span>{{ t('workHub.stop') }}</span>
       </button>
     </span>
+
+    <UserReplyNote v-if="state === 'thinking' && activity?.userReply" :text="activity.userReply" />
+    <p v-else-if="state === 'thinking' && waitsToRead" class="text-caption text-muted" data-testid="agent-message-waiting">
+      {{ t('workHub.messageWaitsCommand', { name: agent.name }) }}
+    </p>
 
     <LiveTurnBody
       :agent-id="agent.id"

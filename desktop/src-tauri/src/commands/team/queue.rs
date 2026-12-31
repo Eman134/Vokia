@@ -5,7 +5,6 @@ use super::agents::ensure_agent_exists;
 use crate::agents::{Agent, AgentRegistry};
 use crate::attachments::Attachment;
 use crate::db::{Db, DbError, DbState, QueueScope, QueuedRequestRecord};
-use crate::i18n::{self, locale_from_app};
 
 #[derive(Serialize)]
 #[serde(rename_all = "camelCase")]
@@ -73,9 +72,6 @@ pub(crate) fn enqueue_queued_request_exec(
     app: &AppHandle,
     args: EnqueueQueuedRequestArgs,
 ) -> Result<QueuedRequestRecord, String> {
-    if args.to == Agent::ember() {
-        return Err(i18n::text(locale_from_app(app), "commands.team.emberNoQueue").to_string());
-    }
     ensure_agent_exists(&app.state::<AgentRegistry>(), &args.to)?;
     let state = app.state::<DbState>();
     let db = state.require().map_err(|error| error.to_string())?;

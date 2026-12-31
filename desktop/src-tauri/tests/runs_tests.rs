@@ -78,7 +78,7 @@ fn handoff(dir: &TempDir, project_id: i64, from: &str, to: &str, item: Option<&s
 
 fn interrupted(db: &Db, project_id: i64, agent: &str, started_at: i64) -> InterruptedRun {
     let id = db
-        .start_run(project_id, agent, "Pedido original", None, Some("item-1"), started_at)
+        .start_run(&crate::db::NewRun { project_id, agent, request: "Pedido original", run_id: None, item_id: Some("item-1"), channel_id: None, started_at })
         .unwrap();
     db.interrupt_run(id).unwrap();
     db.interrupted_runs()
@@ -114,10 +114,10 @@ fn pedido_aberto_por_delegacao_nao_corta_a_janela_do_pedido_interrompido() {
     let run = interrupted(&db, project_id, "lumen", STARTED_AT);
     message(&db, project_id, "lumen", "user", "Vou delegar a API", STARTED_AT);
     handoff(&dir, project_id, "lumen", "hefesto", Some("item-1"), STARTED_AT + 100);
-    db.start_run(project_id, "hefesto", "Implementar API", None, Some("item-1"), STARTED_AT + 200)
+    db.start_run(&crate::db::NewRun { project_id, agent: "hefesto", request: "Implementar API", run_id: None, item_id: Some("item-1"), channel_id: None, started_at: STARTED_AT + 200 })
         .unwrap();
     handoff(&dir, project_id, "lumen", "argo-2", None, STARTED_AT + 250);
-    db.start_run(project_id, "argo", "Revisar", None, None, STARTED_AT + 300).unwrap();
+    db.start_run(&crate::db::NewRun { project_id, agent: "argo", request: "Revisar", run_id: None, item_id: None, channel_id: None, started_at: STARTED_AT + 300 }).unwrap();
     message(&db, project_id, "hefesto", "lumen", "API pronta", STARTED_AT + 400);
 
     let progress = db.run_progress(&run).unwrap();
@@ -142,7 +142,7 @@ fn novo_pedido_independente_depois_do_interrompido_nao_traz_o_que_vem_depois() {
         let project_id = project(&db, "a");
         let run = interrupted(&db, project_id, "lumen", STARTED_AT);
         message(&db, project_id, "lumen", "user", "antes", STARTED_AT + 10);
-        db.start_run(project_id, next_agent, "Outro pedido", None, None, STARTED_AT + 500)
+        db.start_run(&crate::db::NewRun { project_id, agent: next_agent, request: "Outro pedido", run_id: None, item_id: None, channel_id: None, started_at: STARTED_AT + 500 })
             .unwrap();
         message(&db, project_id, next_agent, "user", "depois", STARTED_AT + 500);
         handoff(&dir, project_id, next_agent, "hefesto", None, STARTED_AT + 600);
@@ -164,7 +164,7 @@ fn mensagens_e_delegacoes_de_outro_projeto_ou_anteriores_ao_pedido_nao_entram() 
     message(&db, project_a, "user", "lumen", "pedido gravado antes do registro", STARTED_AT - 1);
     message(&db, project_b, "lumen", "user", "de outro projeto", STARTED_AT + 10);
     handoff(&dir, project_b, "lumen", "hefesto", None, STARTED_AT + 10);
-    db.start_run(project_b, "lumen", "Pedido do B", None, None, STARTED_AT + 20).unwrap();
+    db.start_run(&crate::db::NewRun { project_id: project_b, agent: "lumen", request: "Pedido do B", run_id: None, item_id: None, channel_id: None, started_at: STARTED_AT + 20 }).unwrap();
     message(&db, project_a, "lumen", "user", "do projeto certo", STARTED_AT + 30);
 
     let progress = db.run_progress(&run).unwrap();

@@ -35,7 +35,7 @@ fn now_ms() -> i64 {
 fn interrupted_run(world: &World, project_id: i64, agent: &str, started_at: i64) -> i64 {
     let db = world.db();
     let id = db
-        .start_run(project_id, agent, "Implementar o login", None, Some("item-1"), started_at)
+        .start_run(&crate::db::NewRun { project_id, agent, request: "Implementar o login", run_id: None, item_id: Some("item-1"), channel_id: None, started_at })
         .unwrap();
     db.interrupt_run(id).unwrap();
     id

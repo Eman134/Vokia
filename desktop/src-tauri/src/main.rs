@@ -32,6 +32,7 @@ mod shell;
 mod shell_runner;
 mod silent_process;
 mod state;
+mod steering;
 mod task;
 #[cfg(test)]
 #[path = "../tests/test_dirs.rs"]

@@ -148,21 +148,11 @@ pub(in crate::orchestrator) fn open_mcp_headless(call: &AgentCall) -> Result<Opt
     call.mcp.as_ref().map(McpLaunch::open_headless).transpose()
 }
 
-pub(in crate::orchestrator) async fn send_in_slot(
-    live: &mut LiveSession,
-    call: &AgentCall,
-    message: &str,
-    gate: &PermissionGate<'_>,
-    console: &ConsoleSink<'_>,
-) -> Result<Reply, ClaudeError> {
-    send_in_slot_with_steer(live, call, message, None, gate, console).await
-}
-
 pub(in crate::orchestrator) async fn send_in_slot_with_steer(
     live: &mut LiveSession,
     call: &AgentCall,
     message: &str,
-    steer_rx: Option<&mut tokio::sync::mpsc::UnboundedReceiver<String>>,
+    inbox: Option<&mut crate::steering::SteerInbox>,
     gate: &PermissionGate<'_>,
     console: &ConsoleSink<'_>,
 ) -> Result<Reply, ClaudeError> {
@@ -176,7 +166,7 @@ pub(in crate::orchestrator) async fn send_in_slot_with_steer(
     let reply = live
         .send_with_steer(
             message,
-            steer_rx,
+            inbox,
             |request| gate.clone().decide(request),
             |line| console.record(line),
             |activity| console.live_activity(activity),

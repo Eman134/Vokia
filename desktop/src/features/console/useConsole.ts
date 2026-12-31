@@ -98,6 +98,19 @@ export const useConsole = defineStore('console', () => {
     delete loadErrors.value[agent]
   }
 
+  // Fecha o trecho anterior no console para o liveTimeline recomeçar limpo após steer no meio do turno.
+  function resetTurn(projectId: number, agent: Agent): void {
+    const key = projectAgentKey(projectId, agent)
+    const pending = pendingLines.get(key)
+    if (pending) {
+      pendingLines.delete(key)
+      merge(key, pending)
+    }
+    const current = entries.value[key] ?? []
+    const nextSeq = current.length > 0 ? current[current.length - 1]!.seq + 1 : 0
+    merge(key, [{ seq: nextSeq, kind: 'start', text: '', time: Date.now() }])
+  }
+
   function forgetProject(projectId: number): void {
     const prefix = projectAgentKey(projectId, '')
     entries.value = Object.fromEntries(Object.entries(entries.value).filter(([key]) => !key.startsWith(prefix)))
@@ -115,6 +128,7 @@ export const useConsole = defineStore('console', () => {
     entriesOf,
     load,
     dismissError,
+    resetTurn,
     forgetProject,
     forgetAll,
   }

@@ -6,14 +6,14 @@ use crate::events::Speaker;
 use crate::session_key::SessionKey;
 use crate::state::{AppState, HeldRequest, RequestContext};
 
+use super::steering::{deliver, live_turn};
 use super::super::emit::{emit_message, MessageScope};
 use super::super::error::{FlowError, RequestOutcome};
 use super::super::project_context::project_dir;
 use super::super::runs::{is_agent_paused, RESUME_NOTE};
 use super::batch;
-use super::chosen_worktree::changes_choice;
 use super::dispatch::{run_flow_apart, spawn_flow};
-use super::instance_pick::request_instance;
+use super::instance_pick::{conversation_instance, request_instance};
 use super::job_queue::start_or_enqueue;
 use super::waiting::drain_waiting;
 
@@ -123,11 +123,11 @@ fn publish_request(
     if context.silent {
         return Ok(());
     }
+    let scope = MessageScope {
+        channel_id: context.channel_id,
+        item_id: context.item_id.as_deref(),
+    };
     if context.resumed_run.is_some() {
-        let scope = MessageScope {
-            channel_id: None,
-            item_id: context.item_id.as_deref(),
-        };
         return emit_message(
             app,
             project_id,
@@ -140,10 +140,6 @@ fn publish_request(
             None,
         );
     }
-    let scope = MessageScope {
-        channel_id: context.channel_id,
-        item_id: context.item_id.as_deref(),
-    };
     emit_message(
         app,
         project_id,
@@ -200,6 +196,8 @@ pub(crate) async fn handle_request_from(
             request,
         );
     }
+    // O trecho já feito pelo agente é publicado antes da mensagem que o interrompe.
+    let steering = from_user.then(|| live_turn(app, project_id, &recipient, &context)).flatten();
     publish_request(app, project_id, &from, &recipient, request, &context)?;
     let enriched_request = if from_user {
         crate::commands::tweet::enrich_request_with_tweets(request).await
@@ -207,8 +205,15 @@ pub(crate) async fn handle_request_from(
         None
     };
     let request_for_agent = enriched_request.as_deref().unwrap_or(request);
+    if steering.is_some_and(|target| deliver(app, &target, request_for_agent)) {
+        return Ok(RequestOutcome::Steered);
+    }
     let agent = if context.resumed_run.is_none() && !context.same_instance {
-        request_instance(app, state, project_id, &recipient, context.item_id.as_deref())
+        let item_id = context.item_id.as_deref();
+        from_user
+            .then(|| conversation_instance(state, project_id, &recipient, item_id, context.channel_id))
+            .flatten()
+            .unwrap_or_else(|| request_instance(app, state, project_id, &recipient, item_id))
     } else {
         recipient
     };
@@ -225,10 +230,6 @@ pub(crate) async fn handle_request_from(
             return Ok(RequestOutcome::Queued);
         }
         return Ok(RequestOutcome::Paused);
-    }
-    // Um turno em andamento não troca de pasta: a nova escolha espera o próximo.
-    if context.steer && !changes_choice(app, project_id, &context) && matches!(state.sessions.steer_active_turn(&key, request_for_agent).await, Ok(true)) {
-        return Ok(RequestOutcome::Steered);
     }
     if !start_or_enqueue(app, state, key.clone(), request_for_agent, context.clone())? {
         return Ok(RequestOutcome::Queued);

@@ -49,6 +49,16 @@ pub(super) fn start_or_enqueue(
         }
         return Ok(false);
     }
+    // A conversa vale antes de o turno abrir: a próxima mensagem não pode fugir para uma réplica nesse intervalo.
+    let conversation = (key.project_id, key.agent.clone(), context.item_id.clone());
+    match context.channel_id {
+        Some(channel) => flow.agent_channels.insert(conversation, channel),
+        None => flow.agent_channels.remove(&conversation),
+    };
+    match context.item_id {
+        Some(item) => flow.running.insert(key.clone(), item),
+        None => flow.running.remove(&key),
+    };
     flow.pending.insert(key, VecDeque::new());
     Ok(true)
 }

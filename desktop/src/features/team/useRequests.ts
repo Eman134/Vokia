@@ -6,7 +6,7 @@ import { hasBlockingDecisionForRequest, openDecisionIdsForRequest } from '../dec
 import { useDecisions } from '../decisions/useDecisions'
 import type { Agent } from './events'
 import { DEFAULT_RECIPIENT, findNamedAgent } from './agents'
-import { enqueueQueuedRequest, listQueuedRequests, removeQueuedRequest } from './queueApi'
+import { enqueueQueuedRequest, listQueuedRequests } from './queueApi'
 import { createQueueActions } from './queueActions'
 import { requestTarget } from './teamApi'
 import { useAgentControl } from '../panel/useAgentControl'
@@ -89,7 +89,6 @@ export const useRequests = defineStore('requests', () => {
     agent: Agent,
     projectId: number | null = projects.selected?.id ?? null,
   ): QueuedRequest[] {
-    if (agent === DEFAULT_RECIPIENT) return []
     return queue.value.filter(
       (request) => request.to === agent && (projectId === null || request.projectId === projectId),
     )
@@ -102,10 +101,6 @@ export const useRequests = defineStore('requests', () => {
     const restored: QueuedRequest[] = []
     for (const item of persisted) {
       if (existingIds.has(item.id)) continue
-      if (item.to === DEFAULT_RECIPIENT) {
-        void removeQueuedRequest(item.id).catch(() => {})
-        continue
-      }
       restored.push({
         id: item.id,
         text: item.text,
@@ -225,7 +220,7 @@ export const useRequests = defineStore('requests', () => {
     const itemId = projectId === scopeProjectId ? options?.itemId : undefined
     const worktreePath = projectId === scopeProjectId ? options?.worktreePath : undefined
 
-    if (recipient === DEFAULT_RECIPIENT || options?.force === 'now') {
+    if (options?.force === 'now') {
       const immediateId = nextImmediateId++
       const directRequest: QueuedRequest = {
         id: immediateId,
@@ -243,16 +238,39 @@ export const useRequests = defineStore('requests', () => {
         onSettled: options?.onSettled,
       }
       options?.onEnqueued?.({ id: immediateId, to: recipient, projectId, channelId, itemId, ahead: 0, dispatched: true })
-      void runner.dispatch(directRequest, options?.force === 'now')
+      runner.dispatchDirect(directRequest, true)
       return true
     }
 
     const paused = control.isPaused(recipient, projectId)
-    const waitingBefore = runner.waitingCountBefore(projectId, recipient)
-    const runningHere = runner.hasRunningLane(projectId, recipient)
-    const target = await requestTarget(projectId, recipient, itemId).catch(() => null)
+    const waitingBefore = runner.waitingCountBefore(projectId, recipient, itemId, channelId)
+    const runningHere = runner.hasRunningLane(projectId, recipient, itemId, channelId)
+    const target = await requestTarget(projectId, recipient, itemId, channelId).catch(() => null)
     const targetBusy = (target?.busy ?? false) && !runningHere
     const ahead = paused ? null : (runningHere ? 1 : 0) + waitingBefore + (targetBusy ? 1 : 0)
+    // Agente livre e sem fila na frente: envia direto (mesmo comportamento do compositor da thread).
+    if (ahead === 0 && options?.force !== 'queue') {
+      const immediateId = nextImmediateId++
+      const directRequest: QueuedRequest = {
+        id: immediateId,
+        text,
+        to: recipient,
+        projectId,
+        channelId,
+        itemId,
+        attachments,
+        userAuthored: options?.userAuthored,
+        worktreePath,
+        target: target?.agent,
+        editing: false,
+        onQueued: options?.onQueued,
+        onRejected: options?.onRejected,
+        onSettled: options?.onSettled,
+      }
+      options?.onEnqueued?.({ id: immediateId, to: recipient, projectId, channelId, itemId, ahead: 0, dispatched: true })
+      runner.dispatchDirect(directRequest, false)
+      return true
+    }
     const acknowledgedDecisionIds = openDecisionIdsForRequest(decisions.pending, decisions.resolved, {
       projectId,
       to: recipient,

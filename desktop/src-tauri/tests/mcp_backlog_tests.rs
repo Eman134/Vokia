@@ -1677,11 +1677,9 @@ fn comandos_de_equipe_enfileiram_e_pausam_pelo_commands_call_com_erros_localizad
     let world = world();
     let project = world.project("a");
     let argo = world.agent("argo", "Argo", project);
-    let locale = crate::i18n::locale_from_app(world.app.handle());
 
     let ember = world.command(&argo, "enqueue_queued_request", json!({ "projectId": project, "to": "ember", "text": "oi" }));
-    assert!(ember.is_error);
-    assert!(ember.text.contains(crate::i18n::text(locale, "commands.team.emberNoQueue")), "{}", ember.text);
+    assert!(!ember.is_error, "{}", ember.text);
 
     let queued = world.command(&argo, "enqueue_queued_request", json!({ "projectId": project, "to": "argo", "text": "depois" }));
     assert!(!queued.is_error, "{}", queued.text);

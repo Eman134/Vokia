@@ -18,7 +18,10 @@
 // 17. pedido de protótipo enfileirado sem attachmentItems perde os anexos ao ser editado;
 // 18. F1: após reiniciar, fila despacha antes de useDecisions().restore() concluir;
 // 19. F2: desmontar/remontar o composer (ir a Tasks e voltar) sobrescreve o texto e anexos editados;
-// 20. F3: scheduleDelayedDrain não rearma o timer de 350ms quando o agente fica livre mais tarde.
+// 20. F3: scheduleDelayedDrain não rearma o timer de 350ms quando o agente fica livre mais tarde;
+// 21. T2: destinatário padrão (ember) ocupado despacha direto em vez de entrar na fila; livre deve enviar direto sem enfileirar;
+// 22. T2-F1: 2ª mensagem na mesma conversa (card/canal) vaza para réplica após 350ms ou dispatchDirect não segura drainingLanes; Ember não roda em paralelo entre conversas ou não drena ao liberar;
+// 23. T2-F2: aviso "lê assim que o comando atual terminar" aparece no agente base quando quem recebeu foi a réplica / outra conversa.
 // Execução: cd desktop && node --test tests/fila-pendente-validacao.mjs
 import assert from 'node:assert/strict'
 import { test } from 'node:test'
@@ -27,15 +30,19 @@ import { createJiti } from 'jiti'
 const PROJECT_ID = 1
 const calls = []
 const busy = new Set()
+let customRequestTarget = null
+let customSendRequest = null
 let nextId = 1
 
 function handle(command, args) {
   switch (command) {
     case 'request_target':
+      if (customRequestTarget) return customRequestTarget(args.args)
       return { agent: args.args.to, busy: busy.has(args.args.to) }
     case 'enqueue_queued_request':
       return { id: nextId++ }
     case 'send_request':
+      if (customSendRequest) return customSendRequest(args)
       return 'queued'
     case 'list_queued_requests':
     case 'list_agent_pauses':
@@ -661,6 +668,37 @@ test('F3: delay de 350ms rearma quando o agente fica livre mais tarde', async ()
   )
 })
 
+test('T2: destinatário padrão (ember) ocupado fica na fila com Enviar agora; livre envia direto', async () => {
+  busy.delete('ember')
+  calls.length = 0
+
+  // Livre: envia direto sem gravar na fila do banco.
+  await requests.send('oi ember livre', 'ember', { projectId: PROJECT_ID, channelId: 0, userAuthored: true })
+  await settle()
+  assert.deepEqual(
+    sentTo('ember').map((c) => c.args.text),
+    ['oi ember livre'],
+  )
+  assert.equal(calls.some((c) => c.command === 'enqueue_queued_request' && c.args.to === 'ember'), false)
+  assert.equal(requests.queuedFor('ember', PROJECT_ID).length, 0)
+
+  // Ocupado: entra na fila e "Enviar agora" entrega com steer: true.
+  busy.add('ember')
+  calls.length = 0
+  await requests.send('quebra o turno ember', 'ember', { projectId: PROJECT_ID, channelId: 0, userAuthored: true })
+  await settle()
+  assert.equal(sentTo('ember').length, 0)
+  const [queued] = requests.queuedFor('ember', PROJECT_ID)
+  assert.ok(queued)
+
+  requests.sendNow(queued.id)
+  await settle()
+  const steered = sentTo('ember').find((c) => c.args.text === 'quebra o turno ember')
+  assert.equal(steered?.args.steer, true)
+  assert.equal(requests.queuedFor('ember', PROJECT_ID).length, 0)
+  busy.delete('ember')
+})
+
 test('atividade de outro agente não reinicia a espera de quem já está livre', async () => {
   queueWithAttachment()
   await requests.send('pedido que espera', 'vexa', { projectId: PROJECT_ID, userAuthored: true })
@@ -679,4 +717,152 @@ test('atividade de outro agente não reinicia a espera de quem já está livre',
     clearInterval(noisy)
     for (const queued of [...requests.queue]) requests.removeQueued(queued.id)
   }
+})
+
+test('T2-F1 (canal e card): 2ª mensagem na mesma conversa fica na fila com réplica livre e passa channelId/itemId', async () => {
+  calls.length = 0
+  let resolveFirst = null
+  const firstInFlight = new Promise((resolve) => {
+    resolveFirst = resolve
+  })
+  const busyScopes = new Set()
+  customRequestTarget = ({ to, itemId, channelId }) => {
+    const scope = itemId !== undefined ? `item:${itemId}` : `ch:${channelId ?? 0}`
+    // Na mesma conversa ocupada, devolve o agente do turno com busy=true (mesmo havendo réplica livre).
+    if (busyScopes.has(`${to}:${scope}`)) return { agent: to, busy: true }
+    // Em outra conversa, réplica livre atende.
+    return { agent: `${to}-2`, busy: false }
+  }
+  customSendRequest = (args) => {
+    if (args.text === 'primeira no canal') return firstInFlight
+    return 'started'
+  }
+
+  try {
+    // 1. Canal #geral: 1ª mensagem em voo (dispatchDirect segura drainingLanes).
+    await requests.send('primeira no canal', 'flint', { projectId: PROJECT_ID, channelId: 0, userAuthored: true })
+    busyScopes.add('flint:ch:0')
+
+    // 2ª mensagem no mesmo canal: entra na fila e NÃO pode sair após >350ms enquanto 1ª está em voo ou turno ativo.
+    await requests.send('segunda no canal', 'flint', { projectId: PROJECT_ID, channelId: 0, userAuthored: true })
+    await settleDrain()
+
+    assert.equal(sentTo('flint').filter((c) => c.args.text === 'segunda no canal').length, 0)
+    assert.equal(requests.queuedFor('flint', PROJECT_ID).length, 1)
+    assert.ok(calls.some((c) => c.command === 'request_target' && c.args.args.channelId === 0))
+
+    // Mesmo após dispatchDirect encerrar, request_target(channelId=0) devolve busy=true -> segue na fila.
+    resolveFirst('started')
+    await settleDrain()
+    assert.equal(sentTo('flint').filter((c) => c.args.text === 'segunda no canal').length, 0)
+    assert.equal(requests.queuedFor('flint', PROJECT_ID).length, 1)
+
+    // 2. Card CARD-F1: mesma regra com itemId.
+    busyScopes.add('flint:item:CARD-F1')
+    await requests.send('segunda no card', 'flint', { projectId: PROJECT_ID, itemId: 'CARD-F1', userAuthored: true })
+    await settleDrain()
+
+    assert.equal(sentTo('flint').filter((c) => c.args.text === 'segunda no card').length, 0)
+    assert.ok(requests.queuedFor('flint', PROJECT_ID).some((r) => r.itemId === 'CARD-F1'))
+    assert.ok(calls.some((c) => c.command === 'request_target' && c.args.args.itemId === 'CARD-F1'))
+  } finally {
+    customRequestTarget = null
+    customSendRequest = null
+    for (const queued of [...requests.queue]) requests.removeQueued(queued.id)
+  }
+})
+
+test('T2-F1 (Ember): roda em paralelo entre conversas e sai da fila assim que a conversa fica livre', async () => {
+  calls.length = 0
+  const busyScopes = new Set(['ember:ch:0'])
+  customRequestTarget = ({ to, itemId, channelId }) => {
+    const scope = itemId !== undefined ? `item:${itemId}` : `ch:${channelId ?? 0}`
+    return { agent: to, busy: busyScopes.has(`${to}:${scope}`) }
+  }
+
+  try {
+    // No #geral (ocupado), 2ª mensagem para Ember fica na fila.
+    await requests.send('fila ember geral', 'ember', { projectId: PROJECT_ID, channelId: 0, userAuthored: true })
+    await settle()
+    assert.equal(sentTo('ember').length, 0)
+    assert.equal(requests.queuedFor('ember', PROJECT_ID).length, 1)
+
+    // No #canal2 (livre), Ember recebe direto em paralelo sem esperar #geral!
+    await requests.send('paralelo ember canal2', 'ember', { projectId: PROJECT_ID, channelId: 2, userAuthored: true })
+    await settle()
+    assert.deepEqual(
+      sentTo('ember').map((c) => c.args.text),
+      ['paralelo ember canal2'],
+    )
+    assert.equal(requests.queuedFor('ember', PROJECT_ID).length, 1)
+
+    // Quando o #geral fica livre, o item da Ember sai da fila automaticamente.
+    busyScopes.delete('ember:ch:0')
+    feed.activity[`${PROJECT_ID}:ember`] = 'idle'
+    await settleDrain()
+    assert.deepEqual(
+      sentTo('ember').map((c) => c.args.text),
+      ['paralelo ember canal2', 'fila ember geral'],
+    )
+    assert.equal(requests.queuedFor('ember', PROJECT_ID).length, 0)
+  } finally {
+    customRequestTarget = null
+    for (const queued of [...requests.queue]) requests.removeQueued(queued.id)
+  }
+})
+
+test('T2-F2: aviso waitsToReadMessage só ativa para quem de fato recebeu naquela conversa', async () => {
+  const { dispatchVokiaEvent } = jiti('../src/features/team/eventRegistry.ts')
+
+  // Flint trabalha no #geral com ferramenta em execução.
+  dispatchVokiaEvent({
+    type: 'agent-state',
+    agent: 'flint',
+    state: 'thinking',
+    projectId: PROJECT_ID,
+    channelId: 0,
+  })
+  dispatchVokiaEvent({
+    type: 'agent-activity',
+    agent: 'flint',
+    projectId: PROJECT_ID,
+    activity: {
+      tools: [{ callId: 'c1', name: 'Bash', target: 'sleep', status: 'running' }],
+    },
+  })
+
+  // Mensagem enviada no #canal2 (quem recebeu foi flint-2): NÃO pode acionar aviso em flint!
+  dispatchVokiaEvent({
+    type: 'message',
+    id: 9001,
+    from: 'user',
+    to: 'flint',
+    text: 'oi no canal 2',
+    time: Date.now(),
+    projectId: PROJECT_ID,
+    channelId: 2,
+  })
+  assert.equal(feed.waitsToReadMessage('flint'), false)
+
+  // Mensagem enviada no #geral (mesma conversa do turno de flint): agora sim aciona.
+  dispatchVokiaEvent({
+    type: 'message',
+    id: 9002,
+    from: 'user',
+    to: 'flint',
+    text: 'mude no geral',
+    time: Date.now(),
+    projectId: PROJECT_ID,
+    channelId: 0,
+  })
+  assert.equal(feed.waitsToReadMessage('flint'), true)
+
+  dispatchVokiaEvent({
+    type: 'agent-state',
+    agent: 'flint',
+    state: 'idle',
+    projectId: PROJECT_ID,
+    channelId: 0,
+  })
+  assert.equal(feed.waitsToReadMessage('flint'), false)
 })

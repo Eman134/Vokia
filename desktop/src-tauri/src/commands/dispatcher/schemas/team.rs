@@ -399,6 +399,7 @@ pub(in crate::commands::dispatcher) fn schema_request_target(_locale: Locale) ->
             "projectId": { "type": "integer" },
             "to": { "type": "string" },
             "itemId": { "type": ["string", "null"] },
+            "channelId": { "type": ["integer", "null"] },
         }),
         &["projectId", "to"],
     )

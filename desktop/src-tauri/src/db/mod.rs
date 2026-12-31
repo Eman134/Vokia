@@ -23,6 +23,8 @@ mod ephemeral_errors;
 mod ephemeral_runs;
 mod free_id;
 mod inbox_acks;
+mod live_segments;
+mod message_insert;
 pub mod history;
 pub mod learning;
 mod messages;
@@ -96,6 +98,7 @@ pub use ephemeral_runs::{
 };
 pub use portability::{CloneKind, ImportPreview, ImportResult, ImportStrategy, ProjectCatalogSummary};
 pub use connection::{Db, DbState};
+pub use live_segments::SegmentPlace;
 pub use conversation_reads::{ConversationKind, RecentChannel, UnreadConversation};
 pub use error::{DbError, DbProblem};
 pub use orchestration::{
@@ -117,7 +120,7 @@ pub use pty_workspace::{
     LAYOUT_COLUMNS,
 };
 pub use queued_requests::{PersistedFlowJob, QueueScope, QueuedRequestRecord};
-pub use runs::{InterruptedRun, RunHandoff, RunMessage, RunProgress};
+pub use runs::{InterruptedRun, NewRun, RunHandoff, RunMessage, RunProgress};
 pub use learning::{
     category_or_infer, memory_node_id, MemoryCategory, LearningSuggestion, MemoryEdge, MemoryEvidence, MemoryOriginType, NewLearningSuggestion,
     NewProjectMemory, ProjectMemory,

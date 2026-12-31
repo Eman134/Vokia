@@ -198,6 +198,7 @@ export const useFeed = defineStore('feed', () => {
     pendingSince: presence.pendingSince,
     pendingAgents: presence.pendingAgents,
     liveActivityOf: live.liveActivityOf,
+    waitsToReadMessage: live.waitsToReadMessage,
     childrenOf: live.childrenOf,
     stepLabelOf: live.stepLabelOf,
     activeAgents: presence.activeAgents,

@@ -4,7 +4,7 @@ import { useI18n } from 'vue-i18n'
 import { extractAttachments } from '../attachments/attachmentBlock'
 import { toDisplayAttachments } from '../attachments/displayAttachments'
 import AttachmentPreviewList from '../attachments/AttachmentPreviewList.vue'
-import { agentName, DEFAULT_RECIPIENT } from './agents'
+import { agentName } from './agents'
 import AgentPortrait from './AgentPortrait.vue'
 import MarkdownText from './MarkdownText.vue'
 import { PORTRAIT_SIZES } from './portraitArt'
@@ -55,7 +55,7 @@ const display = computed(() => {
         <span :class="['rounded-md px-1.5 font-semibold', request.editing ? 'bg-accent-soft text-ink' : 'bg-surface-2']">
           {{ request.editing ? t('team.queue.editingTag') : t('team.queue.pendingTag') }}
         </span>
-        <span v-if="recipient !== DEFAULT_RECIPIENT" class="inline-flex items-center gap-1.5">
+        <span class="inline-flex items-center gap-1.5">
           <AgentPortrait :who="recipient" :size="PORTRAIT_SIZES.mention" />
           {{ t('team.queue.to', { name: agentName(recipient) }) }}
         </span>

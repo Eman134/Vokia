@@ -5,6 +5,7 @@ mod connectivity;
 mod console;
 mod control;
 mod error;
+mod follow_up;
 mod live_session;
 mod output;
 mod process_tree;

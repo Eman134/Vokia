@@ -266,11 +266,11 @@ test('useRequests remove da fila/SQLite ao iniciar envio, bloqueia edit/remove e
   })
   await settle()
 
-  // send_request ainda está aberto, mas a primeira já saiu da fila e do SQLite ao começar o envio.
+  // Com o agente livre, a primeira vai direto sem passar pelo SQLite da fila.
   assert.equal(requests.queuedFor('vexa', PROJECT_ID).length, 0)
-  assert.ok(calls.some((c) => c.command === 'remove_queued_request'))
+  assert.equal(calls.some((c) => c.command === 'enqueue_queued_request'), false)
 
-  // Segunda mensagem enquanto primeira ainda está em voo -> ahead = 1 (não 2).
+  // Segunda mensagem enquanto primeira ainda está em voo -> entra na fila com ahead = 1 (não 2).
   busy.add('vexa')
   await requests.send('segunda', 'vexa', {
     projectId: PROJECT_ID,
@@ -288,6 +288,7 @@ test('useRequests remove da fila/SQLite ao iniciar envio, bloqueia edit/remove e
   // sendNow remove imediatamente da fila/SQLite; enquanto dispatch está aberto, edit/remove são no-op.
   requests.sendNow(pending.id)
   assert.equal(requests.queuedFor('vexa', PROJECT_ID).length, 0)
+  assert.ok(calls.some((c) => c.command === 'remove_queued_request' && c.args.id === pending.id))
   assert.equal(requests.startEdit(pending.id), false)
   assert.equal(requests.saveEdit(pending.id, 'alterada'), false)
   requests.removeQueued(pending.id)

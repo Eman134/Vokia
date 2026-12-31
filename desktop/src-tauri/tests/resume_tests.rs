@@ -10,6 +10,7 @@ fn run(agent: &str, item_id: Option<&str>) -> InterruptedRun {
         request: "Implementar o login".to_string(),
         run_id: None,
         item_id: item_id.map(str::to_string),
+        channel_id: None,
         started_at: 1_000,
         leader: false,
     }

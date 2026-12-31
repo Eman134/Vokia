@@ -30,8 +30,20 @@ pub struct InterruptedRun {
     pub request: String,
     pub run_id: Option<i64>,
     pub item_id: Option<String>,
+    #[serde(skip)]
+    pub channel_id: Option<i64>,
     pub started_at: i64,
     pub leader: bool,
+}
+
+pub struct NewRun<'a> {
+    pub project_id: i64,
+    pub agent: &'a str,
+    pub request: &'a str,
+    pub run_id: Option<i64>,
+    pub item_id: Option<&'a str>,
+    pub channel_id: Option<i64>,
+    pub started_at: i64,
 }
 
 pub struct RunHandoff {
@@ -62,7 +74,7 @@ impl RunProgress {
 fn run_select() -> String {
     format!(
         "SELECT r.id, r.project_id, r.agent, r.request, r.run_id, r.item_id, r.started_at, \
-         r.agent = COALESCE(s.leader_agent, '{DEFAULT_LEADER_AGENT}') \
+         r.agent = COALESCE(s.leader_agent, '{DEFAULT_LEADER_AGENT}'), r.channel_id \
          FROM orch_runs r LEFT JOIN orch_settings s ON s.project_id = r.project_id"
     )
 }
@@ -77,6 +89,7 @@ fn run_from_row(row: &Row<'_>) -> rusqlite::Result<InterruptedRun> {
         item_id: row.get(5)?,
         started_at: row.get(6)?,
         leader: row.get(7)?,
+        channel_id: row.get(8)?,
     })
 }
 
@@ -94,20 +107,21 @@ impl Db {
         Ok(updated_orch + updated_ephemeral)
     }
 
-    pub fn start_run(
-        &self,
-        project_id: i64,
-        agent: &str,
-        request: &str,
-        run_id: Option<i64>,
-        item_id: Option<&str>,
-        started_at: i64,
-    ) -> Result<i64, DbError> {
+    pub fn start_run(&self, run: &NewRun<'_>) -> Result<i64, DbError> {
         let conn = self.conn()?;
         conn.execute(
-            "INSERT INTO orch_runs(project_id, agent, request, run_id, item_id, state, started_at) \
-             VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7)",
-            params![project_id, agent, request, run_id, item_id, STATE_RUNNING, started_at],
+            "INSERT INTO orch_runs(project_id, agent, request, run_id, item_id, channel_id, state, started_at) \
+             VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8)",
+            params![
+                run.project_id,
+                run.agent,
+                run.request,
+                run.run_id,
+                run.item_id,
+                run.channel_id,
+                STATE_RUNNING,
+                run.started_at
+            ],
         )?;
         Ok(conn.last_insert_rowid())
     }

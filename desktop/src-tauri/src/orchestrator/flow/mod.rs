@@ -21,6 +21,7 @@ mod replica_delegation;
 mod restore;
 mod rules;
 mod runner;
+mod steering;
 mod stop;
 mod waiter_sweep;
 mod waiting;
@@ -31,6 +32,7 @@ mod worktree_context;
 pub(in crate::orchestrator) use batch::*;
 pub(crate) use batch::base_agent;
 pub use command_confirmation::ConfirmationBatches;
+pub(in crate::orchestrator) use steering::requeue_steer;
 pub use decisions::{answer_decision_in_room, dismiss_decision};
 #[cfg(test)]
 pub(crate) use decisions::{answer_decision, matches_expected_room};
@@ -75,3 +77,7 @@ mod tests;
 #[cfg(test)]
 #[path = "../../../tests/delegation_watchdog_tests.rs"]
 mod watchdog_tests;
+
+#[cfg(test)]
+#[path = "../../../tests/flow_steer_tests.rs"]
+mod steer_tests;

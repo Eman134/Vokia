@@ -1,7 +1,9 @@
 import type { Ref } from 'vue'
 import { t } from '../../i18n'
 import type { Attachment } from '../attachments/attachmentsApi'
+import { GENERAL_CHANNEL_ID } from '../channels/channelRouting'
 import { QUEUE_DISPATCH_DELAY_MS } from '../decisions/queueDecisionGuard'
+import { DEFAULT_RECIPIENT } from './agents'
 import type { Agent, VokiaRequestSettled } from './events'
 import { removeQueuedRequest } from './queueApi'
 import { requestTarget, sendRequest, type RequestOutcome } from './teamApi'
@@ -53,8 +55,17 @@ export interface QuotedMessage {
 
 const BUSY_RECHECK_MS = 3000
 
-export function laneKey(projectId: number, to: Agent): string {
+// Ember roda em paralelo entre conversas; na mesma conversa (card ou canal) mantém fila sequencial.
+export function laneKey(projectId: number, to: Agent, itemId?: string, channelId?: number): string {
+  if (to === DEFAULT_RECIPIENT) {
+    const scope = itemId !== undefined ? `item:${itemId}` : `ch:${channelId ?? GENERAL_CHANNEL_ID}`
+    return `${projectId}:${to}:${scope}`
+  }
   return `${projectId}:${to}`
+}
+
+function laneOf(request: Pick<QueuedRequest, 'projectId' | 'to' | 'itemId' | 'channelId'>): string {
+  return laneKey(request.projectId, request.to, request.itemId, request.channelId)
 }
 
 interface RunnerDeps {
@@ -154,6 +165,13 @@ export function createRequestQueueRunner(deps: RunnerDeps) {
     delayTimers.set(lane, { state, timer })
   }
 
+  function clearRecheckTimer(lane: string): void {
+    const timer = recheckTimers.get(lane)
+    if (timer === undefined) return
+    clearTimeout(timer)
+    recheckTimers.delete(lane)
+  }
+
   function scheduleRecheck(lane: string): void {
     if (recheckTimers.has(lane)) return
     recheckTimers.set(
@@ -167,7 +185,7 @@ export function createRequestQueueRunner(deps: RunnerDeps) {
 
   async function targetIsBusy(request: QueuedRequest): Promise<boolean> {
     try {
-      const target = await requestTarget(request.projectId, request.to, request.itemId)
+      const target = await requestTarget(request.projectId, request.to, request.itemId, request.channelId)
       request.target = target.agent
       return target.busy
     } catch (error) {
@@ -177,15 +195,13 @@ export function createRequestQueueRunner(deps: RunnerDeps) {
   }
 
   function isLaneHeldByEdit(lane: string): boolean {
-    return deps.queue.value.some(
-      (request) => laneKey(request.projectId, request.to) === lane && request.editing,
-    )
+    return deps.queue.value.some((request) => laneOf(request) === lane && request.editing)
   }
 
   function laneHead(lane: string): QueuedRequest | undefined {
     if (isLaneHeldByEdit(lane)) return undefined
     return deps.queue.value.find(
-      (request) => laneKey(request.projectId, request.to) === lane && isDispatchable(request) && !inFlightIds.has(request.id),
+      (request) => laneOf(request) === lane && isDispatchable(request) && !inFlightIds.has(request.id),
     )
   }
 
@@ -212,6 +228,7 @@ export function createRequestQueueRunner(deps: RunnerDeps) {
       return
     }
     clearDelayTimer(lane)
+    clearRecheckTimer(lane)
     drainingLanes.add(lane)
     try {
       const candidate = laneHead(lane)
@@ -245,19 +262,37 @@ export function createRequestQueueRunner(deps: RunnerDeps) {
     if (!deps.isPausesLoaded() || !deps.isLoaded() || !deps.isDecisionsRestored()) return
     const lanes = new Set<string>()
     for (const request of deps.queue.value) {
-      if (isDispatchable(request)) lanes.add(laneKey(request.projectId, request.to))
+      if (isDispatchable(request)) lanes.add(laneOf(request))
     }
     for (const lane of lanes) {
       if (!drainingLanes.has(lane)) void drainLane(lane)
     }
   }
 
+  function dispatchDirect(request: QueuedRequest, steer = false): void {
+    const lane = laneOf(request)
+    clearDelayTimer(lane)
+    clearRecheckTimer(lane)
+    drainingLanes.add(lane)
+    inFlightIds.add(request.id)
+    inFlightByLane.set(lane, request)
+    void dispatch(request, steer).finally(() => {
+      drainingLanes.delete(lane)
+      inFlightIds.delete(request.id)
+      if (inFlightByLane.get(lane)?.id === request.id) {
+        inFlightByLane.delete(lane)
+      }
+      void drain()
+    })
+  }
+
   function sendNow(id: number): void {
     if (inFlightIds.has(id)) return
     const request = deps.queue.value.find((entry) => entry.id === id)
     if (request === undefined) return
-    const lane = laneKey(request.projectId, request.to)
+    const lane = laneOf(request)
     clearDelayTimer(lane)
+    clearRecheckTimer(lane)
     const sending = { ...request, editing: false }
     inFlightIds.add(id)
     inFlightByLane.set(lane, sending)
@@ -275,17 +310,14 @@ export function createRequestQueueRunner(deps: RunnerDeps) {
     return inFlightIds.has(id)
   }
 
-  function hasRunningLane(projectId: number, to: Agent): boolean {
-    return inFlightByLane.has(laneKey(projectId, to))
+  function hasRunningLane(projectId: number, to: Agent, itemId?: string, channelId?: number): boolean {
+    return inFlightByLane.has(laneKey(projectId, to, itemId, channelId))
   }
 
-  function waitingCountBefore(projectId: number, to: Agent): number {
+  function waitingCountBefore(projectId: number, to: Agent, itemId?: string, channelId?: number): number {
+    const lane = laneKey(projectId, to, itemId, channelId)
     return deps.queue.value.filter(
-      (request) =>
-        request.projectId === projectId &&
-        request.to === to &&
-        isDispatchable(request) &&
-        !inFlightIds.has(request.id),
+      (request) => laneOf(request) === lane && isDispatchable(request) && !inFlightIds.has(request.id),
     ).length
   }
 
@@ -293,6 +325,7 @@ export function createRequestQueueRunner(deps: RunnerDeps) {
     applySettled,
     runCallback,
     dispatch,
+    dispatchDirect,
     drain,
     sendNow,
     isInFlight,

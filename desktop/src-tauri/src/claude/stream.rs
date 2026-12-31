@@ -282,6 +282,20 @@ impl CliResponse {
     }
 }
 
+impl CliResponse {
+    pub(super) fn failed(&self) -> bool {
+        self.is_error
+    }
+
+    // Dois turnos do mesmo pedido: o segundo manda no desfecho e no custo, e o texto do primeiro não se perde.
+    pub(super) fn followed_by(self, mut next: Self) -> Self {
+        if !next.is_error && !self.result.is_empty() {
+            next.result = format!("{}\n\n{}", self.result, next.result).trim_end().to_string();
+        }
+        next
+    }
+}
+
 pub(super) fn into_reply(
     response: CliResponse,
     limits: Option<RateLimits>,

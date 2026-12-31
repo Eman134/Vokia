@@ -198,8 +198,13 @@ export interface RequestTarget {
   busy: boolean
 }
 
-export function requestTarget(projectId: number, to: Agent, itemId?: string): Promise<RequestTarget> {
-  return invoke<RequestTarget>(REQUEST_TARGET_COMMAND, { args: { projectId, to, itemId } })
+export function requestTarget(
+  projectId: number,
+  to: Agent,
+  itemId?: string,
+  channelId?: number,
+): Promise<RequestTarget> {
+  return invoke<RequestTarget>(REQUEST_TARGET_COMMAND, { args: { projectId, to, itemId, channelId } })
 }
 
 export function answerPermission(

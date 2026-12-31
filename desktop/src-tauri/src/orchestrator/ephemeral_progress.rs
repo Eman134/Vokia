@@ -1,111 +1,21 @@
-use std::sync::{Arc, Mutex as StdMutex, PoisonError};
-use std::time::Duration;
-
 use tauri::{AppHandle, Manager};
 
 use crate::claude::{ToolActivity, ToolStatus, TurnActivity};
 use crate::commands::ephemeral::{apply_agent_title, emit_assistant_message, extract_thread_title};
+use crate::events::Speaker;
 use crate::db::{
     Db, DbError, DbState, EphemeralMessage, EphemeralProgress, InFlightEphemeralTurn, EPHEMERAL_RUN_INTERRUPTED,
 };
 use crate::i18n::{self, Locale};
 
-use super::ephemeral_segment::{extract_user_reply, RoomSegment};
+use super::emit::{emit_message, MessageScope};
+use super::error::FlowError;
+use super::turn_segment::{extract_user_reply, SegmentStage, TurnSegment};
 
-const SAVE_INTERVAL: Duration = Duration::from_millis(500);
 const BLOCK_SEPARATOR: &str = "\n\n";
 const USER: &str = "user";
 const RESUME_TOOLS_LIMIT: usize = 40;
 const RESUME_TEXT_MAX_CHARS: usize = 6_000;
-
-#[derive(Default)]
-struct RecorderState {
-    progress: EphemeralProgress,
-    save_scheduled: bool,
-    closed: bool,
-}
-
-// Guarda no banco, enquanto o agente responde, o que ele já escreveu e as ferramentas que usou.
-#[derive(Clone)]
-pub(super) struct ProgressRecorder {
-    app: AppHandle,
-    room_id: String,
-    state: Arc<StdMutex<RecorderState>>,
-}
-
-impl ProgressRecorder {
-    pub(super) fn new(app: &AppHandle, room_id: &str) -> Self {
-        Self { app: app.clone(), room_id: room_id.to_string(), state: Arc::default() }
-    }
-
-    pub(super) fn reset(&self) {
-        self.lock().progress = EphemeralProgress::default();
-    }
-
-    // O que veio antes já virou mensagem: gravado de novo, uma interrupção o repetiria na conversa.
-    pub(super) fn restart(&self, activity: &TurnActivity) {
-        let mut state = self.lock();
-        state.progress = EphemeralProgress { text: String::new(), activity: activity.clone() };
-        if !state.closed {
-            self.save(&state.progress);
-        }
-    }
-
-    pub(super) fn activity(&self, activity: &TurnActivity) {
-        self.update(|progress| progress.activity = activity.clone());
-    }
-
-    pub(super) fn text_delta(&self, delta: &str) {
-        self.update(|progress| progress.text.push_str(delta));
-    }
-
-    pub(super) fn text_block(&self, block: &str) {
-        self.update(|progress| {
-            if !progress.text.is_empty() {
-                progress.text.push_str(BLOCK_SEPARATOR);
-            }
-            progress.text.push_str(block.trim());
-        });
-    }
-
-    // Última gravação do turno; depois dela uma gravação agendada não pode mais escrever sobre o turno seguinte.
-    pub(super) fn close(&self) {
-        let mut state = self.lock();
-        if !state.closed {
-            self.save(&state.progress);
-            state.closed = true;
-        }
-    }
-
-    fn lock(&self) -> std::sync::MutexGuard<'_, RecorderState> {
-        self.state.lock().unwrap_or_else(PoisonError::into_inner)
-    }
-
-    fn update(&self, change: impl FnOnce(&mut EphemeralProgress)) {
-        let mut state = self.lock();
-        change(&mut state.progress);
-        if state.save_scheduled || state.closed {
-            return;
-        }
-        state.save_scheduled = true;
-        let recorder = self.clone();
-        tauri::async_runtime::spawn(async move {
-            tokio::time::sleep(SAVE_INTERVAL).await;
-            let mut state = recorder.lock();
-            state.save_scheduled = false;
-            if !state.closed {
-                recorder.save(&state.progress);
-            }
-        });
-    }
-
-    fn save(&self, progress: &EphemeralProgress) {
-        if let Some(db) = self.app.state::<DbState>().db() {
-            // Gravação auxiliar: falhar aqui não pode derrubar o turno do agente.
-            let _ = db.save_ephemeral_progress(&self.room_id, progress);
-        }
-    }
-}
 
 pub(crate) struct SettledTurn {
     pub interrupted: Option<InFlightEphemeralTurn>,
@@ -131,6 +41,17 @@ pub(super) fn publish_interrupted_turns(app: &AppHandle, db: &Db) {
     }
 }
 
+// O mesmo para card e canal: o trecho guardado entra na conversa em que o agente escrevia.
+pub(crate) fn publish_interrupted_segments(db: &Db) -> Result<(), DbError> {
+    for mut segment in db.live_segments()? {
+        match Recap::of(std::mem::take(&mut segment.progress)) {
+            Some(recap) => db.post_live_segment(&segment, &recap.text, recap.activity.as_ref())?,
+            None => db.delete_live_segment(segment.id)?,
+        }
+    }
+    Ok(())
+}
+
 fn publish_partial_message(app: &AppHandle, db: &Db, room_id: &str) -> Option<String> {
     let (agent, progress) = db.unposted_ephemeral_progress(room_id).ok().flatten()?;
     publish_progress(app, db, room_id, progress, |text, activity| {
@@ -139,11 +60,58 @@ fn publish_partial_message(app: &AppHandle, db: &Db, room_id: &str) -> Option<St
 }
 
 // O usuário escreveu com o turno em andamento: o que o agente fez até ali entra na conversa antes da mensagem dele.
-pub(crate) fn publish_recap(app: &AppHandle, db: &Db, segment: &RoomSegment) {
-    let speaker = segment.speaker();
-    publish_progress(app, db, &speaker.room_id, segment.split(), |text, activity| {
-        db.append_ephemeral_message(&speaker.room_id, &speaker.agent_id, USER, text, activity, None)
-    });
+pub(crate) fn publish_recap(app: &AppHandle, db: &Db, segment: &TurnSegment) {
+    publish_segment(app, db, segment, segment.split());
+}
+
+// O turno acabou antes da resposta: o que o agente já tinha feito fica na conversa do card ou canal, como na thread.
+pub(crate) fn publish_unfinished_turn(app: &AppHandle, db: &Db, segment: &TurnSegment) {
+    publish_segment(app, db, segment, segment.seal());
+}
+
+// Parado pelo usuário, o Parar já publicou; com o app fechando, o trecho guardado sai na próxima abertura.
+pub(crate) fn publish_failed_turn(app: &AppHandle, error: &FlowError, segment: &TurnSegment) {
+    if error.is_interrupted() || segment.is_frozen() {
+        return;
+    }
+    if let Some(db) = app.state::<DbState>().db() {
+        publish_unfinished_turn(app, db, segment);
+    }
+}
+
+fn publish_segment(app: &AppHandle, db: &Db, segment: &TurnSegment, progress: EphemeralProgress) {
+    match segment.stage() {
+        SegmentStage::Room { speaker, .. } => {
+            publish_progress(app, db, &speaker.room_id, progress, |text, activity| {
+                db.append_ephemeral_message(&speaker.room_id, &speaker.agent_id, USER, text, activity, None)
+            });
+        }
+        SegmentStage::Team { key, item_id, channel_id } => {
+            let Some(recap) = Recap::of(progress) else { return };
+            let scope = MessageScope { channel_id: *channel_id, item_id: item_id.as_deref() };
+            let from = Speaker::from(key.agent.clone());
+            // Nem a mensagem do usuário nem o Parar podem falhar porque o trecho não foi gravado.
+            let _ = emit_message(app, key.project_id, from, Speaker::User, &recap.text, scope, recap.activity, None, None);
+        }
+    }
+}
+
+// O que de um trecho vira mensagem do agente na conversa.
+struct Recap {
+    title: Option<String>,
+    text: String,
+    activity: Option<TurnActivity>,
+}
+
+impl Recap {
+    fn of(progress: EphemeralProgress) -> Option<Self> {
+        let (title, text) = extract_thread_title(&progress.text);
+        let (_, text) = extract_user_reply(&text);
+        let text = text.trim().to_string();
+        let activity = settled(progress.activity);
+        let activity = (!activity.is_blank()).then_some(activity);
+        (!text.is_empty() || activity.is_some()).then_some(Self { title, text, activity })
+    }
 }
 
 fn publish_progress(
@@ -153,16 +121,11 @@ fn publish_progress(
     progress: EphemeralProgress,
     insert: impl FnOnce(&str, Option<&str>) -> Result<EphemeralMessage, DbError>,
 ) -> Option<String> {
-    let (title, text) = extract_thread_title(&progress.text);
-    let (_, text) = extract_user_reply(&text);
-    let activity = settled(progress.activity);
-    let activity = (!activity.is_blank()).then(|| serde_json::to_string(&activity).ok()).flatten();
-    if text.trim().is_empty() && activity.is_none() {
-        return None;
-    }
-    let message = insert(text.trim(), activity.as_deref()).ok()?;
+    let recap = Recap::of(progress)?;
+    let activity = recap.activity.and_then(|activity| serde_json::to_string(&activity).ok());
+    let message = insert(&recap.text, activity.as_deref()).ok()?;
     emit_assistant_message(app, room_id, message);
-    title.and_then(|title| apply_agent_title(app, db, room_id, &title))
+    recap.title.and_then(|title| apply_agent_title(app, db, room_id, &title))
 }
 
 // Ferramenta que ainda rodava não terminou: na conversa ela não pode seguir como em andamento.

@@ -17,7 +17,7 @@
     },
     "commands": {
       "send_request": {
-        "description": "Envia um pedido de texto a um agente de um projeto. Parâmetros: projectId, to, text; opcionais: itemId, channelId, attachments, steer (boolean para corrigir um turno ativo sem esperar o término), userAuthored (boolean; true só para texto digitado pelo usuário, que vira o pedido literal do card criado ou atualizado no turno). Também aceita worktreePath (opcional): worktree do projeto onde a conversa passa a rodar, inclusive nas delegações; string vazia volta à pasta padrão e ausente mantém a escolha atual.",
+        "description": "Envia um pedido de texto a um agente de um projeto. Parâmetros: projectId, to, text; opcionais: itemId, channelId, attachments, steer (boolean: se o destinatário estiver no meio de um turno no mesmo card ou canal, entrega a mensagem nesse turno, fechando o trecho já feito, e devolve steered; senão o pedido vai para a frente da fila), userAuthored (boolean; true só para texto digitado pelo usuário, que vira o pedido literal do card criado ou atualizado no turno). Também aceita worktreePath (opcional): worktree do projeto onde a conversa passa a rodar, inclusive nas delegações; string vazia volta à pasta padrão e ausente mantém a escolha atual.",
         "whenToUse": "Para enviar um pedido a um agente em nome do usuário. Exige o projeto e o agente destino; use depois de conferir o projeto com list_projects."
       },
       "answer_permission": {
@@ -69,7 +69,7 @@
         "whenToUse": "Para dispensar o erro de uma thread depois de tratá-lo."
       },
       "request_target": {
-        "description": "Diz qual instância do agente atenderia um pedido agora e se ela está ocupada. Parâmetros: projectId, to; opcional: itemId (o card fica com a instância que já o executa). Devolve { agent, busy }; busy true quer dizer que o pedido entraria na fila dessa instância.",
+        "description": "Diz qual instância do agente atenderia um pedido agora e se ela está ocupada. Parâmetros: projectId, to; opcionais: itemId, channelId. Devolve { agent, busy }. Se o destinatário ou uma réplica está em um turno na mesma conversa (o card de itemId; sem card, o canal de channelId, e sem ele o #geral), agent é quem está no turno e busy é true. Senão, agent é a instância que atenderia o pedido (o card fica com a que já o executa) e busy true quer dizer que ele entraria na fila dela.",
         "whenToUse": "Para decidir entre enviar já, corrigir o turno ativo (send_request com steer) ou deixar o pedido pendente na fila."
       },
       "list_queued_requests": {

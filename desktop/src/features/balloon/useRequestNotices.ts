@@ -3,10 +3,11 @@ import { t } from '../../i18n'
 import { useNavigation } from '../../shell/useNavigation'
 import { agentName } from '../team/agents'
 import { onEvent } from '../team/eventRegistry'
+import { useFeed } from '../team/useFeed'
 import { useQueueCard } from '../team/useQueueCard'
 import { useRequests, type SentRequestInfo } from '../team/useRequests'
 import type { BalloonItem } from './balloonTypes'
-import { afterAgentState, afterMessage, instanceFor, type TrackedRequest } from './requestProgress'
+import { afterAgentState, afterMessage, instanceFor, settleOnIdle, type TrackedRequest } from './requestProgress'
 import { useBalloons } from './useBalloons'
 
 const SENT_MEMORY_LIMIT = 20
@@ -21,6 +22,7 @@ const sentBalloonId = (id: number) => `request:sent:${id}`
 
 export const useRequestNotices = defineStore('requestNotices', () => {
   const balloons = useBalloons()
+  const feed = useFeed()
   const requests = useRequests()
   const navigation = useNavigation()
   const queueCard = useQueueCard()
@@ -108,18 +110,22 @@ export const useRequestNotices = defineStore('requestNotices', () => {
 
   onEvent('agent-state', (event) =>
     trackedWhere((info) => {
+      const settled = settleOnIdle(info.progress, event)
+      if (settled !== null) return { ...info, progress: settled }
       const phase = afterAgentState(info.progress, event)
       const instance = instanceFor(info.progress, event)
       if (phase === info.progress.phase && instance === info.progress.instance) return null
       return { ...info, progress: { ...info.progress, phase, instance } }
     }),
   )
-  onEvent('message', (message) =>
+  onEvent('message', (message) => {
+    const state = feed.stateOf(message.from)
+    const agentStillWorking = state === 'thinking' || state === 'sending'
     trackedWhere((info) => {
-      const progress = afterMessage(info.progress, message)
+      const progress = afterMessage(info.progress, message, { agentStillWorking })
       return progress === null ? null : { ...info, progress }
-    }),
-  )
+    })
+  })
 
   function markBackendQueued(id: number): void {
     const info = sent.get(id)

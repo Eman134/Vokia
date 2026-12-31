@@ -9,6 +9,7 @@ use crate::claude::{
 use crate::mcp::RelaySessionGuard;
 use crate::orchestrator::adapters::ConsoleSink;
 use crate::permissions::PermissionGate;
+use crate::steering::SteerInbox;
 
 use super::super::flavor::build_acp_mcp_servers;
 use super::super::transport::{AcpRpcError, TransportError};
@@ -39,6 +40,7 @@ pub async fn run_acp_prompt(
     message: &str,
     gate: Option<&PermissionGate<'_>>,
     console: Option<&ConsoleSink<'_>>,
+    mut inbox: Option<&mut SteerInbox>,
 ) -> Result<Reply, ClaudeError> {
     let ctx = PromptContext {
         access,
@@ -48,15 +50,9 @@ pub async fn run_acp_prompt(
     };
     let mut prompt_text = message.to_string();
 
-    // Se houver steers não lidos devolvidos à fila, anexa-os ao próximo prompt.
-    if !handle.unread_steers.is_empty() {
-        let steers = std::mem::take(&mut handle.unread_steers);
-        prompt_text = format!("{}\n\n{prompt_text}", steers.join("\n"));
-    }
-
     let mut recovered = false;
     loop {
-        match execute_single_prompt(handle, &prompt_text, ctx).await {
+        match execute_single_prompt(handle, &prompt_text, ctx, inbox.as_deref_mut()).await {
             Ok(reply) => return Ok(reply),
             Err(PromptFailure::LostSession(rpc)) if !recovered => {
                 recovered = true;
@@ -102,6 +98,7 @@ pub(super) async fn execute_single_prompt(
     handle: &mut AcpSessionHandle,
     prompt_text: &str,
     ctx: PromptContext<'_>,
+    inbox: Option<&mut SteerInbox>,
 ) -> Result<Reply, PromptFailure> {
     let params = json!({
         "sessionId": handle.session_id,
@@ -114,7 +111,7 @@ pub(super) async fn execute_single_prompt(
         terminal_rx,
         wait_done_rx,
     };
-    let prompt_result = drive_prompt(handle, &mut collector, &mut channels, params, ctx).await;
+    let prompt_result = drive_prompt(handle, &mut collector, &mut channels, params, ctx, inbox).await;
 
     // Drena notificações que chegaram imediatamente antes da resposta final do prompt.
     while let Some(msg) = handle.transport.try_recv_incoming() {

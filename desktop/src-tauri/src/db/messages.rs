@@ -8,6 +8,7 @@ use super::task_card_updates::clear_old_updates;
 use super::answered_history::clear_answered_history;
 use super::connection::Db;
 use super::error::DbError;
+use super::message_insert::{insert_message_row, MessageRow};
 
 const HISTORY_LIMIT: i64 = 500;
 const LIMIT_TEXT: &str = "Limite esgotado";
@@ -230,35 +231,23 @@ impl Db {
             .map(serde_json::to_string)
             .transpose()
             .map_err(|error| DbError::MessageActivityData(error.to_string()))?;
-        let channel_id = anchored_channel(channel_id, item_id);
         let mut conn = self.conn()?;
         let tx = conn.transaction()?;
-        let inserted = tx.execute(
-            "INSERT INTO messages(project_id, from_agent, to_agent, text, created_at, channel_id, item_id, activity, request_proposal, usage) \
-             SELECT id, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9, ?10 FROM projects WHERE id = ?1",
-            params![
+        insert_message_row(
+            &tx,
+            MessageRow {
                 project_id,
-                from.as_str(),
-                to.as_str(),
+                from: from.as_str(),
+                to: to.as_str(),
                 text,
-                time as i64,
-                channel_id,
+                time: time as i64,
+                channel_id: anchored_channel(channel_id, item_id),
                 item_id,
                 activity,
                 request_proposal,
-                usage
-            ],
+                usage,
+            },
         )?;
-        if inserted == 0 {
-            return Err(DbError::ProjectNotFound(project_id));
-        }
-        if let Some(card_id) = item_id {
-            let row_id = tx.last_insert_rowid();
-            tx.execute(
-                "UPDATE search_messages_fts SET item_id = ?2 WHERE rowid = ?1",
-                params![row_id, card_id],
-            )?;
-        }
         tx.commit()?;
         Ok(())
     }
