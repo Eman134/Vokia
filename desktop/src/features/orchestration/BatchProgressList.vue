@@ -27,6 +27,7 @@ interface BatchStepRow {
   agent: Agent
   name: string
   status: 'returned' | 'running' | 'pending'
+  visual?: AgentVisualState
 }
 
 function stepRows(batch: VokiaBatchProgress): BatchStepRow[] {
@@ -39,19 +40,15 @@ function stepRows(batch: VokiaBatchProgress): BatchStepRow[] {
       : runningSet.has(agent)
         ? 'running'
         : 'pending'
-    return {
-      agent,
-      name: roster.nameOf(agent),
-      status,
-    }
+    const name = roster.nameOf(agent)
+    const visual =
+      status === 'running'
+        ? (activeTurns.turns.find(
+            (entry) => entry.kind === 'project' && entry.projectId === batch.projectId && entry.agentId === agent,
+          )?.visualState ?? resolveAgentVisualState({ state: 'thinking', agentName: name }))
+        : undefined
+    return { agent, name, status, visual }
   })
-}
-
-function runningVisualOf(batch: VokiaBatchProgress, agent: Agent): AgentVisualState {
-  const turn = activeTurns.turns.find(
-    (entry) => entry.kind === 'project' && entry.projectId === batch.projectId && entry.agentId === agent,
-  )
-  return turn?.visualState ?? resolveAgentVisualState({ state: 'thinking', agentName: roster.nameOf(agent) })
 }
 
 function isComplete(batch: VokiaBatchProgress): boolean {
@@ -105,15 +102,15 @@ function isComplete(batch: VokiaBatchProgress): boolean {
             {{ t('orchestration.batch.returned') }}
           </span>
           <span
-            v-else-if="row.status === 'running'"
+            v-else-if="row.status === 'running' && row.visual"
             class="inline-flex shrink-0 items-center gap-1 text-tiny font-semibold text-accent"
           >
             <UiStateGlyph
-              :state="runningVisualOf(batch, row.agent).glyph"
-              :tone="runningVisualOf(batch, row.agent).tone"
-              :still="runningVisualOf(batch, row.agent).still"
-              :wait-done="runningVisualOf(batch, row.agent).waitDone"
-              :wait-total="runningVisualOf(batch, row.agent).waitTotal"
+              :state="row.visual.glyph"
+              :tone="row.visual.tone"
+              :still="row.visual.still"
+              :wait-done="row.visual.waitDone"
+              :wait-total="row.visual.waitTotal"
               :size="ROW_GLYPH_SIZE"
             />
             {{ t('orchestration.batch.running') }}

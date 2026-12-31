@@ -49,7 +49,7 @@ export const useActiveTurns = defineStore('activeTurns', () => {
     }
     const existing = textClocks.get(key)
     if (!existing || existing.text !== trimmed) {
-      const updated = now.value
+      const updated = Date.now()
       textClocks.set(key, { text: trimmed, lastTextAt: updated })
       return updated
     }
@@ -251,9 +251,10 @@ export const useActiveTurns = defineStore('activeTurns', () => {
   })
 
   watch(
-    () => turns.value.map((turn) => turn.key),
-    (activeKeys) => {
-      const activeSet = new Set(activeKeys)
+    () => turns.value.map((turn) => turn.key).join('\0'),
+    (joined, previous) => {
+      if (joined && !previous) now.value = Date.now()
+      const activeSet = new Set(joined ? joined.split('\0') : [])
       for (const key of textClocks.keys()) {
         if (!activeSet.has(key)) textClocks.delete(key)
       }

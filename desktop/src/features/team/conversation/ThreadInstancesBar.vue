@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { computed } from 'vue'
 import { useI18n } from 'vue-i18n'
 import UiStateGlyph from '../../../ui/UiStateGlyph.vue'
 import { useAgentControl } from '../../panel/useAgentControl'
@@ -26,30 +27,28 @@ const projects = useProjects()
 const activeTurns = useActiveTurns()
 const control = useAgentControl()
 
-function turnOf(participant: string) {
+const participantRows = computed(() => {
   const projectId = projects.selected?.id ?? null
-  return activeTurns.turns.find(
-    (entry) => entry.kind === 'project' && entry.projectId === projectId && entry.agentId === participant,
-  )
-}
-
-function visualStateOf(participant: string): AgentVisualState {
-  const turn = turnOf(participant)
-  if (turn?.visualState) return turn.visualState
-  return resolveAgentVisualState({
-    paused: control.isPaused(participant, projects.selected?.id ?? null),
-    state: feed.stateOf(participant),
-    agentName: agentName(participant),
-    activity: feed.liveActivityOf(participant),
+  return props.thread.participants.map((id) => {
+    const name = agentName(id)
+    const turn = activeTurns.turns.find(
+      (entry) => entry.kind === 'project' && entry.projectId === projectId && entry.agentId === id,
+    )
+    const visual: AgentVisualState =
+      turn?.visualState ??
+      resolveAgentVisualState({
+        paused: control.isPaused(id, projectId),
+        state: feed.stateOf(id),
+        agentName: name,
+        activity: feed.liveActivityOf(id),
+      })
+    const title =
+      visual.kind === 'idle'
+        ? name
+        : withAgentName(name, visual, turn?.stepLabel ?? resolveTurnStatusText(visual, t), ' · ')
+    return { id, name, visual, title }
   })
-}
-
-function participantTitle(participant: string): string {
-  const visual = visualStateOf(participant)
-  if (visual.kind === 'idle') return agentName(participant)
-  const text = turnOf(participant)?.stepLabel ?? resolveTurnStatusText(visual, t)
-  return withAgentName(agentName(participant), visual, text, ' · ')
-}
+})
 
 function show(filters: { agent?: string; subItemId?: string }): void {
   feed.showScreen({ kind: 'thread', itemId: props.thread.itemId, ...filters })
@@ -58,27 +57,27 @@ function show(filters: { agent?: string; subItemId?: string }): void {
 
 <template>
   <div class="z-20 flex shrink-0 flex-col gap-1.5 border-b border-line bg-surface px-4 py-2" :aria-label="t('team.threadPanelAria')" data-testid="thread-instances-bar">
-    <div v-if="thread.participants.length > 0" class="flex flex-wrap items-center gap-1.5">
+    <div v-if="participantRows.length > 0" class="flex flex-wrap items-center gap-1.5">
       <button type="button" :class="[PILL_CLASSES, !agent ? PILL_ACTIVE_CLASSES : ALL_IDLE_CLASSES]" @click="show({ subItemId })">
-        {{ t('team.allParticipants', { count: thread.participants.length }) }}
+        {{ t('team.allParticipants', { count: participantRows.length }) }}
       </button>
       <button
-        v-for="participant in thread.participants"
-        :key="participant"
+        v-for="row in participantRows"
+        :key="row.id"
         type="button"
-        :class="[PILL_CLASSES, agent === participant ? PILL_ACTIVE_CLASSES : PILL_IDLE_CLASSES]"
-        :title="participantTitle(participant)"
-        @click="show({ agent: participant, subItemId })"
+        :class="[PILL_CLASSES, agent === row.id ? PILL_ACTIVE_CLASSES : PILL_IDLE_CLASSES]"
+        :title="row.title"
+        @click="show({ agent: row.id, subItemId })"
       >
-        <AgentPortrait :who="participant" :size="PARTICIPANT_PORTRAIT_SIZE" />
-        <span>{{ agentName(participant) }}</span>
+        <AgentPortrait :who="row.id" :size="PARTICIPANT_PORTRAIT_SIZE" />
+        <span>{{ row.name }}</span>
         <UiStateGlyph
-          v-if="visualStateOf(participant).kind !== 'idle'"
-          :state="visualStateOf(participant).glyph"
-          :tone="visualStateOf(participant).tone"
-          :still="visualStateOf(participant).still"
-          :wait-done="visualStateOf(participant).waitDone"
-          :wait-total="visualStateOf(participant).waitTotal"
+          v-if="row.visual.kind !== 'idle'"
+          :state="row.visual.glyph"
+          :tone="row.visual.tone"
+          :still="row.visual.still"
+          :wait-done="row.visual.waitDone"
+          :wait-total="row.visual.waitTotal"
           :size="PARTICIPANT_GLYPH_SIZE"
         />
       </button>

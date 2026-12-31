@@ -180,6 +180,7 @@ pub(super) async fn on_flow_end(
     }
     if !automatic {
         db.advance_card(project_id, item_id, "In review")?;
+        super::flow::clear_obsolete_card_wakes(app, state, project_id, item_id);
         return emit_backlog_changed(app, project_id);
     }
     if matches!(check, FinalCheck::Passed { .. }) {
@@ -213,6 +214,7 @@ pub(super) async fn on_flow_end(
         FinalCheck::Passed { met, total } => {
             db.advance_card(project_id, item_id, "In review")?;
             db.close_card(project_id, item_id, CLOSED_BY_AUTOMATIC)?;
+            super::flow::clear_obsolete_card_wakes(app, state, project_id, item_id);
             let met = met.to_string();
             let total = total.to_string();
             let text = i18n::format(
@@ -226,6 +228,7 @@ pub(super) async fn on_flow_end(
         }
         FinalCheck::Failed(reasons) if reasons == [NO_CRITERIA] => {
             db.advance_card(project_id, item_id, "In review")?;
+            super::flow::clear_obsolete_card_wakes(app, state, project_id, item_id);
             emit_backlog_changed(app, project_id)?;
             open_manual_validation(
                 app,
@@ -279,6 +282,7 @@ fn handle_auto_validation_failure(
     if item.auto_attempts + 1 >= AUTO_VALIDATION_MAX_ATTEMPTS {
         if item.column.as_deref() != Some("In review") {
             db.advance_card(project_id, &item.id, "In review")?;
+            super::flow::clear_obsolete_card_wakes(app, state, project_id, &item.id);
             emit_backlog_changed(app, project_id)?;
         }
         let note = format!("Validação automática: {motive}.");

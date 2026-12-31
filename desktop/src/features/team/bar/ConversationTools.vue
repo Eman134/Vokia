@@ -21,26 +21,31 @@ const feed = useFeed()
 const workHub = useWorkHub()
 const sidebarThreads = useSidebarThreads()
 
+interface QuickEntryRow {
+  entry: SidebarEntry
+  status: SidebarEntryStatus | null
+  title: string
+}
+
 // Mostra as 3 threads com atividade mais recente (seja do usuário ou do agente, card ou conversa livre).
-const quickEntries = computed<SidebarEntry[]>(() =>
+const quickEntries = computed<QuickEntryRow[]>(() =>
   sidebarThreads.entries
     .filter((entry) => entry.status !== 'done')
     .sort((a, b) => b.lastActivityAt - a.lastActivityAt)
-    .slice(0, QUICK_THREADS_LIMIT),
+    .slice(0, QUICK_THREADS_LIMIT)
+    .map((entry) => {
+      const status = sidebarThreads.statusOf(entry)
+      return {
+        entry,
+        status,
+        title: status ? `${entry.title} · ${status.text}` : entry.title,
+      }
+    }),
 )
 
 const generalOpen = computed(
   () => navigation.conversationOpen && feed.screen.kind === 'channel' && feed.screen.channel === GENERAL_CHANNEL_NAME,
 )
-
-function statusFor(entry: SidebarEntry): SidebarEntryStatus | null {
-  return sidebarThreads.statusOf(entry)
-}
-
-function titleFor(entry: SidebarEntry): string {
-  const status = statusFor(entry)
-  return status ? `${entry.title} · ${status.text}` : entry.title
-}
 
 function openGeneral(): void {
   holdBarExpanded()
@@ -69,28 +74,28 @@ function openEntry(entry: SidebarEntry): void {
       <span class="mx-0.5 h-4 w-px shrink-0 bg-line max-md:hidden" aria-hidden="true" />
       <div class="hidden min-w-0 items-center gap-1 overflow-hidden md:flex">
         <button
-          v-for="entry in quickEntries"
-          :key="entry.key"
+          v-for="row in quickEntries"
+          :key="row.entry.key"
           type="button"
           class="inline-flex h-7 max-w-36 min-w-14 shrink cursor-pointer items-center gap-1.5 rounded-full border px-2.5 text-tiny font-medium transition-colors"
           :class="
-            entry.current
+            row.entry.current
               ? 'border-ink/25 bg-surface-2 text-ink shadow-seg'
-              : entry.unread
+              : row.entry.unread
                 ? 'border-accent/40 bg-surface text-ink font-semibold hover:bg-hover'
                 : 'border-line/70 bg-surface/70 text-muted hover:bg-hover hover:text-ink'
           "
-          :title="titleFor(entry)"
-          @click="openEntry(entry)"
+          :title="row.title"
+          @click="openEntry(row.entry)"
         >
-          <UiUnreadPing v-if="entry.unread && !statusFor(entry)" :label="t('sidebar.unread')" />
+          <UiUnreadPing v-if="row.entry.unread && !row.status" :label="t('sidebar.unread')" />
           <UiStateGlyph
-            v-else-if="statusFor(entry)"
-            :state="statusFor(entry)!.visual.glyph"
-            :tone="statusFor(entry)!.visual.tone"
-            :still="statusFor(entry)!.visual.still"
-            :wait-done="statusFor(entry)!.visual.waitDone"
-            :wait-total="statusFor(entry)!.visual.waitTotal"
+            v-else-if="row.status"
+            :state="row.status.visual.glyph"
+            :tone="row.status.visual.tone"
+            :still="row.status.visual.still"
+            :wait-done="row.status.visual.waitDone"
+            :wait-total="row.status.visual.waitTotal"
             :size="QUICK_GLYPH_SIZE"
           />
           <span
@@ -98,7 +103,7 @@ function openEntry(entry: SidebarEntry): void {
             class="size-1.5 shrink-0 rounded-full bg-muted/60"
             aria-hidden="true"
           />
-          <span class="truncate">{{ entry.title }}</span>
+          <span class="truncate">{{ row.entry.title }}</span>
         </button>
       </div>
     </template>

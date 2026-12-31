@@ -84,7 +84,7 @@ pub(crate) use flow::answer_decision;
 pub(crate) use flow::is_project_worktree;
 pub use shutdown::graceful_shutdown;
 pub(crate) use flow::{
-    handle_request_from, publish_plan_stage_change, schedule_done_cleanup,
+    clear_obsolete_card_wakes, handle_request_from, publish_plan_stage_change, schedule_done_cleanup,
     spawn_dead_worktree_sweeper, spawn_delegation_watchdog,
 };
 pub(crate) use memory_review::{

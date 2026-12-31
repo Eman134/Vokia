@@ -5,7 +5,7 @@ use rusqlite::Connection;
 use super::{backup_path, latest_version, BASE_SCHEMA, BASE_VERSION, HISTORY_RETENTION_DAYS, MIGRATIONS, MS_PER_DAY};
 use crate::db::{Db, DbError};
 
-const LIVE_SEGMENTS_VERSION: i64 = 6;
+const LIVE_SEGMENTS_VERSION: i64 = 7;
 
 fn fresh_dir(name: &str) -> PathBuf {
     let dir = crate::test_dirs::temp_dir().join(format!("vokia-migr-{name}-{}", std::process::id()));

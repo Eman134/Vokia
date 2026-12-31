@@ -11,6 +11,7 @@ import type { Project } from '../../projects/projectsApi'
 import { useProjects } from '../../projects/useProjects'
 import { pickPrimaryTurn } from '../../team/activeTurnsModel'
 import {
+  pickHighestPrecedenceVisualState,
   resolveAgentVisualState,
   resolveTurnStatusText,
   type AgentVisualState,
@@ -295,9 +296,10 @@ export const useSidebarThreads = defineStore('sidebarThreads', () => {
         turn.visualState,
     )
     const primary = pickPrimaryTurn(threadTurns)
-    if (primary?.visualState) {
-      return { visual: primary.visualState, text: primary.stepLabel ?? resolveTurnStatusText(primary.visualState, t) }
-    }
+    const primaryStatus = primary?.visualState
+      ? { visual: primary.visualState, text: primary.stepLabel ?? resolveTurnStatusText(primary.visualState, t) }
+      : null
+    let needsYouStatus: { visual: AgentVisualState; text: string } | null = null
     if (entry.needsYou) {
       const perm = feed.permissions.find(
         (permission) =>
@@ -318,9 +320,13 @@ export const useSidebarThreads = defineStore('sidebarThreads', () => {
       const visual = perm
         ? resolveAgentVisualState({ state: 'waiting', needsPermission: true, agentName: roster.nameOf(perm.agent) })
         : resolveAgentVisualState({ state: 'waiting', needsDecision: true, decisionKind: dec?.kind })
-      return { visual, text: resolveTurnStatusText(visual, t) }
+      needsYouStatus = { visual, text: resolveTurnStatusText(visual, t) }
     }
-    return null
+    if (primaryStatus && needsYouStatus) {
+      const winner = pickHighestPrecedenceVisualState([primaryStatus.visual, needsYouStatus.visual])
+      return winner === needsYouStatus.visual ? needsYouStatus : primaryStatus
+    }
+    return primaryStatus ?? needsYouStatus
   }
 
   function visualStateOf(entry: SidebarEntry): AgentVisualState | null {

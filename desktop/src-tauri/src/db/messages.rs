@@ -108,32 +108,20 @@ impl Db {
         .map_err(Into::into)
     }
 
-    pub fn last_card_reply(&self, project_id: i64, item_id: &str) -> Result<Option<String>, DbError> {
-        Ok(self
-            .conn()?
-            .query_row(
-                "SELECT text FROM messages WHERE project_id = ?1 AND item_id = ?2 AND from_agent <> 'user' \
-                 AND to_agent = 'user' AND trim(text) <> '' ORDER BY id DESC LIMIT 1",
-                params![project_id, item_id],
-                |row| row.get(0),
-            )
-            .optional()?)
-    }
-
     pub fn last_card_reply_by_agent(
         &self,
         project_id: i64,
         item_id: &str,
         agent_base: &str,
     ) -> Result<Option<String>, DbError> {
-        let replica_pattern = format!("{agent_base}#%");
+        let replica_prefix = format!("{agent_base}#");
         Ok(self
             .conn()?
             .query_row(
                 "SELECT text FROM messages WHERE project_id = ?1 AND item_id = ?2 \
-                 AND (from_agent = ?3 OR from_agent LIKE ?4) \
+                 AND (from_agent = ?3 OR instr(from_agent, ?4) = 1) \
                  AND to_agent = 'user' AND trim(text) <> '' ORDER BY id DESC LIMIT 1",
-                params![project_id, item_id, agent_base, replica_pattern],
+                params![project_id, item_id, agent_base, replica_prefix],
                 |row| row.get(0),
             )
             .optional()?)

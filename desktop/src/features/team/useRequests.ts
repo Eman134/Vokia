@@ -242,10 +242,10 @@ export const useRequests = defineStore('requests', () => {
       return true
     }
 
+    const target = await requestTarget(projectId, recipient, itemId, channelId).catch(() => null)
     const paused = control.isPaused(recipient, projectId)
     const waitingBefore = runner.waitingCountBefore(projectId, recipient, itemId, channelId)
     const runningHere = runner.hasRunningLane(projectId, recipient, itemId, channelId)
-    const target = await requestTarget(projectId, recipient, itemId, channelId).catch(() => null)
     const targetBusy = (target?.busy ?? false) && !runningHere
     const ahead = paused ? null : (runningHere ? 1 : 0) + waitingBefore + (targetBusy ? 1 : 0)
     // Agente livre e sem fila na frente: envia direto (mesmo comportamento do compositor da thread).

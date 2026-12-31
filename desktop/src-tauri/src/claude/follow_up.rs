@@ -14,20 +14,21 @@ type Finished = (CliResponse, Option<RateLimits>);
 
 #[derive(Default)]
 pub(super) struct FollowUp {
-    unanswered: bool,
+    unanswered: usize,
     held: Option<Finished>,
     started: bool,
 }
 
 impl FollowUp {
     pub(super) fn steered(&mut self) {
-        self.unanswered = true;
+        self.unanswered = self.unanswered.saturating_add(1);
     }
 
     // O agente responde a mensagem recebida dentro da marca pedida no prompt de steering.
     pub(super) fn read_text(&mut self, text: &str) {
-        if text.contains(REPLY_TAG) {
-            self.unanswered = false;
+        let replies = text.matches(REPLY_TAG).count();
+        if replies > 0 {
+            self.unanswered = self.unanswered.saturating_sub(replies);
         }
     }
 
@@ -52,10 +53,10 @@ impl FollowUp {
             Some((earlier, earlier_limits)) => (earlier.followed_by(response), limits.or(earlier_limits)),
             None => (response, limits),
         };
-        if !self.unanswered || finished.0.failed() {
+        if self.unanswered == 0 || finished.0.failed() {
             return Some(finished);
         }
-        self.unanswered = false;
+        self.unanswered = 0;
         self.started = false;
         self.held = Some(finished);
         None

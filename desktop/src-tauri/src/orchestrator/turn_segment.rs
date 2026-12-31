@@ -70,14 +70,16 @@ pub(super) fn extract_user_reply(raw: &str) -> (Option<String>, String) {
 
 // O Codex devolve no fim o texto do turno inteiro; compara sem os espaços porque ele separa os blocos de outro jeito.
 fn after_posted<'t>(text: &'t str, posted: &str) -> &'t str {
+    if posted.trim().is_empty() {
+        return text;
+    }
     let mut rest = text.chars();
     for expected in posted.chars().filter(|c| !c.is_whitespace()) {
         if rest.by_ref().find(|c| !c.is_whitespace()) != Some(expected) {
             return text;
         }
     }
-    let rest = rest.as_str().trim_start();
-    if rest.is_empty() { text } else { rest }
+    rest.as_str().trim_start()
 }
 
 // O que os trechos anteriores já levaram para a conversa; a CLI continua mandando o turno acumulado.

@@ -212,6 +212,7 @@ const layoutKey = computed(() =>
   ].join('|'),
 )
 const pillShapeClasses = computed(() => {
+  if (voiceCall.target !== null) return PILL_CLASSES
   if (ultraExpanded.value) return PILL_ULTRA_CLASSES
   return inlinePermission.value ? PILL_WRAPPING_CLASSES : PILL_CLASSES
 })

@@ -35,7 +35,7 @@ fn remove_flow_jobs(app: &AppHandle, ids: Vec<i64>) {
 
 // Quando um card vai para revisão ou é concluído, avisos internos antigos de delegação na fila não devem
 // acordar o líder de novo em turnos redundantes; pedidos escritos pelo usuário permanecem intactos.
-pub(in crate::orchestrator) fn clear_obsolete_card_wakes(
+pub(crate) fn clear_obsolete_card_wakes(
     app: &AppHandle,
     state: &AppState,
     project_id: i64,
@@ -47,12 +47,28 @@ pub(in crate::orchestrator) fn clear_obsolete_card_wakes(
         flow.take_deferred_wakes(|pid, wake| {
             pid == project_id && !wake.feedback && wake.item_id.as_deref() == Some(item_id)
         });
-        flow.held_requests.retain(|request| {
-            !(request.project_id == project_id
-                && request.context.item_id.as_deref() == Some(item_id)
-                && request.context.silent
-                && !request.context.user_authored)
-        });
+        let (removed_held, kept_held): (Vec<_>, Vec<_>) = std::mem::take(&mut flow.held_requests)
+            .into_iter()
+            .partition(|request| {
+                request.project_id == project_id
+                    && request.context.item_id.as_deref() == Some(item_id)
+                    && request.context.silent
+                    && !request.context.user_authored
+                    && !request.context.feedback
+            });
+        flow.held_requests = kept_held;
+        for request in removed_held {
+            if let Some(run_id) = request.context.run_id {
+                upsert_deferred(
+                    &mut settlements,
+                    DeferredSettlement {
+                        run_id,
+                        project_id,
+                        outcome: RequestOutcome::Finished,
+                    },
+                );
+            }
+        }
         for (key, deque) in flow.pending.iter_mut() {
             if key.project_id != project_id {
                 continue;

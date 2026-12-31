@@ -273,13 +273,14 @@ export function createRequestQueueRunner(deps: RunnerDeps) {
     const lane = laneOf(request)
     clearDelayTimer(lane)
     clearRecheckTimer(lane)
-    drainingLanes.add(lane)
+    const ownsLane = !steer && !drainingLanes.has(lane)
+    if (ownsLane) drainingLanes.add(lane)
     inFlightIds.add(request.id)
-    inFlightByLane.set(lane, request)
+    if (!steer) inFlightByLane.set(lane, request)
     void dispatch(request, steer).finally(() => {
-      drainingLanes.delete(lane)
+      if (ownsLane) drainingLanes.delete(lane)
       inFlightIds.delete(request.id)
-      if (inFlightByLane.get(lane)?.id === request.id) {
+      if (!steer && inFlightByLane.get(lane)?.id === request.id) {
         inFlightByLane.delete(lane)
       }
       void drain()

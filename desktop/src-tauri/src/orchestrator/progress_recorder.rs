@@ -115,12 +115,51 @@ impl ProgressRecorder {
         let recorder = self.clone();
         tauri::async_runtime::spawn(async move {
             tokio::time::sleep(SAVE_INTERVAL).await;
-            let mut state = recorder.lock();
-            state.save_scheduled = false;
-            if !state.closed {
-                recorder.save(&mut state);
+            let snapshot = {
+                let mut state = recorder.lock();
+                state.save_scheduled = false;
+                if state.closed {
+                    None
+                } else {
+                    Some((state.row, state.progress.clone()))
+                }
+            };
+            let Some((row, progress)) = snapshot else {
+                return;
+            };
+            let worker = recorder.clone();
+            if let Ok(Some(next_row)) = tauri::async_runtime::spawn_blocking(move || {
+                worker.write_snapshot(row, &progress)
+            })
+            .await
+            {
+                let mut state = recorder.lock();
+                if !state.closed && state.row == row {
+                    state.row = next_row;
+                }
             }
         });
+    }
+
+    fn write_snapshot(&self, row: Option<i64>, progress: &EphemeralProgress) -> Option<Option<i64>> {
+        let db_state = self.app.state::<DbState>();
+        let db = db_state.db()?;
+        match &*self.target {
+            ProgressTarget::Room(room_id) => {
+                let _ = db.save_ephemeral_progress(room_id, progress);
+                None
+            }
+            ProgressTarget::Conversation(place) => {
+                if !progress.text.trim().is_empty() || !progress.activity.is_blank() {
+                    db.save_live_segment(row, place, progress).ok().map(Some)
+                } else if let Some(existing) = row {
+                    let _ = db.delete_live_segment(existing);
+                    Some(None)
+                } else {
+                    None
+                }
+            }
+        }
     }
 
     fn save(&self, state: &mut RecorderState) {

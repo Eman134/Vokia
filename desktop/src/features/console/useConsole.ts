@@ -107,7 +107,8 @@ export const useConsole = defineStore('console', () => {
       merge(key, pending)
     }
     const current = entries.value[key] ?? []
-    const nextSeq = current.length > 0 ? current[current.length - 1]!.seq + 1 : 0
+    // Usa seq fracionário para nunca colidir com o próximo seq inteiro vindo do backend.
+    const nextSeq = current.length > 0 ? current[current.length - 1]!.seq + 0.001 : 0.001
     merge(key, [{ seq: nextSeq, kind: 'start', text: '', time: Date.now() }])
   }
 

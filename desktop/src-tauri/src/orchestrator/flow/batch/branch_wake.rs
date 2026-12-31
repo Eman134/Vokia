@@ -38,7 +38,6 @@ pub(super) fn wake_for_branch_completion(
                 db.last_card_reply_by_agent(key.project_id, item, worker_base.as_str())
                     .ok()
                     .flatten()
-                    .or_else(|| db.last_card_reply(key.project_id, item).ok().flatten())
             })
         })
         .flatten();

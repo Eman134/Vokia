@@ -144,6 +144,12 @@ pub(crate) fn accept_card_review_exec(
         &[("id", &args.item_id)],
     );
     let _ = db.add_card_activity(args.project_id, &args.item_id, &note);
+    crate::orchestrator::clear_obsolete_card_wakes(
+        app,
+        &app.state::<crate::state::AppState>(),
+        args.project_id,
+        &args.item_id,
+    );
     crate::orchestrator::schedule_done_cleanup(app, args.project_id, &args.item_id);
     let _ = crate::orchestrator::emit_backlog_changed(app, args.project_id);
     Ok(())

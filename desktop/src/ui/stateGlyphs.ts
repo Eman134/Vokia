@@ -217,7 +217,7 @@ export function buildWaitTeamGlyph(done: number, total: number): WaitTeamGlyphRe
   }
   const count = Math.min(WAIT_SATELLITES.length, safeTotal)
   const returned = safeTotal > WAIT_SATELLITES.length
-    ? Math.round((safeDone / safeTotal) * WAIT_SATELLITES.length)
+    ? Math.min(count - 1, Math.round((safeDone / safeTotal) * count))
     : safeDone
   const satellites = WAIT_SATELLITES.slice(0, count)
     .map(([x, y], index) => {

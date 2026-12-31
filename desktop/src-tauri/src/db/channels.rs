@@ -299,6 +299,10 @@ impl Db {
             "UPDATE orch_runs SET channel_id = NULL WHERE project_id = ?1 AND channel_id = ?2",
             params![project_id, id],
         )?;
+        tx.execute(
+            "UPDATE live_segments SET channel_id = NULL WHERE project_id = ?1 AND channel_id = ?2 AND NULLIF(item_id, '') IS NULL",
+            params![project_id, id],
+        )?;
         let scope = ClearConversationScope {
             kind: Some("channel".to_string()),
             channel_id: Some(id),

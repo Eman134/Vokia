@@ -42,9 +42,11 @@ pub fn validate_agent_models(app: AppHandle) -> Result<Vec<InvalidAgentModel>, S
     let mut invalid = Vec::new();
     for agent in &listing.agents {
         invalid.extend(invalid_model(agent, &agent.cli, &agent.model, &providers));
-        if let Some(target) = &agent.economy_model {
-            let model = target.model.as_deref().unwrap_or_default();
-            invalid.extend(invalid_model(agent, &target.cli, model, &providers));
+        if !agent.follow_default_llm {
+            if let Some(target) = &agent.economy_model {
+                let model = target.model.as_deref().unwrap_or_default();
+                invalid.extend(invalid_model(agent, &target.cli, model, &providers));
+            }
         }
     }
     Ok(invalid)

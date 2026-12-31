@@ -146,7 +146,9 @@ impl AgentProfile {
     }
 
     pub fn uses_provider(&self, id: &str) -> bool {
-        self.cli == id || self.economy_model.as_ref().is_some_and(|target| target.cli == id)
+        self.cli == id
+            || (!self.follow_default_llm
+                && self.economy_model.as_ref().is_some_and(|target| target.cli == id))
     }
 
     pub fn has_own_llm(&self) -> bool {
