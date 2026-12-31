@@ -37,7 +37,7 @@ const INPUT_ERROR_BORDER_CLASSES = CONTROL_ERROR_BORDER_CLASSES
         mono ? INPUT_MONO_CLASSES : INPUT_TEXT_CLASSES,
         error ? INPUT_ERROR_BORDER_CLASSES : INPUT_BORDER_CLASSES,
       ]"
-      :aria-invalid="Boolean(error)"
+      :aria-invalid="Boolean(error) || undefined"
     />
     <span v-if="error" role="alert" class="text-small text-danger">{{ error }}</span>
     <span v-else-if="description" class="text-pretty text-meta text-muted">{{ description }}</span>

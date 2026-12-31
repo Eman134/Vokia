@@ -13,13 +13,13 @@ const props = withDefaults(
 const emit = defineEmits<{ press: [] }>()
 
 const BASE_CLASSES =
-  `group relative inline-flex min-h-7 min-w-0 max-w-full cursor-pointer items-center rounded-full px-3 py-1 text-left text-label font-medium wrap-break-word ${INK_FOCUS_CLASSES}`
+  `group relative inline-flex min-h-7 min-w-0 max-w-full cursor-pointer items-center rounded-full px-3 text-left text-label font-medium wrap-break-word ${INK_FOCUS_CLASSES}`
 const OPTION_CLASSES: Record<'selected' | 'unselected', string> = {
-  selected: 'bg-surface-2 text-ink',
-  unselected: 'bg-surface-2 text-muted hover:text-ink',
+  selected: 'pt-1 pb-2 bg-surface-2 text-ink',
+  unselected: 'pt-1 pb-2 bg-surface-2 text-muted hover:text-ink',
 }
-const ADD_CLASSES = 'border border-dashed border-line text-muted hover:border-faint hover:text-ink'
-const MARK_CLASSES = 'absolute bottom-0.5 left-3.5 h-1.5 w-[calc(100%-1.75rem)] text-ink-pen'
+const ADD_CLASSES = 'py-1 border border-dashed border-line text-muted hover:border-faint hover:text-ink'
+const MARK_CLASSES = 'absolute bottom-0.5 left-3.5 h-1 w-[calc(100%-1.75rem)] text-ink-pen'
 </script>
 
 <template>
