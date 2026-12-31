@@ -786,7 +786,7 @@
     "criteriaHeading": "Criteria",
     "planHeading": "Plan",
     "threadNote": "Card: {itemId}. Reply and notify in this thread, always citing the card id.",
-    "runClosing": "Notify Ember when starting and finishing.",
+    "runClosing": "Notify Ember when starting and finishing via delegate with notify: true; do not post in channels.",
     "resumeVerificationNote": "Resume and stage verification: check the actual state in the worktree/repository and the criteria above; validate what is already implemented (including pending stages already ahead), mark verified criteria, and proceed only with the remaining work until finished and submitted for review.",
     "soloInstruction": "Execution mode: End to end (solo agent). You alone are responsible for implementing, testing and finishing this task end to end — do NOT delegate implementation stages to other agents. If you want a second opinion, quick discussion or a specific review from colleagues, consult them explicitly as observers/reviewers (via delegate with kind=\"revisar\" or kind=\"pesquisar\", asking only for an objective opinion without editing files).",
     "teamInstruction": "Execution mode: Flow. Orchestrate and delegate the stages to the flow agents according to the plan and the orchestration map.",

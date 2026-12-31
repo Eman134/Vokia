@@ -24,6 +24,7 @@
       "emptyMessage": "O texto da mensagem não pode ser vazio.",
       "channelNotFound": "O canal #{name} não existe neste projeto.",
       "notMember": "Você não é membro deste canal.",
+      "cardSession": "Uma sessão de card não posta em canal. Responda na thread do card ou use delegate com notify: true.",
       "invalidName": "Nome de canal inválido: use de 2 a 32 letras minúsculas, números ou hífen.",
       "generalExists": "O canal #geral já existe.",
       "posted": "Mensagem gravada no canal {name}.",

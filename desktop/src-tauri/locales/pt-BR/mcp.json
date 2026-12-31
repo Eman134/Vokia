@@ -84,7 +84,7 @@
       "description": "Lista passagens recentes entre agentes."
     },
     "post_channel_message": {
-      "description": "Posta mensagem em canal membro."
+      "description": "Posta mensagem em canal membro; não em sessão de card."
     },
     "memory_graph_query": {
       "description": "Consulta grafo de memória (2 saltos) por query/task."
