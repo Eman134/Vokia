@@ -369,6 +369,7 @@ pub(crate) fn submit_card_for_review(
         db.advance_card(project_id, &item.id, "In review")?;
         emit_backlog_changed(app, project_id)?;
     }
+    super::flow::clear_obsolete_card_wakes(app, state, project_id, &item.id);
     open_manual_validation(app, state, leader, project_id, &item, note)
 }
 
@@ -486,6 +487,7 @@ pub(super) fn conclude_card(
         .map_err(|error| FlowError::DatabaseUnavailable(error.to_string()))?;
     db.close_card(project_id, item_id, CLOSED_BY_USER)?;
     db.add_card_activity(project_id, item_id, &format!("Usuário concluiu {item_id}."))?;
+    super::flow::clear_obsolete_card_wakes(app, &app.state::<AppState>(), project_id, item_id);
     super::flow::schedule_done_cleanup(app, project_id, item_id);
     emit_backlog_changed(app, project_id)
 }

@@ -32,6 +32,56 @@ fn remove_flow_jobs(app: &AppHandle, ids: Vec<i64>) {
     }
 }
 
+// Quando um card vai para revisão ou é concluído, avisos internos antigos de delegação na fila não devem
+// acordar o líder de novo em turnos redundantes; pedidos escritos pelo usuário permanecem intactos.
+pub(in crate::orchestrator) fn clear_obsolete_card_wakes(
+    app: &AppHandle,
+    state: &AppState,
+    project_id: i64,
+    item_id: &str,
+) {
+    let mut removed_db_ids = Vec::new();
+    let mut settlements = Vec::new();
+    if let Ok(mut flow) = state.flow.lock() {
+        flow.take_deferred_wakes(|pid, wake| {
+            pid == project_id && !wake.feedback && wake.item_id.as_deref() == Some(item_id)
+        });
+        flow.held_requests.retain(|request| {
+            !(request.project_id == project_id
+                && request.context.item_id.as_deref() == Some(item_id)
+                && request.context.silent
+                && !request.context.user_authored)
+        });
+        for (key, deque) in flow.pending.iter_mut() {
+            if key.project_id != project_id {
+                continue;
+            }
+            let (removed, kept) = std::mem::take(deque).into_iter().partition::<Vec<_>, _>(|job| {
+                job.context.item_id.as_deref() == Some(item_id)
+                    && job.context.silent
+                    && !job.context.user_authored
+                    && !job.context.feedback
+            });
+            *deque = kept.into_iter().collect();
+            for job in removed {
+                removed_db_ids.extend(job.db_id);
+                if let Some(run_id) = job.context.run_id {
+                    upsert_deferred(
+                        &mut settlements,
+                        DeferredSettlement {
+                            run_id,
+                            project_id,
+                            outcome: RequestOutcome::Finished,
+                        },
+                    );
+                }
+            }
+        }
+    }
+    remove_flow_jobs(app, removed_db_ids);
+    let _ = emit_settlements(app, settlements);
+}
+
 pub(super) fn abandon_pre_flow(
     app: &AppHandle,
     state: &AppState,

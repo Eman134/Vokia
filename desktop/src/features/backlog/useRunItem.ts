@@ -72,7 +72,6 @@ export function buildRunPrompt(
     }
   }
   if (planText) sections.push(`${tr('runItem.planHeading')}:\n${planForExecution(planText)}`)
-  sections.push(tr('runItem.runClosing'))
   return sections.join('\n\n')
 }
 

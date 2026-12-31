@@ -60,6 +60,7 @@ test('buildRunPrompt cita o id do card e preserva o título lido por runTitleOf'
   const prompt = buildRunPrompt({ id: 'item-29', title: 'Minha task' }, '')
   assert.ok(prompt.includes('item-29'))
   assert.equal(runTitleOf(prompt), 'Minha task')
+  assert.ok(!prompt.includes('Avise Ember') && !prompt.includes('Notify Ember'))
 })
 
 const failed = results.filter((r) => !r.passed)
