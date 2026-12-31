@@ -694,11 +694,11 @@
       },
       "create_agent": {
         "description": "Creates an agent.",
-        "whenToUse": "To create a new agent (draft accepts cli, model, modelTier, reasoningEffort, followDefaultLlm, fallback, title, description, chatColor, extraDirs, notificationMode, backupMode); the role must exist: pass roleId (see role_list; it wins over role, the name) and the provider must be configured. modelTier (basic|intermediate|advanced) is required with followDefaultLlm true, the default."
+        "whenToUse": "To create a new agent (draft accepts cli, model, modelTier, reasoningEffort, followDefaultLlm, fallback, economyModel, title, description, chatColor, extraDirs, notificationMode, backupMode; economyModel {cli, modelTier, model, reasoningEffort} is the Economic-mode model of an agent with its own model (followDefaultLlm false), absent or null keeps the same one); the role must exist: pass roleId (see role_list; it wins over role, the name) and the provider must be configured. modelTier (basic|intermediate|advanced) is required with followDefaultLlm true, the default."
       },
       "update_agent": {
         "description": "Updates an agent.",
-        "whenToUse": "To update name, role (roleId), provider, model, reasoningEffort, title, description, chatColor, extraDirs, notificationMode, or backupMode of an existing agent. The draft replaces the whole profile; modelTier (basic|intermediate|advanced) is required with followDefaultLlm true, the default."
+        "whenToUse": "To update name, role (roleId), provider, model, reasoningEffort, title, description, chatColor, extraDirs, notificationMode, backupMode, or economyModel ({cli, modelTier, model, reasoningEffort}, the Economic-mode model when followDefaultLlm is false; absent or null keeps the same one) of an existing agent. The draft replaces the whole profile; modelTier (basic|intermediate|advanced) is required with followDefaultLlm true, the default."
       },
       "delete_agent": {
         "description": "Deletes an agent.",
@@ -725,7 +725,7 @@
         "whenToUse": "To clear all temporary LLM overrides at once."
       },
       "update_builtin_llm": {
-        "description": "Updates the LLM of a built-in agent. Parameters: agent (\"ember\"|\"advisor\"), cli, modelTier, model, reasoningEffort, fallback, followDefaultLlm (true, the default, follows the primary provider and requires modelTier basic|intermediate|advanced).",
+        "description": "Updates the LLM of a built-in agent. Parameters: agent (\"ember\"|\"advisor\"), cli, modelTier, model, reasoningEffort, fallback, followDefaultLlm (true, the default, follows the primary provider and requires modelTier basic|intermediate|advanced), economyModel ({cli, modelTier, model, reasoningEffort}, the Economic-mode model when followDefaultLlm is false; absent or null keeps the same one). The call replaces the whole configuration.",
         "whenToUse": "To change Ember's or Advisor's LLM and fallback list; Ember requires a provider with tools."
       },
       "role_list": {
@@ -1234,6 +1234,7 @@
       "reasoningEffort": "Reasoning effort (low, medium, high, max)",
       "builtinAgent": "Built-in agent: ember or advisor",
       "followDefaultLlm": "true follows the primary provider; false uses the selected provider and model",
+      "economyModel": "Economic-mode model when followDefaultLlm is false; absent or null keeps the same one",
       "providerIdRequired": "Registered provider ID",
       "modelTierOptional": "basic | intermediate | advanced (optional)",
       "modelIdOptional": "Explicit model ID (optional)",

@@ -13,6 +13,7 @@ import { useOrchestration } from '../../orchestration/useOrchestration'
 import { DEFAULT_MODEL_TIER, type AgentProfile, type ModelTier } from '../../team/teamApi'
 import { useUsageAnalytics } from '../../usage/useUsageAnalytics'
 import { EFFORT_LEVEL_OPTIONS } from '../agentFormCopy'
+import AgentEconomyModelField from '../AgentEconomyModelField.vue'
 import AgentSettingsRow from '../AgentSettingsRow.vue'
 import type { AgentSubpanelId } from '../AgentSettingsSubpanel.vue'
 import { isPinnedAgent } from '../agentSections'
@@ -31,6 +32,7 @@ const props = defineProps<{ agent: AgentProfile; editing: AgentEditing; summarie
 const emit = defineEmits<{
   subpanel: [id: AgentSubpanelId, event: MouseEvent]
   pickModel: []
+  pickEconomyModel: []
   openFlow: [teamId: string]
   openRole: [roleName: string]
 }>()
@@ -161,6 +163,13 @@ function fromAdvanced(action: () => void): void {
       </div>
       <div :class="SECTION_CARD_CLASSES">
         <AgentSettingsRow :label="t('agents.panel.modelLabel')" :summary="summaries.model.value" chevron="down" @press="emit('pickModel')" />
+        <AgentEconomyModelField
+          v-if="!agent.followDefaultLlm"
+          :economy-model="agent.economyModel"
+          :disabled="editing.saving.value"
+          @pick="emit('pickEconomyModel')"
+          @clear="void editing.clearEconomyModel()"
+        />
         <AgentSettingsRow :label="t('agents.panel.instructionsLabel')" :summary="summaries.instructions.value" @press="emit('subpanel', 'instructions', $event)" />
       </div>
 

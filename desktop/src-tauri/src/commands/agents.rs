@@ -66,6 +66,7 @@ pub(crate) struct UpdateBuiltinLlmArgs {
     pub reasoning_effort: Option<String>,
     pub fallback: Option<Vec<LlmTarget>>,
     pub follow_default_llm: Option<bool>,
+    pub economy_model: Option<LlmTarget>,
 }
 
 pub(crate) fn list_agents_exec(app: &AppHandle) -> Result<TeamListing, String> {
@@ -310,6 +311,7 @@ pub(crate) async fn update_builtin_llm_exec(
                 reasoning_effort: args.reasoning_effort,
                 fallback: args.fallback.unwrap_or_default(),
                 follow_default_llm: args.follow_default_llm,
+                economy_model: args.economy_model,
             },
             &app.state::<ProviderRegistry>(),
         )
@@ -406,6 +408,7 @@ model: Option<String>,
 reasoning_effort: Option<String>,
 fallback: Option<Vec<LlmTarget>>,
 follow_default_llm: Option<bool>,
+economy_model: Option<LlmTarget>,
 ) -> Result<AgentProfile, String> {
     update_builtin_llm_exec(
         &app,
@@ -417,52 +420,8 @@ follow_default_llm: Option<bool>,
             reasoning_effort,
             fallback,
             follow_default_llm,
+            economy_model,
         },
     )
     .await
-}
-
-#[derive(Debug, Clone, serde::Serialize)]
-#[serde(rename_all = "camelCase")]
-pub struct InvalidAgentModel {
-    pub agent: String,
-    pub agent_name: String,
-    pub provider: String,
-    pub model: String,
-    pub available_models: Vec<String>,
-}
-
-#[tauri::command]
-pub fn validate_agent_models(app: AppHandle) -> Result<Vec<InvalidAgentModel>, String> {
-    let providers = app.state::<ProviderRegistry>();
-    let registry = app.state::<AgentRegistry>();
-    let listing = registry.listing(&providers).map_err(|e| e.to_string())?;
-    let mut invalid = Vec::new();
-    for agent in listing.agents {
-        let model = agent.model.trim();
-        if model.is_empty() {
-            continue;
-        }
-        let provider_id = agent.cli.as_str();
-        let Ok(provider) = providers.get(provider_id) else {
-            continue;
-        };
-        if provider.models.is_empty() {
-            continue;
-        }
-        let is_valid = provider
-            .models
-            .iter()
-            .any(|m| m.eq_ignore_ascii_case(model));
-        if !is_valid {
-            invalid.push(InvalidAgentModel {
-                agent: agent.id.to_string(),
-                agent_name: agent.name,
-                provider: provider_id.to_string(),
-                model: model.to_string(),
-                available_models: provider.models,
-            });
-        }
-    }
-    Ok(invalid)
 }

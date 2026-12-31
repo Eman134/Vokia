@@ -71,6 +71,7 @@ pub(super) fn builtin(
         reasoning_effort: None,
         follow_default_llm: true,
         fallback: Vec::new(),
+        economy_model: None,
         command: String::new(),
         builtin: true,
         extra_instructions,

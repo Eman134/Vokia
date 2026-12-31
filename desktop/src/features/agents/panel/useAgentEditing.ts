@@ -1,7 +1,7 @@
 import { onBeforeUnmount, ref, watch, type Ref } from 'vue'
 import { useErrorBalloon } from '../../balloon/useErrorBalloon'
 import type { ModelSelectionPayload } from '../../providers/ProviderModelPickerModal.vue'
-import { DEFAULT_MODEL_TIER, type AgentDraft, type AgentProfile, type ModelTier } from '../../team/teamApi'
+import { DEFAULT_MODEL_TIER, type AgentDraft, type AgentProfile, type LlmTarget, type ModelTier } from '../../team/teamApi'
 import { useRoster } from '../../team/useRoster'
 import { buildDraft } from './agentDraft'
 
@@ -91,6 +91,7 @@ export function useAgentEditing(selected: Ref<AgentProfile | null>) {
         reasoningEffort: agent.reasoningEffort ?? null,
         fallback: agent.fallback,
         followDefaultLlm: follow,
+        economyModel: agent.economyModel ?? null,
       }),
     )
   }
@@ -108,6 +109,7 @@ export function useAgentEditing(selected: Ref<AgentProfile | null>) {
         reasoningEffort: agent.reasoningEffort ?? null,
         fallback: agent.fallback,
         followDefaultLlm: true,
+        economyModel: agent.economyModel ?? null,
       }),
     )
   }
@@ -124,6 +126,7 @@ export function useAgentEditing(selected: Ref<AgentProfile | null>) {
           reasoningEffort: payload.reasoningEffort,
           fallback: agent.fallback,
           followDefaultLlm: false,
+          economyModel: agent.economyModel ?? null,
         })
       }
       // Comando próprio vale só para a CLI em que foi escrito; ao trocar, volta ao padrão do provedor.
@@ -135,6 +138,36 @@ export function useAgentEditing(selected: Ref<AgentProfile | null>) {
     })
   }
 
+  async function setEconomyModel(target: LlmTarget | null): Promise<void> {
+    const agent = selected.value
+    if (!agent) return
+    if (!agent.builtin) return patch({ economyModel: target })
+    await run(() =>
+      roster.updateBuiltin(agent.id, {
+        cli: agent.cli,
+        modelTier: agent.modelTier ?? null,
+        model: agent.modelTier ? null : agent.model,
+        reasoningEffort: agent.reasoningEffort ?? null,
+        fallback: agent.fallback,
+        followDefaultLlm: agent.followDefaultLlm,
+        economyModel: target,
+      }),
+    )
+  }
+
+  async function selectEconomyModel(payload: ModelSelectionPayload): Promise<void> {
+    await setEconomyModel({
+      cli: payload.cli,
+      modelTier: null,
+      model: payload.model,
+      reasoningEffort: payload.reasoningEffort,
+    })
+  }
+
+  async function clearEconomyModel(): Promise<void> {
+    await setEconomyModel(null)
+  }
+
   async function remove(): Promise<boolean> {
     const agent = selected.value
     if (!agent || removing.value) return false
@@ -143,7 +176,20 @@ export function useAgentEditing(selected: Ref<AgentProfile | null>) {
 
   onBeforeUnmount(cancelIdentitySave)
 
-  return { saving, removing, identitySaved, draft, scheduleIdentitySave, patch, setFollowPrimary, setFollowTier, selectModel, remove }
+  return {
+    saving,
+    removing,
+    identitySaved,
+    draft,
+    scheduleIdentitySave,
+    patch,
+    setFollowPrimary,
+    setFollowTier,
+    selectModel,
+    selectEconomyModel,
+    clearEconomyModel,
+    remove,
+  }
 }
 
 export type AgentEditing = ReturnType<typeof useAgentEditing>

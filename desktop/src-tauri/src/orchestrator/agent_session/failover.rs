@@ -1,16 +1,16 @@
-use tauri::AppHandle;
+use tauri::{AppHandle, Manager};
 
 use crate::agents::{Agent, AgentProfile};
 use crate::claude::{ClaudeError, TurnUsage};
 use crate::events::VokiaEvent;
 use crate::permissions::ExecutionMode;
-use crate::providers::ModelTier;
+use crate::providers::{ModelTier, ProviderRegistry};
 use crate::state::AppState;
 
 use super::super::emit::emit;
 use super::super::error::FlowError;
 use super::super::fallback::{
-    handle_provider_auth_or_billing, install_override, mark_cooldown, now_millis_u64, offer_switch,
+    economy_target, handle_provider_auth_or_billing, install_override, mark_cooldown, now_millis_u64, offer_switch,
     schedule_limit_return, AgentStop, LlmTarget, OverrideReason, ResolvedCandidate, SwitchOffer, SwitchPlace,
     TemporaryOverride, DEFAULT_COOLDOWN_SECS,
 };
@@ -21,6 +21,43 @@ struct LimitedOrigin {
     model: String,
     tier: Option<ModelTier>,
     release_at_ms: u64,
+}
+
+// Alvo com que o agente começaria o turno: é o "original" de um desvio quando nada bateu no limite.
+struct Primary {
+    cli: String,
+    model: String,
+    tier: Option<ModelTier>,
+    reasoning_effort: Option<String>,
+}
+
+impl Primary {
+    fn of(app: &AppHandle, state: &AppState, profile: &AgentProfile, global_active: Option<&LlmTarget>) -> Self {
+        let providers = app.state::<ProviderRegistry>();
+        if let Some(target) = economy_target(profile, &providers, state.economy.level()) {
+            return Self {
+                cli: target.cli.clone(),
+                model: target.model.clone().unwrap_or_default(),
+                tier: target.model_tier,
+                reasoning_effort: target.reasoning_effort.clone(),
+            };
+        }
+        let reasoning_effort = profile.reasoning_effort.clone();
+        match global_active.filter(|_| profile.follow_default_llm) {
+            Some(global) => Self {
+                cli: global.cli.clone(),
+                model: global.model.clone().unwrap_or_default(),
+                tier: global.model_tier,
+                reasoning_effort,
+            },
+            None => Self {
+                cli: profile.cli.clone(),
+                model: profile.model.clone(),
+                tier: profile.model_tier,
+                reasoning_effort,
+            },
+        }
+    }
 }
 
 // Turno que terminou sem provedor: o que é preciso para perguntar ao usuário onde continuar.
@@ -40,7 +77,7 @@ pub(in crate::orchestrator) struct Failover<'a> {
     state: &'a AppState,
     agent: &'a Agent,
     profile: &'a AgentProfile,
-    global_active: Option<&'a LlmTarget>,
+    primary: Primary,
     pub(super) reason: Option<OverrideReason>,
     expires_at: Option<u64>,
     original_limited: Option<LimitedOrigin>,
@@ -61,7 +98,7 @@ impl<'a> Failover<'a> {
             state,
             agent,
             profile,
-            global_active,
+            primary: Primary::of(app, state, profile, global_active),
             reason: None,
             expires_at: None,
             original_limited: None,
@@ -157,6 +194,7 @@ impl<'a> Failover<'a> {
 
     pub(in crate::orchestrator) fn stamp_usage(&self, usage: &mut TurnUsage, candidate: &ResolvedCandidate, idx: usize) {
         usage.provider = Some(candidate.cli.clone());
+        usage.economy_mode = candidate.economy_mode.then_some(true);
         if self.reason.is_some() || idx > 0 || self.runs_on_temporary_override(candidate) {
             usage.is_fallback = Some(true);
         }
@@ -181,7 +219,7 @@ impl<'a> Failover<'a> {
             original_cli,
             original_model,
             original_tier,
-            original_reasoning_effort: self.profile.reasoning_effort.clone(),
+            original_reasoning_effort: self.primary.reasoning_effort.clone(),
             reason,
             applied_at: now_millis_u64(),
             expires_at: self.expires_at,
@@ -232,7 +270,7 @@ impl<'a> Failover<'a> {
             cli: cli.clone(),
             model,
             tier,
-            reasoning_effort: self.profile.reasoning_effort.clone(),
+            reasoning_effort: self.primary.reasoning_effort.clone(),
             reason,
             release_at_ms,
         };
@@ -251,12 +289,7 @@ impl<'a> Failover<'a> {
         if let Some(limited) = &self.original_limited {
             return (limited.cli.clone(), limited.model.clone(), limited.tier);
         }
-        let profile = self.profile;
-        if profile.follow_default_llm {
-            if let Some(global) = self.global_active.as_ref() {
-                return (global.cli.clone(), global.model.clone().unwrap_or_default(), global.model_tier);
-            }
-        }
-        (profile.cli.clone(), profile.model.clone(), profile.model_tier)
+        let primary = &self.primary;
+        (primary.cli.clone(), primary.model.clone(), primary.tier)
     }
 }

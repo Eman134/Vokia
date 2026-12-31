@@ -51,10 +51,14 @@ pub(super) fn speaker_usage_limit_paused(
             now_ms,
         );
     }
+    let (cli, model) = super::super::fallback::economy_target(profile, &providers, exchange.state.economy.level())
+        .map_or((profile.cli.as_str(), profile.model.as_str()), |target| {
+            (target.cli.as_str(), target.model.as_deref().unwrap_or_default())
+        });
     exchange
         .state
         .usage
-        .is_provider_paused_by_limit(&profile.cli, Some(&profile.model), now_ms)
+        .is_provider_paused_by_limit(cli, Some(model), now_ms)
 }
 
 pub(super) fn has_pending_decision_for(state: &AppState, project_id: i64, speaker: &Agent) -> bool {

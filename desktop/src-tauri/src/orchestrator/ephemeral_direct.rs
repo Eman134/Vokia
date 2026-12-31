@@ -16,6 +16,7 @@ pub(crate) fn resolve_direct_candidate(
     profile: &crate::agents::AgentProfile,
     providers: &ProviderRegistry,
     locale: Locale,
+    economy_mode: bool,
 ) -> Result<ResolvedCandidate, FlowError> {
     let provider = providers.get(&profile.cli).ok().filter(|p| p.enabled).ok_or_else(|| {
         FlowError::CliUnavailable(crate::i18n::format(
@@ -34,6 +35,7 @@ pub(crate) fn resolve_direct_candidate(
         reasoning_effort,
         command: provider.default_command.clone(),
         provider,
+        economy_mode,
     })
 }
 
@@ -53,6 +55,7 @@ impl MemberRunner<'_> {
             Ok(mut reply) => {
                 if let Some(usage) = reply.usage.as_mut() {
                     usage.provider = Some(candidate.cli.clone());
+                    usage.economy_mode = candidate.economy_mode.then_some(true);
                     if usage.model.as_deref().is_none_or(|m| m.trim().is_empty()) {
                         usage.model = Some(candidate.model.clone());
                     }

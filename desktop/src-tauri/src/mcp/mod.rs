@@ -196,6 +196,10 @@ mod problem_report_tests;
 mod agent_tier_tests;
 
 #[cfg(test)]
+#[path = "../../tests/mcp_economy_model_tests.rs"]
+mod economy_model_tests;
+
+#[cfg(test)]
 #[path = "../../tests/mcp_provider_efforts_tests.rs"]
 mod provider_efforts_tests;
 

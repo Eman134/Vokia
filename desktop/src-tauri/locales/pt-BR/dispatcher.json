@@ -694,11 +694,11 @@
       },
       "create_agent": {
         "description": "Cria um agente.",
-        "whenToUse": "Para criar um agente novo (draft aceita cli, model, modelTier, reasoningEffort, followDefaultLlm, fallback, title, description, chatColor, extraDirs, notificationMode, backupMode); o papel precisa existir: informe roleId (veja role_list; vale sobre role, que é o nome) e o provedor, estar configurado. modelTier (basic|intermediate|advanced) é obrigatório com followDefaultLlm true, que é o padrão."
+        "whenToUse": "Para criar um agente novo (draft aceita cli, model, modelTier, reasoningEffort, followDefaultLlm, fallback, economyModel, title, description, chatColor, extraDirs, notificationMode, backupMode; economyModel {cli, modelTier, model, reasoningEffort} é o modelo de quem fixa o próprio (followDefaultLlm false) no modo Econômico, ausente ou null usa o mesmo); o papel precisa existir: informe roleId (veja role_list; vale sobre role, que é o nome) e o provedor, estar configurado. modelTier (basic|intermediate|advanced) é obrigatório com followDefaultLlm true, que é o padrão."
       },
       "update_agent": {
         "description": "Edita um agente.",
-        "whenToUse": "Para alterar nome, papel (roleId), provedor, modelo, esforço de raciocínio (reasoningEffort), title, description, chatColor, extraDirs, notificationMode ou backupMode de um agente existente. O draft substitui o perfil inteiro; modelTier (basic|intermediate|advanced) é obrigatório com followDefaultLlm true, que é o padrão."
+        "whenToUse": "Para alterar nome, papel (roleId), provedor, modelo, esforço de raciocínio (reasoningEffort), title, description, chatColor, extraDirs, notificationMode, backupMode ou economyModel ({cli, modelTier, model, reasoningEffort}, o modelo no modo Econômico de quem tem followDefaultLlm false; ausente ou null usa o mesmo) de um agente existente. O draft substitui o perfil inteiro; modelTier (basic|intermediate|advanced) é obrigatório com followDefaultLlm true, que é o padrão."
       },
       "delete_agent": {
         "description": "Exclui um agente.",
@@ -725,7 +725,7 @@
         "whenToUse": "Para desfazer todas as trocas temporárias de LLM de uma vez."
       },
       "update_builtin_llm": {
-        "description": "Atualiza o LLM de um agente embutido. Parâmetros: agent (\"ember\"|\"advisor\"), cli, modelTier, model, reasoningEffort, fallback, followDefaultLlm (true, o padrão, segue o provedor principal e exige modelTier basic|intermediate|advanced).",
+        "description": "Atualiza o LLM de um agente embutido. Parâmetros: agent (\"ember\"|\"advisor\"), cli, modelTier, model, reasoningEffort, fallback, followDefaultLlm (true, o padrão, segue o provedor principal e exige modelTier basic|intermediate|advanced), economyModel ({cli, modelTier, model, reasoningEffort}, o modelo no modo Econômico com followDefaultLlm false; ausente ou null usa o mesmo). A chamada substitui a configuração inteira.",
         "whenToUse": "Para mudar o LLM do Ember ou do Advisor e a lista de fallback; o Ember exige provedor com ferramentas."
       },
       "role_list": {
@@ -1234,6 +1234,7 @@
       "reasoningEffort": "Esforço de raciocínio (low, medium, high, max)",
       "builtinAgent": "Agente embutido: ember ou advisor",
       "followDefaultLlm": "true segue o provedor principal; false usa o provedor e o modelo escolhidos",
+      "economyModel": "Modelo no modo Econômico com followDefaultLlm false; ausente ou null usa o mesmo",
       "providerIdRequired": "ID do provedor registrado",
       "modelTierOptional": "basic | intermediate | advanced (opcional)",
       "modelIdOptional": "ID explícito do modelo (opcional)",

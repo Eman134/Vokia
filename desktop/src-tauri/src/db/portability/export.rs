@@ -43,6 +43,7 @@ fn agent_to_portable(agent: &AgentProfile, role: Option<&Role>) -> PortableAgent
         reasoning_effort: agent.reasoning_effort.clone(),
         follow_default_llm: agent.follow_default_llm,
         fallback: agent.fallback.clone(),
+        economy_model: agent.economy_model.clone(),
         extra_instructions: agent.extra_instructions.clone(),
         extra_dirs: agent.extra_dirs.clone(),
         notification_mode: agent.notification_mode.clone(),

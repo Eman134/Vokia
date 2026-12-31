@@ -13,6 +13,7 @@ export function buildDraft(agent: AgentProfile, changes: Partial<AgentDraft> = {
     command: agent.command,
     followDefaultLlm: agent.followDefaultLlm,
     fallback: agent.fallback,
+    economyModel: agent.economyModel ?? null,
     title: agent.title ?? null,
     description: agent.description ?? null,
     chatColor: agent.chatColor ?? null,

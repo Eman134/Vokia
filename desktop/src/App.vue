@@ -28,6 +28,7 @@ import { useBacklog } from './features/backlog/useBacklog'
 import { useUpdater } from './features/updater/useUpdater'
 import { useProviders } from './features/providers/useProviders'
 import { useUsage } from './features/usage/useUsage'
+import { useEconomy } from './features/usage/useEconomy'
 import { useLimitNotices } from './features/usage/useLimitNotices'
 import { useMoments } from './features/balloon/useMoments'
 import { useGuidedTour } from './features/onboarding/useGuidedTour'
@@ -64,6 +65,7 @@ const ptyTerminals = usePtyTerminals()
 const updater = useUpdater()
 const providers = useProviders()
 const usage = useUsage()
+const economy = useEconomy()
 const limitNotices = useLimitNotices()
 const moments = useMoments()
 const guidedTour = useGuidedTour()
@@ -166,6 +168,7 @@ onMounted(providerProblems.refresh)
 onMounted(() => void providers.startStartupSync())
 onMounted(updater.startAutoCheck)
 onMounted(usage.start)
+onMounted(() => void economy.load())
 onMounted(limitNotices.start)
 onMounted(moments.start)
 onMounted(guidedTour.start)

@@ -5,6 +5,7 @@ import UiIcon from '../../../ui/UiIcon.vue'
 import { startVisibleInterval } from '../../../ui/pageVisibility'
 import { formatClock } from '../../team/activitySummary'
 import LiveTurnBody from '../../team/LiveTurnBody.vue'
+import EconomyModeIcon from '../../team/message/EconomyModeIcon.vue'
 import { STATE_LABELS } from '../../team/agentStateStyle'
 import { useFeed } from '../../team/useFeed'
 import { useRoster } from '../../team/useRoster'
@@ -102,7 +103,7 @@ const statusLabel = computed(() => {
         <span class="font-semibold text-ink">{{ agentName }}</span>
         <span v-if="agentRole" class="text-small text-muted">{{ agentRole }}</span>
         <time class="text-small tabular-nums text-muted">{{ formatMsgTime(pendingTurn.startedAt) }}</time>
-        <span v-if="modelMeta" class="text-small text-muted">· {{ modelMeta }}</span>
+        <span v-if="modelMeta" class="inline-flex items-center gap-1 text-small text-muted">· {{ modelMeta }}<EconomyModeIcon live /></span>
         <TemporaryOverrideBadge
           v-if="agent && override"
           :override="override"

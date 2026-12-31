@@ -81,6 +81,9 @@ pub struct AgentProfile {
     pub follow_default_llm: bool,
     #[serde(default)]
     pub fallback: Vec<LlmTarget>,
+    // Modelo do agente manual no modo Econômico; vazio mantém o modelo do perfil.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub economy_model: Option<LlmTarget>,
     #[serde(default)]
     pub command: String,
     #[serde(default)]
@@ -117,6 +120,7 @@ impl AgentProfile {
             reasoning_effort: None,
             follow_default_llm: cli.is_empty(),
             fallback: Vec::new(),
+            economy_model: None,
             command: String::new(),
             builtin: false,
             extra_instructions: String::new(),
@@ -136,8 +140,13 @@ impl AgentProfile {
         self.model_tier = None;
         self.reasoning_effort = None;
         self.follow_default_llm = false;
+        self.economy_model = None;
         self.command = String::new();
         self
+    }
+
+    pub fn uses_provider(&self, id: &str) -> bool {
+        self.cli == id || self.economy_model.as_ref().is_some_and(|target| target.cli == id)
     }
 
     pub fn has_own_llm(&self) -> bool {
@@ -167,6 +176,8 @@ pub struct AgentDraft {
     pub follow_default_llm: bool,
     #[serde(default)]
     pub fallback: Vec<LlmTarget>,
+    #[serde(default)]
+    pub economy_model: Option<LlmTarget>,
     pub command: String,
     #[serde(default)]
     pub title: Option<String>,
@@ -214,6 +225,8 @@ pub struct BuiltinOverride {
     pub fallback: Vec<LlmTarget>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub follow_default_llm: Option<bool>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub economy_model: Option<LlmTarget>,
 }
 
 #[derive(Clone, Debug, Serialize)]
@@ -269,6 +282,7 @@ impl AgentDraft {
             reasoning_effort: profile.reasoning_effort.clone(),
             follow_default_llm: profile.follow_default_llm,
             fallback: profile.fallback.clone(),
+            economy_model: profile.economy_model.clone(),
             command,
             title: profile.title.clone(),
             description: profile.description.clone(),
@@ -295,6 +309,7 @@ impl AgentProfile {
             reasoning_effort: None,
             follow_default_llm: true,
             fallback: Vec::new(),
+            economy_model: None,
             command: String::new(),
             builtin: false,
             extra_instructions: String::new(),

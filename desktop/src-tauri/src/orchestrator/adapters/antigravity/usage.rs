@@ -121,6 +121,7 @@ impl TokenCounts {
             thought_tokens: self.thought,
             cost_usd,
             is_fallback: None,
+            economy_mode: None,
             ..Default::default()
         }
     }

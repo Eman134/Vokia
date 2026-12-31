@@ -5,6 +5,7 @@ import { TriangleAlert } from 'lucide-vue-next'
 import UiButton from '../../../ui/UiButton.vue'
 import UiIcon from '../../../ui/UiIcon.vue'
 import { toMs } from '../../team/message/dayBreaks'
+import EconomyModeIcon from '../../team/message/EconomyModeIcon.vue'
 import { useRoster } from '../../team/useRoster'
 import type { EphemeralRuntimeTurn } from './ephemeralApi'
 import EphemeralSenderAvatar from './EphemeralSenderAvatar.vue'
@@ -76,7 +77,7 @@ const startedLabel = computed(() => {
         <span class="text-control font-semibold text-ink">{{ agentName }}</span>
         <span v-if="agentRole" class="text-small text-muted">{{ agentRole }}</span>
         <time v-if="startedLabel" class="text-tiny tabular-nums text-faint">{{ startedLabel }}</time>
-        <span v-if="modelMeta" class="text-small text-muted">· {{ modelMeta }}</span>
+        <span v-if="modelMeta" class="inline-flex items-center gap-1 text-small text-muted">· {{ modelMeta }}<EconomyModeIcon live /></span>
       </div>
       <p class="flex min-w-0 items-center gap-1.5 text-caption font-medium text-danger">
         <UiIcon :icon="TriangleAlert" :size="14" class="shrink-0" />

@@ -117,6 +117,7 @@ export interface TurnUsage {
   toolOutputBytes?: number
   compactedFrom?: number
   overLimit?: number
+  economyMode?: boolean
 }
 
 export interface VokiaMessage {

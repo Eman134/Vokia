@@ -6,6 +6,7 @@ import UiCombobox from '../../../ui/UiCombobox.vue'
 import UiSegmented from '../../../ui/UiSegmented.vue'
 import UiSelect from '../../../ui/UiSelect.vue'
 import { DEFAULT_PROVIDER_LABEL, EFFORT_LEVEL_LABEL, EFFORT_LEVEL_OPTIONS, MODEL_LABEL } from '../agentFormCopy'
+import AgentEconomyModelField from '../AgentEconomyModelField.vue'
 import { LABEL_CLASSES } from './formClasses'
 import type { AgentModelChoice } from './useAgentModelChoice'
 
@@ -69,5 +70,12 @@ const modeOptions = computed(() => [
       <span :class="LABEL_CLASSES">{{ t('agents.form.reasoningEffort') }}</span>
       <UiSegmented v-model="choice.effortValue.value" :options="choice.effortOptions.value" :label="t('agents.form.reasoningEffort')" />
     </div>
+
+    <AgentEconomyModelField
+      variant="field"
+      :economy-model="choice.economyModel.value"
+      @pick="choice.economyPickerOpen.value = true"
+      @clear="choice.clearEconomyModel()"
+    />
   </div>
 </template>

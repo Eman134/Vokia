@@ -8,10 +8,10 @@ import UiButton from '../../../ui/UiButton.vue'
 import { INK_FOCUS_CLASSES, SELECTED_ROW_CLASSES } from '../../../ui/handDrawn'
 import { useAnchoredPopover } from '../../../ui/useAnchoredPopover'
 import { useDismiss } from '../../../ui/useDismiss'
+import { ECONOMY_ICON_PATH } from '../../usage/economyIcon'
 
 const { t } = useI18n()
 const OPTION_CLASSES = `flex w-full cursor-pointer items-start gap-2 rounded-md px-2.5 py-2 text-left ${INK_FOCUS_CLASSES}`
-const LEAF_PATH = 'M3 13c0-6 4-9 10-9 0 6-3 10-9 10M3 13l5-5'
 
 const store = useEconomy()
 const open = ref(false)
@@ -86,7 +86,7 @@ onMounted(() => {
       @press="open = !open"
     >
       <svg class="size-4 shrink-0" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
-        <path :d="LEAF_PATH" />
+        <path :d="ECONOMY_ICON_PATH" />
       </svg>
     </UiButton>
     <Teleport to="body">

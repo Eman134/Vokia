@@ -15,6 +15,7 @@ import DayDivider from '../../team/message/DayDivider.vue'
 import { splitPrototypeRequest, withoutPrototypeTargets } from '../../team/message/prototypeRequestBlock'
 import PrototypeRequestChip from '../../team/message/PrototypeRequestChip.vue'
 import { splitVoiceCall, withoutVoiceCall } from '../../team/message/voiceCallBlock'
+import EconomyModeIcon from '../../team/message/EconomyModeIcon.vue'
 import FallbackBadge from '../../team/message/FallbackBadge.vue'
 import VoiceCallDivider from '../../team/message/VoiceCallDivider.vue'
 import TurnUsageNotices from '../../team/message/TurnUsageNotices.vue'
@@ -296,8 +297,9 @@ const roomDecisions = computed(() =>
             <span class="text-control font-semibold text-ink">{{ senderDisplayName(msg) }}</span>
             <span v-if="agentRoleOf(msg.fromAgent)" class="text-small text-muted">{{ agentRoleOf(msg.fromAgent) }}</span>
             <span v-if="msg.createdAt" class="text-tiny tabular-nums text-faint">{{ formatMsgTime(msg.createdAt) }}</span>
-            <span v-if="senderUsageModel(msg)" class="text-small text-muted">
-              · {{ senderUsageModel(msg) }}
+            <span v-if="senderUsageModel(msg)" class="inline-flex items-center gap-1 text-small text-muted">
+              <span>· {{ senderUsageModel(msg) }}</span>
+              <EconomyModeIcon :active="parsedUsages.get(msg.id)?.economyMode" />
             </span>
             <FallbackBadge :message="toVokiaMessage(msg)" />
             <span
