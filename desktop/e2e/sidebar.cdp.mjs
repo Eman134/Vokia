@@ -233,6 +233,21 @@ async function checkRecentChannels({ alfa }) {
   check('num projeto só, os canais não entram em Recentes', !(await exists(TESTID('sidebar-recent-channel'))))
 }
 
+async function checkProjectOrder({ alfa, cards }) {
+  await pickSwitcher(null)
+  const section = TESTID(`sidebar-section-project:${alfa.id}`)
+  const older = 'Card em andamento'
+  const newer = 'Card pronto'
+  const order = () => evaluate(`[...${section}.querySelectorAll('[data-testid="sidebar-thread"]')].map((row) => [${JSON.stringify(older)}, ${JSON.stringify(newer)}].find((title) => row.textContent.includes(title)))`)
+  const leads = async (title) => (await waitUntil(async () => (await order())[0] === title, WAIT_MS)) === true
+  await seed.agentMessage({ projectId: alfa.id, from: 'user', text: 'retomando o card pronto', itemId: cards.ready })
+  check('no projeto, a thread com a atividade mais nova vem primeiro, mesmo com status atrás', await leads(newer), await order())
+  await screenshot('ordem-por-atividade')
+  await seed.agentMessage({ projectId: alfa.id, from: 'user', text: 'retomando o card em andamento', itemId: cards.progress })
+  check('atividade nova sobe a thread dentro do projeto', await leads(older), await order())
+  await pickSwitcher(PROJECT_A)
+}
+
 async function checkIslandOverlay() {
   await click(TESTID('project-page-backlog'))
   await until(TESTID('board-grid'))
@@ -569,7 +584,7 @@ const data = await seedData()
 await evaluate(`window.__errs = []; window.addEventListener('error', (e) => window.__errs.push(String(e.message))); window.addEventListener('unhandledrejection', (e) => window.__errs.push(String(e.reason)))`)
 await theme('light')
 
-const scenarios = [checkSidebar, checkFreeThread, checkFirstSend, checkUnread, checkChannelScope, checkTerminalsSelection, checkCategories, checkRecentChannels, checkIsland, checkCommitRefreshesIsland, checkPanelModes, checkPlacement, checkFixedColumn, checkGlobalWork, checkNarrow, checkLanguage, checkProviderLimits, checkProjectRemoval]
+const scenarios = [checkSidebar, checkFreeThread, checkFirstSend, checkUnread, checkChannelScope, checkTerminalsSelection, checkCategories, checkRecentChannels, checkProjectOrder, checkIsland, checkCommitRefreshesIsland, checkPanelModes, checkPlacement, checkFixedColumn, checkGlobalWork, checkNarrow, checkLanguage, checkProviderLimits, checkProjectRemoval]
 for (const scenario of scenarios) {
   try {
     // O aviso de atualização dos CLIs chega a qualquer momento e cobriria a barra.
